@@ -97,6 +97,14 @@ Ref<Resource> BulletVolley2D::bullet_get_custom_data(int bullet_index) const {
 	return Ref<Resource>();
 }
 
+void BulletVolley2D::set_shared_bullets_custom_data(const Ref<Resource> &new_shared_bullets_custom_data) {
+	GuardedScope2D drop_guard(this, emit_guard); // the old data's script PREDELETE may free this volley
+	if (reject_pooled_handle("set_shared_bullets_custom_data")) {
+		return; // a stale handle carries nothing into the next life
+	}
+	shared_bullets_custom_data = new_shared_bullets_custom_data;
+}
+
 void BulletVolley2D::bullet_set_custom_data(int bullet_index, const Ref<Resource> &new_custom_data) {
 	// A replaced Ref's script PREDELETE may free this volley: refused here
 	// (finished with queue_free), so the rest of the setter runs on a live one.
