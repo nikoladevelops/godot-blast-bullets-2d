@@ -975,7 +975,11 @@ void PatternSpawner2D::rebuild_preview_body() {
 	{
 		Node2D *track_base = get_effective_generator();
 		const bool track_live = track_base != nullptr && is_inside_tree() && preview.path_width > 0.0 && Math::is_finite(preview.path_width);
-		const Transform2D track_marker = track_live ? track_base->get_global_transform() : Transform2D();
+		// The generators' frame (node scale split off, like collect): the
+		// track takes the same map as the raw slots.
+		Transform2D track_marker = track_live ? track_base->get_global_transform() : Transform2D();
+		Transform2D track_node_map;
+		const bool track_node_scaled = track_live && split_node_scale(track_marker, track_marker, track_node_map);
 		if (track_live && track_marker.is_finite()) {
 			const Vector2 track_origin = track_marker.get_origin();
 			// Unspun like the dots: the layer pose applies the spin. (This
@@ -999,7 +1003,8 @@ void PatternSpawner2D::rebuild_preview_body() {
 				if (!global_pt.is_finite()) {
 					return;
 				}
-				Vector2 g = track_origin + (global_pt - track_origin).rotated(track_spin);
+				Vector2 g = track_node_scaled ? track_origin + track_node_map.basis_xform(global_pt - track_origin) : global_pt;
+				g = track_origin + (g - track_origin).rotated(track_spin);
 				g = track_origin + (g - track_origin) * (real_t)track_scale;
 				const Vector2 h = to_local.xform(g);
 				if (h.is_finite()) {

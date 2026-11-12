@@ -1388,6 +1388,15 @@ protected:
 	// suppress_spin snapshots the geometry unspun (the preview applies the
 	// angle at draw time); the shot path never sets it, so a shot fired from
 	// user code during a preview rebuild stays spun.
+	// The generator's frame split for the patterns: its scale (and skew,
+	// mirroring) scales the pattern like a Node2D scales its children, for
+	// every source whose geometry is relative to the generator (Children,
+	// Self and Path2D take positions from nodes). r_unscaled is the frame
+	// the generators and the bake cache see (rotation + origin), r_map the
+	// linear map (basis x inverse rotation) applied to the raw slots and the
+	// preview track around the origin. False (no map) for a rigid frame:
+	// unscaled spawners stay bit-identical.
+	bool split_node_scale(const Transform2D &frame, Transform2D &r_unscaled, Transform2D &r_map) const;
 	void collect_spawn_transforms_native(bool quiet, std::vector<Transform2D> &r_out, bool suppress_spin = false) const;
 	// Reused buffers (no per-shot allocation once warm).
 	mutable std::vector<Transform2D> collect_scratch;

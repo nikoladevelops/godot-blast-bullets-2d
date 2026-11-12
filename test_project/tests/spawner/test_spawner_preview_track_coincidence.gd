@@ -307,3 +307,32 @@ func test_an_extreme_spiral_arm_count_never_freezes_the_preview() -> void:
 	assert_lt(Time.get_ticks_msec() - started, 3000, "the rebuild stays instant")
 	assert_false((m["runs"] as Array).is_empty(), "the track exists")
 	assert_lte(float(m["worst"]), TOL, "every dot on the track")
+
+
+## The spawner's node scale (uniform and not) scales dots and track alike.
+func test_a_node_scaled_spawner_draws_its_track_under_its_bullets() -> void:
+	var problems: Array = []
+	for scl in [Vector2(2, 2), Vector2(2, 0.5)]:
+		for s in BulletPatterns2D.get_shapes():
+			var src: int = s["id"]
+			if src == BulletSpawner2D.PATTERN_FROM_CHILDREN or src == BulletSpawner2D.PATTERN_FROM_SELF or src == BulletSpawner2D.PATTERN_FROM_HELPER_SCATTER:
+				continue
+			var sp := make_preview_spawner(src, 24)
+			sp.helper_rain_jitter = 0.0
+			sp.helper_waterfall_jitter = 0.0
+			sp.scale = scl
+			sp.rotation = 0.7
+			_configure(sp, src)
+			await idle(6)
+			var dots: PackedVector2Array = sp.debug_get_preview_dot_points()
+			var runs := _runs(sp.debug_get_preview_track_points(), sp.debug_get_preview_track_closed())
+			if dots.is_empty() or runs.is_empty():
+				problems.append("%s (scale %s): %d dots, %d runs" % [s["name"], scl, dots.size(), runs.size()])
+			else:
+				var worst := _worst(dots, runs)
+				if worst > TOL:
+					problems.append("%s (scale %s): a dot sits %.2f px off the track" % [s["name"], scl, worst])
+			sp.queue_free()
+			await idle(1)
+	assert_eq(problems, [], "node scale moves dots and track together")
+

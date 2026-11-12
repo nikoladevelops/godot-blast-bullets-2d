@@ -3,6 +3,7 @@
 // same checks as the BulletSpawner2D setters (pattern_knob_table2d.inc), so
 // a value a spawner refuses is refused here too, with the same wording.
 
+#include "patterns/pattern_frame_scale2d.hpp"
 #include "patterns/pattern_knob_checks2d.hpp"
 #include "patterns/pattern_knobs2d.hpp"
 #include "patterns/pattern_registry2d.hpp"
@@ -187,7 +188,12 @@ TypedArray<Transform2D> BulletPatterns2D::generate(int shape, int amount, const 
 	}
 	PatternInputs2D in;
 	in.source = shape;
-	in.marker = marker_transform;
+	// The marker's scale scales the pattern like a spawner's node scale
+	// (pattern_frame_scale2d.hpp): generated unscaled, then mapped.
+	Transform2D frame_map;
+	Transform2D unscaled_marker = marker_transform;
+	const bool frame_scaled = pattern_split_frame_scale2d(shape, marker_transform, unscaled_marker, frame_map);
+	in.marker = unscaled_marker;
 	in.warn_owner_id = 0;
 	std::vector<Transform2D> children;
 	PackedVector2Array path_points;
@@ -284,6 +290,9 @@ TypedArray<Transform2D> BulletPatterns2D::generate(int shape, int amount, const 
 	in.children = &children;
 	in.path_points = &path_points;
 	PatternSlots2D raw = knobs.generate_raw(in);
+	if (frame_scaled) {
+		pattern_apply_frame_map2d(raw, unscaled_marker.get_origin(), frame_map);
+	}
 	TypedArray<Transform2D> out = pattern_slots_to_array(raw);
 	if (!knobs.helper_skip_indices.is_empty()) {
 		out = helper_apply_skip_indices(out, knobs.helper_skip_indices);
