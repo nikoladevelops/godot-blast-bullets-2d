@@ -210,6 +210,16 @@ enum SpawnerSoundEvent2D : int {
 class PatternSpawner2D : public Node2D, public PatternKnobs2D {
 	GDCLASS(PatternSpawner2D, Node2D)
 
+public:
+	// The destructor body runs before the members (and their Refs) drop: a
+	// script Resource among them whose PREDELETE frees this node again is
+	// refused (PREDELETE checks `destroying`), never deleted twice.
+	// Derived spawners set it in their own destructors too (their members
+	// drop before this base's destructor runs).
+	~PatternSpawner2D() { destroying = true; }
+	bool destroying = false;
+
+private:
 	// Crash-safety for preview source tracking: a raw Node* cached across
 	// frames may dangle after the node is freed (stale object id: the memory
 	// can even be reused by an unrelated object). The ONLY safe pattern is:

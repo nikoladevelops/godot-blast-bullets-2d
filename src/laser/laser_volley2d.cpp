@@ -335,6 +335,10 @@ void LaserVolley2D::release_life() {
 
 void LaserVolley2D::_notification(int p_what) {
 	if (p_what == NOTIFICATION_PREDELETE) {
+		if (destroying) {
+			cancel_free(); // a free from user code the destructor ran (a dropped member Ref)
+			return;
+		}
 		if (emit_guard.depth > 0 && predelete_state == PREDELETE_NONE) {
 			// Freed from a handler of its own visibility signal (a release
 			// build's free): refuse now, finish with queue_free() when the

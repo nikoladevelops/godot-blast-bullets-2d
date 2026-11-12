@@ -755,3 +755,178 @@ func test_a_split_chain_predelete_that_frees_the_volley_is_survived() -> void:
 	assert_false(is_instance_valid(v), "the chain PREDELETE freed the volley cleanly")
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
 	expect_no_errors()
+
+
+## Every bound volley method that keeps a plugin Resource (or a custom data
+## Resource) the volley may hold the last Ref of: a script subclass whose
+## PREDELETE frees the volley is installed, the script drops its own Ref,
+## then the method replaces it (null, then a plain instance). The drop runs
+## that PREDELETE inside the setter (freeing the release way: an exported
+## game has no debug lock): the setter must never go on writing
+## through the freed volley (AddressSanitizer reports it:
+## tools/run_sanitizer_tests.py runs this suite), the factory survives and
+## its books balance. Covers flock_join/leave, emitter_set/clear, per-bullet
+## and range wobble/curves/custom data, speed/rotation, effect layers, split.
+const HOSTILE_DROP_TYPES := ["BulletSpeedData2D", "BulletRotationData2D", "BulletWobbleData2D", "BulletCurvesData2D",
+	"EffectLayerData2D", "BulletSplitData2D", "BulletEmitterData2D", "BulletFlock2D", "Resource"]
+const HOSTILE_DROP_SKIP := ["enable_volley", "convert_to_pickups"] # structural / their own suites
+
+
+func _hostile_of(cls: String, target: Object) -> Object:
+	var script := GDScript.new()
+	script.source_code = "extends %s\nvar target: Object\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and is_instance_valid(target):\n\t\tBulletFactory2D.debug_free_like_release(target)\n" % cls
+	assert_eq(script.reload(), OK, "hostile %s compiles" % cls)
+	var r: Object = script.new()
+	r.set("target", target)
+	if r is BulletWobbleData2D:
+		r.enabled = true
+	return r
+
+
+func _drop_args(m: Dictionary, value: Variant, spawner: Node) -> Array:
+	var args := []
+	for a in m["args"]:
+		var n: String = a["name"]
+		var t: int = a["type"]
+		if n in ["bullet_index", "bullet_index_start"]:
+			args.append(0)
+		elif n == "bullet_index_end_inclusive":
+			args.append(-1)
+		elif n == "template_spawner":
+			args.append(spawner)
+		elif n == "scope":
+			args.append(BulletFlock2D.SCOPE_PER_VOLLEY)
+		elif n == "child_spawn_data":
+			args.append(H.make_volley_data(1, 0.0, 30.0))
+		elif t == TYPE_OBJECT:
+			args.append(value)
+		elif t == TYPE_ARRAY:
+			args.append([value] if value != null else [])
+		else:
+			args.append(type_convert(null, t))
+	return args
+
+
+func test_every_resource_setter_survives_a_predelete_that_frees_the_volley() -> void:
+	var tpl := make_spawner(H.make_volley_data(1, 0.0, 1.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	var covered := []
+	for m in ClassDB.class_get_method_list("BulletVolley2D", true):
+		if m["name"] in HOSTILE_DROP_SKIP:
+			continue
+		var cls := ""
+		for a in m["args"]:
+			var c: String = a["class_name"] if a["type"] == TYPE_OBJECT else str(a["hint_string"])
+			if c in HOSTILE_DROP_TYPES:
+				cls = c
+		if cls == "":
+			continue
+		for replacement in ["null", "plain"]:
+			var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(3, 0.0, 30.0))
+			gut.p("hostile drop: %s (%s)" % [m["name"], replacement])
+			var hostile: Object = _hostile_of(cls, v)
+			v.callv(m["name"], _drop_args(m, hostile, tpl))
+			hostile = null # the volley (or its config) holds the last Ref, if it kept one
+			var plain: Variant = null if replacement == "null" else ClassDB.instantiate(cls)
+			if is_instance_valid(v):
+				v.callv(m["name"], _drop_args(m, plain, tpl))
+			if is_instance_valid(v) and m["name"] == "flock_join":
+				v.flock_leave()
+			if is_instance_valid(v) and m["name"] == "emitter_set":
+				v.emitter_clear()
+			swallow_errors() # refusals of a null argument are not this test's subject
+			await idle(1)
+			assert_true(is_instance_valid(factory), "%s (%s): the factory survives" % [m["name"], replacement])
+			var books: Dictionary = factory.debug_assert_no_dangling()
+			assert_true(books.get("ok", false), "%s (%s): books balanced %s" % [m["name"], replacement, books])
+			if is_instance_valid(v):
+				v.queue_free()
+			await idle(1)
+		covered.append(m["name"])
+	assert_gte(covered.size(), 16, "the sweep reached the resource setters: %s" % [covered])
+
+
+## A node's own deletion drops its member Refs after its PREDELETE (the C++
+## destructor): a script Resource among them whose PREDELETE frees that node
+## again must be refused, never deleted twice (it crashed with a double free:
+## the node is still a valid instance until the engine's ~Object). Every
+## plugin node that holds user Resources: volley, laser, both spawners and
+## the factory (its one-shot effect bakes keep their layers).
+func test_a_resource_freeing_its_holder_while_the_holder_is_destroyed_is_refused(holder: String = use_parameters(["volley", "laser", "bullet_spawner", "laser_spawner", "factory"])) -> void:
+	var t: Array[Transform2D] = [Transform2D.IDENTITY]
+	var victim: Node
+	match holder:
+		"volley":
+			victim = factory.spawn_volley(H.make_volley_data(2, 0.0, 30.0))
+			(victim as BulletVolley2D).set_shared_bullets_custom_data(_hostile_of("Resource", victim))
+		"laser":
+			victim = factory.spawn_laser(H.make_laser(0.0, 0.0, 5.0, 0.0), t)
+			(victim as LaserVolley2D).set_custom_data(_hostile_of("Resource", victim))
+		"bullet_spawner":
+			victim = make_spawner(H.make_volley_data(2), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+			var data: BulletVolleyData2D = _hostile_of("BulletVolleyData2D", victim)
+			data.transforms = [Transform2D()]
+			(victim as BulletSpawner2D).spawn_data = data
+		"laser_spawner":
+			var ls := LaserSpawner2D.new()
+			ls.set_shooting_enabled(false)
+			ls.laser_data = _hostile_of("LaserData2D", ls)
+			add(ls)
+			victim = ls
+		"factory":
+			var f := BulletFactory2D.new()
+			add(f)
+			await idle(1)
+			# A manual one-shot: the factory's bake holds the layer.
+			var fx := [_hostile_of("EffectLayerData2D", f)]
+			(fx[0] as EffectLayerData2D).sprite_frames = H.make_effect_frames(4, 1.0)
+			(fx[0] as EffectLayerData2D).trigger = EffectLayerData2D.EFFECT_ON_HIT
+			assert_gte(f.spawn_layer_effect(fx[0], Transform2D.IDENTITY), 0, "the effect plays")
+			fx.clear()
+			victim = f
+	# The holder keeps the hostile resource's last Ref; freeing the holder
+	# drops it inside the holder's own destruction.
+	victim.free()
+	await idle(2)
+	assert_false(is_instance_valid(victim), "%s: freed once, cleanly" % holder)
+	assert_true(is_instance_valid(factory), "the test factory survives")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+
+
+## A split-armed spawner caches a duplicate of its spawn data, and a
+## duplicate keeps the data's script and stored values: replacing or editing
+## the data drops that copy, whose PREDELETE may free the spawner (the
+## release way). The setter must not write the spawner after that drop.
+func test_a_cached_spawn_data_copy_freeing_its_spawner_is_survived(edit_in_place: bool = use_parameters([false, true])) -> void:
+	var script := GDScript.new()
+	script.source_code = "extends BulletVolleyData2D\n@export var target_id := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tBulletFactory2D.debug_free_like_release(instance_from_id(target_id))\n"
+	assert_eq(script.reload(), OK, "hostile data compiles")
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	var data: BulletVolleyData2D = script.new()
+	data.transforms = [Transform2D(), Transform2D()]
+	data.texture_size = Vector2(8, 8)
+	sp.spawn_data = data
+	sp.split_data = BulletSplitData2D.create_preset(BulletSplitData2D.PRESET_BURST_RING)
+	sp.split_enabled = true # a split chain keeps a copy of the spawn data
+	data.set("target_id", sp.get_instance_id())
+	assert_true(sp.shoot_once(), "fired: the copy (with the target) is cached")
+	assert_true(sp.debug_get_pattern_cache_info().get("template_valid", false), "the copy exists")
+	data.set("target_id", 0) # the original never frees: only the copy's drop can
+	# Leave the cache as the copy's only holder: the split volley ends (its
+	# chain drops the copy) and a plain shot replaces the shot's own Ref.
+	factory.clear_active_bullets()
+	await idle(1)
+	sp.split_enabled = false
+	assert_true(sp.shoot_once(), "a plain shot")
+	factory.clear_active_bullets()
+	await idle(1)
+	assert_true(sp.debug_get_pattern_cache_info().get("template_valid", false), "the cached copy is still there")
+	var sp_id := sp.get_instance_id()
+	if edit_in_place:
+		data.emit_changed() # _on_spawn_data_changed drops the copy
+	else:
+		sp.spawn_data = H.make_volley_data(2, 0.0, 30.0) # set_spawn_data drops the copy
+	await idle(1)
+	assert_false(is_instance_id_valid(sp_id), "the copy's PREDELETE freed the spawner")
+	assert_true(is_instance_valid(factory), "the factory survives")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+

@@ -20,6 +20,7 @@ class LaserSpawner2D : public PatternSpawner2D {
 	GDCLASS(LaserSpawner2D, PatternSpawner2D)
 
 public:
+	~LaserSpawner2D() { destroying = true; } // before this class's members drop (PatternSpawner2D)
 	// Serialized ids: never renumber.
 	enum OrphanedLasers : int {
 		ORPHANED_LASERS_FADE_OUT = 0, // every laser fades out (default)

@@ -15,6 +15,7 @@ class BulletSpawner2D : public PatternSpawner2D {
 	GDCLASS(BulletSpawner2D, PatternSpawner2D)
 
 public:
+	~BulletSpawner2D() { destroying = true; } // before this class's members drop (PatternSpawner2D)
 	// What happens to this spawner's in-flight volleys when the spawner
 	// is FREED (never on a reparent / tree exit). Signal connections
 	// live on the emitter, so once the spawner is gone nothing can handle

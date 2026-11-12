@@ -12,6 +12,7 @@
 #include "core/cached_string_names2d.hpp"
 #include "core/collision_shape_helper2d.hpp"
 #include "core/color_math2d.hpp"
+#include "core/drop_ref2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "data/bullet_curves_data2d.hpp"
 #include "data/bullet_volley_data2d.hpp"
@@ -560,7 +561,9 @@ _ALWAYS_INLINE_ void BulletVolley2D::carry_attachment_with_transform(int bullet_
 
 _ALWAYS_INLINE_ void BulletVolley2D::populate_shared_curves_related_data(const Ref<BulletCurvesData2D> &new_curves_data) {
 	if (new_curves_data.is_null()) {
-		shared_bullet_curves_data.unref();
+		// The drop may run a script PREDELETE that frees this volley: nothing
+		// follows it (drop_ref2d never writes the member after the delete).
+		drop_ref2d(shared_bullet_curves_data);
 		return;
 	}
 

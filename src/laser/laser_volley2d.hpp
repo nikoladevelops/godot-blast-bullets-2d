@@ -38,6 +38,11 @@ class LaserVolley2D : public Node2D {
 	friend class BulletFactory2D;
 
 public:
+	// The destructor body runs before the members (and their Refs) drop: a
+	// script Resource among them whose PREDELETE frees this node again is
+	// refused (PREDELETE checks `destroying`), never deleted twice.
+	~LaserVolley2D() { destroying = true; }
+	bool destroying = false;
 	// Refuses a release-build free() while this node runs its own
 	// visibility_changed handlers (core/emit_guard2d.hpp), like the volley.
 	EmitGuardState2D emit_guard;
