@@ -604,7 +604,16 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 		refusal_message = capture.message;
 	}
 	if (laser == nullptr) {
-		result.refusal = ShotRefusal2D::refuse(refusal_message, StringName("factory_refused"), true);
+		result.refusal = ShotRefusal2D::refuse(refusal_message, StringName("factory_refused"), !refused_free_during_shot);
+		return result;
+	}
+	if (refused_free_during_shot) {
+		// User code inside the spawn (the laser's visibility_changed, a
+		// node_added handler) freed this spawner: the free waits for the
+		// latch. Like the bullet twin, the dying spawner configures nothing
+		// and reports nothing; its PREDELETE applies orphaned_lasers to the
+		// laser like to every other.
+		result.refusal = ShotRefusal2D::refuse(String(), StringName("dropped"), false);
 		return result;
 	}
 	// It moves from when the shot was due (exact spacing of timed shots).
