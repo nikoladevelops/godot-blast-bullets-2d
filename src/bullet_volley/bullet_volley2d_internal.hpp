@@ -1167,9 +1167,10 @@ _ALWAYS_INLINE_ void BulletVolley2D::rotate_to_target(int bullet_index, const Ve
 		return;
 	}
 
-	// Normalize diff once for facing direction
-	real_t dist_to_target = diff.length();
-	Vector2 face_dir = diff / dist_to_target;
+	// Normalize diff once for facing direction (safe: a finite but huge
+	// distance squares to INF, and diff / INF is (0, 0): the bullet never
+	// turned toward a far target).
+	const Vector2 face_dir = safe_normalized2d(diff);
 
 	// The basis carries the texture rotation (heading + offset): the
 	// transform's [0] that makes the logical forward face the target is the
@@ -1178,7 +1179,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::rotate_to_target(int bullet_index, const Ve
 	Vector2 target_forward = face_dir.rotated(cache_texture_rotation_radians);
 
 	// Current forward from transform
-	Vector2 current_forward = all_cached_instance_transforms[bullet_index][0].normalized();
+	Vector2 current_forward = safe_normalized2d(all_cached_instance_transforms[bullet_index][0]);
 
 	// Direct delta_rot via cross/dot (one atan2, no get_rotation())
 	real_t dot = current_forward.dot(target_forward);

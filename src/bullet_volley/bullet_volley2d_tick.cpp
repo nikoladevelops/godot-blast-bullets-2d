@@ -1553,11 +1553,12 @@ static _ALWAYS_INLINE_ Vector2 homing_aim_through_drift(const Vector2 &diff, con
 	if (!(speed > 0.0) || (drift.x == 0.0 && drift.y == 0.0)) {
 		return diff;
 	}
-	const real_t dist = diff.length();
-	if (!(dist > 0.0)) {
+	// Safe: a finite but huge diff squares to INF (diff / INF would aim the
+	// bullet against the drift instead of at the target).
+	const Vector2 los = safe_normalized2d(diff);
+	if (los.x == 0.0 && los.y == 0.0) {
 		return diff;
 	}
-	const Vector2 los = diff / dist;
 	const Vector2 own_across = (los * drift.dot(los) - drift) / speed;
 	const real_t across_sq = own_across.length_squared();
 	if (!Math::is_finite(across_sq)) {

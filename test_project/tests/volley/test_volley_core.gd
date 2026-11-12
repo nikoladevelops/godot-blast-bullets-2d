@@ -163,6 +163,27 @@ func test_huge_directions_keep_their_heading(how: String = use_parameters(["sett
 ## a huge gravity, a teleport shift past float range and a fast orbit on a
 ## tiny radius. Every bullet stays finite (an INF pose reached the physics
 ## server and the MultiMesh; a NaN one stuck forever).
+## "Bullet math never turns INF/NaN from finite input": a homing target at a
+## finite but huge distance (its squared distance overflows a float) is still
+## turned toward, with and without an inherited drift (the crab-angle aim).
+func test_homing_turns_toward_a_target_however_far(drift: bool = use_parameters([false, true])) -> void:
+	var problems := []
+	for far in [Vector2(0, 1000), Vector2(0, 1e20), Vector2(-3e25, 3e25)]:
+		var d := H.make_volley_data(1, 100.0, 30.0)
+		d.homing_take_control_of_texture_rotation = true
+		var v := factory.spawn_volley(d, Vector2(20, 0) if drift else Vector2.ZERO)
+		v.bullet_homing_push_back_global_position_target(0, far)
+		for i in 5:
+			factory.debug_advance_time(1.0 / 60.0)
+		var heading: Vector2 = v.get_bullet_direction(0)
+		var want: Vector2 = (far - v.get_bullet_transform(0).origin).normalized() if far.length_squared() < 1e30 else (far / 1e25).normalized()
+		if not heading.is_finite() or heading.dot(want) < 0.9:
+			problems.append("target %s: heading %s, the target lies along %s" % [far, heading, want])
+		v.queue_free()
+	await idle(1)
+	assert_eq(problems, [], "the heading turns toward the target (drift %s)" % drift)
+
+
 func test_extreme_motion_stays_finite(how: String = use_parameters(["speed", "spin", "gravity", "teleport", "orbit", "movement_pattern"])) -> void:
 	var d := H.make_volley_data(2, 100.0, 60.0)
 	if how == "speed" or how == "movement_pattern":
