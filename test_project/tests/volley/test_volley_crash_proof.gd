@@ -930,3 +930,79 @@ func test_a_cached_spawn_data_copy_freeing_its_spawner_is_survived(edit_in_place
 	assert_true(is_instance_valid(factory), "the factory survives")
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
 
+
+## The spawner twin of the setter sweep: every spawner property holding a
+## plugin Resource (and the graze / sound entry arrays). A shot first, so the
+## configs it shares with its volleys hold the hostile resource too; then the
+## script drops its Ref and the property is replaced (null, then a plain one).
+## The PREDELETE frees the spawner the release way: no write after it.
+const SPAWNER_DROP_PROPS := [
+	["BulletSpawner2D", "spawn_data", "BulletVolleyData2D", ""],
+	["BulletSpawner2D", "flock", "BulletFlock2D", "flock_enabled"],
+	["BulletSpawner2D", "split_data", "BulletSplitData2D", "split_enabled"],
+	["BulletSpawner2D", "emitter", "BulletEmitterData2D", "emitter_enabled"],
+	["BulletSpawner2D", "graze_zones", "GrazeZone2D", "graze_enabled"],
+	["BulletSpawner2D", "sound_effects", "BulletSoundData2D", "sound_enabled"],
+	["LaserSpawner2D", "laser_data", "LaserData2D", ""],
+	["LaserSpawner2D", "graze_zones", "GrazeZone2D", "graze_enabled"],
+	["LaserSpawner2D", "sound_effects", "LaserSoundData2D", "sound_enabled"],
+]
+
+
+func _spawner_of(cls: String) -> PatternSpawner2D:
+	var sp: PatternSpawner2D
+	if cls == "LaserSpawner2D":
+		var ls := LaserSpawner2D.new()
+		ls.set_shooting_enabled(false)
+		ls.laser_data = H.make_laser(0.0, 0.0, 0.5, 0.0)
+		sp = ls
+	else:
+		var bs := BulletSpawner2D.new()
+		bs.set_shooting_enabled(false)
+		bs.set_homing_enabled(false)
+		bs.spawn_data = H.make_volley_data(2, 0.0, 30.0)
+		sp = bs
+	sp.pattern_source = PatternSpawner2D.PATTERN_FROM_HELPER_RING
+	sp.helper_bullets_amount = 2
+	add(sp)
+	sp.set_bullet_factory(factory)
+	return sp
+
+
+func test_every_spawner_resource_property_survives_a_predelete_that_frees_the_spawner() -> void:
+	var tpl := make_spawner(H.make_volley_data(1, 0.0, 1.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	for row in SPAWNER_DROP_PROPS:
+		for replacement in ["null", "plain"]:
+			var sp := _spawner_of(row[0])
+			var sp_id := sp.get_instance_id()
+			assert_true(row[1] in sp, "%s.%s exists" % [row[0], row[1]])
+			var hostile: Object = _hostile_of(row[2], sp)
+			if hostile is BulletVolleyData2D:
+				hostile.transforms = [Transform2D(), Transform2D()]
+				hostile.texture_size = Vector2(8, 8)
+			if hostile is LaserData2D:
+				hostile.active_sec = 0.5
+			if hostile is BulletEmitterData2D:
+				sp.set("emitter_spawner_path", sp.get_path_to(tpl))
+			var is_array: bool = row[1] in ["graze_zones", "sound_effects"]
+			sp.set(row[1], [hostile] if is_array else hostile)
+			if row[3] != "":
+				sp.set(row[3], true)
+			sp.shoot_once()
+			hostile = null # the spawner (and what it armed) hold the last Refs
+			var plain: Variant = null if replacement == "null" else ClassDB.instantiate(row[2])
+			if plain is BulletVolleyData2D:
+				plain.transforms = [Transform2D(), Transform2D()]
+			if is_instance_id_valid(sp_id):
+				sp.set(row[1], ([plain] if plain != null else []) if is_array else plain)
+			swallow_errors() # refusals and setup warnings are not this test's subject
+			factory.clear_active_bullets()
+			await idle(2)
+			assert_true(is_instance_valid(factory), "%s.%s (%s): the factory survives" % [row[0], row[1], replacement])
+			var books: Dictionary = factory.debug_assert_no_dangling()
+			assert_true(books.get("ok", false), "%s.%s (%s): books balanced %s" % [row[0], row[1], replacement, books])
+			if is_instance_id_valid(sp_id):
+				(instance_from_id(sp_id) as Node).queue_free()
+			await idle(1)
+			swallow_errors()
+
