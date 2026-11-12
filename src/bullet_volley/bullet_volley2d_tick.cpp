@@ -736,8 +736,11 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 	if (!(w.frequency_hz >= 0.0 && w.amplitude >= 0.0)) {
 		return;
 	}
+	// The waveform starts at the delay (Sine at zero offset), like the
+	// damping: time from the window start, or the distance flown since then
+	// (step_place counts it only from the delay on).
 	const bool phased = w.distance_phased && i < (int)wobble_distance_traveled.size();
-	const real_t phase_base = phased ? wobble_distance_traveled[i] * 0.02 : now;
+	const real_t phase_base = phased ? wobble_distance_traveled[i] * 0.02 : now - w.delay_sec;
 	const real_t damp = (w.damping_per_sec > 0.0 && now > w.delay_sec) ? (real_t)Math::exp(-(double)(w.damping_per_sec * (now - w.delay_sec))) : 1.0;
 	const real_t now_off = w.amplitude * damp * evaluate_wobble_waveform(w.waveform, Math::TAU * w.frequency_hz * phase_base + w.phase);
 	const real_t prev_t = now - (real_t)delta;
@@ -747,7 +750,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 		// Clock continuous: exactly the offset applied last tick.
 		prev_off = w.last_offset;
 	} else if (prev_in && delta > 0.0) {
-		const real_t prev_base = phased ? (wobble_distance_traveled[i] - (*b.direction * all_cached_speed[i]).length() * (real_t)delta) * 0.02 : prev_t;
+		const real_t prev_base = phased ? (wobble_distance_traveled[i] - (*b.direction * all_cached_speed[i]).length() * (real_t)delta) * 0.02 : prev_t - w.delay_sec;
 		const real_t prev_damp = (w.damping_per_sec > 0.0 && prev_t > w.delay_sec) ? (real_t)Math::exp(-(double)(w.damping_per_sec * (prev_t - w.delay_sec))) : 1.0;
 		prev_off = w.amplitude * prev_damp * evaluate_wobble_waveform(w.waveform, Math::TAU * w.frequency_hz * prev_base + w.phase);
 	}
@@ -876,7 +879,9 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_pattern_and_forces(const MoveTick2D &t
 			}
 		}
 	}
-	if (is_wobble_feature_enabled && i < (int)wobble_distance_traveled.size()) {
+	// Distance-phased wobble counts the flight from its delay on (the
+	// straight flight before it is not part of its waveform).
+	if (is_wobble_feature_enabled && i < (int)wobble_distance_traveled.size() && i < (int)all_bullet_wobble.size() && curves_elapsed_time >= all_bullet_wobble[i].delay_sec) {
 		wobble_distance_traveled[i] += b.velocity_delta.length();
 	}
 }
