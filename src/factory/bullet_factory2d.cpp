@@ -298,6 +298,10 @@ void BulletFactory2D::_notification(int p_what) {
 		return;
 	}
 	if (p_what == NOTIFICATION_PREDELETE) {
+		if (destroying) {
+			cancel_free(); // a free from user code the destructor ran (a dropped member Ref)
+			return;
+		}
 		if (emit_guard.depth > 0 && predelete_state == PREDELETE_NONE) {
 			// Freed from a handler of one of its own signals (a release
 			// build: debug builds refuse first). The emit queues it.

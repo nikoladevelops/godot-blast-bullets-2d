@@ -1190,3 +1190,25 @@ func test_a_reset_whose_drops_free_the_factory_is_survived(what: String = use_pa
 	assert_false(is_instance_id_valid(f_id), "the dropped %s freed the factory" % what)
 	assert_true(is_instance_valid(factory), "the test factory survives")
 
+
+## The factory's own default flock (get_default_flock) lives until the factory's
+## destructor; a script given to it that frees the factory from its PREDELETE
+## must be refused there, never delete the factory twice.
+func test_a_scripted_default_flock_freeing_the_factory_is_refused() -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(1)
+	var script := GDScript.new()
+	script.source_code = "extends BulletFlock2D\nvar target_id := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tinstance_from_id(target_id).free()\n"
+	assert_eq(script.reload(), OK, "hostile flock compiles")
+	var flock: BulletFlock2D = f.get_default_flock()
+	flock.set_script(script)
+	flock.set("target_id", f.get_instance_id())
+	assert_eq(flock.get("target_id"), f.get_instance_id(), "the script holds its target")
+	flock = null # the factory holds the last Ref
+	var f_id := f.get_instance_id()
+	f.free()
+	await idle(1)
+	assert_false(is_instance_id_valid(f_id), "freed once")
+	assert_true(is_instance_valid(factory), "the test factory survives")
+

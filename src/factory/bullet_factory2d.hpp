@@ -71,10 +71,20 @@ void warn_if_spawn_invisible(const Ref<BulletVolleyData2D> &spawn_data, const ch
 class BulletFactory2D : public Node2D {
 	GDCLASS(BulletFactory2D, Node2D)
 
+public:
+	// The destructor body runs before the members (and their Refs) drop: a
+	// script Resource among them (the default flock) whose PREDELETE frees
+	// this factory again is refused (PREDELETE checks `destroying`), never
+	// deleted twice.
+	~BulletFactory2D() { destroying = true; }
+	bool destroying = false;
+
+private:
 	// FactoryOperationGuard (shared/factory_operation_guard2d.hpp) drives the
 	// busy/processing/debugger state machine for structural ops. It needs the
 	// private setters, so it is a friend instead of going through Godot binds.
 	friend class FactoryOperationGuard;
+	friend class BulletVolley2D; // note_volley_spawned from enable_volley
 
 public:
 	// Refuses a release-build free() while this node emits (core/emit_guard2d.hpp).
