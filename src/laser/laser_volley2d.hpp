@@ -384,7 +384,9 @@ private:
 	int applied_z_index = 0;
 	int applied_body_mode = 0;
 	uint64_t applied_looks_serial = 0;
-	void apply_looks(const LaserData2D &d, bool force);
+	// False when a dropped look's PREDELETE freed or queued this laser (or
+	// freed the factory): stop touching it.
+	bool apply_looks(const LaserData2D &d, bool force);
 	// Baked looks (per life).
 	// The LaserData2D animations, baked per shot under the shared SpriteFrames
 	// rules (sprite/sprite_anim2d.hpp) and sampled on the laser's own clocks.
