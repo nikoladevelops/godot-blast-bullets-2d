@@ -97,6 +97,9 @@ TypedArray<BulletAttachment2D> BulletVolley2D::all_bullets_set_attachment_to_nul
 }
 
 void BulletVolley2D::all_bullets_set_attachment(const Ref<PackedScene> &attachment_scene, const Vector2 &bullet_attachment_offset, bool stick_relative_to_bullet, int bullet_index_start, int bullet_index_end_inclusive) {
+	if (reject_pooled_handle("all_bullets_set_attachment")) {
+		return; // a stale handle carries nothing into the next life
+	}
 	// Each attach runs attachment callbacks (user code): a freed volley or
 	// factory ends the loop.
 	const uint64_t self_id = get_instance_id();
@@ -115,6 +118,9 @@ void BulletVolley2D::all_bullets_set_attachment(const Ref<PackedScene> &attachme
 }
 
 void BulletVolley2D::bullet_set_attachment(int bullet_index, const Ref<PackedScene> &attachment_scene, const Vector2 &bullet_attachment_offset, bool stick_relative_to_bullet) {
+	if (reject_pooled_handle("bullet_set_attachment")) {
+		return; // a stale handle carries nothing into the next life
+	}
 	if (!validate_bullet_index(bullet_index, "bullet_set_attachment")) {
 		return;
 	}

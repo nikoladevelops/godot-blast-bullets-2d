@@ -101,6 +101,9 @@ void BulletVolley2D::bullet_set_custom_data(int bullet_index, const Ref<Resource
 	// A replaced Ref's script PREDELETE may free this volley: refused here
 	// (finished with queue_free), so the rest of the setter runs on a live one.
 	GuardedScope2D drop_guard(this, emit_guard);
+	if (reject_pooled_handle("bullet_set_custom_data")) {
+		return; // a stale handle carries nothing into the next life
+	}
 	if (!validate_bullet_index(bullet_index, "bullet_set_custom_data")) {
 		return;
 	}
@@ -118,6 +121,9 @@ void BulletVolley2D::all_bullets_set_custom_data(const Ref<Resource> &new_custom
 	// A replaced Ref's script PREDELETE may free this volley: refused here
 	// (finished with queue_free), so the rest of the setter runs on a live one.
 	GuardedScope2D drop_guard(this, emit_guard);
+	if (reject_pooled_handle("all_bullets_set_custom_data")) {
+		return; // a stale handle carries nothing into the next life
+	}
 	for_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_custom_data", [&](int i) { bullet_set_custom_data(i, new_custom_data); });
 }
 

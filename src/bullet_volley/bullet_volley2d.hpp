@@ -319,6 +319,9 @@ public:
 
 	_ALWAYS_INLINE_ void set_shared_bullets_custom_data(const Ref<Resource> &new_shared_bullets_custom_data) {
 		GuardedScope2D drop_guard(this, emit_guard); // the old data's script PREDELETE may free this volley
+		if (reject_pooled_handle("set_shared_bullets_custom_data")) {
+			return; // a stale handle carries nothing into the next life
+		}
 		shared_bullets_custom_data = new_shared_bullets_custom_data;
 	}
 

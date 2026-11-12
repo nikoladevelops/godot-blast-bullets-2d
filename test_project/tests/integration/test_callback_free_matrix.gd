@@ -194,6 +194,35 @@ func test_a_volley_cleared_inside_its_own_deletion_never_returns_to_the_pool(rel
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
 
 
+## Writes on a pooled (stale) handle are refused, so a pooled volley carries
+## nothing into its next life: an attachment or custom data set on it would
+## otherwise be released by the reuse itself (begin_life), where the callback
+## or the resource's PREDELETE may free the volley mid-spawn.
+func test_a_pooled_handle_refuses_attachments_and_custom_data() -> void:
+	var d := _data(false)
+	d.shared_bullet_attachment = null
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.clear_all_bullets()
+	await idle(1)
+	assert_true(v.is_pooled(), "pooled")
+	AttachmentHookProbe2D.hook_on = ["disable"]
+	AttachmentHookProbe2D.hook = func() -> void:
+		if is_instance_valid(v):
+			v.free()
+	v.bullet_set_attachment(0, probe_scene, Vector2.ZERO, true)
+	v.all_bullets_set_attachment(probe_scene, Vector2.ZERO, true)
+	v.bullet_set_custom_data(0, Resource.new())
+	v.all_bullets_set_custom_data(Resource.new())
+	v.set_shared_bullets_custom_data(Resource.new())
+	var stale := " this volley is in the pool (its last bullet died), so this handle is stale. Spawn a new volley instead."
+	expect_error_sequence(["bullet_set_attachment:" + stale, "all_bullets_set_attachment:" + stale, "bullet_set_custom_data:" + stale, "all_bullets_set_custom_data:" + stale, "set_shared_bullets_custom_data:" + stale])
+	var again: BulletVolley2D = factory.spawn_volley(d)
+	assert_eq(again, v, "the pool reuses it")
+	assert_eq(AttachmentHookProbe2D.fired, 0, "no callback of a refused attachment ran in the new life")
+	assert_null(again.bullet_get_custom_data(0), "no custom data carried over")
+	assert_null(again.get_shared_bullets_custom_data(), "no shared custom data carried over")
+
+
 func test_freeing_inside_on_bullet_enable_of_a_wake_never_touches_freed_memory() -> void:
 	var problems: Array = []
 	for victim in VICTIMS:
