@@ -1078,3 +1078,28 @@ func test_an_evicted_split_copy_freeing_the_factory_is_survived() -> void:
 	assert_false(is_instance_id_valid(f_id), "the evicted copy's PREDELETE freed the factory (queued, then gone)")
 	assert_true(is_instance_valid(factory), "the test factory survives")
 
+
+## A manual one-shot's bake holds its layer; the factory drops that Ref when
+## the game no longer holds the layer (pruned in the sweep once idle) or on
+## clear_sprite_effects(). A scripted layer's PREDELETE that frees the factory
+## must not run under the factory's own bake bookkeeping.
+func test_a_dropped_effect_layer_freeing_the_factory_is_survived(path: String = use_parameters(["prune", "clear"])) -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(1)
+	var holder := [_hostile_of("EffectLayerData2D", f)]
+	(holder[0] as EffectLayerData2D).sprite_frames = H.make_effect_frames(2, 30.0)
+	assert_gte(f.spawn_layer_effect(holder[0], Transform2D.IDENTITY), 0, "the effect plays")
+	holder.clear() # the factory's bake holds the layer's last Ref
+	var f_id := f.get_instance_id()
+	if path == "clear":
+		f.clear_sprite_effects()
+	else:
+		for i in 30: # the effect plays out, then the idle bake is pruned
+			if not is_instance_id_valid(f_id) or (instance_from_id(f_id) as Node).is_queued_for_deletion():
+				break
+			f.debug_advance_time(1.0 / 30.0)
+	await idle(1)
+	assert_false(is_instance_id_valid(f_id), "the layer's PREDELETE freed the factory (%s)" % path)
+	assert_true(is_instance_valid(factory), "the test factory survives")
+
