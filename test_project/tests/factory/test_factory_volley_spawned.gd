@@ -139,6 +139,28 @@ func test_handlers_may_spawn_pause_or_free_the_factory() -> void:
 	expect_no_errors()
 
 
+func test_a_pause_keeps_the_rest_of_the_batch_for_the_resume() -> void:
+	# The doc: "pause the factory (the rest waits for the resume)". Like the
+	# split and emitter flushes, the unannounced rest is carried over, ahead
+	# of what was spawned meanwhile, each still exactly once.
+	var seen := []
+	factory.volley_spawned.connect(func(v: BulletVolley2D, _s: Object) -> void:
+		seen.append(v)
+		if seen.size() == 1:
+			factory.is_factory_processing_bullets = false)
+	var a := factory.spawn_volley(H.make_volley_data(1))
+	var b := factory.spawn_volley(H.make_volley_data(2))
+	var c := factory.spawn_volley(H.make_volley_data(3))
+	step_factory(1, DT)
+	assert_eq(seen, [a], "the pause stops the batch after the handler that paused")
+	var late := factory.spawn_volley(H.make_volley_data(4)) # spawned while paused
+	factory.is_factory_processing_bullets = true
+	step_factory(1, DT)
+	assert_eq(seen, [a, b, c, late], "the rest of the batch first, then the spawn made during the pause")
+	step_factory(3, DT)
+	assert_eq(seen.size(), 4, "each life exactly once")
+
+
 func test_a_handler_freeing_the_factory_is_survived() -> void:
 	var f := BulletFactory2D.new()
 	add(f)
