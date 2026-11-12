@@ -163,8 +163,12 @@ int BulletVolley2D::replay_paused_overlaps() {
 		if (collision_dedup_by_object) {
 			mark_collision_queued(p.bullet_index, p.target_id);
 		}
-		all_collided_bullets.push_back(record);
-		++queued;
+		// Shape mode: every shape pair (or parked record) counts separately.
+		const int copies = p.replays(collision_dedup_by_object);
+		for (int c = 0; c < copies; ++c) {
+			all_collided_bullets.push_back(record);
+			++queued;
+		}
 	}
 	return queued;
 }

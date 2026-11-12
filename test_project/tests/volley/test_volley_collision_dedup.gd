@@ -316,3 +316,70 @@ func test_a_wake_inside_a_target_while_paused_replays_on_resume() -> void:
 			break
 	assert_eq(hits, 1, "the parked overlap replays exactly once")
 	assert_eq(v.get_bullet_collision_count(0), 1, "and counts it")
+
+
+## Shape mode: "every shape record counts, signals and bounces separately".
+## A handler that pauses the factory on the first record parks the rest of
+## the window for the resume; three shapes of one target are three records
+## and must stay three hits (the parked set used to keep one per target).
+func test_a_pause_mid_drain_keeps_every_shape_record() -> void:
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(800, 0)
+	wall.collision_layer = 4
+	wall.collision_mask = 2
+	for offset in [Vector2.ZERO, Vector2(4, 0), Vector2(8, 0)]:
+		var cs := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(24, 120)
+		cs.shape = box
+		cs.position = offset
+		wall.add_child(cs)
+	add(wall)
+	await physics(2)
+	var reported := [0]
+	var paused_once := [false]
+	factory.body_entered.connect(func(_t: Object, _v: BulletVolley2D, _i: int) -> void:
+		reported[0] += 1
+		if not paused_once[0]:
+			paused_once[0] = true
+			factory.set_is_factory_processing_bullets(false))
+	var v: BulletVolley2D = factory.spawn_volley(_resting_data(Vector2(804, 0)))
+	v.set_collision_dedup_by_object(false)
+	await _wait(func() -> bool: return paused_once[0])
+	assert_true(paused_once[0], "the first record paused the factory")
+	await idle(2)
+	factory.set_is_factory_processing_bullets(true)
+	await physics(4)
+	assert_eq(v.get_bullet_collision_count(0), 3, "three overlapping shapes, three counted hits")
+	assert_eq(reported[0], 3, "and three reported")
+
+
+## The same in shape mode for an overlap that starts while the factory is
+## paused: each shape pair still inside at the resume is one hit (object mode
+## keeps one per target: test_volley_pause_overlaps).
+func test_an_overlap_started_while_paused_counts_every_shape_in_shape_mode() -> void:
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(1000, 0)
+	wall.collision_layer = 4
+	wall.collision_mask = 2
+	for offset in [Vector2.ZERO, Vector2(4, 0), Vector2(8, 0)]:
+		var cs := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(24, 120)
+		cs.shape = box
+		cs.position = offset
+		wall.add_child(cs)
+	add(wall)
+	await physics(2)
+	var reported := [0]
+	factory.body_entered.connect(func(_t: Object, _v: BulletVolley2D, _i: int) -> void: reported[0] += 1)
+	factory.set_is_factory_processing_bullets(false)
+	var v: BulletVolley2D = factory.spawn_volley(_resting_data(Vector2(1004, 0)))
+	v.set_collision_dedup_by_object(false)
+	await physics(4) # the overlap starts (and is parked) while paused
+	assert_eq(v.get_bullet_collision_count(0), 0, "nothing counted while paused")
+	factory.set_is_factory_processing_bullets(true)
+	await physics(4)
+	assert_eq(v.get_bullet_collision_count(0), 3, "three shapes, three hits on the resume")
+	assert_eq(reported[0], 3, "and three reported")
+
