@@ -19,7 +19,16 @@ bool BulletVolley2D::enable_volley_for_script(const Ref<BulletVolleyData2D> &dat
 	if (!BulletFactory2D::validate_owner_spawner_id(spawner_id, "enable_volley")) {
 		return false;
 	}
-	return enable_volley(*data.ptr(), new_inherited_velocity_offset, spawner_id);
+	const uint64_t self_id = get_instance_id();
+	if (!enable_volley(*data.ptr(), new_inherited_velocity_offset, spawner_id)) {
+		return false;
+	}
+	// A new life (volley_spawned: "whatever started it"), announced at the
+	// factory's next step like a spawn.
+	if (ObjectDB::get_instance(ObjectID(self_id)) == this && bullet_factory != nullptr && factory_alive()) {
+		bullet_factory->note_volley_spawned(this, owner_spawner_id);
+	}
+	return true;
 }
 
 void BulletVolley2D::force_delete() {

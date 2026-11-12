@@ -599,7 +599,8 @@ bool BulletFactory2D::announce_spawned_volleys(const bool &alive) {
 		// Only the life that was spawned, still going: a volley cleared,
 		// pooled, reused or freed before this sweep is skipped.
 		BulletVolley2D *volley = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(note.volley_id)));
-		if (volley == nullptr || volley->is_queued_for_deletion() || volley->is_pooled() || volley->get_life_id() != note.life_id) {
+		// Parked counts as ended too (cleared with auto pooling off).
+		if (volley == nullptr || volley->is_queued_for_deletion() || !volley->is_volley_active() || volley->get_life_id() != note.life_id) {
 			continue;
 		}
 		// A spawner freed since is reported as null.
