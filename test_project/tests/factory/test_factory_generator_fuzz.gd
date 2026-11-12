@@ -391,6 +391,25 @@ func test_an_open_edge_carries_both_endpoints() -> void:
 	assert_eq(problems, [], "open lines include both endpoints, no slot stacked")
 
 
+## helper_star_polygon_base_rotation "rotates the whole star": with any
+## vertex bias the turned star is the unturned one rotated rigidly.
+func test_star_polygon_base_rotation_turns_the_whole_star() -> void:
+	var problems := []
+	for bias in [0.0, 2.0, 5.0]:
+		var base: Array = BulletPatterns2D.helper_generate_transforms_star_polygon(10, Transform2D(), 5, 150.0, bias, 0.0)
+		for rot in [0.1, TAU / 20.0, TAU / 10.0, PI / 2.0, 2.0, -0.7]:
+			var turned: Array = BulletPatterns2D.helper_generate_transforms_star_polygon(10, Transform2D(), 5, 150.0, bias, rot)
+			var worst := 0.0
+			for t in turned:
+				var best := INF
+				for b in base:
+					best = minf(best, (t as Transform2D).origin.distance_to((b as Transform2D).origin.rotated(rot)))
+				worst = maxf(worst, best)
+			if worst > 0.01:
+				problems.append("bias %s, base_rotation %.4f: a slot sits %.2f px off the rotated star" % [bias, rot, worst])
+	assert_eq(problems, [], "base_rotation turns the star rigidly")
+
+
 func test_side_spread_skip() -> void:
 	var m := MARKER
 	var base: Array = BulletPatterns2D.helper_generate_transforms_circle(6, m, 150.0, true, 0.0, 0, 0, false, 0, 32.0, false, 0.0, 1, 0.2, 0, 0, 0, 0, PackedFloat32Array(), 0, 0, 1)
