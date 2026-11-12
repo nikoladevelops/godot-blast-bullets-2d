@@ -254,7 +254,6 @@ bool LaserSpawner2D::adopt_live_laser(const Variant &laser) {
 		return false;
 	}
 	l->owner_spawner_id = get_instance_id();
-	l->signals_to_factory = false;
 	return true;
 }
 
@@ -695,7 +694,9 @@ void LaserSpawner2D::on_predelete_owned(BulletFactory2D *factory) {
 				laser->end_laser(true);
 				break;
 			case ORPHANED_LASERS_HAND_TO_FACTORY:
-				laser->signals_to_factory = true;
+				// Factory-owned from now on (like a handed-over volley): its
+				// signals reach the factory and it is listed as the factory's.
+				laser->owner_spawner_id = 0;
 				break;
 			case ORPHANED_LASERS_REMOVE:
 				laser->end_laser(false);

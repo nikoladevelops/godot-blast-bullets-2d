@@ -203,7 +203,6 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 	factory_life = p_factory != nullptr ? p_factory->life_token() : std::shared_ptr<bool>();
 	data = p_data;
 	owner_spawner_id = owner_id;
-	signals_to_factory = false;
 	pattern_target_warned = false;
 	charge_announced = false;
 	ended_early = false;
@@ -290,7 +289,6 @@ void LaserVolley2D::release_life() {
 	guarded_user_call2d(this, emit_guard, [&]() {
 		data.unref();
 		owner_spawner_id = 0;
-		signals_to_factory = false;
 		inherited_velocity = Vector2();
 		own_time_scale = 1.0;
 		track_detector.reset();
@@ -517,12 +515,9 @@ bool LaserVolley2D::alive_after_user_code(uint64_t self_id, uint32_t life) const
 Object *LaserVolley2D::resolve_emitter() const {
 	if (owner_spawner_id != 0) {
 		Object *owner = ObjectDB::get_instance(ObjectID(owner_spawner_id));
-		if (owner != nullptr) {
-			return owner;
-		}
-		if (!signals_to_factory) {
-			return nullptr; // an orphan keeps firing silently
-		}
+		// A spawner freed under Keep Firing leaves a silent orphan (Hand To
+		// Factory zeroes the owner, so the laser routes to the factory).
+		return owner;
 	}
 	return factory != nullptr && factory_life != nullptr && *factory_life ? (Object *)factory : nullptr;
 }
@@ -664,7 +659,7 @@ bool LaserVolley2D::hitting_phase() const {
 	}
 
 LaserSpawner2D *LaserVolley2D::get_owner_spawner() const {
-	if (owner_spawner_id == 0 || pooled || signals_to_factory) {
+	if (owner_spawner_id == 0 || pooled) {
 		return nullptr;
 	}
 	LaserSpawner2D *spawner = Object::cast_to<LaserSpawner2D>(ObjectDB::get_instance(ObjectID(owner_spawner_id)));
@@ -702,7 +697,6 @@ bool LaserVolley2D::detach_from_spawner() {
 		return false;
 	}
 	owner_spawner_id = 0;
-	signals_to_factory = false;
 	return true;
 }
 

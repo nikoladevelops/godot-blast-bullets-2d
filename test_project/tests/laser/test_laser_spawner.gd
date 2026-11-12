@@ -212,6 +212,10 @@ func test_orphan_policies(policy: int = use_parameters([0, 1, 2, 3])) -> void:
 		LaserSpawner2D.ORPHANED_LASERS_HAND_TO_FACTORY:
 			assert_eq(l.get_phase(), LaserVolley2D.PHASE_ACTIVE, "keeps firing")
 			assert_eq(heard, [LaserVolley2D.PHASE_GROWING, LaserVolley2D.PHASE_ACTIVE], "signalling on the factory (its first tick ran after the free)")
+			# Factory-owned from now on, like a handed-over volley: listed with
+			# the factory's own lasers, and detaching it changes nothing.
+			assert_true(factory.get_lasers_owned_by(null).has(l), "listed as the factory's (get_lasers_owned_by(null))")
+			assert_false(l.detach_from_spawner(), "already a factory laser: no change")
 		LaserSpawner2D.ORPHANED_LASERS_REMOVE:
 			assert_true(l.is_pooled(), "gone at once")
 
