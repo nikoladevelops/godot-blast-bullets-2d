@@ -56,21 +56,35 @@ bool BulletFactory2D::split_has_room() {
 	return false;
 }
 
+// Dropped requests keep user Resources (custom data, curves, the chain, the
+// spawn data copy): the last Ref's script PREDELETE is user code that may free
+// this factory. They drop last, from a local, under the factory's guard (a
+// free is refused and finished with queue_free), after every write.
+void BulletFactory2D::drop_split_requests_guarded(std::vector<SplitRequest2D> &dropped) {
+	if (!dropped.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { dropped.clear(); });
+	}
+}
+
 void BulletFactory2D::drop_pending_splits() {
-	pending_splits.clear();
+	std::vector<SplitRequest2D> dropped;
+	dropped.swap(pending_splits);
 	// The cached child templates go too: they keep the sources' sub-resources
 	// (textures, shapes, materials) alive past a reset.
-	split_templates.clear();
+	std::unordered_map<uint64_t, Ref<BulletVolleyData2D>> old_templates;
+	old_templates.swap(split_templates);
 	// A flush running right now (a reset from one of its handlers) stops
 	// spawning the rest of its batch.
 	++split_drop_epoch;
+	drop_split_requests_guarded(dropped);
+	if (!old_templates.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { old_templates.clear(); });
+	}
 }
 
 void BulletFactory2D::drop_pending_splits_for_key(const PoolKey &key) {
-	pending_splits.erase(std::remove_if(pending_splits.begin(), pending_splits.end(), [&](const SplitRequest2D &r) {
-		return r.parent_key == key;
-	}),
-			pending_splits.end());
+	std::vector<SplitRequest2D> dropped;
+	take_split_requests_if(dropped, [&](const SplitRequest2D &r) { return r.parent_key == key; });
 	// A running flush (a scoped reset from one of its handlers) skips the
 	// rest of that bucket's requests and keeps spawning the others.
 	if (split_flush_running) {
@@ -80,6 +94,7 @@ void BulletFactory2D::drop_pending_splits_for_key(const PoolKey &key) {
 			}
 		}
 	}
+	drop_split_requests_guarded(dropped);
 }
 
 void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int policy) {
@@ -87,11 +102,9 @@ void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int polic
 		return; // Keep Flying: the children fly as silent orphans
 	}
 	const bool drop = policy == 2 || policy == 3;
+	std::vector<SplitRequest2D> dropped;
 	if (drop) {
-		pending_splits.erase(std::remove_if(pending_splits.begin(), pending_splits.end(), [&](const SplitRequest2D &r) {
-			return r.owner_id == owner_spawner_id;
-		}),
-				pending_splits.end());
+		take_split_requests_if(dropped, [&](const SplitRequest2D &r) { return r.owner_id == owner_spawner_id; });
 	} else {
 		for (SplitRequest2D &r : pending_splits) {
 			if (r.owner_id == owner_spawner_id) {
@@ -100,6 +113,7 @@ void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int polic
 		}
 	}
 	if (!split_flush_running) {
+		drop_split_requests_guarded(dropped);
 		return;
 	}
 	// The running flush: the request it is spawning right now only changes
@@ -115,6 +129,7 @@ void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int polic
 			r.owner_id = 0;
 		}
 	}
+	drop_split_requests_guarded(dropped);
 }
 
 void BulletFactory2D::reown_pending_requests(uint64_t volley_id, int life, uint64_t new_owner_id) {

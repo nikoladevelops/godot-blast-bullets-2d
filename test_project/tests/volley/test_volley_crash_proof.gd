@@ -1103,3 +1103,64 @@ func test_a_dropped_effect_layer_freeing_the_factory_is_survived(path: String = 
 	assert_false(is_instance_id_valid(f_id), "the layer's PREDELETE freed the factory (%s)" % path)
 	assert_true(is_instance_valid(factory), "the test factory survives")
 
+
+## A volley's custom data is the resource a game most often scripts. When the
+## volley holds its last Ref, pooling the volley (release_life) drops it, and
+## its PREDELETE may free the factory (the release way): the drain must not
+## go on into the dead factory's pool. Per-bullet and shared, by clear and
+## by expiry.
+func test_custom_data_freeing_the_factory_when_the_volley_pools_is_survived(case: String = use_parameters(["bullet_clear", "shared_clear", "bullet_expiry"])) -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(1)
+	var v: BulletVolley2D = f.spawn_volley(H.make_volley_data(2, 0.0, 0.05 if case == "bullet_expiry" else 30.0))
+	var held := [_hostile_of("Resource", f)]
+	var hostile_ref: WeakRef = weakref(held[0])
+	if case == "shared_clear":
+		v.set_shared_bullets_custom_data(held[0])
+	else:
+		v.bullet_set_custom_data(0, held[0])
+	held.clear() # the volley holds the last Ref
+	var f_id := f.get_instance_id()
+	if case == "bullet_expiry":
+		f.life_time_over.connect(func(_v: BulletVolley2D, _i: int) -> void: pass)
+		for i in 10:
+			if not is_instance_id_valid(f_id) or (instance_from_id(f_id) as Node).is_queued_for_deletion():
+				break
+			f.debug_advance_time(1.0 / 30.0)
+	else:
+		v.clear_all_bullets()
+	await idle(1)
+	assert_null(hostile_ref.get_ref(), "%s: the pool dropped the custom data" % case)
+	assert_false(is_instance_id_valid(f_id), "%s: its PREDELETE freed the factory" % case)
+	assert_true(is_instance_valid(factory), "the test factory survives")
+
+
+## A queued split keeps its bullet's custom data (keep_custom_data). When the
+## request holds the last Ref and a structural call drops the queue (reset,
+## free_active_bullets) before the flush, the drop runs the resource's
+## PREDELETE, which may free the factory: the call must not go on writing it.
+func test_a_dropped_split_queue_freeing_the_factory_is_survived(call: String = use_parameters(["reset", "free_active_bullets"])) -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(1)
+	var d := H.make_volley_data(1, 0.0, 30.0)
+	var v: BulletVolley2D = f.spawn_volley(d)
+	var stage := BulletSplitStage2D.new()
+	stage.count = 1
+	var chain := BulletSplitData2D.new()
+	chain.stages = [stage]
+	assert_true(v.split_set_data(chain, d), "armed")
+	var held := [_hostile_of("Resource", f)]
+	var hostile_ref: WeakRef = weakref(held[0])
+	v.bullet_set_custom_data(0, held[0])
+	held.clear()
+	v.split_bullet(0) # queued; the parent pools and drops its own Ref
+	assert_eq(int(f.debug_get_split_stats()["pending"]), 1, "the request waits for the flush")
+	assert_not_null(hostile_ref.get_ref(), "only the request holds the custom data now")
+	var f_id := f.get_instance_id()
+	f.call(call)
+	await idle(1)
+	assert_null(hostile_ref.get_ref(), "%s dropped the request" % call)
+	assert_false(is_instance_id_valid(f_id), "%s: the PREDELETE freed the factory" % call)
+	assert_true(is_instance_valid(factory), "the test factory survives")

@@ -1130,6 +1130,22 @@ private:
 	bool flush_splits(const bool &alive);
 	// Drops every pending split (reset, free_active_bullets, teardown).
 	void drop_pending_splits();
+	void drop_split_requests_guarded(std::vector<SplitRequest2D> &dropped);
+	// Moves the pending requests `pred` picks into `out` (kept order), never
+	// destroying one here: a dropped Ref's PREDELETE is user code.
+	template <typename Pred>
+	void take_split_requests_if(std::vector<SplitRequest2D> &out, Pred pred) {
+		std::vector<SplitRequest2D> kept;
+		kept.reserve(pending_splits.size());
+		for (SplitRequest2D &r : pending_splits) {
+			if (pred(r)) {
+				out.push_back(std::move(r));
+			} else {
+				kept.push_back(std::move(r));
+			}
+		}
+		pending_splits.swap(kept); // `kept` now holds only moved-from (empty) requests
+	}
 	// Scoped reset/free: drops the splits whose PARENTS were in this pool
 	// key's bucket (the rest of a running flush keeps spawning).
 	void drop_pending_splits_for_key(const PoolKey &key);
