@@ -435,6 +435,14 @@ Dictionary PatternSpawner2D::debug_get_preview_stats() const {
 	d["last_rebuild_usec"] = (int64_t)preview.last_rebuild_usec;
 	d["dots_draws"] = live_preview_dots() != nullptr ? preview.dots_layer->debug_draw_count : 0;
 	d["arrows_draws"] = live_preview_arrows() != nullptr ? preview.arrows_layer->debug_draw_count : 0;
+	// The glyph sizes the layers draw with (0 = hidden).
+	const PatternPreviewLayer2D *dots = live_preview_dots();
+	const PatternPreviewLayer2D *arrows = live_preview_arrows();
+	d["dot_radius"] = dots != nullptr ? dots->dot_radius : 0.0f;
+	d["arrow_length"] = arrows != nullptr ? arrows->arrow_length : 0.0f;
+	d["arrow_width"] = arrows != nullptr ? arrows->arrow_width : 0.0f;
+	d["arrow_head_length"] = arrows != nullptr ? arrows->arrow_head_length : 0.0f;
+	d["arrow_head_width"] = arrows != nullptr ? arrows->arrow_head_width : 0.0f;
 	return d;
 }
 
@@ -869,8 +877,15 @@ void PatternSpawner2D::rebuild_preview_body() {
 	if (!(glyph_scale > 0.0) || !Math::is_finite(glyph_scale)) {
 		glyph_scale = 1.0;
 	}
-	const real_t dot_radius = (real_t)(preview.dot_radius * glyph_scale);
-	const real_t arrow_gap = (real_t)(preview.arrow_gap * glyph_scale);
+	// Both scales accept any finite value, so a glyph may overflow a float
+	// while the dots stay finite: such a glyph is hidden (0, like the ring
+	// overlay below), never handed to the canvas as INF.
+	auto glyph_size = [glyph_scale](double base) -> real_t {
+		const real_t size = (real_t)(base * glyph_scale);
+		return Math::is_finite(size) ? size : (real_t)0.0;
+	};
+	const real_t dot_radius = glyph_size(preview.dot_radius);
+	const real_t arrow_gap = glyph_size(preview.arrow_gap);
 	// A laser's beams are world lengths: drawn in holder space, they divide by
 	// the holder's scale (exact for uniform scale, rotation and mirroring).
 	real_t beam_length = preview_beam_length();
@@ -887,11 +902,11 @@ void PatternSpawner2D::rebuild_preview_body() {
 	// A beam starts at its muzzle (the dot): the arrow, drawn from outside the
 	// dot, ends exactly where the beam ends.
 	const real_t arrow_offset = dot_radius + arrow_gap;
-	const real_t arrow_length = beam_length >= (real_t)0.0 ? Math::max((real_t)0.0, beam_length - arrow_offset) : (real_t)(preview.arrow_length * glyph_scale);
+	const real_t arrow_length = beam_length >= (real_t)0.0 ? Math::max((real_t)0.0, beam_length - arrow_offset) : glyph_size(preview.arrow_length);
 	const real_t band_width = beam_length > (real_t)0.0 && beam_width > (real_t)0.0 && Math::is_finite(beam_width) ? beam_width : (real_t)0.0;
-	const real_t arrow_width = (real_t)(preview.arrow_width * glyph_scale);
-	const real_t arrow_head_length = (real_t)(preview.arrow_head_length * glyph_scale);
-	const real_t arrow_head_width = (real_t)(preview.arrow_head_width * glyph_scale);
+	const real_t arrow_width = glyph_size(preview.arrow_width);
+	const real_t arrow_head_length = glyph_size(preview.arrow_head_length);
+	const real_t arrow_head_width = glyph_size(preview.arrow_head_width);
 	// Snapshot into the layers: _draw() repaints this data on every engine
 	// redraw by itself, so zoom/pan/selection/idle can never wipe the gizmo.
 	// (One-shot RenderingServer canvas_item_add_* calls cannot do this: the
