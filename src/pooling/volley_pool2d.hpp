@@ -20,7 +20,7 @@ class BulletVolley2D;
 
 class VolleyPool {
 public:
-	// Caller must always provide the full PoolKey (amount + shape). No int-only overloads.
+	// Caller must always provide the full PoolKey (amount + shape + colors). No int-only overloads.
 	void push(BulletVolley2D *multimesh, const PoolKey &key);
 
 	// Exact bucket lookup. Returns nullptr when empty/missing.
@@ -38,7 +38,7 @@ public:
 	// Gets the total amount of multimeshes currently present in the object pool
 	int get_total_amount_pooled();
 
-	// True info: per exact key (amount + shape), no aggregation that hides shape split
+	// True info: per exact key (amount + shape + colors), no aggregation that hides shape split
 	std::map<PoolKey, int, std::less<PoolKey>> get_pool_info();
 
 	bool try_remove_instance(BulletVolley2D *target, const PoolKey &key);

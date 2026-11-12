@@ -42,7 +42,7 @@ struct PoolKeyHash {
 	}
 };
 
-// GDScript-visible pool key. Single source of truth for callers: they must always provide amount_bullets + shape.
+// GDScript-visible pool key. Single source of truth for callers: they must always provide amount_bullets + shape (+ the color format).
 // amount_bullets = bullets per multimesh (bucket identity, must equal spawn_data.transforms.size()).
 // Null Ref<VolleyPoolKey2D> means "all buckets". Non-null means exact bucket match.
 // Never used inside the hot path. Convert once via to_internal(), then use plain PoolKey.
@@ -69,7 +69,7 @@ public:
 	void set_use_bullet_colors(bool value) { use_bullet_colors = value; }
 
 	static Ref<VolleyPoolKey2D> make(int p_amount_bullets, int64_t p_shape_type, bool p_use_bullet_colors = false);
-	// Same bucket (amount + shape). Keys are Resources: == compares identity.
+	// Same bucket (amount + shape + color format). Keys are Resources: == compares identity.
 	bool equals(const Ref<VolleyPoolKey2D> &other) const;
 
 	PoolKey to_internal() const { return PoolKey{ amount_bullets, static_cast<PhysicsServer2D::ShapeType>(shape_type), use_bullet_colors }; }
