@@ -581,6 +581,9 @@ public:
 		PREDELETE_DONE,
 	};
 	PredeleteState predelete_state = PREDELETE_NONE;
+	// Inside (or past) its own deletion: user code the teardown runs still
+	// sees a valid instance, but the volley must never re-enter the pool.
+	bool is_being_deleted() const { return predelete_state != PREDELETE_NONE; }
 	bool refused_nested_free = false;
 	void predelete_teardown();
 	// > 0 while this volley emits one of its OWN signals

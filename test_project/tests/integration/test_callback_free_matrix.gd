@@ -165,6 +165,35 @@ func test_freeing_inside_on_bullet_disable_never_touches_freed_memory() -> void:
 	assert_eq("\n".join(problems), "", "every disable path survives a free from its callback")
 
 
+## A volley being deleted runs user code in its teardown (on_bullet_disable),
+## where it is still a valid instance: a script clearing it there drains it.
+## The drain must never put the dying volley back into the pool (the teardown
+## already took it out): the next same-key spawn popped freed memory (found by
+## the chaos fuzz, seed 5249, under AddressSanitizer).
+func test_a_volley_cleared_inside_its_own_deletion_never_returns_to_the_pool(release_free: bool = use_parameters([false, true])) -> void:
+	var d := _data(false)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await idle(1)
+	AttachmentHookProbe2D.hook_on = ["disable"]
+	AttachmentHookProbe2D.hook = func() -> void:
+		if is_instance_valid(v):
+			v.clear_all_bullets()
+	if release_free:
+		BulletFactory2D.debug_free_like_release(v)
+	else:
+		v.free()
+	assert_gt(AttachmentHookProbe2D.fired, 0, "the hook ran inside the teardown")
+	assert_false(is_instance_valid(v), "the volley is gone")
+	var pooled := 0
+	var info: Dictionary = factory.debug_get_bullets_pool_info()
+	for k in info:
+		pooled += int(info[k])
+	assert_eq(pooled, 0, "the deleted volley is not in the pool")
+	var again: BulletVolley2D = factory.spawn_volley(d)
+	assert_true(is_instance_valid(again), "a same-key spawn gets a live volley")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+
+
 func test_freeing_inside_on_bullet_enable_of_a_wake_never_touches_freed_memory() -> void:
 	var problems: Array = []
 	for victim in VICTIMS:
