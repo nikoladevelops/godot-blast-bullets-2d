@@ -519,7 +519,7 @@
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
 			<description>
-				Frees pooled (disabled) volleys; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept, [method free_active_bullets] frees them. Pass [code]null[/code] (default) to free the whole pool, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Example: [code]VolleyPoolKey2D.make(200, PhysicsServer2D.SHAPE_CIRCLE)[/code]. Refused during the physics step; call it deferred then.
+				Frees pooled (disabled) volleys; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept: [method reset] frees them (or [code]free()[/code] the volley). Pass [code]null[/code] (default) to free the whole pool, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Example: [code]VolleyPoolKey2D.make(200, PhysicsServer2D.SHAPE_CIRCLE)[/code]. Refused during the physics step; call it deferred then.
 			</description>
 		</method>
 		<method name="free_bullets_pool_deferred">
@@ -533,7 +533,7 @@
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
 			<description>
-				Frees disabled (pooled) bullets; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept, [method free_active_bullets] frees them. Pass [code]null[/code] (default) to free all, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Refused during the physics step; call it deferred then.
+				Frees disabled (pooled) bullets; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept: [method reset] frees them (or [code]free()[/code] the volley). Pass [code]null[/code] (default) to free all, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Refused during the physics step; call it deferred then.
 			</description>
 		</method>
 		<method name="free_disabled_bullets_deferred">
