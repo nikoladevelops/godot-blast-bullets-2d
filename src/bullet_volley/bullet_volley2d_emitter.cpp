@@ -192,6 +192,9 @@ void BulletVolley2D::emitter_clear() {
 	// A replaced Ref's script PREDELETE may free this volley: refused here
 	// (finished with queue_free), so the rest of the setter runs on a live one.
 	GuardedScope2D drop_guard(this, emit_guard);
+	if (reject_pooled_handle("emitter_clear")) {
+		return; // a stale handle, like graze_clear / flock_leave / split_clear
+	}
 	emitter_arm(nullptr);
 }
 

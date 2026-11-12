@@ -548,6 +548,8 @@ func test_a_pooled_volley_drops_its_emitter_and_refuses_one() -> void:
 	assert_false(v.is_emitter_armed(), "the pool dropped the emitter")
 	assert_false(v.emitter_set(_timing(), tpl), "a stale handle refuses")
 	expect_error_sequence(["emitter_set: this volley is in the pool (its last bullet died), so this handle is stale. Spawn a new volley instead."])
+	v.emitter_clear() # like graze_clear, flock_leave and split_clear
+	expect_error_sequence(["emitter_clear: this volley is in the pool (its last bullet died), so this handle is stale. Spawn a new volley instead."])
 	var again: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 30.0))
 	assert_eq(again, v, "reused")
 	var before := shots.size()
