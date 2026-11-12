@@ -8,6 +8,7 @@
 // factory, and a reset from a handler cancels the rest of the batch.
 
 #include "bullet_spawner/bullet_spawner2d.hpp"
+#include "core/emit_guard2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -154,7 +155,10 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 	// Bounded: spawn data replaced many times (a spawner duplicates its data
 	// after every edit) must not grow the cache forever.
 	if (split_templates.size() >= 64) {
-		split_templates.clear();
+		// A copy keeps its source's script: its PREDELETE is user code that
+		// may free this factory. Under the guard that free is refused and
+		// finished with queue_free (the flush then stops: stopped()).
+		guarded_user_call2d(this, emit_guard, [&]() { split_templates.clear(); });
 	}
 	Ref<BulletVolleyData2D> copy = source->duplicate(false);
 	if (copy.is_null()) {
@@ -181,7 +185,10 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 }
 
 void BulletFactory2D::split_source_changed(uint64_t source_id) {
-	split_templates.erase(source_id);
+	// The copy keeps the source's script: its PREDELETE is user code that may
+	// free this factory, while the map still works on its own memory. Under
+	// the guard that free is refused and finished with queue_free.
+	guarded_user_call2d(this, emit_guard, [&]() { split_templates.erase(source_id); });
 }
 
 Dictionary BulletFactory2D::debug_get_split_stats() const {
@@ -302,7 +309,13 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 			split_color_scratch.assign((size_t)count, r.color);
 			child_colors = split_color_scratch.data();
 		}
-		BulletVolley2D *child = spawn_volley_span(r.stage_data ? r.data : split_child_template(r.data), split_pose_scratch.data(), count, inherited, r.owner_id, child_colors);
+		// The template lookup may evict cached copies (user code: a copy's
+		// PREDELETE may free this factory, refused and queued).
+		const Ref<BulletVolleyData2D> child_data = r.stage_data ? r.data : split_child_template(r.data);
+		if (stopped()) {
+			return false;
+		}
+		BulletVolley2D *child = spawn_volley_span(child_data, split_pose_scratch.data(), count, inherited, r.owner_id, child_colors);
 		if (stopped()) {
 			return false;
 		}

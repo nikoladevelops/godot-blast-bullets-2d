@@ -1006,3 +1006,75 @@ func test_every_spawner_resource_property_survives_a_predelete_that_frees_the_sp
 			await idle(1)
 			swallow_errors()
 
+
+## The factory caches one stripped copy per split source with per-bullet
+## arrays, and a copy keeps the source's script and stored values. An edit of
+## the source drops its copy: a copy PREDELETE that frees the factory (the
+## release way) must not be followed by the factory touching its own cache.
+func test_a_cached_split_copy_freeing_the_factory_is_survived() -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(1)
+	var script := GDScript.new()
+	script.source_code = "extends BulletVolleyData2D\n@export var target_id := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tBulletFactory2D.debug_free_like_release(instance_from_id(target_id))\n"
+	assert_eq(script.reload(), OK, "hostile data compiles")
+	var data: BulletVolleyData2D = script.new()
+	data.transforms = [Transform2D(), Transform2D()]
+	data.texture_size = Vector2(8, 8)
+	data.max_life_time = 30.0
+	data.all_bullet_life_times = PackedFloat64Array([30.0, 30.0]) # per-bullet: the split children use a stripped copy
+	data.set("target_id", f.get_instance_id())
+	var v: BulletVolley2D = f.spawn_volley(data)
+	var stage := BulletSplitStage2D.new()
+	stage.count = 2
+	var chain := BulletSplitData2D.new()
+	chain.stages = [stage]
+	assert_true(v.split_set_data(chain, data), "armed with the hostile data")
+	v.split_bullet(0)
+	f.debug_advance_time(1.0 / 60.0) # the flush makes (and caches) the copy
+	assert_eq(int(f.debug_get_split_stats()["templates"]), 1, "the copy is cached")
+	var f_id := f.get_instance_id()
+	data.set("target_id", 0) # the source never frees: only its copy can
+	data.emit_changed() # the factory drops the copy
+	await idle(1)
+	assert_false(is_instance_id_valid(f_id), "the copy's PREDELETE freed the factory")
+	assert_true(is_instance_valid(factory), "the test factory survives")
+
+
+## The same drop when the cache is full (64 sources): the eviction runs inside
+## the split flush, and a hostile copy among the evicted frees the factory.
+func test_an_evicted_split_copy_freeing_the_factory_is_survived() -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(1)
+	var script := GDScript.new()
+	script.source_code = "extends BulletVolleyData2D\n@export var target_id := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tBulletFactory2D.debug_free_like_release(instance_from_id(target_id))\n"
+	assert_eq(script.reload(), OK, "hostile data compiles")
+	var stage := BulletSplitStage2D.new()
+	stage.count = 1
+	var chain := BulletSplitData2D.new()
+	chain.stages = [stage]
+	var sources := []
+	for k in 65:
+		var data: BulletVolleyData2D = script.new() if k == 0 else BulletVolleyData2D.new()
+		data.transforms = [Transform2D()]
+		data.texture_size = Vector2(8, 8)
+		data.max_life_time = 30.0
+		data.all_bullet_life_times = PackedFloat64Array([30.0])
+		if k == 0:
+			data.set("target_id", f.get_instance_id())
+		sources.append(data)
+	var f_id := f.get_instance_id()
+	for k in 65:
+		if not is_instance_id_valid(f_id):
+			break
+		var v: BulletVolley2D = f.spawn_volley(sources[k])
+		v.split_set_data(chain, sources[k])
+		v.split_bullet(0)
+		f.debug_advance_time(1.0 / 60.0) # flush: caches the copy (the 65th evicts all 64)
+		if k == 0:
+			(sources[0] as Object).set("target_id", 0) # the first copy carries the target, the source no longer
+	await idle(1)
+	assert_false(is_instance_id_valid(f_id), "the evicted copy's PREDELETE freed the factory (queued, then gone)")
+	assert_true(is_instance_valid(factory), "the test factory survives")
+
