@@ -417,7 +417,7 @@
 			<return type="int" />
 			<param index="0" name="value" type="int" />
 			<description>
-				Test/profiling hook: zones with more live targets than [param value] (default 8) test each bullet only against the targets near its motion in x instead of every target (same results, far cheaper with many targets). 0 = always, a huge value = never. Process-wide. Returns the previous value; a value outside 0..64 pushes an error and changes nothing.
+				Test/profiling hook: zones with more live targets than [param value] (default 8) test each bullet only against the targets near its motion in x instead of every target (same results, far cheaper with many targets). 0 = always, a huge value = never. Process-wide. Returns the previous value; a negative value pushes an error and changes nothing.
 			</description>
 		</method>
 		<method name="debug_set_sound_log_enabled">
