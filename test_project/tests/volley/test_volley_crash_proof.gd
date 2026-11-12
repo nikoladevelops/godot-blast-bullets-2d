@@ -1164,3 +1164,29 @@ func test_a_dropped_split_queue_freeing_the_factory_is_survived(call: String = u
 	assert_null(hostile_ref.get_ref(), "%s dropped the request" % call)
 	assert_false(is_instance_id_valid(f_id), "%s: the PREDELETE freed the factory" % call)
 	assert_true(is_instance_valid(factory), "the test factory survives")
+
+
+## A full reset destroys the lasers (their member Refs drop with them) and the
+## one-shot effect bakes: a scripted LaserData2D or EffectLayerData2D held
+## only there may free the factory from its PREDELETE (the release way). The
+## reset must stop touching the factory right after that.
+func test_a_reset_whose_drops_free_the_factory_is_survived(what: String = use_parameters(["laser_data", "effect_layer"])) -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(1)
+	var held := [_hostile_of("LaserData2D" if what == "laser_data" else "EffectLayerData2D", f)]
+	if what == "laser_data":
+		var d: LaserData2D = held[0]
+		d.active_sec = 5.0
+		var t: Array[Transform2D] = [Transform2D.IDENTITY]
+		assert_not_null(f.spawn_laser(d, t), "fired: the laser holds the data")
+	else:
+		(held[0] as EffectLayerData2D).sprite_frames = H.make_effect_frames(2, 1.0)
+		assert_gte(f.spawn_layer_effect(held[0], Transform2D.IDENTITY), 0, "playing: the bake holds the layer")
+	held.clear()
+	var f_id := f.get_instance_id()
+	f.reset()
+	await idle(1)
+	assert_false(is_instance_id_valid(f_id), "the dropped %s freed the factory" % what)
+	assert_true(is_instance_valid(factory), "the test factory survives")
+

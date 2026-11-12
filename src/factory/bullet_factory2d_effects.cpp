@@ -305,12 +305,21 @@ void BulletFactory2D::fx_unregister_all_bakes() {
 	for (size_t i = 0; i < fx_bakes.size(); ++i) {
 		fx_erase_bake(fx_bakes[i]);
 	}
-	fx_bakes.clear();
 	for (size_t i = 0; i < fx_manual_bakes.size(); ++i) {
 		fx_erase_bake(fx_manual_bakes[i]);
 	}
-	fx_manual_bakes.clear();
+	// The bakes hold their layers: the last Ref's script PREDELETE is user
+	// code that may free this factory. They drop from locals, after every
+	// write, under the guard (a free is refused, then queue_free).
+	std::vector<FXOneShotBake> dropped_bakes;
+	dropped_bakes.swap(fx_bakes);
+	std::vector<FXOneShotBake> dropped_manual;
+	dropped_manual.swap(fx_manual_bakes);
 	fx_clock = 0.0;
+	guarded_user_call2d(this, emit_guard, [&]() {
+		dropped_bakes.clear();
+		dropped_manual.clear();
+	});
 }
 
 // Shared fire path for volley triggers and the manual hatch: chance gate,

@@ -74,8 +74,7 @@ void BulletFactory2D::reindex_volleys() {
 
 void BulletFactory2D::free_pooled_volleys(const PoolKey *key) {
 	// Disabled volleys only, never a PARKED one (auto pooling off: frozen,
-	// still the caller's, documented as wakeable; free_active_bullets frees
-	// it).
+	// still the caller's, documented as wakeable; reset() frees it).
 	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
 		return !volley->is_active && !volley->is_parked() && (key == nullptr || volley->get_pool_key() == *key);
 	}));
@@ -243,7 +242,12 @@ void BulletFactory2D::reset_factory_state(const PoolKey *key) {
 	// Free all BulletVolley2D, their attachments and the object pool
 	const LifeWatch watch = watch_life();
 	if (key == nullptr) {
-		free_all_lasers(); // a full reset takes the lasers too (no user code)
+		// A laser's destruction drops its member Refs (data, looks): a
+		// scripted resource's PREDELETE may free this factory.
+		free_all_lasers();
+		if (watch.died()) {
+			return;
+		}
 		pending_laser_effects.clear();
 	}
 	free_all_volleys(key);
@@ -255,7 +259,10 @@ void BulletFactory2D::reset_factory_state(const PoolKey *key) {
 	// reset wipes the rest (manual hatch included). A scoped reset must
 	// preserve living volleys' bakes, or their triggers would go silent.
 	if (key == nullptr) {
-		fx_unregister_all_bakes();
+		fx_unregister_all_bakes(); // drops the bakes' layers: user code (PREDELETE)
+		if (watch.died()) {
+			return;
+		}
 		fx_failed_laser_layers.clear();
 		// Full reset: also drop the frame textures so edited art re-bakes.
 		frame_cache.clear();
