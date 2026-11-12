@@ -1,7 +1,10 @@
 #include "data/bullet_pickup_data2d.hpp"
+
 #include "core/cached_string_names2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
+#include <algorithm>
+#include <vector>
 
 #include "core/assign_if_changed2d.hpp"
 #include <godot_cpp/classes/circle_shape2d.hpp>
@@ -174,7 +177,7 @@ void BulletPickupData2D::_validate_property(PropertyInfo &p_property) const {
 
 // ---- The pickup volley's spawn data ------------------------------------------------------
 
-Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
+Ref<BulletVolleyData2D> BulletPickupData2D::volley_data() {
 	if (cached_volley_data.is_valid()) {
 		return cached_volley_data;
 	}
@@ -302,6 +305,49 @@ Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
 	}
 	cached_volley_data = d;
 	return d;
+}
+
+Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
+	// A copy: editing what a script reads never changes the pickup (the
+	// conversions spawn from the cached original). The resources the pickup
+	// built itself (its shape, speed data, placeholder frames) are copied too;
+	// the game's own (this resource's property values) stay shared, so the
+	// copy shows exactly what is spawned.
+	const Ref<BulletVolleyData2D> data = volley_data();
+	if (data.is_null()) {
+		return data;
+	}
+	Ref<BulletVolleyData2D> copy = Object::cast_to<BulletVolleyData2D>(data->duplicate(false).ptr());
+	if (copy.is_null()) {
+		return copy;
+	}
+	std::vector<uint64_t> own_ids;
+	const TypedArray<Dictionary> own_props = get_property_list();
+	for (int64_t i = 0; i < own_props.size(); ++i) {
+		const Dictionary prop = own_props[i];
+		const Variant value = get(prop["name"]);
+		if (value.get_type() == Variant::OBJECT) {
+			const Object *object = value;
+			if (object != nullptr) {
+				own_ids.push_back(object->get_instance_id());
+			}
+		}
+	}
+	const TypedArray<Dictionary> props = copy->get_property_list();
+	for (int64_t i = 0; i < props.size(); ++i) {
+		const Dictionary prop = props[i];
+		const StringName name = prop["name"];
+		const Variant value = copy->get(name);
+		if (value.get_type() != Variant::OBJECT) {
+			continue;
+		}
+		Resource *resource = Object::cast_to<Resource>((Object *)value);
+		if (resource == nullptr || std::find(own_ids.begin(), own_ids.end(), resource->get_instance_id()) != own_ids.end()) {
+			continue;
+		}
+		copy->set(name, resource->duplicate(true));
+	}
+	return copy;
 }
 
 void BulletPickupData2D::_bind_methods() {

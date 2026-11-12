@@ -62,14 +62,15 @@ func test_spawn_data_follows_edits() -> void:
 	p.lifetime_sec = 3.0
 	p.collect_radius = 33.0
 	var a := p.get_volley_data()
-	assert_same(p.get_volley_data(), a, "cached while nothing changes")
+	var again := p.get_volley_data()
+	assert_not_same(again, a, "every read is a copy")
+	assert_eq([again.self_modulate, again.max_life_time, again.homing_distance_before_reached], [a.self_modulate, a.max_life_time, a.homing_distance_before_reached], "with the same content")
 	assert_eq(a.self_modulate, Color(1, 0, 0, 0.25), "tint -> self_modulate")
 	assert_eq(a.max_life_time, 3.0, "lifetime")
 	assert_false(a.is_life_time_infinite, "finite")
 	assert_eq(a.homing_distance_before_reached, 33.0, "collect radius -> reach distance")
 	p.tint = Color(0, 1, 0, 1)
 	var b := p.get_volley_data()
-	assert_not_same(b, a, "an edit drops the cache")
 	assert_eq(b.self_modulate, Color(0, 1, 0, 1), "and the new data has the new tint")
 
 
@@ -134,3 +135,31 @@ func test_resource_round_trip() -> void:
 	for prop in ["tint", "value", "lifetime_sec", "magnet_max_speed", "collision_layer", "inherit_custom_data"]:
 		assert_eq(loaded.get(prop), p.get(prop), prop + " survives")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## "Read it to see exactly what is spawned; changing the returned resource
+## does not change the pickup": the getter hands out a deep copy, so edits of
+## it (or of its sub-resources) reach neither the next read nor a conversion.
+func test_editing_the_returned_spawn_data_never_changes_the_pickup() -> void:
+	var p := BulletPickupData2D.new()
+	p.lifetime_sec = 3.0
+	var copy := p.get_volley_data()
+	copy.max_life_time = 77.0
+	copy.is_life_time_infinite = true
+	if copy.collision_shape != null:
+		(copy.collision_shape as CircleShape2D).radius = 999.0
+	if copy.shared_bullet_speed_data != null:
+		copy.shared_bullet_speed_data.speed = 12345.0
+	var fresh := p.get_volley_data()
+	assert_eq([fresh.max_life_time, fresh.is_life_time_infinite], [3.0, false], "the next read is unchanged")
+	if fresh.collision_shape != null:
+		assert_ne((fresh.collision_shape as CircleShape2D).radius, 999.0, "its shape too (a deep copy)")
+	if fresh.shared_bullet_speed_data != null:
+		assert_ne(fresh.shared_bullet_speed_data.speed, 12345.0, "and its speed data")
+	var v := factory.spawn_volley(H.make_volley_data(1, 0.0, 30.0))
+	handle_events(factory)
+	var pickups: Array = factory.convert_all_bullets_to_pickups(p, Vector2(500, 0))
+	assert_eq(pickups.size(), 1, "converted")
+	var pv: BulletVolley2D = pickups[0]
+	assert_almost_eq(pv.get_life_time_left(), 3.0, 0.05, "the conversion spawns the pickup's own data, not the edited copy")
+
