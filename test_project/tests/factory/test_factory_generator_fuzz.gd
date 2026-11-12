@@ -367,6 +367,30 @@ func test_edge_image() -> void:
 	assert_true(solo.size() == 4 and _finite_volley(solo), "single-point edge stacks")
 	var coinc: Array = BulletPatterns2D.helper_generate_transforms_edge_from_points(4, m, PackedVector2Array([Vector2(5, 5), Vector2(5, 5), Vector2(5, 5)]), true, false, false, 0.0, 0.0, 0, 0.0, 2.0, 0, 0.0)
 	assert_true(coinc.size() == 4 and _finite_volley(coinc), "coincident edge stacks")
+## "Even sampling spreads slots uniformly by arc length (open lines include
+## both endpoints)": the last slot of an open line sits on its far end, never
+## folded back onto the first point (two bullets stacked, the end empty).
+func test_an_open_edge_carries_both_endpoints() -> void:
+	var line := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(20, 0)])
+	var problems := []
+	for amount in [2, 3, 4, 5, 7, 12]:
+		var v: Array = BulletPatterns2D.helper_generate_transforms_edge_from_points(amount, Transform2D(), line)
+		var xs := v.map(func(t: Transform2D) -> float: return snappedf(t.origin.x, 0.001))
+		var want := []
+		for i in amount:
+			want.append(snappedf(20.0 * i / (amount - 1), 0.001))
+		if xs != want:
+			problems.append("amount %d: %s, expected %s" % [amount, xs, want])
+	# A closed loop keeps its even spacing without repeating the start.
+	var square := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)])
+	var loop: Array = BulletPatterns2D.helper_generate_transforms_edge_from_points(8, Transform2D(), square, true)
+	for i in loop.size():
+		for j in range(i + 1, loop.size()):
+			if (loop[i] as Transform2D).origin.distance_to((loop[j] as Transform2D).origin) < 0.5:
+				problems.append("closed loop stacks slots %d and %d" % [i, j])
+	assert_eq(problems, [], "open lines include both endpoints, no slot stacked")
+
+
 func test_side_spread_skip() -> void:
 	var m := MARKER
 	var base: Array = BulletPatterns2D.helper_generate_transforms_circle(6, m, 150.0, true, 0.0, 0, 0, false, 0, 32.0, false, 0.0, 1, 0.2, 0, 0, 0, 0, PackedFloat32Array(), 0, 0, 1)
