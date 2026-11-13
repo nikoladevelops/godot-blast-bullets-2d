@@ -6,7 +6,8 @@ test, every refactor by an unchanged behavior snapshot. Every fact below was
 verified by running it; if one turns out wrong, fix this file in the same
 change.
 
-**If you read nothing else, read §0, §1 and §2 (with §2.1).** Use the table
+**If you read nothing else, read §0, §1 and §2 (with §2.1).** Hunting bugs or auditing
+another model's work: also §31. Use the table
 of contents for the rest: the sections are written to be looked up, not read
 once.
 
@@ -42,6 +43,7 @@ is not an explanation; skipping a step is.
 |  |  | 28 | Emitter bullets (BulletEmitterData2D, emit queue, flush) |
 |  |  | 29 | Runtime control, colors, per-bullet lifetimes, scale-in, interpolation |
 |  |  | 30 | Sprite animations (src/sprite/: SpriteFrames rules, frame reader, frame cache) |
+|  |  | 31 | Rules for automated bug hunters (other models): Godot facts, false-positive traps, report format |
 
 ## 0. Golden rules
 
@@ -2189,3 +2191,79 @@ of consumers; whiten cases in `volley/test_volley_fx_layers.gd`):
   one-shot cannot). Edits inside the SpriteFrames itself are not seen by a
   cached layer bake (call `set_effect_layers` / reassign the frames).
 
+## 31. Rules for automated bug hunters (other models, scans, audits)
+
+Read this before a bug-hunt or audit run, whatever model you are. Past
+scans by other models reported many "bugs" that were Godot behaving as
+designed or contracts pinned on purpose; each cost an audit. A finding is
+worth something only when it is REPRODUCED.
+
+### 31.1 Report format (mandatory)
+
+- **Confirmed** = you ran it. Each confirmed finding has: the `file:line`
+  of the cause, a GDScript reproduction through the PUBLIC API (a
+  `tools/probe.py` snippet; `debug_*` readouts may observe, never cause),
+  the exact output you got, and the output the contract expects with its
+  source (§2.1 E1: a §14 row, a test `file:line`, `doc_classes/`, or Godot's
+  own output from a probe). No run, no "confirmed".
+- **Suspected** = a static reading you could not reproduce. List it
+  separately with what you tried. Never count it as a bug.
+- **Refuted** = you checked a suspicion and it is fine: say how (one line).
+  Refutations are useful: they stop the next scan from re-reporting it.
+- Before reporting, `rg` the tests for the behavior: if a test pins what you
+  call a bug, it is a contract (§0.13): report it as a QUESTION, not a bug.
+
+### 31.2 Godot facts scans got wrong (each verified)
+
+| Fact | Source |
+|---|---|
+| A `call_deferred` made from a physics callback still runs INSIDE the physics frame (structural factory calls are refused there) | `integration/test_engine_facts.gd` `test_call_deferred_from_physics_flushes_inside_the_physics_frame` |
+| `area_entered` / `body_entered` arrive before `_physics_process` of that frame, inside the physics query flush, where the server refuses `area_set_shape_disabled` / `area_set_monitorable` | `test_engine_facts.gd` `test_overlap_callbacks_arrive_before_physics_process`, §14 (physics flush) |
+| A 2D `NOTIFICATION_TRANSFORM_CHANGED` is DEFERRED (not sent inside `set_global_transform`) | `test_engine_facts.gd` `test_a_2d_transform_notification_is_deferred` |
+| Signals are synchronous: the handler runs before `emit_signal` returns. In DEBUG builds Godot refuses `free()` of an object while it emits ("locked"); in RELEASE builds it deletes it (the plugin's emit guard exists for that) | §12.4, `integration/test_release_free_matrix.gd` |
+| Godot `Vector<T>::push_back(v[i])` (self-append) is safe: Godot copies the value before growing | Godot source (GH-31736); refuted 2026-11-12 |
+| A typed-array property refuses an Array of the wrong element type before the plugin setter sees it (`BulletSplitData2D.stages = [Node2D]` leaves it empty, engine error) | probed 2026-11-13 |
+| GDScript `Vector2` is float32: `Vector2(1e30, 0).length_squared()` is INF, so `normalized()` of a finite huge vector returns (0, 0) | probed 2026-11-13; §14 (`safe_normalized2d`) |
+| GDScript `int` is 64-bit; a bound C++ `int` parameter wraps 2^32 + 1 to 1 before the setter runs (Godot's own int properties do the same) | §14 (sanitizer rules) |
+| `ObjectDB::get_instance(id)` is the only safe liveness test; reading a member (even `get_instance_id()`) of a pointer that may be freed is already use-after-free | §12.4, §14 |
+| `Object::get`, `Object::call`, `PackedScene::instantiate`, `set_visible` and resource drops (`Ref` reaching zero runs a script's PREDELETE) are USER CODE: they may free anything | §12.4 |
+| A body or area added to the tree is found by physics queries only after one physics step | §27 engine facts |
+| The headless dummy renderer stores `multimesh.buffer` but `get_instance_transform_2d()` returns identity, and never culls | §8.1, §14 |
+| Headless audio frees stopped playbacks in real time | §14 (steady state memory) |
+| `Curve.add_point` without tangents eases in and out | §25 |
+| The editor's scene tree refreshes configuration warnings deferred (0.5 s): an update order inside one frame is not a bug | refuted 2026-11-12 |
+| Freeing a node inside its OWN `add_child`, a sibling from a parent's `tree_exiting`, or an emitter of a GODOT signal (not the plugin's) inside that emit crashes inside Godot itself, also with plain nodes: not a plugin bug | §14 (documented boundaries) |
+| Tests run on SIMULATED time (`--fixed-fps 60`): `Engine.time_scale` does not change the delta, every frame is exactly 1/60 s | §7.1, §7.3 |
+
+When your claim is "Godot does X", run Godot's OWN API through
+`tools/probe.py` (never the plugin's reimplementation) and paste the output.
+
+### 31.3 Behaviors that are contracts, not bugs (do not report)
+
+Everything in §14's table and bullet lists. The ones scans flagged most:
+`disable_bullet` FREEZES (not kills); clearing a curve freezes the last
+sample; a rejected range applies nothing; setters reject bad input with
+"..., keeping the old value." (that is the contract, not a missing
+clamp); a same-value config write keeps the auto-fire latch; no hidden caps
+(a missing cap is intended, a new cap is a contract change);
+`orphaned_volleys` defaults to Hand To Factory; a spawner without
+`bullet_factory_path` uses the first factory in its world; routing falls
+through to the factory when the spawner has nothing connected; graze always
+bubbles to the factory; the volley pool is exact-bucket by bullet count and
+shape (no capacity buckets: accepted design); real time on purpose for
+`graze_clock` and sound fades; a pooled volley or laser is a stale handle
+that refuses writes.
+
+### 31.4 How to hunt well
+
+1. Pick one area (a §-section) and read its code fully, with callers.
+2. Write down candidate failure scenarios: user code inside a loop (a
+   handler that frees, resets, re-arms, spawns), pool reuse across lives
+   (state that survives `release_life`), every branch of a mode switch,
+   extremes (NaN, INF, 1e30, 0, negative, 20001), pause / time scale 0,
+   tree exit and re-entry, the laser twin of a bullet path.
+3. Probe each with `tools/probe.py` (time it with
+   `Time.get_ticks_msec()` for freezes). Only what misbehaves goes to
+   Confirmed.
+4. Never edit `src/` or the tests of the main checkout during a scan;
+   reproduce in your own copy.
