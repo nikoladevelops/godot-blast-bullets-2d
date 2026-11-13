@@ -84,7 +84,10 @@ DespawnBoundsPreviewLayer2D *BulletFactory2D::resolve_despawn_preview_layer(bool
 	// cached pointer.
 	Node *existing = get_node_or_null(NodePath(DESPAWN_PREVIEW_NAME));
 	DespawnBoundsPreviewLayer2D *layer = Object::cast_to<DespawnBoundsPreviewLayer2D>(existing);
-	if (existing != nullptr && layer == nullptr) {
+	if (create && existing != nullptr && layer == nullptr) {
+		// Something else took the name while we build the layer: move it out
+		// of the way. A pure lookup (a z-order write, a setter refreshing an
+		// inactive preview) never renames or frees an unrelated child.
 		existing->set_name(String(DESPAWN_PREVIEW_NAME) + "Stale");
 		remove_child(existing);
 		existing->queue_free();
@@ -134,7 +137,10 @@ LaserDebugLayer2D *BulletFactory2D::resolve_laser_debug_layer(bool create) {
 	laser_debug_layer_id = 0;
 	Node *existing = get_node_or_null(NodePath(LASER_DEBUG_LAYER_NAME));
 	LaserDebugLayer2D *layer = Object::cast_to<LaserDebugLayer2D>(existing);
-	if (existing != nullptr && layer == nullptr) {
+	if (create && existing != nullptr && layer == nullptr) {
+		// Something else took the name while we build the layer: move it out
+		// of the way. A pure lookup (a z-order write, a setter refreshing an
+		// inactive preview) never renames or frees an unrelated child.
 		existing->set_name(String(LASER_DEBUG_LAYER_NAME) + "Stale");
 		remove_child(existing);
 		existing->queue_free();

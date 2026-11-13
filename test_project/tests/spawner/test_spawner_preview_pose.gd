@@ -558,3 +558,21 @@ func test_a_mid_spin_rebuild_keeps_the_dots_on_a_closed_and_an_open_track() -> v
 		assert_eq(sp.debug_get_preview_dot_points().size(), 24, "source %d still draws every dot" % row[0])
 		assert_eq(sp.debug_get_preview_track_closed(), row[1], "source %d keeps its track class after the rebuild" % row[0])
 		assert_lt(_max_dev_on_track(sp.debug_get_preview_dot_points(), sp.debug_get_preview_track_points(), row[1]), 1.0, "source %d: every dot sits on the freshly rebuilt track" % row[0])
+
+
+## The despawn-bounds preview and the laser debug overlay are found the same
+## way as the graze rings: a pure lookup (a z-order write, a despawn setter
+## while the preview is off) must never rename or free a foreign child that
+## carries their internal name (both freed it).
+func test_a_factory_lookup_never_frees_a_foreign_same_named_child(layer: String = use_parameters(["~BlastBulletsDespawnPreview", "~BlastBulletsLaserDebug"])) -> void:
+	var foreign := Node2D.new()
+	foreign.name = layer
+	factory.add_child(foreign)
+	if layer == "~BlastBulletsDespawnPreview":
+		factory.despawn_bounds_preview_z_index = -3
+		factory.despawn_bounds_enabled = false
+	else:
+		factory.set_debugger_z_index(7)
+	await idle(2) # a queue_free would land here
+	assert_true(is_instance_valid(foreign), "a lookup leaves a foreign child alone")
+	assert_eq(str(foreign.name), layer, "and its name")
