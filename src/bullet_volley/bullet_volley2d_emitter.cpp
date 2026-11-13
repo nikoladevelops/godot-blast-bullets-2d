@@ -158,8 +158,13 @@ void BulletVolley2D::emitter_tick() {
 		}
 		request.pose = Transform2D((real_t)angle, origin);
 		request.extra_spin_deg = spin * (double)shot;
-		if (!Math::is_finite(request.extra_spin_deg)) {
-			request.extra_spin_deg = 0.0;
+		if (!is_finite_real2d(request.extra_spin_deg)) {
+			// Past FLT_MAX the pattern math (real_t) reads INF and shoot_from
+			// refuses the shot (the emitter then lost every later shot): the
+			// same angle within one turn (the shot count is an integer, so
+			// wrapping the spin first keeps the angle).
+			const double wrapped = Math::fmod(Math::fmod(spin, 360.0) * (double)shot, 360.0);
+			request.extra_spin_deg = Math::is_finite(wrapped) ? wrapped : 0.0;
 		}
 		if (inherit && i < (int)all_cached_velocity.size() && all_cached_velocity[i].is_finite()) {
 			request.velocity = all_cached_velocity[i];

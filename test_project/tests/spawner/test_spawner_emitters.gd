@@ -738,3 +738,19 @@ func test_a_setter_write_whose_armed_config_predelede_frees_the_spawner_is_survi
 	await idle(1)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
 	assert_not_null(quick_volley(2), "the factory still spawns")
+
+
+## A spin per shot the resource accepts (finite) never stops an emitter: once
+## spin x shot passes FLT_MAX, shoot_from would refuse it (the real_t pattern
+## math reads INF) and every later shot was lost; the same angle wrapped into
+## one turn fires instead.
+func test_a_huge_spin_per_shot_keeps_the_emitter_firing() -> void:
+	var tpl := _template()
+	var e := _timing(1.0)
+	e.spin_per_shot_degrees = 1.0e38 # accepted: finite as a float
+	var sp := _emitting(tpl, e, 1)
+	_fire(sp)
+	for i in 20:
+		step_factory(1, 0.5)
+	expect_no_errors()
+	assert_gte(shots.size(), 9, "one shot per second, every second (got %d)" % shots.size())
