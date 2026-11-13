@@ -111,4 +111,17 @@ inline bool transform_is_sane2d(const Transform2D &t) {
 	return Math::is_finite(x_sq) && Math::is_finite(y_sq) && Math::is_finite(det) && det != 0.0f;
 }
 
+// A pose spawn_volley accepts: sane (above) AND not near-singular (the same
+// thresholds as the spawn validation). A tiny scale setting passes the sane
+// test yet makes the spawn refuse the pose: a derived pose (split children,
+// pickups) falls back on this instead of losing the spawn.
+inline bool transform_is_spawnable2d(const Transform2D &t) {
+	if (!transform_is_sane2d(t) || !is_transform_invertible_safe2d(t)) {
+		return false;
+	}
+	const real_t x_sq = t.columns[0].x * t.columns[0].x + t.columns[0].y * t.columns[0].y;
+	const real_t y_sq = t.columns[1].x * t.columns[1].x + t.columns[1].y * t.columns[1].y;
+	return x_sq + y_sq >= (real_t)0.00000001;
+}
+
 } //namespace BlastBullets2D

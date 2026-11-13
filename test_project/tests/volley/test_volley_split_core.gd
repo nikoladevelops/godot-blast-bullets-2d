@@ -549,6 +549,23 @@ func test_huge_stage_values_keep_children_finite() -> void:
 	expect_no_errors("no engine error for the overflowing settings")
 
 
+## The other end: a tiny (but valid, > 0) scale the spawn would refuse as
+## singular never loses the split. The parent used to leave and no child
+## came (one spawn error each); the children fall back to the parent's pose.
+func test_a_tiny_stage_scale_never_loses_the_split() -> void:
+	var s := _stage(2)
+	s.scale_multiplier = 0.00001
+	var v := _armed([s], 1, 50.0, 5.0)
+	v.split_bullet(0)
+	for i in 3:
+		factory.debug_advance_time(DT)
+	assert_eq(splits.size(), 1, "split")
+	var children: BulletVolley2D = splits[0][2]
+	assert_eq(children.get_amount_bullets(), 2, "every child spawned")
+	assert_eq(broken_bullets(children), [], "sane children")
+	expect_no_errors("the spawn refused nothing")
+
+
 ## A parent's own per-bullet curves and wobble (its entries, or per-bullet
 ## writes) reach every child that copies the parent's data.
 func test_children_carry_the_parent_bullet_curves_and_wobble() -> void:

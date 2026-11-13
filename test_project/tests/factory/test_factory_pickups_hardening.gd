@@ -77,6 +77,20 @@ func test_overflowing_scale_settings_never_produce_non_finite_poses() -> void:
 	expect_no_errors("the physics server never saw an infinite transform")
 
 
+## The tiny end: a scale the setters accept (> 0) but the spawn refuses as
+## singular falls back to the bullet's own pose too: the conversion used to
+## take the bullets and spawn no pickup (one spawn error).
+func test_tiny_scale_settings_still_convert() -> void:
+	P.still(factory, [Vector2(10, 20), Vector2(30, 40)])
+	var coin := P.coin()
+	coin.scale_random_min = 0.00001
+	coin.scale_random_max = 0.00001
+	coin.magnet_delay_sec = 5.0
+	var out: Array = factory.convert_all_bullets_to_pickups(coin, _target(Vector2(0, 5000)))
+	assert_eq(out.size(), 1, "the conversion still happens")
+	expect_no_errors("the spawn refused nothing")
+
+
 func test_overflowing_velocity_settings_keep_the_pickup_moving_sanely() -> void:
 	var v := P.still(factory, [Vector2.ZERO])
 	v.bullet_set_velocity(0, Vector2(300, 0))

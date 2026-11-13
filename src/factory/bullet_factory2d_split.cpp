@@ -312,7 +312,8 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 			pose.columns[2] = origin + dir * stage->spawn_offset_px;
 			// Huge settings can overflow float32: such a child takes the
 			// parent's pose (the physics server must never see it).
-			split_pose_scratch[(size_t)k] = transform_is_sane2d(pose) ? pose : r.pose;
+			// (also a tiny scale the spawn would refuse: the split must not be lost).
+			split_pose_scratch[(size_t)k] = transform_is_spawnable2d(pose) ? pose : r.pose;
 			split_direction_scratch[(size_t)k] = dir;
 			split_speed_scratch[(size_t)k] = stage->child_speed_multiplier(k, count, random_speed ? split_roll(r, k, SPLIT_ROLL_SPEED) : 0.0);
 		}

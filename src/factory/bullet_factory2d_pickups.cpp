@@ -261,7 +261,7 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 			// Huge scale settings can overflow float32 into infinity or a
 			// singular basis, which the physics server must never see: such a
 			// pose falls back to the bullet's own.
-			if (!transform_is_sane2d(pose)) {
+			if (!transform_is_spawnable2d(pose)) { // a tiny scale too (the spawn refuses it)
 				pose = source_pose;
 			}
 			poses.push_back(pose);
