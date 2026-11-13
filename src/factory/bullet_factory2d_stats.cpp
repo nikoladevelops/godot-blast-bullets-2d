@@ -453,6 +453,11 @@ Color BulletFactory2D::get_debugger_color() const {
 }
 
 void BulletFactory2D::set_debugger_color(const Color &new_color) {
+	// Written into every debug MultiMesh buffer and the laser overlay's draws.
+	if (!Math::is_finite(new_color.r) || !Math::is_finite(new_color.g) || !Math::is_finite(new_color.b) || !Math::is_finite(new_color.a)) {
+		UtilityFunctions::push_error("BulletFactory2D: debugger_color must be finite, keeping the old value.");
+		return;
+	}
 	debugger_color_cached_before_ready = new_color;
 	if (!is_ready || is_tearing_down) {
 		return;

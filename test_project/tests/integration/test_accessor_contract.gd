@@ -356,3 +356,34 @@ func test_a_freed_object_is_refused_by_every_object_argument() -> void:
 	assert_eq(problems, [], "one refusal each, nothing else")
 	assert_eq(spawner.get_bullet_factory(), factory, "the spawner kept its factory")
 	assert_true(laser.is_laser_active(), "the laser fires on")
+
+
+## Every Color property of every plugin class (from ClassDB, so new ones are
+## covered) refuses a non-finite color loudly and keeps the old value: these
+## colors reach MultiMesh buffers and canvas draws (debugger_color took NaN
+## into the collision debugger's GPU buffer).
+func test_every_plugin_color_property_refuses_a_non_finite_color() -> void:
+	var checked := []
+	var problems := []
+	for cls in ClassDB.get_class_list():
+		if ClassDB.class_get_api_type(cls) != ClassDB.API_EXTENSION or not ClassDB.can_instantiate(cls):
+			continue
+		for p in ClassDB.class_get_property_list(cls, true):
+			if p["type"] != TYPE_COLOR:
+				continue
+			var obj: Object = ClassDB.instantiate(cls) # out of the tree: the setters validate there too
+			var old: Color = obj.get(p["name"])
+			var before := get_errors().size()
+			obj.set(p["name"], Color(NAN, 0.5, 0.5, 1.0))
+			var errs := get_errors()
+			var refused := errs.size() - before == 1 and str(errs[before].code).contains("keeping the old value")
+			for i in range(before, errs.size()):
+				errs[i].handled = true # each refusal's exact text is pinned with its own setter
+			var now: Color = obj.get(p["name"])
+			if not refused or not now.is_equal_approx(old):
+				problems.append("%s.%s: refused=%s now=%s" % [cls, p["name"], refused, now])
+			checked.append("%s.%s" % [cls, p["name"]])
+			if obj is Node:
+				obj.free()
+	assert_gte(checked.size(), 15, "the sweep found the color properties: %s" % [checked])
+	assert_eq("\n".join(problems), "", "every color refuses NaN")
