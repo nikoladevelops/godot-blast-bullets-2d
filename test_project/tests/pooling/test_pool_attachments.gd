@@ -36,6 +36,37 @@ func test_attach_disable_wake_sequence() -> void:
 	assert_null(v.bullet_get_attachment(0), "released to the attachment pool")
 
 
+## A wake resumes a SUSPENDED attachment only: one attached while its bullet
+## was frozen already heard on_bullet_spawn (fresh) or on_bullet_enable (a
+## pool pop) from the attach, so the wake tells it nothing more (it heard
+## on_bullet_enable twice, with one on_bullet_disable in its history).
+func test_an_attachment_attached_to_a_frozen_bullet_is_not_enabled_again_on_wake() -> void:
+	var counts := func(a: Node) -> Array:
+		return [int(a.get("spawn_calls")), int(a.get("enable_calls")), int(a.get("disable_calls"))]
+	# A pooled node popped onto a frozen bullet.
+	var v: BulletVolley2D = factory.spawn_volley(H.make_still_data(2))
+	v.bullet_set_attachment(0, ps, Vector2.ZERO, true)
+	await idle(1)
+	var probe: Node = v.bullet_get_attachment(0)
+	v.disable_bullet(0) # released to the attachment pool
+	v.bullet_set_attachment(0, ps, Vector2.ZERO, true) # popped back while frozen
+	assert_same(v.bullet_get_attachment(0), probe, "the pooled node came back")
+	assert_eq(counts.call(probe), [1, 1, 1], "the pop told it on_bullet_enable")
+	v.enable_bullet(0)
+	assert_eq(counts.call(probe), [1, 1, 1], "the wake tells it nothing more")
+	# A fresh node attached to a frozen bullet.
+	var w: BulletVolley2D = factory.spawn_volley(H.make_still_data(2))
+	w.disable_bullet(0)
+	w.bullet_set_attachment(0, ps, Vector2.ZERO, true)
+	var fresh: Node = w.bullet_get_attachment(0)
+	w.enable_bullet(0)
+	assert_eq(counts.call(fresh), [1, 0, 0], "spawned once, never told a wake it did not need")
+	# The suspended case still resumes (the pinned pairing).
+	w.disable_bullet(0, false)
+	w.enable_bullet(0)
+	assert_eq(counts.call(fresh), [1, 1, 1], "a suspend is answered by one resume")
+
+
 func test_pooled_reuse_starts_blank() -> void:
 	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(2, 200.0))
 	v.bullet_set_attachment(0, ps, Vector2.ZERO, true)

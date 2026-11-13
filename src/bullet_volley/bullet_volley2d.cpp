@@ -867,9 +867,12 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 		update_all_previous_transforms_for_interpolation();
 	}
 
-	if (should_enable_attachment) {
+	// Resumes a SUSPENDED attachment only (on_bullet_enable answers the
+	// suspend's on_bullet_disable): one attached while the bullet was frozen
+	// already heard on_bullet_spawn / on_bullet_enable from the attach.
+	if (should_enable_attachment && bullet_index < (int)attachment_suspended.size() && attachment_suspended[bullet_index]) {
 		note_user_code(); // on_bullet_enable runs user code inside the sweep
-		bullet_enable_attachment(bullet_index); // resumes a suspended attachment (on_bullet_enable)
+		bullet_enable_attachment(bullet_index);
 	}
 }
 
