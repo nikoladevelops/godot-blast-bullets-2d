@@ -12,7 +12,7 @@
 		<method name="debug_get_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				Debug readout: [code]scans[/code] (target scans run so far) and [code]lists[/code] (the target lists kept: one per factory that reads the handle, per group for a node group).
+				Debug readout: [code]scans[/code] (target scans this handle ran so far) and [code]lists[/code] (the target lists it keeps: one per factory that reads the handle, per group for a node group). A Node Group handle without a filter group and with [member update_interval] 0 reads the factory's own list for that group instead (no scans or lists of its own: both read 0).
 			</description>
 		</method>
 		<method name="from_children" qualifiers="static">
