@@ -280,6 +280,7 @@ void LaserVolley2D::release_life() {
 	active = false;
 	pooled = true;
 	phase = PHASE_FINISHED;
+	phase_time = 0.0; // the finishing tick's carry: a stale handle reads neutral
 	beams.clear();
 	// Everything below drops external Refs and script-owned values whose
 	// PREDELETE is user code that may free this laser (or its factory). Under

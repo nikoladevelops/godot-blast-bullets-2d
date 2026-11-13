@@ -140,6 +140,37 @@ func test_reads_on_a_pooled_laser_are_neutral() -> void:
 	expect_error_sequence(["Invalid beam index in get_beam_start: 0 (beam count: 0)"])
 
 
+## Every read without arguments (from ClassDB, so new reads are covered) on
+## a pooled laser reads like a laser that was never fired, apart from what
+## names the life itself. The finishing tick's carry once stayed in
+## get_phase_time.
+const LIFE_READS := {"get_phase": "PHASE_FINISHED", "get_life_id": "counts lives", "is_pooled": "true"}
+
+
+func test_every_read_on_a_pooled_laser_matches_a_fresh_laser() -> void:
+	var data := _data()
+	data.active_sec = 2.0
+	var l := _fire(data)
+	l.set_time_scale(3.0)
+	step_factory(3, DT)
+	l.set_time_scale(1e300) # one capped tick runs every phase out, with a carry
+	step_factory(1, DT)
+	assert_true(l.is_pooled(), "pooled")
+	var fresh := LaserVolley2D.new()
+	add(fresh)
+	var problems := []
+	var checked := 0
+	for m in ClassDB.class_get_method_list("LaserVolley2D", true):
+		var n: String = m["name"]
+		if not (n.begins_with("get_") or n.begins_with("is_")) or m["args"].size() > m["default_args"].size() or LIFE_READS.has(n):
+			continue
+		checked += 1
+		if str(l.call(n)) != str(fresh.call(n)):
+			problems.append("%s: %s (fresh %s)" % [n, l.call(n), fresh.call(n)])
+	assert_gte(checked, 10, "the sweep found the reads")
+	assert_eq("\n".join(problems), "", "a pooled laser reads like a fresh one")
+
+
 func test_a_laser_that_was_never_fired_refuses_writes() -> void:
 	var l := LaserVolley2D.new()
 	add(l)
