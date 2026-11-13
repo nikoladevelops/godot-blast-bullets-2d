@@ -1342,3 +1342,21 @@ func test_a_graze_zone_dropped_inside_the_batch_never_frees_its_holder_mid_walk(
 	await idle(1)
 	assert_false(is_instance_valid(holder), "%s: freed cleanly afterwards" % kind)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+
+
+## The laser twin of the custom data drop: set_custom_data replaces a script
+## resource holding the laser's last Ref whose PREDELETE frees the laser; the
+## new value was then written into the freed laser and leaked.
+func test_a_laser_custom_data_predelete_that_frees_the_laser_is_survived() -> void:
+	var t: Array[Transform2D] = [Transform2D()]
+	var l: LaserVolley2D = factory.spawn_laser(H.make_laser(0.0, 0.0, 5.0, 0.0), t)
+	l.set_custom_data(_hostile_of("Resource", l))
+	var fresh := Resource.new()
+	var fresh_id := fresh.get_instance_id()
+	l.set_custom_data(fresh)
+	fresh = null
+	assert_true(is_instance_valid(l) and l.is_queued_for_deletion(), "the free was refused and queued")
+	await idle(2)
+	assert_false(is_instance_valid(l), "freed cleanly afterwards")
+	assert_false(is_instance_id_valid(fresh_id), "the new value was released with it (no leak)")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")

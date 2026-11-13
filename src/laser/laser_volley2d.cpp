@@ -1059,6 +1059,10 @@ void LaserVolley2D::set_custom_data(const Variant &value) {
 	if (reject_stale_handle("set_custom_data")) {
 		return;
 	}
+	// The Variant assignment drops the old value first: a script resource's
+	// PREDELETE may free this laser there (refused here, then queue_free), and
+	// the new value would land in freed memory.
+	GuardedScope2D drop_guard(this, emit_guard);
 	custom_data = value;
 }
 
