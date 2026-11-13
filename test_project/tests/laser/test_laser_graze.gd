@@ -285,3 +285,16 @@ func test_the_exit_sound_lands_on_the_exiting_target() -> void:
 	var exits: Array = factory.debug_get_sound_offer_log().filter(func(e): return int(e["trigger"]) == LaserSoundData2D.LASER_SOUND_ON_GRAZE_EXIT)
 	assert_eq(exits.size(), 1, "one exit offer")
 	assert_almost_eq(exits[0]["position"], Vector2(150, 200), Vector2(0.5, 0.5), "the exit lands on the exiting target as it is now, not the nearest one")
+
+
+## Null zone entries keep their index, like a bullet volley's: [null, zone]
+## grazes as zone 1 and get_graze_zones lists both (the laser compacted the
+## array: zone 0, and a zone_index filter of 1 never matched).
+func test_null_zone_entries_keep_their_index() -> void:
+	var zone := H.make_graze_zone([30.0])
+	_target("A", Vector2(150, 10))
+	var l := _laser([null, zone])
+	var listed := l.get_graze_zones()
+	assert_eq([listed.size(), listed[0] == null, listed[1] == zone], [2, true, true], "both entries, the null kept")
+	step_factory(1, DT)
+	assert_eq(graze_log, [["graze", "A", 0, 1, 0]], "zone index 1")

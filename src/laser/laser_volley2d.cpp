@@ -393,11 +393,18 @@ void LaserVolley2D::graze_arm(const Array &zones, const std::shared_ptr<GrazeDet
 	// Dropping old zone Refs runs script PREDELETE code that may free this
 	// laser: the guard refuses it (queued) so the arming stays on live memory.
 	guarded_user_call2d(this, emit_guard, [&]() { graze_zones.clear(); });
-	for (int i = 0; i < zones.size() && (int)graze_zones.size() < 4; ++i) {
+	// Null entries are skipped but keep their index (zone_index filters and
+	// the signals' zone lookups match the bullet volleys): every slot up to
+	// the last zone, nulls included.
+	int slots = 0;
+	for (int i = 0; i < zones.size() && i < 4; ++i) {
 		const Ref<GrazeZone2D> zone = zones[i];
 		if (zone.is_valid()) {
-			graze_zones.push_back(zone);
+			slots = i + 1;
 		}
+	}
+	for (int i = 0; i < slots; ++i) {
+		graze_zones.push_back(Ref<GrazeZone2D>(zones[i]));
 	}
 	graze_detector = graze_zones.empty() ? nullptr : detector;
 	graze_target_group = StringName();
