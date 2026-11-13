@@ -374,6 +374,10 @@ bool PatternSpawner2D::advance_movement(double delta) {
 			if (movement.pause_left > 0.0) {
 				break;
 			}
+			// The pause ended inside this frame: the spawner stood still on the
+			// endpoint until now, so the motion after it is measured from here
+			// (like a start delay; the wait diluted the reported velocity).
+			pose_time = delta - remaining;
 			continue;
 		}
 		const double duration = movement.leg_duration(length);

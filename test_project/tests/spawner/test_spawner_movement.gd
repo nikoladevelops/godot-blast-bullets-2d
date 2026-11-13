@@ -465,6 +465,26 @@ func test_velocity_stays_exact_through_the_endpoints(mode: int = use_parameters(
 	assert_eq(off, [], "300 px/s on every frame, the endpoint frames too")
 
 
+## The same through an endpoint pause that ends mid-frame: the frame that
+## resumes reports the motion it ends with (300 px/s), never the motion
+## diluted by the wait (it read -120: a shot that frame inherited 40%).
+func test_velocity_stays_exact_after_an_endpoint_pause(mode: int = use_parameters([BulletSpawner2D.MOVEMENT_LOOP_PING_PONG, BulletSpawner2D.MOVEMENT_LOOP_LOOP])) -> void:
+	var sp := _mover(path, func(s):
+		s.movement_loop_mode = mode
+		s.movement_endpoint_pause_sec = 0.51) # ends 0.01 s into a frame
+	var off: Array = []
+	var resumed := 0
+	for i in 150:
+		await idle(1)
+		var vx := absf(sp.get_movement_velocity().x)
+		if vx > 0.01 and absf(vx - 300.0) > 1.0:
+			off.append([i, vx])
+		elif vx > 0.01:
+			resumed += 1
+	assert_gt(resumed, 60, "it moved")
+	assert_eq(off, [], "0 while waiting, 300 px/s while moving: never a diluted mix")
+
+
 ## A new movement_path (by path or node) or movement_space mid-play is a jump,
 ## never travel: no shot inherits a jump-sized kick from it.
 func test_switching_the_path_or_space_mid_play_is_not_travel(kind: String = use_parameters(["path", "node", "space"])) -> void:
