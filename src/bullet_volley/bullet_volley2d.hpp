@@ -2400,7 +2400,7 @@ public:
 	_ALWAYS_INLINE_ void orbit_unlock_on_empty_deque();
 
 	// Same, scoped to one per-bullet deque's owner.
-	_ALWAYS_INLINE_ void orbit_unlock_on_empty_deque_for_bullet(int bullet_index);
+	_ALWAYS_INLINE_ void orbit_unlock_on_empty_deque_for_bullet(int bullet_index, bool shared_edit);
 	void all_bullets_enable_orbiting(real_t orbiting_radius, OrbitingDirection orbiting_direction, OrbitingTextureRotation orbiting_texture_rotation, int bullet_index_start = 0, int bullet_index_end_inclusive = -1, OrbitingFollowMode orbiting_follow_mode = FollowTarget, real_t orbiting_follow_deadzone = 0.0f, OrbitingLockPolicy orbiting_lock_policy = RelockAlways, bool orbiting_rigid_follow = true);
 
 	// Concentric-ring enable: bullet (start + k) orbits at radius_start + radius_step * k.
@@ -2529,6 +2529,7 @@ public:
 	// deque = keep or unlock per lock policy, so RelockAlways never holds a
 	// stale lock and StayLocked/RelockOnTargetChange never flicker.
 	_ALWAYS_INLINE_ void orbit_keep_lock_across_replace_for_bullet(int bullet_index, HomingTargetDeque &deque);
+	_ALWAYS_INLINE_ bool orbit_steers_by_own_deque(int bullet_index) const;
 
 	// Front-change core: shared by pops (any position) and replaces.
 	// front_changed tells whether the front target is a different target

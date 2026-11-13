@@ -76,3 +76,54 @@ func test_orbit_random_never_rerolls() -> void:
 	assert_eq(v.bullet_get_orbiting_direction(0), d0, "no re-roll on re-arm")
 	assert_eq(v.bullet_get_orbiting_direction(1), d1, "second bullet stable too")
 	assert_almost_eq(v.bullet_get_orbiting_radius(0), 60.0, 0.01, "radius still updates under Random")
+
+
+func _lock_on(v: BulletVolley2D, follow: int) -> void:
+	v.bullet_enable_orbiting(0, 40.0, BulletVolley2D.OrbitRight, BulletVolley2D.FaceTarget, follow, 0.0, BulletVolley2D.RelockAlways, true)
+	for i in 300:
+		factory.debug_advance_time(1.0 / 60.0)
+		if v.bullet_is_orbiting_locked(0):
+			break
+	assert_true(v.bullet_is_orbiting_locked(0), "locked")
+
+
+## A lock follows the deque the bullet STEERS by (its own first, the shared
+## one as the fallback): edits of the other deque - and the documented
+## no-op pops of an empty shared deque - leave it alone. They unlocked the
+## ring (or re-pinned an Anchored one) whatever the bullet steered by.
+func test_an_orbit_ignores_edits_of_a_deque_it_does_not_steer_by(edit: String = use_parameters(["pop_back", "pop_front", "shared_clear"])) -> void:
+	var own := Node2D.new()
+	own.position = Vector2(150, 0)
+	add(own)
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 300.0, 90.0))
+	v.set_homing_smoothing(0.0)
+	v.set_homing_take_control_of_texture_rotation(true)
+	v.bullet_homing_push_back_node2d_target(0, own) # its OWN deque only
+	_lock_on(v, BulletVolley2D.FollowTarget)
+	if edit == "shared_clear":
+		v.shared_homing_deque_push_back_global_position_target(Vector2(800, 300))
+	match edit:
+		"pop_back": assert_eq(v.shared_homing_deque_pop_back_target(), null, "an empty shared deque pops nothing")
+		"pop_front": assert_eq(v.shared_homing_deque_pop_front_target(), null, "an empty shared deque pops nothing")
+		"shared_clear": v.shared_homing_deque_clear_homing_targets()
+	assert_true(v.bullet_is_orbiting_locked(0), "%s: the ring on its own target stays locked" % edit)
+
+
+## An Anchored ring locked on the SHARED deque stays where it locked when the
+## bullet's own (empty) deque is cleared: nothing it steers by changed (it
+## was re-pinned onto a far target).
+func test_an_anchored_ring_survives_clearing_an_empty_own_deque() -> void:
+	var t := Node2D.new()
+	t.position = Vector2(200, 0)
+	add(t)
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 300.0, 120.0))
+	v.set_homing_smoothing(0.0)
+	v.set_homing_take_control_of_texture_rotation(true)
+	v.shared_homing_deque_push_back_node2d_target(t)
+	_lock_on(v, BulletVolley2D.Anchored)
+	var center := v.bullet_get_orbiting_center(0)
+	t.position = Vector2(800, 300)
+	v.bullet_clear_homing_targets(0)
+	factory.debug_advance_time(1.0 / 60.0)
+	assert_true(v.bullet_is_orbiting_locked(0), "still locked")
+	assert_eq(v.bullet_get_orbiting_center(0), center, "the anchor stays where it locked")

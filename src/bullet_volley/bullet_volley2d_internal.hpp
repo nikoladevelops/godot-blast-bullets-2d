@@ -1101,11 +1101,27 @@ _ALWAYS_INLINE_ void BulletVolley2D::orbit_keep_lock_across_replace(HomingTarget
 	}
 }
 
+_ALWAYS_INLINE_ bool BulletVolley2D::orbit_steers_by_own_deque(int bullet_index) const {
+	return bullet_index >= 0 && bullet_index < (int)all_bullet_homing_targets.size() && bullet_index < (int)all_homing_count.size() && all_homing_count[bullet_index] > 0 && !all_bullet_homing_targets[bullet_index].empty();
+}
+
 _ALWAYS_INLINE_ void BulletVolley2D::orbit_keep_lock_across_replace_for_bullet(int bullet_index, HomingTargetDeque &deque) {
 	if (bullet_index < 0 || bullet_index >= (int)all_orbiting_data.size() || bullet_index >= (int)all_orbiting_status.size()) {
 		return;
 	}
 	if (all_orbiting_status[bullet_index] == 0) {
+		return;
+	}
+	// The lock follows the deque the bullet STEERS by (its own first, the
+	// shared one as the fallback, like step_homing): an edit of the shared
+	// deque never touches a bullet steering by its own targets, and an own
+	// deque emptied onto a non-empty shared one is a front change.
+	if (&deque == &shared_homing_deque) {
+		if (orbit_steers_by_own_deque(bullet_index)) {
+			return;
+		}
+	} else if (deque.empty() && !shared_homing_deque.empty()) {
+		orbit_keep_lock_across_replace_for_bullet_front_only(bullet_index, shared_homing_deque, true);
 		return;
 	}
 	orbit_keep_lock_across_replace_for_bullet_front_only(bullet_index, deque);

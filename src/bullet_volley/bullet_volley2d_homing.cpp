@@ -12,15 +12,25 @@ namespace BlastBullets2D {
 
 _ALWAYS_INLINE_ void BulletVolley2D::orbit_unlock_on_empty_deque() {
 	for (int k = 0; k < (int)all_orbiting_data.size(); ++k) {
-		orbit_unlock_on_empty_deque_for_bullet(k);
+		orbit_unlock_on_empty_deque_for_bullet(k, true);
 	}
 }
 
-_ALWAYS_INLINE_ void BulletVolley2D::orbit_unlock_on_empty_deque_for_bullet(int bullet_index) {
+// After a clear: `shared_edit` names the deque that emptied. A bullet keeps
+// its lock when it steers by the other one (its own targets survive a shared
+// clear); an own clear onto a non-empty shared deque is a front change.
+_ALWAYS_INLINE_ void BulletVolley2D::orbit_unlock_on_empty_deque_for_bullet(int bullet_index, bool shared_edit) {
 	if (bullet_index < 0 || bullet_index >= (int)all_orbiting_data.size() || bullet_index >= (int)all_orbiting_status.size()) {
 		return;
 	}
 	if (all_orbiting_status[bullet_index] == 0) {
+		return;
+	}
+	if (shared_edit && orbit_steers_by_own_deque(bullet_index)) {
+		return;
+	}
+	if (!shared_edit && !shared_homing_deque.empty()) {
+		orbit_keep_lock_across_replace_for_bullet_front_only(bullet_index, shared_homing_deque, true);
 		return;
 	}
 	OrbitingData &o = all_orbiting_data[bullet_index];
@@ -162,9 +172,12 @@ void BulletVolley2D::bullet_clear_homing_targets(int bullet_index) {
 		return;
 	}
 
-	auto &queue = all_bullet_homing_targets[bullet_index];
+	// Clearing an already empty own deque changes nothing the bullet steers by.
+	const bool had_own = orbit_steers_by_own_deque(bullet_index);
 	homing_drop_own_targets(bullet_index);
-	orbit_unlock_on_empty_deque_for_bullet(bullet_index);
+	if (had_own) {
+		orbit_unlock_on_empty_deque_for_bullet(bullet_index, false);
+	}
 }
 
 Array BulletVolley2D::all_bullets_pop_front_target(int bullet_index_start, int bullet_index_end_inclusive) {
@@ -467,12 +480,18 @@ Variant BulletVolley2D::bullet_get_current_homing_target(int bullet_index) const
 }
 
 Variant BulletVolley2D::shared_homing_deque_pop_front_target() {
+	if (shared_homing_deque.empty()) {
+		return nullptr; // documented no-op: nothing to route, no lock or reached flag touched
+	}
 	Variant popped = shared_homing_deque.pop_front_target(cached_mouse_global_position);
 	orbit_route_shared_front_change();
 	return popped;
 }
 
 Variant BulletVolley2D::shared_homing_deque_pop_back_target() {
+	if (shared_homing_deque.empty()) {
+		return nullptr; // documented no-op
+	}
 	Variant popped = shared_homing_deque.pop_back_target(cached_mouse_global_position);
 	if (shared_homing_deque.empty()) {
 		// The sole (= front) element is gone: the routing below resets
