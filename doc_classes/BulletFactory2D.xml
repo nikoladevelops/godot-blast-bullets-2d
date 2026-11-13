@@ -798,7 +798,7 @@
 			<return type="void" />
 			<param index="0" name="volley" type="Variant" />
 			<description>
-				Puts a pooled volley back into the set of volleys the factory moves every tick, after one of its bullets was woken with [method BulletVolley2D.enable_bullet] outside of a normal spawn. Does nothing when the volley is already active, when the factory is busy, or when the factory is tearing down. You normally never call this yourself: [method BulletVolley2D.enable_bullet] already does it.
+				Puts a pooled volley back into the set of volleys the factory moves every tick, after one of its bullets was woken with [method BulletVolley2D.enable_bullet] outside of a normal spawn. Does nothing when the volley is already listed, has no live bullet (pooled or parked), when the factory is busy, or when the factory is tearing down. You normally never call this yourself: [method BulletVolley2D.enable_bullet] already does it.
 			</description>
 		</method>
 		<method name="reset">

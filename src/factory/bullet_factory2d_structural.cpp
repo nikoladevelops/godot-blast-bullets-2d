@@ -574,6 +574,11 @@ void BulletFactory2D::track_volley_active(BulletVolley2D &bullet_multi) {
 		UtilityFunctions::push_error("track_volley_active: BulletFactory2D is busy, so the multimesh was left out of the active set. It will not move until the factory processes it again.");
 		return;
 	}
+	// A volley with no live bullet (pooled, parked, drained) is never ticked:
+	// listing it broke the active set's invariant (a stale id).
+	if (!bullet_multi.is_active) {
+		return;
+	}
 	// Identity-check the id first: activating a stale id would drive the wrong volley.
 	const int id = bullet_multi.sparse_set_id;
 	if (id >= 0 && id < (int)all_volleys.size() && all_volleys[id] == &bullet_multi) {

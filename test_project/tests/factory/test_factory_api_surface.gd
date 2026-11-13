@@ -204,3 +204,16 @@ func test_the_active_counters_count_what_they_say() -> void:
 	assert_eq(factory.get_active_bullet_count(), 8, "eight bullets")
 	a.clear_all_bullets()
 	assert_eq([factory.debug_get_active_volleys_amount(), factory.get_active_bullet_count()], [1, 5], "the pooled volley counts in neither")
+
+
+## reactivate_volley on a volley with no live bullet (pooled) does nothing:
+## it listed the pooled volley in the tick set, a stale id the factory's own
+## invariant check rejected.
+func test_reactivating_a_pooled_volley_does_nothing() -> void:
+	var p: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 30.0))
+	p.clear_all_bullets()
+	await idle(1)
+	assert_true(p.is_pooled(), "pooled")
+	factory.reactivate_volley(p)
+	expect_no_errors()
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "the books stay balanced")
