@@ -105,6 +105,16 @@ void danmaku_clamp_slots_finite(const char *caller_name, PatternSlots2D &slots);
 
 double outline_point_seg_dist(const Vector2 &p, const Vector2 &a, const Vector2 &b); // pattern_layout2d.cpp
 
+// While one lives, the helper_sample_outline_* samplers refuse without an
+// error (pattern_preview_tracks2d.cpp): the preview track dispatch samples
+// legal knob values a public sampler would refuse (a zero radius).
+struct PatternTrackQuietScope2D {
+	PatternTrackQuietScope2D();
+	~PatternTrackQuietScope2D();
+	PatternTrackQuietScope2D(const PatternTrackQuietScope2D &) = delete;
+	PatternTrackQuietScope2D &operator=(const PatternTrackQuietScope2D &) = delete;
+};
+
 // Angular-sorted silhouette of a slot cloud around its average: recovers a
 // clean simple polygon for star-shaped outlines (star/flower/rose loops),
 // approximates one for self-intersecting weaves. Consecutive near-dupes

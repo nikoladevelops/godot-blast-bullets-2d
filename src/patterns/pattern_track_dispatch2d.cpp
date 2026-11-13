@@ -45,6 +45,7 @@ void PatternKnobs2D::build_preview_track(const PatternTrackInputs2D &in, Pattern
 	const Transform2D &track_marker = in.marker;
 	const Vector2 track_origin = track_marker.get_origin();
 	const real_t preview_mirror_sign = in.mirror_sign;
+	const PatternTrackQuietScope2D quiet; // a legal knob a sampler refuses draws no track, silently
 	switch (in.source) {
 		case PATTERN_SHAPE_RING: {
 			const real_t start_abs = (helper_ring_rotate_with_marker ? track_marker.get_rotation() : 0.0) + (real_t)helper_ring_start_angle;

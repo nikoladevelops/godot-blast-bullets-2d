@@ -336,3 +336,46 @@ func test_a_node_scaled_spawner_draws_its_track_under_its_bullets() -> void:
 			await idle(1)
 	assert_eq(problems, [], "node scale moves dots and track together")
 
+
+
+## A knob may legally hold 0 (a radius of 0 stacks the bullets on the
+## marker) where a public helper_sample_outline_* sampler refuses: the
+## preview then draws no track, silently. It pushed the sampler's error on
+## every rebuild while the shot fired fine. Every source x every numeric
+## helper knob the setter accepts at 0: the preview reports nothing the shot
+## path does not report itself.
+func test_a_legal_zero_knob_never_makes_the_preview_report_an_error(src: int = use_parameters(range(BulletSpawner2D.PATTERN_FROM_LAST))) -> void:
+	var probe_sp := make_preview_spawner(src, 8)
+	var knobs := []
+	for p in probe_sp.get_property_list():
+		var n := str(p["name"])
+		if n.begins_with("helper_") and p["type"] in [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2] and (p["usage"] & PROPERTY_USAGE_EDITOR):
+			knobs.append(n)
+	probe_sp.queue_free()
+	await idle(1)
+	var problems := []
+	for knob in knobs:
+		var sp := make_preview_spawner(src, 8)
+		await idle(2)
+		var zero: Variant = type_convert(0, typeof(sp.get(knob)))
+		var start := get_errors().size()
+		sp.set(knob, zero)
+		var accepted: bool = sp.get(knob) == zero
+		var shot_from := get_errors().size()
+		sp.collect_spawn_transforms()
+		var shot_to := get_errors().size()
+		await idle(6) # the preview rebuilds
+		var errs := get_errors()
+		var shot_texts := []
+		for i in range(shot_from, shot_to):
+			shot_texts.append(str(errs[i].code))
+		for i in range(start, errs.size()):
+			var text := str(errs[i].code)
+			if accepted and (i < shot_from or i >= shot_to) and not errs[i].is_push_warning() and not (text in shot_texts):
+				problems.append("%s = 0: %s" % [knob, text])
+		for i in range(start, errs.size()):
+			errs[i].handled = true # the shot path's own reports are its knobs' contract, pinned elsewhere
+		sp.queue_free()
+		await idle(1)
+	gut.p("source %d: %d knobs" % [src, knobs.size()]) # Children/Self have none
+	assert_eq("\n".join(problems), "", "source %d: the preview reports only what the shot reports" % src)

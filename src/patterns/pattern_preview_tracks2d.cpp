@@ -13,6 +13,28 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
+namespace {
+int track_quiet_depth = 0;
+
+// A sampler's refusal. The spawner preview samples with whatever its knobs
+// hold, and a knob may legally sit where a public sampler refuses (a radius
+// of 0 stacks the bullets on the marker): the preview then draws no track,
+// silently, and the shot path reports what the shot does.
+void sample_track_error(const String &message) {
+	if (track_quiet_depth == 0) {
+		UtilityFunctions::push_error(message);
+	}
+}
+} // namespace
+
+PatternTrackQuietScope2D::PatternTrackQuietScope2D() {
+	++track_quiet_depth;
+}
+
+PatternTrackQuietScope2D::~PatternTrackQuietScope2D() {
+	--track_quiet_depth;
+}
+
 // Closed-loop track samplers for the editor preview (marker-local points +
 // closed flag; the spawner draws them under the bullet dots). Densities are
 // fixed and adaptive so tracks never depend on bullet counts. Invalid input
@@ -118,7 +140,7 @@ static bool outline_track_amount_ok(const char *caller, int amount) {
 	if (amount <= pattern_max_bullets()) {
 		return true;
 	}
-	UtilityFunctions::push_error(String(caller) + ": transforms_amount must be between 0 and " + itos(pattern_max_bullets()) + ".");
+	sample_track_error(String(caller) + ": transforms_amount must be between 0 and " + itos(pattern_max_bullets()) + ".");
 	return false;
 }
 
@@ -126,7 +148,7 @@ static bool outline_track_count_ok(const char *caller, int count, const char *wh
 	if (count <= pattern_max_bullets()) {
 		return true;
 	}
-	UtilityFunctions::push_error(String(caller) + ": " + what + " is absurdly large; keep it near the bullet count.");
+	sample_track_error(String(caller) + ": " + what + " is absurdly large; keep it near the bullet count.");
 	return false;
 }
 
@@ -174,19 +196,19 @@ static void outline_emit_spiral_arms(PackedVector2Array &r_pts, int transforms_a
 
 Dictionary BulletPatterns2D::helper_sample_outline_flower(int flower_type, int petals, real_t radius, real_t petal_spread, real_t petal_sharpness, double inner_radius_scale, double spiro_roller, double spiro_pen, double super_lobes, double super_fullness, real_t base_rotation, int transforms_amount) {
 	if (flower_type < FLOWER_FAN || flower_type > FLOWER_SUPERFORMULA) {
-		UtilityFunctions::push_error("helper_sample_outline_flower: unknown flower_type.");
+		sample_track_error("helper_sample_outline_flower: unknown flower_type.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	if (petals < 1 || !Math::is_finite(radius) || radius <= 0.0 || !Math::is_finite(petal_spread) || petal_spread < 0.0 || !Math::is_finite(petal_sharpness) || petal_sharpness < 0.0 || !Math::is_finite(base_rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_flower: petals >= 1, finite radius > 0, spreads/sharpness finite and >= 0, base_rotation finite.");
+		sample_track_error("helper_sample_outline_flower: petals >= 1, finite radius > 0, spreads/sharpness finite and >= 0, base_rotation finite.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	if (!Math::is_finite(inner_radius_scale) || inner_radius_scale < 0.0 || inner_radius_scale >= 1.0 || !Math::is_finite(spiro_roller) || spiro_roller <= 0.0 || !Math::is_finite(spiro_pen) || spiro_pen < 0.0 || !Math::is_finite(super_lobes) || super_lobes < 2.0 || super_lobes > 64.0 || !Math::is_finite(super_fullness) || super_fullness <= 0.0 || super_fullness > 8.0) {
-		UtilityFunctions::push_error("helper_sample_outline_flower: bad bloom knob range.");
+		sample_track_error("helper_sample_outline_flower: bad bloom knob range.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	if (petals > pattern_max_bullets()) { // FAN samples every petal
-		UtilityFunctions::push_error("helper_sample_outline_flower: petals is absurdly large; keep it near the bullet count.");
+		sample_track_error("helper_sample_outline_flower: petals is absurdly large; keep it near the bullet count.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	// Spirographs close only after several revolutions (k=(R-r)/r fractional),
@@ -252,7 +274,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_flower(int flower_type, int p
 
 Dictionary BulletPatterns2D::helper_sample_outline_rose(int petals, real_t radius, real_t lobe_sharpness, real_t base_rotation) {
 	if (petals < 2 || !Math::is_finite(radius) || radius <= 0.0 || !Math::is_finite(lobe_sharpness) || lobe_sharpness < 0.0 || !Math::is_finite(base_rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_rose: petals >= 2, finite radius > 0, sharpness >= 0.");
+		sample_track_error("helper_sample_outline_rose: petals >= 2, finite radius > 0, sharpness >= 0.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	// The generator's theta sweep and signed radius (flips included: the
@@ -274,7 +296,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_rose(int petals, real_t radiu
 
 Dictionary BulletPatterns2D::helper_sample_outline_lissajous(real_t size_x, real_t size_y, real_t freq_x, real_t freq_y, real_t phase, real_t rotation) {
 	if (!Math::is_finite(size_x) || size_x < 0.0 || !Math::is_finite(size_y) || size_y < 0.0 || !Math::is_finite(freq_x) || freq_x < 0.0 || !Math::is_finite(freq_y) || freq_y < 0.0 || !Math::is_finite(phase) || !Math::is_finite(rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_lissajous: sizes/freqs finite and >= 0, phase finite.");
+		sample_track_error("helper_sample_outline_lissajous: sizes/freqs finite and >= 0, phase finite.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	// The generator's sweep window: one closure, or an open back-and-forth
@@ -295,7 +317,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_lissajous(real_t size_x, real
 
 Dictionary BulletPatterns2D::helper_sample_outline_heart(real_t size, real_t base_rotation) {
 	if (!Math::is_finite(size) || size <= 0.0 || !Math::is_finite(base_rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_heart: size must be finite and > 0, base_rotation finite.");
+		sample_track_error("helper_sample_outline_heart: size must be finite and > 0, base_rotation finite.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	// The generator's heart curve and scale.
@@ -311,7 +333,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_heart(real_t size, real_t bas
 
 Dictionary BulletPatterns2D::helper_sample_outline_spiral(int transforms_amount, real_t start_radius, real_t radius_step, real_t angle_step, real_t base_rotation_abs) {
 	if (transforms_amount < 0 || !Math::is_finite(start_radius) || !Math::is_finite(radius_step) || !Math::is_finite(angle_step) || !Math::is_finite(base_rotation_abs)) {
-		UtilityFunctions::push_error("helper_sample_outline_spiral: bad args.");
+		sample_track_error("helper_sample_outline_spiral: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	if (!outline_track_amount_ok("helper_sample_outline_spiral", transforms_amount)) {
@@ -331,7 +353,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_spiral(int transforms_amount,
 
 Dictionary BulletPatterns2D::helper_sample_outline_multispiral(int transforms_amount, int arms, real_t start_radius, real_t radius_step, real_t angle_step, real_t base_rotation_abs, int arm_index_stride) {
 	if (transforms_amount < 0 || arms < 1 || !Math::is_finite(start_radius) || !Math::is_finite(radius_step) || !Math::is_finite(angle_step) || !Math::is_finite(base_rotation_abs) || arm_index_stride < 1) {
-		UtilityFunctions::push_error("helper_sample_outline_multispiral: bad args.");
+		sample_track_error("helper_sample_outline_multispiral: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	if (!outline_track_amount_ok("helper_sample_outline_multispiral", transforms_amount)) {
@@ -344,7 +366,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_multispiral(int transforms_am
 
 Dictionary BulletPatterns2D::helper_sample_outline_counter_spiral(int transforms_amount, int arms, real_t start_radius, real_t radius_step, real_t angle_step, real_t base_rotation_abs, int arm_index_stride, bool mirror_alternate_arms) {
 	if (transforms_amount < 0 || arms < 2 || !Math::is_finite(start_radius) || !Math::is_finite(radius_step) || !Math::is_finite(angle_step) || !Math::is_finite(base_rotation_abs) || arm_index_stride < 1) {
-		UtilityFunctions::push_error("helper_sample_outline_counter_spiral: bad args.");
+		sample_track_error("helper_sample_outline_counter_spiral: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	if (!outline_track_amount_ok("helper_sample_outline_counter_spiral", transforms_amount)) {
@@ -357,7 +379,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_counter_spiral(int transforms
 
 Dictionary BulletPatterns2D::helper_sample_outline_grid(int transforms_amount, int rows_per_column, int alignment, real_t column_offset, real_t row_offset, real_t base_rotation_abs, bool rotate_with_marker) {
 	if (transforms_amount < 0 || rows_per_column < 1 || alignment < 0 || alignment > 8 || !Math::is_finite(column_offset) || !Math::is_finite(row_offset) || !Math::is_finite(base_rotation_abs)) {
-		UtilityFunctions::push_error("helper_sample_outline_grid: bad args.");
+		sample_track_error("helper_sample_outline_grid: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	if (!outline_track_amount_ok("helper_sample_outline_grid", transforms_amount)) {
@@ -413,7 +435,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_grid(int transforms_amount, i
 
 Dictionary BulletPatterns2D::helper_sample_outline_lattice(int transforms_amount, int columns, int rows, real_t spacing_x, real_t spacing_y, bool stagger_rows) {
 	if (transforms_amount < 0 || columns < 1 || rows < 1 || !Math::is_finite(spacing_x) || !Math::is_finite(spacing_y)) {
-		UtilityFunctions::push_error("helper_sample_outline_lattice: bad args.");
+		sample_track_error("helper_sample_outline_lattice: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	if (!outline_track_amount_ok("helper_sample_outline_lattice", transforms_amount)) {
@@ -446,7 +468,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_lattice(int transforms_amount
 
 Dictionary BulletPatterns2D::helper_sample_outline_waterfall(int transforms_amount, int columns, real_t column_spacing, int rows, real_t row_spacing, real_t stagger, const Vector2 &rain_direction) {
 	if (transforms_amount < 0 || columns < 1 || rows < 1 || !Math::is_finite(column_spacing) || !Math::is_finite(row_spacing) || !Math::is_finite(stagger) || !rain_direction.is_finite() || rain_direction.length_squared() <= 0.0) {
-		UtilityFunctions::push_error("helper_sample_outline_waterfall: bad args.");
+		sample_track_error("helper_sample_outline_waterfall: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	if (!outline_track_amount_ok("helper_sample_outline_waterfall", transforms_amount)) {
@@ -480,7 +502,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_waterfall(int transforms_amou
 
 Dictionary BulletPatterns2D::helper_sample_outline_rain(int transforms_amount, real_t band_width, const Vector2 &rain_direction, real_t drop_spacing) {
 	if (transforms_amount < 0 || !Math::is_finite(band_width) || band_width < 0.0 || !rain_direction.is_finite() || rain_direction.length_squared() <= 0.0 || !Math::is_finite(drop_spacing)) {
-		UtilityFunctions::push_error("helper_sample_outline_rain: bad args.");
+		sample_track_error("helper_sample_outline_rain: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	if (!outline_track_amount_ok("helper_sample_outline_rain", transforms_amount)) {
@@ -513,7 +535,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_rain(int transforms_amount, r
 
 Dictionary BulletPatterns2D::helper_sample_outline_wave(real_t width, real_t amplitude, real_t waves, const Vector2 &direction) {
 	if (!Math::is_finite(width) || width < 0.0 || !Math::is_finite(amplitude) || amplitude < 0.0 || !Math::is_finite(waves) || !direction.is_finite() || direction.length_squared() <= 0.0) {
-		UtilityFunctions::push_error("helper_sample_outline_wave: bad args.");
+		sample_track_error("helper_sample_outline_wave: bad args.");
 		return outline_track_result(PackedVector2Array(), false, false);
 	}
 	// Mirrors helper_generate_transforms_wave center line at fixed density.
@@ -530,7 +552,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_wave(real_t width, real_t amp
 
 Dictionary BulletPatterns2D::helper_sample_outline_circle(real_t radius) {
 	if (!Math::is_finite(radius) || radius <= 0.0) {
-		UtilityFunctions::push_error("helper_sample_outline_circle: radius must be finite and > 0.");
+		sample_track_error("helper_sample_outline_circle: radius must be finite and > 0.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	const int n = outline_sweep_count(Math::TAU * (double)radius);
@@ -544,7 +566,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_circle(real_t radius) {
 
 Dictionary BulletPatterns2D::helper_sample_outline_rectangle(const Vector2 &size) {
 	if (!size.is_finite() || size.x <= 0.0 || size.y <= 0.0) {
-		UtilityFunctions::push_error("helper_sample_outline_rectangle: size must be finite with sides > 0.");
+		sample_track_error("helper_sample_outline_rectangle: size must be finite with sides > 0.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	// Mirrors helper_generate_transforms_rectangle corner order.
@@ -559,7 +581,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_rectangle(const Vector2 &size
 
 Dictionary BulletPatterns2D::helper_sample_outline_triangle(int triangle_type, real_t size_a, real_t size_b, real_t rotation) {
 	if (triangle_type < TRIANGLE_EQUILATERAL || triangle_type > TRIANGLE_RIGHT || !Math::is_finite(size_a) || !Math::is_finite(size_b) || !Math::is_finite(rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_triangle: bad type or non-finite dims.");
+		sample_track_error("helper_sample_outline_triangle: bad type or non-finite dims.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	return outline_track_result(build_triangle_corners(triangle_type, size_a, size_b, rotation), true);
@@ -567,7 +589,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_triangle(int triangle_type, r
 
 Dictionary BulletPatterns2D::helper_sample_outline_trapezoid(real_t base_top, real_t base_bottom, real_t height, real_t rotation) {
 	if (!Math::is_finite(base_top) || !Math::is_finite(base_bottom) || !Math::is_finite(height) || !Math::is_finite(rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_trapezoid: dims must be finite.");
+		sample_track_error("helper_sample_outline_trapezoid: dims must be finite.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	return outline_track_result(build_trapezoid_corners(base_top, base_bottom, height, rotation), true);
@@ -575,7 +597,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_trapezoid(real_t base_top, re
 
 Dictionary BulletPatterns2D::helper_sample_outline_diamond(real_t diagonal_x, real_t diagonal_y, real_t rotation) {
 	if (!Math::is_finite(diagonal_x) || !Math::is_finite(diagonal_y) || !Math::is_finite(rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_diamond: dims must be finite.");
+		sample_track_error("helper_sample_outline_diamond: dims must be finite.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	return outline_track_result(build_diamond_corners(diagonal_x, diagonal_y, rotation), true);
@@ -583,7 +605,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_diamond(real_t diagonal_x, re
 
 Dictionary BulletPatterns2D::helper_sample_outline_polygon(int vertices, real_t radius, real_t base_rotation) {
 	if (vertices < 3 || !Math::is_finite(radius) || radius <= 0.0 || !Math::is_finite(base_rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_polygon: vertices >= 3, finite radius > 0.");
+		sample_track_error("helper_sample_outline_polygon: vertices >= 3, finite radius > 0.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	if (!outline_track_count_ok("helper_sample_outline_polygon", vertices, "vertices")) {
@@ -600,7 +622,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_polygon(int vertices, real_t 
 
 Dictionary BulletPatterns2D::helper_sample_outline_ellipse(real_t radius_x, real_t radius_y, real_t ellipse_rotation, real_t start_angle, real_t arc, int mode) {
 	if (!Math::is_finite(radius_x) || radius_x <= 0.0 || !Math::is_finite(radius_y) || radius_y <= 0.0 || !Math::is_finite(ellipse_rotation) || !Math::is_finite(start_angle) || !Math::is_finite(arc)) {
-		UtilityFunctions::push_error("helper_sample_outline_ellipse: radii must be finite and > 0, angles finite.");
+		sample_track_error("helper_sample_outline_ellipse: radii must be finite and > 0, angles finite.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	// WALL draws its own arc span in full (gaps read from the missing
@@ -627,7 +649,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_ellipse(real_t radius_x, real
 
 Dictionary BulletPatterns2D::helper_sample_outline_ring(real_t radius, real_t arc, real_t y_scale, real_t start_angle_abs) {
 	if (!Math::is_finite(radius) || radius <= 0.0 || !Math::is_finite(arc) || !Math::is_finite(y_scale) || !Math::is_finite(start_angle_abs)) {
-		UtilityFunctions::push_error("helper_sample_outline_ring: radius must be finite and > 0, arc/scale/angles finite.");
+		sample_track_error("helper_sample_outline_ring: radius must be finite and > 0, arc/scale/angles finite.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	const bool closed = Math::abs(Math::abs(arc) - Math::TAU) < 0.0001;
@@ -647,7 +669,7 @@ Dictionary BulletPatterns2D::helper_sample_outline_ring(real_t radius, real_t ar
 
 Dictionary BulletPatterns2D::helper_sample_outline_star(int points, real_t outer_radius, real_t inner_radius, real_t base_rotation) {
 	if (points < 2 || !Math::is_finite(outer_radius) || outer_radius < 0.0 || !Math::is_finite(inner_radius) || inner_radius < 0.0 || !Math::is_finite(base_rotation)) {
-		UtilityFunctions::push_error("helper_sample_outline_star: points >= 2, finite radii >= 0.");
+		sample_track_error("helper_sample_outline_star: points >= 2, finite radii >= 0.");
 		return outline_track_result(PackedVector2Array(), false);
 	}
 	if (!outline_track_count_ok("helper_sample_outline_star", points, "points")) {
