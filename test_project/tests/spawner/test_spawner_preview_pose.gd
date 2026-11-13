@@ -576,3 +576,36 @@ func test_a_factory_lookup_never_frees_a_foreign_same_named_child(layer: String 
 	await idle(2) # a queue_free would land here
 	assert_true(is_instance_valid(foreign), "a lookup leaves a foreign child alone")
 	assert_eq(str(foreign.name), layer, "and its name")
+
+
+## A rebuild inside a shoot_from (or emitter) shot - a shot handler edits a
+## knob - draws where the generator is, never at the shot's pose: the dirty
+## checks compare the real generator, so the gizmo stuck at the shot pose.
+## Both spawner types.
+func test_a_rebuild_inside_a_posed_shot_draws_at_the_generator(cls: String = use_parameters(["BulletSpawner2D", "LaserSpawner2D"])) -> void:
+	var sp: PatternSpawner2D
+	if cls == "BulletSpawner2D":
+		sp = make_preview_spawner(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 8)
+		sp.pre_shoot.connect(func(_v, _n) -> void: sp.helper_ring_radius = 70.0)
+	else:
+		var ls := LaserSpawner2D.new()
+		ls.set_shooting_enabled(false)
+		ls.laser_data = H.make_laser(0.0, 0.0, 0.1, 0.0)
+		ls.pattern_source = LaserSpawner2D.PATTERN_FROM_HELPER_RING
+		ls.helper_bullets_amount = 8
+		ls.show_preview_during_runtime = true
+		add(ls)
+		ls.set_bullet_factory(factory)
+		ls.laser_fired.connect(func(_l, _n) -> void: ls.helper_ring_radius = 70.0)
+		sp = ls
+	sp.position = Vector2(100, 100)
+	sp.helper_ring_radius = 90.0
+	await idle(8)
+	assert_true(sp.shoot_from(Transform2D(0.0, Vector2(700, 400)), 0.0), "the posed shot fires")
+	await idle(4)
+	var layer: Node2D = _layers(sp)[0]
+	var shots: Array = sp.collect_spawn_transforms()
+	var dots: PackedVector2Array = sp.debug_get_preview_dot_points()
+	assert_eq(dots.size(), shots.size(), "a dot per bullet")
+	for i in mini(dots.size(), shots.size()):
+		assert_almost_eq(layer.get_global_transform() * dots[i], (shots[i] as Transform2D).origin, Vector2(0.05, 0.05), "dot %d drawn where bullet %d spawns" % [i, i])

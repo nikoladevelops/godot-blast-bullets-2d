@@ -676,7 +676,16 @@ void PatternSpawner2D::snapshot_preview_sources() {
 }
 
 void PatternSpawner2D::rebuild_preview() {
+	// The gizmo draws where the generator is: a rebuild inside a shoot_from
+	// or emitter shot (a handler editing a knob) must not snapshot the shot's
+	// pose (the dirty checks compare the real generator, so it stuck there).
+	const bool shot_pose_was_active = shot_pose_active;
+	shot_pose_active = false;
+	const uint64_t self_id = get_instance_id();
 	guarded_user_call2d(this, emit_guard, [this]() { rebuild_preview_body(); });
+	if (ObjectDB::get_instance(ObjectID(self_id)) == (Object *)this) {
+		shot_pose_active = shot_pose_was_active;
+	}
 }
 
 void PatternSpawner2D::rebuild_preview_body() {
