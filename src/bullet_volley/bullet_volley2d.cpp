@@ -696,15 +696,10 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	}
 
 	set_all_physics_shapes_enabled_for_area(true);
-	// Active BEFORE the attachment callbacks, like a cold spawn: an
-	// on_bullet_spawn / on_bullet_enable handler sees enabled bullets and a
-	// disable_bullet from it sticks.
-	// set_visible runs the volley's visibility_changed handlers (user code):
-	// the guard refuses a free and finishes it with queue_free.
-	guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });
-	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
-		return false;
-	}
+	// Active BEFORE any user code, like a cold spawn: a visibility_changed,
+	// on_bullet_spawn or on_bullet_enable handler sees enabled bullets and a
+	// disable_bullet or clear from it sticks (published after set_visible, a
+	// reused volley read half-initialized there and a clear was lost).
 	all_bullets_enabled_set.activate_all_data();
 	is_active = true;
 	if (bullet_factory != nullptr && factory_alive() && bullet_factory->debug_bullet_event_log_enabled) {
@@ -712,9 +707,19 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	}
 	move_to_front(); // Pooled instances render behind newer ones without this; moving to front emulates fresh spawn order.
 	// Previous life's bakes die here, trail shards rebuild, spawn flashes
-	// fire: BEFORE the attachment callbacks, so a clear from one of them
-	// fires this life's effects, never the previous life's.
+	// fire: BEFORE any user code (visibility_changed, attachment callbacks),
+	// so a clear from one of them fires this life's effects, never the
+	// previous life's.
 	fx_reseed_from_data(data.effect_layers, true);
+	// set_visible runs the volley's visibility_changed handlers (user code):
+	// the guard refuses a free and finishes it with queue_free.
+	guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });
+	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
+		return false;
+	}
+	if (!is_active) {
+		return true; // a visibility_changed handler drained it (see below)
+	}
 	// Shared spawn-data attachments (slots were blanked by begin_life).
 	apply_shared_bullet_attachment_from_data(data);
 	if (!survived_user_code(self_id)) {
