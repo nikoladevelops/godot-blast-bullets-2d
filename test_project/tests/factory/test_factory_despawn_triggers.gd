@@ -94,6 +94,25 @@ func test_an_external_generator_decides() -> void:
 	assert_true(sp.shoot_once(), "the spawner sits outside, but its generator is inside")
 
 
+## The same for a spawner taken out of the tree whose generator is still in
+## it: the muzzle check and the pattern both read the generator (the muzzle
+## read the detached spawner's own transform: refused as outside, or a
+## pattern centered on the spawner).
+func test_an_external_generator_decides_for_a_detached_spawner() -> void:
+	var gen: Node2D = add(Node2D.new())
+	gen.position = Vector2(200, 100)
+	var sp := _spawner(Vector2(900, 100))
+	sp.set_transforms_generator(gen)
+	sp.set_bullet_factory(factory)
+	sp.get_parent().remove_child(sp)
+	var fired: Array = []
+	sp.volley_fired.connect(func(v, _n) -> void: fired.append(v))
+	assert_true(sp.shoot_once(), "the generator (where bullets spawn) is inside")
+	assert_eq(skipped, [], "no skip")
+	assert_lt((fired[0] as BulletVolley2D).get_bullet_transform(0).origin.distance_to(gen.position), 200.0, "the pattern sits at the generator")
+	sp.free()
+
+
 func test_an_auto_firing_spawner_waits_outside_and_starts_when_it_enters() -> void:
 	var sp := _spawner(Vector2(900, 100))
 	sp.shoot_interval_sec = 0.1

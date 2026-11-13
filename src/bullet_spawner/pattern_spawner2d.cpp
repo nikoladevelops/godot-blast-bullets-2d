@@ -966,8 +966,11 @@ Transform2D PatternSpawner2D::shot_marker() const {
 	if (shot_pose_active) {
 		return shot_pose;
 	}
-	const Node2D *base = is_inside_tree() ? get_effective_generator() : nullptr;
-	return base != nullptr ? base->get_global_transform() : get_global_transform();
+	// The effective generator decides, also for a spawner outside the tree
+	// whose generator is in it (the collect builds the pattern there: the
+	// muzzle check and the pattern must read the same pose).
+	const Node2D *base = get_effective_generator();
+	return (base != nullptr && base != this && base->is_inside_tree()) ? base->get_global_transform() : get_global_transform();
 }
 
 // Deferred variant for signal handlers / physics callbacks: queues the shot
