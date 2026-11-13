@@ -1136,11 +1136,21 @@ bool LaserVolley2D::update_graze(uint64_t self_id, uint32_t life) {
 	}
 	const CachedStringNames2D &names = CachedStringNames2D::get();
 	const uint32_t generation = graze_generation;
+	// Every zone an event hands to a handler is held until the batch ends and
+	// drops under the guard (a handler that clears the zones leaves this the
+	// last Ref; a script zone's PREDELETE may free this laser): like the
+	// bullet dispatch.
+	std::vector<Ref<GrazeZone2D>> held;
+	auto drop_held = [&]() {
+		guarded_user_call2d(this, emit_guard, [&]() { held.clear(); });
+		return true;
+	};
 	for (const Event &e : events) {
 		if (graze_generation != generation || (size_t)e.zone >= graze_zones.size()) {
-			return true; // a handler re-armed or cleared the zones: the rest name the old ones
+			return drop_held(); // a handler re-armed or cleared the zones: the rest name the old ones
 		}
-		const Ref<GrazeZone2D> zone = graze_zones[(size_t)e.zone];
+		held.push_back(graze_zones[(size_t)e.zone]);
+		const Ref<GrazeZone2D> &zone = held.back();
 		Object *target = graze_is_point_target2d(e.target) ? nullptr : ObjectDB::get_instance(ObjectID(e.target));
 		if (!graze_is_point_target2d(e.target)) {
 			const Node *node = Object::cast_to<Node>(target);
@@ -1175,7 +1185,7 @@ bool LaserVolley2D::update_graze(uint64_t self_id, uint32_t life) {
 			return false;
 		}
 	}
-	return true;
+	return drop_held();
 }
 
 // ---- The tick -------------------------------------------------------------------------------

@@ -371,6 +371,21 @@ void BulletVolley2D::prepare_graze_tick() {
 }
 
 bool BulletVolley2D::dispatch_graze_events() {
+	// Every zone an event hands to a handler is held here until the batch
+	// ends: a handler that clears or re-arms the zones leaves this the last
+	// Ref, and a script zone's PREDELETE (user code) may free this volley. A
+	// per-event local dropped it between events, and the walk went on through
+	// freed memory; here it drops once, under the guard (a free is refused,
+	// then queue_free).
+	std::vector<Ref<GrazeZone2D>> held;
+	if (!dispatch_graze_batch(held)) {
+		return false; // this volley is gone: `held` drops without touching it
+	}
+	guarded_user_call2d(this, emit_guard, [&]() { held.clear(); });
+	return true;
+}
+
+bool BulletVolley2D::dispatch_graze_batch(std::vector<Ref<GrazeZone2D>> &held) {
 	graze_dispatch_scratch.clear();
 	graze_dispatch_scratch.swap(graze_events);
 	const uint64_t self_id = get_instance_id();
@@ -397,7 +412,8 @@ bool BulletVolley2D::dispatch_graze_events() {
 		if (!point && (target == nullptr || target->is_queued_for_deletion())) {
 			continue;
 		}
-		const Ref<GrazeZone2D> zone = graze_zones[ev.zone];
+		held.push_back(graze_zones[ev.zone]);
+		const Ref<GrazeZone2D> &zone = held.back();
 		// The graze is delivered (drop checks above passed): the sound
 		// offers whether or not anything is connected.
 		if (ev.bullet_index >= 0 && ev.bullet_index < (int)all_cached_instance_transforms.size()) {

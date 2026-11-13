@@ -1302,3 +1302,43 @@ func test_a_scripted_default_flock_freeing_the_factory_is_refused() -> void:
 	assert_false(is_instance_id_valid(f_id), "freed once")
 	assert_true(is_instance_valid(factory), "the test factory survives")
 
+
+
+## A graze handler that clears the zones leaves the dispatch holding the
+## zone's last Ref: a script zone whose PREDELETE frees the volley ran that
+## free between two events of the batch, and the walk read the freed volley
+## (AddressSanitizer). The batch now holds every zone it handed out and drops
+## them once, under the guard: the free is refused, finished with queue_free.
+## Bullets and lasers.
+func test_a_graze_zone_dropped_inside_the_batch_never_frees_its_holder_mid_walk(kind: String = use_parameters(["volley", "laser"])) -> void:
+	var group := &"batch_drop_targets"
+	var t := Node2D.new()
+	t.position = Vector2(5, 0)
+	add(t)
+	t.add_to_group(group)
+	await idle(1)
+	var zone := HostileZone.new()
+	zone.ring_1_radius = 40.0
+	var holder: Node
+	if kind == "volley":
+		var v: BulletVolley2D = factory.spawn_volley(H.make_still_data(2))
+		assert_true(v.graze_set_zones([zone], group), "armed")
+		factory.bullet_grazed.connect(func(_t, vol: BulletVolley2D, _i, _z, _r) -> void:
+			if is_instance_valid(vol):
+				vol.graze_clear(), CONNECT_ONE_SHOT)
+		holder = v
+	else:
+		var tr: Array[Transform2D] = [Transform2D(), Transform2D(0.0, Vector2(0, 1))]
+		var l := factory.spawn_laser(H.make_laser(0.0, 0.0, 0.0, 0.0, 100.0), tr)
+		assert_true(l.graze_set_zones([zone], group), "armed")
+		factory.laser_grazed.connect(func(_t, las: LaserVolley2D, _b, _z, _r) -> void:
+			if is_instance_valid(las):
+				las.graze_clear(), CONNECT_ONE_SHOT)
+		holder = l
+	zone.target = holder
+	zone = null # the holder keeps the zone's last Ref
+	factory.debug_advance_time(1.0 / 16.0)
+	assert_true(is_instance_valid(holder) and holder.is_queued_for_deletion(), "%s: the free inside the batch was refused and queued" % kind)
+	await idle(1)
+	assert_false(is_instance_valid(holder), "%s: freed cleanly afterwards" % kind)
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")

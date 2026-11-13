@@ -3095,6 +3095,7 @@ public:
 	// homing events). dispatch returns false when the volley was freed.
 	void prepare_graze_tick();
 	bool dispatch_graze_events();
+	bool dispatch_graze_batch(std::vector<Ref<GrazeZone2D>> &held);
 	_ALWAYS_INLINE_ void step_graze(const MoveTick2D &t, int bullet_index, const Vector2 &p1, const Vector2 &v);
 	void graze_visit(int zone_index, int bullet_index, const Vector2 &p1, real_t swept_d2, int swept_target);
 	// A wake starts a fresh visit (no exit for a visit the freeze ended).
