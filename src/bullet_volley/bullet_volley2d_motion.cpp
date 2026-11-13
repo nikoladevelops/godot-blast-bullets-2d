@@ -540,6 +540,32 @@ Vector2 BulletVolley2D::get_bullet_direction(int bullet_index) const {
 // True, after one warning naming the owner, when a direction curve (shared
 // or this bullet's own) steers bullet i: a direct direction write would be
 // overwritten on the next tick, so the setters refuse it.
+bool BulletVolley2D::any_bullet_direction_writable() const {
+	if (shared_bullet_curves_data.is_valid() && (shared_bullet_curves_data->x_direction_curve.is_valid() || shared_bullet_curves_data->y_direction_curve.is_valid())) {
+		return false;
+	}
+	for (int i = 0; i < amount_bullets; ++i) {
+		const BulletCurvesData2D *own = find_bullet_curves_data_ptr(i);
+		if (own == nullptr || (!own->x_direction_curve.is_valid() && !own->y_direction_curve.is_valid())) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool BulletVolley2D::any_bullet_speed_writable() const {
+	if (shared_bullet_curves_data.is_valid() && shared_bullet_curves_data->movement_speed_curve.is_valid()) {
+		return false;
+	}
+	for (int i = 0; i < amount_bullets; ++i) {
+		const BulletCurvesData2D *own = find_bullet_curves_data_ptr(i);
+		if (own == nullptr || !own->movement_speed_curve.is_valid()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool BulletVolley2D::direction_curve_owns_direction(int bullet_index) {
 	const char *owner = nullptr;
 	if (shared_bullet_curves_data.is_valid() && (shared_bullet_curves_data->x_direction_curve.is_valid() || shared_bullet_curves_data->y_direction_curve.is_valid())) {

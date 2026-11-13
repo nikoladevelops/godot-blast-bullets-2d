@@ -1274,6 +1274,10 @@ public:
 	_ALWAYS_INLINE_ void carry_attachment_with_transform(int bullet_index, const Transform2D &new_transform, const Vector2 &origin_delta);
 	void present_bullet_transform(int bullet_index, const Vector2 &attachment_delta);
 	bool direction_curve_owns_direction(int bullet_index);
+	// Silent: whether a direct direction / speed write reaches at least one
+	// bullet (no curve owns it). The spawner's live calls count with them.
+	bool any_bullet_direction_writable() const;
+	bool any_bullet_speed_writable() const;
 	// Same for a movement speed curve: warns once naming `what` ("velocity",
 	// "speed data", "speed") and returns true when a curve owns the speed.
 	bool speed_curve_owns_speed(int bullet_index, const char *what) const;

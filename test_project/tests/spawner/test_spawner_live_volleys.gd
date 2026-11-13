@@ -533,3 +533,26 @@ func test_owned_volleys_in_a_previous_factory_are_still_owned() -> void:
 	assert_eq(sp.clear_active_bullets(false), 2, "cleared in the other factory too")
 	assert_ne(w.debug_get_life_state(), "active", "the newer volley left")
 	expect_no_errors()
+
+
+## The live aim / speed / velocity calls return how many volleys CHANGED: a
+## volley whose curves own every bullet's direction or speed keeps them (one
+## warning) and is not counted (it was).
+func test_live_writes_count_only_the_volleys_they_change() -> void:
+	var curves := BulletCurvesData2D.new()
+	curves.x_direction_curve = H.make_flat_curve(0.5)
+	curves.movement_speed_curve = H.make_flat_curve(0.5)
+	var owned_data := H.make_volley_data(2, 100.0, 30.0)
+	owned_data.shared_bullet_curves_data = curves
+	var sp := make_spawner(owned_data, BulletSpawner2D.PATTERN_FROM_SELF, 2)
+	_shoot(sp)
+	sp.spawn_data = H.make_volley_data(2, 100.0, 30.0)
+	_shoot(sp)
+	assert_eq(sp.aim_live_volleys_at(Vector2(-400, 0)), 1, "aim: only the curve-free volley")
+	assert_eq(sp.set_live_volleys_speed(999.0), 1, "speed: only the curve-free volley")
+	assert_eq(sp.override_live_volleys_velocity(Vector2(0, 500)), 1, "velocity: only the curve-free volley")
+	expect_warning_sequence([
+		"You are trying to set bullet direction directly while having a direction curve assigned to the shared curves data. The curve will override any direct direction changes. Set the curve to null first if you want to set direction directly.",
+		"You are trying to set bullet speed directly while having a movement speed curve assigned to the shared curves data. The curve will override any direct speed changes. Set the curve to null first if you want to set speed directly.",
+		"You are trying to set bullet velocity directly while having a movement speed curve assigned to the shared curves data. The curve will override any direct velocity changes. Set the curve to null first if you want to set velocity directly.",
+	])

@@ -375,8 +375,11 @@ int BulletSpawner2D::aim_live_volleys_at(const Vector2 &position) {
 		if (volley == nullptr) {
 			continue;
 		}
+		// A direction curve keeps its bullets (one warning): only volleys the
+		// write reaches count as changed.
+		const bool writable = volley->any_bullet_direction_writable();
 		volley->all_bullets_set_direction_towards_position(position);
-		++done;
+		done += writable ? 1 : 0;
 	}
 	return done;
 }
@@ -398,8 +401,9 @@ int BulletSpawner2D::set_live_volleys_speed(double speed) {
 		if (volley == nullptr) {
 			continue;
 		}
+		const bool writable = volley->any_bullet_speed_writable(); // a speed curve keeps its own
 		volley->all_bullets_set_speed((real_t)speed);
-		++done;
+		done += writable ? 1 : 0;
 	}
 	return done;
 }
@@ -450,8 +454,9 @@ int BulletSpawner2D::override_live_volleys_velocity(const Vector2 &new_velocity)
 		if (volley == nullptr) {
 			continue;
 		}
+		const bool writable = volley->any_bullet_speed_writable(); // a speed curve keeps its own
 		volley->all_bullets_set_velocity(new_velocity);
-		++done;
+		done += writable ? 1 : 0;
 	}
 	return done;
 }
