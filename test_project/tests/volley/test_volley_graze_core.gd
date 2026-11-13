@@ -380,3 +380,21 @@ func test_a_huge_ring_radius_never_grazes_a_target_outside_it() -> void:
 	watch_signals(factory)
 	await physics(3)
 	assert_eq(get_signal_emit_count(factory, "bullet_grazed"), 0, "a target 1e25 px away is outside a 1e20 px ring")
+
+
+## One bullet scaled past the ring cap (its sized radius over 1e15) must not
+## make the volley's OTHER bullets graze far targets: their own radius was
+## rebuilt from the capped sum minus the largest inflate (negative), and its
+## square grazed a target 1e12 px away.
+func test_a_huge_bullet_never_widens_the_rings_of_the_others() -> void:
+	var log := H.record_graze(factory)
+	var v := graze_volley([Transform2D(0.0, Vector2.ZERO), Transform2D(0.0, Vector2(0, 500))], 0.0)
+	v.set_bullet_scale(0, Vector2(1.0e15, 1.0e15))
+	assert_true(v.graze_set_zones([H.make_graze_zone([20.0], true)], &"graze_targets"), "armed")
+	make_graze_target(Vector2(1.0e12, 500))
+	step_factory(2)
+	assert_eq(v.get_bullet_grazed_rings(1, 0), 0, "bullet 1 never grazed a target 1e12 px away")
+	make_graze_target(Vector2(5, 500))
+	step_factory(2)
+	assert_eq(v.get_bullet_grazed_rings(1, 0), 1, "the target beside it grazes")
+	assert_gt(log.size(), 0, "events")

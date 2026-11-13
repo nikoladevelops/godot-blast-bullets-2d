@@ -344,7 +344,10 @@ void BulletVolley2D::prepare_graze_tick() {
 			tz.sized = zone->count_bullet_size;
 			for (int s = 0; s < tz.ring_count; ++s) {
 				tz.ring_r2[s] = radius[s] * radius[s];
-				tz.ring_raw[s] = radius[s] - inflate;
+				// The zone's own radius (never the capped sum minus the volley's
+				// largest inflate: past the cap that went negative, and its square
+				// grazed every target for the volley's smaller bullets).
+				tz.ring_raw[s] = zone->ring_radii[tz.ring_index[s]];
 				tz.ring_slot[tz.ring_index[s]] = (uint8_t)s;
 			}
 			tz.regraze_after_exit = zone->regraze == GrazeZone2D::REGRAZE_AFTER_EXIT;

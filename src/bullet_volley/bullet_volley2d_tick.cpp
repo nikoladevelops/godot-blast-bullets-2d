@@ -1182,7 +1182,7 @@ _NO_INLINE_ void BulletVolley2D::graze_visit(int z, int bullet_index, const Vect
 		own = (Math::is_finite(own) && own > (real_t)0.0) ? MIN(own, graze_bullet_scale) : graze_bullet_scale;
 		const real_t inflate = graze_tick_shape_radius * own;
 		for (int s = 0; s < zone.ring_count; ++s) {
-			const real_t r = zone.ring_raw[s] + inflate;
+			const real_t r = MIN(zone.ring_raw[s] + inflate, (real_t)1.0e15); // the cap of prepare_graze_tick
 			ring_r2[s] = r * r;
 		}
 	} else {
