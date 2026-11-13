@@ -1055,6 +1055,9 @@ bool LaserVolley2D::update_graze(uint64_t self_id, uint32_t life) {
 				if (t.position.x < min_x || t.position.x > max_x || t.position.y < min_y || t.position.y > max_y) {
 					continue;
 				}
+				if (owner_spawner_id != 0 && t.id == owner_spawner_id) {
+					continue; // the owner spawner never grazes its own lasers (a shared factory list holds it)
+				}
 				const real_t d = distance_to_polyline2d(t.position, b.points);
 				if (d < best) {
 					best = d;

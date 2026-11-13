@@ -309,3 +309,24 @@ func test_an_exit_names_the_last_of_equal_deepest_rings() -> void:
 	t.position = Vector2(150, 200)
 	step_factory(1, DT)
 	assert_eq(graze_log.back(), ["exit", "A", 0, 0, 1], "ring 1 of the tie")
+
+
+## A laser spawner never grazes itself (the bullet rule): with the default
+## Graze settings it shares the factory's list, which holds the spawner when
+## it is in the group; it spent the Once ring on itself.
+func test_a_laser_spawner_never_grazes_itself() -> void:
+	var lsp := LaserSpawner2D.new()
+	lsp.set_shooting_enabled(false)
+	lsp.laser_data = H.make_laser(0.0, 0.0, 0.0, 0.0, 200.0)
+	lsp.pattern_source = LaserSpawner2D.PATTERN_FROM_SELF
+	lsp.graze_zones = [H.make_graze_zone([30.0])]
+	lsp.graze_enabled = true
+	lsp.graze_node_group = GROUP
+	add(lsp)
+	lsp.set_bullet_factory(factory)
+	lsp.add_to_group(GROUP)
+	zones = lsp.graze_zones
+	_target("B", Vector2(100, 10))
+	assert_true(lsp.shoot_once(), "fires")
+	step_factory(1, DT)
+	assert_eq(graze_log, [["graze", "B", 0, 0, 0]], "only the real target grazes")
