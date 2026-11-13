@@ -19,17 +19,30 @@ func _steady(f: Callable, warm := 30, measured := 200, audio := false) -> int:
 		await physics()
 	await idle(4)
 	if audio:
-		OS.delay_msec(700)
-		await idle(2)
+		await _drain_audio()
 	var before := _objs()
 	for i in measured:
 		f.call()
 		await physics()
 	await idle(4)
 	if audio:
-		OS.delay_msec(700)
-		await idle(2)
+		await _drain_audio()
 	return _objs() - before
+
+
+## Headless audio frees stopped playbacks on its own thread in real time: wait
+## until the object count holds still (a loaded machine needs more than a
+## fixed 0.7 s; 525 playbacks were once still alive after it).
+func _drain_audio() -> void:
+	var last := -1
+	var still := 0
+	var t0 := Time.get_ticks_msec()
+	while still < 3 and Time.get_ticks_msec() - t0 < 5000:
+		OS.delay_msec(150)
+		await idle(2)
+		var now := _objs()
+		still = still + 1 if now == last else 0
+		last = now
 
 
 func test_spawner_shots_retain_nothing() -> void:
