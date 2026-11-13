@@ -646,7 +646,9 @@ bool SoundMixer2D::voice_begin_fade(Voice &voice, double clock, double fade_len)
 	if (voice.fading) {
 		return true; // already on its way out: the fade is never restarted
 	}
-	if (!(fade_len > 0.0) || !Math::is_finite(fade_len) || live_player(voice) == nullptr || !voice.player->is_playing()) {
+	// A voice the frozen world paused (pitch_follows_time_scale) reports
+	// is_playing() false in Godot, yet it is alive: it fades, never cuts.
+	if (!(fade_len > 0.0) || !Math::is_finite(fade_len) || live_player(voice) == nullptr || (!voice.player->is_playing() && !voice.time_paused)) {
 		return false;
 	}
 	voice.fading = true;

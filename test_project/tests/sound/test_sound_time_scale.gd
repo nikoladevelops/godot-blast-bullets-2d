@@ -145,3 +145,17 @@ func test_a_reused_voice_starts_neutral() -> void:
 	assert_false(bool(v["time_paused"]), "a time-paused voice does not carry its pause into the next sound")
 	assert_false(bool(v["time_pitch"]), "nor its flag")
 	assert_almost_eq(float(v["pitch_scale"]), 1.3, 0.001, "and plays at its own pitch")
+
+
+## A voice paused by a frozen world whose duration expires fades out like any
+## other (Godot reads a stream-paused player as not playing: it was cut at
+## once, however long its fade_out_sec).
+func test_a_paused_voice_fades_instead_of_being_cut() -> void:
+	var s := _hum(true)
+	s.max_duration_sec = 0.05
+	s.fade_out_sec = 30.0
+	factory.time_scale = 0.0
+	await _play(s)
+	assert_true(bool(busy_voices()[0]["time_paused"]), "frozen world: paused")
+	await physics(6) # the duration (real time) expires
+	assert_eq(busy_voices().size(), 1, "still there: fading, never cut")
