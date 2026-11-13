@@ -10,6 +10,21 @@
 namespace BlastBullets2D {
 using namespace godot;
 
+// The length of a -> b. Past sqrt(FLT_MAX) (~1.8e19 px) the real_t square
+// overflows and distance_to() reads INF for a finite segment (a legal huge
+// LaserData2D.length): measured again in double then, so hits, the drawn
+// body and the area tests keep working. Ordinary lengths keep distance_to's
+// exact bits.
+inline real_t segment_length2d(const Vector2 &a, const Vector2 &b) {
+	const real_t f = a.distance_to(b);
+	if (Math::is_finite(f)) {
+		return f;
+	}
+	const double dx = (double)b.x - (double)a.x;
+	const double dy = (double)b.y - (double)a.y;
+	return (real_t)Math::sqrt(dx * dx + dy * dy);
+}
+
 // The distance from `p` to the nearest point of the polyline `pts` (INF for
 // fewer than two points).
 inline real_t distance_to_polyline2d(const Vector2 &p, const std::vector<Vector2> &pts) {
@@ -18,6 +33,18 @@ inline real_t distance_to_polyline2d(const Vector2 &p, const std::vector<Vector2
 		const Vector2 a = pts[k - 1];
 		const Vector2 ab = pts[k] - a;
 		const real_t len2 = ab.x * ab.x + ab.y * ab.y;
+		if (!Math::is_finite(len2)) {
+			// A segment longer than ~1.8e19 px: its real_t square overflows
+			// (t would read 0 and measure to the segment's start). In double.
+			const double ax = (double)a.x, ay = (double)a.y;
+			const double bx = (double)ab.x, by = (double)ab.y;
+			const double px = (double)p.x - ax, py = (double)p.y - ay;
+			double td = (px * bx + py * by) / (bx * bx + by * by);
+			td = td < 0.0 ? 0.0 : (td > 1.0 ? 1.0 : td);
+			const double qx = px - bx * td, qy = py - by * td;
+			best = Math::min(best, (real_t)Math::sqrt(qx * qx + qy * qy));
+			continue;
+		}
 		real_t t = len2 > (real_t)0.0 ? ((p - a).x * ab.x + (p - a).y * ab.y) / len2 : (real_t)0.0;
 		t = Math::clamp(t, (real_t)0.0, (real_t)1.0);
 		const Vector2 q = a + ab * t;

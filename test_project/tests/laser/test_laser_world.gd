@@ -78,6 +78,27 @@ func test_a_handler_may_end_lasers_by_area() -> void:
 	assert_false(l.is_pooled(), "the hitting one fires on")
 
 
+## A legal but huge length (past sqrt(FLT_MAX) ~1.8e19 px a segment's
+## real_t square overflows): the beam still hits where it meets its target,
+## draws its body and is found by the area tests. Every length measured in
+## real_t read INF there: hits sat on the muzzle, the body vanished and the
+## bombs missed the beam.
+func test_a_huge_beam_hits_draws_and_is_found_where_it_is(length: float = use_parameters([1.0e18, 2.0e19, 1.0e20, 1.0e38])) -> void:
+	make_area(Vector2(100, 0), Vector2(20, 60))
+	await idle(2) # queries see a new area after one physics step
+	var hits := []
+	factory.laser_hit.connect(func(_target: Object, _laser: Object, _beam: int, at: Vector2) -> void: hits.append(at))
+	var l := _fire(Transform2D(0.0, Vector2.ZERO), H.make_laser(0.0, 0.0, 0.0, 0.0, length))
+	step_factory(1, 0.0625)
+	assert_eq(hits, [Vector2(100, 0)], "hit where it meets the target")
+	var contacts := l.get_beam_contacts(0)
+	assert_eq(contacts.size(), 1, "one contact")
+	assert_almost_eq(float(contacts[0]["distance"]), 100.0, 0.001, "100 px along the beam")
+	assert_gt((l.debug_get_body_mesh(1.0)["points"] as PackedVector2Array).size(), 0, "the body is drawn")
+	assert_true(l.touches_circle(Vector2(100, 0), 5.0), "an area on the body touches it")
+	assert_eq(factory.end_lasers_in_circle(Vector2(1000, 0), 5.0, false), 1, "a bomb on the body ends it")
+
+
 func test_time_scale_and_a_pause_hold_lasers() -> void:
 	var d := H.make_laser(0.0, 0.0, 0.5, 0.0, 200.0)
 	var l := _fire(Transform2D(0.0, Vector2.ZERO), d)

@@ -37,7 +37,7 @@ namespace {
 real_t polyline_length2d(const std::vector<Vector2> &pts) {
 	real_t total = 0.0;
 	for (size_t k = 1; k < pts.size(); ++k) {
-		total += pts[k - 1].distance_to(pts[k]);
+		total += segment_length2d(pts[k - 1], pts[k]);
 	}
 	return total;
 }
@@ -51,7 +51,7 @@ void sub_polyline2d(const std::vector<Vector2> &pts, real_t from, real_t to, std
 	real_t walked = 0.0;
 	bool started = false;
 	for (size_t k = 1; k < pts.size(); ++k) {
-		const real_t seg = pts[k - 1].distance_to(pts[k]);
+		const real_t seg = segment_length2d(pts[k - 1], pts[k]);
 		const real_t seg_end = walked + seg;
 		if (!started && from <= seg_end) {
 			const real_t t = seg > (real_t)0.0 ? Math::clamp((from - walked) / seg, (real_t)0.0, (real_t)1.0) : (real_t)0.0;
@@ -253,7 +253,7 @@ struct BodyStyle2D {
 void append_body_strip(LaserBodyMesh2D &m, const std::vector<Vector2> &pts, const BodyStyle2D &s) {
 	real_t total = 0.0;
 	for (size_t k = 1; k < pts.size(); ++k) {
-		total += pts[k - 1].distance_to(pts[k]);
+		total += segment_length2d(pts[k - 1], pts[k]);
 	}
 	if (!(total > (real_t)0.0) || !Math::is_finite(total)) {
 		return;
@@ -324,7 +324,7 @@ void append_body_strip(LaserBodyMesh2D &m, const std::vector<Vector2> &pts, cons
 	for (size_t k = 1; k < pts.size(); ++k) {
 		const Vector2 a = pts[k - 1];
 		const Vector2 c = pts[k];
-		const real_t seg = a.distance_to(c);
+		const real_t seg = segment_length2d(a, c);
 		if (!(seg > (real_t)0.0)) {
 			continue;
 		}

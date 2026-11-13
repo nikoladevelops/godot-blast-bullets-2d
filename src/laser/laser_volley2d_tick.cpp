@@ -127,7 +127,7 @@ void LaserVolley2D::cut_beam(Beam &b, real_t length) {
 	for (size_t k = 1; k < b.points.size(); ++k) {
 		const Vector2 a = b.points[k - 1];
 		const Vector2 c = b.points[k];
-		const real_t seg = a.distance_to(c);
+		const real_t seg = segment_length2d(a, c);
 		if (walked + seg >= length) {
 			const real_t t = seg > (real_t)0.0 ? (length - walked) / seg : (real_t)0.0;
 			b.points.resize(k + 1);
@@ -198,7 +198,7 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 				const Vector2 q = hit["position"];
 				Vector2 n = hit["normal"];
 				if (q.is_finite() && n.is_finite()) {
-					const real_t walked = p.distance_to(q);
+					const real_t walked = segment_length2d(p, q);
 					b.points.push_back(q);
 					b.impacts.push_back(q);
 					b.impact_ids.push_back((uint64_t)(int64_t)hit["collider_id"]);
@@ -308,7 +308,7 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 	real_t max_length = (real_t)d->length;
 	if (d->aim == LaserData2D::LASER_AIM_LOCK_ON) {
 		if (tracking_now) {
-			b.lock_length = has_target ? Math::min(max_length, b.muzzle.distance_to(target)) : (real_t)-1.0;
+			b.lock_length = has_target ? Math::min(max_length, segment_length2d(b.muzzle, target)) : (real_t)-1.0;
 			max_length = has_target ? b.lock_length : max_length;
 		} else if (b.lock_length >= (real_t)0.0) {
 			// Charge, lock, fire: the beam ends where the telegraph ended
@@ -453,7 +453,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 	size_t first = b.trail.size() - 1;
 	real_t total = 0.0;
 	while (first > 0) {
-		const real_t seg = b.trail[first].distance_to(b.trail[first - 1]);
+		const real_t seg = segment_length2d(b.trail[first], b.trail[first - 1]);
 		if (total + seg >= (real_t)d->length) {
 			const real_t keep = (real_t)d->length - total;
 			if (seg > (real_t)0.0) {
@@ -611,7 +611,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 				shape_query->set_transform(Transform2D(0.0, (lo + hi) * (real_t)0.5));
 				if (space->intersect_shape(shape_query, 1).is_empty()) {
 					for (size_t q = k; q <= last; ++q) {
-						const real_t seg = b.points[q - 1].distance_to(b.points[q]);
+						const real_t seg = segment_length2d(b.points[q - 1], b.points[q]);
 						if (seg > (real_t)0.0) {
 							offset += seg;
 						}
@@ -623,7 +623,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 		}
 		const Vector2 a = b.points[k - 1];
 		const Vector2 c = b.points[k];
-		const real_t seg = a.distance_to(c);
+		const real_t seg = segment_length2d(a, c);
 		if (!(seg > (real_t)0.0)) {
 			continue;
 		}
@@ -869,7 +869,7 @@ void LaserVolley2D::append_debug_boxes(std::vector<LaserDebugBox2D> &r_boxes) co
 		for (size_t k = 1; k < b.points.size(); ++k) {
 			const Vector2 a = b.points[k - 1];
 			const Vector2 c = b.points[k];
-			const real_t seg = a.distance_to(c);
+			const real_t seg = segment_length2d(a, c);
 			if (!(seg > (real_t)0.0)) {
 				continue;
 			}
