@@ -427,6 +427,12 @@ void PatternSpawner2D::collect_spawn_transforms_native(bool quiet, std::vector<T
 	// Its scale scales the whole pattern (split_node_scale): the generators
 	// and the bake cache see the unscaled frame, the raw slots take the map.
 	const Transform2D frame = shot_marker();
+	if (quiet && !frame.is_finite()) {
+		// The preview draws nothing for a broken generator transform, like the
+		// shot fires nothing; only a shot reports it (its dirty check never
+		// settles on NaN, so the preview would report once per frame).
+		return;
+	}
 	Transform2D marker = frame;
 	Transform2D node_map;
 	const bool node_scaled = split_node_scale(frame, marker, node_map);

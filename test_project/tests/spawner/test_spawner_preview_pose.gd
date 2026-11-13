@@ -609,3 +609,17 @@ func test_a_rebuild_inside_a_posed_shot_draws_at_the_generator(cls: String = use
 	assert_eq(dots.size(), shots.size(), "a dot per bullet")
 	for i in mini(dots.size(), shots.size()):
 		assert_almost_eq(layer.get_global_transform() * dots[i], (shots[i] as Transform2D).origin, Vector2(0.05, 0.05), "dot %d drawn where bullet %d spawns" % [i, i])
+
+
+## A broken generator transform draws nothing in the preview, silently (like
+## the shot fires nothing): it reported the marker error once per frame from
+## a spawner that never fired.
+func test_a_non_finite_generator_never_makes_the_preview_report_every_frame() -> void:
+	var sp := make_preview_spawner(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 6)
+	await idle(6)
+	sp.rotation = NAN
+	await idle(8)
+	expect_no_errors()
+	sp.rotation = 0.0
+	await idle(4)
+	assert_eq(sp.debug_get_preview_dot_points().size(), 6, "drawn again once the transform is finite")
