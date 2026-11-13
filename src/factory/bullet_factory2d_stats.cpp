@@ -701,8 +701,9 @@ bool BulletFactory2D::debug_advance_time(double delta) {
 		UtilityFunctions::push_error("BulletFactory2D::debug_advance_time: delta must be finite and >= 0, nothing advanced.");
 		return false;
 	}
-	if (!is_ready || is_tearing_down) {
-		// Not set up yet, or inside its own teardown (an attachment callback
+	if (!is_ready || is_tearing_down || !is_inside_tree()) {
+		// Not set up yet, out of the tree (a spawn there is refused too), or
+		// inside its own teardown (an attachment callback
 		// of a dying volley): a sweep would tick volleys being destroyed.
 		UtilityFunctions::push_error("BulletFactory2D::debug_advance_time: the factory is not in the scene tree or is being freed, nothing advanced.");
 		return false;

@@ -701,6 +701,17 @@ func test_debug_advance_time_refuses_outside_a_live_factory() -> void:
 	expect_error_sequence(["BulletFactory2D::debug_advance_time: the factory is not in the scene tree or is being freed, nothing advanced."])
 	loose.free()
 	await _new_case()
+	# Ready once, then taken out of the tree: refused too (it swept there).
+	var v: BulletVolley2D = factory.spawn_volley(_data(false))
+	await idle(1)
+	var parent := factory.get_parent()
+	parent.remove_child(factory)
+	var at: Vector2 = v.get_bullet_transform(0).origin
+	assert_false(factory.debug_advance_time(0.25), "out of the tree: nothing advanced")
+	expect_error_sequence(["BulletFactory2D::debug_advance_time: the factory is not in the scene tree or is being freed, nothing advanced."])
+	assert_eq(v.get_bullet_transform(0).origin, at, "no bullet moved")
+	parent.add_child(factory)
+	await _new_case()
 	var f := factory
 	f.spawn_volley(_data(false))
 	await idle(1)
