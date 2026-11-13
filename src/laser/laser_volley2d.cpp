@@ -87,25 +87,43 @@ static void bake_laser_animation(const Ref<SpriteFrames> &sprite_frames, const S
 // and the body's texture repeat. Applied at begin_life and on every tick
 // (O(1) when nothing changed), so data edits reach a laser in flight; a
 // script's own material on the node stays until the data's changes.
-void LaserVolley2D::apply_looks(const LaserData2D &d, bool force) {
-	if (force || applied_looks_serial != d.looks_serial) {
-		applied_looks_serial = d.looks_serial;
-		FrameTextureCache2D *cache = factory != nullptr && factory_life != nullptr && *factory_life ? &factory->frame_cache : nullptr;
-		bake_laser_animation(d.body_frames, StringName(), 0, "body_frames", cache, anim_body);
-		for (int slot = 0; slot < LaserData2D::LOOK_SLOT_COUNT; ++slot) {
-			LookLayer2D &layer = look_layers[slot];
-			layer.look = d.looks[slot];
-			if (layer.look.is_valid()) {
-				bake_laser_animation(layer.look->frames, layer.look->animation, slot + 1, LaserData2D::look_property(slot), cache, layer.anim);
-			} else {
-				layer.anim.clear();
+bool LaserVolley2D::apply_looks(const LaserData2D &d, bool force) {
+	const bool looks_changed = force || applied_looks_serial != d.looks_serial;
+	const bool material_changed = force || applied_material != d.body_material;
+	if (looks_changed || material_changed) {
+		// Replacing a look (or the material) drops the old Ref, and a script
+		// look's PREDELETE is user code that may free this laser or the
+		// factory: the drops run under the emit guard (a free of this laser
+		// is refused and queued) and the factory's cache is looked up again
+		// before every bake (release_life does the same).
+		const uint64_t self_id = get_instance_id();
+		const uint32_t life = life_id;
+		auto frame_cache_now = [this]() -> FrameTextureCache2D * {
+			return factory != nullptr && factory_life != nullptr && *factory_life ? &factory->frame_cache : nullptr;
+		};
+		guarded_user_call2d(this, emit_guard, [&]() {
+			if (looks_changed) {
+				applied_looks_serial = d.looks_serial;
+				bake_laser_animation(d.body_frames, StringName(), 0, "body_frames", frame_cache_now(), anim_body);
+				for (int slot = 0; slot < LaserData2D::LOOK_SLOT_COUNT; ++slot) {
+					LookLayer2D &layer = look_layers[slot];
+					layer.look = d.looks[slot];
+					if (layer.look.is_valid()) {
+						bake_laser_animation(layer.look->frames, layer.look->animation, slot + 1, LaserData2D::look_property(slot), frame_cache_now(), layer.anim);
+					} else {
+						layer.anim.clear();
+					}
+				}
+				configure_look_layers();
 			}
+			if (material_changed) {
+				applied_material = d.body_material;
+				set_material(d.body_material);
+			}
+		});
+		if (!alive_after_user_code(self_id, life)) {
+			return false;
 		}
-		configure_look_layers();
-	}
-	if (force || applied_material != d.body_material) {
-		applied_material = d.body_material;
-		set_material(d.body_material);
 	}
 	if (force || applied_z_index != d.z_index) {
 		applied_z_index = d.z_index;
@@ -115,6 +133,7 @@ void LaserVolley2D::apply_looks(const LaserData2D &d, bool force) {
 		applied_body_mode = (int)d.body_mode;
 		set_texture_repeat(d.body_mode == LaserData2D::BODY_TILE ? TEXTURE_REPEAT_ENABLED : TEXTURE_REPEAT_PARENT_NODE);
 	}
+	return true;
 }
 
 // ---- Look layers ----------------------------------------------------------------
@@ -184,7 +203,6 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 	factory_life = p_factory != nullptr ? p_factory->life_token() : std::shared_ptr<bool>();
 	data = p_data;
 	owner_spawner_id = owner_id;
-	signals_to_factory = false;
 	pattern_target_warned = false;
 	charge_announced = false;
 	ended_early = false;
@@ -228,7 +246,8 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 		b.prev_angle = b.angle;
 	}
 	if (d != nullptr) {
-		FrameTextureCache2D *cache = p_factory != nullptr ? &p_factory->frame_cache : nullptr;
+		// A fresh or pooled laser holds no look of its own yet (release_life
+		// dropped them), so nothing user-owned drops here.
 		apply_looks(*d, true);
 	}
 	anchor_frame_now = relative ? anchor_frame : Transform2D();
@@ -270,7 +289,6 @@ void LaserVolley2D::release_life() {
 	guarded_user_call2d(this, emit_guard, [&]() {
 		data.unref();
 		owner_spawner_id = 0;
-		signals_to_factory = false;
 		inherited_velocity = Vector2();
 		own_time_scale = 1.0;
 		track_detector.reset();
@@ -317,6 +335,10 @@ void LaserVolley2D::release_life() {
 
 void LaserVolley2D::_notification(int p_what) {
 	if (p_what == NOTIFICATION_PREDELETE) {
+		if (destroying) {
+			cancel_free(); // a free from user code the destructor ran (a dropped member Ref)
+			return;
+		}
 		if (emit_guard.depth > 0 && predelete_state == PREDELETE_NONE) {
 			// Freed from a handler of its own visibility signal (a release
 			// build's free): refuse now, finish with queue_free() when the
@@ -497,12 +519,9 @@ bool LaserVolley2D::alive_after_user_code(uint64_t self_id, uint32_t life) const
 Object *LaserVolley2D::resolve_emitter() const {
 	if (owner_spawner_id != 0) {
 		Object *owner = ObjectDB::get_instance(ObjectID(owner_spawner_id));
-		if (owner != nullptr) {
-			return owner;
-		}
-		if (!signals_to_factory) {
-			return nullptr; // an orphan keeps firing silently
-		}
+		// A spawner freed under Keep Firing leaves a silent orphan (Hand To
+		// Factory zeroes the owner, so the laser routes to the factory).
+		return owner;
 	}
 	return factory != nullptr && factory_life != nullptr && *factory_life ? (Object *)factory : nullptr;
 }
@@ -644,7 +663,7 @@ bool LaserVolley2D::hitting_phase() const {
 	}
 
 LaserSpawner2D *LaserVolley2D::get_owner_spawner() const {
-	if (owner_spawner_id == 0 || pooled || signals_to_factory) {
+	if (owner_spawner_id == 0 || pooled) {
 		return nullptr;
 	}
 	LaserSpawner2D *spawner = Object::cast_to<LaserSpawner2D>(ObjectDB::get_instance(ObjectID(owner_spawner_id)));
@@ -682,7 +701,6 @@ bool LaserVolley2D::detach_from_spawner() {
 		return false;
 	}
 	owner_spawner_id = 0;
-	signals_to_factory = false;
 	return true;
 }
 

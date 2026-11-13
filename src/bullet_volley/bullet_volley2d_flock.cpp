@@ -23,6 +23,9 @@ void BulletVolley2D::flock_set_config(const std::shared_ptr<FlockConfig2D> &conf
 }
 
 bool BulletVolley2D::flock_join(const Ref<BulletFlock2D> &flock, BulletFlock2D::Scope scope) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (reject_pooled_handle("flock_join")) {
 		return false;
 	}
@@ -44,6 +47,9 @@ bool BulletVolley2D::flock_join(const Ref<BulletFlock2D> &flock, BulletFlock2D::
 }
 
 void BulletVolley2D::flock_leave() {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (reject_pooled_handle("flock_leave")) {
 		return;
 	}

@@ -20,6 +20,12 @@ void VolleyPool::push(BulletVolley2D *multimesh, const PoolKey &key) {
 	}
 	// O(1) duplicate guard via the flag the pool maintains itself. The old O(n)
 	// bucket scan made bulk populate_bullets_pool O(n^2) on large pools.
+	// A volley inside its own deletion (a teardown callback drained it) is
+	// never pooled: the teardown already took it out of the pool, and an
+	// entry left behind would hand out freed memory at the next spawn.
+	if (multimesh->is_being_deleted()) {
+		return;
+	}
 	if (multimesh->is_pooled_in_pool) {
 #ifdef DEV_ENABLED
 		UtilityFunctions::push_error("VolleyPool::push got a duplicate multimesh, ignoring to avoid double-free.");
@@ -49,7 +55,7 @@ BulletVolley2D *VolleyPool::pop(const PoolKey &key) {
 	int pick = (int)bucket.size() - 1;
 	while (pick >= 0) {
 		BulletVolley2D *candidate = bucket[pick];
-		if (candidate == nullptr || candidate->is_queued_for_deletion()) {
+		if (candidate == nullptr || candidate->is_queued_for_deletion() || candidate->is_being_deleted()) {
 			if (candidate != nullptr) {
 				candidate->is_pooled_in_pool = false;
 			}

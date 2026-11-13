@@ -108,7 +108,7 @@
 		<method name="debug_get_preview_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				Preview instrumentation: [code]rebuilds[/code], [code]last_rebuild_usec[/code], [code]dots_draws[/code], [code]arrows_draws[/code]. Spinning or moving the spawner leaves all four flat: the pose is applied as a node transform, never as a rebuild or redraw.
+				Preview instrumentation: [code]rebuilds[/code], [code]last_rebuild_usec[/code], [code]dots_draws[/code], [code]arrows_draws[/code] (spinning or moving the spawner leaves these four flat: the pose is applied as a node transform, never as a rebuild or redraw), and the glyph sizes the preview draws with: [code]dot_radius[/code], [code]arrow_length[/code], [code]arrow_width[/code], [code]arrow_head_length[/code], [code]arrow_head_width[/code] (0 = hidden; a size that would overflow a float is hidden, never drawn as INF).
 			</description>
 		</method>
 		<method name="debug_get_preview_track_closed" qualifiers="const">

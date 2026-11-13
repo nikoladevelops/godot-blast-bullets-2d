@@ -317,9 +317,7 @@ public:
 		return shared_bullets_custom_data;
 	}
 
-	_ALWAYS_INLINE_ void set_shared_bullets_custom_data(const Ref<Resource> &new_shared_bullets_custom_data) {
-		shared_bullets_custom_data = new_shared_bullets_custom_data;
-	}
+	void set_shared_bullets_custom_data(const Ref<Resource> &new_shared_bullets_custom_data);
 
 	// Per-bullet custom data (seeded from spawn data). Strictly separated from
 	// shared_bullets_custom_data: a bullet with no per-bullet value reads as
@@ -581,6 +579,11 @@ public:
 		PREDELETE_DONE,
 	};
 	PredeleteState predelete_state = PREDELETE_NONE;
+	// Inside (or past) its own deletion: user code the teardown runs still
+	// sees a valid instance, but the volley must never re-enter the pool.
+	bool is_being_deleted() const { return predelete_state != PREDELETE_NONE || destroying; }
+	// Set by the destructor before the members (and their Refs) drop.
+	bool destroying = false;
 	bool refused_nested_free = false;
 	void predelete_teardown();
 	// > 0 while this volley emits one of its OWN signals

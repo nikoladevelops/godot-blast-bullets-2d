@@ -21,6 +21,10 @@ struct PausedOverlaps2D {
 		int type = 0; // BulletVolley2D::CollisionType
 		uint64_t epoch = 0; // the bullet's collision epoch when it parked
 		int pairs = 0; // shape pairs currently overlapping
+		int records = 1; // queued records parked mid-drain under this key
+		// Records the resume replays: one per target in object mode; in shape
+		// mode one per shape pair or parked record (each counts separately).
+		int replays(bool by_object) const { return by_object ? 1 : (pairs > records ? pairs : records); }
 	};
 
 	bool empty() const { return entries.empty(); }
@@ -41,18 +45,21 @@ struct PausedOverlaps2D {
 			return;
 		}
 		index.emplace(key, (uint32_t)entries.size());
-		entries.push_back(Entry{ bullet_index, target_id, type, epoch, 1 });
+		entries.push_back(Entry{ bullet_index, target_id, type, epoch, 1, 1 });
 	}
 	// A queued record parked by a pause mid-drain: it describes an overlap the
 	// set may already hold (the first entry, with its epoch, stays), and it is
-	// not another shape pair of it.
+	// not another shape pair of it. Shape mode queues one record per shape:
+	// each is counted (replays()).
 	void add_record(int bullet_index, int64_t target_id, int type, uint64_t epoch) {
 		const Key key{ bullet_index, target_id, type };
-		if (index.find(key) != index.end()) {
+		const auto found = index.find(key);
+		if (found != index.end()) {
+			++entries[found->second].records;
 			return;
 		}
 		index.emplace(key, (uint32_t)entries.size());
-		entries.push_back(Entry{ bullet_index, target_id, type, epoch, 1 });
+		entries.push_back(Entry{ bullet_index, target_id, type, epoch, 1, 1 });
 	}
 	// One shape pair ended during the pause: the overlap replays only after
 	// the last one is gone.

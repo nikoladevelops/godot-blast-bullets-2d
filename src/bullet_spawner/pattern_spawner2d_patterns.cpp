@@ -5,6 +5,7 @@
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/emit_guard2d.hpp"
+#include "patterns/pattern_frame_scale2d.hpp"
 #include "patterns/pattern_pose2d.hpp"
 #include "patterns/patterns_internal.hpp"
 #include <algorithm>
@@ -403,6 +404,10 @@ bool PatternSpawner2D::debug_get_pattern_cache_verify() {
 	return PatternBakeCache2D::verify;
 }
 
+bool PatternSpawner2D::split_node_scale(const Transform2D &frame, Transform2D &r_unscaled, Transform2D &r_map) const {
+	return pattern_split_frame_scale2d((int)pattern_source, frame, r_unscaled, r_map);
+}
+
 void PatternSpawner2D::collect_spawn_transforms_native(bool quiet, std::vector<Transform2D> &r_out, bool suppress_spin) const {
 	r_out.clear();
 	// The one user-code point of a collect, before any node is resolved.
@@ -419,7 +424,12 @@ void PatternSpawner2D::collect_spawn_transforms_native(bool quiet, std::vector<T
 		return;
 	}
 	// The generator's transform, or the shoot_from pose for that one shot.
-	const Transform2D marker = shot_marker();
+	// Its scale scales the whole pattern (split_node_scale): the generators
+	// and the bake cache see the unscaled frame, the raw slots take the map.
+	const Transform2D frame = shot_marker();
+	Transform2D marker = frame;
+	Transform2D node_map;
+	const bool node_scaled = split_node_scale(frame, marker, node_map);
 	const Vector2 base_origin = marker.get_origin();
 	// Burst mirror sign, applied to the generators' WINDING (angle_step) as
 	// well as the emitter spin below. -1 reverses a spiral/multispiral/
@@ -434,6 +444,9 @@ void PatternSpawner2D::collect_spawn_transforms_native(bool quiet, std::vector<T
 	const real_t mirror_sign = mirrored_shot ? (real_t)-1.0 : (real_t)1.0;
 	std::vector<Transform2D> raw;
 	resolve_raw_pattern(base, marker, mirror_sign, quiet, raw);
+	if (node_scaled) {
+		pattern_apply_frame_map2d(raw, base_origin, node_map);
+	}
 	// Spin first, then scale: both pivot around the generator origin, so a
 	// spinning emitter orbits positions and turns facings together while the
 	// scale pass keeps working exactly as before (identity at 1.0).

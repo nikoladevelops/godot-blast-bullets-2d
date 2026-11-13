@@ -1086,6 +1086,10 @@ void PatternSpawner2D::_notification(int p_what) {
 			// Rebuild already re-snapshots; the loop below stays in sync.
 		}
 	} else if (p_what == NOTIFICATION_PREDELETE) {
+		if (destroying) {
+			cancel_free(); // a free from user code the destructor ran (a dropped member Ref)
+			return;
+		}
 		if (emit_guard.depth > 0) {
 			// Freed from a handler of one of our own signals (a release
 			// build: debug builds refuse first). The emit queues it.

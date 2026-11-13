@@ -39,6 +39,35 @@ void guarded_user_call2d(godot::Node *node, EmitGuardState2D &state, F &&fn) {
 	}
 }
 
+// The scope form of guarded_user_call2d, for a whole method: a bound setter
+// that replaces a Resource drops the old Ref, and a script resource's
+// PREDELETE may free `node` right there (godot-cpp's Ref::unref even writes
+// the member after the delete). Inside the scope that free is refused and
+// finished with queue_free() when the outermost scope ends, so the rest of
+// the method runs on a live node.
+class GuardedScope2D {
+	godot::Node *node;
+	EmitGuardState2D &state;
+	uint64_t id;
+
+public:
+	GuardedScope2D(godot::Node *p_node, EmitGuardState2D &p_state) :
+			node(p_node), state(p_state), id((uint64_t)p_node->get_instance_id()) {
+		++state.depth;
+	}
+	~GuardedScope2D() {
+		if (godot::ObjectDB::get_instance(godot::ObjectID(id)) != static_cast<godot::Object *>(node)) {
+			return; // deleted anyway (cannot happen while the guard refuses): touch nothing
+		}
+		if (--state.depth == 0 && state.refused_free) {
+			state.refused_free = false;
+			node->queue_free();
+		}
+	}
+	GuardedScope2D(const GuardedScope2D &) = delete;
+	GuardedScope2D &operator=(const GuardedScope2D &) = delete;
+};
+
 // Emits through the guard of `emitter`.
 template <typename... Args>
 void emit_guarded2d(godot::Node *emitter, EmitGuardState2D &state, const godot::StringName &signal, const Args &...args) {

@@ -37,7 +37,7 @@
 		<method name="get_volley_data">
 			<return type="BulletVolleyData2D" />
 			<description>
-				The spawn data of the pickup volley this resource produces (built from the look, motion and collision settings, cached until a property changes). Read it to see exactly what is spawned; changing the returned resource does not change the pickup.
+				The spawn data of the pickup volley this resource produces (built from the look, motion and collision settings, cached until a property changes). Read it to see exactly what is spawned; every call returns a fresh copy (the sub-resources the pickup built itself are copied too, the ones you assigned stay shared), so changing the returned resource does not change the pickup.
 			</description>
 		</method>
 	</methods>

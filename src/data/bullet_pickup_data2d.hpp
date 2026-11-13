@@ -104,7 +104,9 @@ public:
 	// False: the factory's despawn bounds never cull these pickups.
 	bool obey_despawn_bounds = true;
 
-	// The spawn data of the pickup volley (cached until a setter runs).
+	// The spawn data of the pickup volley (cached until a setter runs): the
+	// conversions spawn from it. get_volley_data (bound) returns a deep copy.
+	Ref<BulletVolleyData2D> volley_data();
 	Ref<BulletVolleyData2D> get_volley_data();
 
 #define BLAST_PICKUP_ACCESSORS(TYPE, NAME)   \

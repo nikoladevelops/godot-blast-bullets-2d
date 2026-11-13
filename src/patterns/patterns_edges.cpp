@@ -300,8 +300,10 @@ PatternSlots2D BulletPatterns2D::generate_edge_from_points2d(int transforms_amou
 		} else {
 			d = total * (real_t)i / (real_t)(transforms_amount - 1);
 		}
+		// d == total is an open line's far end (both endpoints carry a
+		// slot): only a closed loop wraps; anything past an open end clamps.
 		if (d >= total) {
-			d = Math::fposmod(d, total);
+			d = p.closed ? Math::fposmod(d, total) : total;
 		}
 		// Locate the segment holding d (linear scan; edges are small).
 		int seg = 0;

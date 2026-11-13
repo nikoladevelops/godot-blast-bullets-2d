@@ -298,6 +298,10 @@ void BulletFactory2D::_notification(int p_what) {
 		return;
 	}
 	if (p_what == NOTIFICATION_PREDELETE) {
+		if (destroying) {
+			cancel_free(); // a free from user code the destructor ran (a dropped member Ref)
+			return;
+		}
 		if (emit_guard.depth > 0 && predelete_state == PREDELETE_NONE) {
 			// Freed from a handler of one of its own signals (a release
 			// build: debug builds refuse first). The emit queues it.
@@ -632,7 +636,11 @@ void BulletFactory2D::native_physics_process(double delta) {
 	// uncapped 1e300 tick poisoned fx_clock, and doubles stop advancing
 	// 1/60 s around 1e17 (every later effect froze on frame 0). Volley
 	// trails tick inside move_bullets instead.
+	// Its shard visibility writes run user code (visibility_changed).
 	age_fx_effects(capped_volley_delta(delta, time_scale));
+	if (!sweep_may_continue(alive) || sweep_paused()) {
+		return;
+	}
 
 	// Timers run for every volley that holds some (parked ones included:
 	// their timers may be wake-up timers; pooled ones released theirs).
@@ -683,6 +691,9 @@ void BulletFactory2D::native_physics_process(double delta) {
 	// Sound winners play after every volley, effect and timer of the sweep
 	// ran (timer-spawned offers join this sweep), never inside the iteration.
 	sound_mixer.flush(*this);
+	if (!alive) {
+		return; // a voice's add_child handler (user code) freed this factory
+	}
 
 	stats_last_physics_tick_usec = Time::get_singleton()->get_ticks_usec() - stats_t0;
 	if (stats_last_physics_tick_usec > stats_peak_physics_tick_usec) {

@@ -126,6 +126,9 @@ Ref<BulletCurvesData2D> BulletVolley2D::bullet_get_curves_data(int bullet_index)
 }
 
 void BulletVolley2D::bullet_set_curves_data(int bullet_index, const Ref<BulletCurvesData2D> &curves_data) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (!validate_bullet_index(bullet_index, "bullet_set_curves_data")) {
 		return;
 	}
@@ -141,6 +144,9 @@ void BulletVolley2D::bullet_set_curves_data(int bullet_index, const Ref<BulletCu
 }
 
 void BulletVolley2D::all_bullets_set_curves_data(const Ref<BulletCurvesData2D> &curves_data, int bullet_index_start, int bullet_index_end_inclusive) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	for_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_curves_data", [&](int i) { bullet_set_curves_data(i, curves_data); });
 }
 
@@ -159,6 +165,9 @@ TypedArray<BulletCurvesData2D> BulletVolley2D::all_bullets_get_curves_data(int b
 }
 
 void BulletVolley2D::all_bullets_clear_curves_data(int bullet_index_start, int bullet_index_end_inclusive) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	for_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_clear_curves_data", [&](int i) { bullet_set_curves_data(i, Ref<BulletCurvesData2D>()); });
 }
 

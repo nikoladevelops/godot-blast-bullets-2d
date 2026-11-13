@@ -1212,7 +1212,9 @@ void LaserVolley2D::tick(double delta) {
 		return;
 	}
 	// Data edits of the looks reach the laser in flight (O(1) unchanged).
-	apply_looks(*d, false);
+	if (!apply_looks(*d, false)) {
+		return;
+	}
 	// Geometry (no user code).
 	sync_anchor_frame();
 	const bool moving = d->type != LaserData2D::LASER_BEAM && phase >= PHASE_GROWING && phase <= PHASE_FADING;

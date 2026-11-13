@@ -367,6 +367,49 @@ func test_edge_image() -> void:
 	assert_true(solo.size() == 4 and _finite_volley(solo), "single-point edge stacks")
 	var coinc: Array = BulletPatterns2D.helper_generate_transforms_edge_from_points(4, m, PackedVector2Array([Vector2(5, 5), Vector2(5, 5), Vector2(5, 5)]), true, false, false, 0.0, 0.0, 0, 0.0, 2.0, 0, 0.0)
 	assert_true(coinc.size() == 4 and _finite_volley(coinc), "coincident edge stacks")
+## "Even sampling spreads slots uniformly by arc length (open lines include
+## both endpoints)": the last slot of an open line sits on its far end, never
+## folded back onto the first point (two bullets stacked, the end empty).
+func test_an_open_edge_carries_both_endpoints() -> void:
+	var line := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(20, 0)])
+	var problems := []
+	for amount in [2, 3, 4, 5, 7, 12]:
+		var v: Array = BulletPatterns2D.helper_generate_transforms_edge_from_points(amount, Transform2D(), line)
+		var xs := v.map(func(t: Transform2D) -> float: return snappedf(t.origin.x, 0.001))
+		var want := []
+		for i in amount:
+			want.append(snappedf(20.0 * i / (amount - 1), 0.001))
+		if xs != want:
+			problems.append("amount %d: %s, expected %s" % [amount, xs, want])
+	# A closed loop keeps its even spacing without repeating the start.
+	var square := PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)])
+	var loop: Array = BulletPatterns2D.helper_generate_transforms_edge_from_points(8, Transform2D(), square, true)
+	for i in loop.size():
+		for j in range(i + 1, loop.size()):
+			if (loop[i] as Transform2D).origin.distance_to((loop[j] as Transform2D).origin) < 0.5:
+				problems.append("closed loop stacks slots %d and %d" % [i, j])
+	assert_eq(problems, [], "open lines include both endpoints, no slot stacked")
+
+
+## helper_star_polygon_base_rotation "rotates the whole star": with any
+## vertex bias the turned star is the unturned one rotated rigidly.
+func test_star_polygon_base_rotation_turns_the_whole_star() -> void:
+	var problems := []
+	for bias in [0.0, 2.0, 5.0]:
+		var base: Array = BulletPatterns2D.helper_generate_transforms_star_polygon(10, Transform2D(), 5, 150.0, bias, 0.0)
+		for rot in [0.1, TAU / 20.0, TAU / 10.0, PI / 2.0, 2.0, -0.7]:
+			var turned: Array = BulletPatterns2D.helper_generate_transforms_star_polygon(10, Transform2D(), 5, 150.0, bias, rot)
+			var worst := 0.0
+			for t in turned:
+				var best := INF
+				for b in base:
+					best = minf(best, (t as Transform2D).origin.distance_to((b as Transform2D).origin.rotated(rot)))
+				worst = maxf(worst, best)
+			if worst > 0.01:
+				problems.append("bias %s, base_rotation %.4f: a slot sits %.2f px off the rotated star" % [bias, rot, worst])
+	assert_eq(problems, [], "base_rotation turns the star rigidly")
+
+
 func test_side_spread_skip() -> void:
 	var m := MARKER
 	var base: Array = BulletPatterns2D.helper_generate_transforms_circle(6, m, 150.0, true, 0.0, 0, 0, false, 0, 32.0, false, 0.0, 1, 0.2, 0, 0, 0, 0, PackedFloat32Array(), 0, 0, 1)

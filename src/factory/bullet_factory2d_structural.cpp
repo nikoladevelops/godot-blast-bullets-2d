@@ -74,8 +74,7 @@ void BulletFactory2D::reindex_volleys() {
 
 void BulletFactory2D::free_pooled_volleys(const PoolKey *key) {
 	// Disabled volleys only, never a PARKED one (auto pooling off: frozen,
-	// still the caller's, documented as wakeable; free_active_bullets frees
-	// it).
+	// still the caller's, documented as wakeable; reset() frees it).
 	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
 		return !volley->is_active && !volley->is_parked() && (key == nullptr || volley->get_pool_key() == *key);
 	}));
@@ -125,6 +124,9 @@ void BulletFactory2D::free_all_volleys(const PoolKey *key) {
 	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
 		return volley->get_pool_key() == *key;
 	}));
+	// The survivors' indexes are right before any deletion runs user code:
+	// a callback freeing a survivor untracks it by its own index.
+	reindex_volleys();
 	for (const VolleyIterationEntry &entry : removed) {
 		if (!entry_alive(entry)) {
 			continue;
@@ -143,6 +145,9 @@ void BulletFactory2D::free_active_volleys(const PoolKey *key) {
 	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
 		return volley->is_active && (key == nullptr || volley->get_pool_key() == *key);
 	}));
+	// The survivors' indexes are right before any deletion runs user code:
+	// a callback freeing a survivor untracks it by its own index.
+	reindex_volleys();
 	const LifeWatch watch = watch_life();
 	for (const VolleyIterationEntry &entry : removed) {
 		if (!entry_alive(entry)) {
@@ -161,16 +166,17 @@ void BulletFactory2D::free_disabled_volleys(const PoolKey *key) {
 	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
 		return !volley->is_active && !volley->is_parked() && (key == nullptr || volley->get_pool_key() == *key);
 	}));
+	// The survivors' indexes are right before any deletion runs user code:
+	// a callback freeing a survivor untracks it by its own index.
+	reindex_volleys();
 	const LifeWatch watch = watch_life();
 	for (const VolleyIterationEntry &entry : removed) {
 		if (!entry_alive(entry)) {
 			continue; // freed by a callback of an earlier delete
 		}
-		if (key == nullptr) {
-			entry.volley->force_delete(); // the pool only needs its pointers dropped (below)
-		} else {
-			unlink_and_delete_volley(entry.volley);
-		}
+		// Out of the pool before its deletion callbacks run (a pool still
+		// listing a deleted volley would hand it out or read it).
+		unlink_and_delete_volley(entry.volley);
 		if (watch.died()) {
 			return;
 		}
@@ -187,12 +193,13 @@ void BulletFactory2D::remove_volley_from_tracking(BulletVolley2D *target) {
 	++volley_free_epoch;
 	int id_to_remove = target->sparse_set_id;
 	const int last_idx = static_cast<int>(all_volleys.size()) - 1;
-	if (id_to_remove < 0 || id_to_remove > last_idx) {
+	if (last_idx < 0) {
 		return;
 	}
-	// Identity check: a stale id must never delete an innocent element.
+	// Identity check: a stale id (out of range too: a mass free shrank the
+	// list) must never delete an innocent element, nor leave the target in.
 	// Fall back to a linear search so the right volley is still removed.
-	if (all_volleys[id_to_remove] != target) {
+	if (id_to_remove < 0 || id_to_remove > last_idx || all_volleys[id_to_remove] != target) {
 		id_to_remove = -1;
 		for (int i = 0; i <= last_idx; ++i) {
 			if (all_volleys[i] == target) {
@@ -235,7 +242,12 @@ void BulletFactory2D::reset_factory_state(const PoolKey *key) {
 	// Free all BulletVolley2D, their attachments and the object pool
 	const LifeWatch watch = watch_life();
 	if (key == nullptr) {
-		free_all_lasers(); // a full reset takes the lasers too (no user code)
+		// A laser's destruction drops its member Refs (data, looks): a
+		// scripted resource's PREDELETE may free this factory.
+		free_all_lasers();
+		if (watch.died()) {
+			return;
+		}
 		pending_laser_effects.clear();
 	}
 	free_all_volleys(key);
@@ -247,7 +259,10 @@ void BulletFactory2D::reset_factory_state(const PoolKey *key) {
 	// reset wipes the rest (manual hatch included). A scoped reset must
 	// preserve living volleys' bakes, or their triggers would go silent.
 	if (key == nullptr) {
-		fx_unregister_all_bakes();
+		fx_unregister_all_bakes(); // drops the bakes' layers: user code (PREDELETE)
+		if (watch.died()) {
+			return;
+		}
 		fx_failed_laser_layers.clear();
 		// Full reset: also drop the frame textures so edited art re-bakes.
 		frame_cache.clear();

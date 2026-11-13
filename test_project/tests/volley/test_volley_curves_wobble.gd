@@ -199,6 +199,49 @@ func test_wobble_angular_cosine_phase_windows() -> void:
 	assert_true(v2.get_bullet_transform(0).is_finite(), "damped/windowed wobble finite")
 
 
+## delay_sec is "seconds of straight flight before wobble starts" and Sine
+## "starts at zero offset": the waveform (time or distance phased) and its
+## damping start at the delay, so a delayed wobble steers exactly like an
+## undelayed one shifted by the delay (no heading kink when it begins).
+func test_a_delayed_wobble_starts_its_waveform_at_the_delay() -> void:
+	const DT := 1.0 / 64.0 # exact binary ticks: the delay lands on a tick
+	const DELAY_TICKS := 20 # 0.3125 s: not a whole number of half periods at 2 Hz
+	var cases := []
+	for phased in [false, true]:
+		for waveform in [BulletWobbleData2D.WOBBLE_SINE, BulletWobbleData2D.WOBBLE_COSINE]:
+			cases.append([phased, waveform])
+	var problems := []
+	for c in cases:
+		var headings := []
+		for delay_ticks in [0, DELAY_TICKS]:
+			var d := H.make_volley_data(1, 200.0, 10.0)
+			var w := BulletWobbleData2D.new()
+			w.enabled = true
+			w.amplitude = 24.0
+			w.frequency_hz = 2.0
+			w.damping_per_sec = 0.5
+			w.distance_phased = c[0]
+			w.waveform = c[1]
+			w.delay_sec = delay_ticks * DT
+			d.shared_bullet_wobble_data = w
+			var v := factory.spawn_volley(d)
+			var launch: float = v.get_bullet_direction(0).angle()
+			var run := []
+			for k in delay_ticks + 48:
+				factory.debug_advance_time(DT)
+				if k >= delay_ticks:
+					run.append(angle_difference(launch, v.get_bullet_direction(0).angle()))
+				elif absf(angle_difference(launch, v.get_bullet_direction(0).angle())) > 1e-6:
+					problems.append("%s: steered during the delay at tick %d" % [c, k])
+			headings.append(run)
+			v.queue_free()
+		for k in headings[0].size():
+			if absf(headings[0][k] - headings[1][k]) > 1e-4:
+				problems.append("%s: tick %d after the delay turns %.5f, undelayed %.5f" % [c, k, headings[1][k], headings[0][k]])
+				break
+	assert_eq(problems, [], "a delayed wobble is the undelayed one shifted by its delay")
+
+
 func test_negative_speed_under_gravity() -> void:
 	var d := H.make_volley_data(1, 0.0)
 	var nsp := BulletSpeedData2D.new()

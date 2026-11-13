@@ -254,7 +254,6 @@ bool LaserSpawner2D::adopt_live_laser(const Variant &laser) {
 		return false;
 	}
 	l->owner_spawner_id = get_instance_id();
-	l->signals_to_factory = false;
 	return true;
 }
 
@@ -605,7 +604,16 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 		refusal_message = capture.message;
 	}
 	if (laser == nullptr) {
-		result.refusal = ShotRefusal2D::refuse(refusal_message, StringName("factory_refused"), true);
+		result.refusal = ShotRefusal2D::refuse(refusal_message, StringName("factory_refused"), !refused_free_during_shot);
+		return result;
+	}
+	if (refused_free_during_shot) {
+		// User code inside the spawn (the laser's visibility_changed, a
+		// node_added handler) freed this spawner: the free waits for the
+		// latch. Like the bullet twin, the dying spawner configures nothing
+		// and reports nothing; its PREDELETE applies orphaned_lasers to the
+		// laser like to every other.
+		result.refusal = ShotRefusal2D::refuse(String(), StringName("dropped"), false);
 		return result;
 	}
 	// It moves from when the shot was due (exact spacing of timed shots).
@@ -695,7 +703,9 @@ void LaserSpawner2D::on_predelete_owned(BulletFactory2D *factory) {
 				laser->end_laser(true);
 				break;
 			case ORPHANED_LASERS_HAND_TO_FACTORY:
-				laser->signals_to_factory = true;
+				// Factory-owned from now on (like a handed-over volley): its
+				// signals reach the factory and it is listed as the factory's.
+				laser->owner_spawner_id = 0;
 				break;
 			case ORPHANED_LASERS_REMOVE:
 				laser->end_laser(false);

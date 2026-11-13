@@ -19,7 +19,16 @@ bool BulletVolley2D::enable_volley_for_script(const Ref<BulletVolleyData2D> &dat
 	if (!BulletFactory2D::validate_owner_spawner_id(spawner_id, "enable_volley")) {
 		return false;
 	}
-	return enable_volley(*data.ptr(), new_inherited_velocity_offset, spawner_id);
+	const uint64_t self_id = get_instance_id();
+	if (!enable_volley(*data.ptr(), new_inherited_velocity_offset, spawner_id)) {
+		return false;
+	}
+	// A new life (volley_spawned: "whatever started it"), announced at the
+	// factory's next step like a spawn.
+	if (ObjectDB::get_instance(ObjectID(self_id)) == this && bullet_factory != nullptr && factory_alive()) {
+		bullet_factory->note_volley_spawned(this, owner_spawner_id);
+	}
+	return true;
 }
 
 void BulletVolley2D::force_delete() {
@@ -429,6 +438,13 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 void BulletVolley2D::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_PREDELETE: {
+			if (destroying) {
+				// A free from user code run by the destructor itself (a dropped
+				// member Ref's script PREDELETE): this deletion is already past
+				// its PREDELETE, a second one would free this memory twice.
+				cancel_free();
+				break;
+			}
 			if (emit_guard.depth > 0 && predelete_state == PREDELETE_NONE) {
 				// Freed from a handler of one of its own signals (a release
 				// build: debug builds refuse first). The emit queues it.
@@ -1169,6 +1185,9 @@ int BulletVolley2D::clear_all_bullets() {
 }
 
 BulletVolley2D::~BulletVolley2D() {
+	// The members drop after this body: a script Resource among them whose
+	// PREDELETE frees this volley again is refused (see _notification).
+	destroying = true;
 	for (auto &queue : all_bullet_homing_targets) {
 		queue.clear_homing_targets(cached_mouse_global_position);
 	}

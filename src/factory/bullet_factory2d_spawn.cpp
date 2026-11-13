@@ -594,11 +594,13 @@ bool BulletFactory2D::announce_spawned_volleys(const bool &alive) {
 	std::vector<SpawnAnnouncement2D> batch;
 	batch.swap(pending_spawn_announcements);
 	const StringName &signal_name = CachedStringNames2D::get().volley_spawned;
-	for (const SpawnAnnouncement2D &note : batch) {
+	for (size_t next = 0; next < batch.size(); ++next) {
+		const SpawnAnnouncement2D &note = batch[next];
 		// Only the life that was spawned, still going: a volley cleared,
 		// pooled, reused or freed before this sweep is skipped.
 		BulletVolley2D *volley = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(note.volley_id)));
-		if (volley == nullptr || volley->is_queued_for_deletion() || volley->is_pooled() || volley->get_life_id() != note.life_id) {
+		// Parked counts as ended too (cleared with auto pooling off).
+		if (volley == nullptr || volley->is_queued_for_deletion() || !volley->is_volley_active() || volley->get_life_id() != note.life_id) {
 			continue;
 		}
 		// A spawner freed since is reported as null.
@@ -606,7 +608,15 @@ bool BulletFactory2D::announce_spawned_volleys(const bool &alive) {
 		const Variant spawner_arg = (spawner != nullptr && !spawner->is_queued_for_deletion()) ? Variant(spawner) : Variant();
 		note_user_code();
 		emit_on2d(this, signal_name, volley, spawner_arg);
-		if (!sweep_may_continue(alive) || sweep_paused()) {
+		if (!sweep_may_continue(alive)) {
+			return false; // freed (touch nothing) or queued: nothing more is announced
+		}
+		if (sweep_paused()) {
+			// The rest waits for the resume, ahead of anything spawned since
+			// (like the split and emitter flushes carry theirs).
+			batch.erase(batch.begin(), batch.begin() + (ptrdiff_t)(next + 1));
+			batch.insert(batch.end(), pending_spawn_announcements.begin(), pending_spawn_announcements.end());
+			pending_spawn_announcements.swap(batch);
 			return false;
 		}
 	}

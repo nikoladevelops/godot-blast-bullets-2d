@@ -430,6 +430,9 @@ void BulletVolley2D::split_seed_children(const SplitRequest2D &request, const Ve
 }
 
 bool BulletVolley2D::split_set_data(const Ref<BulletSplitData2D> &split, const Ref<BulletVolleyData2D> &child_spawn_data) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (reject_pooled_handle("split_set_data")) {
 		return false;
 	}
@@ -455,6 +458,9 @@ bool BulletVolley2D::split_set_data(const Ref<BulletSplitData2D> &split, const R
 }
 
 void BulletVolley2D::split_clear() {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (reject_pooled_handle("split_clear")) {
 		return;
 	}

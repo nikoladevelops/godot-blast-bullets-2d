@@ -283,7 +283,7 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 	const uint64_t time_scale_owner = (pickup->follow_source_time_scale && !owners_differ) ? common_owner : 0;
 
 	// ---- 2. Spawn the pickup volleys (one per pattern-limit chunk). -------------------------
-	const Ref<BulletVolleyData2D> data = pickup->get_volley_data();
+	const Ref<BulletVolleyData2D> data = pickup->volley_data();
 	const size_t limit = (size_t)Math::max(1, pattern_max_bullets());
 	size_t spawned = 0;
 	while (spawned < total) {
@@ -457,7 +457,7 @@ void BulletFactory2D::populate_pickup_pool(const Ref<BulletPickupData2D> &pickup
 		return;
 	}
 	// A pooled volley of this key needs spawn data that carries the transforms.
-	Ref<BulletVolleyData2D> data = pickup->get_volley_data()->duplicate();
+	Ref<BulletVolleyData2D> data = pickup->volley_data()->duplicate();
 	TypedArray<Transform2D> transforms;
 	transforms.resize(bullet_count);
 	for (int i = 0; i < bullet_count; ++i) {

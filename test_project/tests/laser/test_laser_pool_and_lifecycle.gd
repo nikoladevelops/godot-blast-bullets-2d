@@ -31,6 +31,15 @@ class HostileZone extends GrazeZone2D:
 			target.free()
 
 
+## ... for a look the data replaces while the laser fires (apply_looks).
+class HostileLook extends LaserSpriteLook2D:
+	var target: Node
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and is_instance_valid(target):
+			target.free()
+
+
 ## ... and for a Variant custom-data value replaced by set_custom_data.
 class HostileData extends Resource:
 	var target: Node
@@ -335,6 +344,35 @@ func test_a_visibility_handler_freeing_the_factory_during_reuse_is_survived() ->
 	assert_false(is_instance_valid(factory), "the factory is gone")
 	await idle(1)
 	assert_false(is_instance_valid(a), "the reused laser's refused free finished")
+	expect_no_errors()
+
+
+## A look edit reaches a laser in flight (apply_looks in its tick): the old
+## look's Ref drops there, and its PREDELETE is script user code that may
+## free the laser or the factory. It used to crash (the tick went on through
+## freed memory).
+func test_a_replaced_look_whose_predelete_frees_the_laser_is_survived(frees_factory: bool = use_parameters([false, true])) -> void:
+	var f := factory
+	var d := H.make_laser(0.0, 0.0, 2.0, 0.0)
+	var look := HostileLook.new()
+	look.frames = H.make_effect_frames(1)
+	d.charge_look = look
+	var t: Array[Transform2D] = [Transform2D.IDENTITY]
+	var l := f.spawn_laser(d, t)
+	assert_not_null(l, "fired")
+	look.target = f if frees_factory else l
+	look = null # the data and the laser hold its last Refs
+	step_factory(2, DT)
+	d.charge_look = null # the data drops its Ref; the laser's goes in its next tick
+	for i in 3:
+		if not is_instance_valid(f):
+			break
+		assert_true(f.debug_advance_time(DT) or i > 0, "the tick ran")
+	await idle(2)
+	assert_false(is_instance_valid(l), "the laser is gone (its refused free finished)")
+	assert_eq(is_instance_valid(f), not frees_factory, "the factory lives unless the look freed it")
+	if not frees_factory:
+		assert_true(f.debug_assert_no_dangling().get("ok", false), "books balanced")
 	expect_no_errors()
 
 

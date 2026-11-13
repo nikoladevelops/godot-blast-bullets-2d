@@ -4,6 +4,7 @@
 
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
+#include "core/emit_guard2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
@@ -304,12 +305,21 @@ void BulletFactory2D::fx_unregister_all_bakes() {
 	for (size_t i = 0; i < fx_bakes.size(); ++i) {
 		fx_erase_bake(fx_bakes[i]);
 	}
-	fx_bakes.clear();
 	for (size_t i = 0; i < fx_manual_bakes.size(); ++i) {
 		fx_erase_bake(fx_manual_bakes[i]);
 	}
-	fx_manual_bakes.clear();
+	// The bakes hold their layers: the last Ref's script PREDELETE is user
+	// code that may free this factory. They drop from locals, after every
+	// write, under the guard (a free is refused, then queue_free).
+	std::vector<FXOneShotBake> dropped_bakes;
+	dropped_bakes.swap(fx_bakes);
+	std::vector<FXOneShotBake> dropped_manual;
+	dropped_manual.swap(fx_manual_bakes);
 	fx_clock = 0.0;
+	guarded_user_call2d(this, emit_guard, [&]() {
+		dropped_bakes.clear();
+		dropped_manual.clear();
+	});
 }
 
 // Shared fire path for volley triggers and the manual hatch: chance gate,
@@ -445,8 +455,14 @@ void BulletFactory2D::age_fx_effects(double delta) {
 		age_fx_bake(bake);
 		// Idle and held only by this bake: the layer is gone from the game.
 		if (bake.active_count <= 0 && bake.layer.is_valid() && bake.layer->get_reference_count() == 1) {
+			// The erase drops the layer's last Ref: a scripted layer's
+			// PREDELETE is user code that may free this factory. It runs on
+			// a local under the guard (refused, then queue_free), never in
+			// the middle of the vector's own erase.
+			Ref<EffectLayerData2D> dropped = bake.layer;
 			fx_erase_bake(bake);
 			fx_manual_bakes.erase(fx_manual_bakes.begin() + (int64_t)m);
+			guarded_user_call2d(this, emit_guard, [&]() { dropped.unref(); });
 			continue;
 		}
 		++m;
@@ -683,6 +699,9 @@ int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const 
 }
 
 void BulletFactory2D::clear_sprite_effects() {
+	// Dropping a bake drops its layer: a scripted layer's PREDELETE is user
+	// code that may free this factory. Refused (then queue_free) until done.
+	GuardedScope2D drop_guard(this, emit_guard);
 	// Volley bakes keep their configs (triggers keep working); only live
 	// visuals stop. The manual bake is dropped entirely.
 	for (size_t i = 0; i < fx_bakes.size(); ++i) {

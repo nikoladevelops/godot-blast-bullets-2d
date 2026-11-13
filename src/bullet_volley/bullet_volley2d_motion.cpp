@@ -309,6 +309,9 @@ Ref<BulletRotationData2D> BulletVolley2D::get_bullet_rotation_data(int bullet_in
 }
 
 void BulletVolley2D::set_bullet_rotation_data(int bullet_index, const Ref<BulletRotationData2D> &new_bullet_rotation_data) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (!validate_bullet_index(bullet_index, "set_bullet_rotation_data")) {
 		return;
 	}
@@ -352,6 +355,9 @@ TypedArray<BulletRotationData2D> BulletVolley2D::all_bullets_get_rotation_data(i
 }
 
 void BulletVolley2D::all_bullets_set_rotation_data(const Ref<BulletRotationData2D> &new_bullet_rotation_data, int bullet_index_start, int bullet_index_end_inclusive) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (!ensure_indexes_match_amount_bullets_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_rotation_data")) {
 		return;
 	}
@@ -393,6 +399,9 @@ Ref<BulletSpeedData2D> BulletVolley2D::get_bullet_speed_data(int bullet_index) c
 }
 
 void BulletVolley2D::set_bullet_speed_data(int bullet_index, const Ref<BulletSpeedData2D> &new_bullet_speed_data) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (!validate_bullet_index(bullet_index, "set_bullet_speed_data")) {
 		return;
 	}
@@ -495,6 +504,9 @@ TypedArray<BulletSpeedData2D> BulletVolley2D::all_bullets_get_speed_data(int bul
 }
 
 void BulletVolley2D::all_bullets_set_speed_data(const Ref<BulletSpeedData2D> &new_bullet_speed_data, int bullet_index_start, int bullet_index_end_inclusive) {
+	// A replaced Ref's script PREDELETE may free this volley: refused here
+	// (finished with queue_free), so the rest of the setter runs on a live one.
+	GuardedScope2D drop_guard(this, emit_guard);
 	if (!ensure_indexes_match_amount_bullets_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_speed_data")) {
 		return;
 	}

@@ -84,8 +84,11 @@ void BulletSpawner2D::set_spawn_data(const Ref<BulletVolleyData2D> &new_data) {
 	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
 		return;
 	}
-	// A new resource invalidates the duplicate cache (see header).
-	cached_volley_template.unref();
+	// A new resource invalidates the duplicate cache (see header). The cached
+	// duplicate keeps the data's script: its PREDELETE may free this spawner,
+	// so the old copy drops last, after every write below.
+	const Ref<BulletVolleyData2D> stale_template = cached_volley_template;
+	cached_volley_template.unref(); // `stale_template` still holds it: nothing dies here
 	cached_spawn_data_id = 0;
 	if (spawn_data.is_valid()) {
 		spawn_data->connect("changed", on_changed);
@@ -100,7 +103,10 @@ void BulletSpawner2D::set_spawn_data(const Ref<BulletVolleyData2D> &new_data) {
 void BulletSpawner2D::_on_spawn_data_changed() {
 	// In-place edit of the user's resource: drop the cached duplicate so the
 	// next shoot_once() re-duplicates fresh data instead of stale template.
-	cached_volley_template.unref();
+	// The duplicate keeps the data's script (its PREDELETE may free this
+	// spawner): it drops last, after every write below.
+	const Ref<BulletVolleyData2D> stale_template = cached_volley_template;
+	cached_volley_template.unref(); // `stale_template` still holds it: nothing dies here
 	cached_spawn_data_id = 0;
 	// Its warnings read the resource (a missing sprite, rotation data under
 	// flocking): the editor's triangle must follow the edit.

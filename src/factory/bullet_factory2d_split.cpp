@@ -8,6 +8,7 @@
 // factory, and a reset from a handler cancels the rest of the batch.
 
 #include "bullet_spawner/bullet_spawner2d.hpp"
+#include "core/emit_guard2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -55,21 +56,35 @@ bool BulletFactory2D::split_has_room() {
 	return false;
 }
 
+// Dropped requests keep user Resources (custom data, curves, the chain, the
+// spawn data copy): the last Ref's script PREDELETE is user code that may free
+// this factory. They drop last, from a local, under the factory's guard (a
+// free is refused and finished with queue_free), after every write.
+void BulletFactory2D::drop_split_requests_guarded(std::vector<SplitRequest2D> &dropped) {
+	if (!dropped.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { dropped.clear(); });
+	}
+}
+
 void BulletFactory2D::drop_pending_splits() {
-	pending_splits.clear();
+	std::vector<SplitRequest2D> dropped;
+	dropped.swap(pending_splits);
 	// The cached child templates go too: they keep the sources' sub-resources
 	// (textures, shapes, materials) alive past a reset.
-	split_templates.clear();
+	std::unordered_map<uint64_t, Ref<BulletVolleyData2D>> old_templates;
+	old_templates.swap(split_templates);
 	// A flush running right now (a reset from one of its handlers) stops
 	// spawning the rest of its batch.
 	++split_drop_epoch;
+	drop_split_requests_guarded(dropped);
+	if (!old_templates.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { old_templates.clear(); });
+	}
 }
 
 void BulletFactory2D::drop_pending_splits_for_key(const PoolKey &key) {
-	pending_splits.erase(std::remove_if(pending_splits.begin(), pending_splits.end(), [&](const SplitRequest2D &r) {
-		return r.parent_key == key;
-	}),
-			pending_splits.end());
+	std::vector<SplitRequest2D> dropped;
+	take_split_requests_if(dropped, [&](const SplitRequest2D &r) { return r.parent_key == key; });
 	// A running flush (a scoped reset from one of its handlers) skips the
 	// rest of that bucket's requests and keeps spawning the others.
 	if (split_flush_running) {
@@ -79,6 +94,7 @@ void BulletFactory2D::drop_pending_splits_for_key(const PoolKey &key) {
 			}
 		}
 	}
+	drop_split_requests_guarded(dropped);
 }
 
 void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int policy) {
@@ -86,11 +102,9 @@ void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int polic
 		return; // Keep Flying: the children fly as silent orphans
 	}
 	const bool drop = policy == 2 || policy == 3;
+	std::vector<SplitRequest2D> dropped;
 	if (drop) {
-		pending_splits.erase(std::remove_if(pending_splits.begin(), pending_splits.end(), [&](const SplitRequest2D &r) {
-			return r.owner_id == owner_spawner_id;
-		}),
-				pending_splits.end());
+		take_split_requests_if(dropped, [&](const SplitRequest2D &r) { return r.owner_id == owner_spawner_id; });
 	} else {
 		for (SplitRequest2D &r : pending_splits) {
 			if (r.owner_id == owner_spawner_id) {
@@ -99,6 +113,7 @@ void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int polic
 		}
 	}
 	if (!split_flush_running) {
+		drop_split_requests_guarded(dropped);
 		return;
 	}
 	// The running flush: the request it is spawning right now only changes
@@ -114,6 +129,7 @@ void BulletFactory2D::orphan_pending_splits(uint64_t owner_spawner_id, int polic
 			r.owner_id = 0;
 		}
 	}
+	drop_split_requests_guarded(dropped);
 }
 
 void BulletFactory2D::reown_pending_requests(uint64_t volley_id, int life, uint64_t new_owner_id) {
@@ -154,7 +170,10 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 	// Bounded: spawn data replaced many times (a spawner duplicates its data
 	// after every edit) must not grow the cache forever.
 	if (split_templates.size() >= 64) {
-		split_templates.clear();
+		// A copy keeps its source's script: its PREDELETE is user code that
+		// may free this factory. Under the guard that free is refused and
+		// finished with queue_free (the flush then stops: stopped()).
+		guarded_user_call2d(this, emit_guard, [&]() { split_templates.clear(); });
 	}
 	Ref<BulletVolleyData2D> copy = source->duplicate(false);
 	if (copy.is_null()) {
@@ -181,7 +200,10 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 }
 
 void BulletFactory2D::split_source_changed(uint64_t source_id) {
-	split_templates.erase(source_id);
+	// The copy keeps the source's script: its PREDELETE is user code that may
+	// free this factory, while the map still works on its own memory. Under
+	// the guard that free is refused and finished with queue_free.
+	guarded_user_call2d(this, emit_guard, [&]() { split_templates.erase(source_id); });
 }
 
 Dictionary BulletFactory2D::debug_get_split_stats() const {
@@ -302,7 +324,13 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 			split_color_scratch.assign((size_t)count, r.color);
 			child_colors = split_color_scratch.data();
 		}
-		BulletVolley2D *child = spawn_volley_span(r.stage_data ? r.data : split_child_template(r.data), split_pose_scratch.data(), count, inherited, r.owner_id, child_colors);
+		// The template lookup may evict cached copies (user code: a copy's
+		// PREDELETE may free this factory, refused and queued).
+		const Ref<BulletVolleyData2D> child_data = r.stage_data ? r.data : split_child_template(r.data);
+		if (stopped()) {
+			return false;
+		}
+		BulletVolley2D *child = spawn_volley_span(child_data, split_pose_scratch.data(), count, inherited, r.owner_id, child_colors);
 		if (stopped()) {
 			return false;
 		}

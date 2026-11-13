@@ -139,6 +139,28 @@ func test_handlers_may_spawn_pause_or_free_the_factory() -> void:
 	expect_no_errors()
 
 
+func test_a_pause_keeps_the_rest_of_the_batch_for_the_resume() -> void:
+	# The doc: "pause the factory (the rest waits for the resume)". Like the
+	# split and emitter flushes, the unannounced rest is carried over, ahead
+	# of what was spawned meanwhile, each still exactly once.
+	var seen := []
+	factory.volley_spawned.connect(func(v: BulletVolley2D, _s: Object) -> void:
+		seen.append(v)
+		if seen.size() == 1:
+			factory.is_factory_processing_bullets = false)
+	var a := factory.spawn_volley(H.make_volley_data(1))
+	var b := factory.spawn_volley(H.make_volley_data(2))
+	var c := factory.spawn_volley(H.make_volley_data(3))
+	step_factory(1, DT)
+	assert_eq(seen, [a], "the pause stops the batch after the handler that paused")
+	var late := factory.spawn_volley(H.make_volley_data(4)) # spawned while paused
+	factory.is_factory_processing_bullets = true
+	step_factory(1, DT)
+	assert_eq(seen, [a, b, c, late], "the rest of the batch first, then the spawn made during the pause")
+	step_factory(3, DT)
+	assert_eq(seen.size(), 4, "each life exactly once")
+
+
 func test_a_handler_freeing_the_factory_is_survived() -> void:
 	var f := BulletFactory2D.new()
 	add(f)
@@ -153,3 +175,32 @@ func test_a_handler_freeing_the_factory_is_survived() -> void:
 	await idle(2)
 	assert_eq(calls[0], 1, "the batch stops with the factory")
 	assert_false(is_instance_valid(f), "freed (queued under the emit guard, then gone)")
+
+
+## Cleared with auto pooling off, a volley PARKS (not pooled): its life still
+## ended before the step, so it is not announced either.
+func test_a_life_cleared_into_a_park_is_never_announced() -> void:
+	var seen := []
+	factory.volley_spawned.connect(func(v: BulletVolley2D, _s: Object) -> void: seen.append(v))
+	var v := factory.spawn_volley(H.make_volley_data(2))
+	v.set_is_auto_pooling_enabled(false)
+	v.clear_all_bullets()
+	assert_eq(v.debug_get_life_state(), "parked", "parked, its bullets all out")
+	step_factory(1, DT)
+	assert_eq(seen, [], "an ended life is not announced")
+
+
+## "Once per volley life, whatever started it": BulletVolley2D.enable_volley
+## (a manual reuse with fresh data) starts a life too.
+func test_a_life_started_by_enable_volley_is_announced() -> void:
+	var seen := []
+	factory.volley_spawned.connect(func(v: BulletVolley2D, s: Object) -> void: seen.append([v, s]))
+	var v := factory.spawn_volley(H.make_volley_data(2))
+	v.clear_all_bullets() # pooled: that life ends before the step
+	assert_true(v.enable_volley(H.make_volley_data(2)), "re-enabled with fresh data")
+	step_factory(1, DT)
+	assert_eq(seen.size(), 1, "the new life is announced once")
+	if seen.size() == 1:
+		assert_eq(seen[0][0], v, "the volley")
+		assert_null(seen[0][1], "a factory volley")
+

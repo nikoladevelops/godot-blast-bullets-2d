@@ -210,6 +210,16 @@ enum SpawnerSoundEvent2D : int {
 class PatternSpawner2D : public Node2D, public PatternKnobs2D {
 	GDCLASS(PatternSpawner2D, Node2D)
 
+public:
+	// The destructor body runs before the members (and their Refs) drop: a
+	// script Resource among them whose PREDELETE frees this node again is
+	// refused (PREDELETE checks `destroying`), never deleted twice.
+	// Derived spawners set it in their own destructors too (their members
+	// drop before this base's destructor runs).
+	~PatternSpawner2D() { destroying = true; }
+	bool destroying = false;
+
+private:
 	// Crash-safety for preview source tracking: a raw Node* cached across
 	// frames may dangle after the node is freed (stale object id: the memory
 	// can even be reused by an unrelated object). The ONLY safe pattern is:
@@ -1378,6 +1388,15 @@ protected:
 	// suppress_spin snapshots the geometry unspun (the preview applies the
 	// angle at draw time); the shot path never sets it, so a shot fired from
 	// user code during a preview rebuild stays spun.
+	// The generator's frame split for the patterns: its scale (and skew,
+	// mirroring) scales the pattern like a Node2D scales its children, for
+	// every source whose geometry is relative to the generator (Children,
+	// Self and Path2D take positions from nodes). r_unscaled is the frame
+	// the generators and the bake cache see (rotation + origin), r_map the
+	// linear map (basis x inverse rotation) applied to the raw slots and the
+	// preview track around the origin. False (no map) for a rigid frame:
+	// unscaled spawners stay bit-identical.
+	bool split_node_scale(const Transform2D &frame, Transform2D &r_unscaled, Transform2D &r_map) const;
 	void collect_spawn_transforms_native(bool quiet, std::vector<Transform2D> &r_out, bool suppress_spin = false) const;
 	// Reused buffers (no per-shot allocation once warm).
 	mutable std::vector<Transform2D> collect_scratch;

@@ -212,8 +212,42 @@ func test_orphan_policies(policy: int = use_parameters([0, 1, 2, 3])) -> void:
 		LaserSpawner2D.ORPHANED_LASERS_HAND_TO_FACTORY:
 			assert_eq(l.get_phase(), LaserVolley2D.PHASE_ACTIVE, "keeps firing")
 			assert_eq(heard, [LaserVolley2D.PHASE_GROWING, LaserVolley2D.PHASE_ACTIVE], "signalling on the factory (its first tick ran after the free)")
+			# Factory-owned from now on, like a handed-over volley: listed with
+			# the factory's own lasers, and detaching it changes nothing.
+			assert_true(factory.get_lasers_owned_by(null).has(l), "listed as the factory's (get_lasers_owned_by(null))")
+			assert_false(l.detach_from_spawner(), "already a factory laser: no change")
 		LaserSpawner2D.ORPHANED_LASERS_REMOVE:
 			assert_true(l.is_pooled(), "gone at once")
+
+
+## A spawner freed by user code inside its own shot (the laser's
+## visibility_changed while its life begins) is refused until the shot ends
+## and then queue_freed. Like the bullet twin, the dying spawner configures
+## nothing and reports nothing: no laser_fired, no counted shot, the shot
+## fails; its orphan policy then takes the laser like every other.
+func test_a_spawner_freed_inside_its_own_shot_reports_nothing() -> void:
+	var sp := _spawner(_laser(), 1)
+	sp.orphaned_lasers = LaserSpawner2D.ORPHANED_LASERS_REMOVE
+	var first := _fire(sp)
+	first.end_laser(false)
+	step_factory(1, DT)
+	assert_true(first.is_pooled(), "pooled: the next shot reuses it")
+	var fired: Array = []
+	sp.laser_fired.connect(func(_l: LaserVolley2D, n: int) -> void: fired.append(n))
+	var f := factory
+	var freeing := func() -> void:
+		if first.visible and is_instance_valid(sp):
+			sp.free()
+	first.visibility_changed.connect(freeing)
+	var before := sp.get_volleys_fired() if sp.has_method("get_volleys_fired") else -1
+	assert_false(sp.shoot_once(), "the dying spawner's shot fails")
+	assert_eq(fired, [], "no laser_fired from a spawner freed inside the shot")
+	if before >= 0 and is_instance_valid(sp):
+		assert_eq(sp.get_volleys_fired(), before, "the shot is not counted")
+	first.visibility_changed.disconnect(freeing)
+	await idle(2)
+	assert_false(is_instance_valid(sp), "freed once the shot ended")
+	assert_true(f.debug_assert_no_dangling().get("ok", false), "books balanced")
 
 
 func test_grazes_bubble_from_the_spawner_to_the_factory() -> void:

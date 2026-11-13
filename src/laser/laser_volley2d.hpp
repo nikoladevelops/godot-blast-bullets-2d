@@ -38,6 +38,11 @@ class LaserVolley2D : public Node2D {
 	friend class BulletFactory2D;
 
 public:
+	// The destructor body runs before the members (and their Refs) drop: a
+	// script Resource among them whose PREDELETE frees this node again is
+	// refused (PREDELETE checks `destroying`), never deleted twice.
+	~LaserVolley2D() { destroying = true; }
+	bool destroying = false;
 	// Refuses a release-build free() while this node runs its own
 	// visibility_changed handlers (core/emit_guard2d.hpp), like the volley.
 	EmitGuardState2D emit_guard;
@@ -310,9 +315,8 @@ public:
 
 	BulletFactory2D *factory = nullptr;
 	std::shared_ptr<bool> factory_life;
+	// 0 = factory-owned (spawn_laser, Hand To Factory orphans, detached).
 	uint64_t owner_spawner_id = 0;
-	// A freed owner hands its lasers to the factory's signals (orphan policy).
-	bool signals_to_factory = false;
 	bool pattern_target_warned = false; // one warning per life: a target a Pattern aim never uses
 	int pool_key = 0; // the beam count it is pooled under
 	uint64_t sweep_tick_stamp = 0;
@@ -384,7 +388,9 @@ private:
 	int applied_z_index = 0;
 	int applied_body_mode = 0;
 	uint64_t applied_looks_serial = 0;
-	void apply_looks(const LaserData2D &d, bool force);
+	// False when a dropped look's PREDELETE freed or queued this laser (or
+	// freed the factory): stop touching it.
+	bool apply_looks(const LaserData2D &d, bool force);
 	// Baked looks (per life).
 	// The LaserData2D animations, baked per shot under the shared SpriteFrames
 	// rules (sprite/sprite_anim2d.hpp) and sampled on the laser's own clocks.

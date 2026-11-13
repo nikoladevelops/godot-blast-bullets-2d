@@ -61,16 +61,24 @@ inline double wrap_angle_pi2d(double angle) {
 // bullet then stalls for good). Ordinary vectors take exactly normalized()
 // (bit-identical); only the overflowing ones are scaled down first. Zero or
 // non-finite in, (0, 0) out.
+// Inline on purpose: godot-cpp's Vector2::normalized() is an out-of-line call
+// (a PLT call per bullet in the hot paths). The same operations as
+// Vector2::normalize(), so the results are bit-identical.
+inline Vector2 normalized_inline2d(const Vector2 &v, real_t l2) {
+	const real_t l = Math::sqrt(l2);
+	return Vector2(v.x / l, v.y / l);
+}
 inline Vector2 safe_normalized2d(const Vector2 &v) {
 	const real_t l2 = v.x * v.x + v.y * v.y;
 	if (Math::is_finite(l2)) {
-		return l2 > (real_t)0.0 ? v.normalized() : Vector2();
+		return l2 > (real_t)0.0 ? normalized_inline2d(v, l2) : Vector2();
 	}
 	const real_t big = MAX(Math::abs(v.x), Math::abs(v.y));
 	if (!Math::is_finite(big) || !(big > (real_t)0.0)) {
 		return Vector2();
 	}
-	return Vector2(v.x / big, v.y / big).normalized();
+	const Vector2 scaled(v.x / big, v.y / big);
+	return normalized_inline2d(scaled, scaled.x * scaled.x + scaled.y * scaled.y);
 }
 
 inline bool is_transform_invertible_safe2d(const Transform2D &t) {

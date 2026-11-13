@@ -165,6 +165,97 @@ func test_freeing_inside_on_bullet_disable_never_touches_freed_memory() -> void:
 	assert_eq("\n".join(problems), "", "every disable path survives a free from its callback")
 
 
+## A volley being deleted runs user code in its teardown (on_bullet_disable),
+## where it is still a valid instance: a script clearing it there drains it.
+## The drain must never put the dying volley back into the pool (the teardown
+## already took it out): the next same-key spawn popped freed memory (found by
+## the chaos fuzz, seed 5249, under AddressSanitizer).
+func test_a_volley_cleared_inside_its_own_deletion_never_returns_to_the_pool(release_free: bool = use_parameters([false, true])) -> void:
+	var d := _data(false)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await idle(1)
+	AttachmentHookProbe2D.hook_on = ["disable"]
+	AttachmentHookProbe2D.hook = func() -> void:
+		if is_instance_valid(v):
+			v.clear_all_bullets()
+	if release_free:
+		BulletFactory2D.debug_free_like_release(v)
+	else:
+		v.free()
+	assert_gt(AttachmentHookProbe2D.fired, 0, "the hook ran inside the teardown")
+	assert_false(is_instance_valid(v), "the volley is gone")
+	var pooled := 0
+	var info: Dictionary = factory.debug_get_bullets_pool_info()
+	for k in info:
+		pooled += int(info[k])
+	assert_eq(pooled, 0, "the deleted volley is not in the pool")
+	var again: BulletVolley2D = factory.spawn_volley(d)
+	assert_true(is_instance_valid(again), "a same-key spawn gets a live volley")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+
+
+## Writes on a pooled (stale) handle are refused, so a pooled volley carries
+## nothing into its next life: an attachment or custom data set on it would
+## otherwise be released by the reuse itself (begin_life), where the callback
+## or the resource's PREDELETE may free the volley mid-spawn.
+func test_a_pooled_handle_refuses_attachments_and_custom_data() -> void:
+	var d := _data(false)
+	d.shared_bullet_attachment = null
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.clear_all_bullets()
+	await idle(1)
+	assert_true(v.is_pooled(), "pooled")
+	AttachmentHookProbe2D.hook_on = ["disable"]
+	AttachmentHookProbe2D.hook = func() -> void:
+		if is_instance_valid(v):
+			v.free()
+	v.bullet_set_attachment(0, probe_scene, Vector2.ZERO, true)
+	v.all_bullets_set_attachment(probe_scene, Vector2.ZERO, true)
+	v.bullet_set_custom_data(0, Resource.new())
+	v.all_bullets_set_custom_data(Resource.new())
+	v.set_shared_bullets_custom_data(Resource.new())
+	var stale := " this volley is in the pool (its last bullet died), so this handle is stale. Spawn a new volley instead."
+	expect_error_sequence(["bullet_set_attachment:" + stale, "all_bullets_set_attachment:" + stale, "bullet_set_custom_data:" + stale, "all_bullets_set_custom_data:" + stale, "set_shared_bullets_custom_data:" + stale])
+	var again: BulletVolley2D = factory.spawn_volley(d)
+	assert_eq(again, v, "the pool reuses it")
+	assert_eq(AttachmentHookProbe2D.fired, 0, "no callback of a refused attachment ran in the new life")
+	assert_null(again.bullet_get_custom_data(0), "no custom data carried over")
+	assert_null(again.get_shared_bullets_custom_data(), "no shared custom data carried over")
+
+
+## A mass free (free_active_bullets, a keyed reset) takes the matched volleys
+## out of the list, deletes them (attachment callbacks: user code), then
+## re-indexes the survivors. A callback that frees a SURVIVOR (here a parked
+## volley, which free_active_bullets spares) must untrack it even though its
+## stored index is stale: it used to stay in the list, freed.
+func test_a_survivor_freed_inside_a_mass_free_is_untracked(call: String = use_parameters(["free_active_bullets", "free_active_key", "reset_key"])) -> void:
+	var with_probe := _data(false)
+	var a: BulletVolley2D = factory.spawn_volley(with_probe)
+	var plain := _data(false)
+	plain.shared_bullet_attachment = null
+	var p: BulletVolley2D = factory.spawn_volley(plain)
+	p.set_is_auto_pooling_enabled(false)
+	for i in p.get_amount_bullets():
+		p.disable_bullet(i)
+	await idle(1)
+	assert_eq(p.debug_get_life_state(), "parked", "the survivor is parked")
+	AttachmentHookProbe2D.hook_on = ["disable"]
+	AttachmentHookProbe2D.hook = func() -> void:
+		if is_instance_valid(p):
+			p.free()
+	match call:
+		"free_active_bullets":
+			factory.free_active_bullets()
+		"free_active_key":
+			factory.free_active_bullets(factory.debug_get_pool_bucket(a))
+		"reset_key":
+			factory.reset(factory.debug_get_pool_bucket(a))
+	assert_gt(AttachmentHookProbe2D.fired, 0, "the callback ran inside the mass free")
+	assert_false(is_instance_valid(p), "the survivor is gone")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "no freed volley left in the books")
+	assert_eq(factory.get_active_bullet_count(), 0, "the counters walk a clean list")
+
+
 func test_freeing_inside_on_bullet_enable_of_a_wake_never_touches_freed_memory() -> void:
 	var problems: Array = []
 	for victim in VICTIMS:

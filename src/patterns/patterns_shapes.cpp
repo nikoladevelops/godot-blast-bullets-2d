@@ -450,12 +450,14 @@ PatternSlots2D BulletPatterns2D::generate_star_polygon2d(int transforms_amount, 
 	const real_t facing_offset = Math::deg_to_rad(p.facing_offset_degrees);
 	for (int i = 0; i < transforms_amount; ++i) {
 		// Even base angle, then pulled toward the nearest vertex by the
-		// bias: bias 0 = even ring, higher = sharper star.
-		const real_t base_angle = Math::TAU * (real_t)i / (real_t)transforms_amount + p.base_rotation;
+		// bias: bias 0 = even ring, higher = sharper star. The pull is
+		// measured in the star's own frame and base_rotation then turns the
+		// finished star (folding the turned angle moved the vertices).
+		const real_t even_angle = Math::TAU * (real_t)i / (real_t)transforms_amount;
 		const real_t sector = Math::TAU / (real_t)p.vertices;
-		const real_t local = Math::fposmod(base_angle, sector) / sector - 0.5;
+		const real_t local = Math::fposmod(even_angle, sector) / sector - 0.5;
 		const real_t pull = local * (p.vertex_bias / (1.0 + p.vertex_bias));
-		const real_t angle = base_angle - pull * sector * 0.5;
+		const real_t angle = even_angle - pull * sector * 0.5 + p.base_rotation;
 		const Vector2 offset = Vector2(Math::cos(angle), Math::sin(angle)) * p.radius;
 		real_t facing = p.face_outward ? angle : angle + Math::PI;
 		facing += facing_offset;

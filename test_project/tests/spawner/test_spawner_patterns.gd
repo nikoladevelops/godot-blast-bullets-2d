@@ -104,3 +104,46 @@ func test_aimed_needs_target() -> void:
 	sp.set_helper_aimed_target(null)
 	assert_true(sp.collect_spawn_transforms().is_empty(), "aimed empty without a target")
 	expect_error("no aimed target")
+
+
+## A spawner's node scale scales its pattern like a Node2D scales its
+## children: a uniform node scale s fires exactly what an unscaled spawner
+## with pattern_scale s fires (positions around the generator and bullet
+## size), for every source whose geometry is relative to the generator.
+## Children, Self and Path2D take their positions from nodes.
+func test_node_scale_scales_every_pattern(src: int = use_parameters(range(BulletSpawner2D.PATTERN_FROM_LAST))) -> void:
+	if src in [BulletSpawner2D.PATTERN_FROM_CHILDREN, BulletSpawner2D.PATTERN_FROM_SELF, BulletSpawner2D.PATTERN_FROM_HELPER_PATH2D]:
+		assert_true(true, "positions come from nodes")
+		return
+	var target := Node2D.new()
+	target.position = Vector2(700, 300)
+	add(target)
+	var make := func(node_scale: float, pattern_scale: float) -> BulletSpawner2D:
+		var s := make_spawner(H.make_volley_data(4), src, 9)
+		for prop in s.get_property_list():
+			var n: String = prop["name"]
+			if n.begins_with("helper_") and n.ends_with("_seed"):
+				s.set(n, 7)
+			if n.begins_with("helper_") and n.ends_with("_jitter"):
+				s.set(n, 0.0)
+		s.helper_custom_transforms = [Transform2D(0.3, Vector2(10, 0)), Transform2D(-0.2, Vector2(0, 25)), Transform2D(1.0, Vector2(-15, -5))]
+		s.set_helper_aimed_target(target)
+		s.position = Vector2(400, 300)
+		s.rotation = 0.4
+		s.scale = Vector2(node_scale, node_scale)
+		s.pattern_scale = pattern_scale
+		return s
+	var scaled_node: BulletSpawner2D = make.call(2.0, 1.0)
+	var scaled_pattern: BulletSpawner2D = make.call(1.0, 2.0)
+	await idle(1)
+	var a: Array = scaled_node.collect_spawn_transforms()
+	var b: Array = scaled_pattern.collect_spawn_transforms()
+	assert_eq(a.size(), b.size(), "same slot count")
+	var worst := 0.0
+	var worst_size := 0.0
+	for i in mini(a.size(), b.size()):
+		worst = maxf(worst, (a[i] as Transform2D).origin.distance_to((b[i] as Transform2D).origin))
+		worst_size = maxf(worst_size, absf((a[i] as Transform2D).get_scale().x - (b[i] as Transform2D).get_scale().x))
+	assert_lt(worst, 0.01, "source %d: node scale 2 places like pattern_scale 2 (worst %.3f px)" % [src, worst])
+	assert_lt(worst_size, 0.001, "source %d: and sizes the bullets alike" % src)
+

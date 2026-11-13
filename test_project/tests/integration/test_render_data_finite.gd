@@ -174,3 +174,25 @@ func test_a_down_scaled_ancestor_and_a_far_bullet_stay_finite() -> void:
 		problems.append_array(render_data_problems(factory, INF))
 	assert_eq(problems.slice(0, 5), [], "the converted poses stay finite")
 	expect_no_errors()
+
+
+## Preview glyphs grow with pattern_scale x transforms_scale. Both accept any
+## finite value, so their product may overflow a float while the dots stay
+## finite: such a glyph is hidden, never handed to the canvas as INF.
+func test_an_overflowing_preview_scale_never_draws_inf_glyphs() -> void:
+	var sp := make_preview_spawner(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 6)
+	sp.pattern_scale = 1e19
+	sp.transforms_scale = 1e19
+	await idle(6)
+	var stats: Dictionary = sp.debug_get_preview_stats()
+	var bad := []
+	for k in ["dot_radius", "arrow_length", "arrow_width", "arrow_head_length", "arrow_head_width"]:
+		if not stats.has(k) or not is_finite(float(stats[k])):
+			bad.append("%s = %s" % [k, stats.get(k)])
+	assert_eq(bad, [], "every drawn glyph size is finite")
+	assert_eq((sp.debug_get_preview_dot_points() as PackedVector2Array).size(), 6, "the dots themselves are finite and drawn")
+	sp.pattern_scale = 2.0
+	sp.transforms_scale = 1.5
+	await idle(6)
+	assert_almost_eq(float(sp.debug_get_preview_stats()["dot_radius"]), sp.preview_dot_radius * 3.0, 0.001, "ordinary scales still grow the glyphs")
+

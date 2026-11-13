@@ -71,10 +71,20 @@ void warn_if_spawn_invisible(const Ref<BulletVolleyData2D> &spawn_data, const ch
 class BulletFactory2D : public Node2D {
 	GDCLASS(BulletFactory2D, Node2D)
 
+public:
+	// The destructor body runs before the members (and their Refs) drop: a
+	// script Resource among them (the default flock) whose PREDELETE frees
+	// this factory again is refused (PREDELETE checks `destroying`), never
+	// deleted twice.
+	~BulletFactory2D() { destroying = true; }
+	bool destroying = false;
+
+private:
 	// FactoryOperationGuard (shared/factory_operation_guard2d.hpp) drives the
 	// busy/processing/debugger state machine for structural ops. It needs the
 	// private setters, so it is a friend instead of going through Godot binds.
 	friend class FactoryOperationGuard;
+	friend class BulletVolley2D; // note_volley_spawned from enable_volley
 
 public:
 	// Refuses a release-build free() while this node emits (core/emit_guard2d.hpp).
@@ -1130,6 +1140,22 @@ private:
 	bool flush_splits(const bool &alive);
 	// Drops every pending split (reset, free_active_bullets, teardown).
 	void drop_pending_splits();
+	void drop_split_requests_guarded(std::vector<SplitRequest2D> &dropped);
+	// Moves the pending requests `pred` picks into `out` (kept order), never
+	// destroying one here: a dropped Ref's PREDELETE is user code.
+	template <typename Pred>
+	void take_split_requests_if(std::vector<SplitRequest2D> &out, Pred pred) {
+		std::vector<SplitRequest2D> kept;
+		kept.reserve(pending_splits.size());
+		for (SplitRequest2D &r : pending_splits) {
+			if (pred(r)) {
+				out.push_back(std::move(r));
+			} else {
+				kept.push_back(std::move(r));
+			}
+		}
+		pending_splits.swap(kept); // `kept` now holds only moved-from (empty) requests
+	}
 	// Scoped reset/free: drops the splits whose PARENTS were in this pool
 	// key's bucket (the rest of a running flush keeps spawning).
 	void drop_pending_splits_for_key(const PoolKey &key);
