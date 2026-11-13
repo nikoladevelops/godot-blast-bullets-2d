@@ -149,8 +149,10 @@ public:
 	BLAST_PICKUP_ACCESSORS(Ref<BulletSoundData2D>, collect_sound)
 	BLAST_PICKUP_ACCESSORS(Ref<EffectLayerData2D>, collect_effect)
 	BLAST_PICKUP_ACCESSORS(Callable, collect_callback)
-	BLAST_PICKUP_ACCESSORS(int, collision_layer)
-	BLAST_PICKUP_ACCESSORS(int, collision_mask)
+	int64_t get_collision_layer() const { return (int64_t)(uint32_t)collision_layer; } // layer 32 is the sign bit
+	void set_collision_layer(int64_t p_value);
+	int64_t get_collision_mask() const { return (int64_t)(uint32_t)collision_mask; } // layer 32 is the sign bit
+	void set_collision_mask(int64_t p_value);
 	BLAST_PICKUP_ACCESSORS(double, collision_radius)
 	BLAST_PICKUP_ACCESSORS(bool, inherit_custom_data)
 	BLAST_PICKUP_ACCESSORS(bool, fire_clear_effects)

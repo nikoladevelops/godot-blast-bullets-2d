@@ -96,8 +96,8 @@ void BulletVolleyData2D::set_texture_rotation_radians(real_t new_texture_rotatio
 	emit_changed();
 }
 
-int BulletVolleyData2D::get_collision_layer() const {
-	return collision_layer;
+int64_t BulletVolleyData2D::get_collision_layer() const {
+	return (int64_t)(uint32_t)collision_layer;
 }
 void BulletVolleyData2D::set_collision_layer(int new_collision_layer) {
 	if (!assign_if_changed2d(collision_layer, new_collision_layer)) {
@@ -114,8 +114,8 @@ void BulletVolleyData2D::set_collision_layer_from_array(const TypedArray<int> &n
 	emit_changed();
 }
 
-int BulletVolleyData2D::get_collision_mask() const {
-	return collision_mask;
+int64_t BulletVolleyData2D::get_collision_mask() const {
+	return (int64_t)(uint32_t)collision_mask;
 }
 void BulletVolleyData2D::set_collision_mask(int new_collision_mask) {
 	if (!assign_if_changed2d(collision_mask, new_collision_mask)) {
@@ -376,8 +376,8 @@ void BulletVolleyData2D::set_light_mask_from_array(const TypedArray<int> &number
 	emit_changed();
 }
 
-int BulletVolleyData2D::get_visibility_layer() const {
-	return visibility_layer;
+int64_t BulletVolleyData2D::get_visibility_layer() const {
+	return (int64_t)(uint32_t)visibility_layer;
 }
 
 void BulletVolleyData2D::set_visibility_layer(int new_visibility_layer) {

@@ -109,7 +109,7 @@ func _fly_until(v: BulletVolley2D, cond: Callable, frames := 120) -> void:
 func test_layer_and_mask_arrays_follow_calculate_bitmask() -> void:
 	var d := H.make_volley_data(1)
 	for arr in [[1, 3], [2], [32]]:
-		var want := BulletVolleyData2D.calculate_bitmask(arr)
+		var want := BulletVolleyData2D.calculate_bitmask(arr) & 0xFFFFFFFF # the layers read unsigned, like Area2D's
 		d.set_collision_layer_from_array(arr)
 		assert_eq(d.get_collision_layer(), want, "layer for %s" % str(arr))
 		d.set_collision_mask_from_array(arr)
@@ -129,9 +129,9 @@ func test_layer_and_mask_arrays_follow_calculate_bitmask() -> void:
 	expect_error_sequence(["Invalid layer number 33 in calculate_bitmask. Valid range is 1..32. Ignoring."])
 
 
-## Layer 32 is bit 31: the volley's layer property reports the same
-## (sign-extended) 32-bit value `calculate_bitmask` computes - the bit itself is
-## set - and only an observing Area2D whose MASK names layer 32 receives the
+## Layer 32 is bit 31: the volley's layer property reports the 32-bit value
+## `calculate_bitmask` computes, unsigned like Godot's own Area2D layers
+## (probed: Area2D.collision_layer = 1 << 31 reads 2147483648) - and only an observing Area2D whose MASK names layer 32 receives the
 ## bullet's overlap at all (as one shape-level record; the layer-1 watcher stays
 ## silent).
 func test_a_layer_32_bullet_is_seen_only_by_a_layer_32_area() -> void:
@@ -148,8 +148,8 @@ func test_a_layer_32_bullet_is_seen_only_by_a_layer_32_area() -> void:
 	q.area_shape_entered.connect(func(_rid: RID, area: Object, _si: int, _li: int) -> void: q_records.append(area))
 	await physics()
 	var v := _resting_at(Vector2.ZERO, true, 32, 30)
-	assert_eq(v.get_collision_layer(), BulletVolleyData2D.calculate_bitmask([32]), "the volley's layer is the layer-32 bitmask")
-	assert_eq(v.get_collision_layer(), -2147483648, "layer 32 is the sign-extended 32-bit bit (Godot's own int property behavior)")
+	assert_eq(v.get_collision_layer(), BulletVolleyData2D.calculate_bitmask([32]) & 0xFFFFFFFF, "the volley's layer is the layer-32 bitmask")
+	assert_eq(v.get_collision_layer(), 2147483648, "layer 32 reads unsigned, like Area2D.collision_layer")
 	assert_ne(v.get_collision_layer() & (1 << 31), 0, "and the bit is set where a bit test looks for it")
 	await physics(4)
 	assert_signal_emit_count(p, "area_shape_entered", 0, "the layer-1 watcher never sees a layer-32 bullet")

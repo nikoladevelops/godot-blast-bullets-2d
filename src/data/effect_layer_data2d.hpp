@@ -205,10 +205,10 @@ public:
 	bool get_z_as_relative() const;
 	void set_z_as_relative(bool value);
 
-	int get_visibility_layer() const;
+	int64_t get_visibility_layer() const; // layer 32 is the sign bit: read unsigned
 	void set_visibility_layer(int value);
 
-	int get_light_mask() const;
+	int get_light_mask() const; // signed, like CanvasItem.light_mask (probed)
 	void set_light_mask(int value);
 
 	Vector2 get_offset() const;

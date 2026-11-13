@@ -41,8 +41,9 @@ public:
 	// to the first animation with a single error.
 	StringName animation = "default";
 
-	// QuadMesh size override. Used only if mesh is null. If x/y <= 0 the size is
-	// auto-derived from the first frame (AtlasTexture region size, else texture size).
+	// QuadMesh size override. Used only if mesh is null. An axis of 0 is
+	// auto-derived from the first frame (AtlasTexture region size, else texture
+	// size); the setter refuses negatives and more than 1000000 px.
 	Vector2 texture_size = Vector2(0, 0);
 
 	// The texture rotation in radians. Change the value of this if you see that your texture is not rotated correctly. Example: If you want to rotate the texture 90 degrees more you would set the value to 90*PI/180
@@ -259,11 +260,11 @@ public:
 	real_t get_texture_rotation_radians() const;
 	void set_texture_rotation_radians(real_t new_texture_rotation_radians);
 
-	int get_collision_layer() const;
+	int64_t get_collision_layer() const; // layer 32 is the sign bit: read unsigned
 	void set_collision_layer(int new_collision_layer);
 	void set_collision_layer_from_array(const TypedArray<int> &numbers);
 
-	int get_collision_mask() const;
+	int64_t get_collision_mask() const; // layer 32 is the sign bit: read unsigned
 	void set_collision_mask(int new_collision_mask);
 	void set_collision_mask_from_array(const TypedArray<int> &numbers);
 
@@ -336,11 +337,11 @@ public:
 	int get_z_index() const;
 	void set_z_index(int new_z_index);
 
-	int get_light_mask() const;
+	int get_light_mask() const; // signed, like CanvasItem.light_mask (probed)
 	void set_light_mask(int new_light_mask);
 	void set_light_mask_from_array(const TypedArray<int> &numbers);
 
-	int get_visibility_layer() const;
+	int64_t get_visibility_layer() const; // layer 32 is the sign bit: read unsigned
 	void set_visibility_layer(int new_visibility_layer);
 	void set_visibility_layer_from_array(const TypedArray<int> &numbers);
 

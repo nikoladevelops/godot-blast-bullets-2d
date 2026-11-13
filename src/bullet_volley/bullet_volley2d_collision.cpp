@@ -546,11 +546,11 @@ bool BulletVolley2D::area_ready_or_error(const char *function_name) const {
 	return true;
 }
 
-int BulletVolley2D::get_collision_layer() const {
+int64_t BulletVolley2D::get_collision_layer() const {
 	if (!area_ready_or_error("get_collision_layer")) {
 		return 0;
 	}
-	return physics_server->area_get_collision_layer(area);
+	return (int64_t)(uint32_t)physics_server->area_get_collision_layer(area);
 }
 
 void BulletVolley2D::set_collision_layer(int new_collision_layer) {
@@ -568,11 +568,11 @@ void BulletVolley2D::set_collision_layer_from_array(const TypedArray<int> &numbe
 	physics_server->area_set_collision_layer(area, bitmask);
 }
 
-int BulletVolley2D::get_collision_mask() const {
+int64_t BulletVolley2D::get_collision_mask() const {
 	if (!area_ready_or_error("get_collision_mask")) {
 		return 0;
 	}
-	return physics_server->area_get_collision_mask(area);
+	return (int64_t)(uint32_t)physics_server->area_get_collision_mask(area);
 }
 
 void BulletVolley2D::set_collision_mask(int new_collision_mask) {

@@ -198,8 +198,8 @@ void EffectLayerData2D::set_z_as_relative(bool value) {
 	emit_changed();
 }
 
-int EffectLayerData2D::get_visibility_layer() const {
-	return visibility_layer;
+int64_t EffectLayerData2D::get_visibility_layer() const {
+	return (int64_t)(uint32_t)visibility_layer;
 }
 void EffectLayerData2D::set_visibility_layer(int value) {
 	if (!assign_if_changed2d(visibility_layer, value)) {

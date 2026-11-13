@@ -387,3 +387,41 @@ func test_every_plugin_color_property_refuses_a_non_finite_color() -> void:
 				obj.free()
 	assert_gte(checked.size(), 15, "the sweep found the color properties: %s" % [checked])
 	assert_eq("\n".join(problems), "", "every color refuses NaN")
+
+
+## Every layer / mask property of every plugin class (a layers hint, from
+## ClassDB) takes layer 32 and all 32 layers like Godot's own properties, and
+## reads them back like them (probed: Area2D layers and CanvasItem
+## visibility_layer read unsigned, CanvasItem.light_mask signed): pickups and
+## sounds refused layer 32 as "negative" and the volley data read its
+## collision layers signed. The runtime volley twin too.
+func test_every_layer_property_takes_all_32_layers() -> void:
+	var hints := [PROPERTY_HINT_LAYERS_2D_PHYSICS, PROPERTY_HINT_LAYERS_2D_RENDER, PROPERTY_HINT_LAYERS_2D_NAVIGATION]
+	var checked := []
+	var problems := []
+	for cls in ClassDB.get_class_list():
+		if ClassDB.class_get_api_type(cls) != ClassDB.API_EXTENSION or not ClassDB.can_instantiate(cls):
+			continue
+		for p in ClassDB.class_get_property_list(cls, true):
+			if p["type"] != TYPE_INT or not (p["hint"] in hints):
+				continue
+			var obj: Object = ClassDB.instantiate(cls)
+			var engine := Sprite2D.new() # Godot's own twin of light_mask (signed)
+			for v in [2147483648, 4294967295, 1]:
+				obj.set(p["name"], v)
+				engine.light_mask = v
+				var want: int = engine.light_mask if p["name"] == "light_mask" else v
+				if obj.get(p["name"]) != want:
+					problems.append("%s.%s = %d reads %d (want %d)" % [cls, p["name"], v, obj.get(p["name"]), want])
+			engine.free()
+			checked.append("%s.%s" % [cls, p["name"]])
+			if obj is Node:
+				obj.free()
+	expect_no_errors()
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 5.0))
+	v.set_collision_layer(2147483648)
+	v.set_collision_mask(4294967295)
+	if [v.get_collision_layer(), v.get_collision_mask()] != [2147483648, 4294967295]:
+		problems.append("BulletVolley2D runtime layers read %s" % [[v.get_collision_layer(), v.get_collision_mask()]])
+	assert_gte(checked.size(), 12, "the sweep found the layer properties: %s" % [checked])
+	assert_eq("\n".join(problems), "", "every layer property takes all 32 layers")

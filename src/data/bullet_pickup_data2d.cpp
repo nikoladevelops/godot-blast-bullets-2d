@@ -119,22 +119,30 @@ void BulletPickupData2D::set_tint(Color p_value) {
 	}
 }
 
-void BulletPickupData2D::set_collision_layer(int p_value) {
+void BulletPickupData2D::set_collision_layer(int64_t p_value) {
 	if (p_value < 0) {
 		UtilityFunctions::push_error("BulletPickupData2D: collision_layer must be >= 0, keeping the old value.");
 		return;
 	}
-	if (assign_if_changed2d(collision_layer, p_value)) {
+	if (p_value > (int64_t)UINT32_MAX) {
+		UtilityFunctions::push_error("BulletPickupData2D: collision_layer must be at most 4294967295 (layers 1..32), keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(collision_layer, (int)(uint32_t)p_value)) {
 		accepted_change();
 	}
 }
 
-void BulletPickupData2D::set_collision_mask(int p_value) {
+void BulletPickupData2D::set_collision_mask(int64_t p_value) {
 	if (p_value < 0) {
 		UtilityFunctions::push_error("BulletPickupData2D: collision_mask must be >= 0, keeping the old value.");
 		return;
 	}
-	if (assign_if_changed2d(collision_mask, p_value)) {
+	if (p_value > (int64_t)UINT32_MAX) {
+		UtilityFunctions::push_error("BulletPickupData2D: collision_mask must be at most 4294967295 (layers 1..32), keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(collision_mask, (int)(uint32_t)p_value)) {
 		accepted_change();
 	}
 }

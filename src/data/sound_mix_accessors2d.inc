@@ -312,17 +312,18 @@ void SOUND_DATA_CLASS::set_panning_strength(double value) {
 	emit_changed();
 }
 
-int SOUND_DATA_CLASS::get_area_mask() const { return area_mask; }
+int64_t SOUND_DATA_CLASS::get_area_mask() const { return (int64_t)(uint32_t)area_mask; } // layer 32 is the sign bit
 
-void SOUND_DATA_CLASS::set_area_mask(int value) {
+void SOUND_DATA_CLASS::set_area_mask(int64_t value) {
 	if (value < 0) {
 		UtilityFunctions::push_error(SOUND_DATA_NAME ": area_mask must be >= 0, keeping the old value.");
 		return;
 	}
-	if (area_mask == value) {
+	if (value > (int64_t)UINT32_MAX) {
+		UtilityFunctions::push_error(SOUND_DATA_NAME ": area_mask must be at most 4294967295 (layers 1..32), keeping the old value.");
 		return;
 	}
-	if (!assign_if_changed2d(area_mask, value)) {
+	if (!assign_if_changed2d(area_mask, (int)(uint32_t)value)) {
 		return;
 	}
 	emit_changed();
@@ -401,17 +402,21 @@ void SOUND_DATA_CLASS::set_zoom_gain_db(double value) {
 	emit_changed();
 }
 
-int SOUND_DATA_CLASS::get_occlusion_mask() const { return occlusion_mask; }
+int64_t SOUND_DATA_CLASS::get_occlusion_mask() const { return (int64_t)(uint32_t)occlusion_mask; } // layer 32 is the sign bit
 
-void SOUND_DATA_CLASS::set_occlusion_mask(int value) {
+void SOUND_DATA_CLASS::set_occlusion_mask(int64_t value) {
 	if (value < 0) {
 		UtilityFunctions::push_error(SOUND_DATA_NAME ": occlusion_mask must be >= 0 (0 disables occlusion), keeping the old value.");
 		return;
 	}
-	if (occlusion_mask == value) {
+	if (value > (int64_t)UINT32_MAX) {
+		UtilityFunctions::push_error(SOUND_DATA_NAME ": occlusion_mask must be at most 4294967295 (layers 1..32), keeping the old value.");
 		return;
 	}
-	occlusion_mask = value;
+	if (occlusion_mask == (int)(uint32_t)value) {
+		return;
+	}
+	occlusion_mask = (int)(uint32_t)value;
 	notify_property_list_changed(); // occlusion_db/bus gate on it (_validate_property)
 	emit_changed();
 }

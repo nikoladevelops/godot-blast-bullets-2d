@@ -42,8 +42,8 @@
 	void set_attenuation(double value);
 	double get_panning_strength() const;
 	void set_panning_strength(double value);
-	int get_area_mask() const;
-	void set_area_mask(int value);
+	int64_t get_area_mask() const;
+	void set_area_mask(int64_t value);
 	AudibilityMode get_audibility_mode() const;
 	void set_audibility_mode(AudibilityMode value);
 	NodePath get_camera_path() const;
@@ -54,8 +54,8 @@
 	void set_zoom_scales_distance(bool value);
 	double get_zoom_gain_db() const;
 	void set_zoom_gain_db(double value);
-	int get_occlusion_mask() const;
-	void set_occlusion_mask(int value);
+	int64_t get_occlusion_mask() const;
+	void set_occlusion_mask(int64_t value);
 	double get_occlusion_db() const;
 	void set_occlusion_db(double value);
 	StringName get_occlusion_bus() const;

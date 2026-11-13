@@ -530,10 +530,10 @@ public:
 	void all_bullets_set_movement_pattern_from_curve(const Ref<Curve2D> &curve_pattern, bool face_movement_direction = false, bool repeat_pattern = true, int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
 	void remove_bullet_movement_pattern(int bullet_index);
 	void all_bullets_remove_movement_pattern(int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
-	int get_collision_layer() const;
+	int64_t get_collision_layer() const;
 	void set_collision_layer(int new_collision_layer);
 	void set_collision_layer_from_array(const TypedArray<int> &numbers);
-	int get_collision_mask() const;
+	int64_t get_collision_mask() const;
 	void set_collision_mask(int new_collision_mask);
 	bool area_ready_or_error(const char *function_name) const;
 	void set_collision_mask_from_array(const TypedArray<int> &numbers);
