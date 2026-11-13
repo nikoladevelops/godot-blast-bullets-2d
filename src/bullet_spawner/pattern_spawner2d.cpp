@@ -903,7 +903,9 @@ bool PatternSpawner2D::shoot_from_with_velocity(const Transform2D &global_transf
 	if (shoot_once_reentrant_guard || g_shoot_once_nesting_depth > 0) {
 		return shoot_once(); // refused with shoot_once's nesting error, before the pose is touched
 	}
-	if (!global_transform.is_finite() || !BulletVolley2D::is_transform_invertible_safe(global_transform) || !Math::is_finite(extra_spin_deg) || !inherited_velocity.is_finite()) {
+	// The spin feeds real_t math: a finite double past FLT_MAX is INF there (and
+	// the shot fired unspun without a word).
+	if (!global_transform.is_finite() || !BulletVolley2D::is_transform_invertible_safe(global_transform) || !is_finite_real2d(extra_spin_deg) || !inherited_velocity.is_finite()) {
 		UtilityFunctions::push_error(String(get_class()) + "::shoot_from: global_transform must be finite and invertible (and the spin finite), nothing fired.");
 		return false;
 	}

@@ -222,6 +222,11 @@ func test_shoot_from_refuses_bad_poses_and_nesting() -> void:
 	for bad in [Transform2D(0.0, Vector2(NAN, 0)), Transform2D(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)]:
 		assert_false(sp.shoot_from(bad), "refused")
 		expect_error_sequence(["BulletSpawner2D::shoot_from: global_transform must be finite and invertible (and the spin finite), nothing fired."])
+	# A finite spin past FLT_MAX is INF in the real_t pattern math: refused too
+	# (it fired unspun without a word).
+	for spin in [NAN, INF, 1.0e300]:
+		assert_false(sp.shoot_from(Transform2D(0.0, Vector2(10, 10)), spin), "spin %s refused" % spin)
+		expect_error_sequence(["BulletSpawner2D::shoot_from: global_transform must be finite and invertible (and the spin finite), nothing fired."])
 	var nested := [true]
 	var poses: Array = []
 	sp.volley_fired.connect(func(v, _n) -> void:
