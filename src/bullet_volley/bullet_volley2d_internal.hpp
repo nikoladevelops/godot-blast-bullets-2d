@@ -469,8 +469,21 @@ _ALWAYS_INLINE_ bool BulletVolley2D::ensure_indexes_match_amount_bullets_range(i
 // resource (WarnOnce2D, one code per branch): a spawner firing the same bad
 // shape used to print one line per shot. Runtime shape changes report through
 // the same latch (the volley's data id).
+// Stores `shape` and resolves it. The previous shape (a parked volley's last
+// life, a runtime swap) drops last, under the guard: a script shape's
+// PREDELETE is user code that may free this volley there (refused, then
+// queue_free), and every caller goes on writing the volley afterwards.
 _ALWAYS_INLINE_ void BulletVolley2D::cache_collision_shape_typed(const Ref<Shape2D> &shape) {
+	Ref<Shape2D> previous = cached_collision_shape;
 	cached_collision_shape = shape;
+	resolve_collision_shape_typed(shape);
+	if (previous.is_valid() && previous != shape) {
+		GuardedScope2D drop_guard(this, emit_guard);
+		previous.unref();
+	}
+}
+
+_ALWAYS_INLINE_ void BulletVolley2D::resolve_collision_shape_typed(const Ref<Shape2D> &shape) {
 	cached_effective_shape_type = PhysicsServer2D::SHAPE_CIRCLE;
 	cached_rect_size = CollisionShapeHelper2D::DEFAULT_RECT_SIZE;
 	cached_circle_radius = CollisionShapeHelper2D::DEFAULT_CIRCLE_RADIUS;

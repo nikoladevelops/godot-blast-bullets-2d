@@ -1257,6 +1257,7 @@ public:
 	// Resolve Ref<Shape2D> once via casting into typed cache. Single error per spawn/enable, then quiet.
 	// Null/unsupported/invalid => circle r16 (consistent default, cheapest physics).
 	_ALWAYS_INLINE_ void cache_collision_shape_typed(const Ref<Shape2D> &shape);
+	_ALWAYS_INLINE_ void resolve_collision_shape_typed(const Ref<Shape2D> &shape);
 
 	// Sync shape transform from instance transform (shared logic for teleport/set_transform)
 	// Matches the movement-tick convention: the instance rotation

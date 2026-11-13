@@ -170,6 +170,9 @@ void PatternSpawner2D::set_movement_ease(Tween::EaseType value) {
 Ref<Curve> PatternSpawner2D::get_movement_progress_curve() const { return movement.progress_curve; }
 
 void PatternSpawner2D::set_movement_progress_curve(const Ref<Curve> &value) {
+	// The old curve drops here: a script curve's PREDELETE may free this
+	// spawner (refused, then queue_free) before the notify below.
+	GuardedScope2D drop_guard(this, emit_guard);
 	movement.progress_curve = value;
 	notify_property_list_changed();
 }

@@ -767,9 +767,20 @@ func test_a_split_chain_predelete_that_frees_the_volley_is_survived() -> void:
 ## tools/run_sanitizer_tests.py runs this suite), the factory survives and
 ## its books balance. Covers flock_join/leave, emitter_set/clear, per-bullet
 ## and range wobble/curves/custom data, speed/rotation, effect layers, split.
-const HOSTILE_DROP_TYPES := ["BulletSpeedData2D", "BulletRotationData2D", "BulletWobbleData2D", "BulletCurvesData2D",
-	"EffectLayerData2D", "BulletSplitData2D", "BulletEmitterData2D", "BulletFlock2D", "Resource"]
 const HOSTILE_DROP_SKIP := ["enable_volley", "convert_to_pickups"] # structural / their own suites
+## Abstract engine classes a script cannot extend and instantiate: the
+## concrete class a hostile instance extends instead.
+const HOSTILE_CONCRETE := {"Shape2D": "CircleShape2D", "Texture2D": "ImageTexture", "Texture": "ImageTexture",
+	"Material": "CanvasItemMaterial", "Mesh": "QuadMesh"}
+
+
+## The Resource class an argument takes (an Object argument or a typed
+## Array of them), or "" when it takes none.
+func _resource_class_of(a: Dictionary) -> String:
+	var c: String = a["class_name"] if a["type"] == TYPE_OBJECT else (str(a["hint_string"]) if a["type"] == TYPE_ARRAY else "")
+	if c == "" or not ClassDB.class_exists(c) or not (c == "Resource" or ClassDB.is_parent_class(c, "Resource")):
+		return ""
+	return HOSTILE_CONCRETE.get(c, c)
 
 
 func _hostile_of(cls: String, target: Object) -> Object:
@@ -815,9 +826,8 @@ func test_every_resource_setter_survives_a_predelete_that_frees_the_volley() -> 
 			continue
 		var cls := ""
 		for a in m["args"]:
-			var c: String = a["class_name"] if a["type"] == TYPE_OBJECT else str(a["hint_string"])
-			if c in HOSTILE_DROP_TYPES:
-				cls = c
+			if _resource_class_of(a) != "":
+				cls = _resource_class_of(a)
 		if cls == "":
 			continue
 		for replacement in ["null", "plain"]:
@@ -842,7 +852,87 @@ func test_every_resource_setter_survives_a_predelete_that_frees_the_volley() -> 
 				v.queue_free()
 			await idle(1)
 		covered.append(m["name"])
-	assert_gte(covered.size(), 16, "the sweep reached the resource setters: %s" % [covered])
+	assert_gte(covered.size(), 28, "the sweep reached the resource setters: %s" % [covered])
+	for m in ["set_collision_shape_runtime", "set_bullet_movement_pattern_from_curve", "set_modulate_ramp", "play_sprite_animation", "bullet_set_attachment"]:
+		assert_has(covered, m, "engine Resource types are swept too")
+
+
+## enable_volley gives a parked volley fresh data and drops the previous
+## life's collision shape: a script shape's PREDELETE may free the volley
+## there (the release way), and the rest of the enable must not run on freed
+## memory (it crashed with SIGSEGV).
+func test_enable_volley_survives_a_shape_predelete_that_frees_the_volley() -> void:
+	var d := H.make_volley_data(2, 0.0, 30.0)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	d.collision_shape = _hostile_of("CircleShape2D", v)
+	v.set_collision_shape_runtime(d.collision_shape)
+	d.collision_shape = null # the volley holds the shape's last Ref
+	v.set_is_auto_pooling_enabled(false)
+	for i in v.get_amount_bullets():
+		v.disable_bullet(i)
+	await idle(1)
+	assert_eq(v.debug_get_life_state(), "parked", "a parked volley keeps its last shape")
+	var d2 := H.make_volley_data(2, 100.0, 30.0)
+	d2.collision_shape = CircleShape2D.new()
+	v.enable_volley(d2)
+	await idle(1)
+	assert_true(is_instance_valid(factory), "the factory survives")
+	assert_false(is_instance_valid(v), "the refused free finished with queue_free")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+	expect_no_errors()
+
+
+## Every Resource property of the spawners (the factory has none): a script subclass whose PREDELETE frees the node is installed,
+## the script drops its own Ref, then the property is replaced (null, then a
+## plain instance). The drop runs that PREDELETE inside the setter: the setter
+## must never go on through the freed node (set_movement_progress_curve
+## called a virtual on it: SIGSEGV).
+func test_every_node_resource_property_survives_a_predelete_that_frees_its_node(cls: String = use_parameters(["BulletSpawner2D", "LaserSpawner2D"])) -> void:
+	var covered := []
+	var probe_node: Node = ClassDB.instantiate(cls)
+	var props := []
+	for prop in probe_node.get_property_list():
+		if not (prop["usage"] & PROPERTY_USAGE_STORAGE):
+			continue
+		var hint: String = prop["hint_string"]
+		var rc := ""
+		if prop["type"] == TYPE_OBJECT and prop["hint"] == PROPERTY_HINT_RESOURCE_TYPE:
+			rc = hint
+		elif prop["type"] == TYPE_ARRAY and prop["hint"] == PROPERTY_HINT_ARRAY_TYPE:
+			rc = hint.get_slice(":", 1) if hint.contains(":") else hint
+		if prop["name"] in ["script", "material"]: # Godot's own Node properties
+			continue
+		if rc == "" or not ClassDB.class_exists(rc) or not (rc == "Resource" or ClassDB.is_parent_class(rc, "Resource")):
+			continue
+		props.append([prop["name"], HOSTILE_CONCRETE.get(rc, rc), prop["type"] == TYPE_ARRAY])
+	probe_node.free()
+	for entry in props:
+		var pname: String = entry[0]
+		for replacement in ["null", "plain"]:
+			var node: Node = ClassDB.instantiate(cls)
+			if node is PatternSpawner2D:
+				node.set_shooting_enabled(false)
+			add(node)
+			await idle(1)
+			gut.p("hostile drop: %s.%s (%s)" % [cls, pname, replacement])
+			var hostile: Object = _hostile_of(entry[1], node)
+			node.set(pname, [hostile] if entry[2] else hostile)
+			hostile = null # the node holds the last Ref, if it kept one
+			var plain: Variant = null if replacement == "null" else ClassDB.instantiate(entry[1])
+			if is_instance_valid(node):
+				node.set(pname, ([plain] if plain != null else []) if entry[2] else plain)
+			swallow_errors() # refusals of a plain or null value are not this test's subject
+			await idle(1)
+			assert_true(is_instance_valid(factory), "%s.%s (%s): the test factory survives" % [cls, pname, replacement])
+			assert_true(factory.debug_assert_no_dangling().get("ok", false), "%s.%s (%s): books balanced" % [cls, pname, replacement])
+			if is_instance_valid(node):
+				node.queue_free()
+			await idle(1)
+		covered.append(pname)
+	assert_gte(covered.size(), 4, "%s: the sweep reached its Resource properties: %s" % [cls, covered])
+	for pname in ["movement_progress_curve", "graze_zones", "sound_effects"]:
+		assert_has(covered, pname, "%s: shared and typed-array properties are swept" % cls)
+	gut.p("%s swept: %s" % [cls, covered])
 
 
 ## A node's own deletion drops its member Refs after its PREDELETE (the C++

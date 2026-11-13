@@ -254,6 +254,10 @@ void BulletVolley2D::set_bullet_movement_pattern_from_curve(int bullet_index, co
 		remove_bullet_movement_pattern(bullet_index);
 		return;
 	}
+	// The assignment drops the old curve first, then writes the other fields:
+	// a script curve's PREDELETE may free this volley in between (refused
+	// here, then queue_free).
+	GuardedScope2D drop_guard(this, emit_guard);
 	all_movement_pattern_data[bullet_index] = BulletMovementPatternData2D{ curve_pattern, face_movement_direction, repeat_pattern };
 }
 
@@ -274,6 +278,7 @@ void BulletVolley2D::all_bullets_set_movement_pattern_from_curve(const Ref<Curve
 
 void BulletVolley2D::remove_bullet_movement_pattern(int bullet_index) {
 	if (check_exists_bullet_movement_pattern_data(bullet_index)) {
+		GuardedScope2D drop_guard(this, emit_guard); // the old curve's PREDELETE (see above)
 		all_movement_pattern_data[bullet_index] = BulletMovementPatternData2D();
 	}
 }
