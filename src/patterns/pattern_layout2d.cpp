@@ -677,6 +677,35 @@ static double fill_spacing_that_fits(const PackedVector2Array &poly, double fill
 	return lo;
 }
 
+// The n bullets are picked evenly over every scanned cell, so a grid far
+// finer than n only costs memory and time: a 100000 px ring at the default
+// spacing collected ~40M cells (300 MB, most of a second) for 24 bullets,
+// and one size up the scan refused the grid ("no room"). Past ~1M cells the
+// grid is coarsened, as long as it still holds n cells.
+static double fill_pick_spacing(const PackedVector2Array &poly, double spacing, bool stagger, double margin, int n) {
+	const double max_cells = 1.0e6;
+	if (poly.size() < 3 || !(spacing > 0.0) || !Math::is_finite(spacing)) {
+		return spacing;
+	}
+	Vector2 mn = poly[0];
+	Vector2 mx = poly[0];
+	for (int i = 1; i < poly.size(); ++i) {
+		mn = Vector2(MIN(mn.x, poly[i].x), MIN(mn.y, poly[i].y));
+		mx = Vector2(MAX(mx.x, poly[i].x), MAX(mx.y, poly[i].y));
+	}
+	const double grid = (((double)mx.y - (double)mn.y) / spacing + 1.0) * (((double)mx.x - (double)mn.x) / spacing + 2.0);
+	if (!(grid > max_cells) || !Math::is_finite(grid)) {
+		return spacing;
+	}
+	// Coarser grids hold fewer cells: step back toward `spacing` until n fit.
+	for (double s = spacing * Math::sqrt(grid / max_cells); s > spacing; s *= 0.5) {
+		if (fill_scan_cells(poly, s, stagger, margin, nullptr, n) >= n) {
+			return s;
+		}
+	}
+	return spacing;
+}
+
 // Dense outline for Fill Inside / Layers: marker-relative sweep points
 // shifted by `origin`, or nothing for On Outline (unused there).
 PackedVector2Array fill_outline_from(int outline_placement, const PackedVector2Array &local_pts, const Vector2 &origin) {
@@ -1045,7 +1074,7 @@ PatternSlots2D layout_outline_slots(const char *caller_name, const Transform2D &
 			UtilityFunctions::push_error(String(caller_name) + ": fill inside needs a usable loop interior (degenerate outline).");
 			return out;
 		}
-		const double spacing = fill_spacing_that_fits(boundary, fill_spacing, fill_stagger, fill_margin, fill_min_spacing, n);
+		const double spacing = fill_pick_spacing(boundary, fill_spacing_that_fits(boundary, fill_spacing, fill_stagger, fill_margin, fill_min_spacing, n), fill_stagger, fill_margin, n);
 		std::vector<Vector2> cells;
 		fill_scan_cells(boundary, spacing, fill_stagger, fill_margin, &cells, 0);
 		const int count = (int)cells.size();

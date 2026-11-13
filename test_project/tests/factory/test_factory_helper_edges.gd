@@ -14,6 +14,21 @@ var m := Transform2D(0.0, Vector2.ZERO)
 var singular := Transform2D(Vector2(0, 0), Vector2(0, 1), Vector2(100, 50))
 
 
+## Fill Inside picks its n cells evenly over the interior grid, so a huge
+## shape at the default spacing must not collect the whole grid: a 100000 px
+## ring collected ~40M cells (+263 MB, most of a second) for 24 bullets, and
+## one size up the scan refused the grid ("found no room"). Every bullet is
+## placed inside the shape, fast, at any size.
+func test_fill_inside_on_a_huge_shape_stays_small_and_fast(radius: float = use_parameters([100000.0, 105000.0, 1.0e6, 3.0e5])) -> void:
+	var t0 := Time.get_ticks_msec()
+	var filled := BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 24, Transform2D.IDENTITY, {"helper_ring_radius": radius, "helper_outline_placement": BulletPatterns2D.OUTLINE_FILL_INSIDE})
+	expect_no_errors()
+	assert_eq(filled.size(), 24, "every bullet placed")
+	for t in filled:
+		assert_lt((t as Transform2D).origin.length(), radius, "inside the ring")
+	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(150.0), "no whole-grid scan")
+
+
 func test_amount_caps() -> void:
 	assert_true(BulletPatterns2D.helper_generate_transforms_grid(200000, m, 10).is_empty(), "grid 200k rejected")
 	expect_error_sequence(["helper_generate_transforms_grid: transforms_amount must be between 0 and 20000."])
