@@ -435,12 +435,14 @@ void PatternSpawner2D::set_burst_enabled(bool value) {
 	if (!value) {
 		// A running chain ends with its first-shot warning; a plain
 		// telegraphed shot (no chain) is not a burst's and keeps its warning.
-		const bool chain_warning = cadence.telegraph_pending && cadence.burst_shots_left > 0;
-		cancel_burst_chain();
-		if (chain_warning) {
+		// Cleared BEFORE burst_finished: a handler that starts its own chain
+		// (or a telegraphed shot) keeps its warning, and a handler may free
+		// this spawner (nothing is written after the emit).
+		if (cadence.telegraph_pending && cadence.burst_shots_left > 0) {
 			cadence.telegraph_pending = false;
 			cadence.telegraph_time_left = 0.0;
 		}
+		cancel_burst_chain();
 	} else if (is_inside_tree() && !Engine::get_singleton()->is_editor_hint()) {
 		set_loop_active(true);
 	}

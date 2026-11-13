@@ -439,3 +439,34 @@ func test_burst_time_left_counts_the_first_shot_warning() -> void:
 	await idle(3)
 	assert_gt(sp.get_burst_time_left(), 0.3, "the warning's time is left before the first shot")
 	assert_almost_eq(sp.get_burst_time_left(), sp.get_telegraph_time_left(), 0.0001, "the same clock")
+
+
+## Turning bursts off ends the running chain and ITS first-shot warning, but a
+## burst_finished handler that starts a new telegraphed shot keeps that
+## warning, and the shot follows it (the cancelled chain's warning flag was
+## applied after the handler and killed the new warning silently).
+func test_a_handler_shot_started_by_turning_bursts_off_keeps_its_warning() -> void:
+	var sp := make_spawner(H.make_volley_data(1, 50.0, 30.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
+	watch_signals(sp)
+	sp.burst_enabled = true
+	sp.burst_count = 3
+	sp.burst_interval_sec = 0.05
+	sp.telegraph_enabled = true
+	sp.telegraph_sec = 0.1
+	sp.shoot_interval_sec = 100.0
+	sp.begin_burst()
+	for i in 30:
+		await idle(1)
+		if sp.is_telegraph_pending():
+			break
+	assert_true(sp.is_telegraph_pending(), "the chain warns first")
+	sp.burst_finished.connect(func() -> void: sp.begin_burst(), CONNECT_ONE_SHOT)
+	sp.burst_enabled = false
+	assert_true(sp.is_telegraph_pending(), "the handler's shot keeps its warning")
+	assert_signal_emit_count(sp, "volley_telegraphed", 2, "both warnings were announced")
+	var fired := sp.get_volleys_fired()
+	for i in 30:
+		await idle(1)
+		if sp.get_volleys_fired() > fired:
+			break
+	assert_eq(sp.get_volleys_fired() - fired, 1, "the warned shot fires")
