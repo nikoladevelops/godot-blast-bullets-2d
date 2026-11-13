@@ -139,3 +139,25 @@ func test_a_preset_resets_the_spin_angle_and_list_entries_restore_it() -> void:
 	if fired.size() == 1:
 		assert_true((fired[0] as Vector2).is_equal_approx((clean[0] as Transform2D).origin), "fired clean: %s vs %s" % [fired[0], (clean[0] as Transform2D).origin])
 	assert_eq(sp.get_spin_angle_deg(), 45.0, "the spawner's own angle is back")
+
+
+## A preset is refused, changing nothing, when it fires more bullets than the
+## live BulletPatterns2D.max_bullets_per_pattern: it used to write its amount
+## (or its custom transforms) raw, leaving knobs the setters refuse and a
+## spawner that never fired again. Every preset, the limit lowered below it.
+func test_a_preset_over_the_bullet_limit_is_refused() -> void:
+	var refused := 0
+	for preset in range(BulletPatterns2D.PATTERN_PRESET_RADIAL_DENSE, BulletPatterns2D.PATTERN_PRESET_TERRAIN_CREST + 1):
+		BulletPatterns2D.set_max_bullets_per_pattern(20000)
+		var probe := make_spawner(H.make_volley_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+		probe.apply_pattern_preset(preset)
+		var needs: int = maxi(probe.helper_bullets_amount, probe.helper_custom_transforms.size())
+		probe.queue_free()
+		BulletPatterns2D.set_max_bullets_per_pattern(needs - 1)
+		var sp := make_spawner(H.make_volley_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 3)
+		sp.apply_pattern_preset(preset)
+		expect_error_sequence(["BulletSpawner2D::apply_pattern_preset: the preset fires %d bullets, more than BulletPatterns2D.max_bullets_per_pattern (%d), nothing applied." % [needs, needs - 1]])
+		assert_eq([sp.pattern_source, sp.helper_bullets_amount], [BulletSpawner2D.PATTERN_FROM_HELPER_RING, 3], "preset %d: nothing changed" % preset)
+		assert_true(sp.shoot_once(), "preset %d: the spawner still fires" % preset)
+		refused += 1
+	assert_eq(refused, BulletPatterns2D.PATTERN_PRESET_TERRAIN_CREST + 1, "every preset checked")

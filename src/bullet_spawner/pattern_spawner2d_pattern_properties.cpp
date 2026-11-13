@@ -269,6 +269,18 @@ void PatternSpawner2D::apply_pattern_preset(int preset) {
 	if (preset == (int)BulletPatterns2D::PATTERN_PRESET_CUSTOM) {
 		return; // "no preset": nothing to apply
 	}
+	// A preset must not leave knobs its own setters refuse: under a lowered
+	// BulletPatterns2D.max_bullets_per_pattern the spawner could never fire.
+	{
+		PatternKnobs2D preview;
+		PatternPresetResult2D ignored;
+		preview.write_preset_knobs(preset, ignored);
+		const int64_t needs = Math::max((int64_t)preview.helper_bullets_amount, (int64_t)preview.helper_custom_transforms.size());
+		if (needs > (int64_t)pattern_max_bullets()) {
+			UtilityFunctions::push_error(String(get_class()) + "::apply_pattern_preset: the preset fires " + String::num_int64(needs) + " bullets, more than BulletPatterns2D.max_bullets_per_pattern (" + String::num_int64(pattern_max_bullets()) + "), nothing applied.");
+			return;
+		}
+	}
 	// Clean preset: every Bullet Patterns knob (except the Transform subgroup
 	// and node/array wiring) and Spin start from their defaults, so the same
 	// preset always gives the same pattern. One preview rebuild at the end.
