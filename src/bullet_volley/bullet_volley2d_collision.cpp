@@ -149,7 +149,14 @@ int BulletVolley2D::replay_paused_overlaps() {
 		}
 		BulletCollisionData2D record(p.bullet_index, p.target_id, (CollisionType)p.type);
 		record.queue_bullet_epoch = p.epoch;
-		if (wants_queued_target_motion()) {
+		if (p.snapshot) {
+			// A record queued before the pause keeps its queue-time motion (a
+			// target that changed velocity during the pause must not flip it).
+			record.queue_target_velocity = p.velocity;
+			record.queue_target_velocity_valid = p.velocity_valid;
+			record.queue_target_position = p.position;
+			record.queue_target_position_valid = p.position_valid;
+		} else if (wants_queued_target_motion()) {
 			if (!read_queued_target_velocity(p.target_id, self_id, record.queue_target_velocity, record.queue_target_velocity_valid)) {
 				return queued; // a target getter freed this volley or the factory
 			}
@@ -788,7 +795,7 @@ void BulletVolley2D::park_collision_record(const BulletCollisionData2D &record) 
 	if (record.bullet_index < 0 || record.bullet_index >= amount_bullets) {
 		return;
 	}
-	paused_overlaps.add_record(record.bullet_index, record.collided_instance_id, (int)record.collision_type, record.queue_bullet_epoch);
+	paused_overlaps.add_record(record.bullet_index, record.collided_instance_id, (int)record.collision_type, record.queue_bullet_epoch, record.queue_target_velocity, record.queue_target_velocity_valid, record.queue_target_position, record.queue_target_position_valid);
 }
 
 void BulletVolley2D::drain_collisions() {

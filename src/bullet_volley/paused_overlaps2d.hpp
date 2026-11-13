@@ -5,7 +5,10 @@
 #include <unordered_map>
 #include <vector>
 
+#include <godot_cpp/variant/vector2.hpp>
+
 namespace BlastBullets2D {
+using godot::Vector2;
 
 // The overlaps a volley parks while its factory is paused (one per bullet,
 // target and kind): O(1) find, add and remove through a hash index next to
@@ -14,17 +17,27 @@ namespace BlastBullets2D {
 // physics ADDED counts one pair and every REMOVED ends one, so a multi-shape
 // target keeps its parked overlap until the LAST pair leaves (one REMOVED
 // must never cancel the replay of a pair still inside).
+//
+// A record parked MID-DRAIN (a pause requested by a handler of an earlier
+// record) is a hit that already happened: no REMOVED cancels it, and it keeps
+// the target motion snapshot taken when it was queued.
 struct PausedOverlaps2D {
 	struct Entry {
 		int bullet_index = -1;
 		int64_t target_id = 0;
 		int type = 0; // BulletVolley2D::CollisionType
 		uint64_t epoch = 0; // the bullet's collision epoch when it parked
-		int pairs = 0; // shape pairs currently overlapping
-		int records = 1; // queued records parked mid-drain under this key
+		int pairs = 0; // shape pairs that started overlapping during the pause
+		int records = 0; // queued records parked mid-drain under this key
+		// The first parked record's queue-time target motion (bounce math).
+		bool snapshot = false;
+		Vector2 velocity;
+		bool velocity_valid = false;
+		Vector2 position;
+		bool position_valid = false;
 		// Records the resume replays: one per target in object mode; in shape
 		// mode one per shape pair or parked record (each counts separately).
-		int replays(bool by_object) const { return by_object ? 1 : (pairs > records ? pairs : records); }
+		int replays(bool by_object) const { return by_object ? 1 : (pairs > records ? pairs : (records > 0 ? records : 1)); }
 	};
 
 	bool empty() const { return entries.empty(); }
@@ -45,21 +58,42 @@ struct PausedOverlaps2D {
 			return;
 		}
 		index.emplace(key, (uint32_t)entries.size());
-		entries.push_back(Entry{ bullet_index, target_id, type, epoch, 1, 1 });
+		Entry entry;
+		entry.bullet_index = bullet_index;
+		entry.target_id = target_id;
+		entry.type = type;
+		entry.epoch = epoch;
+		entry.pairs = 1;
+		entries.push_back(entry);
 	}
 	// A queued record parked by a pause mid-drain: it describes an overlap the
 	// set may already hold (the first entry, with its epoch, stays), and it is
 	// not another shape pair of it. Shape mode queues one record per shape:
-	// each is counted (replays()).
-	void add_record(int bullet_index, int64_t target_id, int type, uint64_t epoch) {
+	// each is counted (replays()). The first record's motion snapshot stays.
+	void add_record(int bullet_index, int64_t target_id, int type, uint64_t epoch, const Vector2 &velocity, bool velocity_valid, const Vector2 &position, bool position_valid) {
 		const Key key{ bullet_index, target_id, type };
 		const auto found = index.find(key);
+		Entry *entry = nullptr;
 		if (found != index.end()) {
-			++entries[found->second].records;
-			return;
+			entry = &entries[found->second];
+		} else {
+			index.emplace(key, (uint32_t)entries.size());
+			Entry fresh;
+			fresh.bullet_index = bullet_index;
+			fresh.target_id = target_id;
+			fresh.type = type;
+			fresh.epoch = epoch;
+			entries.push_back(fresh);
+			entry = &entries.back();
 		}
-		index.emplace(key, (uint32_t)entries.size());
-		entries.push_back(Entry{ bullet_index, target_id, type, epoch, 1, 1 });
+		++entry->records;
+		if (!entry->snapshot) {
+			entry->snapshot = true;
+			entry->velocity = velocity;
+			entry->velocity_valid = velocity_valid;
+			entry->position = position;
+			entry->position_valid = position_valid;
+		}
 	}
 	// One shape pair ended during the pause: the overlap replays only after
 	// the last one is gone.
@@ -77,6 +111,10 @@ struct PausedOverlaps2D {
 		if (entry.pairs > 1) {
 			--entry.pairs;
 			return;
+		}
+		entry.pairs = 0;
+		if (entry.records > 0) {
+			return; // a parked mid-drain record already happened: it still replays
 		}
 		index.erase(found);
 		if (slot + 1 != (uint32_t)entries.size()) {

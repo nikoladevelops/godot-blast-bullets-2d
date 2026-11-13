@@ -328,6 +328,7 @@ Array BulletVolley2D::debug_get_paused_overlaps() const {
 		row["type"] = entry.type;
 		row["epoch"] = (int64_t)entry.epoch;
 		row["pairs"] = entry.pairs;
+		row["records"] = entry.records; // queued records parked mid-drain
 		rows.append(row);
 	}
 	return rows;

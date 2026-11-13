@@ -195,3 +195,33 @@ func test_the_paused_overlaps_readout_matches_the_parked_set() -> void:
 	await physics(3)
 	assert_eq(v.debug_get_paused_overlaps().size(), 0, "the replay empties the parked set")
 	assert_eq(hits, 1, "and reports the overlap once")
+
+
+## A pause requested by a handler mid-drain parks the records not drained
+## yet: they are hits that already happened. The bullet leaving during the
+## pause (a REMOVED) must not cancel one (it did: a real hit was lost), and
+## its replay keeps the target motion snapshot taken when it was queued.
+func test_a_record_parked_mid_drain_survives_its_bullet_leaving() -> void:
+	var d := _data()
+	d.transforms = [Transform2D(0.0, Vector2(-300, 0)), Transform2D(0.0, Vector2(-300, 40))]
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await physics(2)
+	var paused_once := [false]
+	factory.body_entered.connect(func(_b, _vol, _i) -> void:
+		if not paused_once[0]:
+			paused_once[0] = true
+			_pause())
+	v.teleport_bullet(0, Vector2(0, 0))
+	v.teleport_bullet(1, Vector2(0, 5))
+	await physics(3)
+	assert_eq(hits, 1, "the first record drained, then the handler paused")
+	var rows: Array = v.debug_get_paused_overlaps()
+	assert_eq(rows.size(), 1, "the other record waits")
+	var parked: int = int(rows[0]["bullet"]) if rows.size() == 1 else -1
+	v.teleport_bullet(parked, Vector2(-300, 300)) # it leaves during the pause
+	await physics(3)
+	assert_eq(v.debug_get_paused_overlaps().size(), 1, "the REMOVED never cancels a parked record")
+	_resume()
+	await physics(3)
+	assert_eq(hits, 2, "both real hits reported")
+	assert_eq([v.get_bullet_collision_count(0), v.get_bullet_collision_count(1)], [1, 1], "each counted once")
