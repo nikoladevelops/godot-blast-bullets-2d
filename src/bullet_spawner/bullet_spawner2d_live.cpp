@@ -22,21 +22,40 @@ int BulletSpawner2D::apply_to_live_volleys(BitField<LiveVolleyGroup> groups) {
 		return 0;
 	}
 	std::unordered_set<uint64_t> changed;
-	// No user code runs while these arm or disarm.
+	// Every leg drops user Resources (a script PREDELETE may free this
+	// spawner): a leg stops at once when that happens, and so does the
+	// sequence (the next leg would read the freed spawner).
+	const uint64_t self_id = get_instance_id();
+	auto gone = [&]() { return ObjectDB::get_instance(ObjectID(self_id)) != (Object *)this; };
 	if (groups.has_flag(LIVE_GRAZE)) {
 		graze_live_volleys(changed);
+		if (gone()) {
+			return (int)changed.size();
+		}
 	}
 	if (groups.has_flag(LIVE_SOUND)) {
 		sound_live_volleys(changed);
+		if (gone()) {
+			return (int)changed.size();
+		}
 	}
 	if (groups.has_flag(LIVE_FLOCK)) {
 		flock_live_volleys(changed);
+		if (gone()) {
+			return (int)changed.size();
+		}
 	}
 	if (groups.has_flag(LIVE_SPLIT)) {
 		split_live_volleys(changed);
+		if (gone()) {
+			return (int)changed.size();
+		}
 	}
 	if (groups.has_flag(LIVE_EMITTER)) {
 		emitter_live_volleys(changed);
+		if (gone()) {
+			return (int)changed.size();
+		}
 	}
 	// Last: arming homing emits homing_targets_resolved and
 	// volley_homing_configured (user code).

@@ -12,6 +12,10 @@ namespace BlastBullets2D {
 void BulletVolley2D::flock_set_config(const std::shared_ptr<FlockConfig2D> &config) {
 	const bool had = flock_config != nullptr;
 	const bool has = config != nullptr;
+	// The old config drops last: its flock's script PREDELETE is user code
+	// that may free this volley (or the factory). Every write comes first;
+	// callers re-check the volley by id afterwards.
+	std::shared_ptr<FlockConfig2D> dropped = std::move(flock_config);
 	flock_config = config;
 	++split_arming_serial;
 	flock_view = FlockView2D();
@@ -20,6 +24,7 @@ void BulletVolley2D::flock_set_config(const std::shared_ptr<FlockConfig2D> &conf
 	if (had != has && bullet_factory != nullptr && factory_alive()) {
 		bullet_factory->flock_note_armed(has ? 1 : -1);
 	}
+	dropped.reset(); // nothing of this volley is touched after this
 }
 
 bool BulletVolley2D::flock_join(const Ref<BulletFlock2D> &flock, BulletFlock2D::Scope scope) {

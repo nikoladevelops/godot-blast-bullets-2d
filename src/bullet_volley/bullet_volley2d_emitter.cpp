@@ -33,23 +33,27 @@ void BulletVolley2D::emitter_arm(std::shared_ptr<EmitterConfig2D> config, uint64
 	if (config == emitter_config && config != nullptr && emit_next_at.size() == (size_t)amount_bullets) {
 		return; // armed alike: the clocks keep running
 	}
+	// The old config drops last: its timing resource's script PREDELETE is
+	// user code that may free this volley. Every write comes first; callers
+	// re-check the volley by id afterwards.
+	std::shared_ptr<EmitterConfig2D> dropped = std::move(emitter_config);
 	emitter_config = config;
 	emit_salt = salt;
 	emit_next_at.clear();
 	emit_shots.clear();
 	emit_next_min = Math::INF;
-	if (config == nullptr) {
-		return;
+	if (config != nullptr) {
+		const BulletEmitterData2D *data = config->data.ptr();
+		const double delay = data != nullptr ? data->start_delay_sec : 0.0;
+		const double stagger = data != nullptr ? data->stagger_sec : 0.0;
+		emit_next_at.resize((size_t)amount_bullets);
+		emit_shots.assign((size_t)amount_bullets, 0);
+		for (int i = 0; i < amount_bullets; ++i) {
+			emit_next_at[i] = life_age + delay + stagger * (double)i;
+		}
+		emit_next_min = amount_bullets > 0 ? emit_next_at[0] : Math::INF;
 	}
-	const BulletEmitterData2D *data = config->data.ptr();
-	const double delay = data != nullptr ? data->start_delay_sec : 0.0;
-	const double stagger = data != nullptr ? data->stagger_sec : 0.0;
-	emit_next_at.resize((size_t)amount_bullets);
-	emit_shots.assign((size_t)amount_bullets, 0);
-	for (int i = 0; i < amount_bullets; ++i) {
-		emit_next_at[i] = life_age + delay + stagger * (double)i;
-	}
-	emit_next_min = amount_bullets > 0 ? emit_next_at[0] : Math::INF;
+	dropped.reset(); // nothing of this volley is touched after this
 }
 
 void BulletVolley2D::emitter_on_wake(int bullet_index, bool fresh_life) {

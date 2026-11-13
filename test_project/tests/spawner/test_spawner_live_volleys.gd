@@ -429,3 +429,73 @@ func test_an_armed_emitter_predelede_freeing_the_spawner_mid_setter_is_survived(
 	await idle(1)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
 	assert_not_null(quick_volley(2), "the factory still spawns")
+
+
+## apply_to_live_volleys runs its legs back to back: a leg whose dropped
+## Resource frees the spawner (a script PREDELETE) stops, and so must the
+## sequence (the next leg read the freed spawner: SIGSEGV). The flock and the
+## emitter legs, each followed by later legs in LIVE_ALL.
+func test_a_leg_freeing_the_spawner_stops_the_whole_sequence(leg: String = use_parameters(["flock", "emitter"])) -> void:
+	var script := GDScript.new()
+	script.source_code = "extends %s\nvar target_id := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tinstance_from_id(target_id).free()\n" % ("BulletFlock2D" if leg == "flock" else "BulletEmitterData2D")
+	assert_eq(script.reload(), OK, "the hostile resource compiles")
+	var sp := _plain_spawner()
+	var tpl := _plain_spawner()
+	if leg == "flock":
+		sp.flock_enabled = true
+	else:
+		sp.emitter = BulletEmitterData2D.new()
+		sp.emitter_spawner_path = sp.get_path_to(tpl)
+		sp.emitter_enabled = true
+	sp.split_enabled = true
+	var stage := BulletSplitStage2D.new()
+	var chain := BulletSplitData2D.new()
+	chain.stages = [stage]
+	sp.split_data = chain
+	var v := _shoot(sp)
+	var hostile: Resource = script.new()
+	hostile.set("target_id", sp.get_instance_id())
+	if leg == "flock":
+		assert_true(v.flock_join(hostile), "the volley holds its own flock")
+	else:
+		assert_true(v.emitter_set(hostile, tpl), "the volley holds its own emitter timing")
+	hostile = null # the volley's own config holds the last reference
+	check_factory_after = false
+	sp.apply_to_live_volleys(BulletSpawner2D.LIVE_ALL)
+	assert_false(is_instance_valid(sp), "the PREDELETE handler freed the spawner inside its leg")
+	await idle(1)
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
+	assert_not_null(quick_volley(2), "the factory still spawns")
+
+
+## The live legs re-arm a volley that holds its own flock or emitter config:
+## the old config drops, and its resource's script PREDELETE may free the
+## VOLLEY. flock_set_config / emitter_arm wrote the volley's state after that
+## drop (a write into freed memory: tools/run_sanitizer_tests.py reports it);
+## they drop it last now. The leg goes on with the other volleys.
+func test_a_leg_whose_drop_frees_the_volley_is_survived(leg: String = use_parameters(["flock", "emitter"])) -> void:
+	var script := GDScript.new()
+	script.source_code = "extends %s\nvar target_id := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tBulletFactory2D.debug_free_like_release(instance_from_id(target_id))\n" % ("BulletFlock2D" if leg == "flock" else "BulletEmitterData2D")
+	assert_eq(script.reload(), OK, "the hostile resource compiles")
+	var sp := _plain_spawner()
+	var tpl := _plain_spawner()
+	if leg == "flock":
+		sp.flock_enabled = true
+	else:
+		sp.emitter = BulletEmitterData2D.new()
+		sp.emitter_spawner_path = sp.get_path_to(tpl)
+		sp.emitter_enabled = true
+	var v := _shoot(sp)
+	var other := _shoot(sp)
+	var hostile: Resource = script.new()
+	hostile.set("target_id", v.get_instance_id())
+	if leg == "flock":
+		assert_true(v.flock_join(hostile), "the volley holds its own flock")
+	else:
+		assert_true(v.emitter_set(hostile, tpl), "the volley holds its own emitter timing")
+	hostile = null # the volley's own config holds the last reference
+	sp.apply_to_live_volleys(BulletSpawner2D.LIVE_FLOCK if leg == "flock" else BulletSpawner2D.LIVE_EMITTER)
+	await idle(1)
+	assert_false(is_instance_valid(v), "the PREDELETE handler freed the volley inside the leg")
+	assert_true(is_instance_valid(sp) and is_instance_valid(other), "the spawner and its other volley survive")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
