@@ -298,3 +298,14 @@ func test_null_zone_entries_keep_their_index() -> void:
 	assert_eq([listed.size(), listed[0] == null, listed[1] == zone], [2, true, true], "both entries, the null kept")
 	step_factory(1, DT)
 	assert_eq(graze_log, [["graze", "A", 0, 1, 0]], "zone index 1")
+
+
+## Equal radii: the exit names the HIGHER ring index, like the bullet path
+## (the laser named the lower one).
+func test_an_exit_names_the_last_of_equal_deepest_rings() -> void:
+	var t := _target("A", Vector2(150, 10))
+	_laser([H.make_graze_zone([20.0, 20.0])])
+	step_factory(1, DT)
+	t.position = Vector2(150, 200)
+	step_factory(1, DT)
+	assert_eq(graze_log.back(), ["exit", "A", 0, 0, 1], "ring 1 of the tie")

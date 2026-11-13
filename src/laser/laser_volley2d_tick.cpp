@@ -1106,7 +1106,8 @@ bool LaserVolley2D::update_graze(uint64_t self_id, uint32_t life) {
 						g.rings |= (uint8_t)(1u << r);
 						g.fired = true;
 						g.anchor = best_id;
-						if (g.deepest < 0 || zone->get_ring_radius(r) < zone->get_ring_radius(g.deepest)) {
+						// Ties go to the higher ring index, like the bullet path.
+						if (g.deepest < 0 || zone->get_ring_radius(r) <= zone->get_ring_radius(g.deepest)) {
 							g.deepest = (int8_t)r;
 						}
 						events.push_back({ false, best_id, (int)i, (int)z, r, best_at });
