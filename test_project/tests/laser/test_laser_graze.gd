@@ -330,3 +330,42 @@ func test_a_laser_spawner_never_grazes_itself() -> void:
 	assert_true(lsp.shoot_once(), "fires")
 	step_factory(1, DT)
 	assert_eq(graze_log, [["graze", "B", 0, 0, 0]], "only the real target grazes")
+
+
+## A live re-apply with the zones a laser already holds is "armed alike" and
+## leaves it alone, also with a null slot before a zone (the check compared
+## compacted entries against the slot-kept zones: every
+## apply_to_live_lasers(LIVE_GRAZE) re-armed and spent rings fired again).
+func test_a_live_reapply_with_a_null_slot_keeps_spent_rings_spent() -> void:
+	var lsp := LaserSpawner2D.new()
+	lsp.set_shooting_enabled(false)
+	lsp.laser_data = H.make_laser(0.0, 0.0, 0.0, 0.0, 200.0)
+	lsp.pattern_source = LaserSpawner2D.PATTERN_FROM_SELF
+	var zone := H.make_graze_zone([30.0])
+	lsp.graze_zones = [null, zone]
+	lsp.graze_enabled = true
+	lsp.graze_node_group = GROUP
+	add(lsp)
+	lsp.set_bullet_factory(factory)
+	zones = [null, zone]
+	_target("A", Vector2(100, 10))
+	assert_true(lsp.shoot_once(), "fires")
+	step_factory(1, DT)
+	assert_eq(graze_log, [["graze", "A", 0, 1, 0]], "grazed once")
+	for k in 3:
+		lsp.apply_to_live_lasers(LaserSpawner2D.LIVE_GRAZE)
+		step_factory(1, DT)
+	assert_eq(graze_log.size(), 1, "armed alike: the Once ring stays spent")
+
+
+## Read-backs keep the slots a script armed, like the bullet volley: nulls in
+## place, as plain nulls (sound entries were compacted; empty zone slots read
+## a null Object).
+func test_null_slots_read_back_in_place() -> void:
+	var l := _laser([H.make_graze_zone([30.0]), null, H.make_graze_zone([20.0])])
+	var listed := l.get_graze_zones()
+	assert_eq(typeof(listed[1]), TYPE_NIL, "a plain null zone slot")
+	var s := H.make_laser_sound(LaserSoundData2D.LASER_SOUND_ON_HIT)
+	assert_true(l.sound_set_effects([s, null, s], GROUP), "armed")
+	assert_eq(l.sound_get_effects(), [s, null, s], "sound slots in place")
+	assert_true(l.is_sound_armed(), "armed with nulls between")

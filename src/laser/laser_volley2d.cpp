@@ -458,7 +458,7 @@ void LaserVolley2D::graze_clear() {
 Array LaserVolley2D::get_graze_zones() const {
 	Array out;
 	for (const Ref<GrazeZone2D> &zone : graze_zones) {
-		out.push_back(zone);
+		out.push_back(zone.is_valid() ? Variant(zone) : Variant()); // a plain null for an empty slot, like the bullet volley
 	}
 	return out;
 }
@@ -489,13 +489,15 @@ void LaserVolley2D::sound_arm(const Array &entries, const std::shared_ptr<GrazeD
 	// A dropped entry's PREDELETE may free this laser: guard it, like the
 	// volley's sound_release.
 	guarded_user_call2d(this, emit_guard, [&]() { sound_effects.clear(); });
+	// Nulls keep their slot (sound_get_effects reads them back in place,
+	// like the bullet volley); the sweep skips them.
+	bool any = false;
 	for (int i = 0; i < entries.size(); ++i) {
 		LaserSoundData2D *entry = live_object2d<LaserSoundData2D>(entries[i]);
-		if (entry != nullptr) {
-			sound_effects.push_back(Ref<LaserSoundData2D>(entry));
-		}
+		sound_effects.push_back(entry != nullptr ? Ref<LaserSoundData2D>(entry) : Ref<LaserSoundData2D>());
+		any = any || entry != nullptr;
 	}
-	sound_listeners = sound_effects.empty() ? nullptr : listeners;
+	sound_listeners = any ? listeners : nullptr;
 	sound_listener_group = StringName();
 	sound_volume_db = volume_db;
 }
@@ -1089,36 +1091,40 @@ bool LaserVolley2D::graze_armed_alike(const Array &zones, const std::shared_ptr<
 	if (graze_detector != detector || !graze_target_group.is_empty()) {
 		return false;
 	}
-	size_t k = 0;
-	for (int i = 0; i < zones.size() && k < 4; ++i) {
-		const Ref<GrazeZone2D> zone = zones[i];
-		if (zone.is_null()) {
-			continue;
+	// Slot by slot, like graze_arm stores them (nulls keep their index, up
+	// to the last zone): comparing compacted entries never matched once a
+	// null came first, and every live re-apply re-armed (spent rings fired again).
+	size_t slots = 0;
+	for (int i = 0; i < zones.size() && i < 4; ++i) {
+		if (Ref<GrazeZone2D>(zones[i]).is_valid()) {
+			slots = (size_t)i + 1;
 		}
-		if (k >= graze_zones.size() || graze_zones[k] != zone) {
+	}
+	if (slots != graze_zones.size()) {
+		return false;
+	}
+	for (size_t i = 0; i < slots; ++i) {
+		if (graze_zones[i] != Ref<GrazeZone2D>(zones[(int)i])) {
 			return false;
 		}
-		++k;
 	}
-	return k == graze_zones.size();
+	return true;
 }
 
 bool LaserVolley2D::sound_armed_alike(const Array &entries, const std::shared_ptr<GrazeDetector2D> &listeners, float volume_db) const {
 	if (sound_listeners != listeners || !sound_listener_group.is_empty() || sound_volume_db != volume_db) {
 		return false;
 	}
-	size_t k = 0;
+	// Slot by slot (sound_arm keeps nulls in place).
+	if ((size_t)entries.size() != sound_effects.size()) {
+		return false;
+	}
 	for (int i = 0; i < entries.size(); ++i) {
-		LaserSoundData2D *entry = live_object2d<LaserSoundData2D>(entries[i]);
-		if (entry == nullptr) {
-			continue;
-		}
-		if (k >= sound_effects.size() || sound_effects[k].ptr() != entry) {
+		if (sound_effects[(size_t)i].ptr() != live_object2d<LaserSoundData2D>(entries[i])) {
 			return false;
 		}
-		++k;
 	}
-	return k == sound_effects.size();
+	return true;
 }
 
 void LaserVolley2D::enter_pool_unfired(BulletFactory2D *p_factory) {

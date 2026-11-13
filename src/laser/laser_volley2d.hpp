@@ -311,7 +311,14 @@ public:
 	// Sound entries for the laser triggers, heard by listener_group's
 	// members (empty = Godot's listener). An empty array disarms.
 	bool sound_set_effects(const Array &effects, const Variant &listener_group = Variant());
-	bool is_sound_armed() const { return !sound_effects.empty(); }
+	bool is_sound_armed() const { // a valid entry armed (nulls keep their slots)
+		for (const Ref<LaserSoundData2D> &entry : sound_effects) {
+			if (entry.is_valid()) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	BulletFactory2D *factory = nullptr;
 	std::shared_ptr<bool> factory_life;
