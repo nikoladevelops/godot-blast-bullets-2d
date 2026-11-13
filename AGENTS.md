@@ -1207,6 +1207,19 @@ replayed once on resume.
 | Live resource replacement drops old Refs whose script PREDELETE may free the owner: `graze_release` / `sound_release` / the laser's `graze_arm`/`graze_clear`/`sound_arm` run the drop under the emit guard (a free is refused+queued), and `split_arm` moves the old config/spawn-data into locals that drop after the last write. Never a write through freed memory | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
 | Every preview takes its z order from a property (`preview_z_index` / `preview_z_as_relative` on spawners, `despawn_bounds_preview_z_index`, `debugger_z_index`; defaults 4000 / 999) | `integration/test_preview_z_order` |
 | Every drawn part of a laser interpolates (body points, width, muzzle, tip, pierce and wall frames each on their own segment angle and clock); a head spent at a wall still plays its impact; laser preview arrows draw at the beam's width | `laser/test_laser_render_interpolation` |
+| Every Resource a bound volley method or a spawner property keeps (engine types too: Shape2D, Curve2D, Curve, Gradient, PackedScene...) may be the last Ref of a script whose PREDELETE frees the holder: the drop is guarded or comes last (`cache_collision_shape_typed`, movement pattern curves, `set_movement_progress_curve`, `flock_set_config` / `emitter_arm` drop the old config last) | `volley/test_volley_crash_proof` (ClassDB sweeps over methods and spawner properties), `spawner/test_spawner_live_volleys` |
+| `apply_to_live_volleys` stops at the leg whose drop freed the spawner (the next leg read it: SIGSEGV) | `spawner/test_spawner_live_volleys` |
+| Every "volleys this spawner owns" query (live legs, census, `max_live_bullets`, carry, list, clear, pickups) walks every factory it may have fired into (`owner_factories2d`), like the laser spawner | `spawner/test_spawner_live_volleys` |
+| Live aim / speed / velocity calls count only volleys the write reached (a curve that owns every bullet refuses) | `spawner/test_spawner_live_volleys` |
+| A bake is never re-posed where a fresh generation would clamp to the +-400000 world box, nor is a clamped bake | `spawner/test_spawner_pattern_bake` |
+| The preview reports nothing the shot does not: legal zero knobs draw no track silently (`PatternTrackQuietScope2D`), a NaN generator draws nothing; a rebuild inside a `shoot_from` / emitter shot draws at the generator | `spawner/test_spawner_preview_track_coincidence`, `spawner/test_spawner_preview_pose` |
+| Layers on Ring / Ellipse / Circle resample the dense ideal curve (never the slot polygon); Fill Inside coarsens a grid past ~1M cells before picking its n cells | `spawner/test_spawner_preview_coincidence`, `factory/test_factory_helper_edges` |
+| A pattern preset over the live `max_bullets_per_pattern` is refused whole | `spawner/test_spawner_presets` |
+| Every plugin Color property refuses a non-finite color and keeps the old value | `integration/test_accessor_contract` (ClassDB sweep) |
+| A layer lookup (`create == false`) never renames or frees a foreign same-named child (graze rings, despawn preview, laser debug) | `spawner/test_spawner_preview_pose` |
+| A wake resumes a SUSPENDED attachment only (one attached while frozen already heard the attach); a non-finite offset is reported once per `all_bullets_set_attachment` | `pooling/test_pool_attachments` |
+| Laser segment lengths past sqrt(FLT_MAX) are measured in double (`segment_length2d`); `end_laser(true)` inside a natural fade still finishes with On Finish; every read of a pooled laser matches a fresh laser except its life readouts | `laser/test_laser_world`, `sound/test_sound_laser`, `laser/test_laser_pooled_handle` |
+| The movement velocity of the frame an endpoint pause ends is measured from the pause's end; a detached spawner shoots from its generator; a `shoot_from` spin past FLT_MAX is refused; a `burst_finished` handler's new warning survives `burst_enabled = false` | `spawner/test_spawner_movement`, `factory/test_factory_despawn_triggers`, `spawner/test_spawner_pattern_lists`, `spawner/test_spawner_burst_telegraph` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`
@@ -2234,6 +2247,8 @@ worth something only when it is REPRODUCED.
 | The editor's scene tree refreshes configuration warnings deferred (0.5 s): an update order inside one frame is not a bug | refuted 2026-11-12 |
 | Freeing a node inside its OWN `add_child`, a sibling from a parent's `tree_exiting`, or an emitter of a GODOT signal (not the plugin's) inside that emit crashes inside Godot itself, also with plain nodes: not a plugin bug | §14 (documented boundaries) |
 | Tests run on SIMULATED time (`--fixed-fps 60`): `Engine.time_scale` does not change the delta, every frame is exactly 1/60 s | §7.1, §7.3 |
+| Godot's shape queries (`intersect_shape` with `collide_with_areas`) find an Area2D whether it is `monitorable` or not | probed 2026-11-13 |
+| `instance_from_id(-1)` / `is_instance_id_valid(-1)` print Godot's own `slot >= slot_max` error: a garbage id passed to a plugin call prints it too | probed 2026-11-13 |
 
 When your claim is "Godot does X", run Godot's OWN API through
 `tools/probe.py` (never the plugin's reimplementation) and paste the output.
