@@ -2994,3 +2994,35 @@ func test_the_bounce_frame_readout_starts_identity_and_reflects() -> void:
 	assert_true(bool(after.get("active", false)), "the frame is live after a bounce")
 	assert_almost_eq((after.get("x_axis") as Vector2).x, -1.0, 0.05, "the x axis mirrored off the wall normal")
 	assert_false(bool(v.debug_get_bounce_frame(99).get("valid", true)), "OOB invalid")
+
+
+## A negative speed flies backwards (documented): a bounce reflects that real
+## flight like any other (it clamped the speed to 0 and the bullet stopped dead
+## at the wall), also when a speed curve keeps writing the negative speed (the
+## bullet flew on through the wall it had bounced off).
+func test_a_bullet_flying_backwards_bounces_like_one_flying_forwards(kind: String = use_parameters(["speed", "curve"])) -> void:
+	handle_events(factory)
+	make_wall(Vector2(-200, 0), Vector2(20, 400), 8, 2)
+	var d := H.make_volley_data(1, -100.0, 20.0)
+	d.transforms = [Transform2D(0.0, Vector2(-100, 0))] # facing +X, flying -X
+	if kind == "curve":
+		var c := BulletCurvesData2D.new()
+		c.movement_speed_curve = H.make_flat_curve(-100.0)
+		d.shared_bullet_curves_data = c
+	d.monitorable = true
+	d.set_collision_mask_from_array([4])
+	d.set_bounce_mask_from_array([4])
+	d.bounce_mode = BulletVolleyData2D.BOUNCE_PRECISE_SHAPE
+	d.set_bullet_max_collision_count(0)
+	d.collision_shape = H.make_circle_shape(6.0)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	for i in 120:
+		await physics(1)
+		if v.bullet_get_bounce_count(0) >= 1:
+			break
+	assert_eq(v.bullet_get_bounce_count(0), 1, "%s: it bounced" % kind)
+	var at := v.get_bullet_transform(0).origin
+	await physics(10)
+	var moved := v.get_bullet_transform(0).origin - at
+	assert_gt(moved.x, 10.0, "%s: it flies away from the wall (moved %s)" % [kind, moved])
+	assert_almost_eq(v.get_bullet_velocity(0).x, 100.0, 1.0, "%s: the reflected flight" % kind)

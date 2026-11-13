@@ -420,8 +420,17 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 		dir = dir.normalized();
 	}
 	real_t speed = all_cached_speed[bullet_index];
-	if (!Math::is_finite((double)speed) || speed < 0.0) {
+	if (!Math::is_finite((double)speed)) {
 		speed = 0.0;
+	}
+	// A negative speed flies backwards (documented): reflect the real flight
+	// and store the outcome in the same sign convention, so a speed curve's
+	// next negative sample keeps flying the reflected way (it used to stop
+	// dead at speed 0, or fly on through the wall under a curve).
+	const bool reversed = speed < 0.0;
+	if (reversed) {
+		dir = -dir;
+		speed = -speed;
 	}
 	// Surface normal: precise shape-analytic when asked (falls back), else
 	// radial from the target center. Head-on fallback when neither resolves.
@@ -604,6 +613,9 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	if (!new_dir.is_finite()) {
 		new_dir = dir;
 	}
+	// What the bullet stores (the flight is new_dir * new_speed either way).
+	const Vector2 stored_dir = reversed ? -new_dir : new_dir;
+	const real_t stored_speed = reversed ? -new_speed : new_speed;
 	// Strength is uncapped by design: a strong bounce raises the cached
 	// ceiling instead of clamping back down, so the boost survives the
 	// next tick's acceleration clamp. The per-bullet multiplier carries
@@ -651,8 +663,8 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 		all_bounce_frame[bullet_index] = new_frame;
 		bounce_frames_active = true;
 	}
-	all_cached_direction[bullet_index] = new_dir;
-	all_cached_speed[bullet_index] = new_speed;
+	all_cached_direction[bullet_index] = stored_dir;
+	all_cached_speed[bullet_index] = stored_speed;
 	// Ceiling raise lands only on a committed bounce: an overflowing hit
 	// must not lift the clamp for later ticks (acceleration would then
 	// chase an unreachable ceiling forever).
@@ -701,9 +713,9 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 		if (bounce_rotation_smooth > 0.0 && Math::is_finite((double)bounce_rotation_smooth) && !adjust_direction_based_on_rotation) {
 			if (bullet_index < (int)bounce_visual_pending.size() && bullet_index < (int)bounce_visual_target.size()) {
 				bounce_visual_pending[bullet_index] = 1;
-				bounce_visual_target[bullet_index] = new_dir;
+				bounce_visual_target[bullet_index] = stored_dir;
 				if (bounce_last_delta > 0.0) {
-					rotate_to_target(bullet_index, new_dir, bounce_rotation_smooth * (real_t)bounce_last_delta, false);
+					rotate_to_target(bullet_index, stored_dir, bounce_rotation_smooth * (real_t)bounce_last_delta, false);
 				}
 			}
 		} else {
@@ -716,7 +728,7 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 			if (have_prev) {
 				prev_origin = all_previous_instance_transf[bullet_index].get_origin();
 			}
-			rotate_to_target(bullet_index, new_dir, 0.0, false);
+			rotate_to_target(bullet_index, stored_dir, 0.0, false);
 			if (have_prev && bullet_index < (int)all_previous_instance_transf.size()) {
 				all_previous_instance_transf[bullet_index].set_origin(prev_origin);
 			}
