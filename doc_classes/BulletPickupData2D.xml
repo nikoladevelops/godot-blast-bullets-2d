@@ -29,7 +29,7 @@
 		[/codeblock]
 		[signal BulletFactory2D.pickup_collected] works for any Node2D target: an Area2D, a CharacterBody2D, a RigidBody2D, a plain Node2D... With [member collect_on_collision] and a [member collision_mask] the collector is whatever the pickup touches.
 
-		Every accepted change emits [signal Resource.changed]; an edit reaches the next conversion, not pickups already flying.
+		Every accepted change emits [signal Resource.changed]; an edit reaches the next conversion, not pickups already flying. [member collect_callback] is the exception: runtime state read live at every collection (flying pickups included), it emits nothing.
 	</description>
 	<tutorials>
 	</tutorials>

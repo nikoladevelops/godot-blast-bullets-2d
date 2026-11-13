@@ -330,7 +330,7 @@
 			If your texture is not rotated properly, you can use this property to rotate it more.
 		</member>
 		<member name="texture_size" type="Vector2" setter="set_texture_size" getter="get_texture_size" default="Vector2(0, 0)">
-			QuadMesh size override, used only when no mesh is provided. If x/y &lt;= 0 the size auto-derives from the first frame as it draws ([method Texture2D.get_size]: an AtlasTexture's region plus its margin).
+			QuadMesh size override, used only when no mesh is provided. An axis of 0 auto-derives from the first frame as it draws ([method Texture2D.get_size]: an AtlasTexture's region plus its margin). Each axis must be finite, 0 or more and at most 1000000 px: anything else is refused, keeping the old value.
 		</member>
 		<member name="tile_all_bullet_curves_data" type="bool" setter="set_tile_all_bullet_curves_data" getter="get_tile_all_bullet_curves_data" default="false">
 			When on, a short [member all_bullet_curves_data] wraps around the volley (bullet [code]i[/code] reads entry [code]i % size[/code]) instead of leaving the tail bullets on the fallback. Off by default. Example: 2 entries across 10 bullets fan as A,B,A,B...
