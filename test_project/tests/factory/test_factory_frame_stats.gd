@@ -156,3 +156,31 @@ func test_monitors_move_to_another_live_factory() -> void:
 	await idle()
 	assert_true(Performance.has_custom_monitor(MON_ACTIVE), "re-entering the tree registers again")
 	check_factory_after = true
+
+
+## expired_bullets_total counts bullets that really expired: a life_time_over
+## handler that keeps them (volley-wide or per bullet) vetoes the expiry and
+## nothing is counted (every attempt was counted).
+func test_a_vetoed_expiry_is_not_counted(kind: String = use_parameters(["volley", "own"])) -> void:
+	var d := H.make_volley_data(2, 0.0, 0.125)
+	d.is_life_time_over_signal_enabled = true
+	if kind == "own":
+		d.all_bullet_life_times = PackedFloat64Array([0.125, 0.125])
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	var rounds := [0]
+	factory.life_time_over.connect(func(vol: BulletVolley2D, idx: Array) -> void:
+		rounds[0] += 1
+		if rounds[0] == 1:
+			if kind == "volley":
+				vol.set_is_life_time_infinite(true)
+			else:
+				for i in idx:
+					vol.set_bullet_life_time_left(i, 0.25))
+	factory.reset_frame_stats()
+	step_factory(4, 0.0625)
+	assert_eq(rounds[0], 1, "%s: one vetoed round so far" % kind)
+	assert_eq(int(factory.get_frame_stats()["expired_bullets_total"]), 0, "%s: nothing expired" % kind)
+	if kind == "own":
+		step_factory(8, 0.0625)
+		assert_eq(int(factory.get_frame_stats()["expired_bullets_total"]), 2, "the real expiries count once each")
+	assert_true(is_instance_valid(v), "valid")

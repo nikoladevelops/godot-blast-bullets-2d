@@ -229,9 +229,6 @@ void BulletVolley2D::expire_own_life_bullets() {
 	if (expiring_count == 0) {
 		return;
 	}
-	if (bullet_factory != nullptr && factory_alive()) {
-		bullet_factory->stats_expired_bullets_total += (uint64_t)expiring_count;
-	}
 	const std::vector<uint64_t> *epochs = nullptr;
 	if (is_life_time_over_signal_enabled) {
 		const uint64_t self_id = get_instance_id();
@@ -270,7 +267,14 @@ void BulletVolley2D::expire_own_life_bullets() {
 		epochs = &own_expiry_epochs_scratch;
 	}
 	if (!own_expiry_scratch.empty()) {
-		disable_bullets_bulk(own_expiry_scratch, EFFECT_ON_LIFETIME_OVER, epochs, SPLIT_CAUSE_LIFETIME_OVER, false, "lifetime");
+		// Only what really expired counts (a life_time_over handler that kept a
+		// bullet vetoed it); the bulk runs user code, so the factory is read by id.
+		BulletFactory2D *stats_factory = (bullet_factory != nullptr && factory_alive()) ? bullet_factory : nullptr;
+		const uint64_t stats_factory_id = stats_factory != nullptr ? (uint64_t)stats_factory->get_instance_id() : 0;
+		const int expired = disable_bullets_bulk(own_expiry_scratch, EFFECT_ON_LIFETIME_OVER, epochs, SPLIT_CAUSE_LIFETIME_OVER, false, "lifetime");
+		if (stats_factory != nullptr && expired > 0 && ObjectDB::get_instance(ObjectID(stats_factory_id)) == (Object *)stats_factory) {
+			stats_factory->stats_expired_bullets_total += (uint64_t)expired;
+		}
 	}
 }
 
@@ -336,9 +340,6 @@ void BulletVolley2D::expire_live_bullets() {
 	if (expiring_count <= 0) {
 		return;
 	}
-	if (bullet_factory != nullptr) {
-		bullet_factory->stats_expired_bullets_total += (uint64_t)expiring_count;
-	}
 	const uint64_t self_id = get_instance_id();
 	if (is_life_time_over_signal_enabled) {
 		// Epoch snapshot: a bullet the handler disabled (and maybe woke)
@@ -374,7 +375,14 @@ void BulletVolley2D::expire_live_bullets() {
 	// Batched expiry (On Lifetime Over at each pose, one render upload when
 	// the whole volley expires). Bullets the handler disabled/woke (epoch
 	// moved) are skipped.
-	disable_bullets_bulk(expiry_indexes_scratch, EFFECT_ON_LIFETIME_OVER, is_life_time_over_signal_enabled ? &expiry_epochs_scratch : nullptr, SPLIT_CAUSE_LIFETIME_OVER, false, "lifetime");
+	// Only what really expired counts (a life_time_over handler that kept a
+	// bullet vetoed it); the bulk runs user code, so the factory is read by id.
+	BulletFactory2D *stats_factory = (bullet_factory != nullptr && factory_alive()) ? bullet_factory : nullptr;
+	const uint64_t stats_factory_id = stats_factory != nullptr ? (uint64_t)stats_factory->get_instance_id() : 0;
+	const int expired = disable_bullets_bulk(expiry_indexes_scratch, EFFECT_ON_LIFETIME_OVER, is_life_time_over_signal_enabled ? &expiry_epochs_scratch : nullptr, SPLIT_CAUSE_LIFETIME_OVER, false, "lifetime");
+	if (stats_factory != nullptr && expired > 0 && ObjectDB::get_instance(ObjectID(stats_factory_id)) == (Object *)stats_factory) {
+		stats_factory->stats_expired_bullets_total += (uint64_t)expired;
+	}
 }
 
 } // namespace BlastBullets2D
