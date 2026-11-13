@@ -499,3 +499,37 @@ func test_a_leg_whose_drop_frees_the_volley_is_survived(leg: String = use_parame
 	assert_false(is_instance_valid(v), "the PREDELETE handler freed the volley inside the leg")
 	assert_true(is_instance_valid(sp) and is_instance_valid(other), "the spawner and its other volley survive")
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
+
+
+## A spawner pointed at another factory (set_bullet_factory) still owns the
+## volleys it fired into the first one: every "volleys this spawner owns"
+## call walks every factory it may have fired into, like the laser spawner
+## and the orphan policy (they all asked the current factory only: carry,
+## apply, census, budget, list, clear and pickups missed the old volleys).
+func test_owned_volleys_in_a_previous_factory_are_still_owned() -> void:
+	var other := BulletFactory2D.new()
+	add(other)
+	await idle(1)
+	var sp := _plain_spawner(2, 0.0)
+	sp.set_bullet_factory(factory)
+	var v := _shoot(sp)
+	sp.set_bullet_factory(other)
+	assert_eq([sp.get_active_live_bullet_count(), sp.get_live_volley_count(), sp.get_live_volleys()], [2, 1, [v]], "counted and listed")
+	sp.max_live_bullets = 2
+	assert_false(sp.shoot_once(), "the budget sees them")
+	sp.max_live_bullets = 0
+	var p0: Vector2 = v.get_bullet_transform(0).origin
+	sp.teleport(sp.global_position + Vector2(300, 100), true)
+	assert_eq(v.get_bullet_transform(0).origin - p0, Vector2(300, 100), "carried by the teleport")
+	sp.graze_zones = [H.make_graze_zone([40.0])]
+	sp.graze_node_group = &"owned_probe_targets"
+	sp.graze_enabled = true
+	assert_eq(sp.apply_to_live_volleys(BulletSpawner2D.LIVE_GRAZE), 1, "applied")
+	assert_true(v.is_graze_armed(), "armed")
+	var made: Array = sp.convert_live_bullets_to_pickups(BulletPickupData2D.new(), Vector2(100, 100))
+	assert_eq(made.size(), 1, "converted where they fly")
+	var w := _shoot(sp) # into the current factory
+	sp.set_bullet_factory(factory)
+	assert_eq(sp.clear_active_bullets(false), 2, "cleared in the other factory too")
+	assert_ne(w.debug_get_life_state(), "active", "the newer volley left")
+	expect_no_errors()

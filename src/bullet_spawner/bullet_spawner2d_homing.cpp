@@ -3,6 +3,7 @@
 // retargeting and the per-volley steering/orbit configuration.
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
+#include "bullet_spawner/spawner_live_helpers2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -916,14 +917,21 @@ void BulletSpawner2D::track_live_volley(BulletVolley2D *bullets) {
 	volley_tracker.track(bullets, get_instance_id());
 }
 
+// Every factory it may have fired into (set_bullet_factory may have switched).
 int BulletSpawner2D::get_live_volley_count() const {
-	BulletFactory2D *factory = get_bullet_factory();
-	return factory != nullptr ? factory->count_active_volleys_owned_by(get_instance_id()) : 0;
+	int total = 0;
+	for (BulletFactory2D *factory : owner_factories2d(get_bullet_factory())) {
+		total += factory->count_active_volleys_owned_by(get_instance_id());
+	}
+	return total;
 }
 
 Array BulletSpawner2D::get_live_volleys() const {
-	BulletFactory2D *factory = get_bullet_factory();
-	return factory != nullptr ? factory->get_active_volleys_owned_by(get_instance_id()) : Array();
+	Array out;
+	for (BulletFactory2D *factory : owner_factories2d(get_bullet_factory())) {
+		out.append_array(factory->get_active_volleys_owned_by(get_instance_id()));
+	}
+	return out;
 }
 
 int BulletSpawner2D::get_tracked_volley_count() const {
@@ -944,7 +952,17 @@ int BulletSpawner2D::clear_active_bullets(bool fire_clear_effects) {
 		UtilityFunctions::push_error("BulletSpawner2D::clear_active_bullets: no BulletFactory2D assigned (bullet_factory_path).");
 		return 0;
 	}
-	return factory->clear_bullets_owned_by(get_instance_id(), fire_clear_effects);
+	// Every factory it may have fired into; a clear's signals are user code
+	// that may free any of them (or this spawner: only its id is used).
+	const uint64_t self_id = get_instance_id();
+	int cleared = 0;
+	for (const OwnerFactory2D &entry : snapshot_owner_factories2d(factory)) {
+		BulletFactory2D *each = live_factory2d(entry);
+		if (each != nullptr) {
+			cleared += each->clear_bullets_owned_by(self_id, fire_clear_effects);
+		}
+	}
+	return cleared;
 }
 
 void BulletSpawner2D::set_orphaned_volleys(OrphanedVolleys value) {

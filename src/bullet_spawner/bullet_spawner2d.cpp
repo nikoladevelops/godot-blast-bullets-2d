@@ -6,6 +6,7 @@
 // bullet_spawner2d_homing.cpp, flocking and splitting in their own files.
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
+#include "bullet_spawner/spawner_live_helpers2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/spawn_report2d.hpp"
@@ -136,8 +137,13 @@ int BulletSpawner2D::get_active_live_bullet_count() const {
 	// Count-all census: attributed by factory-side ownership, so plain
 	// (non-homing, untracked) volleys count toward max_live_bullets exactly
 	// like tracked homing volleys. (The tracked list stays homing-only for
-	// retargeting; the budget must not be blind to plain volleys.)
-	return factory->count_active_bullets_owned_by(get_instance_id());
+	// retargeting; the budget must not be blind to plain volleys.) Every
+	// factory it may have fired into (set_bullet_factory may have switched).
+	int total = 0;
+	for (BulletFactory2D *each : owner_factories2d(factory)) {
+		total += each->count_active_bullets_owned_by(get_instance_id());
+	}
+	return total;
 }
 
 void BulletSpawner2D::arm_retarget_countdown() {
@@ -185,7 +191,20 @@ Array BulletSpawner2D::convert_live_bullets_to_pickups(const Ref<BulletPickupDat
 	BulletFactory2D::PickupSelection selection;
 	selection.kind = BulletFactory2D::PickupSelection::OWNER;
 	selection.owner_spawner_id = get_instance_id();
-	return factory->convert_to_pickups_impl("BulletSpawner2D.convert_live_bullets_to_pickups", pickup, target, selection);
+	// Every factory it may have fired into; a conversion's signals are user
+	// code that may free any of them (or this spawner: only its id is used).
+	// Its own factory always (it reports a bad argument once), the others
+	// only while they hold volleys of this spawner.
+	Array made;
+	const uint64_t self_id = get_instance_id();
+	const uint64_t own_id = factory->get_instance_id();
+	for (const OwnerFactory2D &entry : snapshot_owner_factories2d(factory)) {
+		BulletFactory2D *each = live_factory2d(entry);
+		if (each != nullptr && (entry.id == own_id || each->count_active_volleys_owned_by(self_id) > 0)) {
+			made.append_array(each->convert_to_pickups_impl("BulletSpawner2D.convert_live_bullets_to_pickups", pickup, target, selection));
+		}
+	}
+	return made;
 }
 
 void BulletSpawner2D::roll_speed_factors(size_t count) {
@@ -510,18 +529,12 @@ void BulletSpawner2D::shift_owned_shots(const Vector2 &jump) {
 	if (factory == nullptr) {
 		return;
 	}
-	std::vector<BulletVolley2D *> owned;
-	factory->collect_volleys_owned_by(get_instance_id(), owned);
-	// Ids first: a shift moves attachments, whose node callbacks are user code.
-	std::vector<uint64_t> ids;
-	ids.reserve(owned.size());
-	for (BulletVolley2D *volley : owned) {
-		ids.push_back(volley->get_instance_id());
-	}
+	// Ids first (every factory it may have fired into): a shift moves
+	// attachments, whose node callbacks are user code.
 	const uint64_t self_id = get_instance_id();
-	for (size_t k = 0; k < owned.size(); ++k) {
-		BulletVolley2D *volley = owned[k];
-		if (ObjectDB::get_instance(ObjectID(ids[k])) != volley || volley->is_queued_for_deletion() || volley->owner_spawner_id != self_id || volley->is_pooled()) {
+	for (const OwnedVolley2D &entry : snapshot_owned2d(factory, self_id)) {
+		BulletVolley2D *volley = entry.volley;
+		if (ObjectDB::get_instance(ObjectID(entry.id)) != volley || volley->is_queued_for_deletion() || volley->owner_spawner_id != self_id || volley->is_pooled()) {
 			continue;
 		}
 		volley->teleport_shift_all_bullets(jump);
