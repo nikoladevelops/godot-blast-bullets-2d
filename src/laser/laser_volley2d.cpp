@@ -1138,11 +1138,14 @@ void LaserVolley2D::end_laser(bool fade) {
 		return; // already over (its laser_finished handler)
 	}
 	// No user code here: the next tick announces the phase and ends the contacts.
-	ended_early = true;
+	// Fading out of a fade already running cuts nothing short: the laser
+	// finishes when it would have (On Finish, not On Ended Early).
 	if (fade && phase != PHASE_FADING) {
+		ended_early = true;
 		set_phase(PHASE_FADING);
 		announce_phase = true;
 	} else if (!fade) {
+		ended_early = true;
 		set_phase(PHASE_FINISHED);
 		announce_phase = true;
 	}

@@ -180,6 +180,23 @@ func test_ending_early_replaces_on_finish() -> void:
 	assert_eq(_offers(LaserSoundData2D.LASER_SOUND_ON_CHARGE).size(), 1, "it did charge")
 
 
+## Fading out a laser whose own fade already runs cuts nothing short: it
+## finishes on the tick it would have, with On Finish (never On Ended Early).
+## Every way in: end_laser, clear_active_lasers and the area ends (fade on).
+func test_fading_out_a_natural_fade_still_finishes(way: String = use_parameters(["end_laser", "clear", "circle"])) -> void:
+	var poses: Array[Transform2D] = [Transform2D(0.0, Vector2.ZERO)]
+	var l := _fire(H.make_laser(0.0, 0.0, 0.0625, 0.25), poses, _every_trigger())
+	step_factory(2, DT)
+	assert_eq(l.get_phase(), LaserVolley2D.PHASE_FADING, "in its own fade")
+	match way:
+		"end_laser": l.end_laser(true)
+		"clear": factory.clear_active_lasers(true)
+		"circle": assert_eq(factory.end_lasers_in_circle(Vector2(50, 0), 10.0, true), 1, "the area reaches it")
+	step_factory(4, DT)
+	assert_true(l.is_pooled(), "finished")
+	assert_eq([_offers(LaserSoundData2D.LASER_SOUND_ON_FINISH).size(), _offers(LaserSoundData2D.LASER_SOUND_ON_ENDED_EARLY).size()], [1, 0], "%s: On Finish, not On Ended Early" % way)
+
+
 func test_every_flag_restarts_with_a_new_life() -> void:
 	var poses: Array[Transform2D] = [Transform2D(0.0, Vector2.ZERO)]
 	var first := _fire(H.make_laser(0.0625, 0.0, 0.0, 0.0), poses, _every_trigger())
