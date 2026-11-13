@@ -1079,11 +1079,12 @@ int BulletSpawner2D::retarget_live_volleys() {
 		if (volley == nullptr) {
 			continue;
 		}
-		// Factory-scoped retargeting: after set_bullet_factory() points
-		// elsewhere, old-factory volleys keep their last steering instead of
-		// being re-aimed by a spawner that no longer spawns into their world.
-		// Matches the max_live_bullets fuse, which counts the current factory
-		// only — ownership alone would steer volleys the budget can't see.
+		// Factory-scoped retargeting (pinned in test_spawner_homing_queues):
+		// after set_bullet_factory() points elsewhere, old-factory volleys
+		// keep their last steering instead of being re-aimed at the targets
+		// of a world the spawner no longer spawns into. The explicit live
+		// calls (home_live_volleys_to, apply_to_live_volleys...) and the
+		// census still reach every factory it fired into (owner_factories2d).
 		if (volley->bullet_factory != factory) {
 			continue;
 		}
