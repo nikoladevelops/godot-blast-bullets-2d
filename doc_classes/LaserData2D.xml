@@ -77,7 +77,7 @@
 			Seconds of the charging phase: the warning line shows the whole path, nothing is hit. 0 fires at once. Must be finite and &gt;= 0.
 		</member>
 		<member name="collide_with_areas" type="bool" setter="set_collide_with_areas" getter="get_collide_with_areas" default="true">
-			Whether [Area2D] targets (monitorable) are hit.
+			Whether [Area2D] targets on [member collision_mask] are hit. Like Godot's own shape queries ([method PhysicsDirectSpaceState2D.intersect_shape]), an area is found whether it is [member Area2D.monitorable] or not.
 		</member>
 		<member name="collide_with_bodies" type="bool" setter="set_collide_with_bodies" getter="get_collide_with_bodies" default="true">
 			Whether physics bodies are hit (bodies on [member wall_mask] are walls, never targets).
