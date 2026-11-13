@@ -193,6 +193,8 @@ func test_all_bullets_set_attachment_reports_a_bad_scene_once() -> void:
 	expect_error_sequence(["Tried to instantiate an attachment scene that is not of type BulletAttachment2D at bullet index: 0"])
 	v.all_bullets_set_attachment(PackedScene.new(), Vector2.ZERO)
 	expect_error_sequence(["Tried to set an empty attachment scene (a PackedScene with no nodes) to bullet index: 0"])
+	v.all_bullets_set_attachment(ps, Vector2(NAN, 0)) # an argument every bullet refuses alike
+	expect_error_sequence(["bullet_set_attachment: bullet_attachment_offset must be finite, nothing attached."])
 	for i in 6:
 		assert_false(v.debug_get_attachment_info(i).get("has_attachment", false), "bullet %d has no attachment" % i)
 	v.all_bullets_set_attachment(ps, Vector2.ZERO)
