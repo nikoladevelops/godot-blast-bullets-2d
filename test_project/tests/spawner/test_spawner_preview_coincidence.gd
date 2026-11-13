@@ -33,6 +33,18 @@ func test_all_shapes_coincide(src: int = use_parameters([3, 9, 15, 16, 25, 26, 2
 	_check_coincidence(sp, 2.5 if src == 20 else 2.0, "src %d" % src)
 
 
+## Few bullets: every layer ring is resampled from the ideal curve, never
+## from the slot polygon (3 ring bullets put a layer bullet on a chord, 75 px
+## inside a 150 px ring). Every outline shape at amounts 3 to 10.
+func test_few_bullets_keep_their_layers_on_the_curve(src: int = use_parameters([3, 9, 15, 16, 25, 26, 27, 28, 30, 31, 32, 8, 20, 23])) -> void:
+	for amount in [3, 5, 7, 10]:
+		var sp := _layers_spawner(src, amount)
+		await idle(6)
+		_check_coincidence(sp, 2.5 if src == 20 else 2.0, "src %d amount %d" % [src, amount])
+		sp.queue_free()
+		await idle(1)
+
+
 func test_fill_deals_coincide() -> void:
 	var sp := _layers_spawner(25)
 	await idle(6)

@@ -289,16 +289,25 @@ PatternSlots2D BulletPatterns2D::generate_ring2d(int transforms_amount, Transfor
 			facing_override[i] = (ring_seeded ? ring_rng->randf() : UtilityFunctions::randf()) * Math::TAU;
 		}
 	}
+	// The dense ideal ring: Fill Inside builds the interior from it and Layers
+	// resample every ring from it (from the slot loop, a few bullets put the
+	// layer rings on the polygon's chords, up to half the radius inside).
 	PackedVector2Array fill_outline;
-	if (p.outline.outline_placement == OUTLINE_FILL_INSIDE) {
+	PackedVector2Array fill_normals;
+	PackedFloat32Array fill_overrides;
+	if (p.outline.outline_placement != OUTLINE_ON_OUTLINE) {
 		PackedFloat64Array dense_ts;
 		even_ellipse_params(p.start_angle, ring_span, is_closed_ring, 256, p.radius, p.radius * p.y_scale, dense_ts);
 		for (int q = 0; q < dense_ts.size(); ++q) {
 			const real_t angle = base_rotation + (real_t)dense_ts[q];
 			fill_outline.push_back(marker_transform.get_origin() + Vector2(Math::cos(angle) * p.radius, Math::sin(angle) * p.radius * p.y_scale));
+			fill_normals.push_back(Vector2(Math::cos(angle), Math::sin(angle)));
+			if (p.random_rotation && p.outline.outline_placement == OUTLINE_LAYERS) {
+				fill_overrides.push_back((ring_seeded ? ring_rng->randf() : UtilityFunctions::randf()) * Math::TAU);
+			}
 		}
 	}
-	return layout_outline_slots(caller, marker_transform, loop_points, loop_normals, false, 0.0, p.face_outward, p.facing_offset_degrees, facing_override, p.outline, CornerLayout2D::smooth(), PackedVector2Array(), is_closed_ring, true, fill_outline);
+	return layout_outline_slots(caller, marker_transform, loop_points, loop_normals, false, 0.0, p.face_outward, p.facing_offset_degrees, facing_override, p.outline, CornerLayout2D::smooth(), PackedVector2Array(), is_closed_ring, true, fill_outline, fill_normals, fill_overrides);
 }
 
 PatternSlots2D BulletPatterns2D::generate_flower2d(int transforms_amount, Transform2D marker_transform, const FlowerParams2D &p) {
@@ -526,18 +535,28 @@ PatternSlots2D BulletPatterns2D::generate_ellipse2d(int transforms_amount, Trans
 		}
 		loop_normals.push_back(normal.normalized());
 	}
+	// The dense ideal ellipse (Fill Inside and Layers, see generate_ring2d),
+	// with the slots' own outward normals.
 	PackedVector2Array fill_outline;
-	if (p.outline.outline_placement == OUTLINE_FILL_INSIDE) {
+	PackedVector2Array fill_normals;
+	if (p.outline.outline_placement != OUTLINE_ON_OUTLINE) {
 		PackedFloat64Array dense_ts;
 		even_ellipse_params(p.start_angle, span, is_closed, 256, p.radius_x, p.radius_y, dense_ts);
 		for (int q = 0; q < dense_ts.size(); ++q) {
-			const real_t ex = Math::cos((real_t)dense_ts[q]) * p.radius_x;
-			const real_t ey = Math::sin((real_t)dense_ts[q]) * p.radius_y;
+			const real_t t = (real_t)dense_ts[q];
+			const real_t ex = Math::cos(t) * p.radius_x;
+			const real_t ey = Math::sin(t) * p.radius_y;
 			fill_outline.push_back(origin + Vector2(ex * ellipse_cos - ey * ellipse_sin, ex * ellipse_sin + ey * ellipse_cos));
+			const Vector2 local_n = Vector2(ex / rx2, ey / ry2);
+			Vector2 normal = Vector2(local_n.x * ellipse_cos - local_n.y * ellipse_sin, local_n.x * ellipse_sin + local_n.y * ellipse_cos);
+			if (normal.length_squared() <= 0.0 || !normal.is_finite()) {
+				normal = Vector2(Math::cos(t + total_rotation), Math::sin(t + total_rotation));
+			}
+			fill_normals.push_back(normal.normalized());
 		}
 	}
 	// WALL keeps shared-loop layers (resampling would pave over the gaps).
-	return layout_outline_slots(caller, marker_transform, loop_points, loop_normals, false, 0.0, p.face_outward, p.facing_offset_degrees, PackedFloat32Array(), p.outline, CornerLayout2D::smooth(), PackedVector2Array(), is_closed, !is_wall, fill_outline);
+	return layout_outline_slots(caller, marker_transform, loop_points, loop_normals, false, 0.0, p.face_outward, p.facing_offset_degrees, PackedFloat32Array(), p.outline, CornerLayout2D::smooth(), PackedVector2Array(), is_closed, !is_wall, fill_outline, fill_normals);
 }
 
 PatternSlots2D BulletPatterns2D::generate_star2d(int transforms_amount, Transform2D marker_transform, const StarParams2D &p) {
@@ -717,14 +736,17 @@ PatternSlots2D BulletPatterns2D::generate_circle2d(int transforms_amount, Transf
 		loop_points[i] = Vector2(Math::cos(angle), Math::sin(angle)) * p.radius;
 		loop_normals[i] = Vector2(Math::cos(angle), Math::sin(angle));
 	}
+	// The dense ideal circle (Fill Inside and Layers, see generate_ring2d).
 	PackedVector2Array fill_outline;
-	if (p.outline.outline_placement == OUTLINE_FILL_INSIDE) {
+	PackedVector2Array fill_normals;
+	if (p.outline.outline_placement != OUTLINE_ON_OUTLINE) {
 		for (int q = 0; q < 256; ++q) {
 			const real_t angle = Math::TAU * (real_t)q / 256.0;
 			fill_outline.push_back(Vector2(Math::cos(angle), Math::sin(angle)) * p.radius);
+			fill_normals.push_back(Vector2(Math::cos(angle), Math::sin(angle)));
 		}
 	}
-	return layout_outline_slots(caller, marker_transform, loop_points, loop_normals, true, marker_rot, p.face_outward, p.facing_offset_degrees, PackedFloat32Array(), p.outline, CornerLayout2D::smooth(), PackedVector2Array(), true, true, fill_outline);
+	return layout_outline_slots(caller, marker_transform, loop_points, loop_normals, true, marker_rot, p.face_outward, p.facing_offset_degrees, PackedFloat32Array(), p.outline, CornerLayout2D::smooth(), PackedVector2Array(), true, true, fill_outline, fill_normals);
 }
 
 } // namespace BlastBullets2D
