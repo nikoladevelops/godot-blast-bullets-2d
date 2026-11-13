@@ -9,6 +9,8 @@
 #include <queue>
 #include <vector>
 
+#include "patterns/pattern_bake_cache2d.hpp"
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -18,7 +20,7 @@ namespace BlastBullets2D {
 // poison the whole volley downstream. Slots that blew out land at the clamped
 // edge, valid slots pass through untouched. Warns once when it fires.
 void danmaku_clamp_slots_finite(const char *caller_name, PatternSlots2D &slots) {
-	const double BOUND = 400000.0;
+	const double BOUND = PatternBakeCache2D::WORLD_BOUND;
 	bool clamped = false;
 	for (int i = 0; i < slots.size(); ++i) {
 		Transform2D t = slots[i];

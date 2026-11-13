@@ -60,6 +60,10 @@ public:
 	// Global debug switch (BulletSpawner2D.debug_set_pattern_cache_verify).
 	static bool verify;
 
+	// The world box the direct-placement generators clamp their slots into
+	// (danmaku_clamp_slots_finite): a slot past it lands on its edge.
+	static constexpr double WORLD_BOUND = 400000.0;
+
 	// Measures the motion class of a freshly generated raw pattern.
 	static int classify(const Transform2D &marker, const std::vector<Transform2D> &raw, const Generator &generate);
 
@@ -79,12 +83,17 @@ private:
 		// The largest coordinate the bake holds (its marker and every raw
 		// origin): what float32 rounds when it is re-posed.
 		real_t extent = 0.0;
+		// The farthest raw origin from the marker's origin: a re-posed slot
+		// stays this far from the new marker.
+		real_t reach = 0.0;
 	};
 	// Whether re-posing `bake` to `marker` stays within transforms_match's
 	// tolerance: float32 rounds every re-posed origin by about two ulps of the
 	// largest coordinate involved. A bake taken far away (huge, finite
 	// coordinates) never serves a shot near the origin: re-posing it
 	// cancelled the offset to 0. Such a shot regenerates and re-anchors.
+	// Nor is a re-pose that may reach the world box served (a fresh
+	// generation clamps the slots there), or a bake that was clamped itself.
 	static bool repose_is_exact_enough(const Bake &bake, const Transform2D &marker);
 	Bake bakes_by_channel[CHANNEL_COUNT];
 	std::vector<Transform2D> verify_scratch;

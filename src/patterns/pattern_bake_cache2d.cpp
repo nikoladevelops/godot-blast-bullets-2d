@@ -54,6 +54,9 @@ real_t coordinate_extent2d(const Vector2 &v) {
 
 bool PatternBakeCache2D::repose_is_exact_enough(const Bake &bake, const Transform2D &marker) {
 	const real_t near = coordinate_extent2d(marker.columns[2]);
+	if ((double)bake.extent >= WORLD_BOUND || (double)near + (double)bake.reach >= WORLD_BOUND) {
+		return false;
+	}
 	const real_t scale = Math::max(bake.extent, near);
 	// Two roundings of the delta and one of its application, with margin.
 	const real_t error = scale * (real_t)4.0 * std::numeric_limits<real_t>::epsilon();
@@ -164,8 +167,12 @@ void PatternBakeCache2D::resolve(int channel, uint64_t version, bool cache_on, b
 	bake.marker_inv = marker.affine_inverse();
 	bake.raw = r_raw;
 	bake.extent = coordinate_extent2d(marker.columns[2]);
+	bake.reach = 0.0;
 	for (const Transform2D &t : r_raw) {
 		bake.extent = Math::max(bake.extent, coordinate_extent2d(t.columns[2]));
+		const double dx = (double)t.columns[2].x - (double)marker.columns[2].x;
+		const double dy = (double)t.columns[2].y - (double)marker.columns[2].y;
+		bake.reach = Math::max(bake.reach, (real_t)Math::sqrt(dx * dx + dy * dy));
 	}
 	++bakes;
 }

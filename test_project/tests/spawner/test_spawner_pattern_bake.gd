@@ -86,6 +86,26 @@ func test_every_source_cached_equals_uncached_under_motion(src: int = use_parame
 	assert_true(H.finite_volley(sp.collect_spawn_transforms()), "source %d finite" % src)
 
 
+## The direct-placement generators clamp slots into the +-400000 world box
+## (the documented world-box warning). A bake taken near the origin must not
+## be re-posed past that box: the served shot kept slots a fresh one clamps
+## (600000 px apart at x = 1e6, a verifier mismatch). Every source, near and
+## past the box edge; a bake that was itself clamped is never re-posed either.
+func test_a_bake_is_never_reposed_past_the_world_box(src: int = use_parameters(range(BulletSpawner2D.PATTERN_FROM_LAST))) -> void:
+	sp.pattern_source = (src as BulletSpawner2D.PatternSource)
+	_seed_all()
+	_configure_input(src)
+	for x in [0.0, 399990.0, 400001.0, 450000.0, 1.0e6, 1.0e6 + 50.0, 0.0]:
+		gen.position = Vector2(x, 0.0)
+		var cached: Array = sp.collect_spawn_transforms()
+		var fresh: Array = sp.debug_collect_spawn_transforms_uncached()
+		_assert_same(cached, fresh, "source %d at x=%s" % [src, x])
+	for err in get_errors():
+		if err.is_push_warning() and str(err.code).contains("left the world box and were clamped to its edge"):
+			err.handled = true # the documented clamp warning (its count depends on the shape)
+	expect_no_errors("no cache mismatch")
+
+
 func test_rigid_ring_hits_cache_while_moving() -> void:
 	sp.collect_spawn_transforms()
 	var info: Dictionary = sp.debug_get_pattern_cache_info()
