@@ -2282,3 +2282,77 @@ that refuses writes.
    Confirmed.
 4. Never edit `src/` or the tests of the main checkout during a scan;
    reproduce in your own copy.
+
+### 31.5 Probe traps that produced false "bugs"
+
+Each of these made a scanner report a bug that was its own probe's
+mistake. Check your snippet against the list before you call anything
+Confirmed.
+
+| Trap | What is really going on |
+|---|---|
+| Reading a value right after `await physics(n)` and expecting n ticks | `physics(n)` resumes INSIDE frame n before the factory ticked: n-1 ticks. Use `await idle(n)` (exactly n ticks) or `factory.debug_advance_time(1.0 / 60.0)` (§7.3) |
+| A structural call (`reset`, `free_*`, `populate_*`, shape change) "silently did nothing" | It ran inside a physics frame and was REJECTED loudly (read the probe's ERROR lines). Call it at an idle point or use its `*_deferred` twin (§12.3) |
+| "The spawner fired nothing / fired at the origin" | `make_spawner` / `set_shooting_enabled(false)` keep it silent on purpose; a spawner not in the tree, without a factory in its world, or outside the despawn bounds skips the shot (`volley_skipped(reason)` says why: watch it) |
+| "The hit went to the wrong node" | Routing: the spawner first, the factory when the spawner has NOTHING connected to that signal (§12.4). Connect both sides and print which one fired |
+| "Two runs differ" | Unseeded randomness: seed Godot's RNG (`seed(1)`), the spawner (`bullet_random_seed`, `*_seed` knobs) and the cosmetic RNG (`factory.debug_seed_cosmetic_rng(1)`) |
+| `assert x == y` on positions | float32 everywhere (GDScript `Vector2` included): compare with a tolerance; bit-exact equality is a contract only where §4.2 says so |
+| "Memory leak" from an Object count that grew | Count only after a drain: let every bullet leave, `await idle(10)`, and wait for headless audio (it frees playbacks in REAL time). Pools keep volleys ON PURPOSE (`debug_get_bullets_pool_amount`, `free_bullets_pool`). A leak is a count that keeps growing over repeated identical warm cycles, or the runner's `LEAK` verdict |
+| "No error was printed" | The probe lists every error AND warning it caused at the end; `expect_no_errors()` ignores warnings. Read the whole output |
+| "The setter ignored my value" | It refused it with "..., keeping the old value." (the contract), or you misspelled the property (`obj.set("typo", v)` is silent: assert `"name" in obj` first) |
+| "Bullets froze" | `disable_bullet` freezes (contract), `time_scale = 0` freezes (contract), `set_is_factory_processing_bullets(false)` pauses the factory |
+| A bug "only in the editor" | Reproduce it with `tools/run_editor_smoke.py`, never by opening the real project with a scene argument (§14) |
+| "A cap is missing" / "this loop is unbounded" | No hidden caps is a contract (§31.3). Report only a MEASURED freeze (`Time.get_ticks_msec()` around the call, > 1 s for an input a game could plausibly pass) |
+| "It crashed" | Rule out your snippet first: a GDScript error (`SCRIPT ERROR` in the output) aborts the probe, it is not a plugin crash. A plugin crash shows a C++ backtrace or a signal (SIGSEGV / SIGABRT) |
+
+### 31.6 Reading C++ for lifetime bugs (the review that finds real ones)
+
+The real crashes found in this codebase were nearly all one shape: a
+pointer, reference, iterator or index kept across a call that can change
+what it points into. Read every loop and every member function with these
+questions (like a Rust borrow checker would):
+
+1. **What can run between taking the reference and using it?** A signal
+   emit, an attachment / timer callback, `Object::get` / `call`, a `Ref<>`
+   drop (script PREDELETE), `set_visible`, `add_child` / `remove_child`,
+   `instantiate()`, `queue_free` handlers. Any of them may free `this`, the
+   factory, the spawner, a volley, a target, or call a structural method.
+2. **Does it hold into a container that the code in (1) can grow, shrink or
+   swap-remove?** `std::vector` / `LocalVector` / `Vector` element references
+   and iterators die on push_back / erase / resize; `all_volleys` is
+   swap-removed by `free()`; a `HashMap` rehashes on insert. The safe
+   patterns: snapshot (pointer, instance id) pairs first, index by id and
+   re-validate through `ObjectDB::get_instance(id) == ptr`, or re-read the
+   container size every iteration.
+3. **Is `this` touched after the user code?** After user code a volley
+   checks `survived_user_code(self_id)`, a factory operation
+   `watch_life().died()`, a spawner its own id. Writing a member of a freed
+   object (an RAII destructor too) is a use-after-free that no assert sees:
+   prove it with `tools/run_sanitizer_tests.py --sanitizer address --suite <x>`
+   on a test that does it.
+4. **Is a `Ref<>` dropped before the last write?** Move it into a local
+   that dies at the end of the function (`split_arm`, `flock_set_config`).
+5. **Integer math:** a cast of an out-of-range float to int is UB; `a + b`
+   of two int32 can overflow; an enum without a fixed type holding a script
+   int is UB. UBSan (`--sanitizer undefined`) reports them with file:line.
+
+A lifetime finding is Confirmed only with an ASan / UBSan report or a crash
+from a public-API reproduction. A probe that frees something inside a
+plugin signal, callback or Resource drop is the typical reproduction (see
+`integration/test_callback_free_matrix.gd` for the shapes).
+
+### 31.7 Questions already open with the user (do not report again)
+
+These were found by earlier scans and are waiting for a contract decision.
+Re-reporting them costs an audit; add to them only with a NEW angle.
+Pre-count handler budget or cap (`pre_shoot` + `fire_n_volleys` /
+`reset_shooting`); the Loop endpoint dwell side; the movement progress
+readout overshoot; `max_shots_per_frame` with tiny intervals; the precise
+bounce taking the first child shape; one bounce per bullet per tick
+swallowing a second target; the bounce ledger kept on a re-arm; precise
+bounce ignoring `collision_shape_offset`; 64-bit int wrap in hand-written
+int setters; `is_life_time_infinite(false)` with max 0; a pooled volley's
+silent getters and its `time_scale` readout; `debug_assert_no_dangling`
+after a same-frame `queue_free`; emitter `max_shots` counting failed chance
+rolls; homing reach while gated; laser graze not swept;
+`debugger_max_providers` vs the laser overlay; the +-400000 world box.
