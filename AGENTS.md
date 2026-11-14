@@ -94,7 +94,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 256 files / 2710 tests, ~35 s, leak-checked
+python3 tools/run_tests.py                                       # 260 files / 2876 tests, ~40 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -1220,6 +1220,12 @@ replayed once on resume.
 | A wake resumes a SUSPENDED attachment only (one attached while frozen already heard the attach); a non-finite offset is reported once per `all_bullets_set_attachment` | `pooling/test_pool_attachments` |
 | Laser segment lengths past sqrt(FLT_MAX) are measured in double (`segment_length2d`); `end_laser(true)` inside a natural fade still finishes with On Finish; every read of a pooled laser matches a fresh laser except its life readouts | `laser/test_laser_world`, `sound/test_sound_laser`, `laser/test_laser_pooled_handle` |
 | The movement velocity of the frame an endpoint pause ends is measured from the pause's end; a detached spawner shoots from its generator; a `shoot_from` spin past FLT_MAX is refused; a `burst_finished` handler's new warning survives `burst_enabled = false` | `spawner/test_spawner_movement`, `factory/test_factory_despawn_triggers`, `spawner/test_spawner_pattern_lists`, `spawner/test_spawner_burst_telegraph` |
+| A trail shard's `visibility_changed` handler is user code INSIDE the move loop: the loop re-reads the bullet's own curves, keeps the shared curves alive for the tick, re-reads a graze target list the handler rescanned (`GrazeDetector2D::mutations`), stops the tick on a new life / flock leave / bounce frames change, and every shard and node show/hide calls `note_user_code()` first | `volley/test_volley_fx_layers`, `volley/test_volley_graze_handlers`, `integration/test_mix_teleport` |
+| Paused overlaps are tracked per target shape (a REMOVED ends only a pair parked during the pause); shape mode replays parked records AND new pairs; a parked bounce record's velocity-less estimate spans every physics frame since its pose was read (`queue_physics_frame`) | `volley/test_volley_pause_overlaps`, `volley/test_volley_bounce` |
+| The bounce tick id advances every tick (bounce armed inside a hit handler never swallows the drain's other records) | `volley/test_volley_bounce` |
+| `stop_pattern_list()` from a handler stops a simultaneous list too (a NEW list started there still runs on its own) | `spawner/test_spawner_pattern_lists` |
+| A node path property reads (and saves) the path to a live pointer-assigned node once both share a tree, also when the node entered after the spawner | `spawner/test_spawner_tree_reentry` |
+| Every split request drop runs under the factory's guard (flush end and stopped path); every plugin node holding user Resources refuses a free from its own destructor (`destroying`), attachments included; `populate_lasers_pool` takes the operation guard | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`
