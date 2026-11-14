@@ -707,3 +707,18 @@ func test_randomize_transforms_refuses_bad_settings() -> void:
 	expect_error_sequence(["BulletPatterns2D.randomize_transforms: shot_index must be >= 0, nothing randomized."])
 	assert_eq(BulletPatterns2D.randomize_transforms([Transform2D(0.0, Vector2(INF, 0))] as Array[Transform2D], {}, 1), [], "a non-finite transform")
 	expect_error_sequence(["BulletPatterns2D.randomize_transforms: transforms[0] must be finite, nothing randomized."])
+
+
+## A tiny scale the setters accept (finite, > 0) rolls a pose the spawn
+## would refuse as singular: the roll falls back to the pattern's own pose
+## (like split children and pickups), never losing the shot.
+func test_a_tiny_scale_roll_keeps_the_shot() -> void:
+	var sp := make_spawner(H.make_volley_data(2, 100.0, 30.0), BulletSpawner2D.PATTERN_FROM_SELF, 2)
+	sp.bullet_scale_mode = BulletSpawner2D.BULLET_SCALE_UNIFORM
+	sp.bullet_scale_min = 0.00001
+	sp.bullet_scale_max = 0.00001
+	watch_signals(sp)
+	assert_true(sp.shoot_once(), "the shot fires")
+	expect_no_errors()
+	var v: BulletVolley2D = get_signal_parameters(sp, "volley_fired")[0]
+	assert_almost_eq(v.get_bullet_transform(0).get_scale(), Vector2.ONE, Vector2(0.001, 0.001), "the pattern's own pose")

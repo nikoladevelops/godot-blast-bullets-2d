@@ -55,8 +55,9 @@ void ShotRandomizer2D::apply(Transform2D *transforms, size_t count, uint64_t sho
 			t.columns[2] += Vector2((real_t)(Math::cos(theta) * radius), (real_t)(Math::sin(theta) * radius));
 		}
 		// Settings so large that float32 overflows must never reach the physics
-		// server: such a bullet keeps the pattern's own pose.
-		if (!transform_is_sane2d(t)) {
+		// server, and a scale so small the spawn would refuse the pose (a lost
+		// shot): such a bullet keeps the pattern's own pose.
+		if (!transform_is_spawnable2d(t)) {
 			t = before_rolls;
 		}
 	}
