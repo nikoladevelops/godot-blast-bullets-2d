@@ -1791,10 +1791,14 @@ int PatternSpawner2D::spawn_pattern_list(const Array &entries, bool simultaneous
 		cadence.pattern_list_cursor = 0;
 		cadence.pattern_list_time_left = 0.0;
 		const Array list = entries.duplicate();
+		const uint32_t stop_serial = cadence.pattern_list_stop_serial;
 		int fired = 0;
 		for (int i = 0; i < list.size(); ++i) {
 			if (fire_pattern_list_override(list[i])) {
 				++fired;
+			}
+			if (cadence.pattern_list_stop_serial != stop_serial) {
+				return fired; // a handler stopped the list: nothing more, never finished
 			}
 		}
 		emit_on2d(this, "pattern_list_finished");
@@ -1811,6 +1815,7 @@ int PatternSpawner2D::spawn_pattern_list(const Array &entries, bool simultaneous
 
 void PatternSpawner2D::stop_pattern_list() {
 	++cadence.pattern_list_serial;
+	++cadence.pattern_list_stop_serial;
 	cadence.pattern_list_active = false;
 	cadence.pattern_list_entries.clear();
 	cadence.pattern_list_cursor = 0;

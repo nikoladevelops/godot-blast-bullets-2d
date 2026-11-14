@@ -108,6 +108,18 @@ func test_a_list_started_inside_a_simultaneous_list_runs() -> void:
 	assert_signal_emit_count(sp, "pattern_list_finished", 2, "each list finished once")
 
 
+## stop_pattern_list() from a handler stops a SIMULTANEOUS list too: the
+## rest of its entries fire nothing and it never reports finished (a new
+## list started there runs on its own: see above).
+func test_a_handler_stopping_a_simultaneous_list() -> void:
+	var sp := _spawner()
+	sp.volley_fired.connect(func(_v, _n): sp.stop_pattern_list(), CONNECT_ONE_SHOT)
+	assert_eq(sp.spawn_pattern_list([{"helper_bullets_amount": 2}, {"helper_bullets_amount": 3}, {"helper_bullets_amount": 5}], true), 1, "only the entry before the stop fired")
+	assert_eq(_volley_sizes(sp), [2], "nothing after the stop")
+	assert_signal_emit_count(sp, "pattern_list_finished", 0, "a stopped list never finishes")
+	assert_false(sp.is_pattern_list_active(), "nothing left")
+
+
 ## A handler that stops or replaces the running sequential list owns it: the
 ## old list fires nothing more and never reports finished.
 func test_a_handler_stopping_or_replacing_a_sequential_list() -> void:

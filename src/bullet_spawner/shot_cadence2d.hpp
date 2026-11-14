@@ -123,6 +123,9 @@ struct ShotCadence2D {
 	// Bumped by every spawn_pattern_list / stop_pattern_list call: a handler
 	// that started or stopped a list inside an entry's shot owns what follows.
 	uint32_t pattern_list_serial = 0;
+	// Bumped only by stop_pattern_list: a running simultaneous list stops on
+	// it (a new list started from its handler runs on its own instead).
+	uint32_t pattern_list_stop_serial = 0;
 
 	// ---- Timing rolls --------------------------------------------------------
 	// Its own RNG (mutable: the rolls are const): separate from the homing and
