@@ -35,7 +35,7 @@ void PatternSpawner2D::clear_shoot_once_latch() {
 }
 
 NodePath PatternSpawner2D::get_bullet_factory_path() const {
-	return bullet_factory_path;
+	return assigned_path_now(bullet_factory, bullet_factory_id, bullet_factory_path);
 }
 
 void PatternSpawner2D::set_bullet_factory_path(const NodePath &p_path) {
@@ -128,7 +128,7 @@ void PatternSpawner2D::set_bullet_factory(BulletFactory2D *factory) {
 }
 
 NodePath PatternSpawner2D::get_transforms_generator_path() const {
-	return transforms_generator_path;
+	return assigned_path_now(transforms_generator, transforms_generator_id, transforms_generator_path);
 }
 
 void PatternSpawner2D::set_transforms_generator_path(const NodePath &p_path) {
@@ -1196,12 +1196,9 @@ void PatternSpawner2D::fill_assigned_node_paths() {
 	// from the live node it already points at, so saving the scene keeps
 	// the right target.
 	auto fill = [&](Node *cache, uint64_t id, NodePath &r_path) {
-		if (cache == nullptr || id == 0) {
-			return;
-		}
-		Node *live = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(id)));
-		if (live == cache && live->is_inside_tree() && live->get_tree() == get_tree()) {
-			r_path = get_path_to(live);
+		const NodePath now = assigned_path_now(cache, id, NodePath());
+		if (!now.is_empty()) {
+			r_path = now;
 		}
 	};
 	fill(bullet_factory, bullet_factory_id, bullet_factory_path);
@@ -1209,6 +1206,18 @@ void PatternSpawner2D::fill_assigned_node_paths() {
 	fill(helper_aimed_target, helper_aimed_target_id, helper_aimed_target_path);
 	fill(helper_path2d_cache, helper_path2d_id, helper_path2d_path);
 	fill(movement.path_cache, movement.path_id, movement.path);
+}
+
+NodePath PatternSpawner2D::assigned_path_now(const Node *cache, uint64_t id, const NodePath &stored) const {
+	if (!stored.is_empty() || cache == nullptr || id == 0 || !is_inside_tree()) {
+		return stored;
+	}
+	// The id first: the cache may point at a freed node.
+	Node *live = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(id)));
+	if (live == cache && live->is_inside_tree() && live->get_tree() == get_tree()) {
+		return get_path_to(live);
+	}
+	return stored;
 }
 
 void PatternSpawner2D::set_time_scale(double value) {

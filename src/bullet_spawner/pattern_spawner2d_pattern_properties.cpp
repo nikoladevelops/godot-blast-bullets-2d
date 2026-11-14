@@ -86,7 +86,7 @@ void PatternSpawner2D::set_pattern_source(PatternSource value) {
 }
 
 NodePath PatternSpawner2D::get_helper_aimed_target_path() const {
-	return helper_aimed_target_path;
+	return assigned_path_now(helper_aimed_target, helper_aimed_target_id, helper_aimed_target_path);
 }
 
 void PatternSpawner2D::set_helper_aimed_target_path(const NodePath &p_path) {
@@ -153,7 +153,7 @@ void PatternSpawner2D::set_helper_outline_layer_scales(const PackedFloat32Array 
 	on_pattern_changed();
 }
 
-NodePath PatternSpawner2D::get_helper_path2d_path() const { return helper_path2d_path; }
+NodePath PatternSpawner2D::get_helper_path2d_path() const { return assigned_path_now(helper_path2d_cache, helper_path2d_id, helper_path2d_path); }
 
 void PatternSpawner2D::set_helper_path2d_path(const NodePath &p_path) {
 	if (!node_path_type_ok<Path2D>(this, p_path, "helper_path2d_path", "Path2D")) {

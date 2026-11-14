@@ -1475,6 +1475,10 @@ protected:
 	// id-validated cache points at (reparents, out-of-tree pointer
 	// assignments), so the saved paths always name the live target.
 	void fill_assigned_node_paths();
+	// What a pointer-assigned node's path property reads (and saves): the
+	// stored path, or, while it is empty (assigned before both ends shared a
+	// tree), the path to the live assigned node once both share a tree.
+	NodePath assigned_path_now(const Node *cache, uint64_t id, const NodePath &stored) const;
 	// Canonical keep-awake predicate for _process: shooting, spinning,
 	// retargeting, previewing, bursting, telegraphing or sequencing.
 	// Every setter uses refresh_process_state() instead of spelling the

@@ -37,7 +37,7 @@ void PatternSpawner2D::set_movement_enabled(bool value) {
 	refresh_process_state();
 }
 
-NodePath PatternSpawner2D::get_movement_path() const { return movement.path; }
+NodePath PatternSpawner2D::get_movement_path() const { return assigned_path_now(movement.path_cache, movement.path_id, movement.path); }
 
 void PatternSpawner2D::set_movement_path(const NodePath &p_path) {
 	if (!node_path_type_ok<Path2D>(this, p_path, "movement_path", "Path2D")) {

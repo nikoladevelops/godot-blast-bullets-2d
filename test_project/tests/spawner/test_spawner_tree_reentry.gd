@@ -46,6 +46,50 @@ func test_generator_assigned_out_of_tree_replaces_the_old_path() -> void:
 	assert_eq(sp.transforms_generator, sp.get_path_to(b), "the stored path follows")
 
 
+## Wired by pointer before anything is in the tree, the spawner entering
+## FIRST and its nodes later: the stored path still reads the live node, so
+## a saved scene (and duplicate()) keeps every wiring.
+func test_nodes_entering_after_the_spawner_keep_their_paths_for_saving() -> void:
+	var root := Node2D.new()
+	root.name = "Root"
+	add(root)
+	var gen := Node2D.new()
+	gen.name = "Generator"
+	var path := Path2D.new()
+	path.name = "MovePath"
+	path.curve = Curve2D.new()
+	path.curve.add_point(Vector2(0, 0))
+	path.curve.add_point(Vector2(80, 0))
+	var f := BulletFactory2D.new()
+	f.name = "Factory"
+	var sp := BulletSpawner2D.new()
+	sp.name = "Spawner"
+	sp.set_shooting_enabled(false)
+	sp.set_spawn_data(H.make_volley_data(2, 0.0, 30.0))
+	sp.set_transforms_generator(gen)
+	sp.set_movement_path_node(path)
+	sp.set_helper_aimed_target(gen)
+	sp.set_helper_path2d_node(path)
+	sp.set_bullet_factory(f)
+	root.add_child(sp)
+	root.add_child(gen)
+	root.add_child(path)
+	root.add_child(f)
+	var want := [NodePath("../Generator"), NodePath("../MovePath"), NodePath("../Generator"), NodePath("../MovePath"), NodePath("../Factory")]
+	assert_eq([sp.transforms_generator, sp.movement_path, sp.helper_aimed_target, sp.helper_path2d_path, sp.bullet_factory_path], want, "the paths read the live nodes")
+	for child in root.get_children():
+		child.owner = root
+	var packed := PackedScene.new()
+	assert_eq(packed.pack(root), OK, "packs")
+	var inst: Node = packed.instantiate()
+	var back := inst.get_node("Spawner") as BulletSpawner2D
+	assert_eq([back.transforms_generator, back.movement_path, back.helper_aimed_target, back.helper_path2d_path, back.bullet_factory_path], want, "a saved scene keeps the wiring")
+	inst.free()
+	var copy := sp.duplicate() as BulletSpawner2D
+	assert_eq([copy.transforms_generator, copy.movement_path, copy.helper_aimed_target, copy.helper_path2d_path, copy.bullet_factory_path], want, "a duplicate keeps the wiring")
+	copy.free()
+
+
 func test_tracked_homing_volleys_survive_reparenting() -> void:
 	var sp := make_spawner(H.make_volley_data(2, 50.0, 30.0))
 	var target := Node2D.new()
