@@ -308,7 +308,7 @@ void BulletVolley2D::apply_bounce_from_data(const BulletVolleyData2D &volley_dat
 	}
 }
 
-int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_index, int64_t entered_instance_id, Vector2 queued_target_velocity, bool queued_velocity_valid, Vector2 queued_target_position, bool queue_position_valid) {
+int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_index, int64_t entered_instance_id, Vector2 queued_target_velocity, bool queued_velocity_valid, Vector2 queued_target_position, bool queue_position_valid, uint64_t queue_physics_frame) {
 	// Cached once: hit_target->get() with a fresh StringName per call pays
 	// an interning lookup on every bounce drain.
 	const StringName &prop_linear_velocity = CachedStringNames2D::get().linear_velocity;
@@ -510,7 +510,16 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 			if (target_n2d != nullptr) {
 				const Vector2 now_pos = target_n2d->get_global_position();
 				if (now_pos.is_finite()) {
-					Vector2 estimate = (now_pos - queued_target_position) / (real_t)estimate_delta;
+					// A record queued frames ago (parked through a pause) spans
+					// every tick since its pose was read, not one.
+					double span = 1.0;
+					if (queue_physics_frame != 0) {
+						const uint64_t now_frame = Engine::get_singleton()->get_physics_frames();
+						if (now_frame > queue_physics_frame) {
+							span = (double)(now_frame - queue_physics_frame) + 1.0;
+						}
+					}
+					Vector2 estimate = (now_pos - queued_target_position) / (real_t)(estimate_delta * span);
 					if (estimate.is_finite()) {
 						const real_t estimate_len = estimate.length();
 						if (estimate_len > 4000.0) {

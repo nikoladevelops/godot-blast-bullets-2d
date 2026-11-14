@@ -38,6 +38,7 @@ struct PausedOverlaps2D {
 		bool velocity_valid = false;
 		Vector2 position;
 		bool position_valid = false;
+		uint64_t physics_frame = 0; // when the position was read (bounce estimate span)
 		// Records the resume replays: one per target in object mode; in shape
 		// mode one per shape pair AND one per parked record (a record parked
 		// mid-drain is a hit that already happened, a pair a new overlap of the
@@ -78,7 +79,7 @@ struct PausedOverlaps2D {
 	// set may already hold (the first entry, with its epoch, stays), and it is
 	// not another shape pair of it. Shape mode queues one record per shape:
 	// each is counted (replays()). The first record's motion snapshot stays.
-	void add_record(int bullet_index, int64_t target_id, int type, uint64_t epoch, const Vector2 &velocity, bool velocity_valid, const Vector2 &position, bool position_valid) {
+	void add_record(int bullet_index, int64_t target_id, int type, uint64_t epoch, const Vector2 &velocity, bool velocity_valid, const Vector2 &position, bool position_valid, uint64_t physics_frame) {
 		const Key key{ bullet_index, target_id, type };
 		const auto found = index.find(key);
 		Entry *entry = nullptr;
@@ -101,6 +102,7 @@ struct PausedOverlaps2D {
 			entry->velocity_valid = velocity_valid;
 			entry->position = position;
 			entry->position_valid = position_valid;
+			entry->physics_frame = physics_frame;
 		}
 	}
 	// The pair of target shape `target_shape` ended during the pause: the

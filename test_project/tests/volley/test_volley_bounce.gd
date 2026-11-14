@@ -3059,3 +3059,56 @@ func test_arming_bounce_inside_a_hit_handler_keeps_the_other_records() -> void:
 	# it, bounces off the now-bouncy wall instead of vanishing.
 	assert_eq([hits, [v.get_bullet_collision_count(0), v.get_bullet_collision_count(1)], [v.bullet_get_bounce_count(0), v.bullet_get_bounce_count(1)]],
 		[[0], [1, 0], [0, 1]], "hits, hit counts, bounce counts")
+
+
+## A bounce record parked through a pause (the handler of an earlier record
+## of the same drain paused the factory) measures a velocity-less target's
+## motion over every tick since its pose was read: a hurtbox moving 900 px/s
+## the whole time reads 900, never the pause's displacement over one tick
+## (it read 3600 after a 4-frame pause, clamped to 4000 after 8).
+func test_a_paused_bounce_record_measures_the_target_over_the_whole_pause() -> void:
+	var area := Area2D.new()
+	area.collision_layer = 4
+	area.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(400, 400)
+	cs.shape = box
+	area.add_child(cs)
+	add(area)
+	await physics(2)
+	var d := H.make_volley_data(2, 300.0, 90.0)
+	d.transforms = [Transform2D(0.0, Vector2(-150, 0)), Transform2D(0.0, Vector2(-150, 40))]
+	d.monitorable = true
+	d.set_collision_mask_from_array([3])
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.bullet_max_collision_count = 0
+	d.set_bounce_mask_from_array([3])
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.set_is_auto_pooling_enabled(false)
+	handle_events(factory) # hits are not this test's subject
+	var paused := [false]
+	factory.bounce_area_entered.connect(func(_t: Object, vol: BulletVolley2D, _i: int) -> void:
+		if not paused[0] and vol == v:
+			paused[0] = true
+			factory.set_is_factory_processing_bullets(false) # the other bullet's record parks mid-drain
+	)
+	for k in 20:
+		area.position.x -= 15.0 # 900 px/s, every frame
+		await physics(1)
+		if paused[0]:
+			break
+	assert_true(paused[0], "paused by the first bounce")
+	assert_eq(v.debug_get_paused_overlaps().size(), 1, "one record parked")
+	for k in 4:
+		area.position.x -= 15.0 # the hurtbox keeps moving through the hit-stop
+		await physics(1)
+	factory.set_is_factory_processing_bullets(true)
+	for k in 6:
+		area.position.x -= 15.0
+		await physics(1)
+		if v.bullet_get_bounce_count(1) >= 1:
+			break
+	assert_eq(v.bullet_get_bounce_count(1), 1, "the parked record bounced on resume")
+	var vx: float = v.debug_get_bounce_info(1)["last_target_velocity"].x
+	assert_between(vx, -1000.0, -800.0, "the hurtbox's own speed (read %s)" % vx)

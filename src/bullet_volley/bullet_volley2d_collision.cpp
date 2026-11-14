@@ -156,6 +156,7 @@ int BulletVolley2D::replay_paused_overlaps() {
 			record.queue_target_velocity_valid = p.velocity_valid;
 			record.queue_target_position = p.position;
 			record.queue_target_position_valid = p.position_valid;
+			record.queue_physics_frame = p.physics_frame;
 		} else if (wants_queued_target_motion()) {
 			if (!read_queued_target_velocity(p.target_id, self_id, record.queue_target_velocity, record.queue_target_velocity_valid)) {
 				return queued; // a target getter freed this volley or the factory
@@ -164,6 +165,7 @@ int BulletVolley2D::replay_paused_overlaps() {
 				continue; // the getter disabled, cleared or pooled the bullet
 			}
 			read_queued_target_pose(p.target_id, record.queue_target_position, record.queue_target_position_valid);
+			record.queue_physics_frame = Engine::get_singleton()->get_physics_frames();
 		}
 		// Marked only with the record it guards (a getter above may have taken
 		// the bullet out: a key without a record would swallow a later real hit).
@@ -221,6 +223,7 @@ void BulletVolley2D::area_entered_func(PhysicsServer2D::AreaBodyStatus status, R
 				return; // the getter disabled, cleared or pooled the bullet
 			}
 			read_queued_target_pose(entered_instance_id, record.queue_target_position, record.queue_target_position_valid);
+			record.queue_physics_frame = Engine::get_singleton()->get_physics_frames();
 			if (!all_bullets_enabled_set.contains(bullet_shape_index) || collision_epoch_for_bullet(bullet_shape_index) != record.queue_bullet_epoch) {
 				return; // the pose getter disabled, cleared or pooled the bullet: never mark this record
 			}
@@ -269,6 +272,7 @@ void BulletVolley2D::body_entered_func(PhysicsServer2D::AreaBodyStatus status, R
 				return; // the getter disabled, cleared or pooled the bullet
 			}
 			read_queued_target_pose(entered_instance_id, record.queue_target_position, record.queue_target_position_valid);
+			record.queue_physics_frame = Engine::get_singleton()->get_physics_frames();
 			if (!all_bullets_enabled_set.contains(bullet_shape_index) || collision_epoch_for_bullet(bullet_shape_index) != record.queue_bullet_epoch) {
 				return; // the pose getter disabled, cleared or pooled the bullet: never mark this record
 			}
@@ -793,7 +797,7 @@ void BulletVolley2D::park_collision_record(const BulletCollisionData2D &record) 
 	if (record.bullet_index < 0 || record.bullet_index >= amount_bullets) {
 		return;
 	}
-	paused_overlaps.add_record(record.bullet_index, record.collided_instance_id, (int)record.collision_type, record.queue_bullet_epoch, record.queue_target_velocity, record.queue_target_velocity_valid, record.queue_target_position, record.queue_target_position_valid);
+	paused_overlaps.add_record(record.bullet_index, record.collided_instance_id, (int)record.collision_type, record.queue_bullet_epoch, record.queue_target_velocity, record.queue_target_velocity_valid, record.queue_target_position, record.queue_target_position_valid, record.queue_physics_frame);
 }
 
 void BulletVolley2D::drain_collisions() {
@@ -888,7 +892,7 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 	// Bounce precedence: a bounce-eligible hit ricochets here (its own live
 	// signal) and never reaches the counter below, unless the volley asked
 	// to consume the hit too (decision 2).
-	const int bounce_decision = try_handle_bounce(record.collision_type, bullet_index, record.collided_instance_id, record.queue_target_velocity, record.queue_target_velocity_valid, record.queue_target_position, record.queue_target_position_valid);
+	const int bounce_decision = try_handle_bounce(record.collision_type, bullet_index, record.collided_instance_id, record.queue_target_velocity, record.queue_target_velocity_valid, record.queue_target_position, record.queue_target_position_valid, record.queue_physics_frame);
 	if (bounce_decision == BOUNCE_VOLLEY_GONE) {
 		return; // a target property read (user code) freed this volley or the factory
 	}

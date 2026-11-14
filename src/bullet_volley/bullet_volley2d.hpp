@@ -1171,6 +1171,10 @@ public:
 		// reuse clears the record vector, so lifetimes can never mix.
 		Vector2 queue_target_position = Vector2(0, 0);
 		bool queue_target_position_valid = false;
+		// The physics frame the pose above was read in (0 = not stamped): a
+		// record parked through a pause drains frames later, and the
+		// estimate divides the pose change by the ticks that really passed.
+		uint64_t queue_physics_frame = 0;
 		BulletCollisionData2D() = default;
 
 		BulletCollisionData2D(int new_bullet_index, int64_t new_collided_instance_id, CollisionType new_collision_type) :
@@ -2724,7 +2728,7 @@ public:
 	// later arm falls back to the drain's live read).
 	bool wants_queued_target_motion() const { return bounce_enabled(); }
 	static constexpr int BOUNCE_VOLLEY_GONE = -1;
-	int try_handle_bounce(CollisionType collision_type, int bullet_index, int64_t entered_instance_id, Vector2 queued_target_velocity, bool queued_velocity_valid, Vector2 queued_target_position, bool queue_position_valid);
+	int try_handle_bounce(CollisionType collision_type, int bullet_index, int64_t entered_instance_id, Vector2 queued_target_velocity, bool queued_velocity_valid, Vector2 queued_target_position, bool queue_position_valid, uint64_t queue_physics_frame = 0);
 
 	// Seeds the speed/direction/velocity SoA from a per-bullet array (shared
 	// fills the gaps afterwards; tile wraps short arrays).
