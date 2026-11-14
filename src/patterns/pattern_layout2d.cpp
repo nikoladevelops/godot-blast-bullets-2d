@@ -139,7 +139,10 @@ void resample_loop_even(const PackedVector2Array &pts, const PackedVector2Array 
 	}
 	const Vector2 fallback_n = (!nrms.is_empty() && nrms[0].is_finite()) ? nrms[0] : Vector2(1, 0);
 	const real_t fallback_o = !ovr.is_empty() ? ovr[0] : 0.0f;
-	if (n == 1 || m == 1) {
+	// One slot sits on the first point, unless a closed loop asks for a phase
+	// (the distinct resample moving a lone layer slot off the scaling center:
+	// a curve starting AT the marker stacked every one-slot layer there).
+	if (n == 1 || (m == 1 && !(closed && phase > 0.0))) {
 		const Vector2 anchor = pts[0].is_finite() ? pts[0] : Vector2(0, 0);
 		for (int k = 0; k < m; ++k) {
 			r_pts.push_back(anchor);

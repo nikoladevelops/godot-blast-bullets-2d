@@ -142,6 +142,20 @@ func test_outline_layers_and_fill_place_distinct_spots() -> void:
 	_assert_none(bad, "no shared spots in Layers / Fill Inside")
 
 
+## More layers than bullets: a layer then holds a single bullet, and its
+## ring scales about the marker. A curve whose dense sweep starts AT the
+## marker (Lissajous at phase 0) stacked every such bullet there.
+func test_more_layers_than_bullets_place_distinct_spots() -> void:
+	var bad: Array = []
+	for src in OUTLINE_SOURCES:
+		var sp := _spawner(src)
+		sp.helper_outline_placement = BulletPatterns2D.OUTLINE_LAYERS
+		for case in [[2, 2], [2, 3], [3, 8], [7, 8], [24, 64]]:
+			sp.helper_outline_layer_count = case[1]
+			bad.append_array(_distinct_failures(sp, "source %d layers %d" % [src, case[1]], [case[0]]))
+	_assert_none(bad, "no shared spots with more layers than bullets")
+
+
 # --- Flower: the reported bug and its sibling degenerations ---------------
 
 func test_flower_fan_respects_amount_and_fills_every_petal() -> void:
