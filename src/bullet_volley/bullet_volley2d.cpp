@@ -712,6 +712,11 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	// so a clear from one of them fires this life's effects, never the
 	// previous life's.
 	fx_reseed_from_data(data.effect_layers, true);
+	// The reseed dropped the last life's layers: a script layer's PREDELETE
+	// is user code that may have freed this volley.
+	if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion()) {
+		return false;
+	}
 	// set_visible runs the volley's visibility_changed handlers (user code):
 	// the guard refuses a free and finishes it with queue_free.
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });

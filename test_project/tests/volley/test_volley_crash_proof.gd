@@ -882,6 +882,37 @@ func test_enable_volley_survives_a_shape_predelete_that_frees_the_volley() -> vo
 	expect_no_errors()
 
 
+## The next life drops the last life's effect layers before any user code:
+## a script layer whose PREDELETE frees the volley ends the enable there (a
+## pooled reuse through spawn_volley, a parked volley through enable_volley).
+func test_enable_volley_survives_an_effect_layer_predelete_that_frees_the_volley(how: String = use_parameters(["pooled", "parked"])) -> void:
+	var d := H.make_volley_data(2, 0.0, 30.0)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	var hostile: Object = _hostile_of("EffectLayerData2D", v)
+	hostile.set("enabled", true)
+	hostile.set("trigger", EffectLayerData2D.EFFECT_ON_CLEAR)
+	hostile.set("sprite_frames", H.make_effect_frames(1))
+	var layers: Array[EffectLayerData2D] = [hostile]
+	v.set_effect_layers(layers)
+	hostile = null
+	layers.clear() # the volley holds the layer's last Ref
+	if how == "parked":
+		v.set_is_auto_pooling_enabled(false)
+	v.clear_all_bullets()
+	await idle(1)
+	assert_eq(v.debug_get_life_state(), how, "a drained volley keeps its layers")
+	var d2 := H.make_volley_data(2, 100.0, 30.0)
+	if how == "parked":
+		v.enable_volley(d2)
+	else:
+		factory.spawn_volley(d2)
+	await idle(1)
+	assert_true(is_instance_valid(factory), "the factory survives")
+	assert_false(is_instance_valid(v), "the volley is gone")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+	assert_not_null(factory.spawn_volley(H.make_volley_data(2, 100.0, 30.0)), "the factory keeps spawning")
+
+
 ## Every Resource property of the spawners (the factory has none): a script subclass whose PREDELETE frees the node is installed,
 ## the script drops its own Ref, then the property is replaced (null, then a
 ## plain instance). The drop runs that PREDELETE inside the setter: the setter
