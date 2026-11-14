@@ -17,6 +17,9 @@ Rules (each one exists because a past change silently weakened the suites):
   R6  every suite is listed in tests/README.md (by its tests/-relative path).
   R7  no `print(` debugging left in suites, except lines starting with
       print("BENCH (benchmark output parsed by humans/tools).
+  R8  no suite defines a function that shadows a GutTest internal (a
+      `func _fail(` helper replaced GUT's own: every failing assert of the
+      file passed silently). The names come from addons/gut/test.gd.
 
 Usage:
     python3 tools/lint_tests.py            # lint, exit 1 on violations
@@ -59,8 +62,22 @@ def suites():
                 yield os.path.relpath(full, TESTS_DIR).replace(os.sep, "/"), full
 
 
+GODOT_VIRTUALS = {"_init", "_ready", "_process", "_physics_process", "_notification", "_enter_tree", "_exit_tree", "_input", "_unhandled_input", "_to_string", "_get", "_set", "_get_property_list"}
+
+
+def gut_internals():
+    """Every `func _name` GutTest defines (a suite must never redefine one)."""
+    path = os.path.join(PROJECT, "addons", "gut", "test.gd")
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as handle:
+        names = set(re.findall(r"^func\s+(_\w+)\s*\(", handle.read(), re.M))
+    return names - GODOT_VIRTUALS
+
+
 def lint():
     problems = []
+    internals = gut_internals()
     # R1 over the whole project (addons excluded).
     for dirpath, dirs, files in os.walk(PROJECT):
         # Folders Godot ignores (.gdignore) hold tools, never suites.
@@ -89,6 +106,9 @@ def lint():
                 problems.append(f"R4 tests/{rel}:{no}: swallow_errors() outside the fuzz allowlist; pin errors with expect_error_sequence()")
             if AT_LEAST.search(code) and "# lint: at-least" not in line:
                 problems.append(f"R5 tests/{rel}:{no}: at-least expectation needs `# lint: at-least <reason>`")
+            shadow = re.match(r"^(?:static\s+)?func\s+(_\w+)\s*\(", code)
+            if shadow and shadow.group(1) in internals:
+                problems.append(f"R8 tests/{rel}:{no}: `{shadow.group(1)}` shadows GutTest's own (its asserts would stop failing); rename it")
             if re.search(r"^\s*print\(", code) and not re.search(r'print\("BENCH', code):
                 problems.append(f"R7 tests/{rel}:{no}: stray print(); assert instead (or prefix BENCH for benchmark output)")
         if f"`{rel}`" not in readme:
