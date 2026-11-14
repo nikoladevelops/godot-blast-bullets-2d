@@ -122,14 +122,14 @@ void BulletVolley2D::read_queued_target_pose(int64_t entered_instance_id, Vector
 	out_valid = true;
 }
 
-_ALWAYS_INLINE_ void BulletVolley2D::park_paused_overlap(PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int bullet_index, CollisionType type) {
+_ALWAYS_INLINE_ void BulletVolley2D::park_paused_overlap(PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int target_shape, int bullet_index, CollisionType type) {
 	if (bullet_index < 0 || bullet_index >= amount_bullets) {
 		return;
 	}
 	if (status == PhysicsServer2D::AREA_BODY_REMOVED) {
-		paused_overlaps.remove(bullet_index, target_id, (int)type);
+		paused_overlaps.remove(bullet_index, target_id, (int)type, target_shape);
 	} else if (status == PhysicsServer2D::AREA_BODY_ADDED) {
-		paused_overlaps.add(bullet_index, target_id, (int)type, collision_epoch_for_bullet(bullet_index));
+		paused_overlaps.add(bullet_index, target_id, (int)type, collision_epoch_for_bullet(bullet_index), target_shape);
 	}
 }
 
@@ -182,14 +182,13 @@ int BulletVolley2D::replay_paused_overlaps() {
 
 void BulletVolley2D::area_entered_func(PhysicsServer2D::AreaBodyStatus status, RID entered_rid, int64_t entered_instance_id, int entered_shape_index, int bullet_shape_index) {
 	(void)entered_rid;
-	(void)entered_shape_index;
 	if (!factory_alive()) {
 		return; // a volley outliving its factory (detached at its teardown) records nothing
 	}
 	// Paused factory stops draining (no _physics_process) but the physics
 	// server keeps firing: park (deduplicated, no cap) instead of queueing.
 	if (bullet_factory != nullptr && factory_alive() && bullet_factory->is_bullet_processing_paused()) {
-		park_paused_overlap(status, entered_instance_id, bullet_shape_index, CollisionType::AREA);
+		park_paused_overlap(status, entered_instance_id, entered_shape_index, bullet_shape_index, CollisionType::AREA);
 		return;
 	}
 	if (status == PhysicsServer2D::AREA_BODY_ADDED) {
@@ -238,12 +237,11 @@ void BulletVolley2D::area_entered_func(PhysicsServer2D::AreaBodyStatus status, R
 
 void BulletVolley2D::body_entered_func(PhysicsServer2D::AreaBodyStatus status, RID entered_rid, int64_t entered_instance_id, int entered_shape_index, int bullet_shape_index) {
 	(void)entered_rid;
-	(void)entered_shape_index;
 	if (!factory_alive()) {
 		return; // a volley outliving its factory (detached at its teardown) records nothing
 	}
 	if (bullet_factory != nullptr && bullet_factory->is_bullet_processing_paused()) {
-		park_paused_overlap(status, entered_instance_id, bullet_shape_index, CollisionType::BODY);
+		park_paused_overlap(status, entered_instance_id, entered_shape_index, bullet_shape_index, CollisionType::BODY);
 		return;
 	}
 	if (status == PhysicsServer2D::AREA_BODY_ADDED) {

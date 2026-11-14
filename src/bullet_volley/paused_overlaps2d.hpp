@@ -14,9 +14,11 @@ using godot::Vector2;
 // target and kind): O(1) find, add and remove through a hash index next to
 // the list, and no cap (bounded by the bullets and the targets they touch).
 // One logical overlap can span several shape pairs of the same target: every
-// physics ADDED counts one pair and every REMOVED ends one, so a multi-shape
-// target keeps its parked overlap until the LAST pair leaves (one REMOVED
-// must never cancel the replay of a pair still inside).
+// physics ADDED parks its target shape and a REMOVED ends only a parked one,
+// so a multi-shape target keeps its parked overlap until the LAST parked pair
+// leaves (one REMOVED must never cancel the replay of a pair still inside,
+// and the REMOVED of a pair that began before the pause, already counted,
+// ends nothing parked).
 //
 // A record parked MID-DRAIN (a pause requested by a handler of an earlier
 // record) is a hit that already happened: no REMOVED cancels it, and it keeps
@@ -27,7 +29,8 @@ struct PausedOverlaps2D {
 		int64_t target_id = 0;
 		int type = 0; // BulletVolley2D::CollisionType
 		uint64_t epoch = 0; // the bullet's collision epoch when it parked
-		int pairs = 0; // shape pairs that started overlapping during the pause
+		int pairs = 0; // shape pairs that started overlapping during the pause (= shapes.size())
+		std::vector<int> shapes; // the target shape of each of those pairs
 		int records = 0; // queued records parked mid-drain under this key
 		// The first parked record's queue-time target motion (bounce math).
 		bool snapshot = false;
@@ -48,13 +51,15 @@ struct PausedOverlaps2D {
 	bool contains(int bullet_index, int64_t target_id, int type) const {
 		return index.find(Key{ bullet_index, target_id, type }) != index.end();
 	}
-	// One more overlapping shape pair of this target (a physics ADDED). The
-	// first epoch stays.
-	void add(int bullet_index, int64_t target_id, int type, uint64_t epoch) {
+	// One more overlapping shape pair of this target (a physics ADDED of its
+	// shape `target_shape`). The first epoch stays.
+	void add(int bullet_index, int64_t target_id, int type, uint64_t epoch, int target_shape) {
 		const Key key{ bullet_index, target_id, type };
 		const auto found = index.find(key);
 		if (found != index.end()) {
-			++entries[found->second].pairs;
+			Entry &entry = entries[found->second];
+			entry.shapes.push_back(target_shape);
+			entry.pairs = (int)entry.shapes.size();
 			return;
 		}
 		index.emplace(key, (uint32_t)entries.size());
@@ -63,6 +68,7 @@ struct PausedOverlaps2D {
 		entry.target_id = target_id;
 		entry.type = type;
 		entry.epoch = epoch;
+		entry.shapes.push_back(target_shape);
 		entry.pairs = 1;
 		entries.push_back(entry);
 	}
@@ -95,9 +101,10 @@ struct PausedOverlaps2D {
 			entry->position_valid = position_valid;
 		}
 	}
-	// One shape pair ended during the pause: the overlap replays only after
-	// the last one is gone.
-	void remove(int bullet_index, int64_t target_id, int type) {
+	// The pair of target shape `target_shape` ended during the pause: the
+	// overlap replays only after the last parked pair is gone. A pair that
+	// was never parked (it began before the pause) ends nothing here.
+	void remove(int bullet_index, int64_t target_id, int type, int target_shape) {
 		const auto found = index.find(Key{ bullet_index, target_id, type });
 		if (found == index.end()) {
 			return;
@@ -108,11 +115,22 @@ struct PausedOverlaps2D {
 			return;
 		}
 		Entry &entry = entries[slot];
-		if (entry.pairs > 1) {
-			--entry.pairs;
+		bool parked = false;
+		for (size_t k = 0; k < entry.shapes.size(); ++k) {
+			if (entry.shapes[k] == target_shape) {
+				entry.shapes[k] = entry.shapes.back();
+				entry.shapes.pop_back();
+				parked = true;
+				break;
+			}
+		}
+		if (!parked) {
 			return;
 		}
-		entry.pairs = 0;
+		entry.pairs = (int)entry.shapes.size();
+		if (entry.pairs > 0) {
+			return;
+		}
 		if (entry.records > 0) {
 			return; // a parked mid-drain record already happened: it still replays
 		}

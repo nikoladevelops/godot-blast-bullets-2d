@@ -148,6 +148,42 @@ func test_a_partial_multishape_exit_keeps_the_parked_overlap() -> void:
 	assert_eq(v.get_bullet_collision_count(0), 1, "and counts it")
 
 
+## The reverse: a shape pair counted BEFORE the pause ends during it while
+## another shape of the same target, entered during the pause, still
+## overlaps. That REMOVED belongs to a pair that was never parked: the
+## parked one still replays once (the unpaused run counts both entries).
+func test_an_exit_of_a_pair_counted_before_the_pause_keeps_the_parked_overlap() -> void:
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(500, 0)
+	wall.collision_layer = 4
+	wall.collision_mask = 0
+	for spec in [[Vector2(-20, 0), 80.0], [Vector2(30, 0), 60.0]]: # A spans -60..20, B 0..60
+		var cs := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(spec[1], 80)
+		cs.shape = box
+		cs.position = spec[0]
+		wall.add_child(cs)
+	add(wall)
+	await physics(2)
+	var v: BulletVolley2D = factory.spawn_volley(_data())
+	v.teleport_bullet(0, Vector2(460, 0)) # inside A only
+	for k in 10:
+		await physics(1)
+		if hits >= 1:
+			break
+	assert_eq(hits, 1, "A counted before the pause")
+	_pause()
+	v.teleport_bullet(0, Vector2(510, 0)) # enters B (still in A): parked
+	await physics(3)
+	v.teleport_bullet(0, Vector2(540, 0)) # leaves A (counted before), still in B
+	await physics(3)
+	_resume()
+	await physics(8)
+	assert_eq(hits, 2, "B's overlap replays once on resume")
+	assert_eq(v.get_bullet_collision_count(0), 2, "and counts")
+
+
 ## The queue readout sees what the flush queued, one frame before the drain:
 ## the record names the bullet, the target, its kind (0 area / 1 body) and the
 ## queue-time collision epoch (0 is a valid epoch, so only the row matters).

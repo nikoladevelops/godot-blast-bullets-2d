@@ -1696,7 +1696,7 @@ public:
 	// replayed once on resume: exactly-once, no physics rescan, and overlaps
 	// already counted before the pause are never re-reported.
 	PausedOverlaps2D paused_overlaps;
-	_ALWAYS_INLINE_ void park_paused_overlap(PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int bullet_index, CollisionType type);
+	_ALWAYS_INLINE_ void park_paused_overlap(PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int target_shape, int bullet_index, CollisionType type);
 
 	// Called by the factory when processing resumes: queue every parked
 	// overlap whose bullet is still the same live bullet, through the normal
