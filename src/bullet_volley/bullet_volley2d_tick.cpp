@@ -490,11 +490,17 @@ void BulletVolley2D::move_bullets(double delta) {
 				if (!survived_user_code(loop_self_id) || is_queued_for_deletion()) {
 					return; // a shard/reach handler asked for a free refused by the guard
 				}
-				// The handler may have started a new life, left the flock (its
-				// turn buffer is gone) or reset the bounce frames: the rest of
-				// this tick's context is stale, the remaining bullets move next tick.
-				if (get_life_id() != loop_life || (t.flock_rate != nullptr && (flock_turn_rate.data() != t.flock_rate || (int)flock_turn_rate.size() != amount_bullets)) || (t.bounce_frames != nullptr && all_bounce_frame.data() != t.bounce_frames)) {
+				// The handler may have started a new life, re-armed the graze
+				// zones, left the flock (its turn buffer is gone) or reset the
+				// bounce frames: this tick's context is stale, the remaining
+				// bullets move next tick.
+				if (get_life_id() != loop_life || (t.graze && (graze_zone_slots != t.graze_zone_slots || graze_state.size() != (size_t)amount_bullets * (size_t)graze_zone_slots)) || (t.flock_rate != nullptr && (flock_turn_rate.data() != t.flock_rate || (int)flock_turn_rate.size() != amount_bullets)) || (t.bounce_frames != nullptr && all_bounce_frame.data() != t.bounce_frames)) {
 					break;
+				}
+				// A rescan of the graze targets (its vectors reallocated) is read
+				// again, in place, like the next volley of this sweep would.
+				if (t.graze && graze_tick_view_stale(t.graze_zone_slots)) {
+					prepare_graze_tick();
 				}
 				// Its own curves may have been dropped (the last Ref frees them).
 				b.curves = (i < (int)all_bullet_curves_data.size() && all_bullet_curves_data[i].is_valid()) ? all_bullet_curves_data[i].ptr() : nullptr;

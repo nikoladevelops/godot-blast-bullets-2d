@@ -240,6 +240,14 @@ GrazeTargetList2D *BulletVolley2D::graze_target_list() {
 	return graze_target_group.is_empty() ? nullptr : bullet_factory->get_graze_default_detector().list_for_group(graze_target_group, *bullet_factory);
 }
 
+bool BulletVolley2D::graze_tick_view_stale(int zone_slots) const {
+	if (graze_zone_slots != zone_slots || graze_state.size() != (size_t)amount_bullets * (size_t)graze_zone_slots || bullet_factory == nullptr) {
+		return true;
+	}
+	const GrazeDetector2D *now = graze_detector != nullptr ? graze_detector.get() : &bullet_factory->get_graze_default_detector();
+	return now != graze_tick_detector || now->mutations != graze_tick_detector_mutations;
+}
+
 void BulletVolley2D::prepare_graze_tick() {
 	graze_tick_active = false;
 	if (graze_zone_slots <= 0 || bullet_factory == nullptr || graze_state.size() != (size_t)amount_bullets * (size_t)graze_zone_slots) {
@@ -255,6 +263,8 @@ void BulletVolley2D::prepare_graze_tick() {
 	// when few (inline) or when this volley's owner spawner is one of them.
 	GrazeTickTargets2D &tg = graze_tick_targets;
 	const GrazeTargetList2D *list = graze_target_list();
+	graze_tick_detector = graze_detector != nullptr ? graze_detector.get() : &bullet_factory->get_graze_default_detector();
+	graze_tick_detector_mutations = graze_tick_detector->mutations;
 	tg.count = 0;
 	tg.inline_count = 0;
 	tg.sorted = false;

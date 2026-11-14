@@ -2974,9 +2974,10 @@ public:
 		bool sorted = false;
 		real_t slab_reach = 0.0;
 		const uint32_t *order = nullptr;
-		// The list's stable slots (valid during this tick's move only: no
-		// user code runs in between): slot -> target id, and the serial of
-		// each slot's last change.
+		// The list's stable slots (valid during this tick's move only; a
+		// trail shard handler inside the move that rescans the list makes the
+		// loop read them again: graze_tick_view_stale): slot -> target id,
+		// and the serial of each slot's last change.
 		const uint64_t *slot_ids = nullptr;
 		const uint64_t *slot_changed = nullptr;
 		uint32_t slot_count = 0;
@@ -3076,6 +3077,13 @@ public:
 	real_t graze_tick_shape_radius = 0.0;
 	std::vector<uint16_t> graze_state;
 	GrazeTickTargets2D graze_tick_targets;
+	// The detector this tick's targets came from and its mutation count then
+	// (never dereferenced unless it is still this volley's detector).
+	const GrazeDetector2D *graze_tick_detector = nullptr;
+	uint64_t graze_tick_detector_mutations = 0;
+	// True when user code inside the move loop may have changed what the
+	// graze tick reads in place (the list rescanned, the zones re-armed).
+	bool graze_tick_view_stale(int zone_slots) const;
 	GrazeTickZone2D graze_tick_zones[MAX_GRAZE_ZONES];
 	bool graze_tick_active = false;
 	// Zones that had live targets last tick (bit per zone): losing them
