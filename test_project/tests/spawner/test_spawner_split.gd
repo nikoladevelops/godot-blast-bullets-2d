@@ -178,6 +178,54 @@ func test_children_copy_the_spawn_data_and_keep_what_the_stage_keeps() -> void:
 	assert_null(d.flock_get(), "no flock")
 
 
+## Every Array and Packed* property of a spawn data Resource, as text.
+func _array_fingerprint(data: Resource) -> Dictionary:
+	var out := {}
+	for prop in data.get_property_list():
+		var t: int = prop["type"]
+		if t == TYPE_ARRAY or (t >= TYPE_PACKED_BYTE_ARRAY and t <= TYPE_PACKED_VECTOR4_ARRAY):
+			out[prop["name"]] = var_to_str(data.get(prop["name"]))
+	return out
+
+
+## The split children spawn from a copy of the parent's data without its
+## per-bullet arrays. Resource.duplicate(false) SHARES Array properties
+## (probed: is_same(a.arr, copy.arr)), so emptying the copy's arrays in place
+## emptied the game's own spawn data: after the first split every later shot
+## of that data flew at speed 0. The data is the game's: nothing touches it.
+func test_a_split_never_changes_the_spawn_data_it_copies() -> void:
+	var d := H.make_volley_data(2, 120.0, DT * 0.5)
+	d.all_bullet_rotation_data = [H.make_rotation(0.0), H.make_rotation(0.0)]
+	d.all_bullet_gravity = [Vector2(0, 1), Vector2(0, 2)]
+	d.all_bullet_life_times = PackedFloat64Array([DT * 0.5, DT * 0.5])
+	d.bullets_current_collision_count = [0, 0]
+	d.all_bullets_custom_data = [Resource.new(), Resource.new()]
+	d.use_bullet_colors = true
+	d.bullet_colors = PackedColorArray([Color.RED, Color.BLUE])
+	var before := _array_fingerprint(d)
+	var sp := make_spawner(d, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.split_enabled = true
+	sp.split_data = _chain(3)
+	handle_events(sp)
+	await idle(1)
+	assert_not_null(_fire(sp), "fires")
+	for i in 10:
+		await idle(1)
+		if not factory_splits.is_empty() or factory.debug_get_split_stats()["children_total"] > 0:
+			break
+	assert_gt(int(factory.debug_get_split_stats()["children_total"]), 0, "the bullets split")
+	var after := _array_fingerprint(d)
+	var changed: Array[String] = []
+	for k in before:
+		if before[k] != after[k]:
+			changed.append("%s: %s -> %s" % [k, before[k], after[k]])
+	assert_eq(changed.size(), 0, "the split changed the spawn data: " + "; ".join(changed))
+	# And the next shot still flies at the data's speed.
+	var v := _fire(sp)
+	assert_not_null(v, "fires again")
+	if v != null:
+		assert_almost_eq(v.get_bullet_velocity(0).length(), 120.0, 0.01, "the next shot keeps its speed")
+
 func test_keep_homing_lets_the_spawner_aim_the_children() -> void:
 	var target := Node2D.new()
 	target.position = Vector2(300, 0)

@@ -179,18 +179,21 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 	if (copy.is_null()) {
 		return source;
 	}
-	copy->bullets_current_collision_count.clear();
-	copy->all_bullets_custom_data.clear();
-	copy->all_bullet_speed_data.clear();
-	copy->all_bullet_rotation_data.clear();
-	copy->all_bullet_curves_data.clear();
-	copy->all_bullet_movement_pattern_paths.clear();
-	copy->all_bullet_movement_pattern_face_movement_directions.clear();
-	copy->all_bullet_movement_pattern_repeats.clear();
-	copy->all_bullet_wobble_data.clear();
-	copy->all_bullet_gravity.clear();
-	copy->bullet_colors.clear(); // the children wear their parent bullet's color (SplitRequest2D::color)
-	copy->all_bullet_life_times.clear();
+	// A shallow duplicate SHARES its Array properties with the source (Godot's
+	// Resource::duplicate(false)): clearing them in place emptied the game's
+	// own spawn data. Each one gets a fresh empty array instead.
+	copy->bullets_current_collision_count = TypedArray<int>();
+	copy->all_bullets_custom_data = TypedArray<Resource>();
+	copy->all_bullet_speed_data = TypedArray<BulletSpeedData2D>();
+	copy->all_bullet_rotation_data = TypedArray<BulletRotationData2D>();
+	copy->all_bullet_curves_data = TypedArray<BulletCurvesData2D>();
+	copy->all_bullet_movement_pattern_paths = TypedArray<NodePath>();
+	copy->all_bullet_movement_pattern_face_movement_directions = TypedArray<bool>();
+	copy->all_bullet_movement_pattern_repeats = TypedArray<bool>();
+	copy->all_bullet_wobble_data = TypedArray<BulletWobbleData2D>();
+	copy->all_bullet_gravity = TypedArray<Vector2>();
+	copy->bullet_colors = PackedColorArray(); // the children wear their parent bullet's color (SplitRequest2D::color)
+	copy->all_bullet_life_times = PackedFloat64Array();
 	const Callable on_changed = callable_mp(this, &BulletFactory2D::split_source_changed).bind(id);
 	if (!source->is_connected("changed", on_changed)) {
 		source->connect("changed", on_changed);
