@@ -1918,3 +1918,47 @@ func test_play_effect_animation_survives_a_handler_replacing_the_layers() -> voi
 	assert_true(is_instance_valid(v), "the volley survived the nested rebuild")
 	assert_false(switched, "the superseded switch reports false")
 	expect_no_errors()
+
+
+static func _fresh_curves() -> BulletCurvesData2D:
+	var c := BulletCurvesData2D.new()
+	c.movement_speed_curve = H.make_flat_curve(100.0)
+	return c
+
+
+## A trail shard turning visible inside the move loop runs its handlers
+## (user code) while the loop still reads the bullet's own curves, the
+## shared curves and the flock turn buffer: a handler dropping the last Ref
+## of a curves resource or leaving the flock must never leave the loop
+## reading or writing freed memory (AddressSanitizer runs this suite).
+func test_a_trail_handler_dropping_what_the_move_loop_reads_is_survived(what: String = use_parameters(["own_curves", "shared_curves", "flock_leave"])) -> void:
+	var d := H.make_volley_data(3, 50.0, 30.0)
+	d.effect_layers = [H.make_effect_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 1)]
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	for i in 3:
+		v.bullet_set_curves_data(i, _fresh_curves()) # the volley holds the last Refs
+	v.set_shared_bullet_curves_data(_fresh_curves())
+	var flock := H.make_flock(1.0, 1.0, 1.0)
+	flock.turn_smoothing_sec = 0.2
+	v.flock_join(flock)
+	var shards: Array = v.get_children().filter(func(c): return c is MultiMeshInstance2D)
+	assert_eq(shards.size(), 1, "one trail shard")
+	var fired := []
+	shards[0].visibility_changed.connect(func() -> void:
+		if not fired.is_empty():
+			return
+		fired.append(1)
+		match what:
+			"own_curves":
+				v.all_bullets_clear_curves_data()
+			"shared_curves":
+				v.remove_shared_bullet_curves_data()
+			"flock_leave":
+				v.flock_leave()
+	)
+	for k in 3:
+		step_factory(1)
+	assert_eq(fired.size(), 1, "the shard handler ran inside the tick")
+	for i in 3:
+		assert_true(v.get_bullet_transform(i).origin.is_finite(), "%s: bullet %d finite" % [what, i])
+	assert_eq(v.debug_check_invariants(), "", "consistent")
