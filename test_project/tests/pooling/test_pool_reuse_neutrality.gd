@@ -527,6 +527,30 @@ func test_a_frameless_life_starts_with_a_clean_animation_state() -> void:
 	assert_eq(_sprite_state(reused), _sprite_state(cold), "the animation state of a cold frameless volley")
 
 
+## A frameless life starts its animation clocks at zero too, also when the
+## pooled volley's last life was cleared in the middle of a frame.
+func test_a_frameless_life_starts_with_clean_animation_clocks() -> void:
+	var d := H.make_volley_data(2, 0.0, 5.0)
+	var sf := SpriteFrames.new()
+	sf.add_animation(&"walk")
+	sf.set_animation_speed(&"walk", 4.0)
+	for i in 3:
+		sf.add_frame(&"walk", ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)))
+	d.sprite_frames = sf
+	d.animation = &"walk"
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await idle(3)
+	assert_gt(float(v.debug_get_clocks()["anim_frame_time_left"]), 0.0, "mid-frame")
+	v.clear_all_bullets()
+	await idle(2)
+	var plain := H.make_volley_data(2, 0.0, 5.0)
+	plain.sprite_frames = null
+	var reused: BulletVolley2D = factory.spawn_volley(plain)
+	assert_eq(reused, v, "the pooled instance is reused")
+	var cold: BulletVolley2D = factory.spawn_volley(plain)
+	assert_eq(reused.debug_get_clocks(), cold.debug_get_clocks(), "the clocks of a cold frameless volley")
+
+
 ## A pooled handle refuses new frames and effect layers: nothing a script
 ## hands it is kept alive while it waits in the pool.
 func test_a_pooled_handle_keeps_no_frames_or_layers() -> void:

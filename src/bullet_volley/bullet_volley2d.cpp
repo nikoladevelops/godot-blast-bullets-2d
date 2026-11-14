@@ -396,6 +396,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	pickup_magnet_started = false;
 	pickup_time_scale_owner_id = 0;
 	anim_frame_index = 0;
+	anim_frame_time_left = 0.0; // a frameless life never rebuilds it
 	anim_paused = false;
 	anim_finished = false;
 	anim_finished_event_pending = false;
