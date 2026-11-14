@@ -82,6 +82,24 @@ void BulletFactory2D::drop_pending_splits() {
 	}
 }
 
+void BulletFactory2D::prune_dead_split_templates() {
+	std::vector<Ref<BulletVolleyData2D>> dead;
+	for (auto it = split_templates.begin(); it != split_templates.end();) {
+		if (ObjectDB::get_instance(ObjectID(it->first)) == nullptr) {
+			dead.push_back(std::move(it->second));
+			it = split_templates.erase(it);
+		} else {
+			++it;
+		}
+	}
+	// A copy keeps its source's script: the last Ref's PREDELETE is user
+	// code, dropped from the local (the map is already consistent) under the
+	// guard (a free of this factory is refused and finished with queue_free).
+	if (!dead.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { dead.clear(); });
+	}
+}
+
 void BulletFactory2D::drop_pending_splits_for_key(const PoolKey &key) {
 	std::vector<SplitRequest2D> dropped;
 	take_split_requests_if(dropped, [&](const SplitRequest2D &r) { return r.parent_key == key; });
@@ -167,6 +185,8 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 	if (found != split_templates.end()) {
 		return found->second;
 	}
+	// Spawn data that is gone splits nothing again: its template goes first.
+	prune_dead_split_templates();
 	// Bounded: spawn data replaced many times (a spawner duplicates its data
 	// after every edit) must not grow the cache forever.
 	if (split_templates.size() >= 64) {
@@ -234,6 +254,14 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 	split_stats_flushed_last = 0;
 	split_stats_children_last = 0;
 	split_stats_carried_last = 0;
+	// Freed spawn data with no new split to come is noticed here too (every
+	// 512 sweeps: at most 64 ObjectDB lookups).
+	if (!split_templates.empty() && !split_flush_running && (sweep_counter & 511) == 0) {
+		prune_dead_split_templates();
+		if (!alive) {
+			return false;
+		}
+	}
 	if (pending_splits.empty() || split_flush_running) {
 		return true;
 	}

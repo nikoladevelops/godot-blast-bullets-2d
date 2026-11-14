@@ -226,6 +226,47 @@ func test_a_split_never_changes_the_spawn_data_it_copies() -> void:
 	if v != null:
 		assert_almost_eq(v.get_bullet_velocity(0).length(), 120.0, 0.01, "the next shot keeps its speed")
 
+## Five enemies, each with its own spawn data (a game duplicates it per
+## enemy), split once and are freed. The child templates the factory cached
+## for that data kept every freed enemy's SpriteFrames alive (up to 64).
+func _split_and_free_enemies(n: int) -> Array:
+	var chain := _chain(2)
+	var frames: Array = []
+	for k in n:
+		var d := H.make_volley_data(2, 100.0, DT * 0.5)
+		frames.append(weakref(d.sprite_frames))
+		var sp := make_spawner(d, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+		sp.split_data = chain
+		sp.split_enabled = true
+		handle_events(sp)
+		await idle(1)
+		assert_not_null(_fire(sp), "enemy %d fires" % k)
+		await idle(4)
+		sp.free()
+		await idle(1)
+	return frames
+
+
+func _alive(refs: Array) -> int:
+	return refs.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
+
+
+func test_the_template_of_freed_spawn_data_goes_with_the_next_split() -> void:
+	var frames: Array = await _split_and_free_enemies(5)
+	assert_gt(int(factory.debug_get_split_stats()["children_total"]), 0, "they split")
+	# One more enemy splits: its template is made, the dead ones go.
+	var last: Array = await _split_and_free_enemies(1)
+	assert_lte(int(factory.debug_get_split_stats()["templates"]), 1, "only the newest template can remain")
+	assert_eq(_alive(frames), 0, "no freed enemy's SpriteFrames stays alive")
+	assert_eq(last.size(), 1, "the last enemy ran")
+
+
+func test_the_template_of_freed_spawn_data_goes_without_another_split() -> void:
+	var frames: Array = await _split_and_free_enemies(3)
+	await idle(520) # the factory looks every 512 sweeps
+	assert_eq(int(factory.debug_get_split_stats()["templates"]), 0, "no template of freed data remains")
+	assert_eq(_alive(frames), 0, "no freed enemy's SpriteFrames stays alive")
+
 func test_keep_homing_lets_the_spawner_aim_the_children() -> void:
 	var target := Node2D.new()
 	target.position = Vector2(300, 0)

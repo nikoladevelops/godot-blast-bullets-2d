@@ -1140,6 +1140,9 @@ private:
 	bool flush_splits(const bool &alive);
 	// Drops every pending split (reset, free_active_bullets, teardown).
 	void drop_pending_splits();
+	// Drops the cached child templates of spawn data that no longer exists
+	// (nothing splits from it again; the copy kept its frames and shapes alive).
+	void prune_dead_split_templates();
 	void drop_split_requests_guarded(std::vector<SplitRequest2D> &dropped);
 	// Moves the pending requests `pred` picks into `out` (kept order), never
 	// destroying one here: a dropped Ref's PREDELETE is user code.
