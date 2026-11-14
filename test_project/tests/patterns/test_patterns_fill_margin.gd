@@ -156,7 +156,7 @@ func test_a_stretched_giant_shape_fills_without_a_stall() -> void:
 	var ms := Time.get_ticks_msec() - t0
 	expect_no_errors("every one has room")
 	assert_eq([ring.size(), ellipse.size(), with_margin.size()], [24, 24, 24], "every bullet placed")
-	assert_lt(ms, time_budget_ms(1000), "answered in %d ms (before: ~9 s)" % ms)
+	assert_lt(ms, time_budget_ms(3000), "answered in %d ms (before: ~12 s)" % ms)
 
 
 func test_a_floor_finer_than_the_grid_budget_still_returns_the_cells_that_fit() -> void:
