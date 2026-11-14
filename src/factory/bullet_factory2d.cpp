@@ -736,12 +736,18 @@ void BulletFactory2D::teleport_shift_all_bullets(const Vector2 &shift_amount) {
 		UtilityFunctions::push_error("teleport_shift_all_bullets: shift_amount must be finite, nothing moved.");
 		return;
 	}
-	int volley_amount = static_cast<int>(all_volleys.size());
-
-	for (int i = 0; i < volley_amount; ++i) {
-		BulletVolley2D *bullets = all_volleys[i];
+	// A teleport writes trails at once, and a trail shard's set_visible runs
+	// its visibility_changed handlers (user code): one may free a volley
+	// (swap-removed from all_volleys) or this factory. Walk an id-checked
+	// snapshot and stop when the factory died.
+	const LifeWatch watch = watch_life();
+	for (const VolleyIterationEntry &entry : snapshot_volley_entries()) {
+		BulletVolley2D *bullets = resolve_iteration_entry(entry.id, entry.volley);
 		if (bullets != nullptr && !bullets->is_queued_for_deletion()) {
 			bullets->teleport_shift_all_bullets(shift_amount);
+			if (watch.died()) {
+				return;
+			}
 		}
 	}
 }
