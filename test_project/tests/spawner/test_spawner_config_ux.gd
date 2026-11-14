@@ -33,6 +33,41 @@ func test_offset_space_global_vs_local() -> void:
 	assert_eq(sp.spawn_position_offset_space, BulletSpawner2D.SPAWN_OFFSET_LOCAL, "invalid space rejected")
 
 
+## A spawner out of the tree shoots from its generator (still in it): a
+## Local offset turns with that generator there too, like in the tree.
+func test_a_detached_spawner_turns_its_local_offset_with_the_generator(cls: String = use_parameters(["BulletSpawner2D", "LaserSpawner2D"])) -> void:
+	var gen: Node2D = add(Node2D.new())
+	gen.position = Vector2(200, 100)
+	gen.rotation = PI / 2.0
+	var sp: PatternSpawner2D = ClassDB.instantiate(cls)
+	sp.set_shooting_enabled(false)
+	if sp is BulletSpawner2D:
+		sp.spawn_data = H.make_volley_data(1, 0.0, 30.0)
+	else:
+		sp.laser_data = H.make_laser(0.0, 0.0, 5.0, 0.0)
+	sp.pattern_source = PatternSpawner2D.PATTERN_FROM_SELF
+	sp.helper_bullets_amount = 1
+	sp.position = Vector2(900, 100)
+	sp.spawn_position_offset = Vector2(50, 0)
+	sp.spawn_position_offset_space = PatternSpawner2D.SPAWN_OFFSET_LOCAL
+	add(sp)
+	sp.set_transforms_generator(gen)
+	sp.set_bullet_factory(factory)
+	var muzzles := []
+	var shots := []
+	var on_shot := func(x, _n) -> void: shots.append(x)
+	sp.connect("volley_fired" if sp is BulletSpawner2D else "laser_fired", on_shot)
+	for detached in [false, true]:
+		if detached:
+			sp.get_parent().remove_child(sp)
+		assert_true(sp.shoot_once(), "fires (detached %s)" % detached)
+		var shot: Object = shots[-1]
+		muzzles.append(shot.get_bullet_transform(0).origin if shot is BulletVolley2D else shot.get_beam_start(0))
+	assert_almost_eq(muzzles[0], Vector2(200, 150), Vector2(0.01, 0.01), "in the tree: the generator's frame")
+	assert_almost_eq(muzzles[1], Vector2(200, 150), Vector2(0.01, 0.01), "detached: the same muzzle")
+	sp.free()
+
+
 func test_preview_draws_the_offset(space: int = use_parameters([0, 1])) -> void:
 	var sp := make_preview_spawner(BulletSpawner2D.PATTERN_FROM_HELPER_STAR, 10)
 	sp.position = Vector2(400, 300)

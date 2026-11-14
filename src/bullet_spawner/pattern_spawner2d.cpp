@@ -299,8 +299,11 @@ Vector2 PatternSpawner2D::resolve_spawn_offset_global() const {
 		return Vector2();
 	}
 	if (spawn_position_offset_space == SPAWN_OFFSET_LOCAL) {
-		Node2D *base = is_inside_tree() ? get_effective_generator() : nullptr;
-		if (base != nullptr || shot_pose_active) {
+		// The frame shot_marker() reads: also a detached spawner's generator
+		// (still in the tree), never a detached spawner's own transform.
+		const Node2D *base = get_effective_generator();
+		const bool framed = base != nullptr && (base != this ? base->is_inside_tree() : is_inside_tree());
+		if (framed || shot_pose_active) {
 			const Vector2 v = shot_marker().basis_xform(spawn_position_offset);
 			if (v.is_finite()) {
 				return v;
