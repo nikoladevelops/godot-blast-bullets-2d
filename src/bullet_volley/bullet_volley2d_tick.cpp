@@ -952,8 +952,19 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_orbit(const MoveTick2D &t, BulletStep2
 	// a teleport, not motion.
 	const bool can_move = delta > 0.0 && speed > 0.0;
 	auto ring_slot = [&]() { return center + Vector2(o.radius, 0).rotated(o.angle); };
+	// A zero-delta tick of a rigid follower rides the center's move 1:1 and
+	// never closes a gap to its slot (the lock tick may stop short of it):
+	// with no time passing, a snap would be a teleport.
+	const bool frozen_rigid = already_locked && o.rigid_follow && !(delta > 0.0);
+	const Vector2 center_shift = center - o.last_center;
+	if (already_locked) {
+		o.last_center = center;
+	}
 	bool on_ring = false; // moving along the ring this tick (drives the facing)
-	if (already_locked && o.direction == DontMove) {
+	if (frozen_rigid) {
+		b.velocity_delta = center_shift.is_finite() ? center_shift : Vector2(0, 0);
+		on_ring = true;
+	} else if (already_locked && o.direction == DontMove) {
 		// Escort: a fixed ring slot (angle set at lock time) that translates
 		// with the target; rigid follow holds it regardless of speed.
 		if (o.rigid_follow || can_move) {
@@ -1561,6 +1572,7 @@ _ALWAYS_INLINE_ bool BulletVolley2D::advance_movement_pattern(const Ref<Curve2D>
 _ALWAYS_INLINE_ void BulletVolley2D::orbit_stamp_lock(OrbitingData &orbiting_data, const Vector2 &center, const HomingTargetDeque &deque) {
 	orbiting_data.is_locked_orbiting = true;
 	orbiting_data.locked_center = center;
+	orbiting_data.last_center = center;
 	orbiting_data.locked_target_type = deque.get_current_target_type();
 	orbiting_data.locked_target_identity = orbit_target_identity(deque);
 }

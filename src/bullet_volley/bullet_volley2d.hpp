@@ -1928,6 +1928,10 @@ public:
 		OrbitingLockPolicy lock_policy = RelockAlways;
 		bool rigid_follow = true;
 		Vector2 locked_center{ 0, 0 };
+		// The ring center of the bullet's last locked tick: a zero-delta tick
+		// moves a rigid follower by exactly the center's move since then (no
+		// time passes, so no snap onto the slot).
+		Vector2 last_center{ 0, 0 };
 		HomingType locked_target_type = NotHoming;
 		uint64_t locked_target_identity = 0;
 		OrbitingData() = default;

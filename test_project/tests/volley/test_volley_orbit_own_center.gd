@@ -43,6 +43,44 @@ func test_a_zero_delta_tick_moves_no_orbiting_bullet() -> void:
 		assert_almost_eq(v.get_bullet_transform(b).origin, before[b], Vector2(0.01, 0.01), "bullet %d did not move on a zero step" % b)
 
 
+## The tick right after the lock: the lock tick spends one step and may stop
+## short of its ring slot; a frozen world (hit-stop: time_scale 0) must not
+## snap that gap. A rigid follower still rides its target 1:1 on a zero step.
+func test_a_zero_delta_tick_right_after_the_lock_moves_only_with_the_target(direction: int = use_parameters([BulletVolley2D.OrbitRight, BulletVolley2D.OrbitLeft, BulletVolley2D.DontMove])) -> void:
+	var problems: Array[String] = []
+	for speed in [160.0, 300.0, 90.0]:
+		for start_y in [0.0, 7.0, 13.0, 21.0]:
+			var d := _orbit_data()
+			d.transforms = [Transform2D(0.0, Vector2(0, start_y))]
+			d.all_bullet_speed_data = [H.make_speed(speed)]
+			var target: Node2D = add(Node2D.new())
+			target.position = Vector2(250, 0)
+			var v: BulletVolley2D = factory.spawn_volley(d)
+			v.bullet_homing_push_back_node2d_target(0, target)
+			v.bullet_enable_orbiting(0, RADIUS, direction, BulletVolley2D.FaceTarget)
+			for i in 600:
+				factory.debug_advance_time(1.0 / 60.0)
+				if v.bullet_is_orbiting_locked(0):
+					break
+			if not v.bullet_is_orbiting_locked(0):
+				problems.append("speed %s y %s: never locked" % [speed, start_y])
+				continue
+			var before := v.get_bullet_transform(0).origin
+			factory.debug_advance_time(0.0)
+			var moved := v.get_bullet_transform(0).origin - before
+			if moved.length() > 1e-4:
+				problems.append("speed %s y %s: a zero step moved %s" % [speed, start_y, moved])
+			# The target jumps during the freeze: a rigid follower rides it 1:1.
+			target.position += Vector2(10, 5)
+			before = v.get_bullet_transform(0).origin
+			factory.debug_advance_time(0.0)
+			moved = v.get_bullet_transform(0).origin - before
+			if moved.distance_to(Vector2(10, 5)) > 1e-3:
+				problems.append("speed %s y %s: a zero step with the target moved by (10, 5) moved %s" % [speed, start_y, moved])
+			v.disable_bullet(0)
+			await idle(1)
+	assert_eq(problems.size(), 0, "\n".join(problems))
+
 func test_each_bullet_stays_on_its_own_ring_across_zero_and_real_ticks() -> void:
 	var v := _locked_volley()
 	await idle(1)
