@@ -15,6 +15,12 @@ class BulletAttachment2D : public Node2D {
 	GDCLASS(BulletAttachment2D, Node2D)
 
 public:
+	// Member Refs (source_scene) drop in the C++ destructor, after PREDELETE: a
+	// script Resource among them whose PREDELETE frees this node again is
+	// refused (PREDELETE checks `destroying`), never deleted twice.
+	~BulletAttachment2D() { destroying = true; }
+	bool destroying = false;
+
 	// Pool tracking so a manually freed pooled attachment removes itself instead of
 	// dangling. Managed by BulletAttachmentObjectPool2D::push/pop/free and the factory
 	// teardown path; never set these by hand.

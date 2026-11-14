@@ -17,6 +17,10 @@ void BulletAttachment2D::_notification(int p_what) {
 	if (p_what != NOTIFICATION_PREDELETE) {
 		return;
 	}
+	if (destroying) {
+		cancel_free(); // a free from user code the destructor ran (a dropped member Ref)
+		return;
+	}
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}

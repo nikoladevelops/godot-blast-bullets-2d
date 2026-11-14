@@ -970,9 +970,10 @@ func test_every_node_resource_property_survives_a_predelete_that_frees_its_node(
 ## destructor): a script Resource among them whose PREDELETE frees that node
 ## again must be refused, never deleted twice (it crashed with a double free:
 ## the node is still a valid instance until the engine's ~Object). Every
-## plugin node that holds user Resources: volley, laser, both spawners and
-## the factory (its one-shot effect bakes keep their layers).
-func test_a_resource_freeing_its_holder_while_the_holder_is_destroyed_is_refused(holder: String = use_parameters(["volley", "laser", "bullet_spawner", "laser_spawner", "factory"])) -> void:
+## plugin node that holds user Resources: volley, laser, both spawners, the
+## factory (its one-shot effect bakes keep their layers) and an attachment
+## (it keeps the PackedScene it was instantiated from).
+func test_a_resource_freeing_its_holder_while_the_holder_is_destroyed_is_refused(holder: String = use_parameters(["volley", "laser", "bullet_spawner", "laser_spawner", "factory", "attachment"])) -> void:
 	var t: Array[Transform2D] = [Transform2D.IDENTITY]
 	var victim: Node
 	match holder:
@@ -1004,6 +1005,18 @@ func test_a_resource_freeing_its_holder_while_the_holder_is_destroyed_is_refused
 			assert_gte(f.spawn_layer_effect(fx[0], Transform2D.IDENTITY), 0, "the effect plays")
 			fx.clear()
 			victim = f
+		"attachment":
+			var script := GDScript.new()
+			script.source_code = "extends PackedScene\nvar target_id := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tBulletFactory2D.debug_free_like_release(instance_from_id(target_id))\n"
+			assert_eq(script.reload(), OK, "hostile scene compiles")
+			var packed := make_probe_scene()
+			packed.set_script(script)
+			var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 30.0))
+			v.bullet_set_attachment(0, packed, Vector2.ZERO, true)
+			victim = v.bullet_get_attachment(0)
+			assert_not_null(victim, "the attachment is live")
+			packed.set("target_id", victim.get_instance_id())
+			packed = null # the attachment keeps the scene's last Ref
 	# The holder keeps the hostile resource's last Ref; freeing the holder
 	# drops it inside the holder's own destruction.
 	victim.free()
