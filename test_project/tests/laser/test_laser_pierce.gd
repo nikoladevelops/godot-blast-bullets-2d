@@ -181,6 +181,25 @@ func test_a_handler_that_ends_the_laser_stops_the_hits_of_that_tick() -> void:
 	assert_eq(l.get_phase(), LaserVolley2D.PHASE_FADING, "fading")
 
 
+## The same from laser_pierce_ended, which runs before the tick's hits: a
+## repeat due on a staying target and a new contact neither hit nor start.
+func test_a_pierce_ended_handler_that_ends_the_laser_stops_the_hits_of_that_tick() -> void:
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.25)
+	d.hit_interval_sec = DT # a repeat every tick
+	var l := _fire(d)
+	_step(1)
+	assert_eq(_kinds(), ["start:A", "hit:A", "start:B", "hit:B", "start:C", "hit:C"], "all three on the first tick")
+	log_entries.clear()
+	b.position = Vector2(200, 800) # B leaves the beam
+	var newcomer := _target("D", 250.0) # a new contact next tick
+	factory.laser_pierce_ended.connect(func(_t: Object, laser: LaserVolley2D, _i: int) -> void: laser.end_laser(), CONNECT_ONE_SHOT)
+	await physics(1) # the space sees the move before the factory ticks
+	_step(1)
+	assert_eq(_kinds(), ["end:B", "end:A", "end:C"], "B ended; nothing hits or starts after; A and C end with the laser")
+	assert_eq(l.get_phase(), LaserVolley2D.PHASE_FADING, "fading")
+	assert_true(is_instance_valid(newcomer), "the newcomer was never touched")
+
+
 func test_two_beams_hit_on_their_own_index() -> void:
 	var up := make_area(Vector2(0, -150), Vector2(60, 20))
 	up.name = "U"

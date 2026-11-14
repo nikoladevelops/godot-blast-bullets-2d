@@ -728,6 +728,16 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 	}
 	b.contacts = next;
 	const CachedStringNames2D &names = CachedStringNames2D::get();
+	// A handler that stopped the hits: the contacts found this tick that never
+	// announced their start are dropped (an end is only ever sent after a start).
+	auto drop_unstarted = [&]() {
+		if (!alive_after_user_code(self_id, life)) {
+			return false;
+		}
+		std::vector<Contact> &list = beams[beam_index].contacts;
+		list.erase(std::remove_if(list.begin(), list.end(), [](const Contact &x) { return x.next_hit < 0.0; }), list.end());
+		return true;
+	};
 	for (const Contact &gone : ended) {
 		const uint64_t id = gone.id;
 		Object *target = ObjectDB::get_instance(ObjectID(id));
@@ -742,17 +752,12 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 			return false;
 		}
 	}
+	// An end handler that stopped the hits (end_laser) stops this tick's
+	// hits and starts too; every contact that ended was still announced.
+	if (!ended.empty() && !hitting_phase()) {
+		return drop_unstarted();
+	}
 	const double interval = d->hit_interval_sec;
-	// A handler that stopped the hits: the contacts found this tick that never
-	// announced their start are dropped (an end is only ever sent after a start).
-	auto drop_unstarted = [&]() {
-		if (!alive_after_user_code(self_id, life)) {
-			return false;
-		}
-		std::vector<Contact> &list = beams[beam_index].contacts;
-		list.erase(std::remove_if(list.begin(), list.end(), [](const Contact &x) { return x.next_hit < 0.0; }), list.end());
-		return true;
-	};
 	for (size_t k = 0; k < beams[beam_index].contacts.size(); ++k) {
 		// Re-read through the index: a handler may have rebuilt the vector.
 		Contact c = beams[beam_index].contacts[k];
