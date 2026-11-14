@@ -27,12 +27,12 @@ void BulletVolley2D::tick(double delta) {
 		return;
 	}
 	const uint64_t self_id = get_instance_id();
-	// Bounce bookkeeping runs only while armed; plain volleys skip it. The
-	// tick id advances BEFORE the drain: the one-bounce-per-bullet-per-tick
-	// guard compares against it, and a fresh ledger holds 0 (a volley whose
-	// first tick is a drain must not read as "already bounced this tick").
+	// The tick id advances BEFORE the drain and on EVERY tick: the
+	// one-bounce-per-bullet-per-tick guard compares against it, and a fresh
+	// ledger holds 0 (a volley whose first tick is a drain, or one a handler
+	// arms inside this drain, must not read as "already bounced this tick").
+	++bounce_tick_counter;
 	if (bounce_enabled()) {
-		++bounce_tick_counter;
 		bounce_last_delta = delta;
 	}
 	// 1. Hits first: the records were queued by the physics server for the

@@ -3026,3 +3026,36 @@ func test_a_bullet_flying_backwards_bounces_like_one_flying_forwards(kind: Strin
 	var moved := v.get_bullet_transform(0).origin - at
 	assert_gt(moved.x, 10.0, "%s: it flies away from the wall (moved %s)" % [kind, moved])
 	assert_almost_eq(v.get_bullet_velocity(0).x, 100.0, 1.0, "%s: the reflected flight" % kind)
+
+
+## Bounce armed from inside a hit handler (a live setter) never swallows the
+## other records of that drain: a fresh ledger must not read as "already
+## bounced this tick" in a volley that never ticked armed before (the second
+## bullet's record vanished: no hit, no bounce).
+func test_arming_bounce_inside_a_hit_handler_keeps_the_other_records() -> void:
+	var d := H.make_volley_data(2, 0.0, 30.0)
+	d.transforms = [Transform2D(0.0, Vector2(-300, 0)), Transform2D(0.0, Vector2(-300, 20))]
+	d.monitorable = true
+	d.set_collision_mask_from_array([3])
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.bullet_max_collision_count = 0
+	make_wall(Vector2(0, 0), Vector2(40, 40))
+	await physics(2)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await physics(2)
+	var hits := []
+	factory.body_entered.connect(func(_t: Object, vol: BulletVolley2D, i: int) -> void:
+		if hits.is_empty():
+			vol.set_bounce_mask(4)
+		hits.append(i)
+	)
+	v.teleport_bullet(0, Vector2(0, 0))
+	v.teleport_bullet(1, Vector2(0, 10))
+	for k in 8:
+		await physics(1)
+		if hits.size() >= 2:
+			break
+	# Bullet 0 hit (its handler armed bounce); bullet 1's record, drained after
+	# it, bounces off the now-bouncy wall instead of vanishing.
+	assert_eq([hits, [v.get_bullet_collision_count(0), v.get_bullet_collision_count(1)], [v.bullet_get_bounce_count(0), v.bullet_get_bounce_count(1)]],
+		[[0], [1, 0], [0, 1]], "hits, hit counts, bounce counts")
