@@ -109,6 +109,16 @@ func test_polyline_rejects_hostile_input() -> void:
 		"helper_generate_transforms_polyline: Path2D mode produced no points.",
 	])
 	assert_eq(BulletPatterns2D.helper_generate_transforms_polyline(0, Transform2D(), _points()).size(), 0, "zero is an empty, valid request")
+	# Non-finite start offset and facing offset (both distributions): one
+	# error and an empty array, never stacked or zero-basis bullets.
+	var bad := []
+	for v in [NAN, INF, -INF, 3.5e38]:
+		for dist in [BulletPatterns2D.POLYLINE_DISTRIBUTION_EVEN, BulletPatterns2D.POLYLINE_DISTRIBUTION_FIXED_SPACING]:
+			bad.append(BulletPatterns2D.helper_generate_transforms_polyline(8, Transform2D(), _points(), false, dist, 10.0, 0, 0, v).size())
+			expect_error_sequence(["helper_generate_transforms_polyline: start_offset and facing_offset_deg must be finite."])
+			bad.append(BulletPatterns2D.helper_generate_transforms_polyline(8, Transform2D(), _points(), false, dist, 10.0, 0, 0, 0.0, false, 0, v).size())
+			expect_error_sequence(["helper_generate_transforms_polyline: start_offset and facing_offset_deg must be finite."])
+	assert_eq(bad, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "every non-finite offset is refused")
 
 
 func test_polyline_even_closed_ring_never_doubles_the_seam() -> void:

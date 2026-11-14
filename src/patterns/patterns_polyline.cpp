@@ -288,6 +288,7 @@ PatternSlots2D BulletPatterns2D::generate_polyline2d(int transforms_amount, Tran
 	for (int i = 0; i < p.points.size(); ++i) {
 		PATTERN_REJECT_IF(!p.points[i].is_finite(), "points contain NaN/Inf.");
 	}
+	PATTERN_REJECT_IF(!Math::is_finite(p.start_offset) || !Math::is_finite(p.facing_offset_deg), "start_offset and facing_offset_deg must be finite.");
 	PolylineLayout2D layout;
 	layout.closed = p.closed;
 	layout.distribution = (int)p.distribution;
