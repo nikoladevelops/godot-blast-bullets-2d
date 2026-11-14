@@ -499,18 +499,48 @@ static int fill_scan_cells(const PackedVector2Array &poly, double spacing, bool 
 	if (margin > 0.0) {
 		segment_grid.build(poly, margin);
 	}
+	// Scanline crossings: edge i (from poly[j], j = i - 1) crosses row y when
+	// lo <= y < hi, exactly the (a.y > y) != (b.y > y) test. Rows ascend, so
+	// edges join the active list in order of lo and leave once hi <= y: a row
+	// costs its crossings, not every outline segment (a stretched shape has
+	// ~1M rows over a dense outline). Same crossings, same sorted xs.
+	struct ScanEdge2D {
+		double lo;
+		double hi;
+		int i;
+	};
+	std::vector<ScanEdge2D> edges;
+	edges.reserve((size_t)bn);
+	for (int i = 0, j = bn - 1; i < bn; j = i++) {
+		const double ay = (double)poly[i].y;
+		const double by = (double)poly[j].y;
+		if (ay != by && Math::is_finite(ay) && Math::is_finite(by)) {
+			edges.push_back(ScanEdge2D{ MIN(ay, by), MAX(ay, by), i });
+		}
+	}
+	std::sort(edges.begin(), edges.end(), [](const ScanEdge2D &l, const ScanEdge2D &r) { return l.lo < r.lo || (l.lo == r.lo && l.i < r.i); });
+	std::vector<ScanEdge2D> active;
+	size_t next_edge = 0;
 	for (double y = (double)mn.y; y <= (double)mx.y + 1e-9 && row <= max_rows; y += spacing, ++row) {
 		xs.clear();
-		for (int i = 0, j = bn - 1; i < bn; j = i++) {
-			const Vector2 a = poly[i];
-			const Vector2 b = poly[j];
-			if (((double)a.y > y) != ((double)b.y > y)) {
-				const double x_int = (double)b.x + (y - (double)b.y) / ((double)a.y - (double)b.y) * ((double)a.x - (double)b.x);
-				if (Math::is_finite(x_int)) {
-					xs.push_back(x_int);
-				}
+		while (next_edge < edges.size() && edges[next_edge].lo <= y) {
+			active.push_back(edges[next_edge++]);
+		}
+		size_t kept = 0;
+		for (size_t k = 0; k < active.size(); ++k) {
+			const ScanEdge2D &e = active[k];
+			if (!(e.hi > y)) {
+				continue; // ended below this row: rows only go up
+			}
+			active[kept++] = e;
+			const Vector2 a = poly[e.i];
+			const Vector2 b = poly[e.i == 0 ? bn - 1 : e.i - 1];
+			const double x_int = (double)b.x + (y - (double)b.y) / ((double)a.y - (double)b.y) * ((double)a.x - (double)b.x);
+			if (Math::is_finite(x_int)) {
+				xs.push_back(x_int);
 			}
 		}
+		active.resize(kept);
 		if (xs.empty()) {
 			continue;
 		}

@@ -144,6 +144,21 @@ func test_a_giant_shape_with_a_margin_hugging_its_inradius_stays_bounded() -> vo
 	assert_eq(v.size(), 1, "the one cell the budgeted grid holds")
 
 
+func test_a_stretched_giant_shape_fills_without_a_stall() -> void:
+	# A million px wide, a trillion tall: the grid budget keeps ~1M cells, but
+	# a scan that tests every outline segment per row cost rows x segments
+	# (~3 s for 24 bullets, ~10 s in a preview rebuild). Scanline crossings
+	# keep it at the rows plus the crossings.
+	var t0 := Time.get_ticks_msec()
+	var ring: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 24, Transform2D(), {"helper_outline_placement": FILL_INSIDE, "helper_ring_radius": 1000000.0, "helper_ring_y_scale": 1000000.0})
+	var ellipse: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_ELLIPSE, 24, Transform2D(), {"helper_outline_placement": FILL_INSIDE, "helper_ellipse_radius_x": 1000.0, "helper_ellipse_radius_y": 1.0e9})
+	var with_margin: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_ELLIPSE, 24, Transform2D(), {"helper_outline_placement": FILL_INSIDE, "helper_ellipse_radius_x": 1000.0, "helper_ellipse_radius_y": 1.0e9, "helper_outline_fill_margin": 100.0})
+	var ms := Time.get_ticks_msec() - t0
+	expect_no_errors("every one has room")
+	assert_eq([ring.size(), ellipse.size(), with_margin.size()], [24, 24, 24], "every bullet placed")
+	assert_lt(ms, time_budget_ms(1000), "answered in %d ms (before: ~9 s)" % ms)
+
+
 func test_a_floor_finer_than_the_grid_budget_still_returns_the_cells_that_fit() -> void:
 	# A 0.01 px floor on a 400 px shape asks for a 1.6 billion cell grid. The
 	# scan refuses such grids with "zero cells", which the search used to read
