@@ -253,9 +253,16 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 		if (!is_queued_for_deletion()) {
 			return false;
 		}
-		batch.clear();
+		// The requests hold user Resources: drop them last, from locals,
+		// under the guard (a stage's PREDELETE may free this factory).
+		std::vector<SplitRequest2D> dropped;
+		dropped.swap(batch);
+		for (SplitRequest2D &late : pending_splits) {
+			dropped.push_back(std::move(late));
+		}
 		pending_splits.clear();
 		split_flush_running = false;
+		drop_split_requests_guarded(dropped);
 		return true;
 	};
 	const uint64_t drop_epoch = split_drop_epoch;
@@ -440,8 +447,18 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 		}
 		pending_splits.swap(carried);
 	}
-	batch.clear(); // releases every Ref the batch held
+	// Releases every Ref the batch held: last, from a local, under the guard
+	// (a stage's PREDELETE may free this factory).
+	std::vector<SplitRequest2D> spent;
+	spent.swap(batch);
 	split_flush_running = false;
+	drop_split_requests_guarded(spent);
+	// The guard refused any free of this factory (queued instead): it still
+	// exists, and the emptied buffer goes back to the scratch (steady state
+	// allocates nothing). A nested flush may have used the scratch meanwhile.
+	if (split_flush_scratch.empty()) {
+		split_flush_scratch.swap(spent);
+	}
 	return true;
 }
 

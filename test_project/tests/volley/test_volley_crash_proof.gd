@@ -1026,6 +1026,39 @@ func test_a_resource_freeing_its_holder_while_the_holder_is_destroyed_is_refused
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
 
 
+## The split flush holds every request of its batch (stage, data, custom
+## data...): it drops them last, under the factory's guard, also when a
+## bullet_split handler queue_freed the factory ("stopped"). A scripted
+## stage whose PREDELETE frees the factory there (the release way) is
+## refused and finished with queue_free, never a write into freed memory.
+func test_a_split_stage_freeing_the_factory_when_the_flush_drops_it_is_survived(how: String = use_parameters(["end", "stopped"])) -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(2)
+	check_factory_after = false
+	var stage: BulletSplitStage2D = _hostile_of("BulletSplitStage2D", f)
+	stage.count = 1
+	var chain := BulletSplitData2D.new()
+	chain.stages = [stage]
+	var d := H.make_volley_data(1, 0.0, 30.0)
+	var v: BulletVolley2D = f.spawn_volley(d)
+	assert_true(v.split_set_data(chain, d), "armed")
+	assert_true(v.split_bullet(0), "a split queued")
+	chain.stages = []
+	stage = null # the queued request holds the stage's last Ref
+	var reports := []
+	f.bullet_split.connect(func(_p, _c, _ch, _d) -> void:
+		reports.append(1)
+		if how == "stopped":
+			f.queue_free()
+	)
+	f.debug_advance_time(1.0 / 60.0)
+	await idle(2)
+	assert_eq(reports.size(), 1, "the split was reported")
+	assert_false(is_instance_valid(f), "the factory is gone, freed once")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "the test factory is untouched")
+
+
 ## A split-armed spawner caches a duplicate of its spawn data, and a
 ## duplicate keeps the data's script and stored values: replacing or editing
 ## the data drops that copy, whose PREDELETE may free the spawner (the
