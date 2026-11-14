@@ -94,7 +94,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 260 files / 2876 tests, ~40 s, leak-checked
+python3 tools/run_tests.py                                       # 261 files / 2881 tests, ~40 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -359,7 +359,9 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
   suite `extends BlastTest`; R3 no GUT `wait_*_frames`; R4 `swallow_errors()`
   only in `volley/test_volley_crash_proof.gd`; R5 `at_least=true` expects
   need a `# lint: at-least <reason>` comment; R6 every suite listed in
-  `test_project/tests/README.md`; R7 no stray `print(` (only `print("BENCH`).
+  `test_project/tests/README.md`; R7 no stray `print(` (only `print("BENCH`);
+  R8 no suite function shadows a GutTest internal (names read from
+  `addons/gut/test.gd`).
 
 ### 7.2 Leak detection
 
@@ -398,6 +400,11 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
   ignores warnings: pin silence with `expect_warning_sequence([])`. A GDScript
   `push_warning` is not classified as a warning by GUT (the self-test canary
   uses a plugin warning).
+- NEVER name a suite helper like a GutTest internal (`_fail`, `_pass`, ...):
+  the override replaces GUT's own and every failing assert of the file
+  PASSES (the gameplay soak once "passed" with `assert_true(false)`). Lint
+  R8 rejects it; a new suite that passes on its first run gets a canary
+  `assert_true(false)` once, to see it fail.
 - `obj.set("misspelled", v)` silently does nothing: assert `k in obj` and
   read the value back when a test sets properties by name.
 - NEVER `free()` nodes you `watch_signals()` on: freeing several watched
@@ -595,6 +602,17 @@ func test_<behavior>_<expectation>() -> void:
   (spin/move keep `rebuilds`/`*_draws` flat).
 - Spawner-owned vs factory-owned routing: connect BOTH signal sets and
   assert the silent side stayed silent.
+- Gameplay soak: `integration/test_gameplay_soak.gd` plays a scripted game
+  (packed-scene enemies dying inside hit handlers, a boss whose spawners
+  are freed inside one, hit-stop, pauses, bombs, pickups, splits, emitters,
+  a laser) and checks per frame what a game expects (exact ballistic motion,
+  frozen bullets, hits within reach, shots on `collect_spawn_transforms()`,
+  the game's own data untouched) and that EVERY cycle plays like the first
+  (grazes, hits, kills per cycle) with memory flat to one object after the
+  pools are emptied. `SOAK_MINUTES=<n>`, `SOAK_SEED=<n>`, `SOAK_SKIP=<parts>`
+  (bisect). It found the split template that emptied the game's spawn data
+  and the template cache that kept freed data alive: whole-run totals and
+  a loose memory band had both hidden them.
 
 ### 8.8 Merging suites and shared helpers
 
@@ -1225,6 +1243,9 @@ replayed once on resume.
 | The bounce tick id advances every tick (bounce armed inside a hit handler never swallows the drain's other records) | `volley/test_volley_bounce` |
 | `stop_pattern_list()` from a handler stops a simultaneous list too (a NEW list started there still runs on its own) | `spawner/test_spawner_pattern_lists` |
 | A node path property reads (and saves) the path to a live pointer-assigned node once both share a tree, also when the node entered after the spawner | `spawner/test_spawner_tree_reentry` |
+| A zero-delta tick (time_scale 0, a hit-stop) moves a locked rigid orbiter by exactly its center's move since its last tick, never a snap onto its slot (the lock tick may stop short of it) | `volley/test_volley_orbit_own_center` |
+| A split child template never changes the spawn data it copies (`Resource::duplicate(false)` shares Array properties: the copy gets fresh arrays); templates of freed spawn data are dropped at the next template and every 512 sweeps | `spawner/test_spawner_split` |
+| A game session plays the same in every cycle (grazes, hits, kills), keeps the game's data, and ends each cycle at the same Object / Node counts once the pools are emptied | `integration/test_gameplay_soak` |
 | Every split request drop runs under the factory's guard (flush end and stopped path); every plugin node holding user Resources refuses a free from its own destructor (`destroying`), attachments included; `populate_lasers_pool` takes the operation guard | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
@@ -2254,6 +2275,8 @@ worth something only when it is REPRODUCED.
 | Freeing a node inside its OWN `add_child`, a sibling from a parent's `tree_exiting`, or an emitter of a GODOT signal (not the plugin's) inside that emit crashes inside Godot itself, also with plain nodes: not a plugin bug | §14 (documented boundaries) |
 | Tests run on SIMULATED time (`--fixed-fps 60`): `Engine.time_scale` does not change the delta, every frame is exactly 1/60 s | §7.1, §7.3 |
 | Godot's shape queries (`intersect_shape` with `collide_with_areas`) find an Area2D whether it is `monitorable` or not | probed 2026-11-13 |
+| `Resource.duplicate(false)` SHARES Array properties with the source (`is_same(a.arr, copy.arr)`: clearing the copy's array empties the source's; Packed arrays are copy-on-write and safe) | probed 2026-11-14 |
+| `Performance.OBJECT_RESOURCE_COUNT` counts only CACHED (path-loaded) resources: a Resource made at runtime shows up in `OBJECT_COUNT` only | probed 2026-11-14 |
 | `instance_from_id(-1)` / `is_instance_id_valid(-1)` print Godot's own `slot >= slot_max` error: a garbage id passed to a plugin call prints it too | probed 2026-11-13 |
 
 When your claim is "Godot does X", run Godot's OWN API through
