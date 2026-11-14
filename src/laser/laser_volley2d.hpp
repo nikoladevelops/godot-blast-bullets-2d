@@ -466,6 +466,9 @@ private:
 	Ref<PhysicsRayQueryParameters2D> ray_query;
 
 	bool alive_after_user_code(uint64_t self_id, uint32_t life) const;
+	// Bumps the factory's user-code epoch right before user code this laser
+	// runs (graze target lists re-validate within the sweep, AGENTS.md 20.2).
+	void note_user_code() const;
 	// A pooled laser (or one never fired): pushes the stale-handle error for
 	// `fn` and returns true.
 	bool reject_stale_handle(const char *fn) const;

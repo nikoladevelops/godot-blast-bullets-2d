@@ -244,6 +244,7 @@ void BulletFactory2D::fx_apply_queued_visibility() {
 		if (ObjectDB::get_instance(ObjectID(write.id)) != (Object *)write.node) {
 			continue;
 		}
+		note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 		write.node->set_visible(write.visible);
 	}
 }
@@ -410,6 +411,7 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 			// handler can never run and the guard lookup is skipped (fires
 			// on an occupied shard stay exactly as cheap as before).
 			if (shard_node != nullptr && !shard_node->is_visible()) {
+				note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 				BulletVolley2D *owner = bake.volley_id != 0 ? Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(bake.volley_id))) : nullptr;
 				if (owner != nullptr) {
 					guarded_user_call2d(owner, owner->emit_guard, [&]() { shard_node->set_visible(true); });

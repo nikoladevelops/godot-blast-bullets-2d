@@ -196,6 +196,12 @@ void LaserVolley2D::free_look_layers() {
 
 // ---- Life -----------------------------------------------------------------------------------
 
+void LaserVolley2D::note_user_code() const {
+	if (factory != nullptr && (factory_life == nullptr || *factory_life)) {
+		factory->note_user_code();
+	}
+}
+
 void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D> &p_data, const Transform2D *slots, int count, uint64_t owner_id, uint64_t p_anchor_id, const Transform2D &anchor_frame, const Vector2 &anchor_offset, bool p_anchor_frame_pending, const Vector2 &p_inherited_velocity) {
 	inherited_velocity = p_inherited_velocity;
 	own_time_scale = 1.0;
@@ -269,6 +275,7 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 	// touching either after the handler (core/emit_guard2d.hpp).
 	const uint64_t show_self_id = get_instance_id();
 	const uint32_t show_life = life_id;
+	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });
 	if (!alive_after_user_code(show_self_id, show_life)) {
 		return;
@@ -327,6 +334,7 @@ void LaserVolley2D::release_life() {
 	// this laser and never touch it after a handler queued/freed it. The
 	// factory may be gone too; release_life below uses no factory member.
 	const uint64_t hide_self_id = get_instance_id();
+	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(false); });
 	if (ObjectDB::get_instance(ObjectID(hide_self_id)) != this || is_queued_for_deletion()) {
 		return;
@@ -1138,6 +1146,7 @@ void LaserVolley2D::enter_pool_unfired(BulletFactory2D *p_factory) {
 	pooled = true;
 	phase = PHASE_FINISHED;
 	const uint64_t hide_self_id = get_instance_id();
+	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(false); });
 	if (ObjectDB::get_instance(ObjectID(hide_self_id)) != this || is_queued_for_deletion()) {
 		return;

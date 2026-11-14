@@ -217,6 +217,7 @@ void BulletVolley2D::on_volley_drained() {
 	// code): the emit guard refuses a free (finished with queue_free) and the
 	// checks below stop the drain when a handler changed its outcome.
 	const uint64_t self_id = get_instance_id();
+	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(false); });
 	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
 		return;
@@ -719,6 +720,7 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	}
 	// set_visible runs the volley's visibility_changed handlers (user code):
 	// the guard refuses a free and finishes it with queue_free.
+	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });
 	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
 		return false;
@@ -866,6 +868,7 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 		is_active = true;
 		// set_visible runs the volley's visibility_changed handlers (user
 		// code): the guard refuses a free and finishes it with queue_free.
+		note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 		guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });
 		if (!survived_user_code(self_id) || is_queued_for_deletion()) {
 			return;

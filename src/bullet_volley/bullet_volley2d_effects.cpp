@@ -190,6 +190,7 @@ void BulletVolley2D::fx_soft_reset_trail_layers() {
 		for (size_t s = 0; s < bake.shards.size(); ++s) {
 			MultiMeshInstance2D *node = bake.shards[s].get();
 			if (node != nullptr && s < bake.shard_visible.size() && bake.shard_visible[s]) {
+				note_user_code(); // a shard's visibility_changed handlers run inside the sweep
 				guarded_user_call2d(this, emit_guard, [&]() { node->set_visible(false); });
 				if (fx_trail_epoch != entry_epoch || !survived_user_code(self_id) || is_queued_for_deletion()) {
 					return;
