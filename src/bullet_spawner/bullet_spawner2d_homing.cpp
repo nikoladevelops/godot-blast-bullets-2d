@@ -332,7 +332,11 @@ void BulletSpawner2D::set_homing_smoothing(double value) {
 		UtilityFunctions::push_error("BulletSpawner2D: homing_smoothing must be finite and >= 0 (0 snaps instantly), keeping the old value.");
 		return;
 	}
+	if (homing_smoothing == value) {
+		return;
+	}
 	homing_smoothing = value;
+	refresh_editor_warnings(); // it decides the flocking warning
 }
 
 double BulletSpawner2D::get_homing_update_interval() const {

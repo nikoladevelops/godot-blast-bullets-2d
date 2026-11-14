@@ -58,6 +58,16 @@ func _process(_delta: float) -> void:
 		40:
 			_expect_warning(lasers, "aims with Track or Lock On", true, "a Track laser_data without targets")
 			_expect_refresh(lasers, "setting laser_data.aim")
+			bullets.flock_enabled = true
+			bullets.homing_enabled = true
+			bullets.homing_smoothing = 0.0
+		50:
+			_expect_warning(bullets, "Flocking with homing that re-aims", true, "flocking with snapping homing")
+			refreshed.clear()
+			bullets.homing_smoothing = 3.0
+		60:
+			_expect_warning(bullets, "Flocking with homing that re-aims", false, "flocking with a homing turn rate")
+			_expect_refresh(bullets, "setting homing_smoothing")
 			_finish()
 
 
