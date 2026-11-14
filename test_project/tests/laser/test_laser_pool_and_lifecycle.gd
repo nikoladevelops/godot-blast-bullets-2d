@@ -118,6 +118,25 @@ func test_reset_destroys_every_laser() -> void:
 	assert_not_null(fresh, "the factory fires again")
 
 
+## populate_lasers_pool adds each laser to the tree (SceneTree.node_added
+## and child_entered_tree handlers are user code): a reset from there is
+## refused like during populate_bullets_pool, and the pool stays exact
+## (AddressSanitizer runs this suite: it was a write into a freed bucket).
+func test_a_reset_from_node_added_during_populate_is_refused() -> void:
+	var resets := [0]
+	var on_added := func(n: Node) -> void:
+		if n is LaserVolley2D and resets[0] == 0:
+			resets[0] += 1
+			factory.reset()
+	get_tree().node_added.connect(on_added)
+	var made := factory.populate_lasers_pool(2, 3)
+	get_tree().node_added.disconnect(on_added)
+	expect_error_sequence(["Error when trying to call reset(). BulletFactory2D is currently busy. Ignoring the request"])
+	assert_eq(made, 3, "three created")
+	assert_eq(factory.debug_get_laser_pool_amount(), 3, "three pooled")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books balanced")
+
+
 func test_a_script_may_free_a_laser_any_time() -> void:
 	var a := _fire(H.make_laser(0.0, 0.0, 0.0, 0.0))
 	var b := _fire(H.make_laser(0.0, 0.0, 0.0625, 0.0))

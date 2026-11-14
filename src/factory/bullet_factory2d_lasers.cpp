@@ -181,21 +181,45 @@ int BulletFactory2D::populate_lasers_pool(int beam_count, int amount) {
 	if (reject_when_iterating("populate_lasers_pool") || !laser_pool_args_valid("populate_lasers_pool", beam_count, amount)) {
 		return 0;
 	}
-	heal_owned_children();
-	if (laser_container.get() == nullptr) {
-		add_laser_container();
-	}
-	std::vector<LaserVolley2D *> &bucket = laser_pool[beam_count];
+	// add_child runs SceneTree.node_added / child_entered_tree handlers (user
+	// code): the guard refuses structural calls from them (like
+	// populate_bullets_pool), and nothing is held across it (the bucket is
+	// looked up again, the new laser and this factory re-checked).
+	FactoryOperationGuard op(this);
+	const LifeWatch watch = watch_life();
+	int made = 0;
 	for (int k = 0; k < amount; ++k) {
+		heal_owned_children();
+		if (laser_container.get() == nullptr) {
+			add_laser_container();
+		}
+		Node *container = laser_container.get();
+		if (container == nullptr) {
+			break;
+		}
 		LaserVolley2D *laser = memnew(LaserVolley2D);
+		const uint64_t laser_id = laser->get_instance_id();
 		laser->pool_key = beam_count;
 		laser->set_name("LaserVolley2D");
-		laser_container.get()->add_child(laser);
+		container->add_child(laser);
+		if (watch.died()) {
+			return made;
+		}
+		if (ObjectDB::get_instance(ObjectID(laser_id)) != laser || laser->is_queued_for_deletion()) {
+			continue; // a handler freed it
+		}
 		all_lasers.push_back(laser);
 		laser->enter_pool_unfired(this);
-		bucket.push_back(laser);
+		if (watch.died()) {
+			return made;
+		}
+		if (ObjectDB::get_instance(ObjectID(laser_id)) != laser || laser->is_queued_for_deletion()) {
+			continue; // its own visibility handler freed it (it forgot itself)
+		}
+		laser_pool[beam_count].push_back(laser);
+		++made;
 	}
-	return amount;
+	return made;
 }
 
 void BulletFactory2D::populate_lasers_pool_deferred(int beam_count, int amount) {
