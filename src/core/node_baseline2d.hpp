@@ -34,6 +34,15 @@ inline void restore_node_baseline2d(Node2D *node) {
 	if (node->get_modulate() != Color(1, 1, 1, 1)) {
 		node->set_modulate(Color(1, 1, 1, 1));
 	}
+	if (node->get_self_modulate() != Color(1, 1, 1, 1)) {
+		node->set_self_modulate(Color(1, 1, 1, 1));
+	}
+	if (node->get_light_mask() != 1) {
+		node->set_light_mask(1);
+	}
+	if (node->get_visibility_layer() != 1) {
+		node->set_visibility_layer(1);
+	}
 	if (node->get_process_mode() != Node::PROCESS_MODE_INHERIT) {
 		node->set_process_mode(Node::PROCESS_MODE_INHERIT);
 	}

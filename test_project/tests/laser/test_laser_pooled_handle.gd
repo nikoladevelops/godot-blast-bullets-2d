@@ -200,6 +200,9 @@ func test_the_pool_drops_what_a_script_added_to_the_laser() -> void:
 	l.process_mode = Node.PROCESS_MODE_DISABLED
 	l.top_level = true
 	l.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	l.self_modulate = Color(0, 1, 0)
+	l.light_mask = 4
+	l.visibility_layer = 8
 	step_factory(1, DT)
 	l.end_laser(false)
 	step_factory(1, DT)
@@ -207,3 +210,6 @@ func test_the_pool_drops_what_a_script_added_to_the_laser() -> void:
 	assert_eq(again, l, "the same laser from the pool")
 	assert_eq([again.get_meta_list().size(), again.is_in_group(&"enemy_lasers"), again.modulate, again.position, again.process_mode, again.top_level, again.texture_filter],
 		[0, false, Color.WHITE, Vector2.ZERO, Node.PROCESS_MODE_INHERIT, false, CanvasItem.TEXTURE_FILTER_PARENT_NODE], "a neutral node, like a fresh laser")
+	var fresh := LaserVolley2D.new()
+	assert_eq([again.self_modulate, again.light_mask, again.visibility_layer], [fresh.self_modulate, fresh.light_mask, fresh.visibility_layer], "the tint and the light and visibility layers too")
+	fresh.free()
