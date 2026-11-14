@@ -39,8 +39,10 @@ struct PausedOverlaps2D {
 		Vector2 position;
 		bool position_valid = false;
 		// Records the resume replays: one per target in object mode; in shape
-		// mode one per shape pair or parked record (each counts separately).
-		int replays(bool by_object) const { return by_object ? 1 : (pairs > records ? pairs : (records > 0 ? records : 1)); }
+		// mode one per shape pair AND one per parked record (a record parked
+		// mid-drain is a hit that already happened, a pair a new overlap of the
+		// pause: different hits, each counts).
+		int replays(bool by_object) const { return by_object ? 1 : (pairs + records > 0 ? pairs + records : 1); }
 	};
 
 	bool empty() const { return entries.empty(); }

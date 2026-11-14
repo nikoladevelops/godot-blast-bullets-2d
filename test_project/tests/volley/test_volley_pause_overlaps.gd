@@ -261,3 +261,44 @@ func test_a_record_parked_mid_drain_survives_its_bullet_leaving() -> void:
 	await physics(3)
 	assert_eq(hits, 2, "both real hits reported")
 	assert_eq([v.get_bullet_collision_count(0), v.get_bullet_collision_count(1)], [1, 1], "each counted once")
+
+
+## Shape mode: a record parked mid-drain (a hit that already happened) and
+## shape pairs that start during the pause under the same (bullet, target,
+## kind) are different hits: each replays (the unpaused run counts them all).
+func test_shape_mode_replays_a_parked_record_and_new_pairs_separately() -> void:
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(600, 0)
+	wall.collision_layer = 4
+	wall.collision_mask = 0
+	for spec in [Vector2(-20, 0), Vector2(20, 0)]: # both boxes contain the wall's origin
+		var cs := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(80, 80)
+		cs.shape = box
+		cs.position = spec
+		wall.add_child(cs)
+	add(wall)
+	await physics(2)
+	var d := _data()
+	d.transforms = [Transform2D(0.0, Vector2(600, 0))] # inside both shapes
+	d.set_collision_mask_from_array([3])
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.set_is_auto_pooling_enabled(false)
+	v.set_collision_dedup_by_object(false)
+	factory.body_entered.connect(func(_t, vol, _i) -> void:
+		if vol == v and hits == 1:
+			_pause() # the second shape's record parks mid-drain
+	)
+	for k in 10:
+		await physics(1)
+		if hits >= 1:
+			break
+	assert_eq(hits, 1, "the first record hit, then the pause")
+	v.teleport_bullet(0, Vector2(1000, 0)) # out of both shapes
+	await physics(3)
+	v.teleport_bullet(0, Vector2(600, 0)) # back in: two new shape pairs
+	await physics(3)
+	_resume()
+	await physics(8)
+	assert_eq(hits, 4, "1 before the pause + the parked record + 2 new pairs")
