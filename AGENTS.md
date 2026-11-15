@@ -94,7 +94,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 261 files / 2881 tests, ~40 s, leak-checked
+python3 tools/run_tests.py                                       # 263 files / 2898 tests, ~40 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -225,7 +225,7 @@ reviewer had seen.
 | A pattern draws fewer bullets or stacks two | Extend `spawner/test_spawner_pattern_counts.gd`, then fix the generator (§10) | "It looks fine" |
 | Adding a pattern knob | Field in `PatternKnobs2D` + one `PATTERN_KNOB` row (§10.3) | Hand-written accessor, declaration and bind |
 | Adding a generator argument | One row in `pattern_signatures2d.inc` + the Params struct field (§10.2) | Editing the header, the wrapper and the bind by hand |
-| A handler needs reset / free_* / populate_* / a shape change | Call the `*_deferred` twin (§12.3) | `call_deferred` from physics (still inside the physics frame) |
+| A handler needs reset / free_* / populate_* / a shape change | `call_deferred` it or call its `*_deferred` twin (§12.3) | Call it directly (refused with the structural text) |
 | "Homing bullets sometimes miss" | Check inherited momentum vs speed (`inherit_movement_velocity`), turn rate (`homing_smoothing`) vs hitbox | Assume a pattern bug |
 | A warning must be pinned | `expect_warning_sequence([...])` | `expect_error_sequence` (it ignores warnings) |
 | Your fix makes an existing test fail, or contradicts one that still passes | Read what the test says it pins; ask the user (§0.13, §2.1 E4) | Edit the test, or change only the setters the test does not reach |
@@ -941,13 +941,52 @@ src/
 - Movement: the spawner travels a Path2D at runtime (`advance_movement`,
   bounded 64-leg catch-up; `Easing2D::ease` parity-tested vs Tween).
 
-### 12.3 Structural calls and threading
+### 12.3 The runtime model: user code, frees, structural calls, threading
 
 - Everything runs on the main thread (physics callbacks included); no locks.
   Do not add threads.
-- Structural ops (`reset/free_*/populate_*`, shape changes) are idle-frame
-  only: inside a physics frame they are REJECTED loudly. Their `*_deferred`
-  twins queue through `queue_structural_call` and are safe from anywhere.
+- R1, ONE user-code scope (`core/user_code_scope2d.hpp`): every place the
+  plugin hands control to user code runs inside it: every emit
+  (`emit_on2d` / `guarded_user_call2d` / `GuardedScope2D`), attachment
+  callbacks, timer and collect callbacks, script getters (`Object::get` /
+  `call` on targets), `PackedScene::instantiate`, `duplicate()` of user
+  Resources, every runtime `add_child` / `remove_child` (`run_user_code2d`),
+  resource drops under the guards. A NEW user-code site goes through
+  `run_user_code2d` (or the guards); `integration/test_user_code_scope.gd`
+  and `test_release_free_matrix` prove every channel
+  (`BulletFactory2D.debug_in_user_code_scope()`). The depth is a plain
+  global in a .cpp (an inline function's static would be a GNU unique
+  symbol).
+- R2, free() inside the scope acts like queue_free(): every plugin class's
+  PREDELETE (factory, volley, laser, both spawners, attachment) refuses a
+  free while the depth is > 0 and queues it (Godot detaches the node). The
+  volley and laser run their normal teardown at once (books stay exact),
+  the factory only queues (its teardown would delete children under a
+  drain), a spawner applies its orphan policy at once
+  (`apply_orphan_policies_once`). "Queued == gone" after user code:
+  `user_code_freed2d(node, id)`, `survived_user_code`, `LifeWatch::died()`,
+  `factory_gone()`, `shot_owner_dying()`. The plugin's own deletions pass
+  (`marked_for_internal_deletion`, laser `internal_deletion`). Pinned by
+  `integration/test_free_model.gd`.
+- R3, ONE structural gate (`core/structural_gate2d.hpp`,
+  `BLAST_STRUCTURAL_METHODS`): `reset`, the `free_*` / `populate_*` pool
+  methods, `set_collision_shape_runtime`, `enable_volley` with a new shape
+  type are refused inside the scope or the physics query flush (and during
+  the factory's own sweep) with ONE text: "<Class>.<method>: can't run
+  inside a BlastBullets2D callback (...) or the physics query flush. Use
+  call_deferred(...) [or <method>_deferred()]." Everywhere else they run,
+  a physics frame included: plain `call_deferred` works. A new structural
+  method gets a table row (`regression/test_deferred_matrix.gd` checks the
+  table == the proven set). Gameplay calls (clears, conversions, spawning,
+  re-arming) stay legal in handlers.
+- R4, internal drawings are canvas items, not nodes
+  (`core/canvas_draw_item2d.hpp`): graze rings, despawn preview, laser debug
+  overlay so far (pattern preview, debugger meshes and shards still nodes:
+  the plan in ~/.claude/plans/operation-model-refactor.md). Prove a draw
+  change in a real window (pixel diff vs the old build). A new RS item starts
+  VISIBLE: never cache "already set" server state (no getters).
+- The `*_deferred` twins queue through `queue_structural_call` (next idle
+  frame) and are safe from anywhere.
   The queue holds plain C++ calls (`std::function`), never method-name
   Callables: `Object::callp` locks the factory for the call, so a `free()`
   of it from a callback inside a deferred reset was refused ("locked
@@ -968,11 +1007,10 @@ src/
   bullets whose life was not extended; a homing auto-pop pops only if the
   front is still the reached target; a handler that disabled the bullet
   gets no extra effects; freed targets are skipped; a pause stops the sweep.
-- Handlers may spawn and edit bullets freely; structural calls need the
-  `*_deferred` twins. Remaining `call_deferred` uses: `shoot_once_deferred`,
-  the structural queue itself, the debugger restore, preview rebuilds (a
-  call deferred from physics still runs inside the physics frame: pinned in
-  `integration/test_engine_facts.gd`).
+- Handlers may spawn and edit bullets freely; structural calls are refused
+  there (§12.3): `call_deferred` or the `*_deferred` twins. A call deferred
+  from physics still runs inside the physics frame but OUTSIDE the query
+  flush, where structural calls are accepted (`integration/test_engine_facts.gd`).
 - Routing: a spawner volley emits on its spawner, a factory volley on the
   factory, never both. A signal the live owner spawner has NOTHING connected
   to falls through to the factory (`core/signal_route2d.hpp`,
@@ -1245,6 +1283,8 @@ replayed once on resume.
 | A node path property reads (and saves) the path to a live pointer-assigned node once both share a tree, also when the node entered after the spawner | `spawner/test_spawner_tree_reentry` |
 | A zero-delta tick (time_scale 0, a hit-stop) moves a locked rigid orbiter by exactly its center's move since its last tick, never a snap onto its slot (the lock tick may stop short of it) | `volley/test_volley_orbit_own_center` |
 | A split child template never changes the spawn data it copies (`Resource::duplicate(false)` shares Array properties: the copy gets fresh arrays); templates of freed spawn data are dropped at the next template and every 512 sweeps | `spawner/test_spawner_split` |
+| Every user-code channel runs inside ONE scope; inside it a free() of a plugin object acts like queue_free() (valid now, gone after the frame, books exact) and structural calls are refused with one text; outside it free() deletes at once and structural calls run (a physics frame included) | `integration/test_user_code_scope`, `integration/test_free_model`, `regression/test_deferred_matrix`, `factory/test_factory_handler_rejects` |
+| Internal drawings (graze rings, despawn preview, laser debug overlay) are canvas items: no node, no tree signal, never saved; pixel-identical to the old nodes | `spawner/test_spawner_graze_preview`, `factory/test_factory_despawn_preview`, `laser/test_laser_debugger` |
 | A game session plays the same in every cycle (grazes, hits, kills), keeps the game's data, and ends each cycle at the same Object / Node counts once the pools are emptied | `integration/test_gameplay_soak` |
 | Every split request drop runs under the factory's guard (flush end and stopped path); every plugin node holding user Resources refuses a free from its own destructor (`destroying`), attachments included; `populate_lasers_pool` takes the operation guard | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
 
@@ -2257,7 +2297,7 @@ worth something only when it is REPRODUCED.
 
 | Fact | Source |
 |---|---|
-| A `call_deferred` made from a physics callback still runs INSIDE the physics frame (structural factory calls are refused there) | `integration/test_engine_facts.gd` `test_call_deferred_from_physics_flushes_inside_the_physics_frame` |
+| A `call_deferred` made from a physics callback still runs INSIDE the physics frame, but outside the query flush (structural factory calls are ACCEPTED there since the runtime model, §12.3) | `integration/test_engine_facts.gd` `test_call_deferred_from_physics_flushes_inside_the_physics_frame` |
 | `area_entered` / `body_entered` arrive before `_physics_process` of that frame, inside the physics query flush, where the server refuses `area_set_shape_disabled` / `area_set_monitorable` | `test_engine_facts.gd` `test_overlap_callbacks_arrive_before_physics_process`, §14 (physics flush) |
 | A 2D `NOTIFICATION_TRANSFORM_CHANGED` is DEFERRED (not sent inside `set_global_transform`) | `test_engine_facts.gd` `test_a_2d_transform_notification_is_deferred` |
 | Signals are synchronous: the handler runs before `emit_signal` returns. In DEBUG builds Godot refuses `free()` of an object while it emits ("locked"); in RELEASE builds it deletes it (the plugin's emit guard exists for that) | §12.4, `integration/test_release_free_matrix.gd` |
@@ -2321,7 +2361,7 @@ Confirmed.
 | Trap | What is really going on |
 |---|---|
 | Reading a value right after `await physics(n)` and expecting n ticks | `physics(n)` resumes INSIDE frame n before the factory ticked: n-1 ticks. Use `await idle(n)` (exactly n ticks) or `factory.debug_advance_time(1.0 / 60.0)` (§7.3) |
-| A structural call (`reset`, `free_*`, `populate_*`, shape change) "silently did nothing" | It ran inside a physics frame and was REJECTED loudly (read the probe's ERROR lines). Call it at an idle point or use its `*_deferred` twin (§12.3) |
+| A structural call (`reset`, `free_*`, `populate_*`, shape change) "silently did nothing" | It ran inside a plugin callback or the physics query flush and was REJECTED loudly (read the probe's ERROR lines). Call it at an idle point or use its `*_deferred` twin (§12.3) |
 | "The spawner fired nothing / fired at the origin" | `make_spawner` / `set_shooting_enabled(false)` keep it silent on purpose; a spawner not in the tree, without a factory in its world, or outside the despawn bounds skips the shot (`volley_skipped(reason)` says why: watch it) |
 | "The hit went to the wrong node" | Routing: the spawner first, the factory when the spawner has NOTHING connected to that signal (§12.4). Connect both sides and print which one fired |
 | "Two runs differ" | Unseeded randomness: seed Godot's RNG (`seed(1)`), the spawner (`bullet_random_seed`, `*_seed` knobs) and the cosmetic RNG (`factory.debug_seed_cosmetic_rng(1)`) |
@@ -2329,6 +2369,7 @@ Confirmed.
 | "Memory leak" from an Object count that grew | Count only after a drain: let every bullet leave, `await idle(10)`, and wait for headless audio (it frees playbacks in REAL time). Pools keep volleys ON PURPOSE (`debug_get_bullets_pool_amount`, `free_bullets_pool`). A leak is a count that keeps growing over repeated identical warm cycles, or the runner's `LEAK` verdict |
 | "No error was printed" | The probe lists every error AND warning it caused at the end; `expect_no_errors()` ignores warnings. Read the whole output |
 | "The setter ignored my value" | It refused it with "..., keeping the old value." (the contract), or you misspelled the property (`obj.set("typo", v)` is silent: assert `"name" in obj` first) |
+| "free() did nothing: the object is still valid in my handler" | The runtime model: inside a plugin callback a `free()` of a plugin object acts like `queue_free()` (valid, queued, gone at the end of the frame; §12.3) |
 | "Bullets froze" | `disable_bullet` freezes (contract), `time_scale = 0` freezes (contract), `set_is_factory_processing_bullets(false)` pauses the factory |
 | A bug "only in the editor" | Reproduce it with `tools/run_editor_smoke.py`, never by opening the real project with a scene argument (§14) |
 | "A cap is missing" / "this loop is unbounded" | No hidden caps is a contract (§31.3). Report only a MEASURED freeze (`Time.get_ticks_msec()` around the call, > 1 s for an input a game could plausibly pass) |
