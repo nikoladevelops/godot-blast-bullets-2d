@@ -201,3 +201,22 @@ func test_visibility_handlers_of_a_volley_and_a_laser_run_in_scope() -> void:
 		if log.size() >= 2:
 			break
 	_assert_all_in_scope(["volley visibility_changed", "laser visibility_changed"])
+
+
+## A tree signal of a node the plugin adds is a callback like any other: a
+## structural call there is refused (a reset() from node_added while
+## spawn_laser added the laser used to run, tearing the factory down under
+## the spawn), and the spawn completes.
+func test_a_reset_from_node_added_during_a_spawn_is_refused() -> void:
+	factory.spawn_volley(H.make_volley_data(2, 0.0, 10.0))
+	var on_added := func(node: Node) -> void:
+		if node is LaserVolley2D:
+			factory.reset()
+	get_tree().node_added.connect(on_added)
+	var laser := factory.spawn_laser(H.make_laser(0.0, 0.0, 0.2, 0.0, 100.0), [Transform2D.IDENTITY] as Array[Transform2D])
+	get_tree().node_added.disconnect(on_added)
+	expect_error_sequence(["BulletFactory2D.reset: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"reset\", ...) or reset_deferred()."])
+	assert_not_null(laser, "the spawn completed")
+	assert_true(is_instance_valid(laser) and laser.is_laser_active(), "the laser fires")
+	assert_eq(factory.debug_get_active_volleys_amount(), 1, "the refused reset left the volley alone")
+	handle_events(factory)
