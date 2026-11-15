@@ -422,9 +422,12 @@ void BulletFactory2D::native_ready() {
 	all_volleys.reserve(2048);
 	volley_set.resize(2048);
 
-	add_bullet_containers();
-	add_bullet_attachment_container();
-	add_debuggers();
+	// Built first and added LAST: adding a child runs user code (its tree
+	// signals), and a spawn there must find a ready factory instead of
+	// starting this method again (it built every child twice).
+	Node *volleys = make_bullet_container();
+	Node *attachments = make_bullet_attachment_container();
+	Node *debugger = make_debugger();
 	apply_debugger_settings(*volley_debugger.ptr);
 
 	update_process_state();
@@ -437,6 +440,14 @@ void BulletFactory2D::native_ready() {
 	// other node (the player, the camera) steps, which reads as bullet jitter.
 	if (physics_interpolation == INTERPOLATION_ON && !godot_interpolation_enabled()) {
 		UtilityFunctions::push_warning("BulletFactory2D: physics_interpolation is On but Godot's physics interpolation is OFF (SceneTree.physics_interpolation, which starts from ProjectSettings physics/common/physics_interpolation), so the rest of the scene is not interpolated. Enable it in Project Settings or at runtime (or use Follow Project). See debug_check_interpolation_status().");
+	}
+	// A child not added yet is out of user code's reach; a handler may free
+	// this factory (refused and queued inside user code): stop adding then.
+	for (Node *child : { volleys, attachments, debugger }) {
+		if (is_queued_for_deletion()) {
+			break;
+		}
+		run_user_code2d([&]() { add_child(child); });
 	}
 }
 
@@ -493,28 +504,42 @@ void BulletFactory2D::resolve_physics_interpolation() {
 	update_process_state();
 }
 
-void BulletFactory2D::add_bullet_containers() {
-	// Create BulletVolleysContainer Node and add it as a child to factory
+// The make_* steps create and cache a child without adding it: adding runs
+// user code (child_entered_tree, node_added), so native_ready adds them last.
+Node *BulletFactory2D::make_bullet_container() {
 	Node *container = memnew(Node);
 	volley_container.set(container);
 	container->set_name("BulletVolleysContainer");
-	run_user_code2d([&]() { add_child(container); });
+	return container;
 }
 
-void BulletFactory2D::add_bullet_attachment_container() {
-	// Create BulletAttachmentContainer Node and add it as a child to factory
+Node *BulletFactory2D::make_bullet_attachment_container() {
 	Node *container = memnew(Node);
 	bullet_attachments_container.set(container);
 	container->set_name("BulletAttachmentsContainer");
-	run_user_code2d([&]() { add_child(container); });
+	return container;
 }
 
-void BulletFactory2D::add_debuggers() {
-	// Configure BulletVolley2D debugger and add it as a child to factory
+Node *BulletFactory2D::make_debugger() {
 	BulletVolleyDebugger2D *debugger = memnew(BulletVolleyDebugger2D);
 	volley_debugger.set(debugger);
 	debugger->configure(volley_container.get(), "BulletVolleysDebugger", debugger_color_cached_before_ready);
 	debugger->set_debugger_z_index(debugger_z_index);
+	return debugger;
+}
+
+void BulletFactory2D::add_bullet_containers() {
+	Node *container = make_bullet_container();
+	run_user_code2d([&]() { add_child(container); });
+}
+
+void BulletFactory2D::add_bullet_attachment_container() {
+	Node *container = make_bullet_attachment_container();
+	run_user_code2d([&]() { add_child(container); });
+}
+
+void BulletFactory2D::add_debuggers() {
+	Node *debugger = make_debugger();
 	run_user_code2d([&]() { add_child(debugger); });
 }
 

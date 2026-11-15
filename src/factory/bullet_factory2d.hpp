@@ -1389,6 +1389,9 @@ private:
 	// FACTORY CHILDREN
 
 	// Adds the container that holds every volley as a child of the factory
+	Node *make_bullet_container();
+	Node *make_bullet_attachment_container();
+	Node *make_debugger();
 	void add_bullet_containers();
 
 	// Adds a single container as a child of the factory, where bullet attachments are always spawned

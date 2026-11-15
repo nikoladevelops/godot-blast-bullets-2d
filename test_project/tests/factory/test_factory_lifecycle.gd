@@ -340,3 +340,25 @@ func test_reset_deferred_before_a_queue_free_is_never_applied() -> void:
 	await idle(3)
 	assert_eq(resets, 0, "and never runs later either")
 	expect_no_errors("nothing reported an error")
+
+
+## The factory adds its containers and debugger in its ready step: each
+## add_child runs user code (child_entered_tree, node_added). A handler that
+## spawns there (the first spawn initializes a factory that is not ready yet)
+## once made the factory build everything twice: 6 children instead of 3.
+func test_a_spawn_from_a_child_entered_handler_during_ready_builds_once() -> void:
+	var f := BulletFactory2D.new()
+	var entered: Array = []
+	var spawned: Array = []
+	f.child_entered_tree.connect(func(n: Node) -> void:
+		entered.append(String(n.name))
+		if entered.size() == 1:
+			spawned.append(f.spawn_volley(H.make_volley_data(1, 0.0, 10.0))))
+	add(f)
+	await idle(1)
+	assert_eq(f.get_child_count(true), 3, "two containers and the debugger, once: %s" % str(entered))
+	assert_eq(spawned.size(), 1, "the handler ran once")
+	assert_not_null(spawned[0], "and its spawn worked")
+	assert_eq(f.debug_get_active_volleys_amount(), 1, "one volley")
+	assert_true(f.debug_assert_no_dangling().get("ok", false), "books balanced")
+	f.reset()
