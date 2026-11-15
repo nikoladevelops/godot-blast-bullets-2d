@@ -8,7 +8,7 @@
 
 		Warning: Never use [code]get_tree().create_timer()[/code] or any other godot timers with this class. It will cause issues with the internal timing of the bullets. If you need timers, use [method attach_time_based_function] instead.
 
-		Warning: Every signal fires live inside the physics tick (hits, bounces, lifetime, homing reached, animation finished), with the bullet still alive and every runtime property readable; per-bullet edits and spawning apply immediately from any handler. Only structural factory calls ([method BulletFactory2D.reset], [method BulletFactory2D.free_active_bullets], [method BulletFactory2D.free_disabled_bullets], [method BulletFactory2D.free_bullets_pool], [method BulletFactory2D.populate_bullets_pool], a collision-shape change) are rejected inside the tick: use their [code]*_deferred[/code] twins (for example [method BulletFactory2D.reset_deferred], [method set_collision_shape_runtime_deferred]), which run on the factory's idle queue. A plain [method Object.call_deferred] is not enough, because calls deferred from the physics step still run inside it.
+		Warning: Every signal fires live inside the physics tick (hits, bounces, lifetime, homing reached, animation finished), with the bullet still alive and every runtime property readable; per-bullet edits and spawning apply immediately from any handler. Inside any BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) two rules hold, like Godot's own: a [method Object.free] of a plugin object (factory, volley, laser, spawner, attachment) acts like [method Node.queue_free] (the object stays valid until the end of the frame, then it is gone), and the structural calls ([method BulletFactory2D.reset], the [code]free_*[/code] and [code]populate_*[/code] pool methods, [method set_collision_shape_runtime], [method enable_volley] with another shape type) are refused with one error. Call them with [method Object.call_deferred] (it runs after the callbacks) or their [code]*_deferred[/code] twins (the next idle frame, for example [method BulletFactory2D.reset_deferred]).
 
 		Note: A volley's life: it is ACTIVE while any bullet flies. When its last bullet is disabled it returns to the pool ([method is_pooled], the handle is stale) if [member is_auto_pooling_enabled] is on, or it PARKS ([method is_parked]: frozen, still yours, wakeable with [method enable_bullet]) when it is off. [method disable_bullet] freezes a bullet with its state; [method bullet_reset_state] clears it. [method get_life_id] tells two lives of the same instance apart.
 
@@ -1710,7 +1710,7 @@
 			<param index="1" name="inherited_velocity_offset" type="Vector2" default="Vector2(0, 0)" />
 			<param index="2" name="spawner_id" type="int" default="0" />
 			<description>
-				Manual-pooling reseed: reactivates a fully-disabled volley with fresh data (same amount_bullets required; a different collision shape type is refused inside the physics step: spawn through [BulletFactory2D] instead, which pops a matching pool bucket, or call it from an idle frame). Refuses on active/queued/wrong-type/null/NaN-offset input without touching state. This is the cross-owner reuse path for manual poolers; same-owner revive uses enable_bullet/wake_bullet.
+				Manual-pooling reseed: reactivates a fully-disabled volley with fresh data (same amount_bullets required; a different collision shape type is structural: refused inside BlastBullets2D callbacks and the physics query flush; spawn through [BulletFactory2D] instead, which pops a matching pool bucket, or call it deferred). Refuses on active/queued/wrong-type/null/NaN-offset input without touching state. This is the cross-owner reuse path for manual poolers; same-owner revive uses enable_bullet/wake_bullet.
 			</description>
 		</method>
 		<method name="flock_get" qualifiers="const">
@@ -2445,7 +2445,7 @@
 			<description>
 				Swaps the collision shape live, on an active or pooled volley. Size-only changes apply to every bullet right away through the physics server. A different effective type additionally rebuilds the physics shapes and moves pooled instances into the matching pool bucket. The visual QuadMesh is texture-driven and stays untouched. The debugger picks up the new type and size on the next physics tick.
 
-				Note: cannot run while bullets are being processed or inside a physics frame (same contract as the factory structural methods): use [method set_collision_shape_runtime_deferred] from handlers.
+				Note: a structural call: refused inside BlastBullets2D callbacks and the physics query flush (use [method Object.call_deferred] or [method set_collision_shape_runtime_deferred] from handlers).
 			</description>
 		</method>
 		<method name="set_collision_shape_runtime_deferred">

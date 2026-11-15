@@ -47,7 +47,7 @@
 			<param index="1" name="radius" type="float" />
 			<param index="2" name="can_hit_mask" type="int" default="0" />
 			<description>
-				Clears every live bullet of every active volley whose centre is inside the circle (global space, edge inclusive), with the same On Clear effects and sounds as [method clear_active_bullets]. Then emits [signal bullets_cleared] once per volley that lost bullets. Allowed from physics handlers (a bomb on a hit); refused while a sweep is running. Returns how many bullets were cleared. [param center] must be finite and [param radius] a finite number 0 or more, else one error is pushed and nothing is cleared.
+				Clears every live bullet of every active volley whose centre is inside the circle (global space, edge inclusive), with the same On Clear effects and sounds as [method clear_active_bullets]. Then emits [signal bullets_cleared] once per volley that lost bullets. Allowed from handlers (a bomb on a hit); refused only from inside another clear, reset or conversion (one of its callbacks). Returns how many bullets were cleared. [param center] must be finite and [param radius] a finite number 0 or more, else one error is pushed and nothing is cleared.
 				[param can_hit_mask] filters by what the bullets can hit: only volleys whose [member BulletVolleyData2D.collision_mask] shares a bit with it count (0, the default, takes every bullet). Pass the player's collision layer to take only what can hurt the player (a bomb) and leave the player's own shots.
 			</description>
 		</method>
@@ -72,7 +72,7 @@
 			<param index="1" name="target" type="Variant" />
 			<param index="2" name="can_hit_mask" type="int" default="0" />
 			<description>
-				Turns every live bullet of every active volley on screen, whoever fired it, into pickups (coins, gems, score items) described by [param pickup]. Returns the new pickup volleys, usually one: a call that converts more bullets than [method BulletPatterns2D.get_max_bullets_per_pattern] is split into volleys of at most that size. Converting nothing returns an empty array without an error. Allowed from physics handlers (a bomb, a boss dying); refused while a sweep is running, use [method convert_all_bullets_to_pickups_deferred] there. A conversion started from inside a conversion (for example from the attachment callbacks of the new pickups) is refused with an error instead of converting the same bullets twice. The converted bullets leave their volleys (silently, or with their On Clear effects when [member BulletPickupData2D.fire_clear_effects] is on) and reappear as pickups at the same pose, scaled by [member BulletPickupData2D.scale_multiplier]. Pickups are owned by the factory, follow [member BulletFactory2D.time_scale] and are never converted again. Collecting one emits [signal BulletFactory2D.pickup_collected]. [param target] is where the pickups are pulled: a [Node2D] (followed while it moves), a [Vector2] (a global position), a group name as a String or StringName (each pickup goes to the nearest usable member of that group at the moment of the call), or null (the mouse cursor). Anything else, an empty group, or a node outside the tree pushes one error and converts nothing.
+				Turns every live bullet of every active volley on screen, whoever fired it, into pickups (coins, gems, score items) described by [param pickup]. Returns the new pickup volleys, usually one: a call that converts more bullets than [method BulletPatterns2D.get_max_bullets_per_pattern] is split into volleys of at most that size. Converting nothing returns an empty array without an error. Allowed from handlers (a bomb, a boss dying); refused only from inside another clear, reset or conversion (one of its callbacks), use [method convert_all_bullets_to_pickups_deferred] there. A conversion started from inside a conversion (for example from the attachment callbacks of the new pickups) is refused with an error instead of converting the same bullets twice. The converted bullets leave their volleys (silently, or with their On Clear effects when [member BulletPickupData2D.fire_clear_effects] is on) and reappear as pickups at the same pose, scaled by [member BulletPickupData2D.scale_multiplier]. Pickups are owned by the factory, follow [member BulletFactory2D.time_scale] and are never converted again. Collecting one emits [signal BulletFactory2D.pickup_collected]. [param target] is where the pickups are pulled: a [Node2D] (followed while it moves), a [Vector2] (a global position), a group name as a String or StringName (each pickup goes to the nearest usable member of that group at the moment of the call), or null (the mouse cursor). Anything else, an empty group, or a node outside the tree pushes one error and converts nothing.
 				[param can_hit_mask] filters by what the bullets can hit: only volleys whose [member BulletVolleyData2D.collision_mask] shares a bit with it count (0, the default, takes every bullet). Pass the player's collision layer to take only what can hurt the player (a bomb) and leave the player's own shots.
 			</description>
 		</method>
@@ -366,6 +366,12 @@
 				Splitting counters: [code]pending[/code] (splits waiting for the next flush), [code]flushed_last[/code] / [code]children_last[/code] / [code]carried_over_last[/code] (the last flush: parents handled, children spawned, splits that waited because of [member split_max_children_per_sweep]), [code]flushed_total[/code], [code]children_total[/code], [code]dropped_total[/code] (splits refused by [member split_max_pending]) and [code]templates[/code] (cached spawn data copies without per-bullet arrays).
 			</description>
 		</method>
+		<method name="debug_get_structural_methods" qualifiers="static">
+			<return type="Array" />
+			<description>
+				Debug/test helper: the structural methods as [code][class, method, has_deferred_twin][/code] rows. They are refused inside BlastBullets2D callbacks (signal handlers, attachment and timer callbacks, resources being released) and inside the physics query flush, with one error naming [method Object.call_deferred] and the [code]_deferred[/code] twin; everywhere else they run. Every other method is legal inside callbacks.
+			</description>
+		</method>
 		<method name="debug_get_total_attachments_amount">
 			<return type="int" />
 			<description>
@@ -376,6 +382,12 @@
 			<return type="int" />
 			<description>
 				Returns how many volleys the factory tracks (active and pooled).
+			</description>
+		</method>
+		<method name="debug_in_user_code_scope" qualifiers="static">
+			<return type="bool" />
+			<description>
+				Debug/test helper: [code]true[/code] while the plugin runs user code it called (a signal handler, an attachment or timer callback, a script getter, a scene instantiation, a resource being released, a tree signal of a node it adds). Inside that scope a [method Object.free] of a plugin object acts like [method Node.queue_free] and structural methods ([method debug_get_structural_methods]) are refused. Game code (your own [code]_process[/code], [code]_ready[/code], input) runs outside it.
 			</description>
 		</method>
 		<method name="debug_read_frame">
@@ -478,7 +490,7 @@
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
 			<description>
-				Frees active bullets in the scene tree. Pass [code]null[/code] (default) to free all, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Refused during the physics step (for example inside collision handlers); call it deferred then.
+				Frees active bullets in the scene tree. Pass [code]null[/code] (default) to free all, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. A structural call: refused inside BlastBullets2D callbacks and the physics query flush; call it deferred there ([method Object.call_deferred] or its [code]_deferred[/code] twin).
 				Warning (shared factories): this frees live volleys from EVERY spawner using this factory (or bucket), not just yours.
 			</description>
 		</method>
@@ -519,7 +531,7 @@
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
 			<description>
-				Frees pooled (disabled) volleys; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept: [method reset] frees them (or [code]free()[/code] the volley). Pass [code]null[/code] (default) to free the whole pool, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Example: [code]VolleyPoolKey2D.make(200, PhysicsServer2D.SHAPE_CIRCLE)[/code]. Refused during the physics step; call it deferred then.
+				Frees pooled (disabled) volleys; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept: [method reset] frees them (or [code]free()[/code] the volley). Pass [code]null[/code] (default) to free the whole pool, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Example: [code]VolleyPoolKey2D.make(200, PhysicsServer2D.SHAPE_CIRCLE)[/code]. A structural call: refused inside BlastBullets2D callbacks and the physics query flush; call it deferred there ([method Object.call_deferred] or its [code]_deferred[/code] twin).
 			</description>
 		</method>
 		<method name="free_bullets_pool_deferred">
@@ -533,7 +545,7 @@
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
 			<description>
-				Frees disabled (pooled) bullets; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept: [method reset] frees them (or [code]free()[/code] the volley). Pass [code]null[/code] (default) to free all, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. Refused during the physics step; call it deferred then.
+				Frees disabled (pooled) bullets; parked volleys (auto pooling off: frozen, still yours, wakeable) are kept: [method reset] frees them (or [code]free()[/code] the volley). Pass [code]null[/code] (default) to free all, or a [VolleyPoolKey2D] to free only that exact amount_bullets + shape + color format bucket. A structural call: refused inside BlastBullets2D callbacks and the physics query flush; call it deferred there ([method Object.call_deferred] or its [code]_deferred[/code] twin).
 			</description>
 		</method>
 		<method name="free_disabled_bullets_deferred">
@@ -547,7 +559,7 @@
 			<return type="int" />
 			<param index="0" name="beam_count" type="int" default="-1" />
 			<description>
-				Frees the pooled (finished) lasers: every bucket with -1, or only those of [param beam_count] beams. Lasers that still fire are never touched. Idle frames only (inside a physics frame it is refused: use [method free_lasers_pool_deferred]). Returns how many lasers it freed.
+				Frees the pooled (finished) lasers: every bucket with -1, or only those of [param beam_count] beams. Lasers that still fire are never touched. A structural call: refused inside BlastBullets2D callbacks and the physics query flush (use [method Object.call_deferred] or [method free_lasers_pool_deferred] there). Returns how many lasers it freed.
 			</description>
 		</method>
 		<method name="free_lasers_pool_deferred">
@@ -765,7 +777,7 @@
 			<param index="0" name="beam_count" type="int" />
 			<param index="1" name="amount" type="int" />
 			<description>
-				Pre-warms [param amount] pooled lasers of [param beam_count] beams, so the first shots of that size allocate nothing (the pool is keyed by beam count: a [LaserSpawner2D] fires one beam per pattern slot). [param beam_count] must be between 1 and [method BulletPatterns2D.get_max_bullets_per_pattern], [param amount] above 0. Idle frames only: use [method populate_lasers_pool_deferred] from a physics frame or a handler. Returns how many lasers it created.
+				Pre-warms [param amount] pooled lasers of [param beam_count] beams, so the first shots of that size allocate nothing (the pool is keyed by beam count: a [LaserSpawner2D] fires one beam per pattern slot). [param beam_count] must be between 1 and [method BulletPatterns2D.get_max_bullets_per_pattern], [param amount] above 0. A structural call: refused inside BlastBullets2D callbacks and the physics query flush (use [method Object.call_deferred] or [method populate_lasers_pool_deferred] there). Returns how many lasers it created.
 			</description>
 		</method>
 		<method name="populate_lasers_pool_deferred">
@@ -782,7 +794,7 @@
 			<param index="1" name="bullet_count" type="int" />
 			<param index="2" name="instance_count" type="int" />
 			<description>
-				Pre-builds [param instance_count] pooled volleys for pickup conversions of [param bullet_count] bullets, like [method populate_bullets_pool] but taking the whole [BulletPickupData2D] (look, attachment, effect layers, collision). The volley pool is keyed by bullet count, so a game that converts waves of a known size can do this while loading and avoid the first-conversion hitch. Idle frames only (use [method populate_pickup_pool_deferred] from a callback); [param bullet_count] must be between 1 and [method BulletPatterns2D.get_max_bullets_per_pattern].
+				Pre-builds [param instance_count] pooled volleys for pickup conversions of [param bullet_count] bullets, like [method populate_bullets_pool] but taking the whole [BulletPickupData2D] (look, attachment, effect layers, collision). The volley pool is keyed by bullet count, so a game that converts waves of a known size can do this while loading and avoid the first-conversion hitch. A structural call (refused inside BlastBullets2D callbacks and the physics query flush: use [method Object.call_deferred] or [method populate_pickup_pool_deferred] there); [param bullet_count] must be between 1 and [method BulletPatterns2D.get_max_bullets_per_pattern].
 			</description>
 		</method>
 		<method name="populate_pickup_pool_deferred">
@@ -805,7 +817,7 @@
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
 			<description>
-				Resets the factory. Pass [code]null[/code] (default) for a full reset (all bullets, pools, the full attachment pool, and the frame textures baked from SpriteFrames, so art repainted in place re-bakes). Pass a [VolleyPoolKey2D] to reset only that exact amount_bullets+shape bucket; unrelated pooled attachments are preserved. Refused during the physics step; call it deferred then.
+				Resets the factory. Pass [code]null[/code] (default) for a full reset (all bullets, pools, the full attachment pool, and the frame textures baked from SpriteFrames, so art repainted in place re-bakes). Pass a [VolleyPoolKey2D] to reset only that exact amount_bullets+shape bucket; unrelated pooled attachments are preserved. A structural call: refused inside BlastBullets2D callbacks and the physics query flush; call it deferred there ([method Object.call_deferred] or its [code]_deferred[/code] twin).
 				Warning (shared factories): this kills live volleys from EVERY spawner using this factory (or every spawner sharing the bucket, when keyed) - not just yours. Spawner trackers prune the dead ids on next read.
 				Emits the [signal reset_finished] signal when complete.
 			</description>
