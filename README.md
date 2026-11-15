@@ -601,6 +601,18 @@ Most data properties come in two flavors, and every feature resolves them with o
 </details>
 
 <details>
+<summary><b>Changes since 4.0-beta</b></summary>
+
+The plugin now follows Godot's own rules for code that runs inside its callbacks:
+
+| Before | Now |
+|---|---|
+| `free()` of a volley, laser, spawner or factory inside a signal handler (or an attachment or timer callback) deleted it at once | it acts like `queue_free()`: valid until the end of the frame, then gone (`is_queued_for_deletion()` is true meanwhile) |
+| structural calls (`reset()`, `free_*()`, `populate_*()`) were refused inside physics frames and handlers, each with its own text | refused only inside the plugin's callbacks and Godot's physics query flush, with one error naming `call_deferred(...)` and the `*_deferred` twin; a plain `call_deferred` works from a physics callback |
+| internal nodes `GrazePreviewLayer2D`, `DespawnBoundsPreviewLayer2D`, `LaserDebugLayer2D`, `PatternPreviewLayer2D`, the pattern preview holder `~BlastBulletsPatternPreview`, effect and trail shards (`MultiMeshInstance2D` children of volleys and of `SpriteEffectsContainer`), the debugger's shape nodes | RenderingServer canvas items: no node to find, free or connect to (no `visibility_changed`, no `node_added`), never saved. Read them with `debug_get_preview_layers()`, `debug_get_effect_layers_info()["trail_bakes"][i]["shard_draws"]`, `debug_get_effect_state()`, `debug_get_debugger_meshes()` |
+</details>
+
+<details>
 <summary><b>Migrating from version 3.x</b></summary>
 
 The bullet classes were unified into one volley class. Rename these in your scripts and saved scenes (`.tscn` / `.tres` files store class and signal names as text):
