@@ -119,18 +119,17 @@ func test_disabling_hides_the_overlay_at_once_and_settings_apply_live() -> void:
 	assert_eq(_boxes(), [], "stays empty while off")
 
 
-func test_a_script_freeing_the_overlay_never_breaks_it() -> void:
+## The overlay is a canvas item on the factory's canvas, not a node: no
+## script can reach (and free) it, and it adds no child.
+func test_the_overlay_is_a_canvas_item_not_a_node() -> void:
+	var before := factory.get_child_count(true)
 	factory.is_debugger_enabled = true
 	_fire(H.make_laser(0.0, 0.0, 0.0, 0.0), [Transform2D.IDENTITY] as Array[Transform2D])
 	step_factory(1, DT)
-	var layer: Node = factory.get_node_or_null(^"~BlastBulletsLaserDebug")
-	assert_not_null(layer, "an internal child of the factory")
-	assert_false(factory.get_children().has(layer), "never listed by get_children()")
-	assert_null(layer.owner, "owner-less: never saved")
-	layer.free()
-	step_factory(1, DT)
-	assert_eq(_boxes().size(), 1, "recreated at the next tick")
-	expect_no_errors("freeing it reported nothing")
+	assert_eq(_boxes().size(), 1, "the overlay draws the box")
+	assert_true(bool(factory.debug_get_laser_debug_boxes()["visible"]), "shown")
+	assert_eq(factory.get_child_count(true) - before, 1, "the only new child is the laser's container, no overlay node")
+	expect_no_errors()
 
 
 func test_a_hairline_box_draws_without_an_engine_error() -> void:

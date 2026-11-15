@@ -490,9 +490,7 @@ void BulletFactory2D::set_debugger_z_index(int value) {
 	if (!is_ready || is_tearing_down) {
 		return;
 	}
-	if (LaserDebugLayer2D *layer = resolve_laser_debug_layer(false)) {
-		layer->set_z_index(value);
-	}
+	laser_debug_item.set_z(value, true);
 	if (BulletVolleyDebugger2D *debugger = volley_debugger.get()) {
 		debugger->set_debugger_z_index(value);
 	}

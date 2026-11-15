@@ -47,14 +47,9 @@ func _process(_delta: float) -> void:
 				_fail("the default color is %s, expected translucent red" % [info["color"]])
 			elif int(info["draws"]) < 1:
 				_fail("the preview was never drawn")
-			var layer := factory.get_node_or_null("~BlastBulletsDespawnPreview")
-			if layer == null:
-				_fail("the preview layer node is missing")
-			else:
-				if layer.owner != null:
-					_fail("the preview layer has an owner (it would be saved)")
-				if layer in factory.get_children():
-					_fail("the preview layer is a public child")
+			# A canvas item, not a node: nothing the editor could save or list.
+			if factory.get_child_count(true) != 0:
+				_fail("the factory has %d child nodes in the editor (the preview is no node)" % factory.get_child_count(true))
 			factory.despawn_bounds_rect = Rect2(0, 0, 50, 60)
 		60:
 			if factory.debug_get_despawn_bounds_preview()["rect"] != Rect2(0, 0, 50, 60):

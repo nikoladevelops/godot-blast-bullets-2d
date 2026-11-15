@@ -4,7 +4,6 @@ extends BlastTest
 ## despawn_bounds_preview_during_runtime). It is an internal, owner-less,
 ## tagged child, redraws only when its snapshot changes, and never saved.
 
-const LAYER_NAME := "~BlastBulletsDespawnPreview"
 
 
 func _info() -> Dictionary:
@@ -76,16 +75,20 @@ func test_redraws_only_when_the_snapshot_changes() -> void:
 	assert_eq(int(_info()["draws"]), draws + 1, "setting the same rect again does not redraw")
 
 
-func test_layer_is_internal_ownerless_and_tagged() -> void:
+## The preview is a canvas item on the factory's canvas, not a node: it
+## adds no child (internal or not), so nothing can free, rename, save or
+## scan it, and no tree signal fires for it.
+func test_the_preview_is_a_canvas_item_not_a_node() -> void:
+	var before := factory.get_child_count(true)
+	var added: Array = []
+	var on_added := func(n: Node) -> void: added.append(n)
+	get_tree().node_added.connect(on_added)
 	factory.despawn_bounds_preview_during_runtime = true
 	factory.despawn_bounds_enabled = true
-	var layer: Node = factory.get_node_or_null(LAYER_NAME)
-	assert_not_null(layer, "the layer exists once visible")
-	assert_false(layer in factory.get_children(), "internal: not in get_children()")
-	assert_true(layer in factory.get_children(true), "internal children list it")
-	assert_null(layer.owner, "owner-less: never saved with the scene")
-	assert_true(layer.has_meta("blastbullets_pattern_preview"), "tagged so no scan or target filter takes it")
-	assert_eq(factory.get_children(true).filter(func(n): return n.name == LAYER_NAME).size(), 1, "exactly one layer")
+	get_tree().node_added.disconnect(on_added)
+	assert_true(bool(_info()["visible"]), "the preview shows")
+	assert_eq(factory.get_child_count(true), before, "no child of any kind")
+	assert_eq(added, [], "no node entered the tree for it")
 
 
 func test_color_setter_rejects_non_finite_and_keeps_the_old_value() -> void:
@@ -105,7 +108,7 @@ func test_tree_reentry_keeps_one_visible_layer() -> void:
 	parent.remove_child(factory)
 	parent.add_child(factory)
 	assert_true(bool(_info()["visible"]), "visible again after re-entry")
-	assert_eq(factory.get_children(true).filter(func(n): return n.name == LAYER_NAME).size(), 1, "no duplicate layer")
+	assert_eq(int(_info()["draws"]), 1, "one item, drawn once on the new canvas")
 
 
 func test_preview_does_not_change_despawn_behavior() -> void:

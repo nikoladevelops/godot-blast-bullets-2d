@@ -12,8 +12,6 @@ using namespace godot;
 namespace BlastBullets2D {
 
 // Node name of the despawn bounds preview (tilde: internal, sorts last).
-static constexpr const char *DESPAWN_PREVIEW_NAME = "~BlastBulletsDespawnPreview";
-static constexpr const char *LASER_DEBUG_LAYER_NAME = "~BlastBulletsLaserDebug";
 
 void BulletFactory2D::set_time_scale(double value) {
 	// Any finite scale: one volley tick covers at most MAX_VOLLEY_TICK_DELTA.
@@ -58,9 +56,7 @@ void BulletFactory2D::set_despawn_bounds_preview_z_index(int value) {
 		return;
 	}
 	despawn_bounds_preview_z_index = value;
-	if (DespawnBoundsPreviewLayer2D *layer = resolve_despawn_preview_layer(false)) {
-		layer->set_z_index(value);
-	}
+	despawn_preview_item.set_z(value, true);
 }
 
 void BulletFactory2D::set_despawn_bounds_preview_during_runtime(bool value) {
@@ -75,38 +71,10 @@ bool BulletFactory2D::despawn_bounds_preview_active() const {
 	return Engine::get_singleton()->is_editor_hint() || despawn_bounds_preview_during_runtime;
 }
 
-DespawnBoundsPreviewLayer2D *BulletFactory2D::resolve_despawn_preview_layer(bool create) {
-	if (despawn_preview_layer != nullptr && ObjectDB::get_instance(ObjectID(despawn_preview_layer_id)) == despawn_preview_layer && despawn_preview_layer->get_parent() == this) {
-		return despawn_preview_layer;
-	}
-	despawn_preview_layer = nullptr;
-	despawn_preview_layer_id = 0;
-	// Heal from the tree (undo/redo, duplication, re-entry): never trust a
-	// cached pointer.
-	Node *existing = get_node_or_null(NodePath(DESPAWN_PREVIEW_NAME));
-	DespawnBoundsPreviewLayer2D *layer = Object::cast_to<DespawnBoundsPreviewLayer2D>(existing);
-	if (create && existing != nullptr && layer == nullptr) {
-		// Something else took the name while we build the layer: move it out
-		// of the way. A pure lookup (a z-order write, a setter refreshing an
-		// inactive preview) never renames or frees an unrelated child.
-		existing->set_name(String(DESPAWN_PREVIEW_NAME) + "Stale");
-		run_user_code2d([&]() { remove_child(existing); });
-		existing->queue_free();
-	}
-	if (layer == nullptr && create) {
-		layer = memnew(DespawnBoundsPreviewLayer2D);
-		layer->set_name(DESPAWN_PREVIEW_NAME);
-		layer->set_meta(PREVIEW_META_KEY, true);
-		layer->set_as_top_level(true);
-		layer->set_z_index(despawn_bounds_preview_z_index);
-		// Internal: never listed by get_children() and owner-less: never saved.
-		run_user_code2d([&]() { add_child(layer, false, INTERNAL_MODE_BACK); });
-	}
-	if (layer != nullptr) {
-		despawn_preview_layer = layer;
-		despawn_preview_layer_id = layer->get_instance_id();
-	}
-	return layer;
+void BulletFactory2D::free_world_draw_items() {
+	despawn_preview_item.free_item();
+	laser_debug_item.free_item();
+	laser_debug_boxes.clear();
 }
 
 void BulletFactory2D::refresh_despawn_bounds_preview() {
@@ -114,51 +82,32 @@ void BulletFactory2D::refresh_despawn_bounds_preview() {
 		return;
 	}
 	const bool active = despawn_bounds_preview_active();
-	DespawnBoundsPreviewLayer2D *layer = resolve_despawn_preview_layer(active);
-	if (layer == nullptr) {
-		return;
-	}
 	if (!active) {
-		if (layer->is_visible()) {
-			layer->set_visible(false);
-		}
+		despawn_preview_item.hide();
 		return;
 	}
-	if (!layer->is_visible()) {
-		layer->set_visible(true);
+	if (!despawn_preview_item.valid()) {
+		despawn_preview_item.set_z(despawn_bounds_preview_z_index, true);
+		despawn_preview_item.ensure(*this);
+		despawn_preview_rect = Rect2();
+		despawn_preview_color = Color();
+		despawn_preview_item.draws = 0;
 	}
-	layer->set_snapshot(despawn_bounds_rect, despawn_bounds_color);
-}
-
-LaserDebugLayer2D *BulletFactory2D::resolve_laser_debug_layer(bool create) {
-	if (laser_debug_layer != nullptr && ObjectDB::get_instance(ObjectID(laser_debug_layer_id)) == laser_debug_layer && laser_debug_layer->get_parent() == this) {
-		return laser_debug_layer;
+	despawn_preview_item.sync(*this, true);
+	if (despawn_preview_item.draws > 0 && despawn_preview_rect == despawn_bounds_rect && despawn_preview_color == despawn_bounds_color) {
+		return; // unchanged: no redraw
 	}
-	laser_debug_layer = nullptr;
-	laser_debug_layer_id = 0;
-	Node *existing = get_node_or_null(NodePath(LASER_DEBUG_LAYER_NAME));
-	LaserDebugLayer2D *layer = Object::cast_to<LaserDebugLayer2D>(existing);
-	if (create && existing != nullptr && layer == nullptr) {
-		// Something else took the name while we build the layer: move it out
-		// of the way. A pure lookup (a z-order write, a setter refreshing an
-		// inactive preview) never renames or frees an unrelated child.
-		existing->set_name(String(LASER_DEBUG_LAYER_NAME) + "Stale");
-		run_user_code2d([&]() { remove_child(existing); });
-		existing->queue_free();
+	despawn_preview_rect = despawn_bounds_rect;
+	despawn_preview_color = despawn_bounds_color;
+	despawn_preview_item.begin_draw();
+	if (despawn_preview_rect.size.x <= 0.0 || despawn_preview_rect.size.y <= 0.0) {
+		return;
 	}
-	if (layer == nullptr && create) {
-		layer = memnew(LaserDebugLayer2D);
-		layer->set_name(LASER_DEBUG_LAYER_NAME);
-		layer->set_meta(PREVIEW_META_KEY, true);
-		layer->set_as_top_level(true);
-		// Internal: never listed by get_children() and owner-less: never saved.
-		run_user_code2d([&]() { add_child(layer, false, INTERNAL_MODE_BACK); });
-	}
-	if (layer != nullptr) {
-		laser_debug_layer = layer;
-		laser_debug_layer_id = layer->get_instance_id();
-	}
-	return layer;
+	canvas_draw_rect2d(despawn_preview_item.item, despawn_preview_rect, despawn_preview_color, true, -1.0);
+	// The outline reads on any background: clearly stronger than the fill.
+	Color outline = despawn_preview_color;
+	outline.a = CLAMP(despawn_preview_color.a * 3.2f, 0.6f, 1.0f);
+	canvas_draw_rect2d(despawn_preview_item.item, despawn_preview_rect, outline, false, 2.0f);
 }
 
 void BulletFactory2D::refresh_laser_debug_layer() {
@@ -166,44 +115,57 @@ void BulletFactory2D::refresh_laser_debug_layer() {
 		return;
 	}
 	const bool enabled = get_is_debugger_enabled();
-	if (laser_debug_layer == nullptr && (!enabled || all_lasers.empty())) {
-		return; // nothing drawn yet and nothing to draw: no lookup per sweep
+	if (!laser_debug_item.valid() && (!enabled || all_lasers.empty())) {
+		return; // nothing drawn yet and nothing to draw
 	}
-	LaserDebugLayer2D *layer = resolve_laser_debug_layer(enabled && !all_lasers.empty());
-	if (layer == nullptr) {
-		return;
+	if (!laser_debug_item.valid()) {
+		laser_debug_item.set_z(debugger_z_index, true);
+		laser_debug_item.ensure(*this);
 	}
-	const bool had_boxes = !layer->boxes.empty();
-	layer->boxes.clear();
+	const bool had_boxes = !laser_debug_boxes.empty();
+	laser_debug_boxes.clear();
 	if (enabled) {
 		for (const LaserVolley2D *laser : all_lasers) {
 			if (laser_listed(laser)) {
-				laser->append_debug_boxes(layer->boxes);
+				laser->append_debug_boxes(laser_debug_boxes);
 			}
 		}
 	}
-	layer->color = get_debugger_color();
-	if (layer->get_z_index() != debugger_z_index) {
-		layer->set_z_index(debugger_z_index);
+	laser_debug_color = get_debugger_color();
+	if (laser_debug_item.z_index != debugger_z_index) {
+		laser_debug_item.set_z(debugger_z_index, true);
 	}
-	if (layer->is_visible() != enabled) {
-		layer->set_visible(enabled);
+	laser_debug_item.sync(*this, enabled);
+	if (!had_boxes && laser_debug_boxes.empty()) {
+		return;
 	}
-	if (had_boxes || !layer->boxes.empty()) {
-		layer->queue_redraw();
+	laser_debug_item.begin_draw();
+	RenderingServer *rs = RenderingServer::get_singleton();
+	Color fill = laser_debug_color;
+	fill.a = laser_debug_color.a * 0.35f;
+	// Each box is a rect in its own pose: a rect never triangulates, so a
+	// hairline box (a slow head's tiny segment) draws where a polygon of its
+	// corners failed in float.
+	for (const LaserDebugBox2D &box : laser_debug_boxes) {
+		const Vector2 e = box.extents;
+		const Rect2 rect(-e, e * (real_t)2.0);
+		rs->canvas_item_add_set_transform(laser_debug_item.item, box.pose);
+		canvas_draw_rect2d(laser_debug_item.item, rect, fill, true, -1.0);
+		canvas_draw_rect2d(laser_debug_item.item, rect, laser_debug_color, false, 1.0f);
 	}
+	rs->canvas_item_add_set_transform(laser_debug_item.item, Transform2D());
 }
 
 Dictionary BulletFactory2D::debug_get_laser_debug_boxes() const {
-	const bool alive = laser_debug_layer != nullptr && ObjectDB::get_instance(ObjectID(laser_debug_layer_id)) == laser_debug_layer;
+	const bool alive = laser_debug_item.valid();
 	Dictionary d;
-	d["visible"] = alive && laser_debug_layer->is_visible();
-	d["draws"] = alive ? laser_debug_layer->debug_draw_count : 0;
-	d["color"] = alive ? laser_debug_layer->color : Color();
-	d["z_index"] = alive ? laser_debug_layer->get_z_index() : 0;
+	d["visible"] = alive && laser_debug_item.shown;
+	d["draws"] = laser_debug_item.draws;
+	d["color"] = alive ? laser_debug_color : Color();
+	d["z_index"] = alive ? laser_debug_item.z_index : 0;
 	Array boxes;
 	if (alive) {
-		for (const LaserDebugBox2D &box : laser_debug_layer->boxes) {
+		for (const LaserDebugBox2D &box : laser_debug_boxes) {
 			Dictionary e;
 			e["laser"] = (int64_t)box.laser_id;
 			e["beam"] = box.beam;
@@ -217,14 +179,15 @@ Dictionary BulletFactory2D::debug_get_laser_debug_boxes() const {
 }
 
 Dictionary BulletFactory2D::debug_get_despawn_bounds_preview() const {
-	const bool alive = despawn_preview_layer != nullptr && ObjectDB::get_instance(ObjectID(despawn_preview_layer_id)) == despawn_preview_layer;
+	const bool alive = despawn_preview_item.valid();
 	Dictionary d;
 	d["active"] = despawn_bounds_preview_active();
 	d["exists"] = alive;
-	d["visible"] = alive && despawn_preview_layer->is_visible();
-	d["rect"] = alive ? despawn_preview_layer->rect : Rect2();
-	d["color"] = alive ? despawn_preview_layer->color : Color();
-	d["draws"] = alive ? despawn_preview_layer->debug_draw_count : 0;
+	d["visible"] = alive && despawn_preview_item.shown;
+	d["rect"] = alive ? despawn_preview_rect : Rect2();
+	d["color"] = alive ? despawn_preview_color : Color();
+	d["draws"] = despawn_preview_item.draws;
+	d["z_index"] = alive ? despawn_preview_item.z_index : 0;
 	return d;
 }
 

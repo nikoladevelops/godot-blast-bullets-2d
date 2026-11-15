@@ -7,7 +7,6 @@ extends BlastTest
 ## layers at once and layers created later; out-of-range values are refused.
 
 const HOLDER := "~BlastBulletsPatternPreview"
-const DESPAWN_LAYER := "~BlastBulletsDespawnPreview"
 
 
 func _preview_spawner() -> BulletSpawner2D:
@@ -79,14 +78,10 @@ func test_factory_despawn_preview_and_debugger_follow_their_z() -> void:
 	factory.despawn_bounds_preview_during_runtime = true
 	factory.despawn_bounds_enabled = true
 	await idle(2)
-	var layer: CanvasItem = null
-	for c in factory.get_children(true):
-		if c.name == DESPAWN_LAYER:
-			layer = c
-	assert_not_null(layer, "the despawn preview exists")
-	assert_eq(layer.z_index, 4000, "at the default")
+	assert_true(bool(factory.debug_get_despawn_bounds_preview()["exists"]), "the despawn preview exists")
+	assert_eq(int(factory.debug_get_despawn_bounds_preview()["z_index"]), 4000, "at the default")
 	factory.despawn_bounds_preview_z_index = -3
-	assert_eq(layer.z_index, -3, "an edit reaches it at once")
+	assert_eq(int(factory.debug_get_despawn_bounds_preview()["z_index"]), -3, "an edit reaches it at once")
 	factory.despawn_bounds_preview_z_index = -9999
 	expect_error_sequence(["BulletFactory2D: despawn_bounds_preview_z_index must be between -4096 and 4096, keeping the old value."])
 	factory.debugger_z_index = 12

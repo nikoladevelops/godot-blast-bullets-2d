@@ -287,6 +287,7 @@ void BulletFactory2D::_notification(int p_what) {
 		return;
 	}
 	if (p_what == NOTIFICATION_EXIT_TREE) {
+		free_world_draw_items(); // a re-entry may land on another canvas
 		factories_in_tree.erase(std::remove(factories_in_tree.begin(), factories_in_tree.end(), this), factories_in_tree.end());
 		const Callable on_frame = callable_mp(this, &BulletFactory2D::on_scene_physics_frame);
 		if (get_tree()->is_connected("physics_frame", on_frame)) {
@@ -340,6 +341,7 @@ void BulletFactory2D::_notification(int p_what) {
 		// Parent is notified before children are destroyed. From here on no child
 		// pointer (debuggers, containers) may be touched by teardown paths.
 		is_tearing_down = true;
+		free_world_draw_items();
 		drop_pending_splits(); // destroyed bullets never split; their Refs go now
 		drop_pending_emits(); // nor fire
 		detach_lasers_for_teardown(); // the children die with the tree; never call back

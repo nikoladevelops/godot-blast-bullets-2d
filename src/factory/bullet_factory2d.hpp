@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/canvas_draw_item2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/native_callbacks2d.hpp"
 #include "core/structural_gate2d.hpp"
@@ -32,7 +33,6 @@
 #include "data/bullet_volley_data2d.hpp"
 #include "data/effect_layer_data2d.hpp"
 #include "data/laser_data2d.hpp"
-#include "debugger/despawn_bounds_preview_layer2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/emit_queue2d.hpp"
 #include "factory/flock_solver2d.hpp"
@@ -1040,14 +1040,17 @@ private:
 	bool despawn_bounds_preview_during_runtime = false;
 	int despawn_bounds_preview_z_index = 4000;
 	int debugger_z_index = 999;
-	// Id-checked (a raw pointer outlives a freed child).
-	DespawnBoundsPreviewLayer2D *despawn_preview_layer = nullptr;
-	uint64_t despawn_preview_layer_id = 0;
-	DespawnBoundsPreviewLayer2D *resolve_despawn_preview_layer(bool create);
-	// The collision debugger's laser overlay (id-checked like the preview).
-	LaserDebugLayer2D *laser_debug_layer = nullptr;
-	uint64_t laser_debug_layer_id = 0;
-	LaserDebugLayer2D *resolve_laser_debug_layer(bool create);
+	// The despawn-bounds preview: a canvas item on this factory's canvas (no
+	// node: core/canvas_draw_item2d.hpp) and the snapshot it draws.
+	CanvasDrawItem2D despawn_preview_item;
+	Rect2 despawn_preview_rect;
+	Color despawn_preview_color;
+	// The collision debugger's laser overlay: a canvas item and its boxes.
+	CanvasDrawItem2D laser_debug_item;
+	std::vector<LaserDebugBox2D> laser_debug_boxes;
+	Color laser_debug_color = Color(1, 1, 1, 1);
+	// Frees both items (tree exit: the canvas may change; teardown).
+	void free_world_draw_items();
 	// After the laser tick: the boxes every active laser queried, while the
 	// debugger is enabled (hidden and emptied otherwise). No user code.
 	void refresh_laser_debug_layer();
