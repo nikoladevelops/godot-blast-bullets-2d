@@ -53,7 +53,6 @@ bool BulletFactory2D::emit_has_room() {
 
 void BulletFactory2D::drop_pending_emits() {
 	pending_emits.clear();
-	++emit_drop_epoch; // a running flush stops firing its batch
 }
 
 void BulletFactory2D::drop_pending_emits_for(const PoolKey *key) {
@@ -119,13 +118,12 @@ bool BulletFactory2D::flush_emits(const bool &alive) {
 	batch.clear();
 	batch.swap(pending_emits);
 	emit_flush_running = true;
-	const uint64_t drop_epoch = emit_drop_epoch;
+	// Only structural calls drop queued shots (reset, free_*, teardown), and
+	// they are refused inside the handlers this flush runs (a free() of the
+	// factory there is queued): the batch is never dropped under it.
 	const int cap = emitter_max_shots_per_sweep;
 	size_t next = 0;
 	for (; next < batch.size(); ++next) {
-		if (emit_drop_epoch != drop_epoch) {
-			break; // a handler reset the factory: the rest never fires
-		}
 		if (sweep_paused()) {
 			break; // a handler paused the factory: the rest waits (carried below)
 		}
@@ -160,7 +158,7 @@ bool BulletFactory2D::flush_emits(const bool &alive) {
 			return false;
 		}
 	}
-	if (next < batch.size() && emit_drop_epoch == drop_epoch) {
+	if (next < batch.size()) {
 		// Carried over: ahead of anything recorded during this flush.
 		std::vector<EmitRequest2D> carried;
 		carried.reserve(batch.size() - next + pending_emits.size());

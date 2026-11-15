@@ -1126,8 +1126,6 @@ private:
 	bool split_flush_running = false;
 	// The request the running flush is spawning (split_flush_scratch index).
 	size_t split_flush_next = 0;
-	// Bumped by every drop: a running flush stops spawning its batch.
-	uint64_t split_drop_epoch = 0;
 	int split_stats_flushed_last = 0;
 	int split_stats_children_last = 0;
 	int split_stats_carried_last = 0;
@@ -1186,7 +1184,6 @@ private:
 	bool emit_full_warned = false;
 	bool emit_flush_running = false;
 	size_t emit_flush_next = 0;
-	uint64_t emit_drop_epoch = 0;
 	uint64_t emit_recorded_total = 0;
 	uint64_t emit_dropped_total = 0;
 	uint64_t emit_fired_total = 0;

@@ -1414,8 +1414,15 @@ replayed once on resume.
   containers; effect shards whose container a script freed are rebuilt, see
   `FXShard2D::lost`). `integration/test_owned_children_free.gd` frees each one.
 - A spawner freed from user code inside its own shot (an attachment
-  callback of the new volley) is refused in PREDELETE and queue_freed when the
-  shot ends (`refused_free_during_shot`), like the factory and volleys.
+  callback of the new volley) is queued by the user-code scope like any free
+  there (R2). `refused_free_during_shot` stays as a measured-unreachable
+  safety net: it refuses a free inside a shot OUTSIDE the scope and pushes an
+  "internal error" (a missed user-code channel is a plugin bug).
+- Phase 3 of the runtime model (measured with aborting instrumentation over
+  the full suite, 200 chaos seeds, 30 mix seeds and the soak) deleted the
+  split and emitter flush drop epochs; `FactoryBusyScope2D` (it also refuses
+  spawns and wakes from pool-time callbacks) and the interpolation pass's
+  attachment snapshot (the opt-in `LOCAL_TRANSFORM_CHANGED` boundary) stay.
 - A node freed inside its OWN `add_child` (a `child_entered_tree` handler
   freeing the node being added or the emitting parent) crashes inside Godot
   itself; the plugin cannot guard that, so tests never do it. Same boundary:
@@ -2027,7 +2034,7 @@ A dying bullet bursts into `count` children: ONE new volley of exactly
 | Resources | `data/bullet_split_stage2d.*`, `data/bullet_split_data2d.*` | triggers (deaths: killing hit, lifetime, despawn, clear; non-lethal: bounce, survived hit, homing reached, graze; plus the `split_after_sec` timer; despawn, clear and the non-lethal ones off by default), `parent_survives` + `max_splits_per_bullet` (per-life `split_counts`; deaths always take the parent), count/chance/seed, direction (Fan 0 / Ring 1 / Random In Spread 2), speed (Multiply Parent 0 / Fixed 1 / From Spawn Data 2; Ramp/Random), offset, scale, `child_data`, keep flags, `fire_death_effects`; enum ids serialized; `EFFECT_ON_SPLIT` 8 / `SOUND_ON_SPLIT` 12 appended |
 | Shared types | `factory/split_queue2d.hpp` | `SplitConfig2D` (chain + switch, shared like `FlockConfig2D`), `SplitArming2D` (graze/sound/flock snapshot, one per arming change of a life), `SplitRequest2D` (POD: never a volley pointer), `SplitCause2D` (signal ids, serialized), seeded rolls = SplitMix64 of (seed, generation, parent index, child, channel) |
 | Capture | `bullet_volley/bullet_volley2d_split.cpp` | `split_capture` runs no user code and is called BEFORE every disable (the last disable pools the volley): lethal hit (after the handler), `disable_bullets_bulk(..., split_cause)` (lifetime, despawn, clears, timer, manual), `clear_bullet`; the non-lethal triggers go through `split_on_event` AFTER their handler (bounce and survived hit in `handle_bullet_collision`, homing reached and graze in their dispatchers) and re-check liveness after it (the parent's disable runs attachment callbacks). `split_arm` is THE choke point (`release_life` disarms). Pickup conversion, reset and free pass no cause |
-| Flush | `factory/bullet_factory2d_split.cpp` | `_physics_process` after the timers, before the sound flush; works on a swapped-out batch (splits recorded meanwhile wait: one generation per sweep, never an endless chain); `split_drop_epoch` cancels the rest when a handler resets; `split_max_children_per_sweep` carries over in order; `split_max_pending` (default 100000, 0 = no cap) bounds the queue: `split_has_room()` in `split_capture` drops a new split past it (one warning per overflow, `dropped_total`); children of the parent's data spawn from `split_child_template` (per-bullet arrays removed, cached per source until `changed`) and get the parent bullet's own spin/gravity/curves/wobble; `child_data` is used exactly |
+| Flush | `factory/bullet_factory2d_split.cpp` | `_physics_process` after the timers, before the sound flush; works on a swapped-out batch (splits recorded meanwhile wait: one generation per sweep, never an endless chain); nothing drops the batch under it (only structural calls drop queued splits and emitter shots, refused inside its handlers); `split_max_children_per_sweep` carries over in order; `split_max_pending` (default 100000, 0 = no cap) bounds the queue: `split_has_room()` in `split_capture` drops a new split past it (one warning per overflow, `dropped_total`); children of the parent's data spawn from `split_child_template` (per-bullet arrays removed, cached per source until `changed`) and get the parent bullet's own spin/gravity/curves/wobble; `child_data` is used exactly |
 | Spawner | `bullet_spawner/bullet_spawner2d_split.cpp` | Splitting group after Flocking; armed in `shoot_once` next to flock, before `pre_shoot` (the first signal), with the shot's spawn data; `split_configure_child_homing` re-aims children like a fresh shot |
 
 Contract (the `*split*` suites, `integration/test_*_free_matrix`): exact

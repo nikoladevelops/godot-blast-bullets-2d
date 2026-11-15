@@ -74,9 +74,6 @@ void BulletFactory2D::drop_pending_splits() {
 	// (textures, shapes, materials) alive past a reset.
 	std::unordered_map<uint64_t, Ref<BulletVolleyData2D>> old_templates;
 	old_templates.swap(split_templates);
-	// A flush running right now (a reset from one of its handlers) stops
-	// spawning the rest of its batch.
-	++split_drop_epoch;
 	drop_split_requests_guarded(dropped);
 	if (!old_templates.empty()) {
 		guarded_user_call2d(this, emit_guard, [&]() { old_templates.clear(); });
@@ -298,14 +295,13 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 		drop_split_requests_guarded(dropped);
 		return true;
 	};
-	const uint64_t drop_epoch = split_drop_epoch;
+	// Only structural calls drop queued splits (reset, free_*, teardown), and
+	// they are refused inside the handlers this flush runs (a free() of the
+	// factory there is queued): the batch is never dropped under it.
 	const int cap = split_max_children_per_sweep;
 	int children_this_flush = 0;
 	size_t next = 0;
 	for (; next < batch.size(); ++next) {
-		if (split_drop_epoch != drop_epoch) {
-			break; // a handler reset the factory: the rest never spawns
-		}
 		if (sweep_paused()) {
 			break; // a handler paused the factory: the rest waits (carried below)
 		}
@@ -465,7 +461,7 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 	}
 	split_stats_flushed_total += (uint64_t)split_stats_flushed_last;
 	split_stats_children_total += (uint64_t)split_stats_children_last;
-	if (next < batch.size() && split_drop_epoch == drop_epoch) {
+	if (next < batch.size()) {
 		// Carried over: ahead of anything recorded during this flush.
 		split_stats_carried_last = (int)(batch.size() - next);
 		std::vector<SplitRequest2D> carried;

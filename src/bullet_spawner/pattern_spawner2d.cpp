@@ -1126,10 +1126,15 @@ void PatternSpawner2D::_notification(int p_what) {
 			return;
 		}
 		if (shoot_once_reentrant_guard) {
-			// Freed from user code inside a shot: refuse (see
-			// refused_free_during_shot); the latch's clear-point queues it.
+			// Unreachable by design: every user-code channel of a shot runs
+			// inside the user-code scope (refused above). Measured never to
+			// fire (full suite, 200 chaos seeds, 30 mix seeds, the soak);
+			// kept as a safety net because the alternative is a deletion
+			// under the running shot. Refuse, queue at the latch's
+			// clear-point, and say so: reaching it is a plugin bug.
 			cancel_free();
 			refused_free_during_shot = true;
+			UtilityFunctions::push_error(String(get_class()) + ": internal error: freed inside a shot outside the user-code scope; the free was turned into queue_free(). Please report this as a bug.");
 			return;
 		}
 		// Freed for good (a reparent never gets here).
