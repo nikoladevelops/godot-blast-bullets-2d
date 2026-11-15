@@ -202,7 +202,7 @@ func test_structural_call_from_the_handler_is_refused_with_advice() -> void:
 	on_expire = func(_volley, _idx): factory.free_disabled_bullets()
 	factory.spawn_volley(_data(1))
 	await _wait_events(1)
-	expect_error_sequence(["Use free_disabled_bullets_deferred() instead"])
+	expect_error_sequence(["BulletFactory2D.free_disabled_bullets: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"free_disabled_bullets\", ...) or free_disabled_bullets_deferred()."])
 
 
 func test_spawner_volley_reports_live_to_the_spawner() -> void:

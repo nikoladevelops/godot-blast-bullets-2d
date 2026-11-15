@@ -7,6 +7,8 @@
 #include "core/emit_on2d.hpp"
 #include "core/physics_flush2d.hpp"
 #include "core/signal_route2d.hpp"
+#include "core/structural_gate2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -621,12 +623,11 @@ void BulletVolley2D::set_collision_shape_runtime(const Ref<Shape2D> &new_shape) 
 	// locks apply). Same contract as the factory structural methods. A factory
 	// freed by a handler (this volley is detached and dying with it) is just
 	// as unsafe: its guard flags live in freed memory, so never read them.
-	if (bullet_factory != nullptr && !factory_alive()) {
+	if (factory_gone()) {
 		UtilityFunctions::push_error("set_collision_shape_runtime: BulletFactory2D is being freed. Ignoring the request.");
 		return;
 	}
-	if (bullet_factory != nullptr && bullet_factory->is_structural_mutation_unsafe()) {
-		UtilityFunctions::push_error("set_collision_shape_runtime cannot run inside a physics frame or while bullets are being processed (e.g. inside area_entered/body_entered handlers). Use set_collision_shape_runtime_deferred() instead: it runs on the next idle frame (a plain call_deferred() still runs inside the physics frame).");
+	if (bullet_factory != nullptr && structural_call_refused2d("BulletVolley2D", "set_collision_shape_runtime", bullet_factory->is_structural_mutation_unsafe())) {
 		return;
 	}
 	PhysicsServer2D::ShapeType old_effective = cached_effective_shape_type;
@@ -688,7 +689,7 @@ void BulletVolley2D::set_collision_shape_runtime_deferred(const Ref<Shape2D> &ne
 	// A factory freed by a handler: this volley is detached and dies with it
 	// (a queue on its idle queue would land in freed memory). Same refusal as
 	// a factory that is still tearing down.
-	if (!factory_alive()) {
+	if (factory_gone()) {
 		UtilityFunctions::push_error("set_collision_shape_runtime_deferred: BulletFactory2D is being freed. Ignoring the request.");
 		return;
 	}
@@ -819,7 +820,7 @@ void BulletVolley2D::drain_collisions() {
 	for (size_t k = 0; k < collision_scratch.size(); ++k) {
 		const BulletCollisionData2D record = collision_scratch[k];
 		handle_bullet_collision(record);
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // freed: collision_scratch is gone with it
 		}
 		if (is_queued_for_deletion()) {
@@ -877,7 +878,7 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 	const uint64_t self_id = get_instance_id();
 	const uint64_t record_epoch = record.queue_bullet_epoch;
 	auto same_live_bullet = [&]() -> bool {
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion()) {
+		if (user_code_freed2d(this, self_id)) {
 			return false;
 		}
 		return all_bullets_enabled_set.contains(bullet_index) && collision_epoch_for_bullet(bullet_index) == record_epoch;

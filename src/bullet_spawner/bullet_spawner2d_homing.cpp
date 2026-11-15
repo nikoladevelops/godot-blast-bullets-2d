@@ -1335,7 +1335,7 @@ void BulletSpawner2D::apply_volley_homing_and_orbiting(BulletVolley2D *bullets, 
 	// pointer would read freed memory. The caller revalidates and drops it.
 	// A handler that freed the spawner (refused until the shot ends) ends the
 	// shot's reports, like every other emit of the shot.
-	if (ObjectDB::get_instance(ObjectID(volley_id)) != bullets || shot_owner_dying()) {
+	if (user_code_freed2d(bullets, volley_id) || shot_owner_dying()) {
 		return;
 	}
 	// volleys_fired still holds the previous count here (shoot_once bumps it

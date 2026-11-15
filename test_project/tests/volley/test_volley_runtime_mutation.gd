@@ -54,13 +54,43 @@ func test_runtime_shape_resize_and_type_change() -> void:
 	assert_true(v.debug_get_shape_state().get("valid", false), "shape RIDs valid after the change")
 
 
-func test_runtime_type_change_refused_inside_physics() -> void:
-	await physics()
+## Refused inside a plugin callback (here the volley's own timer), with THE
+## structural text; a physics frame outside callbacks applies it (the
+## physics query flush is over: Godot accepts the shape RIDs it recreates).
+func test_runtime_type_change_refused_inside_a_callback() -> void:
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(20, 10)
-	v.set_collision_shape_runtime(rect)
-	expect_error_sequence(["set_collision_shape_runtime cannot run inside a physics frame or while bullets are being processed (e.g. inside area_entered/body_entered handlers). Use set_collision_shape_runtime_deferred() instead: it runs on the next idle frame (a plain call_deferred() still runs inside the physics frame)."])
+	v.attach_time_based_function(0.001, func() -> void: v.set_collision_shape_runtime(rect), false, true)
+	factory.debug_advance_time(1.0 / 60.0)
+	expect_error_sequence(["BulletVolley2D.set_collision_shape_runtime: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"set_collision_shape_runtime\", ...) or set_collision_shape_runtime_deferred()."])
 	assert_eq(v.debug_get_shape_state().get("type", -1), PhysicsServer2D.SHAPE_CIRCLE, "type unchanged")
+	await physics()
+	v.set_collision_shape_runtime(rect)
+	expect_no_errors("a physics frame outside callbacks accepts it")
+	assert_eq(v.debug_get_shape_state().get("type", -1), PhysicsServer2D.SHAPE_RECTANGLE, "type changed")
+	assert_true(v.debug_get_shape_state().get("valid", false), "shape RIDs valid")
+
+
+## enable_volley with another shape TYPE recreates the shape RIDs: structural
+## (no deferred twin: call_deferred is the advice). Refused inside a plugin
+## callback with THE text; outside callbacks it applies.
+func test_enable_volley_with_a_new_shape_type_is_refused_inside_a_callback() -> void:
+	var parked: BulletVolley2D = factory.spawn_volley(H.make_still_data(2))
+	parked.set_is_auto_pooling_enabled(false)
+	for i in parked.get_amount_bullets():
+		parked.disable_bullet(i)
+	await idle(1)
+	var rect_data := H.make_still_data(2)
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(20, 10)
+	rect_data.collision_shape = rect
+	var results: Array = []
+	v.attach_time_based_function(0.001, func() -> void: results.append(parked.enable_volley(rect_data)), false, true)
+	factory.debug_advance_time(1.0 / 60.0)
+	expect_error_sequence(["BulletVolley2D.enable_volley: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"enable_volley\", ...)."])
+	assert_eq(results, [false], "refused inside the timer callback")
+	assert_true(parked.enable_volley(rect_data), "outside callbacks it applies")
+	assert_eq(parked.debug_get_shape_state().get("type", -1), PhysicsServer2D.SHAPE_RECTANGLE, "the new shape type")
 
 
 func test_timers_attach_fire_detach_cap() -> void:

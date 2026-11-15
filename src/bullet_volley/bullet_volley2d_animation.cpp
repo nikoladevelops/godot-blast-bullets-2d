@@ -2,6 +2,7 @@
 // override (whiten), instance shader parameters and per-bullet custom data.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -339,7 +340,7 @@ bool BulletVolley2D::rebuild_sprite_animation(const Ref<SpriteFrames> &p_sprite_
 	// the check fails; the rebuild reports "not playing".
 	const uint64_t self_id = get_instance_id();
 	anim_source = p_sprite_frames;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return false;
 	}
 	anim_name = name;

@@ -1,13 +1,14 @@
 extends BlastTest
 ## Every structural BulletFactory2D operation has a `*_deferred` twin that runs
-## on the next idle frame (a plain call_deferred() from a physics callback still
-## flushes inside it, `integration/test_engine_facts.gd`). This suite walks
+## on the next idle frame (a plain call_deferred() works too: it runs after the
+## callbacks, outside the physics query flush). This suite walks
 ## EVERY bound twin from ClassDB and pins, one row per twin:
 ##   - the deferred call from inside a physics callback queues (nothing applied
 ##     synchronously) and applies EXACTLY ONCE on the next idle frame, with
 ##     concrete state (volley counts, pool buckets, attachment/laser pools,
 ##     emission counters) checked again two frames later,
-##   - the plain twin from the same callback is refused with its pinned text
+##   - the plain twin from inside a physics callback (a game's area_entered,
+##     inside the query flush) is refused with THE structural text
 ##     and changes nothing (it queues nothing either). Where the plain call is
 ##     not a STRUCTURAL refusal but the busy latch (clear_active_bullets,
 ##     convert_all_bullets_to_pickups) the real text is pinned by a dedicated
@@ -165,14 +166,14 @@ func _rows() -> Array:
 	pickup.lifetime_sec = 20.0
 	return [
 		{
-			"deferred": &"reset_deferred", "plain": &"reset", "plain_error": "Use reset_deferred() instead",
+			"deferred": &"reset_deferred", "plain": &"reset", "plain_error": "BulletFactory2D.reset: can't run inside a BlastBullets2D callback",
 			"arm": _arm_pool_and_volleys,
 			"args": func(_c: Dictionary) -> Array: return [],
 			"state": func(_c: Dictionary) -> Array: return [_active(), _pooled(), _emitted("reset_finished")],
 			"after": func(_c: Dictionary) -> Array: return [0, 0, 1],
 		},
 		{
-			"deferred": &"free_active_bullets_deferred", "plain": &"free_active_bullets", "plain_error": "Use free_active_bullets_deferred() instead",
+			"deferred": &"free_active_bullets_deferred", "plain": &"free_active_bullets", "plain_error": "BulletFactory2D.free_active_bullets: can't run inside a BlastBullets2D callback",
 			"arm": _arm_two_volleys_and_a_pool,
 			"args": func(_c: Dictionary) -> Array: return [],
 			"state": func(_c: Dictionary) -> Array: return [_active(), _pooled()],
@@ -186,42 +187,42 @@ func _rows() -> Array:
 			"after": func(c: Dictionary) -> Array: return [0, int(c["before"][1]) + 2, 2],
 		},
 		{
-			"deferred": &"free_disabled_bullets_deferred", "plain": &"free_disabled_bullets", "plain_error": "Use free_disabled_bullets_deferred() instead",
+			"deferred": &"free_disabled_bullets_deferred", "plain": &"free_disabled_bullets", "plain_error": "BulletFactory2D.free_disabled_bullets: can't run inside a BlastBullets2D callback",
 			"arm": func(c: Dictionary) -> void: _prewarm(2, 2),
 			"args": func(_c: Dictionary) -> Array: return [],
 			"state": func(_c: Dictionary) -> Array: return [_pooled(), _buckets()],
 			"after": func(_c: Dictionary) -> Array: return [0, 0],
 		},
 		{
-			"deferred": &"free_bullets_pool_deferred", "plain": &"free_bullets_pool", "plain_error": "Use free_bullets_pool_deferred() instead",
+			"deferred": &"free_bullets_pool_deferred", "plain": &"free_bullets_pool", "plain_error": "BulletFactory2D.free_bullets_pool: can't run inside a BlastBullets2D callback",
 			"arm": _arm_two_pools,
 			"args": func(_c: Dictionary) -> Array: return [],
 			"state": func(_c: Dictionary) -> Array: return [_pooled(), _buckets()],
 			"after": func(_c: Dictionary) -> Array: return [0, 0],
 		},
 		{
-			"deferred": &"populate_bullets_pool_deferred", "plain": &"populate_bullets_pool", "plain_error": "Use populate_bullets_pool_deferred() instead",
+			"deferred": &"populate_bullets_pool_deferred", "plain": &"populate_bullets_pool", "plain_error": "BulletFactory2D.populate_bullets_pool: can't run inside a BlastBullets2D callback",
 			"arm": func(_c: Dictionary) -> void: pass,
 			"args": func(_c: Dictionary) -> Array: return [pool_key, pool_data, 3],
 			"state": func(_c: Dictionary) -> Array: return [_pooled(), _buckets()],
 			"after": func(_c: Dictionary) -> Array: return [3, 1],
 		},
 		{
-			"deferred": &"free_attachments_pool_deferred", "plain": &"free_attachments_pool", "plain_error": "Use free_attachments_pool_deferred() instead",
+			"deferred": &"free_attachments_pool_deferred", "plain": &"free_attachments_pool", "plain_error": "BulletFactory2D.free_attachments_pool: can't run inside a BlastBullets2D callback",
 			"arm": _arm_attachment_pool,
 			"args": func(_c: Dictionary) -> Array: return [],
 			"state": func(_c: Dictionary) -> Array: return [_attachment_pool()],
 			"after": func(_c: Dictionary) -> Array: return [0],
 		},
 		{
-			"deferred": &"populate_attachments_pool_deferred", "plain": &"populate_attachments_pool", "plain_error": "Use populate_attachments_pool_deferred() instead",
+			"deferred": &"populate_attachments_pool_deferred", "plain": &"populate_attachments_pool", "plain_error": "BulletFactory2D.populate_attachments_pool: can't run inside a BlastBullets2D callback",
 			"arm": func(c: Dictionary) -> void: c["scene"] = make_probe_scene(),
 			"args": func(c: Dictionary) -> Array: return [c["scene"], 2],
 			"state": func(_c: Dictionary) -> Array: return [_attachment_pool()],
 			"after": func(_c: Dictionary) -> Array: return [2],
 		},
 		{
-			"deferred": &"free_attachments_pool_for_scene_deferred", "plain": &"free_attachments_pool_for_scene", "plain_error": "Use free_attachments_pool_for_scene_deferred() instead",
+			"deferred": &"free_attachments_pool_for_scene_deferred", "plain": &"free_attachments_pool_for_scene", "plain_error": "BulletFactory2D.free_attachments_pool_for_scene: can't run inside a BlastBullets2D callback",
 			"arm": _arm_two_scene_pools,
 			"args": func(c: Dictionary) -> Array: return [c["scene"]],
 			"state": func(_c: Dictionary) -> Array: return [_attachment_pool()],
@@ -239,14 +240,14 @@ func _rows() -> Array:
 			"after": func(_c: Dictionary) -> Array: return [1, false],
 		},
 		{
-			"deferred": &"populate_lasers_pool_deferred", "plain": &"populate_lasers_pool", "plain_error": "Use populate_lasers_pool_deferred() instead",
+			"deferred": &"populate_lasers_pool_deferred", "plain": &"populate_lasers_pool", "plain_error": "BulletFactory2D.populate_lasers_pool: can't run inside a BlastBullets2D callback",
 			"arm": func(_c: Dictionary) -> void: pass,
 			"args": func(_c: Dictionary) -> Array: return [2, 3],
 			"state": func(_c: Dictionary) -> Array: return [_laser_pool()],
 			"after": func(_c: Dictionary) -> Array: return [3],
 		},
 		{
-			"deferred": &"free_lasers_pool_deferred", "plain": &"free_lasers_pool", "plain_error": "Use free_lasers_pool_deferred() instead",
+			"deferred": &"free_lasers_pool_deferred", "plain": &"free_lasers_pool", "plain_error": "BulletFactory2D.free_lasers_pool: can't run inside a BlastBullets2D callback",
 			"arm": func(_c: Dictionary) -> void: factory.populate_lasers_pool(2, 2),
 			"args": func(_c: Dictionary) -> Array: return [2],
 			"state": func(_c: Dictionary) -> Array: return [_laser_pool()],
@@ -260,7 +261,7 @@ func _rows() -> Array:
 			"after": func(_c: Dictionary) -> Array: return [1, 1, 1],
 		},
 		{
-			"deferred": &"populate_pickup_pool_deferred", "plain": &"populate_pickup_pool", "plain_error": "Use populate_bullets_pool_deferred() instead",
+			"deferred": &"populate_pickup_pool_deferred", "plain": &"populate_pickup_pool", "plain_error": "BulletFactory2D.populate_pickup_pool: can't run inside a BlastBullets2D callback",
 			"arm": func(_c: Dictionary) -> void: pass,
 			"args": func(_c: Dictionary) -> Array: return [pickup, 2, 2],
 			"state": func(_c: Dictionary) -> Array: return [_pooled(), _buckets()],
@@ -317,6 +318,36 @@ func test_every_deferred_twin_applies_exactly_once_from_a_physics_callback(row: 
 	expect_no_errors()
 
 
+## Runs `fn` inside a real physics callback: a game's own Area2D
+## area_entered (inside the physics server's query flush), on layer 10 that
+## no plugin volley uses.
+func _from_physics_callback(fn: Callable) -> void:
+	var ran: Array = []
+	var a := Area2D.new()
+	var b := Area2D.new()
+	for area in [a, b]:
+		var col := CollisionShape2D.new()
+		var circle := CircleShape2D.new()
+		circle.radius = 4.0
+		col.shape = circle
+		area.add_child(col)
+		area.collision_layer = 1 << 9
+		area.collision_mask = 1 << 9
+	a.area_entered.connect(func(_other: Area2D) -> void:
+		if ran.is_empty():
+			ran.append(true)
+			fn.call())
+	add(a)
+	add(b)
+	for i in 10:
+		await physics()
+		if not ran.is_empty():
+			break
+	assert_false(ran.is_empty(), "the physics callback ran")
+	a.queue_free()
+	b.queue_free()
+
+
 ## The plain twin refuses from the same callback with its pinned text and
 ## changes NOTHING (no synchronous effect, nothing queued); the deferred twin
 ## then still works from that context.
@@ -325,15 +356,13 @@ func test_every_plain_twin_is_refused_from_a_physics_callback_with_its_pinned_te
 	row["arm"].call(ctx)
 	var before: Array = row["state"].call(ctx)
 	ctx["before"] = before
-	await physics()
 	var args: Array = row["args"].call(ctx)
-	factory.callv(row["plain"], args)
-	expect_error(str(row["plain_error"]), "%s from inside a physics frame" % row["plain"])
+	await _from_physics_callback(func() -> void: factory.callv(row["plain"], args))
+	expect_error(str(row["plain_error"]), "%s from inside a physics callback" % row["plain"])
 	assert_eq(row["state"].call(ctx), before, "%s: the refused call changed nothing" % row["plain"])
 	await idle(2)
 	assert_eq(row["state"].call(ctx), before, "%s: and queued nothing either" % row["plain"])
-	await physics()
-	factory.callv(row["deferred"], row["args"].call(ctx))
+	await _from_physics_callback(func() -> void: factory.callv(row["deferred"], row["args"].call(ctx)))
 	await idle(2)
 	assert_eq(row["state"].call(ctx), row["after"].call(ctx), "%s: the deferred twin works from the same context" % row["deferred"])
 	await idle(1)
@@ -514,4 +543,41 @@ func test_a_deferred_shape_change_applies_once_and_never_reaches_a_later_life() 
 	var next: BulletVolley2D = factory.spawn_volley(data)
 	assert_eq(int(next.debug_get_shape_state()["type"]), PhysicsServer2D.SHAPE_CIRCLE, "the next life wears its own data's shape")
 	assert_almost_eq(float(next.debug_get_shape_state()["circle_radius"]), 6.0, 0.0001, "with its own radius")
+	expect_no_errors()
+
+
+## THE structural table (core/structural_gate2d.hpp) is exactly what the
+## suites prove: the factory rows above (refused in a physics callback with
+## the one text, the deferred twin works) plus the two volley methods
+## (factory/test_factory_handler_rejects.gd, volley/test_volley_runtime_mutation.gd,
+## volley/test_volley_runtime_mutation.gd). A new structural method fails here
+## until it gets a row.
+func test_the_structural_table_is_exactly_the_refused_set() -> void:
+	var table: Array = []
+	for row in BulletFactory2D.debug_get_structural_methods():
+		table.append("%s.%s" % [row[0], row[1]])
+		var twin := "%s_deferred" % row[1]
+		assert_eq(bool(row[2]), ClassDB.class_has_method(StringName(row[0]), StringName(twin)), "%s.%s: the table's twin flag matches ClassDB" % [row[0], row[1]])
+	var proven: Array = ["BulletVolley2D.set_collision_shape_runtime", "BulletVolley2D.enable_volley"]
+	for r in _rows():
+		if str(r["plain"]) != "":
+			proven.append("BulletFactory2D.%s" % r["plain"])
+	table.sort()
+	proven.sort()
+	assert_eq(table, proven, "the structural table and the proven set")
+
+
+## The refusal text advises call_deferred: from inside the same physics
+## callback, a plain call_deferred of every structural factory method applies
+## (it runs after the callbacks, outside the query flush) exactly once.
+func test_a_plain_call_deferred_from_a_physics_callback_applies(row: Dictionary = use_parameters(_rows().filter(func(r): return str(r["plain"]) != ""))) -> void:
+	ctx.clear()
+	row["arm"].call(ctx)
+	ctx["before"] = row["state"].call(ctx)
+	var args: Array = row["args"].call(ctx)
+	await _from_physics_callback(func() -> void: factory.callv("call_deferred", [row["plain"]] + args))
+	await idle(2)
+	assert_eq(row["state"].call(ctx), row["after"].call(ctx), "%s: the deferred plain call applied" % row["plain"])
+	await idle(2)
+	assert_eq(row["state"].call(ctx), row["after"].call(ctx), "%s: exactly once" % row["plain"])
 	expect_no_errors()

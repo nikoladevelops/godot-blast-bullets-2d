@@ -793,7 +793,7 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	// A handler that freed this volley leaves every member access below as
 	// use-after-free: swallow the record so handle_bullet_collision returns instantly
 	// without touching members (misuse is still prohibited by contract).
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion()) {
+	if (user_code_freed2d(this, self_id)) {
 		return 1;
 	}
 	return bounce_hit_consumed ? 2 : 1;

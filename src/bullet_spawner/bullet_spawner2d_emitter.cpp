@@ -6,6 +6,7 @@
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "bullet_spawner/spawner_live_helpers2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include <unordered_set>
 
@@ -20,7 +21,7 @@ void BulletSpawner2D::set_emitter_enabled(bool value) {
 	emitter_enabled = value;
 	const uint64_t self_id = get_instance_id();
 	apply_emitter_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the replaced timing resource's PREDELETE freed this spawner
 	}
 	emitter_cycle_reported = false;
@@ -38,11 +39,11 @@ void BulletSpawner2D::set_emitter(const Ref<BulletEmitterData2D> &value) {
 	// after the drop; nothing below may run while it fails.
 	const uint64_t self_id = get_instance_id();
 	emitter = value;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	apply_emitter_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the shared config's own Ref drop freed this spawner
 	}
 	on_config_changed();
@@ -55,7 +56,7 @@ void BulletSpawner2D::set_emitter_spawner_path(const NodePath &value) {
 	emitter_spawner_path = value;
 	const uint64_t self_id = get_instance_id();
 	apply_emitter_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the replaced timing resource's PREDELETE freed this spawner
 	}
 	emitter_cycle_reported = false;
@@ -119,7 +120,7 @@ void BulletSpawner2D::apply_emitter_config() {
 	const uint64_t template_before = emitter_shared->template_id;
 	const bool changed = emitter_shared->data != data || emitter_shared->enabled != emitter_enabled;
 	emitter_shared->data = data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	emitter_shared->enabled = emitter_enabled;
@@ -188,7 +189,7 @@ void BulletSpawner2D::emitter_live_volleys(std::unordered_set<uint64_t> &r_chang
 			if (still_owned2d(entry, self_id) != nullptr && entry.volley->emitter_config != nullptr) {
 				r_changed.insert(entry.id);
 			}
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 				return;
 			}
 		}

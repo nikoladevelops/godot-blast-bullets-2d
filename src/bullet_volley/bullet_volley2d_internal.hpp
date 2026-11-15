@@ -590,7 +590,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::populate_shared_curves_related_data(const R
 	// check fails.
 	const uint64_t self_id = get_instance_id();
 	shared_bullet_curves_data = new_curves_data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	const bool is_movement_curve_valid = shared_bullet_curves_data->movement_speed_curve.is_valid();

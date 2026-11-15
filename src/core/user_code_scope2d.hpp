@@ -1,5 +1,8 @@
 #pragma once
 
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/core/object.hpp>
+
 namespace BlastBullets2D {
 
 // THE runtime model's first rule: every place the plugin hands control to
@@ -34,6 +37,14 @@ template <typename F>
 inline void run_user_code2d(F &&fn) {
 	UserCodeScope2D scope;
 	fn();
+}
+
+// After user code: `self` was deleted, or freed inside the scope (refused and
+// queued), or queue_freed. Either way the running operation stops touching
+// it, exactly where a deletion used to stop it. The ObjectDB lookup comes
+// first: a deleted `self` is never dereferenced.
+inline bool user_code_freed2d(const godot::Node *self, uint64_t self_id) {
+	return godot::ObjectDB::get_instance(godot::ObjectID(self_id)) != static_cast<const godot::Object *>(self) || self->is_queued_for_deletion();
 }
 
 } // namespace BlastBullets2D

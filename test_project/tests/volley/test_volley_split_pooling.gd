@@ -99,15 +99,22 @@ func test_a_queued_split_outlives_its_freed_parent_volley() -> void:
 	assert_eq((splits[0][2] as BulletVolley2D).get_amount_bullets(), 2, "exact")
 
 
-func test_a_handler_reset_cancels_the_rest_of_the_flush() -> void:
+## A reset is structural: inside a split handler (the flush runs user code)
+## it is refused and the batch completes; the deferred twin from the same
+## handler resets on the next idle frame.
+func test_a_handler_reset_is_refused_and_its_deferred_twin_runs_after_the_flush() -> void:
 	_armed(3, 5.0).all_bullets_split()
 	var resets := [0]
 	factory.bullet_split.connect(func(_p, _c, _children, _d):
 		if resets[0] == 0:
 			resets[0] += 1
-			factory.reset())
+			factory.reset()
+			factory.reset_deferred())
 	factory.debug_advance_time(DT)
-	assert_eq(splits.size(), 1, "the first split reported, then the reset dropped the other two")
+	expect_error_sequence(["BulletFactory2D.reset: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"reset\", ...) or reset_deferred()."])
+	assert_eq(splits.size(), 3, "the refused reset left the batch alone: every split reported")
+	await idle(2)
+	assert_eq(factory.get_active_bullet_count(), 0, "the deferred reset ran after the flush")
 	assert_eq(factory.get_pending_split_count(), 0, "nothing left")
 
 
@@ -169,7 +176,8 @@ func test_a_scoped_reset_drops_only_the_splits_of_its_bucket() -> void:
 	factory.debug_advance_time(DT)
 	assert_eq(splits.size(), 1, "the other bucket's parent still splits")
 	assert_eq(splits[0][0], Vector2(0, 0), "the 3-bullet parent's split")
-	# A scoped reset from a handler during the flush keeps the rest of the batch.
+	# A scoped free from a handler during the flush is refused (structural):
+	# the rest of the batch spawns.
 	splits.clear()
 	var a := factory.spawn_volley(H.make_volley_data(3, 0.0, 5.0))
 	a.split_set_data(_chain(), H.make_volley_data(1, 0.0, 5.0))
@@ -179,6 +187,7 @@ func test_a_scoped_reset_drops_only_the_splits_of_its_bucket() -> void:
 		if splits.size() == 1:
 			factory.free_active_bullets(key), CONNECT_ONE_SHOT)
 	factory.debug_advance_time(DT)
+	expect_error_sequence(["BulletFactory2D.free_active_bullets: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"free_active_bullets\", ...) or free_active_bullets_deferred()."])
 	assert_eq(splits.size(), 3, "every split of the batch spawned")
 
 

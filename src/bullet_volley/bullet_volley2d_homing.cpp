@@ -5,6 +5,7 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -864,7 +865,7 @@ bool BulletVolley2D::dispatch_homing_events() {
 		note_user_code();
 		++self_emit_depth;
 		emit_on2d(this, reached_signal, this, ev.bullet_index, target, ev.target_position);
-		if (ObjectDB::get_instance(ObjectID(self_id)) == this) {
+		if (!user_code_freed2d(this, self_id)) {
 			--self_emit_depth;
 		}
 		if (!survived_user_code(self_id)) {
@@ -883,7 +884,7 @@ bool BulletVolley2D::dispatch_homing_events() {
 				}
 				note_user_code();
 				emit_on2d(owner, forward_signal, this, ev.bullet_index, target, ev.target_position);
-				if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+				if (user_code_freed2d(this, self_id)) {
 					return false;
 				}
 			}

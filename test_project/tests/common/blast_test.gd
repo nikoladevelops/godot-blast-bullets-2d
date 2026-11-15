@@ -310,6 +310,14 @@ func make_probe_scene() -> PackedScene:
 	return ps
 
 
+## A plugin object freed inside a plugin callback is refused and queued (the
+## runtime model: free() there acts like queue_free()): it is gone or going.
+## Use it where a test frees one inside a handler and checks it right away;
+## after an idle frame `is_instance_valid` is false.
+func freed_or_going(obj: Variant) -> bool:
+	return not is_instance_valid(obj) or (obj as Object is Node and (obj as Node).is_queued_for_deletion())
+
+
 ## Adds a node under the test, freed automatically after it.
 func add(node: Node) -> Node:
 	return add_child_autofree(node)

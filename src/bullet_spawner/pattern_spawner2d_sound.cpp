@@ -8,6 +8,7 @@
 #include "core/graze_targets2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -53,7 +54,7 @@ void PatternSpawner2D::set_sound_effects(const Array &value) {
 		const Array previous_effects = sound_effects;
 		sound_effects = value;
 	}
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	sound_effects_misuse_warned = false;

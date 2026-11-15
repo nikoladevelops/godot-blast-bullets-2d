@@ -679,7 +679,7 @@ void BulletFactory2D::queue_structural_call(std::function<void()> call) {
 	if (tree != nullptr) {
 		tree->connect("process_frame", callable_mp(this, &BulletFactory2D::_flush_structural_calls), CONNECT_ONE_SHOT);
 	} else {
-		call_deferred("_flush_structural_calls");
+		callable_mp(this, &BulletFactory2D::_flush_structural_calls).call_deferred();
 	}
 	structural_flush_connected = true;
 }

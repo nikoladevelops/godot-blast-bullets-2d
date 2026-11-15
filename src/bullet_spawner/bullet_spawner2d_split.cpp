@@ -5,6 +5,7 @@
 // sweep (BulletFactory2D::flush_splits).
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -21,7 +22,7 @@ void BulletSpawner2D::set_split_enabled(bool value) {
 	split_enabled = value;
 	const uint64_t self_id = get_instance_id();
 	apply_split_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the replaced chain's PREDELETE freed this spawner
 	}
 	on_config_changed();
@@ -43,12 +44,12 @@ void BulletSpawner2D::set_split_data(const Ref<BulletSplitData2D> &value) {
 	const uint64_t self_id = get_instance_id();
 	connect_split_data(false);
 	split_data = value;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	connect_split_data(true);
 	apply_split_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the shared config's own Ref drop freed this spawner
 	}
 	on_config_changed();
@@ -82,7 +83,7 @@ void BulletSpawner2D::apply_split_config() {
 	// the drop; nothing below may read `this` while the check fails.
 	const uint64_t self_id = get_instance_id();
 	split_shared->split = split_data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	split_shared->enabled = split_enabled;

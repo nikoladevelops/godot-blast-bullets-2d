@@ -4,6 +4,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -247,7 +248,7 @@ void BulletVolley2D::expire_own_life_bullets() {
 			note_user_code();
 			emit_on2d(emitter, CachedStringNames2D::get().life_time_over, this, bullet_indexes);
 		}
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion()) {
+		if (user_code_freed2d(this, self_id)) {
 			return;
 		}
 		// Per-bullet veto: a bullet the handler gave more time keeps flying
@@ -292,7 +293,7 @@ void BulletVolley2D::reduce_lifetime(double delta) {
 	if (life_age >= next_own_deadline) {
 		const uint64_t self_id = get_instance_id();
 		expire_own_life_bullets();
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion() || !is_active) {
+		if (user_code_freed2d(this, self_id) || !is_active) {
 			return;
 		}
 	}
@@ -361,7 +362,7 @@ void BulletVolley2D::expire_live_bullets() {
 			note_user_code();
 			emit_on2d(emitter, CachedStringNames2D::get().life_time_over, this, bullet_indexes);
 		}
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion()) {
+		if (user_code_freed2d(this, self_id)) {
 			return;
 		}
 		// Volley-wide veto: the handler made the lifetime infinite or gave

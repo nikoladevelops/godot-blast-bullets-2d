@@ -445,6 +445,9 @@ void BulletFactory2D::convert_all_bullets_to_pickups_deferred(const Ref<BulletPi
 }
 
 void BulletFactory2D::populate_pickup_pool(const Ref<BulletPickupData2D> &pickup, int bullet_count, int instance_count) {
+	if (reject_when_iterating("populate_pickup_pool")) {
+		return;
+	}
 	if (pickup.is_null()) {
 		UtilityFunctions::push_error("BulletFactory2D.populate_pickup_pool: pickup must be a BulletPickupData2D, nothing populated.");
 		return;

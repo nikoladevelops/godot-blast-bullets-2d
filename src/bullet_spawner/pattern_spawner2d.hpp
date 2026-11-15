@@ -1325,6 +1325,9 @@ protected:
 	bool refused_free_during_shot = false;
 	// A handler inside the running shot freed this spawner (refused, and
 	// finished at the end of the frame): the shot stops.
+	// The orphan policy ran (apply_orphan_policies_once).
+	bool orphan_policies_applied = false;
+	void apply_orphan_policies_once();
 	bool shot_owner_dying() const { return refused_free_during_shot || emit_guard.refused_free || is_queued_for_deletion(); }
 	// Single clear-point for the latch + global depth above.
 	void clear_shoot_once_latch();

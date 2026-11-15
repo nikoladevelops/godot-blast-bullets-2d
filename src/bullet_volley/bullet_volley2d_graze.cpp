@@ -7,6 +7,7 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "targets/bullet_targets2d.hpp"
 
 using namespace godot;
@@ -438,7 +439,7 @@ bool BulletVolley2D::dispatch_graze_batch(std::vector<Ref<GrazeZone2D>> &held) {
 			handled = true;
 			note_user_code();
 			emit_on2d(spawner, signal_name, target, this, ev.bullet_index, zone, (int)ev.ring);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+			if (user_code_freed2d(this, self_id)) {
 				return false;
 			}
 			if (is_queued_for_deletion()) {
@@ -463,7 +464,7 @@ bool BulletVolley2D::dispatch_graze_batch(std::vector<Ref<GrazeZone2D>> &held) {
 			handled = true;
 			note_user_code();
 			emit_on2d(bullet_factory, signal_name, target, this, ev.bullet_index, zone, (int)ev.ring);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+			if (user_code_freed2d(this, self_id)) {
 				return false;
 			}
 			if (is_queued_for_deletion()) {

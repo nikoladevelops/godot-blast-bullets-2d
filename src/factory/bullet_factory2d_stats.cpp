@@ -218,6 +218,14 @@ void BulletFactory2D::debug_free_like_release(Object *object) {
 	memdelete(node);
 }
 
+Array BulletFactory2D::debug_get_structural_methods() {
+	Array out;
+#define BLAST_STRUCTURAL_ROW(c, m, t) out.push_back(Array::make(String(c), String(m), t));
+	BLAST_STRUCTURAL_METHODS(BLAST_STRUCTURAL_ROW)
+#undef BLAST_STRUCTURAL_ROW
+	return out;
+}
+
 bool BulletFactory2D::debug_in_user_code_scope() {
 	return user_code_depth2d() > 0;
 }

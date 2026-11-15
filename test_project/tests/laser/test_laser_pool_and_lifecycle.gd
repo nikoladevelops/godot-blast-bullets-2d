@@ -244,16 +244,21 @@ func test_populate_lasers_pool_prewarms_and_free_lasers_pool_empties_it() -> voi
 	assert_true(l.is_pooled(), "the firing one pools when it finishes")
 
 
-func test_pool_calls_refuse_bad_requests_and_physics_frames() -> void:
+func test_pool_calls_refuse_bad_requests_and_callbacks() -> void:
 	factory.populate_lasers_pool(0, 2)
 	expect_error_sequence(["populate_lasers_pool: beam_count must be between 1 and BulletPatterns2D.max_bullets_per_pattern (20000), nothing was created."])
 	factory.populate_lasers_pool(2, 0)
 	expect_error_sequence(["populate_lasers_pool: amount must be > 0, nothing was created."])
 	factory.free_lasers_pool(0)
 	expect_error_sequence(["free_lasers_pool: beam_count must be -1 (every bucket) or > 0, nothing was freed."])
+	# Inside a plugin callback (a volley timer) the pool calls are refused.
+	var v: BulletVolley2D = factory.spawn_volley(H.make_still_data(1))
+	v.attach_time_based_function(0.001, func() -> void: factory.populate_lasers_pool(2, 2), false, true)
+	factory.debug_advance_time(DT)
+	expect_errors_containing("BulletFactory2D.populate_lasers_pool: can't run inside a BlastBullets2D callback", 1)
+	v.clear_all_bullets()
 	await physics(1)
-	factory.populate_lasers_pool(2, 2)
-	expect_errors_containing("BulletFactory2D::populate_lasers_pool cannot run inside a physics frame", 1)
+	assert_eq(factory.populate_lasers_pool(1, 1), 1, "a physics frame outside callbacks: accepted (call_deferred works)")
 	factory.populate_lasers_pool_deferred(2, 2)
 	factory.free_lasers_pool_deferred(-1)
 	factory.populate_lasers_pool_deferred(4, 1)
@@ -312,11 +317,13 @@ func test_a_visibility_handler_freeing_the_factory_is_survived() -> void:
 			freed[0] = true
 			factory.free())
 	for i in 4:
-		if not is_instance_valid(factory):
+		if freed_or_going(factory):
 			break
 		step_factory(1, DT)
 	assert_true(freed[0], "the handler ran from a laser set_visible")
-	assert_false(is_instance_valid(factory), "the factory is gone")
+	assert_true(freed_or_going(factory), "the factory is queued (a free inside a plugin callback acts like queue_free)")
+	await idle(1)
+	assert_false(is_instance_valid(factory), "the factory is gone at the end of the frame")
 	await idle(1)
 	assert_false(is_instance_valid(l), "the refused laser free finished with queue_free")
 	expect_no_errors()
@@ -359,8 +366,8 @@ func test_a_visibility_handler_freeing_the_factory_during_reuse_is_survived() ->
 			factory.free())
 	var b := factory.spawn_laser(H.make_laser(0.0, 0.0, 0.5, 0.0, 40.0), [Transform2D.IDENTITY] as Array[Transform2D])
 	assert_true(freed[0], "the handler ran from begin_life's set_visible")
-	assert_null(b, "the dead factory hands out no laser")
-	assert_false(is_instance_valid(factory), "the factory is gone")
+	assert_null(b, "the dying factory hands out no laser")
+	assert_true(freed_or_going(factory), "the factory is queued (a free inside a plugin callback acts like queue_free)")
 	await idle(1)
 	assert_false(is_instance_valid(a), "the reused laser's refused free finished")
 	expect_no_errors()
@@ -384,7 +391,7 @@ func test_a_replaced_look_whose_predelete_frees_the_laser_is_survived(frees_fact
 	step_factory(2, DT)
 	d.charge_look = null # the data drops its Ref; the laser's goes in its next tick
 	for i in 3:
-		if not is_instance_valid(f):
+		if freed_or_going(f):
 			break
 		assert_true(f.debug_advance_time(DT) or i > 0, "the tick ran")
 	await idle(2)

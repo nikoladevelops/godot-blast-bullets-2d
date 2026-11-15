@@ -2,6 +2,7 @@
 // (bullets following a Curve2D or Path2D).
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -73,7 +74,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::populate_individual_bullet_curves_related_d
 	// shared twin); only the new slot is touched below.
 	const uint64_t self_id = get_instance_id();
 	all_bullet_curves_data[bullet_index] = new_curves_data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	Ref<BulletCurvesData2D> &curr_curves = all_bullet_curves_data[bullet_index];
@@ -178,7 +179,7 @@ void BulletVolley2D::set_shared_movement_pattern_curve(const Ref<Curve2D> &new_c
 	// `this` while the check fails.
 	const uint64_t self_id = get_instance_id();
 	shared_movement_pattern_curve = new_curve;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	// A fresh pattern starts every bullet at distance 0. A null curve

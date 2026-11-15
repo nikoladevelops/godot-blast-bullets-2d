@@ -25,6 +25,15 @@ void BulletAttachment2D::_notification(int p_what) {
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}
+	if (user_code_depth2d() > 0) {
+		// The runtime model (core/user_code_scope2d.hpp): inside user code the
+		// plugin called, a free() of any plugin object acts like queue_free():
+		// refused now (Godot detaches the node), deleted at the end of the
+		// frame, outside any user code (so this refusal never repeats).
+		cancel_free();
+		queue_free();
+		return;
+	}
 	// Manually freed while pooled: drop from the pool so a later pop() can never
 	// hand out freed memory. Factory teardown detaches first (see detach_all),
 	// so home_pool is always alive here.

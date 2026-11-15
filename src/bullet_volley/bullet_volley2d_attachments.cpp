@@ -2,6 +2,7 @@
 // deferred disables and the slot liveness checks.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -202,7 +203,7 @@ void BulletVolley2D::bullet_disable_attachment(int bullet_index) {
 	if (ObjectDB::get_instance(ObjectID(detaching_id)) == nullptr) {
 		return; // the callback freed the attachment itself
 	}
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		// The volley is gone and already let go of this attachment: nothing
 		// pools it any more, so it must not stay behind in the scene.
 		if (!detaching->is_queued_for_deletion()) {
@@ -223,7 +224,7 @@ void BulletVolley2D::bullet_disable_attachment(int bullet_index) {
 	if (detaching_alive == nullptr) {
 		return;
 	}
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		// The volley is gone and already let go of this attachment: nothing
 		// pools it any more, so it must not stay behind in the scene.
 		if (!detaching->is_queued_for_deletion()) {
@@ -268,7 +269,7 @@ void BulletVolley2D::apply_attachment_time_scale(double scale) {
 		BulletAttachment2D *attachment = attachments[i]; // re-read: a callback may drop slots
 		if (attachment != nullptr) {
 			attachment->set_time_scale_factor(scale);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+			if (user_code_freed2d(this, self_id)) {
 				return;
 			}
 		}

@@ -12,6 +12,7 @@
 #include "core/owned_node2d.hpp"
 #include "core/reentrancy_guard2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "data/bullet_curves_data2d.hpp"
@@ -567,8 +568,14 @@ public:
 	// survived_user_code() before touching this volley or bullet_factory.
 	std::shared_ptr<bool> factory_life;
 	_ALWAYS_INLINE_ bool factory_alive() const { return factory_life == nullptr || *factory_life; }
+	// The factory is deleted, or freed inside user code (refused and queued)
+	// or queue_freed: refuse new work on it (not for hot paths: one engine call).
+	bool factory_gone() const { return bullet_factory != nullptr && (!factory_alive() || bullet_factory->is_queued_for_deletion()); }
+	// A free() of this volley inside user code is refused and queued (the
+	// runtime model): queued counts as gone, exactly where a deletion stopped
+	// the running operation before.
 	_ALWAYS_INLINE_ bool survived_user_code(uint64_t self_id) const {
-		return ObjectDB::get_instance(ObjectID(self_id)) == this && factory_alive();
+		return !user_code_freed2d(this, self_id) && factory_alive();
 	}
 	// NOTIFICATION_PREDELETE progress: a free() of this volley from user code
 	// inside the teardown (an attachment callback, or the factory teardown it

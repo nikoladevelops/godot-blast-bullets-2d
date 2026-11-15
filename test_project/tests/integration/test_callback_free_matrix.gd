@@ -251,8 +251,11 @@ func test_a_survivor_freed_inside_a_mass_free_is_untracked(call: String = use_pa
 		"reset_key":
 			factory.reset(factory.debug_get_pool_bucket(a))
 	assert_gt(AttachmentHookProbe2D.fired, 0, "the callback ran inside the mass free")
-	assert_false(is_instance_valid(p), "the survivor is gone")
-	assert_true(factory.debug_assert_no_dangling().get("ok", false), "no freed volley left in the books")
+	assert_true(freed_or_going(p), "the survivor is queued (a free inside a plugin callback acts like queue_free)")
+	var books: Dictionary = factory.debug_assert_no_dangling()
+	assert_true(books.get("ok", false), "no freed volley left in the books: %s" % books.get("error", ""))
+	await idle(1)
+	assert_false(is_instance_valid(p), "the survivor is gone at the end of the frame")
 	assert_eq(factory.get_active_bullet_count(), 0, "the counters walk a clean list")
 
 
@@ -909,8 +912,9 @@ func test_freeing_inside_all_bullets_set_attachment_stops_the_loop() -> void:
 			v.free()
 	v.all_bullets_set_attachment(probe_scene, Vector2.ZERO)
 	assert_eq(AttachmentHookProbe2D.fired, 1, "the first attach freed the volley")
-	assert_false(is_instance_valid(v), "the volley is gone")
+	assert_true(freed_or_going(v), "the volley is queued (a free inside a plugin callback acts like queue_free)")
 	await idle(2)
+	assert_false(is_instance_valid(v), "the volley is gone")
 	expect_no_errors()
 
 

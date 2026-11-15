@@ -109,7 +109,7 @@ void BulletVolley2D::run_custom_timers(double delta) {
 		}
 		note_user_code();
 		run_user_code2d([&]() { callback.call(); });
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // the callback freed this volley
 		}
 	}

@@ -244,6 +244,8 @@ func test_handlers_mid_sweep_never_steer_with_stale_data() -> void:
 	step_factory(1)
 	assert_ne(joiner.get_bullet_direction(0), seen["joiner"], "the joiner turns from the next tick on")
 	assert_gt(woken.debug_get_bullet_flock_neighbors(1), 0, "the woken bullet is gathered next pass")
+	await idle(1) # the free inside the handler was refused and queued (it acts like queue_free)
+	assert_false(is_instance_valid(freed), "the freed volley is gone at the end of the frame")
 	assert_eq(factory.debug_get_flock_stats()["armed_volleys"], 3, "the freed volley left the armed count")
 
 

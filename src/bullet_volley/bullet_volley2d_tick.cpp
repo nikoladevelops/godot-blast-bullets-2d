@@ -5,6 +5,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include <cmath>
 
@@ -13,7 +14,7 @@ using namespace godot;
 namespace BlastBullets2D {
 
 bool BulletVolley2D::tick_may_continue(uint64_t self_id) const {
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return false;
 	}
 	if (is_queued_for_deletion() || !factory_alive()) {
@@ -89,7 +90,7 @@ void BulletVolley2D::tick(double delta) {
 		note_user_code();
 		++self_emit_depth;
 		emit_on2d(this, CachedStringNames2D::get().sprite_animation_finished, this);
-		if (ObjectDB::get_instance(ObjectID(self_id)) == this) {
+		if (!user_code_freed2d(this, self_id)) {
 			--self_emit_depth;
 		}
 		if (!tick_may_continue(self_id) || !is_active) {

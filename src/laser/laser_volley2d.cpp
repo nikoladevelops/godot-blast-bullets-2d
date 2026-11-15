@@ -327,7 +327,7 @@ void LaserVolley2D::release_life() {
 		strip_user_decorations2d(this);
 		restore_node_baseline2d(this); // a script _get runs here
 	});
-	if (ObjectDB::get_instance(ObjectID(release_self_id)) != this || is_queued_for_deletion()) {
+	if (user_code_freed2d(this, release_self_id)) {
 		return; // a dropped Ref's PREDELETE freed/queued this laser
 	}
 	// Hiding runs visibility_changed handlers (user code): guard a free of
@@ -336,7 +336,7 @@ void LaserVolley2D::release_life() {
 	const uint64_t hide_self_id = get_instance_id();
 	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(false); });
-	if (ObjectDB::get_instance(ObjectID(hide_self_id)) != this || is_queued_for_deletion()) {
+	if (user_code_freed2d(this, hide_self_id)) {
 		return;
 	}
 	queue_redraw();
@@ -354,7 +354,17 @@ void LaserVolley2D::_notification(int p_what) {
 			// guarded call returns (the engine's emit still runs on it).
 			cancel_free();
 			emit_guard.refused_free = true;
+			queue_free(); // queued at once like any free inside user code (the emit's own queue_free repeats harmlessly)
 			return;
+		}
+		if (user_code_depth2d() > 0 && predelete_state == PREDELETE_NONE && !internal_deletion) {
+			// The runtime model (core/user_code_scope2d.hpp): inside user code the
+			// plugin called, a free() of any plugin object acts like queue_free():
+			// the memory release is refused now and queued (the end of the frame,
+			// outside any user code: never refused again), while the teardown
+			// below runs now, as a deletion here always did (untracked at once).
+			cancel_free();
+			refused_nested_free = true;
 		}
 		if (predelete_state == PREDELETE_RUNNING) {
 			// A free from user code inside this teardown: a second deletion
@@ -1148,7 +1158,7 @@ void LaserVolley2D::enter_pool_unfired(BulletFactory2D *p_factory) {
 	const uint64_t hide_self_id = get_instance_id();
 	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(false); });
-	if (ObjectDB::get_instance(ObjectID(hide_self_id)) != this || is_queued_for_deletion()) {
+	if (user_code_freed2d(this, hide_self_id)) {
 		return;
 	}
 }

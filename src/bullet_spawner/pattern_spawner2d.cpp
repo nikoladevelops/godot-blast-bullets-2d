@@ -20,6 +20,33 @@ namespace BlastBullets2D {
 // transition. File-local: never exposed, never persisted.
 static int g_shoot_once_nesting_depth = 0;
 
+// Applies the orphan policy to everything this spawner still owns, in EVERY
+// factory it may have fired into (set_bullet_factory may have switched
+// since): the factories in the tree plus its own by cached id. Teardown-safe:
+// no tree lookups, factories resolved by id before each use (the policy runs
+// user code), dying factories skipped. Once: a free refused inside user code
+// applies it at the refusal, the deletion at the end of the frame skips it.
+void PatternSpawner2D::apply_orphan_policies_once() {
+	if (orphan_policies_applied || Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+	orphan_policies_applied = true;
+	std::vector<uint64_t> factory_ids;
+	for (const BulletFactory2D *in_tree : BulletFactory2D::factories_in_tree) {
+		factory_ids.push_back(in_tree->get_instance_id());
+	}
+	if (bullet_factory_id != 0 && std::find(factory_ids.begin(), factory_ids.end(), bullet_factory_id) == factory_ids.end()) {
+		factory_ids.push_back(bullet_factory_id);
+	}
+	for (const uint64_t id : factory_ids) {
+		BulletFactory2D *factory = Object::cast_to<BulletFactory2D>(ObjectDB::get_instance(ObjectID(id)));
+		if (factory == nullptr || factory->get_is_tearing_down()) {
+			continue;
+		}
+		on_predelete_owned(factory);
+	}
+}
+
 void PatternSpawner2D::clear_shoot_once_latch() {
 	shoot_once_reentrant_guard = false;
 	--g_shoot_once_nesting_depth;
@@ -63,6 +90,9 @@ BulletFactory2D *PatternSpawner2D::get_bullet_factory() const {
 	// outside the tree, resolve_node_path() returns the pointer untouched
 	// and it may dangle after the node was freed.
 	BulletFactory2D *assigned = validate_cached_node(this, bullet_factory_path, bullet_factory, bullet_factory_id);
+	if (assigned != nullptr && assigned->is_queued_for_deletion()) {
+		assigned = nullptr; // freed inside user code (refused, queued) or queue_freed: gone like a deleted one
+	}
 	if (assigned != nullptr || !bullet_factory_path.is_empty()) {
 		return assigned; // a path or set_bullet_factory() decides (a broken path never falls back)
 	}
@@ -939,7 +969,7 @@ bool PatternSpawner2D::emit_shot_from(const Transform2D &global_transform, doubl
 	shot_overshoot_sec = Math::is_finite(overshoot_sec) && overshoot_sec > 0.0 ? overshoot_sec : 0.0;
 	shot_timed = true;
 	const bool fired = shoot_from_with_velocity(global_transform, extra_spin_deg, inherited_velocity);
-	if (ObjectDB::get_instance(ObjectID(self_id)) == this) {
+	if (!user_code_freed2d(this, self_id)) {
 		auto_fire_in_progress = was_auto; // a handler may have freed this spawner
 		clear_shot_timing();
 	}
@@ -1105,6 +1135,18 @@ void PatternSpawner2D::_notification(int p_what) {
 			// build: debug builds refuse first). The emit queues it.
 			cancel_free();
 			emit_guard.refused_free = true;
+			queue_free(); // queued at once like any free inside user code (the emit's own queue_free repeats harmlessly)
+			return;
+		}
+		if (user_code_depth2d() > 0) {
+			// The runtime model (core/user_code_scope2d.hpp): inside user code the
+			// plugin called, a free() of any plugin object acts like queue_free():
+			// refused now (Godot detaches the node), deleted at the end of the
+			// frame, outside any user code (so this refusal never repeats). Its
+			// bullets learn their fate now, as a deletion here always did.
+			cancel_free();
+			queue_free();
+			apply_orphan_policies_once();
 			return;
 		}
 		if (shoot_once_reentrant_guard) {
@@ -1114,29 +1156,8 @@ void PatternSpawner2D::_notification(int p_what) {
 			refused_free_during_shot = true;
 			return;
 		}
-		// Freed for good (a reparent never gets here): apply the orphan
-		// policy to everything this spawner still owns, in EVERY factory it
-		// may have fired into (set_bullet_factory may have switched since):
-		// the factories in the tree plus its own by cached id. Teardown-safe:
-		// no tree lookups, factories resolved by id before each use (the
-		// policy runs user code), dying factories skipped.
-		if (Engine::get_singleton()->is_editor_hint()) {
-			return;
-		}
-		std::vector<uint64_t> factory_ids;
-		for (const BulletFactory2D *in_tree : BulletFactory2D::factories_in_tree) {
-			factory_ids.push_back(in_tree->get_instance_id());
-		}
-		if (bullet_factory_id != 0 && std::find(factory_ids.begin(), factory_ids.end(), bullet_factory_id) == factory_ids.end()) {
-			factory_ids.push_back(bullet_factory_id);
-		}
-		for (const uint64_t id : factory_ids) {
-			BulletFactory2D *factory = Object::cast_to<BulletFactory2D>(ObjectDB::get_instance(ObjectID(id)));
-			if (factory == nullptr || factory->get_is_tearing_down()) {
-				continue;
-			}
-			on_predelete_owned(factory);
-		}
+		// Freed for good (a reparent never gets here).
+		apply_orphan_policies_once();
 	} else if (p_what == NOTIFICATION_POST_ENTER_TREE) {
 		// Movement switched on while out of the tree after the first _ready
 		// (a pooled enemy, a reparent): autostart now (_ready never runs again).

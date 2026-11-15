@@ -5,6 +5,7 @@
 // base's (PatternSpawner2D).
 
 #include "bullet_spawner/laser_spawner2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/emit_on2d.hpp"
@@ -52,7 +53,7 @@ void LaserSpawner2D::set_laser_data(const Ref<LaserData2D> &value) {
 	const uint64_t self_id = get_instance_id();
 	connect_laser_data(false);
 	laser_data = value;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	connect_laser_data(true);
@@ -510,7 +511,7 @@ int LaserSpawner2D::apply_to_live_lasers(BitField<LiveVolleyGroup> groups) {
 				if (!laser->graze_armed_alike(zones, graze_listener)) {
 					laser->graze_arm(zones, graze_listener);
 					touched = true;
-					if (ObjectDB::get_instance(ObjectID(self_id)) != (Object *)this) {
+					if (user_code_freed2d(this, self_id)) {
 						return changed; // a zone PREDELETE freed this spawner
 					}
 					if (laser->is_queued_for_deletion()) {
@@ -520,7 +521,7 @@ int LaserSpawner2D::apply_to_live_lasers(BitField<LiveVolleyGroup> groups) {
 			} else if (laser->is_graze_armed()) {
 				laser->graze_clear();
 				touched = true;
-				if (ObjectDB::get_instance(ObjectID(self_id)) != (Object *)this) {
+				if (user_code_freed2d(this, self_id)) {
 					return changed;
 				}
 				if (laser->is_queued_for_deletion()) {
@@ -533,7 +534,7 @@ int LaserSpawner2D::apply_to_live_lasers(BitField<LiveVolleyGroup> groups) {
 				if (!laser->sound_armed_alike(entries, listeners, volume_db)) {
 					laser->sound_arm(entries, listeners, volume_db);
 					touched = true;
-					if (ObjectDB::get_instance(ObjectID(self_id)) != (Object *)this) {
+					if (user_code_freed2d(this, self_id)) {
 						return changed; // a sound PREDELETE freed this spawner
 					}
 					if (laser->is_queued_for_deletion()) {
@@ -543,7 +544,7 @@ int LaserSpawner2D::apply_to_live_lasers(BitField<LiveVolleyGroup> groups) {
 			} else if (laser->is_sound_armed()) {
 				laser->sound_arm(Array(), nullptr, 0.0f);
 				touched = true;
-				if (ObjectDB::get_instance(ObjectID(self_id)) != (Object *)this) {
+				if (user_code_freed2d(this, self_id)) {
 					return changed;
 				}
 				if (laser->is_queued_for_deletion()) {
@@ -604,10 +605,10 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 		refusal_message = capture.message;
 	}
 	if (laser == nullptr) {
-		result.refusal = ShotRefusal2D::refuse(refusal_message, StringName("factory_refused"), !refused_free_during_shot);
+		result.refusal = ShotRefusal2D::refuse(refusal_message, StringName("factory_refused"), !shot_owner_dying());
 		return result;
 	}
-	if (refused_free_during_shot) {
+	if (shot_owner_dying()) {
 		// User code inside the spawn (the laser's visibility_changed, a
 		// node_added handler) freed this spawner: the free waits for the
 		// latch. Like the bullet twin, the dying spawner configures nothing

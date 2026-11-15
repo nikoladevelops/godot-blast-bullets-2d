@@ -2,6 +2,7 @@
 
 #include "core/live_object2d.hpp"
 #include "core/native_callbacks2d.hpp"
+#include "core/structural_gate2d.hpp"
 
 #include "core/variant_enum_cast2d.hpp"
 
@@ -660,14 +661,19 @@ public:
 	// Watches this factory across user code: died() turns true once user code
 	// freed it after the watch began. A watch begun during teardown never
 	// trips (the teardown frame owns the factory until it returns).
+	// died(): the factory was deleted during the operation, or freed inside
+	// user code (refused and queued: the runtime model) or queue_freed during
+	// it. The life flag is read first: a deleted factory is never touched.
 	struct LifeWatch {
 		std::shared_ptr<bool> life;
+		const Node *owner = nullptr;
 		bool started_alive = false;
-		explicit LifeWatch(const std::shared_ptr<bool> &p_life) :
-				life(p_life), started_alive(*p_life) {}
-		bool died() const { return started_alive && !*life; }
+		bool started_queued = false;
+		LifeWatch(const std::shared_ptr<bool> &p_life, const Node *p_owner) :
+				life(p_life), owner(p_owner), started_alive(*p_life), started_queued(p_owner->is_queued_for_deletion()) {}
+		bool died() const { return started_alive && (!*life || (!started_queued && owner->is_queued_for_deletion())); }
 	};
-	LifeWatch watch_life() const { return LifeWatch(alive_flag); }
+	LifeWatch watch_life() const { return LifeWatch(alive_flag, this); }
 	// A volley and its instance id read while it was alive (see the sweep
 	// snapshot below): validated through ObjectDB after user code ran.
 	struct VolleyIterationEntry {
@@ -758,6 +764,8 @@ public:
 	// True while the plugin runs user code it called (core/user_code_scope2d.hpp):
 	// tests read it from every callback to prove each channel is covered.
 	static bool debug_in_user_code_scope();
+	// THE structural table (core/structural_gate2d.hpp) as [class, method, has_deferred_twin] rows.
+	static Array debug_get_structural_methods();
 	// Interpolation status. Keys: factory_enabled, project_enabled_2d,
 	// project_enabled_3d, mismatch (bool), hint. Mismatch = bullets look
 	// steppy despite the factory flag, or vice versa.
@@ -1001,12 +1009,11 @@ public:
 	// running (server flush locks apply). Structural paths (reset/free_* /
 	// populate_*, shape-type changes) reject on this; the spawn fast path
 	// does not. Not bound.
+	// The runtime model's structural rule (core/structural_gate2d.hpp):
+	// unsafe inside user code, inside the physics query flush, or while this
+	// factory sweeps.
 	bool is_structural_mutation_unsafe() const {
-		if (is_iterating_bullets) {
-			return true;
-		}
-		const Engine *engine = Engine::get_singleton();
-		return engine != nullptr && engine->is_in_physics_frame();
+		return structural_unsafe2d(is_iterating_bullets);
 	}
 
 	// Public read of the pause flag for multimesh-level guards: physics
@@ -1277,23 +1284,13 @@ private:
 	// The interpolation pass.
 	_NO_INLINE_ void native_process(double delta);
 
-	// Errors (once per call) when a structural operation runs while mutation
-	// is unsafe: mid-iteration, or inside any physics frame (server flush
-	// locks apply to RIDs the operation would free). E.g. reset()/free_*()/
-	// populate_*() called from inside a collision or lifetime handler
-	// (area_entered, body_entered,
-	// life_time_over, ...) or from a native flush callback.
-	// Use the *_deferred() wrappers: they run on the next idle frame (a plain
-	// call_deferred() from a physics callback still flushes inside physics).
-	// Game logic (spawning same-shape volleys, homing, teleporting,
-	// attachments, custom data) is always safe to touch directly.
+	// The structural gate of every BulletFactory2D structural method (THE
+	// table and text: core/structural_gate2d.hpp). Game logic (spawning,
+	// clears, conversions, homing, teleports, attachments, custom data) is
+	// always legal; these refuse inside user code and the query flush.
 	// Returns true when the caller must abort.
 	bool reject_when_iterating(const char *caller_name) const {
-		if (is_structural_mutation_unsafe()) {
-			UtilityFunctions::push_error(String("BulletFactory2D::") + caller_name + " cannot run inside a physics frame or while bullets are being processed (e.g. inside area_entered/body_entered/life_time_over handlers). Use " + caller_name + "_deferred() instead: it runs on the next idle frame (a plain call_deferred() still runs inside the physics frame).");
-			return true;
-		}
-		return false;
+		return structural_call_refused2d("BulletFactory2D", caller_name, is_iterating_bullets);
 	}
 
 	bool get_is_factory_processing_bullets() const;

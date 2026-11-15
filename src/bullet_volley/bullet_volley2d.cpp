@@ -6,6 +6,7 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/node_baseline2d.hpp"
 #include "core/physics_flush2d.hpp"
+#include "core/structural_gate2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
 using namespace godot;
@@ -26,7 +27,7 @@ bool BulletVolley2D::enable_volley_for_script(const Ref<BulletVolleyData2D> &dat
 	}
 	// A new life (volley_spawned: "whatever started it"), announced at the
 	// factory's next step like a spawn.
-	if (ObjectDB::get_instance(ObjectID(self_id)) == this && bullet_factory != nullptr && factory_alive()) {
+	if (!user_code_freed2d(this, self_id) && bullet_factory != nullptr && factory_alive()) {
 		bullet_factory->note_volley_spawned(this, owner_spawner_id);
 	}
 	return true;
@@ -173,7 +174,7 @@ void BulletVolley2D::set_is_auto_pooling_enabled(bool value) {
 	if (value && is_parked() && !is_being_ticked && bullets_pool != nullptr) {
 		const uint64_t self_id = get_instance_id();
 		release_life();
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return;
 		}
 		if (!is_active && !is_queued_for_deletion() && is_auto_pooling_enabled && !is_pooled_in_pool) {
@@ -230,7 +231,7 @@ void BulletVolley2D::on_volley_drained() {
 		return; // PARKED: frozen, still owned, enable_bullet() resumes it
 	}
 	release_life();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // a release callback freed this volley
 	}
 	// A release callback may have queued the volley for deletion or turned
@@ -254,7 +255,7 @@ void BulletVolley2D::release_life() {
 	for (int i = 0; i < (int)attachments.size(); ++i) {
 		if (attachments[i] != nullptr) {
 			bullet_disable_attachment(i); // user callback (on_bullet_disable)
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+			if (user_code_freed2d(this, self_id)) {
 				return;
 			}
 		}
@@ -274,7 +275,7 @@ void BulletVolley2D::release_life() {
 		shared_pop_requested = false;
 		pickup_data.unref(); // a pooled volley is a plain one again
 		cached_collision_shape.unref(); // the pool key keeps only its type and size (cached scalars): never the user's Shape2D
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // a dropped Ref's PREDELETE freed this volley
 		}
 		pickup_magnet_started = false;
@@ -289,7 +290,7 @@ void BulletVolley2D::release_life() {
 		split_counts.clear(); // what this life spent (split_arm keeps it across re-arming)
 		split_timer_fired_chain = 0;
 		emitter_arm(nullptr); // the timing resource and the template
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // a dropped config Ref's PREDELETE freed this volley
 		}
 		// Volley-level listeners belong to the life that connected them.
@@ -298,7 +299,7 @@ void BulletVolley2D::release_life() {
 			const Callable callable = connection["callable"];
 			disconnect(CachedStringNames2D::get().bullet_homing_target_reached, callable);
 		}
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // a dropped Callable's PREDELETE freed this volley
 		}
 		owner_spawner_id = 0;
@@ -328,7 +329,7 @@ void BulletVolley2D::release_life() {
 		fade_modulate_ramp.unref(); // the life's Gradient (a pooled volley retains nothing)
 		anim_name = StringName("default"); // a frameless next life reads like a cold volley
 		set_texture(Ref<Texture2D>());
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // the frames resource's PREDELETE freed this volley
 		}
 		// The material (and its instance parameter values, which may hold
@@ -340,14 +341,14 @@ void BulletVolley2D::release_life() {
 			set_material(Ref<Material>());
 		}
 		instance_shader_parameters.clear();
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // the material's PREDELETE freed this volley
 		}
 		// Node-level decorations a previous owner may have added: the next owner
 		// starts from a neutral node (core/node_baseline2d.hpp).
 		strip_user_decorations2d(this);
 		restore_node_baseline2d(this); // a script _get runs here
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // the script _get freed this volley
 		}
 		life_released = true;
@@ -361,7 +362,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	if (!life_released) {
 		const uint64_t self_id = get_instance_id();
 		release_life();
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return;
 		}
 	}
@@ -453,7 +454,18 @@ void BulletVolley2D::_notification(int p_what) {
 				// build: debug builds refuse first). The emit queues it.
 				cancel_free();
 				emit_guard.refused_free = true;
+				queue_free(); // queued at once like any free inside user code (the emit's own queue_free repeats harmlessly)
 				break;
+			}
+			if (user_code_depth2d() > 0 && predelete_state == PREDELETE_NONE && !marked_for_internal_deletion) {
+				// The runtime model (core/user_code_scope2d.hpp): inside user code the
+				// plugin called, a free() of any plugin object acts like queue_free():
+				// the memory release is refused now and queued (the end of the
+				// frame, outside any user code: never refused again), while the
+				// teardown below runs now, as a deletion here always did (untracked
+				// at once, the books never hold a dying volley).
+				cancel_free();
+				refused_nested_free = true;
 			}
 			if (predelete_state == PREDELETE_RUNNING) {
 				// A free() of this volley from user code inside its own
@@ -654,9 +666,8 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 		UtilityFunctions::push_error("enable_volley cannot run on a volley while its own tick is running (e.g. from its collision handler or attachment callback). Spawn a new volley instead.");
 		return false;
 	}
-	if (shape_type_changes && bullet_factory != nullptr && factory_alive() && bullet_factory->is_structural_mutation_unsafe()) {
-		UtilityFunctions::push_error("enable_volley with a different collision shape type cannot run inside a physics frame (server flush locks apply to the shape RIDs it must recreate). Spawn through BulletFactory2D (a shape change pops a matching pool bucket) or call enable_volley from an idle frame.");
-		return false;
+	if (shape_type_changes && bullet_factory != nullptr && factory_alive() && structural_call_refused2d("BulletVolley2D", "enable_volley", bullet_factory->is_structural_mutation_unsafe())) {
+		return false; // a shape type change recreates the shape RIDs (spawning through the factory pops a matching bucket instead)
 	}
 	// Re-enabling a live volley would wipe its attachments, timers, curves and
 	// patterns mid-flight.
@@ -694,7 +705,7 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 
 	const uint64_t self_id = get_instance_id();
 	begin_life(data, spawner_id, new_inherited_velocity_offset);
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion()) {
+	if (user_code_freed2d(this, self_id)) {
 		return false;
 	}
 
@@ -716,7 +727,7 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	fx_reseed_from_data(data.effect_layers, true);
 	// The reseed dropped the last life's layers: a script layer's PREDELETE
 	// is user code that may have freed this volley.
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this || is_queued_for_deletion()) {
+	if (user_code_freed2d(this, self_id)) {
 		return false;
 	}
 	// set_visible runs the volley's visibility_changed handlers (user code):
@@ -755,7 +766,7 @@ void BulletVolley2D::enable_bullet(int bullet_index, int collision_amount, bool 
 	// A parked volley armed for homing while frozen: its owner spawner arms it
 	// now, like a fresh shot (user code: its homing signals). After the
 	// re-entrancy guard, so its handlers may wake or freeze bullets.
-	if (!was_active && ObjectDB::get_instance(ObjectID(self_id)) == this && is_active && homing_wake_owner_id != 0) {
+	if (!was_active && !user_code_freed2d(this, self_id) && is_active && homing_wake_owner_id != 0) {
 		const uint64_t owner = homing_wake_owner_id;
 		homing_wake_owner_id = 0;
 		BulletSpawner2D *spawner = owner == owner_spawner_id ? Object::cast_to<BulletSpawner2D>(ObjectDB::get_instance(ObjectID(owner))) : nullptr;
@@ -954,7 +965,7 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 		suspend_bullet_attachment(bullet_index);
 	}
 	// The attachment callback ran user code: stop if it freed this volley.
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	if (active_bullets_counter <= 0 && is_active) {
@@ -1037,7 +1048,7 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 			}
 			if (i < (int)attachments.size() && attachments[i] != nullptr) {
 				bullet_disable_attachment(i); // user callback (on_bullet_disable)
-				if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+				if (user_code_freed2d(this, self_id)) {
 					return disabled_count; // freed by the callback: touch nothing more
 				}
 			}

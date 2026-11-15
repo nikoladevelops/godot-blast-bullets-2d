@@ -3,6 +3,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/cosmetic_rng2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -39,7 +40,7 @@ void BulletVolley2D::fx_rebuild_trail_layers(const TypedArray<EffectLayerData2D>
 	// while the check fails.
 	const uint64_t self_id = get_instance_id();
 	fx_clear_trail_layers();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	if (amount_bullets <= 0) {
@@ -237,7 +238,7 @@ void BulletVolley2D::fx_reseed_from_data(const TypedArray<EffectLayerData2D> &la
 		const TypedArray<EffectLayerData2D> previous_layers = fx_data_layers;
 		fx_data_layers = layers;
 	}
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	// One-shot trigger mask: only layers registered as factory bakes below
@@ -256,12 +257,12 @@ void BulletVolley2D::fx_reseed_from_data(const TypedArray<EffectLayerData2D> &la
 		fx_seeded_snapshots[li] = fx_snapshot_layer(layers[li]);
 	}
 	fx_rebuild_trail_layers(layers);
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the trail rebuild dropped a script layer's last Ref
 	}
 	if (bullet_factory != nullptr && factory_alive()) {
 		bullet_factory->fx_unregister_volley(get_instance_id());
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+		if (user_code_freed2d(this, self_id)) {
 			return; // the factory's old bake Refs dropped a script layer's last Ref
 		}
 		// Registering a bake builds its shard nodes: every add_child runs

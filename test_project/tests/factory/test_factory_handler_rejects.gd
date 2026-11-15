@@ -1,9 +1,9 @@
 extends BlastTest
-## Structural calls made from inside a hit handler (i.e. inside the physics
-## frame) are refused, and the refusal must tell the user what works: the
-## matching *_deferred twin, which runs on the next idle frame. A plain
-## call_deferred() would still flush inside the physics frame (pinned in
-## integration/test_engine_facts.gd), so recommending it is wrong.
+## Structural calls made from inside a plugin callback (here a hit handler)
+## are refused with THE one structural text (core/structural_gate2d.hpp),
+## which names what works: call_deferred() (it runs after the callbacks,
+## outside the physics query flush) and the *_deferred twin (the next idle
+## frame). Both are proven to run here.
 
 var calls: Array[Callable] = []
 var hit_volleys: Array = []
@@ -35,6 +35,11 @@ func before_each() -> void:
 	await physics()
 
 
+## THE structural refusal text of `cls.method`.
+static func structural_text(cls: String, method: String, twin := true) -> String:
+	return "%s.%s: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"%s\", ...)%s." % [cls, method, method, (" or %s_deferred()" % method) if twin else ""]
+
+
 func _hit_once() -> void:
 	factory.spawn_volley(_hit_data())
 	for i in 90:
@@ -47,7 +52,20 @@ func _hit_once() -> void:
 func test_reset_inside_handler_points_at_reset_deferred() -> void:
 	calls.append(func(_v): factory.reset())
 	await _hit_once()
-	expect_error_sequence(["BulletFactory2D::reset cannot run inside a physics frame or while bullets are being processed (e.g. inside area_entered/body_entered/life_time_over handlers). Use reset_deferred() instead: it runs on the next idle frame (a plain call_deferred() still runs inside the physics frame)."])
+	expect_error_sequence([structural_text("BulletFactory2D", "reset")])
+
+
+## The advice works: a plain call_deferred from the handler runs the reset
+## after the callbacks (still in the physics frame, outside the query flush).
+func test_call_deferred_from_the_handler_runs_the_structural_call() -> void:
+	var done: Array = []
+	factory.reset_finished.connect(func() -> void: done.append(Engine.is_in_physics_frame()))
+	calls.append(func(_v): factory.call_deferred("reset"))
+	await _hit_once()
+	await idle(1)
+	assert_eq(done.size(), 1, "the deferred reset ran once")
+	assert_eq(factory.debug_get_active_volleys_amount(), 0, "and reset the factory")
+	expect_no_errors()
 
 
 func test_free_calls_inside_handler_point_at_their_deferred_twins() -> void:
@@ -57,17 +75,17 @@ func test_free_calls_inside_handler_point_at_their_deferred_twins() -> void:
 	calls.append(func(_v): factory.free_attachments_pool())
 	await _hit_once()
 	expect_error_sequence([
-		"Use free_active_bullets_deferred() instead",
-		"Use free_disabled_bullets_deferred() instead",
-		"Use free_bullets_pool_deferred() instead",
-		"Use free_attachments_pool_deferred() instead",
+		structural_text("BulletFactory2D", "free_active_bullets"),
+		structural_text("BulletFactory2D", "free_disabled_bullets"),
+		structural_text("BulletFactory2D", "free_bullets_pool"),
+		structural_text("BulletFactory2D", "free_attachments_pool"),
 	])
 
 
 func test_shape_change_inside_handler_points_at_its_deferred_twin() -> void:
 	calls.append(func(v): v.set_collision_shape_runtime(RectangleShape2D.new()))
 	await _hit_once()
-	expect_error_sequence(["Use set_collision_shape_runtime_deferred() instead"])
+	expect_error_sequence([structural_text("BulletVolley2D", "set_collision_shape_runtime")])
 
 
 var shape_types_in_handler: Array = []
@@ -122,7 +140,7 @@ func test_populate_pool_inside_handler_points_at_its_deferred_twin() -> void:
 	var key := VolleyPoolKey2D.make(2, PhysicsServer2D.SHAPE_CIRCLE)
 	calls.append(func(_v): factory.populate_bullets_pool(key, data, 3))
 	await _hit_once()
-	expect_error_sequence(["Use populate_bullets_pool_deferred() instead"])
+	expect_error_sequence([structural_text("BulletFactory2D", "populate_bullets_pool")])
 	assert_eq(factory.debug_get_bullets_pool_amount(), 0, "the refused call pooled nothing")
 	await idle(2)
 	assert_eq(factory.debug_get_bullets_pool_amount(), 0, "and queued nothing either")

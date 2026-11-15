@@ -1,6 +1,7 @@
 // Wobble: per-bullet sideways oscillation seeds and their runtime API.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -177,7 +178,7 @@ void BulletVolley2D::set_shared_bullet_wobble_data(const Ref<BulletWobbleData2D>
 	// `this` while the check fails.
 	const uint64_t self_id = get_instance_id();
 	shared_bullet_wobble_data = new_wobble_data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	if ((int)all_bullet_wobble.size() != amount_bullets || (int)all_bullet_wobble_data.size() != amount_bullets) {

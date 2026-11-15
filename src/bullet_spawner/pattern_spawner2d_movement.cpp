@@ -5,6 +5,7 @@
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -339,7 +340,7 @@ bool PatternSpawner2D::advance_movement(double delta) {
 	Ref<Curve2D> curve = path != nullptr ? path->get_curve() : Ref<Curve2D>();
 	const double length = curve.is_valid() ? (double)curve->get_baked_length() : 0.0;
 	const uint64_t self_id = get_instance_id();
-	auto alive = [&]() { return ObjectDB::get_instance(ObjectID(self_id)) == this; };
+	auto alive = [&]() { return !user_code_freed2d(this, self_id); };
 	// A handler that stopped, sought, reversed or restarted the movement
 	// owns it: the rest of this leg's bookkeeping must not overwrite that.
 	const uint32_t epoch = movement.epoch;

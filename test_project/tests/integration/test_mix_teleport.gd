@@ -313,7 +313,7 @@ func test_a_trail_handler_freeing_another_volley_mid_teleport_is_survived(how: S
 	var b_before: float = b.get_bullet_transform(2).origin.x
 	_move(a, how)
 	assert_eq(fired.size(), 1, "%s: the shard handler ran" % how)
-	assert_false(is_instance_valid(c), "%s: the other volley is gone" % how)
+	assert_true(freed_or_going(c), "%s: the other volley is queued (a free inside a plugin callback acts like queue_free)" % how)
 	assert_true(is_instance_valid(a) and is_instance_valid(b), "%s: the rest lives" % how)
 	assert_almost_eq(a.debug_get_trail_transform(0, 0).origin, a.get_bullet_transform(0).origin, Vector2(0.01, 0.01), "%s: the trail rides the teleport" % how)
 	if how == "factory_shift_all":

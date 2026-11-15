@@ -346,6 +346,9 @@ private:
 	};
 	PredeleteState predelete_state = PREDELETE_NONE;
 	bool refused_nested_free = false;
+	// The plugin deletes this laser itself (pool frees, teardown): its PREDELETE
+	// never refuses that deletion, even inside user code.
+	bool internal_deletion = false;
 
 	Ref<LaserData2D> data;
 	std::vector<Beam> beams;

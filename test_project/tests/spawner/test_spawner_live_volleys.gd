@@ -277,9 +277,11 @@ func test_a_wake_arming_handler_may_free_the_volley() -> void:
 	sp.homing_targets_resolved.connect(func(vol: BulletVolley2D, _t) -> void: vol.free(), CONNECT_ONE_SHOT)
 	sp.volley_homing_configured.connect(func(_vol, _n) -> void: configured.append(true))
 	v.enable_bullet(0)
-	assert_false(is_instance_valid(v), "freed by the handler")
+	assert_true(freed_or_going(v), "freed by the handler (queued: a free inside a plugin callback acts like queue_free)")
 	assert_eq(configured, [], "the arming stops with the volley")
 	expect_no_errors("no error, no touch of the freed volley")
+	await idle(1)
+	assert_false(is_instance_valid(v), "gone at the end of the frame")
 	assert_eq(sp.get_tracked_volley_count(), 0, "nothing left on the list")
 
 
@@ -393,7 +395,7 @@ func test_a_sound_predelede_freeing_the_spawner_mid_leg_is_survived() -> void:
 	check_factory_after = false
 	sp.apply_to_live_volleys(BulletSpawner2D.LIVE_SOUND)
 	assert_gt(FreeSpawnerOnPredeleteSound2D.fired, 0, "a probe's last reference dropped inside the leg")
-	assert_false(is_instance_valid(sp), "the PREDELETE handler freed the spawner")
+	assert_true(freed_or_going(sp), "the PREDELETE handler freed the spawner (queued: a free inside a plugin callback acts like queue_free)")
 	# The factory and its volleys survive the death; a subsequent spawn works.
 	await idle(1)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
@@ -425,7 +427,7 @@ func test_an_armed_emitter_predelede_freeing_the_spawner_mid_setter_is_survived(
 	check_factory_after = false
 	sp.emitter = null
 	assert_gt(FreeSpawnerOnPredeleteEmitter2D.fired, 0, "the last Ref dropped inside apply_emitter_config")
-	assert_false(is_instance_valid(sp), "the PREDELETE handler freed the spawner")
+	assert_true(freed_or_going(sp), "the PREDELETE handler freed the spawner (queued: a free inside a plugin callback acts like queue_free)")
 	await idle(1)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
 	assert_not_null(quick_volley(2), "the factory still spawns")

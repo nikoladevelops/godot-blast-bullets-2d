@@ -2,6 +2,7 @@
 // spin (rotation data), plus the shared fallbacks and per-bullet presence bits.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -191,7 +192,7 @@ void BulletVolley2D::set_shared_bullet_speed_data(const Ref<BulletSpeedData2D> &
 	// `this` while the check fails.
 	const uint64_t self_id = get_instance_id();
 	shared_bullet_speed_data = new_speed_data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	if (new_speed_data.is_null()) {
@@ -205,7 +206,7 @@ void BulletVolley2D::set_shared_bullet_rotation_data(const Ref<BulletRotationDat
 	// user code that may free this volley.
 	const uint64_t self_id = get_instance_id();
 	shared_bullet_rotation_data = new_rotation_data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	if (new_rotation_data.is_null()) {

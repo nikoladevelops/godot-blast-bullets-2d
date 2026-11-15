@@ -4,6 +4,7 @@
 // together); the factory's flock pass steers it from then on.
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -20,7 +21,7 @@ void BulletSpawner2D::set_flock_enabled(bool value) {
 	flock_enabled = value;
 	const uint64_t self_id = get_instance_id();
 	apply_flock_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the replaced flock resource's PREDELETE freed this spawner
 	}
 	on_config_changed();
@@ -41,11 +42,11 @@ void BulletSpawner2D::set_flock(const Ref<BulletFlock2D> &value) {
 	// `this` while the check fails.
 	const uint64_t self_id = get_instance_id();
 	flock = value;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	apply_flock_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the shared config's own Ref drop freed this spawner
 	}
 	on_config_changed();
@@ -66,7 +67,7 @@ void BulletSpawner2D::set_flock_scope(BulletFlock2D::Scope value) {
 	flock_scope = value;
 	const uint64_t self_id = get_instance_id();
 	apply_flock_config();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // the shared config's own Ref drop freed this spawner
 	}
 	on_config_changed();
@@ -91,7 +92,7 @@ void BulletSpawner2D::apply_flock_config() {
 	// the drop; nothing below may read `this` while the check fails.
 	const uint64_t self_id = get_instance_id();
 	flock_shared->flock = effective_flock();
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	flock_shared->scope = flock_scope;

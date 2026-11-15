@@ -83,7 +83,7 @@ void BulletSpawner2D::set_spawn_data(const Ref<BulletVolleyData2D> &new_data) {
 	// `this` while the check fails.
 	const uint64_t self_id = get_instance_id();
 	spawn_data = new_data;
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	// A new resource invalidates the duplicate cache (see header). The cached
@@ -330,9 +330,9 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	if (bullets == nullptr) {
 		// Why (busy, teardown, bad data, a singular transform) is the factory's
 		// message, reported by shoot_once (latched while auto firing).
-		return refuse_shot(refusal_message, StringName("factory_refused"), !refused_free_during_shot);
+		return refuse_shot(refusal_message, StringName("factory_refused"), !shot_owner_dying());
 	}
-	if (refused_free_during_shot) {
+	if (shot_owner_dying()) {
 		// An attachment callback of the new volley freed this spawner (the
 		// free waits for the latch, see refused_free_during_shot): the dying
 		// spawner configures nothing and reports nothing. Its PREDELETE

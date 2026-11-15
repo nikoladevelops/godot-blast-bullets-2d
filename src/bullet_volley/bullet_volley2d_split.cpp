@@ -5,6 +5,7 @@
 // themselves are the factory's (flush_splits in bullet_factory2d_split.cpp).
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -301,7 +302,7 @@ void BulletVolley2D::split_check_timer() {
 	const uint64_t self_id = get_instance_id();
 	const uint64_t chain_id = (uint64_t)chain->get_instance_id();
 	split_live_bullets(live, SPLIT_CAUSE_TIMER, -1);
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return; // a callback freed this volley: read nothing more from it
 	}
 	// Spend the timer unless the factory's queue refused capture at some
@@ -510,7 +511,7 @@ int BulletVolley2D::all_bullets_split(int bullet_index_start, int bullet_index_e
 	split_manual_tally = &tally;
 	const uint64_t self_id = get_instance_id();
 	const int kept = split_live_bullets(picked, SPLIT_CAUSE_MANUAL, EFFECT_ON_CLEAR);
-	if (ObjectDB::get_instance(ObjectID(self_id)) == this) {
+	if (!user_code_freed2d(this, self_id)) {
 		split_manual_tally = outer_tally;
 	}
 	if (kept >= 0) {

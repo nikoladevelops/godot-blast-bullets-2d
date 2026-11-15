@@ -65,7 +65,7 @@ void PatternSpawner2D::set_graze_zones(const Array &value) {
 		const TypedArray<GrazeZone2D> previous_zones = graze_zones;
 		graze_zones = zones;
 	}
-	if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
+	if (user_code_freed2d(this, self_id)) {
 		return;
 	}
 	graze_zones_misuse_warned = false;

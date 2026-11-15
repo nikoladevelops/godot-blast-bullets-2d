@@ -10,6 +10,7 @@
 #include "bullet_spawner/spawner_live_helpers2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/node_scan2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include <unordered_set>
 
@@ -26,7 +27,7 @@ int BulletSpawner2D::apply_to_live_volleys(BitField<LiveVolleyGroup> groups) {
 	// spawner): a leg stops at once when that happens, and so does the
 	// sequence (the next leg would read the freed spawner).
 	const uint64_t self_id = get_instance_id();
-	auto gone = [&]() { return ObjectDB::get_instance(ObjectID(self_id)) != (Object *)this; };
+	auto gone = [&]() { return user_code_freed2d(this, self_id); };
 	if (groups.has_flag(LIVE_GRAZE)) {
 		graze_live_volleys(changed);
 		if (gone()) {
@@ -93,7 +94,7 @@ void BulletSpawner2D::graze_live_volleys(std::unordered_set<uint64_t> &r_changed
 			if (volley->graze_zone_slots > 0) {
 				volley->graze_release();
 				r_changed.insert(entry.id);
-				if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+				if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 					return;
 				}
 			}
@@ -101,7 +102,7 @@ void BulletSpawner2D::graze_live_volleys(std::unordered_set<uint64_t> &r_changed
 			// A fresh graze state: the rings re-arm.
 			volley->graze_arm_from_spawner(zones, graze_detector_shared());
 			r_changed.insert(entry.id);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 				return;
 			}
 		}
@@ -130,14 +131,14 @@ void BulletSpawner2D::sound_live_volleys(std::unordered_set<uint64_t> &r_changed
 			if (!volley->sound_effects.empty()) {
 				volley->sound_release();
 				r_changed.insert(entry.id);
-				if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+				if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 					return;
 				}
 			}
 		} else if (!volley->sound_armed_with(entries, detector, volume)) {
 			volley->sound_arm_from_spawner(entries, detector, volume);
 			r_changed.insert(entry.id);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 				return;
 			}
 		}
@@ -160,7 +161,7 @@ void BulletSpawner2D::flock_live_volleys(std::unordered_set<uint64_t> &r_changed
 		if (volley->flock_config == nullptr || volley->flock_config != flock_shared) {
 			apply_volley_flock(volley);
 			r_changed.insert(entry.id);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 				return;
 			}
 		}
@@ -185,7 +186,7 @@ void BulletSpawner2D::split_live_volleys(std::unordered_set<uint64_t> &r_changed
 		if (split_shared == nullptr || volley->split_config != split_shared) {
 			apply_volley_split(volley, child_source);
 			r_changed.insert(entry.id);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 				return;
 			}
 		}
@@ -229,7 +230,7 @@ void BulletSpawner2D::homing_live_volleys(std::unordered_set<uint64_t> &r_change
 		}
 		apply_volley_homing_and_orbiting(volley);
 		r_changed.insert(entry.id);
-		if (ObjectDB::get_instance(ObjectID(self_id)) != this || shot_owner_dying()) {
+		if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 			return; // a homing handler freed this spawner
 		}
 	}

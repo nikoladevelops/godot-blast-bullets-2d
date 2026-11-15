@@ -169,17 +169,22 @@ func test_every_accepted_reset_emits_once_and_a_rejected_one_never() -> void:
 	factory.reset(BulletFactory2D.debug_expected_pool_key(scoped))
 	assert_signal_emit_count(factory, "reset_finished", 2, "a scoped reset")
 	await physics()
-	factory.reset()
-	expect_errors_containing("reset", 1, "structural calls are rejected inside the physics step")
-	assert_signal_emit_count(factory, "reset_finished", 2, "a rejected reset emits nothing")
+	factory.reset() # a physics frame outside any plugin callback: accepted
+	assert_signal_emit_count(factory, "reset_finished", 3, "a physics-frame reset outside callbacks")
 	await idle(1)
+	# Inside a plugin callback (a volley timer) the reset is refused.
+	var v: BulletVolley2D = factory.spawn_volley(H.make_still_data(1))
+	v.attach_time_based_function(0.001, func() -> void: factory.reset(), false, true)
+	factory.debug_advance_time(1.0 / 60.0)
+	expect_errors_containing("BulletFactory2D.reset: can't run inside a BlastBullets2D callback", 1, "refused inside a callback")
+	assert_signal_emit_count(factory, "reset_finished", 3, "a rejected reset emits nothing")
 	factory.reset_deferred()
-	assert_signal_emit_count(factory, "reset_finished", 2, "deferred: not yet")
+	assert_signal_emit_count(factory, "reset_finished", 3, "deferred: not yet")
 	for i in 5:
 		await idle(1)
-		if get_signal_emit_count(factory, "reset_finished") > 2:
+		if get_signal_emit_count(factory, "reset_finished") > 3:
 			break
-	assert_signal_emit_count(factory, "reset_finished", 3, "the deferred reset emits once")
+	assert_signal_emit_count(factory, "reset_finished", 4, "the deferred reset emits once")
 
 
 func test_a_reset_finished_handler_can_spawn_the_next_wave() -> void:

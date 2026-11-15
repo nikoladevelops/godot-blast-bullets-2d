@@ -684,7 +684,7 @@ void PatternSpawner2D::rebuild_preview() {
 	shot_pose_active = false;
 	const uint64_t self_id = get_instance_id();
 	guarded_user_call2d(this, emit_guard, [this]() { rebuild_preview_body(); });
-	if (ObjectDB::get_instance(ObjectID(self_id)) == (Object *)this) {
+	if (!user_code_freed2d(this, self_id)) {
 		shot_pose_active = shot_pose_was_active;
 	}
 }

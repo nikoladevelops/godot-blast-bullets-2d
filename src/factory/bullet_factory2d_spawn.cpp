@@ -221,7 +221,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 		if (watch.died()) {
 			return nullptr;
 		}
-		if (ObjectDB::get_instance(ObjectID(reuse_volley_id)) != volley) {
+		if (user_code_freed2d(volley, reuse_volley_id)) {
 			// A callback inside begin_life freed the volley: it is gone, so
 			// nothing may touch or re-pool it. Fall through to a fresh one.
 			volley = nullptr;
@@ -302,8 +302,8 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	if (watch.died()) {
 		return nullptr;
 	}
-	if (ObjectDB::get_instance(ObjectID(fresh_volley_id)) != volley) {
-		return nullptr; // its own attachment callback freed it mid-spawn: never tracked
+	if (user_code_freed2d(volley, fresh_volley_id)) {
+		return nullptr; // its own attachment callback freed it mid-spawn (deleted, or refused and queued)
 	}
 	volley->spawn_transforms_ptr = nullptr;
 	volley->spawn_colors_ptr = nullptr;

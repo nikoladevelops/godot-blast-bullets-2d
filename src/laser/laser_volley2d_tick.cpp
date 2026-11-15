@@ -5,6 +5,7 @@
 // through the emit guard; after every one the laser re-checks itself and its
 // factory and stops touching anything that went away.
 
+#include "core/user_code_scope2d.hpp"
 #include "laser/laser_geometry2d.hpp"
 #include "laser/laser_volley2d.hpp"
 
@@ -1399,7 +1400,7 @@ void LaserVolley2D::tick(double delta) {
 		if (emitter != nullptr) {
 			factory->note_user_code();
 			emit_on2d(route_emitter(emitter, CachedStringNames2D::get().laser_finished), CachedStringNames2D::get().laser_finished, this);
-			if (ObjectDB::get_instance(ObjectID(self_id)) != (Object *)this || factory_life == nullptr || !*factory_life) {
+			if (user_code_freed2d(this, self_id) || factory_life == nullptr || !*factory_life) {
 				return;
 			}
 			if (life_id != life || !active) {

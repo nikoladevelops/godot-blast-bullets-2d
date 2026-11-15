@@ -128,7 +128,7 @@ bool BulletVolley2D::collect_pickup_bullet(int bullet_index, Node2D *collector) 
 	if (all_bullets_enabled_set.contains(bullet_index) && collision_epoch_for_bullet(bullet_index) == epoch) {
 		disable_bullet_core(bullet_index, true, false, "collect");
 	}
-	return ObjectDB::get_instance(ObjectID(self_id)) == this;
+	return !user_code_freed2d(this, self_id);
 }
 
 Array BulletVolley2D::convert_to_pickups(const Ref<BulletPickupData2D> &pickup, const Variant &target, const PackedInt32Array &bullet_indexes) {

@@ -308,6 +308,16 @@ void BulletFactory2D::_notification(int p_what) {
 			// build: debug builds refuse first). The emit queues it.
 			cancel_free();
 			emit_guard.refused_free = true;
+			queue_free(); // queued at once like any free inside user code (the emit's own queue_free repeats harmlessly)
+			return;
+		}
+		if (user_code_depth2d() > 0 && predelete_state == PREDELETE_NONE) {
+			// The runtime model (core/user_code_scope2d.hpp): inside user code the
+			// plugin called, a free() of any plugin object acts like queue_free():
+			// refused now (Godot detaches the node), deleted at the end of the
+			// frame, outside any user code (so this refusal never repeats).
+			cancel_free();
+			queue_free();
 			return;
 		}
 		if (predelete_state == PREDELETE_RUNNING) {

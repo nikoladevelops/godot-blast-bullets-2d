@@ -492,7 +492,9 @@ func test_handlers_may_free_the_template_the_spawner_or_the_factory_mid_flush() 
 		if is_instance_valid(f):
 			BulletFactory2D.debug_free_like_release(f), CONNECT_ONE_SHOT)
 	_step(1)
-	assert_false(is_instance_valid(f), "the factory freed inside the flush (release path): no crash")
+	assert_true(freed_or_going(f), "the factory freed inside the flush (release path) is queued: no crash")
+	await idle(1)
+	assert_false(is_instance_valid(f), "and gone at the end of the frame")
 
 
 func test_reset_drops_queued_shots_and_pooling_drops_the_arming() -> void:

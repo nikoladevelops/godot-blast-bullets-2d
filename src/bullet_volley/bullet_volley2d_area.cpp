@@ -4,6 +4,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -155,7 +156,7 @@ void BulletVolley2D::cull_outside_bounds(const Rect2 &bounds) {
 		}
 		const uint64_t self_id = get_instance_id();
 		disable_bullets_bulk(doomed, EFFECT_ON_DESPAWN, nullptr, SPLIT_CAUSE_DESPAWN, false, "despawn");
-		if (announce && ObjectDB::get_instance(ObjectID(self_id)) == this) {
+		if (announce && !user_code_freed2d(this, self_id)) {
 			Array indexes;
 			indexes.resize((int64_t)doomed.size());
 			for (size_t k = 0; k < doomed.size(); ++k) {

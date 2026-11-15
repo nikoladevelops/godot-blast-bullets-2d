@@ -441,7 +441,7 @@ func test_a_spawner_freed_inside_a_factory_operation_still_applies_its_policy(po
 		if is_instance_valid(doomed):
 			doomed.free()
 	factory.clear_bullets_in_circle(Vector2.ZERO, 20.0)
-	assert_false(is_instance_valid(doomed), "freed inside the clear")
+	assert_true(freed_or_going(doomed), "freed inside the clear (queued: a free inside a plugin callback acts like queue_free)")
 	for i in 5:
 		await idle(1)
 		if not owned.is_bullet_status_enabled(0):

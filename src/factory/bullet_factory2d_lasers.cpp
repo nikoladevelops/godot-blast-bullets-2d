@@ -251,6 +251,7 @@ int BulletFactory2D::free_lasers_pool(int beam_count) {
 	}
 	// Pooled lasers run no user code: each PREDELETE forgets itself.
 	for (LaserVolley2D *laser : doomed) {
+		laser->internal_deletion = true;
 		memdelete(laser);
 	}
 	return (int)doomed.size();
@@ -460,6 +461,7 @@ void BulletFactory2D::free_all_lasers() {
 			continue;
 		}
 		laser->factory = nullptr;
+		laser->internal_deletion = true;
 		remove_and_delete2d(laser);
 	}
 }

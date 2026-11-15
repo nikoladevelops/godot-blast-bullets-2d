@@ -227,7 +227,7 @@ func test_handler_freeing_the_volley_is_survived() -> void:
 		if v.get_instance_id() == first_id:
 			v.free())
 	step_factory(2)
-	assert_false(is_instance_valid(first), "freed against the contract")
+	assert_true(freed_or_going(first), "freed by the handler (queued: a free inside a plugin callback acts like queue_free)")
 	assert_eq(log_entries.size(), 2, "the freed volley stopped after its first event; the next volley still grazed")
 	assert_eq(log_entries[1][2], second, "the sweep continued with the second volley")
 
@@ -290,7 +290,7 @@ func test_structural_call_in_a_handler_is_refused_and_the_deferred_twin_works() 
 			factory.reset()
 			factory.reset_deferred())
 	step_factory()
-	expect_error_sequence(["BulletFactory2D::reset cannot run inside a physics frame or while bullets are being processed"])
+	expect_error_sequence(["BulletFactory2D.reset: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"reset\", ...) or reset_deferred()."])
 	assert_eq(calls[0], 2, "the refused reset changed nothing: both bullets reported")
 	await idle()
 	assert_false(is_instance_valid(pair[1]) and (pair[1] as BulletVolley2D).debug_get_life_state() == "active", "the deferred reset ran on the idle frame")
