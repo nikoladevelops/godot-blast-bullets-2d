@@ -764,6 +764,8 @@ public:
 	// True while the plugin runs user code it called (core/user_code_scope2d.hpp):
 	// tests read it from every callback to prove each channel is covered.
 	static bool debug_in_user_code_scope();
+	// The collision debugger's meshes: {provider (volley id), visible, z_index, multimesh} each.
+	Array debug_get_debugger_meshes() const;
 	// THE structural table (core/structural_gate2d.hpp) as [class, method, has_deferred_twin] rows.
 	static Array debug_get_structural_methods();
 	// Interpolation status. Keys: factory_enabled, project_enabled_2d,

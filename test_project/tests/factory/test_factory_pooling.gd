@@ -106,9 +106,10 @@ func test_debugger_draws_every_shape_where_it_is() -> void:
 	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(5, 100.0, 30.0))
 	for k in 2:
 		await physics(3)
-		var dbg: Node = factory.get_node("BulletVolleysDebugger")
-		assert_eq(dbg.get_child_count(true), 1, "one debug multimesh per volley")
-		var buf: PackedFloat32Array = (dbg.get_child(0, true) as MultiMeshInstance2D).multimesh.buffer
+		var debug_meshes: Array = factory.debug_get_debugger_meshes()
+		assert_eq(debug_meshes.size(), 1, "one debug multimesh per volley")
+		assert_true(debug_meshes[0]["visible"], "drawn")
+		var buf: PackedFloat32Array = (debug_meshes[0]["multimesh"] as MultiMesh).buffer
 		assert_eq(buf.size(), 5 * 12, "transform + color per shape")
 		var bad := ""
 		for i in 5:
@@ -140,10 +141,11 @@ func test_every_plugin_multimesh_is_never_culled() -> void:
 	for c in v.get_children(true):
 		if c is MultiMeshInstance2D:
 			meshes.append(c.multimesh)
-	for path in ["BulletVolleysDebugger", "SpriteEffectsContainer"]:
-		for c in factory.get_node(path).get_children(true):
-			if c is MultiMeshInstance2D:
-				meshes.append(c.multimesh)
+	for c in factory.get_node("SpriteEffectsContainer").get_children(true):
+		if c is MultiMeshInstance2D:
+			meshes.append(c.multimesh)
+	for m in factory.debug_get_debugger_meshes(): # canvas items: read through the factory
+		meshes.append(m["multimesh"])
 	assert_gt(meshes.size(), 4, "volley, trail shards, effect shards and debugger nodes found")
 	var far := AABB(Vector3(-1e9, -1e9, 0), Vector3(2e9, 2e9, 0))
 	var bad := 0
@@ -304,11 +306,11 @@ func test_reset_deferred_from_a_hit_handler_keeps_one_debugger_node() -> void:
 		if String(c.name).begins_with("BulletVolleysDebugger"):
 			debuggers.append(c)
 	assert_eq(debuggers.size(), 1, "exactly one debugger container")
-	assert_eq((debuggers[0] as Node).get_child_count(true), 0, "the reset emptied it")
+	assert_eq(factory.debug_get_debugger_meshes().size(), 0, "the reset emptied it")
 	factory.spawn_volley(_pooled_data(2))
 	await physics(3)
 	assert_eq(debuggers.size(), 1, "still one debugger container after the next spawn")
-	assert_eq((debuggers[0] as Node).get_child_count(true), 1, "and exactly one debug mesh node for the new volley")
+	assert_eq(factory.debug_get_debugger_meshes().size(), 1, "and exactly one debug mesh for the new volley")
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books ok")
 
 

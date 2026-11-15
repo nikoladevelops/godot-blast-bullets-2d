@@ -408,9 +408,14 @@ func render_data_problems(root: Node, bound := 1.0e30) -> Array:
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		stack.append_array(n.get_children(true))
+		var drawn: Array = []
 		var mmi := n as MultiMeshInstance2D
 		if mmi != null and mmi.multimesh != null:
-			var mm := mmi.multimesh
+			drawn.append(mmi.multimesh)
+		if n is BulletFactory2D: # the debugger's shapes are canvas items, not nodes
+			for m in (n as BulletFactory2D).debug_get_debugger_meshes():
+				drawn.append(m["multimesh"])
+		for mm: MultiMesh in drawn:
 			var buf: PackedFloat32Array = mm.buffer
 			var stride := 8 + (4 if mm.use_colors else 0) + (4 if mm.use_custom_data else 0)
 			for k in buf.size():

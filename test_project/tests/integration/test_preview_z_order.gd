@@ -88,18 +88,11 @@ func test_factory_despawn_preview_and_debugger_follow_their_z() -> void:
 	factory.is_debugger_enabled = true
 	quick_volley(3)
 	await physics(2)
-	var debugger: Node = factory.get_node("BulletVolleysDebugger")
-	var zs: Array = []
-	for c in debugger.get_children(true):
-		if c is MultiMeshInstance2D:
-			zs.append((c as CanvasItem).z_index)
+	var zs: Array = factory.debug_get_debugger_meshes().map(func(m): return m["z_index"])
 	assert_false(zs.is_empty(), "the debugger draws the volley")
 	assert_eq(zs, zs.map(func(_z): return 12), "set before the debugger drew anything")
 	factory.debugger_z_index = 40
-	zs.clear()
-	for c in debugger.get_children(true):
-		if c is MultiMeshInstance2D:
-			zs.append((c as CanvasItem).z_index)
+	zs = factory.debug_get_debugger_meshes().map(func(m): return m["z_index"])
 	assert_eq(zs, zs.map(func(_z): return 40), "an edit reaches the drawn shapes at once")
 	factory.debugger_z_index = 4097
 	expect_error_sequence(["BulletFactory2D: debugger_z_index must be between -4096 and 4096, keeping the old value."])

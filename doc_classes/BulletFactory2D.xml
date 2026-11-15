@@ -249,6 +249,12 @@
 				Describes the volley object pool. Returns a [Dictionary] containing [VolleyPoolKey2D] as the KEY (one per exact amount_bullets + shape + color format bucket) and the amount of pooled multimeshes in that bucket as the VALUE.
 			</description>
 		</method>
+		<method name="debug_get_debugger_meshes" qualifiers="const">
+			<return type="Array" />
+			<description>
+				Debug/test helper: the collision debugger's shapes, one entry per volley it draws: [code]provider[/code] (the volley's instance id), [code]visible[/code], [code]z_index[/code] and [code]multimesh[/code] (the [MultiMesh] it draws, 2D transform + color per shape). They are drawn as canvas items on the factory's canvas, never child nodes.
+			</description>
+		</method>
 		<method name="debug_get_despawn_bounds_preview" qualifiers="const">
 			<return type="Dictionary" />
 			<description>

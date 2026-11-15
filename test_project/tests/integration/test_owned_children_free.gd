@@ -133,22 +133,17 @@ func test_freeing_sound_voices_never_breaks_the_mixer() -> void:
 	assert_eq("\n".join(problems), "", "sound survives its voices being freed")
 
 
-func test_freeing_debugger_multimesh_nodes_never_breaks_the_debugger() -> void:
+## The debugger's shapes are canvas items, not child nodes: there is
+## nothing a script could free (it once had to heal freed mesh nodes).
+func test_the_debugger_draws_without_child_nodes() -> void:
 	factory.is_debugger_enabled = true
 	factory.spawn_volley(_rich_data())
 	await physics(2)
 	var debugger: Node = factory.get_node("BulletVolleysDebugger")
-	assert_gt(debugger.get_child_count(true), 0, "the debugger draws the volley")
-	debugger.get_child(0, true).free()
-	factory.spawn_volley(_rich_data())
-	await physics(2)
-	if debugger.get_child_count(true) > 0:
-		var mmi := debugger.get_child(0, true) as MultiMeshInstance2D
-		if mmi != null:
-			mmi.multimesh = null
-	await physics(2)
-	var problems := await _exercise("debugger nodes")
-	assert_eq("\n".join(problems), "", "the debugger survives its nodes being freed")
+	assert_gt(factory.debug_get_debugger_meshes().size(), 0, "the debugger draws the volley")
+	assert_eq(debugger.get_child_count(true), 0, "no child node of any kind")
+	var problems := await _exercise("debugger")
+	assert_eq("\n".join(problems), "", "the debugger keeps working")
 
 
 ## A SceneTree.node_added handler that queue-frees the factory while the

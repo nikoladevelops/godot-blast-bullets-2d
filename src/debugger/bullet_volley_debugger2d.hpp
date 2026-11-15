@@ -1,8 +1,10 @@
 #pragma once
 
 #include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/physics_server2d.hpp>
+#include <godot_cpp/variant/rid.hpp>
 
 #include "core/owned_node2d.hpp"
 
@@ -57,6 +59,8 @@ public:
 	// drawn frozen. Default true preserves the documented always-draw behavior.
 	bool get_draw_inactive_shapes() const { return draw_inactive_shapes; }
 	void set_draw_inactive_shapes(bool v) { draw_inactive_shapes = v; }
+	// Tests: one {provider, visible, z_index, multimesh} per debug mesh.
+	Array debug_get_meshes() const;
 
 protected:
 	static void _bind_methods() {};
@@ -91,7 +95,18 @@ private:
 
 	// The spawned debug multimesh nodes: ordinary children a script may free
 	// (or empty), so every read goes through get().
-	std::vector<OwnedNode2D<MultiMeshInstance2D>> debugger_multimeshes;
+	// One canvas item per provider, drawing its MultiMesh of shapes on the
+	// factory's canvas (what a CanvasItem child of this plain Node drew on):
+	// never a node, so no script can free it and no tree signal fires.
+	struct DebugMesh2D {
+		RID item;
+		Ref<MultiMesh> multi;
+		bool shown = false;
+		int z_index = 0; // what the item was given (the server has no getter)
+	};
+	std::vector<DebugMesh2D> debugger_multimeshes;
+	RID debug_canvas() const;
+	static void free_debug_mesh(DebugMesh2D &mesh);
 
 	// Tracks mesh type/size per debugger entry so pool reuse with different sizes recreates correct true-shape mesh
 	std::vector<PhysicsServer2D::ShapeType> debugger_mesh_types;
@@ -103,7 +118,6 @@ private:
 	std::vector<bool> debugger_last_active_states;
 
 	// Entries whose debug node was lost this tick (reused, no per-tick alloc).
-	std::vector<int> lost_entries_scratch;
 
 	// Instance ids of the providers already drawn (O(1) dedupe when a volley
 	// re-enters). Ids, not pointers: a new volley may reuse a freed one's
@@ -142,10 +156,10 @@ private:
 	Ref<Mesh> create_debug_mesh_for_shape(PhysicsServer2D::ShapeType type, const Vector2 &full_size);
 
 	// Ensures debug mesh type/size matches provider (handles pool reuse with different sizes)
-	void ensure_quadmesh_matches_data_provider_collision_shape_size(int dbg_index, MultiMeshInstance2D &debug_multimesh_instance, BulletVolley2D &debugger_data_provider);
+	void ensure_quadmesh_matches_data_provider_collision_shape_size(int dbg_index, DebugMesh2D &debug_mesh, BulletVolley2D &debugger_data_provider);
 
 	// Updates each debug multimesh's instance transforms to match the debug_data_providers's data
-	void update_debug_multimesh_transforms_to_match_data_provider_collision_shape_transforms(MultiMeshInstance2D &debug_multimesh_instance, BulletVolley2D &debugger_data_provider);
+	void update_debug_multimesh_transforms_to_match_data_provider_collision_shape_transforms(DebugMesh2D &debug_mesh, BulletVolley2D &debugger_data_provider);
 
 	// Changes the color of all debug multimeshes/ the color of the debug shapes
 	void change_debug_multimeshes_color(const Color &new_multimesh_color);

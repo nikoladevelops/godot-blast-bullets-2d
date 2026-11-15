@@ -218,6 +218,11 @@ void BulletFactory2D::debug_free_like_release(Object *object) {
 	memdelete(node);
 }
 
+Array BulletFactory2D::debug_get_debugger_meshes() const {
+	const BulletVolleyDebugger2D *debugger = is_ready && !is_tearing_down ? volley_debugger.get() : nullptr;
+	return debugger != nullptr ? debugger->debug_get_meshes() : Array();
+}
+
 Array BulletFactory2D::debug_get_structural_methods() {
 	Array out;
 #define BLAST_STRUCTURAL_ROW(c, m, t) out.push_back(Array::make(String(c), String(m), t));

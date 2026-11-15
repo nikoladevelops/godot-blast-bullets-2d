@@ -6,6 +6,10 @@
 #include "core/user_code_scope2d.hpp"
 #include "godot_cpp/core/memory.hpp"
 #include "godot_cpp/core/object.hpp"
+#include <godot_cpp/classes/canvas_item.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/world2d.hpp>
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -138,10 +142,8 @@ void BulletVolleyDebugger2D::disable() {
 		}
 	}
 
-	for (size_t i = 0; i < debugger_multimeshes.size(); ++i) {
-		if (MultiMeshInstance2D *mesh = debugger_multimeshes[i].get()) {
-			remove_and_delete2d(mesh);
-		}
+	for (DebugMesh2D &mesh : debugger_multimeshes) {
+		free_debug_mesh(mesh);
 	}
 
 	// Clear both vectors so they hold no stale pointers. clear() keeps capacity.
@@ -176,9 +178,7 @@ void BulletVolleyDebugger2D::erase_debug_entry(int i) {
 	// Free this entry's debug mesh and erase it from every parallel array.
 	// Order-preserving erase keeps every array aligned at the same index.
 	if (i < (int)debugger_multimeshes.size()) {
-		if (MultiMeshInstance2D *mesh = debugger_multimeshes[i].get()) {
-			remove_and_delete2d(mesh);
-		}
+		free_debug_mesh(debugger_multimeshes[i]);
 	}
 	if (i < (int)debug_data_provider_ids.size()) {
 		debug_provider_set.erase(debug_data_provider_ids[i]);
@@ -258,17 +258,20 @@ void BulletVolleyDebugger2D::generate_debug_multimesh(Node *node_entered_contain
 		multi->set_instance_transform_2d(i, transf);
 	}
 
-	// From the multimesh create a multimesh instance node
-	MultiMeshInstance2D *debugger_multimesh = memnew(MultiMeshInstance2D);
-	// Shape caches are global, but MultiMesh slots compose with the node transform.
-	// Top-level keeps this node out of the factory's transform so verbatim global
-	// copies render at the true physics positions even when the factory is moved.
-	debugger_multimesh->set_as_top_level(true);
-	debugger_multimesh->set_transform(Transform2D());
-	debugger_multimesh->set_multimesh(multi);
-
-	// High by default (the factory's debugger_z_index): the shapes draw over the bullets.
-	debugger_multimesh->set_z_index(debugger_z_index);
+	// A canvas item on the factory's canvas (identity transform: the cached
+	// shape transforms are global, so they draw at the true physics positions
+	// wherever the factory is), drawing the MultiMesh. Hidden until the tick
+	// decides (a new item starts visible). High z by default (the factory's
+	// debugger_z_index): the shapes draw over the bullets.
+	RenderingServer *rs = RenderingServer::get_singleton();
+	DebugMesh2D debugger_multimesh;
+	debugger_multimesh.multi = multi;
+	debugger_multimesh.item = rs->canvas_item_create();
+	rs->canvas_item_set_parent(debugger_multimesh.item, debug_canvas());
+	rs->canvas_item_set_visible(debugger_multimesh.item, false);
+	rs->canvas_item_set_z_index(debugger_multimesh.item, debugger_z_index);
+	debugger_multimesh.z_index = debugger_z_index;
+	rs->canvas_item_add_multimesh(debugger_multimesh.item, multi->get_rid(), RID());
 
 	// Store the debugger_data_provider so I can track him
 	debug_data_providers.emplace_back(debugger_data_provider);
@@ -281,9 +284,38 @@ void BulletVolleyDebugger2D::generate_debug_multimesh(Node *node_entered_contain
 	debugger_mesh_types.emplace_back(shape_type);
 	debugger_mesh_sizes.emplace_back(shape_size);
 	debugger_last_active_states.emplace_back(debugger_data_provider->is_active_for_debugging());
+}
 
-	// Add the debugger multimesh to the tree so it starts rendering.
-	run_user_code2d([&]() { add_child(debugger_multimesh); });
+RID BulletVolleyDebugger2D::debug_canvas() const {
+	// The canvas the old CanvasItem child of this plain Node drew on: the
+	// factory's (its CanvasLayer, or the world's).
+	if (const CanvasItem *owner = Object::cast_to<CanvasItem>(get_parent())) {
+		return owner->get_canvas();
+	}
+	Viewport *viewport = is_inside_tree() ? get_viewport() : nullptr;
+	return viewport != nullptr && viewport->find_world_2d().is_valid() ? viewport->find_world_2d()->get_canvas() : RID();
+}
+
+void BulletVolleyDebugger2D::free_debug_mesh(DebugMesh2D &mesh) {
+	if (mesh.item.is_valid()) {
+		RenderingServer::get_singleton()->free_rid(mesh.item);
+		mesh.item = RID();
+	}
+	mesh.multi.unref();
+	mesh.shown = false;
+}
+
+Array BulletVolleyDebugger2D::debug_get_meshes() const {
+	Array out;
+	for (size_t i = 0; i < debugger_multimeshes.size(); ++i) {
+		Dictionary d;
+		d["provider"] = i < debug_data_provider_ids.size() ? (int64_t)debug_data_provider_ids[i] : (int64_t)0;
+		d["visible"] = debugger_multimeshes[i].shown;
+		d["z_index"] = debugger_multimeshes[i].z_index;
+		d["multimesh"] = debugger_multimeshes[i].multi;
+		out.push_back(d);
+	}
+	return out;
 }
 
 Ref<Mesh> BulletVolleyDebugger2D::create_debug_mesh_for_shape(PhysicsServer2D::ShapeType type, const Vector2 &full_size) {
@@ -381,8 +413,8 @@ Ref<Mesh> BulletVolleyDebugger2D::create_debug_mesh_for_shape(PhysicsServer2D::S
 	return fallback;
 }
 
-void BulletVolleyDebugger2D::ensure_quadmesh_matches_data_provider_collision_shape_size(int dbg_index, MultiMeshInstance2D &debug_multimesh_instance, BulletVolley2D &debugger_data_provider) {
-	Ref<MultiMesh> debug_inner_multi = debug_multimesh_instance.get_multimesh();
+void BulletVolleyDebugger2D::ensure_quadmesh_matches_data_provider_collision_shape_size(int dbg_index, DebugMesh2D &debug_mesh, BulletVolley2D &debugger_data_provider) {
+	Ref<MultiMesh> debug_inner_multi = debug_mesh.multi;
 	if (dbg_index < 0 || dbg_index >= (int)debugger_mesh_types.size()) {
 		// Same one-shot policy as the other desync paths: staying silent here
 		// would hide a parallel-array drift with no diagnostic at all.
@@ -417,8 +449,8 @@ void BulletVolleyDebugger2D::ensure_quadmesh_matches_data_provider_collision_sha
 	debugger_mesh_sizes[dbg_index] = want_size;
 }
 
-void BulletVolleyDebugger2D::update_debug_multimesh_transforms_to_match_data_provider_collision_shape_transforms(MultiMeshInstance2D &debug_multimesh_instance, BulletVolley2D &debugger_data_provider) {
-	Ref<MultiMesh> multi = debug_multimesh_instance.get_multimesh();
+void BulletVolleyDebugger2D::update_debug_multimesh_transforms_to_match_data_provider_collision_shape_transforms(DebugMesh2D &debug_mesh, BulletVolley2D &debugger_data_provider) {
+	const Ref<MultiMesh> &multi = debug_mesh.multi;
 	int amount_quadmeshes = multi->get_instance_count();
 
 	const std::vector<Transform2D> &collision_shape_transforms_for_debugging = debugger_data_provider.get_all_collision_shape_transforms_for_debugging();
@@ -473,9 +505,10 @@ void BulletVolleyDebugger2D::update_debug_multimesh_transforms_to_match_data_pro
 
 void BulletVolleyDebugger2D::set_debugger_z_index(int value) {
 	debugger_z_index = value;
-	for (OwnedNode2D<MultiMeshInstance2D> &node : debugger_multimeshes) {
-		if (MultiMeshInstance2D *mesh = node.get()) {
-			mesh->set_z_index(value);
+	for (DebugMesh2D &mesh : debugger_multimeshes) {
+		if (mesh.item.is_valid()) {
+			RenderingServer::get_singleton()->canvas_item_set_z_index(mesh.item, value);
+			mesh.z_index = value;
 		}
 	}
 }
@@ -485,11 +518,7 @@ void BulletVolleyDebugger2D::change_debug_multimeshes_color(const Color &new_mul
 
 	// For each debug multimesh
 	for (int i = 0; i < amount_debug_multimeshes; ++i) {
-		MultiMeshInstance2D *mesh = debugger_multimeshes[i].get();
-		if (mesh == nullptr) {
-			continue;
-		}
-		Ref<MultiMesh> multi = mesh->get_multimesh();
+		const Ref<MultiMesh> &multi = debugger_multimeshes[i].multi;
 		if (!multi.is_valid()) {
 			continue;
 		}
@@ -519,21 +548,15 @@ void BulletVolleyDebugger2D::_physics_process(double delta) {
 		return;
 	}
 	int drawn_providers = 0;
-	lost_entries_scratch.clear();
+	RenderingServer *rs = RenderingServer::get_singleton();
 	for (int i = 0; i < (int)debug_data_providers.size(); ++i) {
 		BulletVolley2D *provider = debug_data_providers[i];
-
-		// The debug node is an ordinary child: a script may have freed it or
-		// cleared its multimesh. Rebuilt after the loop, never touched here.
-		MultiMeshInstance2D *mesh = debugger_multimeshes[i].get();
-		if (mesh == nullptr || !mesh->get_multimesh().is_valid()) {
-			lost_entries_scratch.push_back(i);
-			continue;
-		}
-		if (mesh->is_queued_for_deletion()) {
-			continue;
-		}
-		MultiMeshInstance2D &mesh_instance = *mesh;
+		DebugMesh2D &mesh_instance = debugger_multimeshes[i];
+		// Visibility is set every tick (the server has no getter: never cached).
+		auto show = [&](bool visible) {
+			mesh_instance.shown = visible;
+			rs->canvas_item_set_visible(mesh_instance.item, visible);
+		};
 
 		// Providers are raw pointers: the multimesh may be freed while pooled
 		// or during factory teardown (parent PREDELETE lands before children).
@@ -555,29 +578,29 @@ void BulletVolleyDebugger2D::_physics_process(double delta) {
 			}
 		}
 		if (!provider_alive) {
-			mesh_instance.set_visible(false);
+			show(false);
 			continue;
 		}
 		if (provider->get_skip_debugging()) {
-			mesh_instance.set_visible(false);
+			show(false);
 			continue;
 		}
 		// Optionally hide frozen inactive providers (pooled volleys).
 		const bool provider_active_early = provider->is_active_for_debugging();
 		if (!draw_inactive_shapes && !provider_active_early) {
-			mesh_instance.set_visible(false);
+			show(false);
 			continue;
 		}
 		// Provider budget: cap visible providers per tick (oldest first).
 		// Counted here (not precomputed) so dead/skipped providers never
 		// consume the budget.
 		if (max_debug_providers > 0 && drawn_providers >= max_debug_providers) {
-			mesh_instance.set_visible(false);
+			show(false);
 			continue;
 		}
 		// Providers are NEVER skipped (get_skip_debugging is always false for multimeshes):
 		// pooled/inactive instances keep their full frozen shape set drawn.
-		mesh_instance.set_visible(true);
+		show(true);
 		++drawn_providers;
 
 		// Still cheap every tick (early-outs unless type/size changed on pool reuse).
@@ -591,17 +614,6 @@ void BulletVolleyDebugger2D::_physics_process(double delta) {
 		if (provider_active || debugger_last_active_states[i]) {
 			update_debug_multimesh_transforms_to_match_data_provider_collision_shape_transforms(mesh_instance, *provider);
 			debugger_last_active_states[i] = provider_active;
-		}
-	}
-	// Lost debug nodes: drop the entry and draw the provider again when it
-	// still lives (back to front: erasing keeps the earlier indexes valid).
-	for (int k = (int)lost_entries_scratch.size() - 1; k >= 0; --k) {
-		const int i = lost_entries_scratch[k];
-		Node *live = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(debug_data_provider_ids[i])));
-		const bool provider_alive = live != nullptr && live == debug_data_provider_nodes[i] && !live->is_queued_for_deletion();
-		erase_debug_entry(i);
-		if (provider_alive) {
-			generate_debug_multimesh(live);
 		}
 	}
 }
