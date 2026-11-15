@@ -6,7 +6,7 @@
 	<description>
 		Owns every bullet and laser of a level: pooling, movement, physics, drawing, sounds and signals. Add [b]one[/b] [BulletFactory2D] to each level scene, anywhere in it (bullets live in world coordinates, so the factory's own position does not matter), and put [BulletSpawner2D] / [LaserSpawner2D] nodes wherever things shoot: a spawner with an empty [member BulletSpawner2D.bullet_factory_path] fires into the first factory of its [World2D] by itself. Player and enemy bullets share the factory; collision layers and masks tell them apart.
 		Add a second factory only for a second world (a [SubViewport] with its own [World2D]); two factories in one world work too, but then name the factory on every spawner.
-		[b]Signals:[/b] connect the hit signals ([signal area_entered], [signal body_entered], [signal laser_hit], ...) here once to handle every bullet of the level: a spawner that has its own handler for a signal keeps those hits instead (never both). Inside a handler the bullet is still alive. Structural calls ([method reset], [code]free_*[/code], [code]populate_*[/code]) are refused inside physics handlers: use their [code]_deferred[/code] twins.
+		[b]Signals:[/b] connect the hit signals ([signal area_entered], [signal body_entered], [signal laser_hit], ...) here once to handle every bullet of the level: a spawner that has its own handler for a signal keeps those hits instead (never both). Inside a handler the bullet is still alive. Inside the plugin's callbacks (signal handlers, attachment and timer callbacks) and the physics query flush, structural calls ([method reset], [code]free_*[/code], [code]populate_*[/code]) are refused with one error: use [method Object.call_deferred] or their [code]_deferred[/code] twins there; a [code]free()[/code] of a plugin object there acts like [method Node.queue_free] (valid until the end of the frame).
 		[b]From code:[/b] [method spawn_volley] and [method spawn_laser] fire one-off volleys and lasers; [method clear_active_bullets], [method clear_bullets_in_circle] and [method convert_all_bullets_to_pickups] are bombs; [member time_scale] is bullet time.
 		For tutorials and usage examples:
 		[url=https://www.youtube.com/@realnikich]YouTube Channel[/url]
@@ -504,7 +504,7 @@
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
 			<description>
-				Deferred [method free_active_bullets]: safe from any callback. Use this instead of free() on volleys inside handlers (free() mid-sweep corrupts iteration; queue_free() via [method free_volley_deferred] is the single-volley equivalent).
+				Deferred [method free_active_bullets]: safe from any callback. Inside callbacks [method free_active_bullets] itself is refused (a structural call); [method free_volley_deferred] is the single-volley equivalent.
 			</description>
 		</method>
 		<method name="free_attachments_pool">
@@ -579,7 +579,7 @@
 			<return type="void" />
 			<param index="0" name="volley" type="Variant" />
 			<description>
-				Safe single-volley free from any callback: uses queue_free(), never free()/force_delete(). Use this inside area_entered and other handlers instead of freeing the volley directly. Only bullet volleys ([BulletVolley2D]) are accepted; any other node is rejected with an error and left alone.
+				Safe single-volley free from anywhere: uses queue_free(), never free()/force_delete() (inside a plugin callback a plain free() of the volley acts the same way). Only bullet volleys ([BulletVolley2D]) are accepted; any other node is rejected with an error and left alone.
 			</description>
 		</method>
 		<method name="get_active_bullet_count" qualifiers="const">
@@ -1025,7 +1025,7 @@
 			<param index="1" name="volley" type="BulletVolley2D" />
 			<param index="2" name="bullet_indexes" type="int[]" />
 			<description>
-				Emitted after [method clear_bullets_in_circle] or [method clear_bullets_in_rect], once per volley that lost bullets, after the factory is no longer busy so handlers may spawn (turn cleared bullets into score items). [param positions] holds the global position of each cleared bullet, parallel to [param bullet_indexes]. The volley may already be back in the pool when this fires, so read the positions, not the volley. Also emitted by [method clear_active_bullets], once per volley that lost bullets.
+				Emitted after [method clear_bullets_in_circle] or [method clear_bullets_in_rect], once per volley that lost bullets, after the factory is no longer busy so handlers may spawn (turn cleared bullets into score items). [param positions] holds the global position of each cleared bullet, parallel to [param bullet_indexes]: exactly the bullets this clear took (an attachment callback that frees the volley stops the clear early, and only the bullets cleared before it are named). The volley may already be back in the pool when this fires, so read the positions, not the volley. Also emitted by [method clear_active_bullets], once per volley that lost bullets.
 			</description>
 		</signal>
 		<signal name="bullets_converted">
@@ -1040,7 +1040,7 @@
 			<param index="1" name="volley" type="BulletVolley2D" />
 			<param index="2" name="bullet_indexes" type="int[]" />
 			<description>
-				Emitted once per volley and tick for the bullets that just left through the despawn bounds (see [member despawn_bounds_enabled]), after their On Despawn effects and sounds. [param positions] holds the pose each bullet left from, parallel to [param bullet_indexes]. It runs live inside the sweep: spawn from it (an item where a bullet fell off the screen), but do not free the volley. Nothing is captured while no handler is connected.
+				Emitted once per volley and tick for the bullets that just left through the despawn bounds (see [member despawn_bounds_enabled]), after their On Despawn effects and sounds. [param positions] holds the pose each bullet left from, parallel to [param bullet_indexes]: exactly the bullets that left (an attachment callback that frees the volley stops the batch early). It runs live inside the sweep: spawn from it (an item where a bullet fell off the screen); a [code]free()[/code] of the volley there acts like [method Node.queue_free]. Nothing is captured while no handler is connected.
 			</description>
 		</signal>
 		<signal name="laser_despawned">

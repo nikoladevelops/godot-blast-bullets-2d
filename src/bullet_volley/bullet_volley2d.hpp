@@ -1582,7 +1582,10 @@ public:
 	// Returns how many bullets it disabled.
 	// split_cause >= 0 (SplitCause2D) records each bullet's split first.
 	// cause names the reason in the factory's bullet event log.
-	int disable_bullets_bulk(const std::vector<int> &indexes, int fx_trigger = -1, const std::vector<uint64_t> *expected_epochs = nullptr, int split_cause = -1, bool only_split = false, const char *cause = "manual");
+	// r_disabled (optional) receives exactly the bullets it disabled, in
+	// order: a callback may stop the batch early (it freed the volley), and
+	// the bullets_cleared / bullets_despawned payloads name only these.
+	int disable_bullets_bulk(const std::vector<int> &indexes, int fx_trigger = -1, const std::vector<uint64_t> *expected_epochs = nullptr, int split_cause = -1, bool only_split = false, const char *cause = "manual", std::vector<int> *r_disabled = nullptr);
 	// Manual clear with visuals: captures the death pose, runs the silent
 	// disable_bullet() above, then fires EFFECT_ON_CLEAR one-shots. Use
 	// this instead of disable_bullet() when the disappearance should read
@@ -1598,6 +1601,8 @@ public:
 	// oldest one-shot slots past the layer ring, so 500 bullets never
 	// spawn 500 live effects. Returns how many bullets were cleared.
 	int clear_all_bullets();
+	// clear_all_bullets() that also reports the bullets it cleared.
+	int clear_all_bullets_into(std::vector<int> &r_cleared);
 
 	// Pushes `scale` to every live attachment of this volley (a no-op when it
 	// did not change). Runs script callbacks, so slots are re-read each step.

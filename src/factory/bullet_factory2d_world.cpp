@@ -269,13 +269,29 @@ int BulletFactory2D::clear_bullets_in_area(const char *function_name, bool circl
 		for (size_t k = 0; k < record.indexes.size(); ++k) {
 			record.positions[(int64_t)k] = volley->all_cached_instance_transforms[record.indexes[k]].columns[2];
 		}
-		const int done = volley->disable_bullets_bulk(record.indexes, EFFECT_ON_CLEAR, nullptr, SPLIT_CAUSE_CLEAR, false, "clear");
+		std::vector<int> taken;
+		const int done = volley->disable_bullets_bulk(record.indexes, EFFECT_ON_CLEAR, nullptr, SPLIT_CAUSE_CLEAR, false, "clear", &taken);
 		cleared += done;
 		if (!*life) {
 			return cleared; // a callback freed this factory
 		}
-		// The callbacks of the clear may have freed this volley.
-		if (done == (int)record.indexes.size() && ObjectDB::get_instance(ObjectID(volley_id)) == volley) {
+		// A callback of the clear may have stopped it early (it freed the
+		// volley): announce exactly the bullets it took, in their order.
+		if (done > 0 && ObjectDB::get_instance(ObjectID(volley_id)) == volley) {
+			if (taken.size() != record.indexes.size()) {
+				PackedVector2Array positions;
+				size_t k = 0;
+				for (const int index : taken) {
+					while (k < record.indexes.size() && record.indexes[k] != index) {
+						++k;
+					}
+					if (k < record.indexes.size()) {
+						positions.push_back(record.positions[(int64_t)k]);
+					}
+				}
+				record.indexes = taken;
+				record.positions = positions;
+			}
 			record.volley_id = volley_id;
 			record.volley = volley;
 			record.life_id = volley->get_life_id();

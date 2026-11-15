@@ -672,3 +672,51 @@ func test_fast_queries_refuse_bad_input() -> void:
 	expect_error_sequence(["get_nearest_bullet: can_hit_mask must be between 0 and 4294967295 (0 matches everything)."])
 	for m in ["get_bullet_positions_in_circle", "get_nearest_bullet"]:
 		assert_true(factory.has_method(m), "bound: " + m)
+
+
+## bullets_cleared / bullets_despawned name exactly the bullets that left
+## that way: an on_bullet_disable callback freeing the volley stops the batch
+## after its first bullet (the free acts like queue_free), and the
+## announcement once named every bullet captured before the clear (chaos
+## seed 43), or nothing at all (area clear, despawn), instead of the one
+## bullet that really left. Compared with the factory's bullet event log.
+func test_a_clear_announces_exactly_the_bullets_it_took(path: String = use_parameters(["clear_active", "clear_circle", "despawn"])) -> void:
+	var probe := AttachmentFreeVolleyProbe2D.new()
+	var scene := PackedScene.new()
+	assert_eq(scene.pack(probe), OK, "probe scene packs")
+	probe.free()
+	var data := H.make_volley_data(4, 0.0, 60.0)
+	data.transforms = [Transform2D(0.0, Vector2(500, 50)), Transform2D(0.0, Vector2(510, 50)), Transform2D(0.0, Vector2(520, 50)), Transform2D(0.0, Vector2(530, 50))]
+	data.shared_bullet_attachment = scene
+	var v: BulletVolley2D = factory.spawn_volley(data)
+	var v_id := v.get_instance_id()
+	await idle(1)
+	var announced: Array = []
+	var record := func(_p: PackedVector2Array, vol: BulletVolley2D, indexes: Array) -> void:
+		if vol.get_instance_id() == v_id:
+			announced.append_array(indexes)
+	factory.bullets_cleared.connect(record)
+	factory.bullets_despawned.connect(record)
+	factory.debug_set_bullet_event_log_enabled(true)
+	AttachmentFreeVolleyProbe2D.volley = v
+	AttachmentFreeVolleyProbe2D.freed = 0
+	match path:
+		"clear_active":
+			factory.clear_active_bullets()
+		"clear_circle":
+			factory.clear_bullets_in_circle(Vector2(515, 50), 100.0)
+		"despawn":
+			factory.despawn_bounds_rect = Rect2(0, 0, 100, 100)
+			factory.despawn_bounds_enabled = true
+			factory.debug_advance_time(1.0 / 60.0)
+	assert_eq(AttachmentFreeVolleyProbe2D.freed, 1, "%s: the callback freed the volley" % path)
+	var left: Array = []
+	for e in factory.debug_get_bullet_event_log():
+		if int(e["volley"]) == v_id and e["kind"] == "disable":
+			left.append(int(e["bullet"]))
+	assert_false(left.is_empty(), "%s: a bullet left" % path)
+	announced.sort()
+	left.sort()
+	assert_eq(announced, left, "%s: the announcement names exactly the bullets that left" % path)
+	factory.debug_set_bullet_event_log_enabled(false)
+	AttachmentFreeVolleyProbe2D.volley = null

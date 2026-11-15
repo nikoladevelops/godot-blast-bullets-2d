@@ -399,22 +399,36 @@ int BulletFactory2D::clear_active_bullets(const Ref<VolleyPoolKey2D> &key) {
 			continue;
 		}
 		Announcement note;
+		// Poses before the clear (the last cleared bullet releases the life),
+		// announced only for the bullets the clear really took: a callback
+		// may stop it early (it freed the volley).
+		std::vector<int> live;
+		std::vector<Vector2> poses;
 		if (announce) {
-			// Poses before the clear: the last cleared bullet releases the life.
-			const std::vector<int> live = volley->all_bullets_enabled_set.get_active_indexes();
-			note.positions.resize((int64_t)live.size());
-			note.indexes.resize((int64_t)live.size());
+			live = volley->all_bullets_enabled_set.get_active_indexes();
+			poses.resize(live.size());
 			for (size_t k = 0; k < live.size(); ++k) {
-				note.positions[(int64_t)k] = volley->all_cached_instance_transforms[live[k]].columns[2];
-				note.indexes[(int64_t)k] = live[k];
+				poses[k] = volley->all_cached_instance_transforms[live[k]].columns[2];
 			}
 		}
-		const int done = volley->clear_all_bullets();
+		std::vector<int> taken;
+		const int done = volley->clear_all_bullets_into(taken);
 		cleared += done;
 		if (!*life) {
 			return cleared; // a callback freed this factory
 		}
 		if (announce && done > 0 && ObjectDB::get_instance(ObjectID(volley_id)) == volley) {
+			// `taken` keeps the order of `live` (the clear walks it).
+			size_t k = 0;
+			for (const int index : taken) {
+				while (k < live.size() && live[k] != index) {
+					++k;
+				}
+				if (k < live.size()) {
+					note.positions.push_back(poses[k]);
+					note.indexes.push_back(index);
+				}
+			}
 			note.volley_id = volley_id;
 			note.volley = volley;
 			note.life_id = volley->get_life_id();

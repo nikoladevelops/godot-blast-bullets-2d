@@ -985,7 +985,7 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 	}
 }
 
-int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx_trigger, const std::vector<uint64_t> *expected_epochs, int split_cause, bool only_split, const char *cause) {
+int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx_trigger, const std::vector<uint64_t> *expected_epochs, int split_cause, bool only_split, const char *cause, std::vector<int> *r_disabled) {
 	// Same per-bullet contract as disable_bullet(i, true) (freeze, epoch
 	// bump, trail hidden, shape off, attachment released), but the render
 	// side is batched: the per-instance zero writes are collected into ONE
@@ -1054,6 +1054,9 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 			}
 			bump_collision_epoch_for_bullet(i);
 			++disabled_count;
+			if (r_disabled != nullptr) {
+				r_disabled->push_back(i);
+			}
 			hide_trail_instances(i);
 			if (!defer_shapes) {
 				physics_server->area_set_shape_disabled(area, i, true);
@@ -1223,6 +1226,11 @@ int BulletVolley2D::clear_all_bullets() {
 	// rewrite the list this batch is walking).
 	const std::vector<int> live = all_bullets_enabled_set.get_active_indexes();
 	return disable_bullets_bulk(live, EFFECT_ON_CLEAR, nullptr, SPLIT_CAUSE_CLEAR, false, "clear");
+}
+
+int BulletVolley2D::clear_all_bullets_into(std::vector<int> &r_cleared) {
+	const std::vector<int> live = all_bullets_enabled_set.get_active_indexes();
+	return disable_bullets_bulk(live, EFFECT_ON_CLEAR, nullptr, SPLIT_CAUSE_CLEAR, false, "clear", &r_cleared);
 }
 
 BulletVolley2D::~BulletVolley2D() {

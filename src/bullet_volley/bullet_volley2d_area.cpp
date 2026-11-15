@@ -155,15 +155,27 @@ void BulletVolley2D::cull_outside_bounds(const Rect2 &bounds) {
 			}
 		}
 		const uint64_t self_id = get_instance_id();
-		disable_bullets_bulk(doomed, EFFECT_ON_DESPAWN, nullptr, SPLIT_CAUSE_DESPAWN, false, "despawn");
-		if (announce && !user_code_freed2d(this, self_id)) {
+		std::vector<int> taken;
+		disable_bullets_bulk(doomed, EFFECT_ON_DESPAWN, nullptr, SPLIT_CAUSE_DESPAWN, false, "despawn", announce ? &taken : nullptr);
+		// A callback may have stopped the batch early (it freed this volley:
+		// queued, still valid): announce exactly the bullets that left, in
+		// their order. A volley deleted outright, or a factory gone, is not
+		// touched again.
+		if (announce && !taken.empty() && ObjectDB::get_instance(ObjectID(self_id)) == this && factory_alive()) {
 			Array indexes;
-			indexes.resize((int64_t)doomed.size());
-			for (size_t k = 0; k < doomed.size(); ++k) {
-				indexes[(int64_t)k] = doomed[k];
+			PackedVector2Array left_from;
+			size_t k = 0;
+			for (const int index : taken) {
+				while (k < doomed.size() && doomed[k] != index) {
+					++k;
+				}
+				if (k < doomed.size()) {
+					indexes.push_back(index);
+					left_from.push_back(positions[(int64_t)k]);
+				}
 			}
 			bullet_factory->note_user_code();
-			emit_on2d(bullet_factory, "bullets_despawned", positions, this, indexes);
+			emit_on2d(bullet_factory, "bullets_despawned", left_from, this, indexes);
 		}
 	}
 }
