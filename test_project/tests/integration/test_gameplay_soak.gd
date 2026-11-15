@@ -41,6 +41,8 @@ var fail_count := 0
 var frame := 0
 ## SOAK_SKIP=<parts>: bisect a failure (waves, boss, split, emitter, gun, pickups, beam).
 var skip := PackedStringArray(OS.get_environment("SOAK_SKIP").split(",", false))
+var hit_keys := {} # "volley:life:bullet" of every player hit (the missed-hit oracle)
+var overlaps := {} # "volley:life:bullet" -> unfrozen frames it has sat deep inside the player
 var resumed_frame := -100 # the frame the bullet world last resumed (parked overlaps replay)
 var cycle := 0 # the cycle being played (per-cycle counters)
 var enemies: Array = [] # Dictionary per live enemy
@@ -152,6 +154,8 @@ func _build_level(seed_value: int) -> void:
 	tick_usec.clear()
 	memory_samples.clear()
 	pool_sizes.clear()
+	hit_keys.clear()
+	overlaps.clear()
 	hitstop_left = 0
 	base_time_scale = 1.0
 	freeze_frames = 0
@@ -428,6 +432,7 @@ func _on_hit(target: Object, v: BulletVolley2D, i: int) -> void:
 			if (v.get_collision_mask() & PLAYER_BITS) == 0:
 				_problem("a volley that cannot hit the player hit it")
 			game["player_hits"] = int(game["player_hits"]) + 1
+			hit_keys["%d:%d:%d" % [v.get_instance_id(), v.get_life_id(), i]] = true
 			_stat("cycle%d:player_hits" % cycle)
 			game["player_hp"] = int(game["player_hp"]) - 1
 			# Hit-stop: the bullet world freezes for 4 frames (set live).
@@ -762,12 +767,42 @@ func _frame(c: int, t: int, record: bool) -> void:
 		_check_motion(before, after, frozen, scale)
 	prev_prev_ids = before
 	ledger.pull()
+	_check_missed_hits()
 	tick_usec.append(int(f.get_frame_stats().get("physics_tick_usec", 0)))
 	if record:
 		_record_hash(after)
 	_game_tick(c, t)
 	if frame % 60 == 0:
 		_periodic_checks()
+
+
+## The inverse of the reach check: a bullet that can hit the player and sits
+## deep inside its hurtbox must hit it (or be gone) within 3 frames the bullet
+## world runs (a physics step tests the pose, the next tick drains the hit).
+func _check_missed_hits() -> void:
+	var f: BulletFactory2D = lv["factory"]
+	var player: Node2D = lv["player"]
+	var running := not get_tree().paused and f.get_is_factory_processing_bullets()
+	var now := {}
+	for v in f.get_active_volleys():
+		if (v.get_collision_mask() & PLAYER_BITS) == 0 or v.get_pickup_data() != null:
+			continue
+		for i in v.get_amount_bullets():
+			if not v.is_bullet_status_enabled(i):
+				continue
+			var pose := v.get_bullet_transform(i)
+			var r := BULLET_RADIUS * minf(absf(pose.get_scale().x), absf(pose.get_scale().y))
+			if pose.origin.distance_to(player.global_position) < PLAYER_RADIUS + r - 2.0:
+				var key := "%d:%d:%d" % [v.get_instance_id(), v.get_life_id(), i]
+				if hit_keys.has(key):
+					continue
+				now[key] = int(overlaps.get(key, 0)) + (1 if running else 0)
+				_stat("checked:overlap")
+				if int(now[key]) > 3:
+					_problem("bullet %s sat inside the player for %d frames without a hit (%s, player %s)" % [key, int(now[key]), pose.origin, player.global_position])
+					now.erase(key)
+					hit_keys[key] = true # report once
+	overlaps = now
 
 
 func _record_hash(snap: Dictionary) -> void:
@@ -904,10 +939,13 @@ func test_a_game_session_stays_correct() -> void:
 	assert_gt(int(game["boss_kills"]), 0, "the boss died inside a hit handler")
 	assert_gt(int(game["boss_phase_changes"]), 0, "the boss changed phase inside a hit handler")
 	for c in cycles:
-		for what in ["grazes", "enemy_hits", "player_hits", "kills"]:
+		# Player hits are a few per cycle (a cycle may dodge them all): the
+		# missed-hit oracle proves none was lost instead.
+		for what in ["grazes", "enemy_hits", "kills"]:
 			assert_gt(int(stats.get("cycle%d:%s" % [c, what], 0)), 0, "cycle %d had %s (every cycle plays like the first)" % [c, what])
 	# The oracles ran (a check that never runs proves nothing).
 	assert_gt(int(stats.get("checked:frozen", 0)), 1000, "bullets were checked frozen during hit-stops and pauses")
+	assert_gt(int(stats.get("checked:overlap", 0)), 0, "bullets overlapping the player were checked for their hit")
 	assert_gt(int(stats.get("checked:ballistic", 0)), 1000, "ballistic bullets were checked against their velocity")
 	assert_gte(int(stats.get("checked:placement", 0)), 8, "every spawner kind's first shot was checked against collect_spawn_transforms")
 	# Memory: after the first (warm-up) cycle every cycle ends at the same counts.
