@@ -94,7 +94,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 263 files / 2889 tests, ~40 s, leak-checked
+python3 tools/run_tests.py                                       # 263 files / 2890 tests, ~40 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -879,12 +879,12 @@ src/
   factory/bullet_factory2d_lasers.cpp     spawn_laser(+_span), the laser list and pool, tick_lasers, redraws, clears (§27)
   factory/bullet_factory2d_emitter.cpp    the emitter-bullet queue and flush_emits (§28); factory/emit_queue2d.hpp its plain data
   factory/bullet_factory2d_bindings.cpp   _bind_methods
-  bullet_spawner/pattern_spawner2d.hpp    PatternSpawner2D (abstract base: WHERE/WHEN to fire) + PatternPreviewLayer2D; the hooks a spawner type implements (shot_preflight/shot_prepare/fire_shot, process_owned, restart_owned_clocks, ...)
+  bullet_spawner/pattern_spawner2d.hpp    PatternSpawner2D (abstract base: WHERE/WHEN to fire); the hooks a spawner type implements (shot_preflight/shot_prepare/fire_shot, process_owned, restart_owned_clocks, ...)
   bullet_spawner/pattern_spawner2d.cpp    wiring, cadence, spin, bursts/telegraph, pattern lists, the shoot_once skeleton, lifecycle
   bullet_spawner/pattern_spawner2d_pattern_properties.cpp  hand-written pattern accessors + presets
   bullet_spawner/pattern_spawner2d_patterns.cpp   scene inputs -> generate_raw, bake cache use
   bullet_spawner/pattern_spawner2d_preview.cpp    preview snapshot/rebuild, pose, debug_* geometry
-  bullet_spawner/pattern_spawner2d_preview_layer.cpp  PatternPreviewLayer2D (draw_multimesh)
+  bullet_spawner/pattern_preview_draw2d.*         PatternPreviewDraw2D: one preview layer (dots or arrows) as a canvas item under the generator's item
   bullet_spawner/pattern_spawner2d_movement.cpp   Path2D movement, teleport
   bullet_spawner/pattern_spawner2d_randomization.cpp  placement rolls (scale/rotation/position), timing ranges
   bullet_spawner/pattern_spawner2d_graze.cpp      Graze group: target sources + detector, refresh/resolve_graze_targets, ring preview (GrazePreviewLayer2D)
@@ -932,12 +932,15 @@ src/
   value already held is a no-op and keeps the latch, an Array write always
   counts; ClassDB-swept by `test_spawner_config_ux`
   `test_every_same_value_write_keeps_the_auto_fire_latch`).
-- Preview: geometry snapshotted UNSPUN in holder space; spin/move are the
-  layer NODE transform, so spinning/moving costs 0 rebuilds / 0 redraws.
-  Holders are found by OWNER (meta `_blast_preview_owner` = spawner id),
-  never by name: spawners sharing a generator each keep their own holder,
-  and the cached holder/layers are read through id-checked `live_*`
-  accessors (a script clearing the generator's children frees them).
+- Preview: two canvas items per spawner (`PatternPreviewDraw2D`, owned by
+  `SpawnerPreview2D`) under the generator's canvas item, geometry
+  snapshotted UNSPUN in generator space; spin/move are the item transform,
+  so spinning/moving costs 0 rebuilds / 0 redraws. Redraws are queued once
+  per frame (`queue_preview_redraw`, like `queue_redraw`). Spawners sharing
+  a generator each own their items; a freed generator takes its item along
+  (`lost()`: the next refresh re-attaches to the current generator). No
+  node: nothing a script can find, free or receive a tree signal from.
+  Readout: `debug_get_preview_layers()`, `BlastTest.preview_drawn_transform`.
 - Movement: the spawner travels a Path2D at runtime (`advance_movement`,
   bounded 64-leg catch-up; `Easing2D::ease` parity-tested vs Tween).
 
@@ -982,9 +985,10 @@ src/
 - R4, internal drawings are canvas items, not nodes
   (`core/canvas_draw_item2d.hpp`, `core/fx_shard2d.hpp`): graze rings,
   despawn preview, laser debug overlay, the debugger's shapes, trail and
-  one-shot effect shards (the pattern preview is still nodes: the plan in
-  ~/.claude/plans/operation-model-refactor.md). Showing, hiding or building
-  one runs no user code, so the move loop and the effect aging run none. Prove a draw
+  one-shot effect shards, the pattern preview (`PatternPreviewDraw2D`).
+  Showing, hiding or building one runs no user code, so the move loop, the
+  effect aging and a preview rebuild (apart from the aimed target's
+  `get_velocity`) run none. Prove a draw
   change in a real window (pixel diff vs the old build). A new RS item starts
   VISIBLE: never cache "already set" server state (no getters).
 - The `*_deferred` twins queue through `queue_structural_call` (next idle
@@ -1283,7 +1287,7 @@ replayed once on resume.
 | A zero-delta tick (time_scale 0, a hit-stop) moves a locked rigid orbiter by exactly its center's move since its last tick, never a snap onto its slot (the lock tick may stop short of it) | `volley/test_volley_orbit_own_center` |
 | A split child template never changes the spawn data it copies (`Resource::duplicate(false)` shares Array properties: the copy gets fresh arrays); templates of freed spawn data are dropped at the next template and every 512 sweeps | `spawner/test_spawner_split` |
 | Every user-code channel runs inside ONE scope; inside it a free() of a plugin object acts like queue_free() (valid now, gone after the frame, books exact) and structural calls are refused with one text; outside it free() deletes at once and structural calls run (a physics frame included) | `integration/test_user_code_scope`, `integration/test_free_model`, `regression/test_deferred_matrix`, `factory/test_factory_handler_rejects` |
-| Internal drawings (graze rings, despawn preview, laser debug overlay, debugger shapes, trail and one-shot effect shards) are canvas items: no node, no tree signal, no user code when shown or hidden, never saved; pixel-identical to the old nodes. Shards follow their owner's effective texture filter / repeat (resynced on its redraw) | `spawner/test_spawner_graze_preview`, `factory/test_factory_despawn_preview`, `laser/test_laser_debugger`, `volley/test_volley_fx_layers` (`test_effect_shards_are_canvas_items_without_nodes`) |
+| Internal drawings (graze rings, despawn preview, laser debug overlay, debugger shapes, trail and one-shot effect shards, the pattern preview) are canvas items: no node, no tree signal, no user code when shown or hidden, never saved; pixel-identical to the old nodes. Shards follow their owner's effective texture filter / repeat (resynced on its redraw) | `spawner/test_spawner_graze_preview`, `factory/test_factory_despawn_preview`, `laser/test_laser_debugger`, `volley/test_volley_fx_layers` (`test_effect_shards_are_canvas_items_without_nodes`), `spawner/test_spawner_preview_pose`, `integration/test_reentrant_frees` |
 | A game session plays the same in every cycle (grazes, hits, kills), keeps the game's data, and ends each cycle at the same Object / Node counts once the pools are emptied | `integration/test_gameplay_soak` |
 | Every split request drop runs under the factory's guard (flush end and stopped path); every plugin node holding user Resources refuses a free from its own destructor (`destroying`), attachments included; `populate_lasers_pool` takes the operation guard | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
 
@@ -1401,8 +1405,8 @@ replayed once on resume.
   GDScript is a use-after-free, and a raw-Variant target Array carried across
   user code is the same bug): `live_object2d<T>(variant)` reads the id and
   resolves it through ObjectDB.
-- Plugin-created nodes (containers, the debugger node, sound voices, preview
-  holders) are ordinary children a script can `free()`. Cache them as
+- Plugin-created nodes (containers, the debugger node, sound voices) are
+  ordinary children a script can `free()`. Cache them as
   `OwnedNode2D<T>` (`core/owned_node2d.hpp`) and read them through `get()`;
   NEVER validate a pointer with
   `ObjectDB::get_instance(ObjectID(p->get_instance_id())) == p` (that reads

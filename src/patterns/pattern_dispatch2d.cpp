@@ -60,8 +60,8 @@ PatternSlots2D PatternKnobs2D::generate_raw(const PatternInputs2D &in) const {
 			raw.push_back(marker);
 			break;
 		case PATTERN_SHAPE_CHILDREN: {
-			// The caller collected the marker's Node2D children (the editor
-			// preview holder excluded); none means the marker itself.
+			// The caller collected the marker's Node2D children (preview-tagged
+			// nodes excluded); none means the marker itself.
 			if (in.children != nullptr) {
 				for (const Transform2D &child : *in.children) {
 					raw.push_back(child);

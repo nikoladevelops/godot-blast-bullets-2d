@@ -1,6 +1,7 @@
 extends BlastTest
 ## Zero-cost preview pose: spin and rigid generator motion re-pose the layer
-## NODES (O(1)) instead of rebuilding geometry or re-issuing draw commands.
+## canvas items (O(1)) instead of rebuilding geometry or re-issuing draw
+## commands.
 ## Regression pins for P1 (track spun twice), P2 (spin hid other changes),
 ## P3 (pose one frame behind), mirrored-generator pose, P8/P9 inspector.
 ##
@@ -10,7 +11,6 @@ extends BlastTest
 ## helper_outline_distribution only steers corner-anchored apportionment, so
 ## the inspector hides it for smooth loops and shows it for corner shapes.
 
-const HOLDER := "~BlastBulletsPatternPreview"
 const SMOOTH := [
 	BulletSpawner2D.PATTERN_FROM_HELPER_CIRCLE,
 	BulletSpawner2D.PATTERN_FROM_HELPER_ELLIPSE,
@@ -32,11 +32,15 @@ const CORNER := [
 ]
 
 
-func _layers(n: Node) -> Array:
-	var holder: Node = n.get_node_or_null(HOLDER)
-	if holder == null:
-		return []
-	return [holder.get_node_or_null("Dots"), holder.get_node_or_null("Arrows")]
+## The preview layers of `sp` (canvas items, read as rows: kind, transform =
+## the pose, parent = the generator's id, ...): dots first, then arrows.
+func _layers(sp: PatternSpawner2D) -> Array:
+	return sp.debug_get_preview_layers()
+
+
+## Where a layer row draws: its generator's global transform times its pose.
+func _drawn(row: Dictionary) -> Transform2D:
+	return (instance_from_id(int(row["parent"])) as Node2D).get_global_transform() * (row["transform"] as Transform2D)
 
 
 func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
@@ -78,19 +82,19 @@ func test_spin_never_rebuilds_or_redraws() -> void:
 	assert_eq(int(s1["rebuilds"]), int(s0["rebuilds"]), "30 spinning frames: zero rebuilds")
 	assert_eq(int(s1["dots_draws"]), int(s0["dots_draws"]), "30 spinning frames: zero dot redraws")
 	assert_eq(int(s1["arrows_draws"]), int(s0["arrows_draws"]), "30 spinning frames: zero arrow redraws")
-	var dots: Node2D = _layers(sp)[0]
-	assert_almost_eq(angle_difference(dots.rotation, deg_to_rad(sp.get_spin_angle_deg())), 0.0, 0.0001, "layer pose IS the current spin (P3: no one-frame lag)")
+	var dots: Dictionary = _layers(sp)[0]
+	assert_almost_eq(angle_difference((dots["transform"] as Transform2D).get_rotation(), deg_to_rad(sp.get_spin_angle_deg())), 0.0, 0.0001, "layer pose IS the current spin (P3: no one-frame lag)")
 
 
 func test_pose_matches_the_volley() -> void:
 	var sp := _spinning_preview(BulletSpawner2D.PATTERN_FROM_HELPER_STAR, 10)
 	await idle(20)
-	var layer: Node2D = _layers(sp)[0]
+	var layer: Dictionary = _layers(sp)[0]
 	var shots: Array = sp.collect_spawn_transforms()
 	var dots: PackedVector2Array = sp.debug_get_preview_dot_points()
 	assert_eq(dots.size(), shots.size())
 	for i in dots.size():
-		var drawn: Vector2 = layer.get_global_transform() * dots[i]
+		var drawn: Vector2 = _drawn(layer) * dots[i]
 		assert_almost_eq(drawn, (shots[i] as Transform2D).origin, Vector2(0.05, 0.05), "dot %d drawn where bullet %d spawns" % [i, i])
 
 
@@ -98,11 +102,11 @@ func test_mirrored_generator_pose_follows_global_spin() -> void:
 	var sp := _spinning_preview(BulletSpawner2D.PATTERN_FROM_HELPER_STAR, 10)
 	sp.scale = Vector2(-1, 1)
 	await idle(20)
-	var layer: Node2D = _layers(sp)[0]
+	var layer: Dictionary = _layers(sp)[0]
 	var shots: Array = sp.collect_spawn_transforms()
 	var dots: PackedVector2Array = sp.debug_get_preview_dot_points()
 	for i in dots.size():
-		assert_almost_eq(layer.get_global_transform() * dots[i], (shots[i] as Transform2D).origin, Vector2(0.05, 0.05), "mirrored: dot %d on its bullet" % i)
+		assert_almost_eq(_drawn(layer) * dots[i], (shots[i] as Transform2D).origin, Vector2(0.05, 0.05), "mirrored: dot %d on its bullet" % i)
 
 
 func test_rigid_parent_move_never_rebuilds() -> void:
@@ -124,10 +128,10 @@ func test_rigid_parent_move_never_rebuilds() -> void:
 		ship.rotation += 0.05
 		await idle(1)
 	assert_eq(int(sp.debug_get_preview_stats()["rebuilds"]), r0, "rigidly moving parent: no rebuild (canvas items ride along)")
-	var layer: Node2D = _layers(sp)[0]
+	var layer: Dictionary = _layers(sp)[0]
 	var shots: Array = sp.collect_spawn_transforms()
 	var dots: PackedVector2Array = sp.debug_get_preview_dot_points()
-	assert_almost_eq(layer.get_global_transform() * dots[7], (shots[7] as Transform2D).origin, Vector2(0.05, 0.05), "still exactly where the shot spawns")
+	assert_almost_eq(_drawn(layer) * dots[7], (shots[7] as Transform2D).origin, Vector2(0.05, 0.05), "still exactly where the shot spawns")
 
 
 func test_world_anchored_source_still_rebuilds_on_move() -> void:
@@ -257,40 +261,35 @@ func test_spawners_sharing_a_generator_own_separate_previews() -> void:
 	for k in 10:
 		await idle(1)
 	assert_eq(b.debug_get_preview_dot_points().size(), 6, "B's preview survives A turning its own off")
-	var layer: Node2D = null
-	for c in gen.get_children(true):
-		if c.has_meta("_blast_preview_owner") and int(c.get_meta("_blast_preview_owner")) == b.get_instance_id():
-			layer = c.get_node_or_null("Dots")
-	assert_not_null(layer, "B's holder still sits under the generator")
-	if layer != null:
-		assert_almost_eq(angle_difference(layer.rotation, deg_to_rad(b.get_spin_angle_deg())), 0.0, 0.0001, "B keeps posing its live layer")
+	assert_eq(_layers(a), [], "A's preview is down")
+	var rows := _layers(b)
+	assert_eq(rows.size(), 2, "B's layers still draw")
+	if rows.size() == 2:
+		assert_eq(int(rows[0]["parent"]), gen.get_instance_id(), "under the generator")
+		assert_almost_eq(angle_difference((rows[0]["transform"] as Transform2D).get_rotation(), deg_to_rad(b.get_spin_angle_deg())), 0.0, 0.0001, "B keeps posing its live layer")
 
 
 ## A spawner without a runtime preview that enters the tree on a generator
-## another spawner already previews never deletes that live holder (its
-## stray cleanup only takes holders that are its own or nobody's).
-func test_a_late_spawner_never_deletes_another_spawners_holder() -> void:
+## another spawner already previews never takes that live preview down.
+func test_a_late_spawner_never_takes_another_spawners_preview_down() -> void:
 	var gen: Node2D = add(Node2D.new())
 	var b := _spinning_preview(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 6)
 	b.set_transforms_generator(gen)
 	await idle(4)
-	var holder: Node = gen.get_node_or_null(HOLDER)
-	assert_not_null(holder, "B's holder takes the plain name")
-	var holder_id := holder.get_instance_id()
+	assert_eq(_layers(b).size(), 2, "B draws under the generator")
 	var a := BulletSpawner2D.new()
 	a.set_shooting_enabled(false)
 	a.set_spawn_data(H.make_volley_data(1))
 	a.set_transforms_generator_path(gen.get_path())
-	add(a) # A's _ready runs its stray cleanup on the shared generator
-	assert_true(is_instance_id_valid(holder_id), "B's live holder survives A's _ready")
+	add(a) # A's _ready on the shared generator
+	assert_eq(_layers(b).size(), 2, "B's preview survives A's _ready")
 	await idle(2)
 	assert_eq(b.debug_get_preview_dot_points().size(), 6, "B still draws")
 
 
 ## A script that clears the external generator's children (the Children
-## marker source invites it) frees the runtime preview holder with them: the
-## spinning spawner and a muzzle-offset edit never touch the freed nodes,
-## and the preview rebuilds.
+## marker source invites it) finds no preview node (the layers are canvas
+## items): the spinning spawner and a muzzle-offset edit keep drawing.
 func test_clearing_the_generator_children_never_touches_a_freed_preview() -> void:
 	var gen: Node2D = add(Node2D.new())
 	var sp := _spinning_preview(BulletSpawner2D.PATTERN_FROM_HELPER_STAR, 10)
@@ -309,15 +308,35 @@ func test_clearing_the_generator_children_never_touches_a_freed_preview() -> voi
 	assert_gt(int(stats["dots_draws"]), 0, "stats read live layers")
 
 
+## A freed external generator takes its canvas item along (the layers lose
+## their parent): the spawner falls back to drawing on itself (the shots'
+## fallback too) and the preview draws again, spinning, without an error.
+func test_a_freed_generator_moves_the_preview_to_the_spawner() -> void:
+	var gen: Node2D = add(Node2D.new())
+	gen.position = Vector2(300, 0)
+	var sp := _spinning_preview(BulletSpawner2D.PATTERN_FROM_HELPER_STAR, 10)
+	sp.set_transforms_generator(gen)
+	await idle(4)
+	assert_true(_layers(sp).all(func(r): return int(r["parent"]) == gen.get_instance_id()), "drawn under the generator")
+	gen.free()
+	await idle(3)
+	var rows := _layers(sp)
+	assert_eq(rows.size(), 2, "both layers draw again")
+	assert_true(rows.all(func(r): return int(r["parent"]) == sp.get_instance_id()), "on the spawner now")
+	assert_eq(sp.debug_get_preview_dot_points().size(), 10, "every dot")
+	var shots: Array = sp.collect_spawn_transforms()
+	assert_almost_eq(_drawn(rows[0]) * sp.debug_get_preview_dot_points()[3], (shots[3] as Transform2D).origin, Vector2(0.05, 0.05), "where the shot spawns")
+
+
 ## reset_spin_angle() re-poses the preview at once, like set_spin_angle_deg
 ## (a script reading the gizmo right after the call sees the new pose).
 func test_reset_spin_angle_reposes_the_preview_at_once() -> void:
 	var sp := make_preview_spawner()
 	await idle(6)
 	sp.set_spin_angle_deg(90.0)
-	assert_almost_eq((_layers(sp)[0] as Node2D).rotation, PI / 2.0, 0.0001, "posed at 90 degrees")
+	assert_almost_eq((_layers(sp)[0]["transform"] as Transform2D).get_rotation(), PI / 2.0, 0.0001, "posed at 90 degrees")
 	sp.reset_spin_angle()
-	assert_almost_eq((_layers(sp)[0] as Node2D).rotation, 0.0, 0.0001, "back at 0 at once")
+	assert_almost_eq((_layers(sp)[0]["transform"] as Transform2D).get_rotation(), 0.0, 0.0001, "back at 0 at once")
 
 
 ## show_pattern_preview switched on at runtime (runtime preview allowed)
@@ -345,27 +364,32 @@ func test_runtime_preview_off_takes_the_preview_down() -> void:
 
 
 ## A spawner that leaves the tree takes its preview off an external
-## generator (the holder under the generator stayed drawn); back in the tree
-## it rebuilds it.
+## generator (it stayed drawn there once); back in the tree it rebuilds it.
+## A freed spawner frees its canvas items (the runner's leak gate reports a
+## leaked RID).
 func test_leaving_the_tree_takes_the_preview_off_an_external_generator(how: String = use_parameters(["remove", "free"])) -> void:
 	var gen: Node2D = add(Node2D.new())
 	gen.position = Vector2(200, 0)
 	var sp := make_preview_spawner()
 	sp.set_transforms_generator(gen)
 	await idle(6)
-	assert_eq(_layers(gen).size(), 2, "drawn under the generator")
+	var rows := _layers(sp)
+	assert_eq(rows.size(), 2, "drawn")
+	assert_true(rows.all(func(r): return int(r["parent"]) == gen.get_instance_id()), "under the generator")
 	if how == "remove":
 		var parent := sp.get_parent()
 		parent.remove_child(sp)
+		assert_eq(_layers(sp), [], "taken down with the spawner")
 		await idle(1)
-		assert_eq(_layers(gen), [], "taken down with the spawner")
 		parent.add_child(sp)
 		await idle(6)
-		assert_eq(_layers(gen).size(), 2, "back in the tree: drawn again")
+		rows = _layers(sp)
+		assert_eq(rows.size(), 2, "back in the tree: drawn again")
+		assert_true(rows.all(func(r): return int(r["parent"]) == gen.get_instance_id()), "under the generator again")
 	else:
 		sp.free()
 		await idle(1)
-		assert_eq(_layers(gen), [], "taken down with the spawner")
+		assert_true(is_instance_valid(gen), "the generator stays")
 
 
 ## A laser spawner's preview beams are as long in the world as its beams,
@@ -603,12 +627,12 @@ func test_a_rebuild_inside_a_posed_shot_draws_at_the_generator(cls: String = use
 	await idle(8)
 	assert_true(sp.shoot_from(Transform2D(0.0, Vector2(700, 400)), 0.0), "the posed shot fires")
 	await idle(4)
-	var layer: Node2D = _layers(sp)[0]
+	var layer: Dictionary = _layers(sp)[0]
 	var shots: Array = sp.collect_spawn_transforms()
 	var dots: PackedVector2Array = sp.debug_get_preview_dot_points()
 	assert_eq(dots.size(), shots.size(), "a dot per bullet")
 	for i in mini(dots.size(), shots.size()):
-		assert_almost_eq(layer.get_global_transform() * dots[i], (shots[i] as Transform2D).origin, Vector2(0.05, 0.05), "dot %d drawn where bullet %d spawns" % [i, i])
+		assert_almost_eq(_drawn(layer) * dots[i], (shots[i] as Transform2D).origin, Vector2(0.05, 0.05), "dot %d drawn where bullet %d spawns" % [i, i])
 
 
 ## A broken generator transform draws nothing in the preview, silently (like

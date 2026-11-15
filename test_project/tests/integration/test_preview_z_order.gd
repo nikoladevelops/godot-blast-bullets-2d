@@ -6,9 +6,6 @@ extends BlastTest
 ## (debugger_z_index). Defaults keep the old 4000 / 999; edits reach live
 ## layers at once and layers created later; out-of-range values are refused.
 
-const HOLDER := "~BlastBulletsPatternPreview"
-
-
 func _preview_spawner() -> BulletSpawner2D:
 	make_graze_target(Vector2(100, 0))
 	var sp := make_preview_spawner(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
@@ -20,12 +17,10 @@ func _preview_spawner() -> BulletSpawner2D:
 
 
 func _spawner_layers(sp: BulletSpawner2D) -> Array:
-	var holder: Node = sp.get_node_or_null(HOLDER)
-	var out: Array = []
-	if holder != null:
-		out.append(holder.get_node_or_null("Dots"))
-		out.append(holder.get_node_or_null("Arrows"))
-	out.append(sp) # the graze rings: a canvas item, read through its stats
+	# Dots and arrows are canvas items: their rows; the graze rings too, read
+	# through the spawner's stats.
+	var out: Array = sp.debug_get_preview_layers()
+	out.append(sp)
 	return out
 
 
@@ -34,6 +29,8 @@ func _orders(layers: Array) -> Array:
 	for l in layers:
 		if l == null:
 			out.append(null)
+		elif l is Dictionary:
+			out.append([l["z_index"], l["z_as_relative"]])
 		elif l is BulletSpawner2D:
 			var st: Dictionary = (l as BulletSpawner2D).debug_get_graze_preview_stats()
 			out.append(null if st["z_index"] == null else [st["z_index"], st["z_as_relative"]])
@@ -68,8 +65,7 @@ func test_a_laser_spawner_preview_takes_its_z_too() -> void:
 	sp.show_preview_during_runtime = true
 	add(sp)
 	await idle(6)
-	var holder: Node = sp.get_node(HOLDER)
-	assert_eq([(holder.get_node("Dots") as CanvasItem).z_index, (holder.get_node("Arrows") as CanvasItem).z_index], [7, 7], "set before the preview existed")
+	assert_eq(sp.debug_get_preview_layers().map(func(r): return r["z_index"]), [7, 7], "set before the preview existed")
 
 
 func test_factory_despawn_preview_and_debugger_follow_their_z() -> void:

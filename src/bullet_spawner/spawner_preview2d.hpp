@@ -1,5 +1,7 @@
 #pragma once
 
+#include "bullet_spawner/pattern_preview_draw2d.hpp"
+
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/color.hpp>
@@ -9,17 +11,16 @@
 #include <godot_cpp/variant/typed_array.hpp>
 
 #include <cstdint>
+#include <memory>
 
 namespace BlastBullets2D {
 using namespace godot;
 
-class PatternPreviewLayer2D;
-
 // WHAT a spawner's pattern preview draws and what it watches (the Preview
 // group): the look (colors, sizes, z order, collision rings), the sources the
 // live refresh compares against (ids and global transforms, never assumed
-// alive), the preview nodes (ids next to the pointers: a script may free
-// them) and the rebuild bookkeeping. The host spawner builds the nodes,
+// alive), the two drawing layers (canvas items, never nodes) and the rebuild
+// bookkeeping. The host spawner builds the nodes,
 // collects the pattern and decides when to rebuild. Settings are trusted
 // here: the spawner validates them.
 struct SpawnerPreview2D {
@@ -89,29 +90,28 @@ struct SpawnerPreview2D {
 	mutable Transform2D tracked_path2d_node_global;
 	mutable bool tracked_has_path2d_node_global = false;
 
-	// ---- The preview nodes -----------------------------------------------------
-	// The holder (null at runtime unless show_during_runtime, never saved)
-	// and its two self-repainting _draw layers (dots + arrows). The pointers
-	// may dangle (a script clearing an external generator's children frees
-	// the holder with them): the host reads them through its live_*
-	// accessors, which check the ids through ObjectDB.
-	Node2D *holder = nullptr;
-	PatternPreviewLayer2D *dots_layer = nullptr;
-	PatternPreviewLayer2D *arrows_layer = nullptr;
-	uint64_t holder_id = 0;
-	uint64_t dots_layer_id = 0;
-	uint64_t arrows_layer_id = 0;
+	// ---- The drawing layers ----------------------------------------------------
+	// Dots (with the track and rings) and arrows: canvas items under the
+	// generator's canvas item (null while no preview is shown: at runtime
+	// unless show_during_runtime). Nothing a script can reach or free; a freed
+	// generator takes their parent item along (lost(): the next rebuild
+	// re-attaches them).
+	std::unique_ptr<PatternPreviewDraw2D> dots_layer;
+	std::unique_ptr<PatternPreviewDraw2D> arrows_layer;
+	// A redraw of the changed layers is queued for the end of the frame
+	// (one per frame however many rebuilds ran, like a node's queue_redraw).
+	bool redraw_queued = false;
 
 	// ---- Rebuild bookkeeping ---------------------------------------------------
 	// Last built layer rings (one PackedVector2Array per extra layer,
-	// holder-local, exactly what the yellow pass draws: runs INF-separated
+	// generator-local, exactly what the yellow pass draws: runs INF-separated
 	// with a closing duplicate per closed run). Debug readout for scripts
 	// and tests; empty when layers are inactive.
 	Array last_layer_rings;
 	// Re-entrancy latch of the rebuild: setters, tree notifications (child
 	// order / transform changed) and the refresh loop can all ask for a
-	// rebuild while one is already running (holder add_child fires
-	// NOTIFICATION_CHILD_ORDER_CHANGED synchronously). A nested entry is
+	// rebuild while one is already running (the aimed target's get_velocity
+	// is user code inside the collect). A nested entry is
 	// always redundant (the outer pass re-reads everything), so it returns
 	// at once instead of recursing. Mutable: rebuilds happen from const
 	// setters. Restored on every exit path so one abort never wedges it.

@@ -72,7 +72,7 @@
 		<method name="debug_get_layer_rings" qualifiers="const">
 			<return type="Array" />
 			<description>
-				Debug readout of the yellow preview rings: one PackedVector2Array per extra outline layer, exactly as drawn (holder-local; runs INF-separated with a closing duplicate per closed run). Empty when layers are inactive. Lets scripts and tests verify bullets sit on their rings without screenshotting the editor.
+				Debug readout of the yellow preview rings: one PackedVector2Array per extra outline layer, exactly as drawn (generator-local; runs INF-separated with a closing duplicate per closed run). Empty when layers are inactive. Lets scripts and tests verify bullets sit on their rings without screenshotting the editor.
 			</description>
 		</method>
 		<method name="debug_get_movement_state" qualifiers="const">
@@ -96,13 +96,19 @@
 		<method name="debug_get_preview_arrows" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				The facing arrows of the pattern preview as drawn, in the preview holder's space: [code]tails[/code] (where each shaft starts, just past its dot), [code]dirs[/code] (unit directions) and [code]length[/code] (the shaft length: [member BulletSpawner2D.preview_arrow_length] for bullets, the laser's [member LaserData2D.length] for a [LaserSpawner2D] with laser data). Empty while no preview is drawn.
+				The facing arrows of the pattern preview as drawn, in the generator's space: [code]tails[/code] (where each shaft starts, just past its dot), [code]dirs[/code] (unit directions) and [code]length[/code] (the shaft length: [member BulletSpawner2D.preview_arrow_length] for bullets, the laser's [member LaserData2D.length] for a [LaserSpawner2D] with laser data). Empty while no preview is drawn.
 			</description>
 		</method>
 		<method name="debug_get_preview_dot_points" qualifiers="const">
 			<return type="PackedVector2Array" />
 			<description>
-				Preview bullet dots exactly as drawn (holder-local). Empty when the preview is off. Lets tests prove dots sit on the preview track.
+				Preview bullet dots exactly as drawn (generator-local). Empty when the preview is off. Lets tests prove dots sit on the preview track.
+			</description>
+		</method>
+		<method name="debug_get_preview_layers" qualifiers="const">
+			<return type="Array" />
+			<description>
+				The pattern preview's drawing layers (canvas items under the generator's canvas item, never nodes): one [Dictionary] per layer, dots first, then arrows, with [code]kind[/code] ([code]"dots"[/code] / [code]"arrows"[/code]), [code]transform[/code] (the pose: the spin and the muzzle offset, in generator space), [code]z_index[/code], [code]z_as_relative[/code], [code]parent[/code] (the instance id of the node it draws under), [code]draws[/code] (repaints so far) and [code]interpolated[/code] (it follows its generator's physics interpolation). A layer draws at [code]generator.global_transform * transform[/code]. Empty while no preview is drawn.
 			</description>
 		</method>
 		<method name="debug_get_preview_stats" qualifiers="const">
@@ -120,7 +126,7 @@
 		<method name="debug_get_preview_track_points" qualifiers="const">
 			<return type="PackedVector2Array" />
 			<description>
-				Preview base track polyline exactly as drawn (holder-local, INF-separated runs). Empty when the preview is off. Lets tests prove the track rotates with the marker like the volley does.
+				Preview base track polyline exactly as drawn (generator-local, INF-separated runs). Empty when the preview is off. Lets tests prove the track rotates with the marker like the volley does.
 			</description>
 		</method>
 		<method name="debug_get_run_frame_count" qualifiers="const">

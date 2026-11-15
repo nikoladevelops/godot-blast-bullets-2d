@@ -77,13 +77,13 @@ func test_preview_draws_the_offset(space: int = use_parameters([0, 1])) -> void:
 	sp.spin_enabled = true
 	sp.spin_speed_deg_per_sec = 45.0
 	await idle(12)
-	var layer: Node2D = sp.get_node("~BlastBulletsPatternPreview/Dots")
+	var drawn := preview_drawn_transform(sp)
 	var dots: PackedVector2Array = sp.debug_get_preview_dot_points()
 	watch_signals(sp)
 	assert_true(sp.shoot_once())
 	var v: BulletVolley2D = get_signal_parameters(sp, "volley_fired", 0)[0]
 	for i in dots.size():
-		assert_almost_eq(layer.get_global_transform() * dots[i], v.get_bullet_transform(i).origin, Vector2(0.05, 0.05), "space %d: dot %d drawn where bullet %d spawned" % [space, i, i])
+		assert_almost_eq(drawn * dots[i], v.get_bullet_transform(i).origin, Vector2(0.05, 0.05), "space %d: dot %d drawn where bullet %d spawned" % [space, i, i])
 
 
 func test_configuration_warnings() -> void:

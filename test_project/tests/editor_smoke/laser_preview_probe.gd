@@ -64,20 +64,21 @@ func _process(_delta: float) -> void:
 			lasers.set_transforms_generator(gen)
 		210:
 			var gen := root.get_node("Gen")
-			if _preview_holders(gen) != 1:
+			if _preview_layers_under(gen) != 2:
 				_fail("the preview did not move under the external generator")
 			lasers.get_parent().remove_child(lasers)
 		240:
-			if _preview_holders(root.get_node("Gen")) != 0:
+			if _preview_layers_under(root.get_node("Gen")) != 0:
 				_fail("a spawner removed from the scene left its preview under the generator")
 			lasers.free()
 			_finish()
 
 
-func _preview_holders(parent: Node) -> int:
+## The spawner's preview layers (canvas items) drawing under `parent`.
+func _preview_layers_under(parent: Node) -> int:
 	var n := 0
-	for c in parent.get_children(true):
-		if c.has_meta("_blast_preview_owner") and c.visible and not c.is_queued_for_deletion():
+	for row in lasers.debug_get_preview_layers():
+		if int(row["parent"]) == parent.get_instance_id():
 			n += 1
 	return n
 

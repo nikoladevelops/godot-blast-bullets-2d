@@ -44,124 +44,6 @@
 namespace BlastBullets2D {
 using namespace godot;
 
-// Editor-only preview layer with self-repainting custom drawing.
-//
-// The engine owns a CanvasItem's command list and can clear/re-issue it on
-// any redraw (zoom, pan, selection, idle refresh). One-shot
-// RenderingServer::canvas_item_add_* calls therefore vanish as soon as the
-// engine repaints, which is why the old preview disappeared ~1s after it was
-// built. The documented contract is: custom drawing lives in _draw(), the
-// engine calls it on every repaint, and rebuilds only store data +
-// queue_redraw(). This class implements exactly that: rebuild_preview()
-// fills it with a snapshot, _draw() repaints it forever.
-class PatternPreviewLayer2D : public Node2D {
-	GDCLASS(PatternPreviewLayer2D, Node2D)
-
-public:
-	enum LayerKind {
-		LAYER_DOTS = 0,
-		LAYER_ARROWS
-	};
-
-	LayerKind kind = LAYER_DOTS;
-
-	// Snapshot data (holder-local). Assigned by rebuild_preview(),
-	// consumed by _draw(). Plain values: the layer never reads the
-	// spawner live, so a repaint cannot depend on stale pointers.
-	PackedVector2Array dots;
-	Color dot_color = Color(1.0, 0.05, 0.05);
-	float dot_radius = 4.0f;
-	// Bullet-0 emphasis: drawn last, in its own color and bigger, so the
-	// pattern start (anchor / reverse / loop seam) reads at a glance.
-	bool show_first_marker = true;
-	Color first_dot_color = Color(1.0, 0.85, 0.2);
-	float first_dot_radius_scale = 1.6f;
-	// Track underlay: the shape/loop/curve bullets ride on, drawn as
-	// individual segments under the dots so sparse volleys still show
-	// the whole track. Holder-local snapshot; empty when the mode has no
-	// drawable track. Width <= 0 hides it.
-	PackedVector2Array path_points;
-	Color path_color = Color(0.3, 0.85, 1.0, 0.55);
-	float path_width = 2.0f;
-	bool path_closed = false;
-	// Layer rings: one closed run per extra outline layer (LAYERS
-	// placement), INF-separated like the track strips above. Centroid-
-	// scaled copies of the blue track via the factory's shared helpers
-	// (same center + same R + same distance math as the volley), so
-	// every ring matches the dots exactly; straight edges stay straight
-	// and corners stay sharp. Runs are pre-closed at build time (first
-	// point appended), so the open-run drawing path renders them
-	// correctly. Empty unless layers are active. Drawn in
-	// layer_path_color with the same path_width, always without
-	// antialiasing.
-	PackedVector2Array layer_path_points;
-	Color layer_path_color = Color(1.0, 1.0, 0.0, 0.55);
-	PackedVector2Array arrow_tails;
-	PackedVector2Array arrow_dirs;
-	Color arrow_color = Color(1.0, 0.05, 0.05);
-	float arrow_length = 16.0f;
-	float arrow_width = 2.0f;
-	float arrow_head_length = 8.0f;
-	float arrow_head_width = 10.0f;
-	// A laser's beam: a translucent band of the beam's width from the muzzle
-	// (band_back behind each tail) over band_length. 0 = no band.
-	float arrow_band_width = 0.0f;
-	float arrow_band_back = 0.0f;
-	float arrow_band_length = 0.0f;
-	// Reused draw scratch: _draw runs on every repaint, so member buffers
-	// avoid per-repaint allocations. draw_scratch filters the track;
-	// head_tri holds one arrow-head triangle (one polygon per draw call).
-	// run_scratch accumulates one finite strip when separators split
-	// the track into runs.
-	PackedVector2Array draw_scratch;
-	PackedVector2Array run_scratch;
-	PackedVector2Array head_tri;
-
-	// POSE: the spin is applied as this layer's OWN node transform
-	// (set_pose), never by re-drawing. The geometry above is snapshotted
-	// unspun in holder space; rotating the layer about the holder origin
-	// (= generator origin, the shot's spin pivot) moves every glyph
-	// exactly like the volley, and the RenderingServer just updates one
-	// canvas-item transform: a spinning 10k-dot preview costs O(1) per
-	// frame and _draw() runs only when the geometry really changes.
-	void set_pose(const Transform2D &p_pose);
-	// Instrumentation for tests/benchmarks: how many times _draw() ran.
-	int debug_draw_count = 0;
-
-	// Batched glyphs (one draw_multimesh per kind instead of N canvas
-	// commands). Rebuilt in _draw() from the snapshot; shared unit meshes.
-	Ref<MultiMesh> dots_multimesh;
-	Ref<MultiMesh> rings_multimesh;
-	Ref<MultiMesh> heads_multimesh;
-	PackedFloat32Array glyph_buffer; // reused set_buffer scratch
-	Ref<ArrayMesh> dot_mesh; // unit disc
-	Ref<ArrayMesh> ring_mesh; // annulus at ring_mesh_radius/width
-	real_t ring_mesh_radius = -1.0;
-	real_t ring_mesh_width = -1.0;
-	Ref<ArrayMesh> head_mesh; // arrow head, tip at +X
-	real_t head_mesh_length = -1.0;
-	real_t head_mesh_width = -1.0;
-
-	void set_dots_data(const PackedVector2Array &p_dots, const Color &p_color, float p_radius);
-	void set_first_marker(bool p_show, const Color &p_color, float p_radius_scale);
-	void set_path_data(const PackedVector2Array &p_points, const Color &p_color, float p_width, bool p_closed);
-	void set_layer_path_data(const PackedVector2Array &p_points, const Color &p_color);
-	void set_arrows_data(const PackedVector2Array &p_tails, const PackedVector2Array &p_dirs, const Color &p_color, float p_length, float p_width, float p_head_length, float p_head_width, float p_band_width = 0.0f, float p_band_back = 0.0f, float p_band_length = 0.0f);
-	// Collision-ring overlay: per-dot outline circle approximating the
-	// volley hitbox (bounding radius from spawn_data's shape). Snapshot
-	// like dots; radius <= 0 hides. Lets users compare visual vs hitbox
-	// directly in the editor instead of misjudging dots.
-	float ring_radius = 0.0f;
-	Color ring_color = Color(1.0, 1.0, 1.0, 0.7f);
-	float ring_width = 1.5f;
-	void set_rings_data(float p_radius, const Color &p_color, float p_width);
-
-	void _draw() override;
-
-protected:
-	static void _bind_methods();
-};
-
 // What a refused shot reports (PatternSpawner2D::shoot_once): the error text
 // (empty = none), the volley_skipped reason and whether that signal fires.
 // What a pattern-list entry can change: the table knobs as a native copy,
@@ -885,14 +767,18 @@ public:
 	// when layers are inactive. Lets scripts/tests verify bullets sit
 	// on their rings without screenshotting the editor.
 	Array debug_get_layer_rings() const;
-	// Debug readouts of the preview snapshot (holder-local, exactly as
+	// Debug readouts of the preview snapshot (generator-local, exactly as
 	// drawn): bullet dots and the base track polyline. Empty when the
 	// preview is off. Lets tests prove dots sit on the track (rotation
 	// parity between volley geometry and gizmo) without an editor.
 	PackedVector2Array debug_get_preview_dot_points() const;
-	// The facing arrows as drawn (holder space): tails, unit directions and
+	// The facing arrows as drawn (generator space): tails, unit directions and
 	// the shaft length (a laser spawner draws its laser's length).
 	Dictionary debug_get_preview_arrows() const;
+	// The drawing layers (no node to inspect): one Dictionary per layer
+	// (kind, transform = the pose, z_index, z_as_relative, parent = the
+	// generator's instance id, draws, interpolated). Empty without a preview.
+	Array debug_get_preview_layers() const;
 	PackedVector2Array debug_get_preview_track_points() const;
 	// Whether the drawn base track closes its last point back to the first.
 	bool debug_get_preview_track_closed() const;
@@ -921,12 +807,11 @@ public:
 	//
 	// Draws the volley pattern in the editor so helper options can be
 	// tuned visually: one dot per spawn transform plus one facing arrow.
-	// Rendered by two self-repainting PatternPreviewLayer2D nodes (custom
-	// _draw, re-invoked by the engine on every repaint) inside an
-	// owner-less holder node: the holder is never saved to the scene,
-	// never exported, and never created at runtime.
-	// The look, the watched sources, the nodes and the rebuild state live in
-	// the preview part (spawner_preview2d.hpp).
+	// Drawn on two canvas items under the generator's canvas item
+	// (PatternPreviewDraw2D: no node, never saved, never exported), at
+	// runtime only with show_preview_during_runtime. The look, the watched
+	// sources, the layers and the rebuild state live in the preview part
+	// (spawner_preview2d.hpp).
 	SpawnerPreview2D preview;
 
 	bool get_show_pattern_preview() const;
@@ -962,7 +847,7 @@ public:
 	bool get_preview_z_as_relative() const { return preview.z_as_relative; }
 	void set_preview_z_as_relative(bool value);
 	// Writes preview_z_index / preview_z_as_relative onto every live layer.
-	void apply_preview_z_order(CanvasItem *layer) const;
+	void apply_preview_z_order(PatternPreviewDraw2D *layer) const;
 	void apply_preview_z_order_to_layers();
 	bool get_preview_draw_collision_rings() const;
 	void set_preview_draw_collision_rings(bool value);
@@ -1331,25 +1216,18 @@ protected:
 	bool shot_owner_dying() const { return refused_free_during_shot || emit_guard.refused_free || is_queued_for_deletion(); }
 	// Single clear-point for the latch + global depth above.
 	void clear_shoot_once_latch();
-	void set_preview_nodes(Node2D *holder, PatternPreviewLayer2D *dots, PatternPreviewLayer2D *arrows);
-	// This spawner's preview holder under `parent` (found by owner meta), or null.
-	Node2D *own_preview_holder_under(Node *parent) const;
-	static void delete_preview_holder(Node *holder);
-	// Deletes every holder this spawner owns (itself, its generator, the
-	// previously tracked base) and forgets the layers.
-	void remove_own_preview_holders();
-	PatternPreviewLayer2D *live_preview_dots() const {
-		return is_tracked_node_alive(preview.dots_layer, preview.dots_layer_id) ? preview.dots_layer : nullptr;
-	}
-	PatternPreviewLayer2D *live_preview_arrows() const {
-		return is_tracked_node_alive(preview.arrows_layer, preview.arrows_layer_id) ? preview.arrows_layer : nullptr;
-	}
-	// A cached preview node was freed behind our back: the gizmo must rebuild.
+	// Takes the preview down (frees both layers' canvas items).
+	void remove_preview_layers();
+	PatternPreviewDraw2D *live_preview_dots() const { return preview.dots_layer.get(); }
+	PatternPreviewDraw2D *live_preview_arrows() const { return preview.arrows_layer.get(); }
+	// The generator the layers draw under was freed (its canvas item went
+	// with it): the gizmo must rebuild (re-attach).
 	bool preview_nodes_lost() const {
-		return (preview.holder != nullptr && !is_tracked_node_alive(preview.holder, preview.holder_id)) ||
-				(preview.dots_layer != nullptr && live_preview_dots() == nullptr) ||
-				(preview.arrows_layer != nullptr && live_preview_arrows() == nullptr);
+		return (preview.dots_layer != nullptr && preview.dots_layer->lost()) || (preview.arrows_layer != nullptr && preview.arrows_layer->lost());
 	}
+	// Redraws the changed layers once per frame (queued by the rebuild).
+	void queue_preview_redraw();
+	void _flush_preview_redraw();
 	void _do_queued_preview_rebuild();
 
 	bool auto_shooting_active() const;

@@ -222,15 +222,9 @@ void PatternSpawner2D::set_preview_z_as_relative(bool value) {
 	apply_preview_z_order_to_layers();
 }
 
-void PatternSpawner2D::apply_preview_z_order(CanvasItem *layer) const {
-	if (layer == nullptr) {
-		return;
-	}
-	if (layer->get_z_index() != preview.z_index) {
-		layer->set_z_index(preview.z_index);
-	}
-	if (layer->is_z_relative() != preview.z_as_relative) {
-		layer->set_z_as_relative(preview.z_as_relative);
+void PatternSpawner2D::apply_preview_z_order(PatternPreviewDraw2D *layer) const {
+	if (layer != nullptr) {
+		layer->set_z(preview.z_index, preview.z_as_relative);
 	}
 }
 
@@ -278,17 +272,40 @@ Array PatternSpawner2D::debug_get_layer_rings() const {
 	return preview.last_layer_rings.duplicate();
 }
 
-void PatternSpawner2D::set_preview_nodes(Node2D *holder, PatternPreviewLayer2D *dots, PatternPreviewLayer2D *arrows) {
-	preview.holder = holder;
-	preview.dots_layer = dots;
-	preview.arrows_layer = arrows;
-	preview.holder_id = holder != nullptr ? holder->get_instance_id() : 0;
-	preview.dots_layer_id = dots != nullptr ? dots->get_instance_id() : 0;
-	preview.arrows_layer_id = arrows != nullptr ? arrows->get_instance_id() : 0;
+void PatternSpawner2D::remove_preview_layers() {
+	preview.dots_layer.reset();
+	preview.arrows_layer.reset();
+}
+
+void PatternSpawner2D::queue_preview_redraw() {
+	if (preview.redraw_queued) {
+		return;
+	}
+	preview.redraw_queued = true;
+	callable_mp(this, &PatternSpawner2D::_flush_preview_redraw).call_deferred();
+}
+
+void PatternSpawner2D::_flush_preview_redraw() {
+	preview.redraw_queued = false;
+	for (PatternPreviewDraw2D *layer : { live_preview_dots(), live_preview_arrows() }) {
+		if (layer != nullptr && layer->dirty) {
+			layer->redraw();
+		}
+	}
+}
+
+Array PatternSpawner2D::debug_get_preview_layers() const {
+	Array out;
+	for (const PatternPreviewDraw2D *layer : { live_preview_dots(), live_preview_arrows() }) {
+		if (layer != nullptr) {
+			out.push_back(layer->describe());
+		}
+	}
+	return out;
 }
 
 PackedVector2Array PatternSpawner2D::debug_get_preview_dot_points() const {
-	const PatternPreviewLayer2D *dots = live_preview_dots();
+	const PatternPreviewDraw2D *dots = live_preview_dots();
 	if (dots == nullptr) {
 		return PackedVector2Array();
 	}
@@ -297,7 +314,7 @@ PackedVector2Array PatternSpawner2D::debug_get_preview_dot_points() const {
 
 Dictionary PatternSpawner2D::debug_get_preview_arrows() const {
 	Dictionary out;
-	const PatternPreviewLayer2D *arrows = live_preview_arrows();
+	const PatternPreviewDraw2D *arrows = live_preview_arrows();
 	out["tails"] = arrows != nullptr ? arrows->arrow_tails : PackedVector2Array();
 	out["dirs"] = arrows != nullptr ? arrows->arrow_dirs : PackedVector2Array();
 	out["length"] = arrows != nullptr ? (double)arrows->arrow_length : 0.0;
@@ -308,7 +325,7 @@ Dictionary PatternSpawner2D::debug_get_preview_arrows() const {
 }
 
 PackedVector2Array PatternSpawner2D::debug_get_preview_track_points() const {
-	const PatternPreviewLayer2D *dots = live_preview_dots();
+	const PatternPreviewDraw2D *dots = live_preview_dots();
 	if (dots == nullptr) {
 		return PackedVector2Array();
 	}
@@ -316,7 +333,7 @@ PackedVector2Array PatternSpawner2D::debug_get_preview_track_points() const {
 }
 
 bool PatternSpawner2D::debug_get_preview_track_closed() const {
-	const PatternPreviewLayer2D *dots = live_preview_dots();
+	const PatternPreviewDraw2D *dots = live_preview_dots();
 	return dots != nullptr && dots->path_closed;
 }
 
@@ -437,8 +454,8 @@ Dictionary PatternSpawner2D::debug_get_preview_stats() const {
 	d["dots_draws"] = live_preview_dots() != nullptr ? preview.dots_layer->debug_draw_count : 0;
 	d["arrows_draws"] = live_preview_arrows() != nullptr ? preview.arrows_layer->debug_draw_count : 0;
 	// The glyph sizes the layers draw with (0 = hidden).
-	const PatternPreviewLayer2D *dots = live_preview_dots();
-	const PatternPreviewLayer2D *arrows = live_preview_arrows();
+	const PatternPreviewDraw2D *dots = live_preview_dots();
+	const PatternPreviewDraw2D *arrows = live_preview_arrows();
 	d["dot_radius"] = dots != nullptr ? dots->dot_radius : 0.0f;
 	d["arrow_length"] = arrows != nullptr ? arrows->arrow_length : 0.0f;
 	d["arrow_width"] = arrows != nullptr ? arrows->arrow_width : 0.0f;
@@ -475,28 +492,32 @@ void PatternSpawner2D::set_preview_pose(double spin_angle_degrees) {
 	// instead of treating the current angle as fresh geometry.
 	preview.tracked_spin_angle = spin_angle_degrees;
 	if (preview_nodes_lost()) {
-		// Freed behind our back (a script cleared an external generator's
-		// children): never touch the old nodes; rebuild them (the rebuild
-		// poses the new layers itself).
-		set_preview_nodes(nullptr, nullptr, nullptr);
+		// The generator was freed (its canvas item with it): rebuild, which
+		// attaches the layers to the current generator and poses them.
 		if (!preview.rebuild_in_progress) {
 			rebuild_preview();
 		}
 		return;
 	}
-	if (preview.holder == nullptr || (preview.dots_layer == nullptr && preview.arrows_layer == nullptr)) {
+	if (preview.dots_layer == nullptr && preview.arrows_layer == nullptr) {
 		return;
 	}
+	// The layers draw in generator space (they are children of its canvas
+	// item, like the holder node was).
+	const Node2D *holder = is_inside_tree() ? get_effective_generator() : nullptr;
+	if (holder == nullptr) {
+		holder = this; // the rebuild's fallback too
+	}
 	// The shot spins about the generator origin in GLOBAL space; the layers
-	// live in holder space (holder global == generator global). The same
+	// live in generator space (Hb = the generator's global basis). The same
 	// motion expressed locally is Hb^-1 * R(theta) * Hb (Hb = holder basis):
 	// R(theta) for rotation + uniform scale, R(-theta) for a mirrored
 	// generator, and an exact (non-rotation) matrix for skew / non-uniform
-	// scale. Applied as the layers' node transform: no redraw, O(1).
+	// scale. Applied as the layers' item transform: no redraw, O(1).
 	Transform2D pose;
 	const real_t radians = Math::deg_to_rad((real_t)spin_angle_degrees);
 	if (radians != 0.0) {
-		Transform2D hb = preview.holder->get_global_transform();
+		Transform2D hb = holder->get_global_transform();
 		hb.columns[2] = Vector2();
 		if (hb.is_finite() && BulletVolley2D::is_transform_invertible_safe(hb)) {
 			pose = hb.affine_inverse() * Transform2D(radians, Vector2()) * hb;
@@ -506,12 +527,12 @@ void PatternSpawner2D::set_preview_pose(double spin_angle_degrees) {
 	}
 	// Muzzle offset: the shot shifts every bullet by a world vector AFTER
 	// spin, so the gizmo shifts the posed layer by the same vector expressed
-	// in holder space (GLOBAL: Hb^-1 * offset, LOCAL: the generator-frame
+	// in generator space (GLOBAL: Hb^-1 * offset, LOCAL: the generator-frame
 	// offset itself).
 	if (spawn_position_offset != Vector2(0, 0)) {
 		Vector2 shift = spawn_position_offset;
 		if (spawn_position_offset_space == SPAWN_OFFSET_GLOBAL) {
-			Transform2D hb = preview.holder->get_global_transform();
+			Transform2D hb = holder->get_global_transform();
 			hb.columns[2] = Vector2();
 			if (hb.is_finite() && BulletVolley2D::is_transform_invertible_safe(hb)) {
 				shift = hb.affine_inverse().xform(spawn_position_offset);
@@ -527,53 +548,6 @@ void PatternSpawner2D::set_preview_pose(double spin_angle_degrees) {
 	if (preview.arrows_layer != nullptr) {
 		preview.arrows_layer->set_pose(pose);
 	}
-}
-
-// Holders are found by OWNER, never by name: spawners sharing one generator
-// each keep their own holder under it, and one turning its preview off
-// deletes only its own (a name lookup deleted the other's holder under its
-// live pointers). A holder already queued for deletion (taken down on
-// EXIT_TREE) is never reused.
-Node2D *PatternSpawner2D::own_preview_holder_under(Node *parent) const {
-	if (parent == nullptr) {
-		return nullptr;
-	}
-	const uint64_t self_id = get_instance_id();
-	for (int64_t i = 0, n = parent->get_child_count(true); i < n; ++i) {
-		Node2D *child = Object::cast_to<Node2D>(parent->get_child(i, true));
-		if (child != nullptr && !child->is_queued_for_deletion() && child->has_meta(PREVIEW_OWNER_META_KEY) && (uint64_t)(int64_t)child->get_meta(PREVIEW_OWNER_META_KEY) == self_id) {
-			return child;
-		}
-	}
-	return nullptr;
-}
-
-// memdelete (not queue_free) is REQUIRED on the rebuild path: the caller
-// recreates the holder immediately, and a queued node would still be found
-// until the flush. Preview paths only (never physics bodies), so immediate
-// deletion is safe.
-void PatternSpawner2D::delete_preview_holder(Node *holder) {
-	remove_and_delete2d(holder);
-}
-
-void PatternSpawner2D::remove_own_preview_holders() {
-	Node2D *effective_base = is_inside_tree() ? get_effective_generator() : nullptr;
-	auto remove_from = [&](Node *parent) {
-		if (Node2D *live = own_preview_holder_under(parent)) {
-			delete_preview_holder(live);
-		}
-	};
-	remove_from(this);
-	if (effective_base != nullptr && effective_base != this) {
-		remove_from(effective_base);
-	}
-	// The generator may have been retargeted earlier: also clear a holder
-	// left under the previously tracked base.
-	if (preview.tracked_base != nullptr && preview.tracked_base != this && preview.tracked_base != effective_base &&
-			is_tracked_node_alive(preview.tracked_base, preview.tracked_base_id)) {
-		remove_from(preview.tracked_base);
-	}
-	set_preview_nodes(nullptr, nullptr, nullptr);
 }
 
 // Snapshots the effective generator (same fallback as the collect path) plus
@@ -696,7 +670,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 	// runtime preview switched off goes down (it used to stay drawn).
 	if (!preview_allowed_here()) {
 		if (is_inside_tree() && !preview.rebuild_in_progress) {
-			remove_own_preview_holders();
+			remove_preview_layers();
 		}
 		return;
 	}
@@ -713,8 +687,8 @@ void PatternSpawner2D::rebuild_preview_body() {
 		}
 		return;
 	}
-	// Nested entry (holder/layer add_child firing NOTIFICATION_CHILD_ORDER_CHANGED
-	// synchronously, undo/redo bursts, transform notices mid-build) is always
+	// Nested entry (user code inside the collect, undo/redo bursts,
+	// transform notices mid-build) is always
 	// redundant — the outer pass re-reads everything — so bail instead of
 	// recursing into a stack overflow.
 	if (preview.rebuild_in_progress) {
@@ -739,113 +713,27 @@ void PatternSpawner2D::rebuild_preview_body() {
 		preview.rebuild_in_progress = false;
 		return;
 	}
-	const uint64_t self_id = get_instance_id();
-	auto remove_holder_from = [&](Node *parent) {
-		if (Node2D *live = own_preview_holder_under(parent)) {
-			delete_preview_holder(live);
-		}
-	};
-	// Strays: a holder whose owner is gone or no longer uses it (a spawner
-	// freed or retargeted while out of the tree, a duplicated subtree, an
-	// untagged holder from an older build).
-	auto prune_stray_holders = [&](Node *parent) {
-		for (int64_t i = parent->get_child_count(true) - 1; i >= 0; --i) {
-			Node *child = parent->get_child(i, true);
-			const bool tagged = child->has_meta(PREVIEW_OWNER_META_KEY);
-			if (!tagged && String(child->get_name()) != String(PREVIEW_HOLDER_NAME)) {
-				continue;
-			}
-			if (tagged) {
-				const uint64_t owner_id = (uint64_t)(int64_t)child->get_meta(PREVIEW_OWNER_META_KEY);
-				if (owner_id == self_id) {
-					continue;
-				}
-				const PatternSpawner2D *owner_spawner = Object::cast_to<PatternSpawner2D>(ObjectDB::get_instance(ObjectID(owner_id)));
-				if (owner_spawner != nullptr && owner_spawner->preview.holder == child) {
-					continue;
-				}
-			}
-			delete_preview_holder(child);
-		}
-	};
 	if (!preview.show) {
 		preview.rebuild_in_progress = false;
-		remove_own_preview_holders();
+		remove_preview_layers();
 		return;
 	}
-	// Preview lives under the effective generator so patterns are drawn where
-	// they spawn. Heal from the tree every rebuild: never trust cached
-	// pointers (undo/redo, duplication, scene reload can drop nodes).
-	prune_stray_holders(effective_base);
-	preview.holder = own_preview_holder_under(effective_base);
-	if (preview.holder == nullptr) {
-		// Generator was retargeted: drop the stale holder under the spawner
-		// (or under the previously tracked base) so only one preview exists.
-		remove_holder_from(this);
-		if (preview.tracked_base != nullptr && preview.tracked_base != this && preview.tracked_base != effective_base &&
-				is_tracked_node_alive(preview.tracked_base, preview.tracked_base_id)) {
-			remove_holder_from(preview.tracked_base);
-		}
-	}
-	if (preview.holder == nullptr) {
-		// Owner-less on purpose: never written to the scene, never exported.
-		// The first holder under a node takes the plain name; another
-		// spawner sharing the generator adds its id.
-		preview.holder = memnew(Node2D);
-		const bool name_taken = effective_base->get_node_or_null(NodePath(PREVIEW_HOLDER_NAME)) != nullptr;
-		preview.holder->set_name(name_taken ? String(PREVIEW_HOLDER_NAME) + "_" + String::num_uint64(self_id) : String(PREVIEW_HOLDER_NAME));
-		preview.holder->set_meta(PREVIEW_META_KEY, true);
-		preview.holder->set_meta(PREVIEW_OWNER_META_KEY, (int64_t)self_id);
-		const uint64_t new_holder_id = preview.holder->get_instance_id();
-		// add_child fires tree signals on the generator (user code): a handler
-		// may free this spawner (refused under the guard, but Godot's own Node
-		// teardown still runs and its exit cleanup deletes the holder) or the
-		// holder itself. Never touch either after that: stop this rebuild.
-		run_user_code2d([&]() { effective_base->add_child(preview.holder); });
-		if (ObjectDB::get_instance(ObjectID(new_holder_id)) != static_cast<Object *>(preview.holder) || shot_owner_dying() || !is_inside_tree()) {
-			preview.holder = nullptr;
-			set_preview_nodes(nullptr, nullptr, nullptr);
-			preview.rebuild_in_progress = false;
-			return;
-		}
-	}
-	// Cleanup first: older versions drew the preview with Line2D strips
-	// ("Dots"/"Ticks"). Remove any leftover before adopting/creating the
-	// plain Node2D layers, so a healed holder can never clash on child names
-	// and upgraded scenes keep no stray-segment nodes around.
-	TypedArray<Node> stray_lines = preview.holder->find_children("*", "Line2D", false, false);
-	for (int i = 0; i < stray_lines.size(); i++) {
-		// By id: remove_child runs tree signals (user code) that may free a later one.
-		Node *stray = live_object2d<Node>(stray_lines[i]);
-		remove_and_delete2d(stray);
-	}
-	// Layers are likewise re-resolved from the tree every rebuild, so an
-	// externally removed layer is recreated instead of silently killing the
-	// preview. Only 3 nodes total regardless of bullet count.
-	preview.dots_layer = Object::cast_to<PatternPreviewLayer2D>(preview.holder->get_node_or_null(NodePath("Dots")));
+	// The layers draw under the effective generator (children of its canvas
+	// item) so patterns are drawn where they spawn; a retargeted generator
+	// (or a freed one) moves them to the current one.
 	if (preview.dots_layer == nullptr) {
-		// Wrong-type leftover (plain Node2D from the RenderingServer build):
-		// drop it so the typed layer can take the canonical name.
-		Node *old_dots = preview.holder->get_node_or_null(NodePath("Dots"));
-		remove_and_delete2d(old_dots);
-		preview.dots_layer = memnew(PatternPreviewLayer2D);
-		preview.dots_layer->set_name("Dots");
-		preview.dots_layer->kind = PatternPreviewLayer2D::LAYER_DOTS;
-		apply_preview_z_order(preview.dots_layer);
-		run_user_code2d([&]() { preview.holder->add_child(preview.dots_layer); });
+		preview.dots_layer.reset(new PatternPreviewDraw2D());
+		preview.dots_layer->kind = PatternPreviewDraw2D::LAYER_DOTS;
 	}
-	preview.arrows_layer = Object::cast_to<PatternPreviewLayer2D>(preview.holder->get_node_or_null(NodePath("Arrows")));
 	if (preview.arrows_layer == nullptr) {
-		// Same wrong-type migration as Dots above.
-		Node *old_arrows = preview.holder->get_node_or_null(NodePath("Arrows"));
-		remove_and_delete2d(old_arrows);
-		preview.arrows_layer = memnew(PatternPreviewLayer2D);
-		preview.arrows_layer->set_name("Arrows");
-		preview.arrows_layer->kind = PatternPreviewLayer2D::LAYER_ARROWS;
-		apply_preview_z_order(preview.arrows_layer);
-		run_user_code2d([&]() { preview.holder->add_child(preview.arrows_layer); });
+		preview.arrows_layer.reset(new PatternPreviewDraw2D());
+		preview.arrows_layer->kind = PatternPreviewDraw2D::LAYER_ARROWS;
 	}
-	set_preview_nodes(preview.holder, preview.dots_layer, preview.arrows_layer);
+	for (PatternPreviewDraw2D *layer : { preview.dots_layer.get(), preview.arrows_layer.get() }) {
+		apply_preview_z_order(layer);
+		layer->attach(effective_base);
+	}
+	const uint64_t base_id = effective_base->get_instance_id();
 	// Quiet collect: the preview must visualize, never scold (e.g. aimed
 	// without a target simply draws nothing instead of erroring per rebuild).
 	// Snapshot the geometry UNSPUN; the layer applies spin_angle_deg at draw
@@ -855,12 +743,17 @@ void PatternSpawner2D::rebuild_preview_body() {
 	// this collect stays spun: the flag is a parameter, not shared state).
 	const TypedArray<Transform2D> transforms = collect_spawn_transforms_impl(true, true);
 	// The aimed target's get_velocity (user code) may have freed this
-	// spawner or the nodes holding the preview: rebuild next time.
-	if (shot_owner_dying() || preview_nodes_lost()) {
+	// spawner or the generator, or taken the preview down: rebuild next time.
+	if (shot_owner_dying() || preview_nodes_lost() || preview.dots_layer == nullptr || preview.arrows_layer == nullptr) {
 		preview.rebuild_in_progress = false;
 		return;
 	}
-	const Transform2D holder_global = preview.holder->get_global_transform();
+	const Node2D *holder = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(base_id)));
+	if (holder == nullptr || !holder->is_inside_tree()) {
+		preview.rebuild_in_progress = false;
+		return;
+	}
+	const Transform2D holder_global = holder->get_global_transform();
 	if (!holder_global.is_finite()) {
 		preview.rebuild_in_progress = false;
 		return;
@@ -1235,6 +1128,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 	preview.dots_layer->set_layer_path_data(layer_track, preview.layer_path_color);
 	preview.dots_layer->set_path_data(track, preview.path_color, (float)preview.path_width, track_closed);
 	preview.arrows_layer->set_arrows_data(tails, dirs, preview.arrow_color, (float)arrow_length, (float)arrow_width, (float)arrow_head_length, (float)arrow_head_width, (float)band_width, (float)arrow_offset, band_width > (real_t)0.0 ? (float)beam_length : 0.0f);
+	queue_preview_redraw();
 	// The snapshot must match what was just drawn: dirty-checks compare
 	// against this, so snap AFTER the collect, not before.
 	snapshot_preview_sources();
@@ -1266,11 +1160,11 @@ bool PatternSpawner2D::preview_sources_dirty() {
 	if (base->get_instance_id() != preview.tracked_base_id || !is_tracked_node_alive(base, preview.tracked_base_id)) {
 		return true;
 	}
-	// Generator moves: the holder is the generator's child and the snapshot
-	// is holder-local, so a move the pattern provably follows (rigid for a
+	// Generator moves: the layers are the generator's child items and the
+	// snapshot is generator-local, so a move the pattern provably follows (rigid for a
 	// RIGID-class pattern, same basis for TRANSLATION) needs NO rebuild -
 	// the canvas items ride along. Only the pose is refreshed (it depends on
-	// the holder basis for skewed generators). Anything else rebuilds.
+	// the generator basis for skewed generators). Anything else rebuilds.
 	const Transform2D base_global = base->get_global_transform();
 	if (!preview.tracked_has_base_global || base_global != preview.tracked_base_global) {
 		if (!preview.tracked_has_base_global || !preview_survives_marker_move(preview.tracked_base_global, base_global)) {
@@ -1380,8 +1274,7 @@ bool PatternSpawner2D::preview_sources_dirty() {
 		return true;
 	}
 	// Child markers only shape the pattern for the Children source. For every
-	// other source a child moving (including the preview holder itself, which
-	// rides along with the generator) must not force a rebuild.
+	// other source a child moving must not force a rebuild.
 	if (pattern_source != PATTERN_FROM_CHILDREN) {
 		return false;
 	}

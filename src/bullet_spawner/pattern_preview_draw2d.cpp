@@ -1,48 +1,57 @@
-// BulletSpawner2D (split from bullet_spawner2d.cpp, same class):
-// PatternPreviewLayer2D: the batched (draw_multimesh) canvas layer that
-// renders preview dots, rings, arrows and tracks.
+// PatternPreviewDraw2D: one layer of a spawner's pattern preview (dots with
+// their track and rings, or arrows) drawn on a RenderingServer canvas item
+// under the generator's canvas item.
 
-#include "bullet_spawner/pattern_spawner2d_internal.hpp"
+#include "bullet_spawner/pattern_preview_draw2d.hpp"
+
+#include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/core/math.hpp>
+#include <godot_cpp/core/object.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/packed_color_array.hpp>
+
+#include <functional>
 
 using namespace godot;
 
 namespace BlastBullets2D {
 
-// Self-repainting preview layer: rebuild_preview() stores a snapshot via the
-// setters below, the engine re-invokes _draw() on every repaint (zoom, pan,
-// selection, idle refresh), so the gizmo can never vanish between rebuilds.
-void PatternPreviewLayer2D::_bind_methods() {
+PatternPreviewDraw2D::~PatternPreviewDraw2D() {
+	if (item.is_valid()) {
+		RenderingServer::get_singleton()->free_rid(item);
+	}
 }
 
-void PatternPreviewLayer2D::set_dots_data(const PackedVector2Array &p_dots, const Color &p_color, float p_radius) {
+void PatternPreviewDraw2D::set_dots_data(const PackedVector2Array &p_dots, const Color &p_color, float p_radius) {
 	dots = p_dots;
 	dot_color = p_color;
 	dot_radius = p_radius;
-	queue_redraw();
+	dirty = true;
 }
 
-void PatternPreviewLayer2D::set_first_marker(bool p_show, const Color &p_color, float p_radius_scale) {
+void PatternPreviewDraw2D::set_first_marker(bool p_show, const Color &p_color, float p_radius_scale) {
 	show_first_marker = p_show;
 	first_dot_color = p_color;
 	first_dot_radius_scale = p_radius_scale;
-	queue_redraw();
+	dirty = true;
 }
 
-void PatternPreviewLayer2D::set_path_data(const PackedVector2Array &p_points, const Color &p_color, float p_width, bool p_closed) {
+void PatternPreviewDraw2D::set_path_data(const PackedVector2Array &p_points, const Color &p_color, float p_width, bool p_closed) {
 	path_points = p_points;
 	path_color = p_color;
 	path_width = p_width;
 	path_closed = p_closed;
-	queue_redraw();
+	dirty = true;
 }
 
-void PatternPreviewLayer2D::set_layer_path_data(const PackedVector2Array &p_points, const Color &p_color) {
+void PatternPreviewDraw2D::set_layer_path_data(const PackedVector2Array &p_points, const Color &p_color) {
 	layer_path_points = p_points;
 	layer_path_color = p_color;
-	queue_redraw();
+	dirty = true;
 }
 
-void PatternPreviewLayer2D::set_arrows_data(const PackedVector2Array &p_tails, const PackedVector2Array &p_dirs, const Color &p_color, float p_length, float p_width, float p_head_length, float p_head_width, float p_band_width, float p_band_back, float p_band_length) {
+void PatternPreviewDraw2D::set_arrows_data(const PackedVector2Array &p_tails, const PackedVector2Array &p_dirs, const Color &p_color, float p_length, float p_width, float p_head_length, float p_head_width, float p_band_width, float p_band_back, float p_band_length) {
 	arrow_band_width = p_band_width;
 	arrow_band_back = p_band_back;
 	arrow_band_length = p_band_length;
@@ -53,23 +62,89 @@ void PatternPreviewLayer2D::set_arrows_data(const PackedVector2Array &p_tails, c
 	arrow_width = p_width;
 	arrow_head_length = p_head_length;
 	arrow_head_width = p_head_width;
-	queue_redraw();
+	dirty = true;
 }
 
-void PatternPreviewLayer2D::set_rings_data(float p_radius, const Color &p_color, float p_width) {
+void PatternPreviewDraw2D::set_rings_data(float p_radius, const Color &p_color, float p_width) {
 	ring_radius = p_radius;
 	ring_color = p_color;
 	ring_width = p_width;
-	queue_redraw();
+	dirty = true;
 }
 
-void PatternPreviewLayer2D::set_pose(const Transform2D &p_pose) {
-	// Node transform only: no queue_redraw. The canvas item keeps its
-	// command list; the server just re-transforms it.
-	if (!p_pose.is_finite() || get_transform() == p_pose) {
+// Draw index of the layers among the generator's children: after every
+// node child (a node's draw index is its child index), like the old holder
+// node appended last.
+static constexpr int kPreviewDrawIndex = 1 << 30;
+
+void PatternPreviewDraw2D::attach(const CanvasItem *parent) {
+	if (parent == nullptr) {
 		return;
 	}
-	set_transform(p_pose);
+	RenderingServer *rs = RenderingServer::get_singleton();
+	const uint64_t id = (uint64_t)parent->get_instance_id();
+	const bool fresh = !item.is_valid();
+	if (fresh) {
+		item = rs->canvas_item_create();
+		rs->canvas_item_set_z_index(item, z_index);
+		rs->canvas_item_set_z_as_relative_to_parent(item, z_as_relative);
+		rs->canvas_item_set_transform(item, pose);
+	}
+	// A child node of the generator inherits its physics interpolation.
+	const bool want_interpolated = parent->is_physics_interpolated_and_enabled();
+	if (fresh || want_interpolated != interpolated) {
+		interpolated = want_interpolated;
+		rs->canvas_item_set_interpolated(item, interpolated);
+	}
+	if (fresh || id != parent_id || lost()) {
+		parent_id = id;
+		rs->canvas_item_set_parent(item, parent->get_canvas_item());
+		rs->canvas_item_set_draw_index(item, kPreviewDrawIndex);
+		if (interpolated) {
+			rs->canvas_item_reset_physics_interpolation(item); // a new parent is a jump
+		}
+	}
+}
+
+bool PatternPreviewDraw2D::lost() const {
+	return parent_id == 0 || ObjectDB::get_instance(ObjectID(parent_id)) == nullptr;
+}
+
+void PatternPreviewDraw2D::set_pose(const Transform2D &p_pose) {
+	// The item's transform only: the server keeps the command list and just
+	// re-transforms it.
+	if (!p_pose.is_finite() || pose == p_pose) {
+		return;
+	}
+	pose = p_pose;
+	if (item.is_valid()) {
+		RenderingServer::get_singleton()->canvas_item_set_transform(item, pose);
+	}
+}
+
+void PatternPreviewDraw2D::set_z(int p_z_index, bool p_z_as_relative) {
+	if (z_index == p_z_index && z_as_relative == p_z_as_relative) {
+		return;
+	}
+	z_index = p_z_index;
+	z_as_relative = p_z_as_relative;
+	if (item.is_valid()) {
+		RenderingServer *rs = RenderingServer::get_singleton();
+		rs->canvas_item_set_z_index(item, z_index);
+		rs->canvas_item_set_z_as_relative_to_parent(item, z_as_relative);
+	}
+}
+
+Dictionary PatternPreviewDraw2D::describe() const {
+	Dictionary d;
+	d["kind"] = kind == LAYER_DOTS ? "dots" : "arrows";
+	d["transform"] = pose;
+	d["z_index"] = z_index;
+	d["z_as_relative"] = z_as_relative;
+	d["parent"] = (int64_t)parent_id;
+	d["draws"] = debug_draw_count;
+	d["interpolated"] = interpolated;
+	return d;
 }
 
 // Unit glyph meshes (2D triangle lists). Built per layer, never static: a
@@ -164,7 +239,27 @@ static void fill_glyph_multimesh(Ref<MultiMesh> &mm, const Ref<Mesh> &mesh, int 
 	}
 }
 
-void PatternPreviewLayer2D::_draw() {
+// Exactly what the old layer node's _draw() recorded: CanvasItem's
+// draw_polyline / draw_multiline / draw_circle / draw_multimesh are these
+// RenderingServer calls (one color, never antialiased).
+static void add_polyline2d(const RID &item, const PackedVector2Array &points, const Color &color, float width) {
+	RenderingServer::get_singleton()->canvas_item_add_polyline(item, points, PackedColorArray({ color }), width, false);
+}
+
+static void add_multiline2d(const RID &item, const PackedVector2Array &points, const Color &color, float width) {
+	RenderingServer::get_singleton()->canvas_item_add_multiline(item, points, PackedColorArray({ color }), width, false);
+}
+
+static void add_multimesh2d(const RID &item, const Ref<MultiMesh> &mm) {
+	RenderingServer::get_singleton()->canvas_item_add_multimesh(item, mm->get_rid(), RID());
+}
+
+void PatternPreviewDraw2D::redraw() {
+	dirty = false;
+	if (!item.is_valid()) {
+		return;
+	}
+	RenderingServer::get_singleton()->canvas_item_clear(item);
 	++debug_draw_count;
 	if (kind == LAYER_DOTS) {
 		// Track as polylines split on non-finite separators: samplers emit
@@ -187,7 +282,7 @@ void PatternPreviewLayer2D::_draw() {
 					if (path_closed && draw_scratch.size() >= 3) {
 						draw_scratch.push_back(draw_scratch[0]);
 					}
-					draw_polyline(draw_scratch, path_color, path_width, false);
+					add_polyline2d(item, draw_scratch, path_color, path_width);
 				}
 			} else {
 				// Split at the separators: each finite run is its own strip.
@@ -199,7 +294,7 @@ void PatternPreviewLayer2D::_draw() {
 					if (valid) {
 						run_scratch.push_back(path_points[i]);
 					} else if (run_scratch.size() >= 2) {
-						draw_polyline(run_scratch, path_color, path_width, false);
+						add_polyline2d(item, run_scratch, path_color, path_width);
 						run_scratch.clear();
 					} else {
 						run_scratch.clear();
@@ -218,7 +313,7 @@ void PatternPreviewLayer2D::_draw() {
 				if (valid) {
 					run_scratch.push_back(layer_path_points[i]);
 				} else if (run_scratch.size() >= 2) {
-					draw_polyline(run_scratch, layer_path_color, path_width, false);
+					add_polyline2d(item, run_scratch, layer_path_color, path_width);
 					run_scratch.clear();
 				} else {
 					run_scratch.clear();
@@ -244,12 +339,12 @@ void PatternPreviewLayer2D::_draw() {
 				o = dp[i];
 				return true;
 			});
-			draw_multimesh(dots_multimesh, Ref<Texture2D>());
+			add_multimesh2d(item, dots_multimesh);
 		}
 		if (show_first_marker && !dots.is_empty() && first_dot_radius_scale > 0.0f && dot_radius > 0.0f) {
 			const Vector2 p0 = dots[0];
 			if (p0.is_finite()) {
-				draw_circle(p0, dot_radius * first_dot_radius_scale, first_dot_color);
+				RenderingServer::get_singleton()->canvas_item_add_circle(item, p0, dot_radius * first_dot_radius_scale, first_dot_color, false);
 			}
 		}
 		// Collision-ring overlay: bounding-radius outline per dot (hitbox vs
@@ -271,7 +366,7 @@ void PatternPreviewLayer2D::_draw() {
 				o = dp[i];
 				return true;
 			});
-			draw_multimesh(rings_multimesh, Ref<Texture2D>());
+			add_multimesh2d(item, rings_multimesh);
 		}
 		return;
 	}
@@ -304,7 +399,7 @@ void PatternPreviewLayer2D::_draw() {
 		if (draw_scratch.size() >= 2) {
 			Color band = arrow_color;
 			band.a *= 0.35f;
-			draw_multiline(draw_scratch, band, arrow_band_width, false);
+			add_multiline2d(item, draw_scratch, band, arrow_band_width);
 		}
 		draw_scratch.clear();
 	}
@@ -318,7 +413,7 @@ void PatternPreviewLayer2D::_draw() {
 			draw_scratch.push_back(want_heads ? tip - dirs_p[i] * head_len : tip);
 		}
 		if (draw_scratch.size() >= 2) {
-			draw_multiline(draw_scratch, arrow_color, arrow_width, false);
+			add_multiline2d(item, draw_scratch, arrow_color, arrow_width);
 		}
 	}
 	if (want_heads && count > 0) {
@@ -343,7 +438,7 @@ void PatternPreviewLayer2D::_draw() {
 			o = tails_p[i] + dir * (len - hl);
 			return true;
 		});
-		draw_multimesh(heads_multimesh, Ref<Texture2D>());
+		add_multimesh2d(item, heads_multimesh);
 	}
 }
 

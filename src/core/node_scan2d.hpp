@@ -17,10 +17,10 @@ using namespace godot;
 // (homing and graze): one walk, one set of exclusions, so both features find
 // the same nodes.
 
-// Metadata tag of the spawner's preview nodes (pattern preview holder,
-// graze ring layer). Children-mode pattern markers and every target scan
-// skip anything carrying it, so a preview never becomes a spawn marker or
-// a target.
+// Metadata tag of a preview node. The plugin's own previews are canvas
+// items (no node to find), but children-mode pattern markers and every
+// target scan still skip a node carrying it (pinned by the target filter
+// suite), so a preview never becomes a spawn marker or a target.
 static constexpr const char *PREVIEW_META_KEY = "blastbullets_pattern_preview";
 
 // `node` is a BulletFactory2D inside the tree or sits under one (its

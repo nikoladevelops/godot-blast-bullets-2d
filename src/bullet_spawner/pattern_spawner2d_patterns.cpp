@@ -169,8 +169,8 @@ PatternSlots2D PatternSpawner2D::generate_raw_pattern(Node2D *base, const Transf
 		case PATTERN_FROM_CHILDREN:
 			for (int i = 0; i < base->get_child_count(); ++i) {
 				Node2D *as_2d = Object::cast_to<Node2D>(base->get_child(i));
-				// The editor preview holder is a Node2D child too, but it is
-				// visualization only and must never become a spawn marker.
+				// A node tagged as a preview (PREVIEW_META_KEY) is never a
+				// spawn marker (the plugin's own previews are canvas items).
 				if (as_2d != nullptr && !as_2d->has_meta(PREVIEW_META_KEY)) {
 					children.push_back(reposed ? repose * as_2d->get_global_transform() : as_2d->get_global_transform());
 				}
@@ -461,7 +461,7 @@ void PatternSpawner2D::collect_spawn_transforms_native(bool quiet, std::vector<T
 	// volley only — the stored spin_angle_deg keeps advancing untouched.
 	// preview_suppress_spin is set while snapshotting the gizmo so the
 	// geometry is stored unspun and the layer can apply the angle at draw
-	// time instead (see PatternPreviewLayer2D::posed). Without this, an
+	// time instead (see PatternPreviewDraw2D::set_pose). Without this, an
 	// advancing spin angle changed the geometry every frame and forced a
 	// full 10k-element rebuild per frame.
 	real_t spin_radians = 0.0;

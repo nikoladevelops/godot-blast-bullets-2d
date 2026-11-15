@@ -37,13 +37,15 @@ func test_rotated_rectangle_dots_on_track() -> void:
 	assert_eq(dots.size(), 4, "four dots snapshotted")
 	assert_gte(track.size(), 4, "track snapshotted")
 	assert_lt(_max_dev(dots, track), 2.0, "dots sit on the rotated track")
-	var holder: Node2D = sp.get_node_or_null("~BlastBulletsPatternPreview")
-	assert_not_null(holder, "preview holder present")
+	assert_eq(sp.debug_get_preview_layers().size(), 2, "preview layers present")
+	# The track is generator-local: unposed (no spin), it draws in the
+	# generator's (here the spawner's) frame.
+	var drawn := preview_drawn_transform(sp)
 	var expected: Vector2 = sp.global_transform * Vector2(150, 100)
 	var best := 1e30
 	for q in track:
 		if q.is_finite():
-			best = minf(best, (holder.global_transform * q).distance_to(expected))
+			best = minf(best, (drawn * q).distance_to(expected))
 	assert_lt(best, 2.0, "rotated corner on the global track")
 
 

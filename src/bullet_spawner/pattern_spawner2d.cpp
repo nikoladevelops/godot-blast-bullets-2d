@@ -1032,31 +1032,10 @@ void PatternSpawner2D::native_ready() {
 		refresh_graze_preview();
 		return;
 	}
-	// Runtime: the preview holder is owner-less and thus never saved, but a
-	// stray may exist after "Play Scene" from a dirty editor state. Keep it
-	// only when the user opted into a runtime preview; else drop it so
-	// runtime is never affected.
+	// Runtime: the preview draws only when the user opted into a runtime
+	// preview (its canvas items are never saved: nothing to clean up).
 	if (!preview_active()) {
-		set_preview_nodes(nullptr, nullptr, nullptr);
-		// Only this spawner's holder or an ownerless leftover is a stray: a
-		// generator shared with another spawner holds ITS live preview too.
-		const int64_t self_id = (int64_t)get_instance_id();
-		auto drop_stray = [self_id](Node *parent) {
-			Node *stray = parent->get_node_or_null(NodePath(PREVIEW_HOLDER_NAME));
-			if (stray == nullptr || (stray->has_meta(PREVIEW_OWNER_META_KEY) && (int64_t)stray->get_meta(PREVIEW_OWNER_META_KEY) != self_id)) {
-				return;
-			}
-			remove_and_delete2d(stray);
-		};
-		// remove_child runs tree signals (user code): a handler free()ing this
-		// spawner is refused until the cleanup ends (then queue_free).
-		guarded_user_call2d(this, emit_guard, [&]() {
-			drop_stray(this);
-			Node2D *base = get_effective_generator();
-			if (base != nullptr && base != this) {
-				drop_stray(base);
-			}
-		});
+		remove_preview_layers();
 	} else {
 		rebuild_preview();
 	}
@@ -1176,16 +1155,9 @@ void PatternSpawner2D::_notification(int p_what) {
 		// not lose state, so assigned nodes (id-validated caches), tracked
 		// volleys, burst chains, telegraphs and pattern lists are KEPT: they
 		// pause with _process and resume on re-entry. Only the preview gizmo
-		// is dropped (the holder is a child and frees itself; only null the
-		// pointers, never memdelete detached nodes here). A holder under an
-		// external generator stays in the tree, though: hide it now and free
-		// it at the end of the frame (its parent may be busy removing
-		// children); a re-entry builds a new one.
-		if (preview.holder != nullptr && is_tracked_node_alive(preview.holder, preview.holder_id) && !is_ancestor_of(preview.holder) && !preview.holder->is_queued_for_deletion()) {
-			preview.holder->set_visible(false);
-			preview.holder->queue_free();
-		}
-		set_preview_nodes(nullptr, nullptr, nullptr);
+		// is dropped (its canvas items are freed at once: one under an
+		// external generator would stay drawn); a re-entry builds a new one.
+		remove_preview_layers();
 		graze_preview_free_item(); // a re-entry may land on another canvas
 		preview.tracked_base = nullptr;
 		preview.tracked_base_id = 0;

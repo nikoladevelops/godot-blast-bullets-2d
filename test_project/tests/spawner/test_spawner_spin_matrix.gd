@@ -154,5 +154,5 @@ func test_set_spin_angle_poses_the_preview_without_a_rebuild() -> void:
 	sp.set_spin_angle_deg(45.0)
 	await idle(3)
 	assert_eq(int(sp.debug_get_preview_stats()["rebuilds"]), int(stats["rebuilds"]), "posed, not rebuilt")
-	var dots: Node2D = sp.get_node("~BlastBulletsPatternPreview").get_node("Dots")
-	assert_almost_eq(angle_difference(dots.rotation, deg_to_rad(45.0)), 0.0, 0.0001, "the preview layer is posed at the new angle")
+	var pose: Transform2D = sp.debug_get_preview_layers()[0]["transform"]
+	assert_almost_eq(angle_difference(pose.get_rotation(), deg_to_rad(45.0)), 0.0, 0.0001, "the preview layer is posed at the new angle")

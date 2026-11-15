@@ -125,13 +125,6 @@ struct NodeAssignment2D {
 	bool changed_to(const T *p_node, const NodePath &p_path) const { return p_node != node || p_path != path; }
 };
 
-// Node name for the editor-only pattern preview holder (tagged with
-// PREVIEW_META_KEY, core/node_scan2d.hpp). The tilde sorts it last and marks
-// it as internal. The holder is owner-less: never saved, never exported.
-static constexpr const char *PREVIEW_HOLDER_NAME = "~BlastBulletsPatternPreview";
-// Instance id of the spawner that owns a preview holder: holders are found by
-// owner, so spawners sharing one generator never touch each other's.
-static constexpr const char *PREVIEW_OWNER_META_KEY = "_blast_preview_owner";
 // Shared limits (single definition so validation, generation and preview
 // agree; the inspector hint strings in _bind_methods mirror these).
 

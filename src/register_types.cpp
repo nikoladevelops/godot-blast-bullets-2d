@@ -110,7 +110,6 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_ABSTRACT_CLASS(PatternSpawner2D)
 	GDREGISTER_CLASS(BulletSpawner2D)
 	GDREGISTER_CLASS(LaserSpawner2D)
-	GDREGISTER_CLASS(PatternPreviewLayer2D)
 
 	CachedStringNames2D::create();
 	WarnOnce2D::create();

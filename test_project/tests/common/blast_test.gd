@@ -396,6 +396,17 @@ func origins(v: BulletVolley2D) -> Array:
 	return out
 
 
+## Where a spawner's preview layer `index` (0 dots, 1 arrows) draws: its
+## generator's global transform times its pose (the layers are canvas items,
+## read through debug_get_preview_layers). Identity without a preview.
+func preview_drawn_transform(sp: PatternSpawner2D, index := 0) -> Transform2D:
+	var rows: Array = sp.debug_get_preview_layers()
+	if rows.size() <= index:
+		return Transform2D()
+	var gen := instance_from_id(int(rows[index]["parent"])) as Node2D
+	return (gen.get_global_transform() if gen != null else Transform2D()) * (rows[index]["transform"] as Transform2D)
+
+
 ## The trail shards of a volley (canvas items, not nodes): one row per shard
 ## of every trail layer (see FXShard2D::describe: multimesh, texture, material, modulate, z_index, z_as_relative, visibility_layer, light_mask, visible).
 func trail_shard_draws(v: BulletVolley2D) -> Array:
