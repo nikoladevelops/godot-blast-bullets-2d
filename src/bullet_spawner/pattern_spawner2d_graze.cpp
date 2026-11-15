@@ -9,6 +9,8 @@
 #include "core/live_object2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
+#include <cmath>
+#include <godot_cpp/classes/rendering_server.hpp>
 
 using namespace godot;
 
@@ -358,40 +360,37 @@ bool PatternSpawner2D::graze_preview_active() const {
 	return Engine::get_singleton()->is_editor_hint() || graze_preview_during_runtime;
 }
 
-GrazePreviewLayer2D *PatternSpawner2D::resolve_graze_preview_layer(bool create) {
-	if (is_tracked_node_alive(graze_preview_layer, graze_preview_layer_id) && graze_preview_layer->get_parent() == this) {
-		return graze_preview_layer;
+void PatternSpawner2D::graze_preview_free_item() {
+	if (graze_preview_item.is_valid()) {
+		RenderingServer::get_singleton()->free_rid(graze_preview_item);
+		graze_preview_item = RID();
 	}
-	graze_preview_layer = nullptr;
-	graze_preview_layer_id = 0;
-	// Heal from the tree (undo/redo, duplication, re-entry): never trust a
-	// cached pointer.
-	Node *existing = get_node_or_null(NodePath(GRAZE_PREVIEW_NAME));
-	GrazePreviewLayer2D *layer = Object::cast_to<GrazePreviewLayer2D>(existing);
-	if (create && existing != nullptr && layer == nullptr) {
-		// Something else took the name while we are building the layer: move it
-		// out of the way. A pure lookup (create == false, e.g. a z-order write)
-		// must never rename or free an unrelated child.
-		existing->set_name(String(GRAZE_PREVIEW_NAME) + "Stale");
-		run_user_code2d([&]() { remove_child(existing); });
-		existing->queue_free();
+	graze_preview_circles.clear();
+	graze_preview_shown = false;
+}
+
+// Repaints the item from graze_preview_circles (only when they changed).
+void PatternSpawner2D::graze_preview_draw() {
+	RenderingServer *rs = RenderingServer::get_singleton();
+	rs->canvas_item_clear(graze_preview_item);
+	++graze_preview_draw_count;
+	PackedVector2Array points;
+	for (const GrazePreviewCircle2D &c : graze_preview_circles) {
+		if (!c.center.is_finite() || !Math::is_finite(c.radius) || c.radius <= 0.0) {
+			continue;
+		}
+		// Enough points for a smooth ring at any preview size. Clamped
+		// before the cast: a huge radius overflows an int.
+		const int segments = (int)CLAMP((double)c.radius / 4.0, 24.0, 128.0);
+		// The points CanvasItem::draw_arc(center, radius, 0, TAU, segments)
+		// lays out: `segments` points, the last one closing the ring.
+		points.resize(segments);
+		for (int k = 0; k < segments; ++k) {
+			const real_t theta = ((real_t)k / ((real_t)segments - 1.0f)) * (real_t)Math::TAU;
+			points.set(k, c.center + Vector2(Math::cos(theta), Math::sin(theta)) * c.radius);
+		}
+		rs->canvas_item_add_polyline(graze_preview_item, points, PackedColorArray({ c.color }), graze_preview_drawn_width, false);
 	}
-	if (layer == nullptr && create) {
-		layer = memnew(GrazePreviewLayer2D);
-		layer->set_name(GRAZE_PREVIEW_NAME);
-		layer->set_meta(PREVIEW_META_KEY, true);
-		// Canvas coordinates: target global positions draw as they are.
-		layer->set_as_top_level(true);
-		apply_preview_z_order(layer);
-		// Internal: never listed by get_children() (pattern markers, scans)
-		// and owner-less: never saved.
-		run_user_code2d([&]() { add_child(layer, false, INTERNAL_MODE_BACK); });
-	}
-	if (layer != nullptr) {
-		graze_preview_layer = layer;
-		graze_preview_layer_id = layer->get_instance_id();
-	}
-	return layer;
 }
 
 void PatternSpawner2D::refresh_graze_preview() {
@@ -399,21 +398,33 @@ void PatternSpawner2D::refresh_graze_preview() {
 		return;
 	}
 	const bool active = graze_preview_active();
-	GrazePreviewLayer2D *layer = resolve_graze_preview_layer(active);
-	if (layer == nullptr) {
-		return;
-	}
-	graze_preview_scratch.clear();
+	RenderingServer *rs = RenderingServer::get_singleton();
 	if (!active) {
-		layer->set_circles(graze_preview_scratch, (float)graze_preview_line_width);
-		if (layer->is_visible()) {
-			layer->set_visible(false);
+		if (graze_preview_item.is_valid()) {
+			rs->canvas_item_set_visible(graze_preview_item, false);
+			graze_preview_shown = false;
 		}
 		return;
 	}
-	if (!layer->is_visible()) {
-		layer->set_visible(true);
+	if (!graze_preview_item.is_valid()) {
+		graze_preview_item = rs->canvas_item_create();
+		rs->canvas_item_set_parent(graze_preview_item, get_canvas());
+		// A new item starts visible: hidden until the refresh below decides,
+		// so the cached flag always matches the server.
+		rs->canvas_item_set_visible(graze_preview_item, false);
+		graze_preview_circles.clear();
+		graze_preview_shown = false;
+		apply_graze_preview_z_order();
 	}
+	// It lives on the canvas, not under this node: what a child inherits
+	// (visibility, visibility layer, light mask) is copied over, every
+	// refresh (the server has no getter: a cached "already set" flag that
+	// drifted from it once showed a hidden spawner's rings).
+	graze_preview_shown = is_visible_in_tree();
+	rs->canvas_item_set_visible(graze_preview_item, graze_preview_shown);
+	rs->canvas_item_set_visibility_layer(graze_preview_item, get_visibility_layer());
+	rs->canvas_item_set_light_mask(graze_preview_item, get_light_mask());
+	graze_preview_scratch.clear();
 	// Every zone rings the same targets: resolved once.
 	collect_graze_targets(graze_targets_scratch);
 	for (int z = 0; z < graze_zones.size() && z < BulletVolley2D::MAX_GRAZE_ZONES; ++z) {
@@ -424,15 +435,31 @@ void PatternSpawner2D::refresh_graze_preview() {
 		}
 		append_graze_zone_circles2d(*zone, z, graze_targets_scratch.data(), (int)graze_targets_scratch.size(), graze_preview_scratch);
 	}
-	layer->set_circles(graze_preview_scratch, (float)graze_preview_line_width);
+	const float width = (float)graze_preview_line_width;
+	if (graze_preview_scratch == graze_preview_circles && width == graze_preview_drawn_width && graze_preview_draw_count > 0) {
+		return; // unchanged: no redraw
+	}
+	graze_preview_circles = graze_preview_scratch;
+	graze_preview_drawn_width = width;
+	graze_preview_draw();
+}
+
+void PatternSpawner2D::apply_graze_preview_z_order() {
+	if (graze_preview_item.is_valid()) {
+		RenderingServer *rs = RenderingServer::get_singleton();
+		rs->canvas_item_set_z_index(graze_preview_item, preview.z_index);
+		rs->canvas_item_set_z_as_relative_to_parent(graze_preview_item, preview.z_as_relative);
+		graze_preview_applied_z = preview.z_index; // what the item holds (the server has no getter)
+		graze_preview_applied_z_relative = preview.z_as_relative;
+	}
 }
 
 Array PatternSpawner2D::debug_get_graze_preview_circles() const {
 	Array out;
-	if (!is_tracked_node_alive(graze_preview_layer, graze_preview_layer_id) || !graze_preview_layer->is_visible()) {
+	if (!graze_preview_item.is_valid() || !graze_preview_shown) {
 		return out;
 	}
-	for (const GrazePreviewCircle2D &c : graze_preview_layer->circles) {
+	for (const GrazePreviewCircle2D &c : graze_preview_circles) {
 		Dictionary d;
 		d["center"] = c.center;
 		d["radius"] = c.radius;
@@ -446,12 +473,14 @@ Array PatternSpawner2D::debug_get_graze_preview_circles() const {
 }
 
 Dictionary PatternSpawner2D::debug_get_graze_preview_stats() const {
-	const bool alive = is_tracked_node_alive(graze_preview_layer, graze_preview_layer_id);
+	const bool alive = graze_preview_item.is_valid();
 	Dictionary d;
 	d["active"] = graze_preview_active();
-	d["visible"] = alive && graze_preview_layer->is_visible();
-	d["circles"] = alive ? (int64_t)graze_preview_layer->circles.size() : (int64_t)0;
-	d["draws"] = alive ? graze_preview_layer->debug_draw_count : 0;
+	d["visible"] = alive && graze_preview_shown;
+	d["circles"] = alive ? (int64_t)graze_preview_circles.size() : (int64_t)0;
+	d["draws"] = graze_preview_draw_count;
+	d["z_index"] = alive ? Variant(graze_preview_applied_z) : Variant(); // what the item was given
+	d["z_as_relative"] = alive ? Variant(graze_preview_applied_z_relative) : Variant();
 	return d;
 }
 

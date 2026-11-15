@@ -12,7 +12,6 @@ extends BlastTest
 ## a stray layer is dropped at _ready unless the runtime preview is on; a
 ## reparented spawner keeps a working preview.
 
-const LAYER := "~BlastBulletsGrazePreview"
 
 
 func _preview_spawner(zones: Array) -> BulletSpawner2D:
@@ -124,9 +123,10 @@ func test_zone_edits_redraw_at_once() -> void:
 	z.ring_count = 2
 	z.ring_2_radius = 33.0
 	assert_eq(_circles(sp), [[Vector2(100, 0), 10.0, 0, 0], [Vector2(100, 0), 33.0, 0, 1]], "no frame needed: the zone's changed signal redraws")
+	var draws: int = sp.debug_get_graze_preview_stats()["draws"]
 	sp.graze_preview_line_width = 4.0
-	var layer := sp.get_node(LAYER) as GrazePreviewLayer2D
-	assert_not_null(layer, "the layer exists")
+	await idle(1)
+	assert_eq(int(sp.debug_get_graze_preview_stats()["draws"]), draws + 1, "a new line width redraws once")
 
 
 func test_toggles_hide_the_layer() -> void:
@@ -143,24 +143,27 @@ func test_toggles_hide_the_layer() -> void:
 		assert_eq(_circles(sp).size(), 1, toggle + " on shows them again")
 
 
-func test_the_layer_is_top_level_internal_owner_less_and_tagged() -> void:
+## The rings are a RenderingServer canvas item on the spawner's canvas, not
+## a node: nothing in the tree (no tree signal, no script free(), never
+## saved), drawn in canvas coordinates whatever the spawner's pose.
+func test_the_rings_are_a_canvas_item_not_a_node() -> void:
 	make_graze_target(Vector2(100, 0))
 	var sp := _preview_spawner([H.make_graze_zone([10.0])])
 	sp.position = Vector2(500, 400)
 	sp.rotation = 1.0
+	var added: Array = []
+	var on_added := func(n: Node) -> void: added.append(n)
+	get_tree().node_added.connect(on_added)
 	await idle(2)
-	var layer := sp.get_node(LAYER) as GrazePreviewLayer2D
-	assert_not_null(layer, "found by name")
-	assert_true(layer.is_set_as_top_level(), "top-level")
-	assert_eq(layer.get_global_transform(), Transform2D(), "draws in canvas coordinates whatever the spawner's pose")
-	assert_eq(_circles(sp)[0][0], Vector2(100, 0), "centered on the target's global position")
-	assert_null(layer.owner, "owner-less: never saved")
-	assert_true(layer.has_meta("blastbullets_pattern_preview"), "tagged like the pattern preview")
-	assert_false(sp.get_children().has(layer), "internal: not listed by get_children()")
+	get_tree().node_added.disconnect(on_added)
+	assert_true(sp.debug_get_graze_preview_stats()["visible"], "the rings show")
+	assert_eq(sp.get_child_count(true), 0, "no child of any kind, internal included")
+	assert_eq(added, [], "no node entered the tree for them")
+	assert_eq(_circles(sp)[0][0], Vector2(100, 0), "centered on the target's global position (canvas coordinates)")
 	var ps := PackedScene.new()
 	assert_eq(ps.pack(sp), OK, "packs")
 	var copy := ps.instantiate()
-	assert_null(copy.get_node_or_null(LAYER), "a packed spawner carries no preview layer")
+	assert_eq(copy.get_child_count(true), 0, "a packed spawner carries no preview")
 	copy.free()
 
 
@@ -173,28 +176,11 @@ func test_the_layer_is_never_a_pattern_marker_nor_a_homing_target() -> void:
 		sp.add_child(m)
 	sp.pattern_source = BulletSpawner2D.PATTERN_FROM_CHILDREN
 	await idle(2)
-	assert_not_null(sp.get_node_or_null(LAYER), "the layer is there")
+	assert_true(sp.debug_get_graze_preview_stats()["visible"], "the rings show")
 	assert_eq(sp.collect_spawn_transforms().size(), 2, "two markers, the layer is not one")
 	sp.homing_target_source = BulletSpawner2D.HOMING_SOURCE_NODE_NAME
 	sp.homing_node_name = "GrazePreview"
 	assert_eq(sp.resolve_homing_targets(true), [], "a name scan never picks the layer")
-
-
-func test_a_stray_layer_is_dropped_at_ready_unless_the_runtime_preview_is_on() -> void:
-	for runtime_preview in [false, true]:
-		var sp := BulletSpawner2D.new()
-		sp.set_shooting_enabled(false)
-		sp.set_homing_enabled(false)
-		sp.graze_zones = [H.make_graze_zone([10.0])]
-		sp.graze_enabled = true
-		sp.graze_node_group = &"graze_targets"
-		sp.graze_preview_during_runtime = runtime_preview
-		var stray := GrazePreviewLayer2D.new()
-		stray.name = LAYER
-		sp.add_child(stray, false, Node.INTERNAL_MODE_BACK)
-		add(sp)
-		await idle(1)
-		assert_eq(is_instance_valid(stray), runtime_preview, "runtime preview %s: the stray is %s" % [runtime_preview, "reused" if runtime_preview else "dropped"])
 
 
 func test_a_reparented_spawner_keeps_a_working_preview() -> void:
@@ -207,3 +193,17 @@ func test_a_reparented_spawner_keeps_a_working_preview() -> void:
 	t.position = Vector2(120, 0)
 	await idle(2)
 	assert_eq(_circles(sp), [[Vector2(120, 0), 10.0, 0, 0]], "still drawing, still following")
+
+
+## The rings live on the canvas, not under the spawner: what a child would
+## inherit is copied over. A hidden spawner shows no rings (a new canvas
+## item starts visible: it once showed them), and showing it brings them.
+func test_a_hidden_spawner_shows_no_rings() -> void:
+	make_graze_target(Vector2(100, 0))
+	var sp := _preview_spawner([H.make_graze_zone([10.0])])
+	sp.visible = false
+	await idle(2)
+	assert_false(sp.debug_get_graze_preview_stats()["visible"], "hidden spawner: no rings")
+	sp.visible = true
+	await idle(2)
+	assert_true(sp.debug_get_graze_preview_stats()["visible"], "shown again: the rings show")

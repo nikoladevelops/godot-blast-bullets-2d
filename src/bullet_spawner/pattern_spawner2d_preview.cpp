@@ -237,7 +237,7 @@ void PatternSpawner2D::apply_preview_z_order(CanvasItem *layer) const {
 void PatternSpawner2D::apply_preview_z_order_to_layers() {
 	apply_preview_z_order(live_preview_dots());
 	apply_preview_z_order(live_preview_arrows());
-	apply_preview_z_order(resolve_graze_preview_layer(false));
+	apply_graze_preview_z_order();
 }
 
 bool PatternSpawner2D::get_preview_draw_collision_rings() const {

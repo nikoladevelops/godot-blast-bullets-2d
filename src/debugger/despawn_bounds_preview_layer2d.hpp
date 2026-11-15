@@ -10,7 +10,7 @@ using namespace godot;
 // Draws the factory's despawn rectangle: a translucent fill with a stronger
 // outline. Owned by BulletFactory2D (internal, owner-less, tagged, top-level
 // so the global rect draws as it is). Same snapshot contract as
-// GrazePreviewLayer2D: the factory stores plain values, _draw() repaints
+// PatternPreviewLayer2D: the factory stores plain values, _draw() repaints
 // them, and a redraw is queued only when the snapshot changed.
 class DespawnBoundsPreviewLayer2D : public Node2D {
 	GDCLASS(DespawnBoundsPreviewLayer2D, Node2D)

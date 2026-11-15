@@ -7,7 +7,6 @@ extends BlastTest
 ## layers at once and layers created later; out-of-range values are refused.
 
 const HOLDER := "~BlastBulletsPatternPreview"
-const GRAZE_LAYER := "~BlastBulletsGrazePreview"
 const DESPAWN_LAYER := "~BlastBulletsDespawnPreview"
 
 
@@ -27,7 +26,7 @@ func _spawner_layers(sp: BulletSpawner2D) -> Array:
 	if holder != null:
 		out.append(holder.get_node_or_null("Dots"))
 		out.append(holder.get_node_or_null("Arrows"))
-	out.append(sp.get_node_or_null(GRAZE_LAYER))
+	out.append(sp) # the graze rings: a canvas item, read through its stats
 	return out
 
 
@@ -36,6 +35,9 @@ func _orders(layers: Array) -> Array:
 	for l in layers:
 		if l == null:
 			out.append(null)
+		elif l is BulletSpawner2D:
+			var st: Dictionary = (l as BulletSpawner2D).debug_get_graze_preview_stats()
+			out.append(null if st["z_index"] == null else [st["z_index"], st["z_as_relative"]])
 		else:
 			out.append([(l as CanvasItem).z_index, (l as CanvasItem).z_as_relative])
 	return out

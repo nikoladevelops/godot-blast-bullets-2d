@@ -132,9 +132,6 @@ static constexpr const char *PREVIEW_HOLDER_NAME = "~BlastBulletsPatternPreview"
 // Instance id of the spawner that owns a preview holder: holders are found by
 // owner, so spawners sharing one generator never touch each other's.
 static constexpr const char *PREVIEW_OWNER_META_KEY = "_blast_preview_owner";
-// The graze ring preview layer (internal child of the spawner).
-static constexpr const char *GRAZE_PREVIEW_NAME = "~BlastBulletsGrazePreview";
-
 // Shared limits (single definition so validation, generation and preview
 // agree; the inspector hint strings in _bind_methods mirror these).
 

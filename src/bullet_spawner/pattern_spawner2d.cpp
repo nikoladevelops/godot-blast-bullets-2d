@@ -1062,10 +1062,7 @@ void PatternSpawner2D::native_ready() {
 	}
 	// The same stray cleanup for the spawner's own ring layer.
 	if (!graze_preview_active()) {
-		Node *stray_rings = get_node_or_null(NodePath(GRAZE_PREVIEW_NAME));
-		remove_and_delete2d(stray_rings);
-		graze_preview_layer = nullptr;
-		graze_preview_layer_id = 0;
+		graze_preview_free_item();
 	} else {
 		refresh_graze_preview();
 	}
@@ -1189,8 +1186,7 @@ void PatternSpawner2D::_notification(int p_what) {
 			preview.holder->queue_free();
 		}
 		set_preview_nodes(nullptr, nullptr, nullptr);
-		graze_preview_layer = nullptr;
-		graze_preview_layer_id = 0;
+		graze_preview_free_item(); // a re-entry may land on another canvas
 		preview.tracked_base = nullptr;
 		preview.tracked_base_id = 0;
 		preview.tracked_has_base_global = false;
@@ -1286,7 +1282,7 @@ void PatternSpawner2D::native_process(double delta) {
 		if (preview_active() && preview_sources_dirty()) {
 			rebuild_preview();
 		}
-		if (graze_preview_active() || graze_preview_layer != nullptr) {
+		if (graze_preview_active() || graze_preview_item.is_valid()) {
 			refresh_graze_preview();
 		}
 		return;

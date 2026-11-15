@@ -15,7 +15,7 @@ const PLUGIN_CLASSES: Array[StringName] = [
 	&"BulletRotationData2D", &"EffectLayerData2D", &"BulletSpeedData2D", &"BulletCurvesData2D",
 	&"BulletWobbleData2D", &"VolleyPoolKey2D", &"BulletAttachment2D", &"BulletPatterns2D",
 	&"BulletFactory2D", &"BulletVolleyDebugger2D", &"BulletVolleyData2D", &"BulletVolley2D",
-	&"BulletSpawner2D", &"PatternPreviewLayer2D", &"GrazeZone2D", &"GrazePreviewLayer2D",
+	&"BulletSpawner2D", &"PatternPreviewLayer2D", &"GrazeZone2D",
 	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"DespawnBoundsPreviewLayer2D", &"BulletFlock2D",
 	&"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"LaserData2D", &"LaserVolley2D", &"LaserSpawner2D",
 ]

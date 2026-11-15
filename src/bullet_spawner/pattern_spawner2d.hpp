@@ -1560,11 +1560,20 @@ protected:
 	// layer (one redraw only when it changed); hides the layer when the
 	// preview is off. Never dereferences a stored target: ids only.
 	void refresh_graze_preview();
-	// The layer under this spawner (cached pointer validated by id, healed
-	// by name), created on demand.
-	GrazePreviewLayer2D *resolve_graze_preview_layer(bool create);
-	GrazePreviewLayer2D *graze_preview_layer = nullptr;
-	uint64_t graze_preview_layer_id = 0;
+	// The rings are a RenderingServer canvas item on the spawner's canvas
+	// (canvas coordinates: target global positions draw as they are), never
+	// a Node: no tree signal, no script free(), never saved, never a marker.
+	// Created on demand, freed on tree exit (the canvas may change).
+	RID graze_preview_item;
+	std::vector<GrazePreviewCircle2D> graze_preview_circles; // what the item draws now
+	float graze_preview_drawn_width = 1.5f;
+	bool graze_preview_shown = false;
+	int graze_preview_draw_count = 0;
+	int graze_preview_applied_z = 0;
+	bool graze_preview_applied_z_relative = true;
+	void graze_preview_free_item();
+	void apply_graze_preview_z_order();
+	void graze_preview_draw();
 	std::vector<GrazePreviewCircle2D> graze_preview_scratch;
 	// Sequencer internals: validates one Dictionary entry (preset /
 	// source / amount / spawn_data overrides) and fires the next queued

@@ -3,9 +3,6 @@
 #include "core/graze_targets2d.hpp"
 #include "data/graze_zone2d.hpp"
 
-#include <godot_cpp/classes/node2d.hpp>
-#include <godot_cpp/classes/scene_tree.hpp>
-#include <godot_cpp/classes/world2d.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
@@ -29,29 +26,10 @@ struct GrazePreviewCircle2D {
 	}
 };
 
-// Graze ring preview layer: every ring of the zones it is given, drawn as a
-// circle around each resolved target. Used by BulletSpawner2D (its editor
-// preview, and at runtime with graze_preview_during_runtime). Top-level
-// (canvas coordinates: target global
-// positions draw as they are, a moving owner never redraws), owner-less and
-// internal (never saved, never a pattern marker). Same snapshot contract as
-// PatternPreviewLayer2D: the owner stores plain values, _draw() repaints
-// them forever, and a redraw happens only when the snapshot changed.
-class GrazePreviewLayer2D : public Node2D {
-	GDCLASS(GrazePreviewLayer2D, Node2D)
-
-public:
-	std::vector<GrazePreviewCircle2D> circles;
-	float line_width = 1.5f;
-	// Instrumentation for tests: how many times _draw() ran.
-	int debug_draw_count = 0;
-	// Stores a new snapshot and queues ONE redraw when it differs.
-	void set_circles(const std::vector<GrazePreviewCircle2D> &p_circles, float p_line_width);
-	void _draw() override;
-
-protected:
-	static void _bind_methods();
-};
+// The graze ring preview (BulletSpawner2D's editor preview, and at runtime
+// with graze_preview_during_runtime) is a RenderingServer canvas item the
+// spawner owns (PatternSpawner2D::refresh_graze_preview): it stores these
+// plain values and repaints only when they changed.
 
 // Appends the rings of `zone` around each of `targets` (resolved by the
 // zone's graze detector, so a preview draws exactly what the runtime
