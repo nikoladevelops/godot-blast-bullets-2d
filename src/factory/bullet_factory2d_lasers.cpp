@@ -7,6 +7,7 @@
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/spawn_report2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 #include "laser/laser_volley2d.hpp"
 #include "patterns/pattern_inputs2d.hpp"
@@ -19,7 +20,7 @@ void BulletFactory2D::add_laser_container() {
 	Node *container = memnew(Node);
 	laser_container.set(container);
 	container->set_name("LaserVolleysContainer");
-	add_child(container);
+	run_user_code2d([&]() { add_child(container); });
 }
 
 double BulletFactory2D::laser_time_factor(const LaserVolley2D &laser) const {
@@ -123,7 +124,7 @@ LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, c
 		laser = memnew(LaserVolley2D);
 		laser->pool_key = count;
 		laser->set_name("LaserVolley2D");
-		laser_container.get()->add_child(laser);
+		run_user_code2d([&]() { laser_container.get()->add_child(laser); });
 		all_lasers.push_back(laser);
 	}
 	// begin_life shows the laser: its visibility_changed handler may free
@@ -201,7 +202,7 @@ int BulletFactory2D::populate_lasers_pool(int beam_count, int amount) {
 		const uint64_t laser_id = laser->get_instance_id();
 		laser->pool_key = beam_count;
 		laser->set_name("LaserVolley2D");
-		container->add_child(laser);
+		run_user_code2d([&]() { container->add_child(laser); });
 		if (watch.died()) {
 			return made;
 		}

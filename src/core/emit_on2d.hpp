@@ -7,6 +7,7 @@
 #include "bullet_spawner/bullet_spawner2d.hpp"
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "core/emit_guard2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
 namespace BlastBullets2D {
@@ -45,7 +46,7 @@ void emit_on2d(godot::Object *emitter, const godot::StringName &signal, const Ar
 	} else if (BulletVolley2D *volley = dynamic_cast<BulletVolley2D *>(emitter)) {
 		emit_guarded2d(volley, volley->emit_guard, signal, args...);
 	} else if (emitter != nullptr) {
-		emitter->emit_signal(signal, args...);
+		run_user_code2d([&]() { emitter->emit_signal(signal, args...); });
 	}
 }
 

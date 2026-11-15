@@ -1,4 +1,5 @@
 #pragma once
+#include "core/user_code_scope2d.hpp"
 
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/core/memory.hpp>
@@ -48,7 +49,7 @@ inline void remove_and_delete2d(godot::Node *node) {
 	}
 	const uint64_t id = (uint64_t)node->get_instance_id();
 	if (godot::Node *parent = node->get_parent()) {
-		parent->remove_child(node);
+		run_user_code2d([&]() { parent->remove_child(node); });
 	}
 	if (godot::ObjectDB::get_instance(godot::ObjectID(id)) == static_cast<godot::Object *>(node)) {
 		godot::memdelete(node);

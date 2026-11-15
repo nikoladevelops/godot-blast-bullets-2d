@@ -1,5 +1,6 @@
 #include "factory/sound_mixer2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
@@ -547,7 +548,7 @@ void SoundMixer2D::ensure_voices_container(BulletFactory2D &factory) {
 	voices_container->set_name("SoundVoices");
 	// Voices are positioned explicitly every play/follow: never interpolated.
 	voices_container->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
-	factory.add_child(voices_container);
+	run_user_code2d([&]() { factory.add_child(voices_container); });
 }
 
 AudioStreamPlayer2D *SoundMixer2D::make_voice_player(Voice &voice, size_t index) {
@@ -559,7 +560,7 @@ AudioStreamPlayer2D *SoundMixer2D::make_voice_player(Voice &voice, size_t index)
 	voice.player_id = player->get_instance_id();
 	// Filed BEFORE add_child: its child_entered_tree handlers are user code.
 	if (Node2D *container = live_voices_container()) {
-		container->add_child(player);
+		run_user_code2d([&]() { container->add_child(player); });
 	}
 	return player;
 }
@@ -1267,7 +1268,7 @@ void SoundMixer2D::preview_play(SoundMix2D *sound, const Vector2 &global_positio
 	std::vector<String> warned_buses_once;
 	apply_playback_mix(player, sound, picked, volume_offset_db, &warned_buses_once, !use_position);
 	player->set_global_position(global_position);
-	root->add_child(player);
+	run_user_code2d([&]() { root->add_child(player); });
 	player->play();
 	player->connect("finished", Callable(player, "queue_free"), Object::CONNECT_ONE_SHOT);
 	// Looping entries never finish on their own: stop them after 10 s.

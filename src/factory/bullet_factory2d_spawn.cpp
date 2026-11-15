@@ -7,6 +7,7 @@
 #include "core/cached_string_names2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/spawn_report2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 #include "patterns/pattern_inputs2d.hpp"
 
@@ -481,7 +482,8 @@ void BulletFactory2D::populate_attachments_pool(const Ref<PackedScene> attachmen
 	// instantiate() runs the scene's _init (user code): it may free this
 	// factory, so the watch is taken before the first one.
 	const LifeWatch watch = watch_life();
-	Node *inst = attachment_scene->instantiate();
+	Node *inst = nullptr;
+	run_user_code2d([&]() { inst = attachment_scene->instantiate(); });
 	if (watch.died()) {
 		if (inst != nullptr && !inst->is_queued_for_deletion()) {
 			inst->queue_free(); // never joined the tree, nothing owns it
@@ -538,7 +540,7 @@ void BulletFactory2D::populate_attachments_pool(const Ref<PackedScene> attachmen
 			a->queue_free(); // teardown: nothing can own it
 			return false;
 		}
-		container->add_child(a);
+		run_user_code2d([&]() { container->add_child(a); });
 		bullet_attachments_pool.push(a, key);
 		return true;
 	};
@@ -548,7 +550,8 @@ void BulletFactory2D::populate_attachments_pool(const Ref<PackedScene> attachmen
 	}
 
 	for (int i = 1; i < amount_instances; ++i) {
-		Node *later_inst = attachment_scene->instantiate();
+		Node *later_inst = nullptr;
+		run_user_code2d([&]() { later_inst = attachment_scene->instantiate(); });
 		if (watch.died()) {
 			if (later_inst != nullptr && !later_inst->is_queued_for_deletion()) {
 				later_inst->queue_free();

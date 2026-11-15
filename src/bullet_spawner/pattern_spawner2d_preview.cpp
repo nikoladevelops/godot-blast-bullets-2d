@@ -6,6 +6,7 @@
 #include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -800,7 +801,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 		// may free this spawner (refused under the guard, but Godot's own Node
 		// teardown still runs and its exit cleanup deletes the holder) or the
 		// holder itself. Never touch either after that: stop this rebuild.
-		effective_base->add_child(preview.holder);
+		run_user_code2d([&]() { effective_base->add_child(preview.holder); });
 		if (ObjectDB::get_instance(ObjectID(new_holder_id)) != static_cast<Object *>(preview.holder) || shot_owner_dying() || !is_inside_tree()) {
 			preview.holder = nullptr;
 			set_preview_nodes(nullptr, nullptr, nullptr);
@@ -831,7 +832,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 		preview.dots_layer->set_name("Dots");
 		preview.dots_layer->kind = PatternPreviewLayer2D::LAYER_DOTS;
 		apply_preview_z_order(preview.dots_layer);
-		preview.holder->add_child(preview.dots_layer);
+		run_user_code2d([&]() { preview.holder->add_child(preview.dots_layer); });
 	}
 	preview.arrows_layer = Object::cast_to<PatternPreviewLayer2D>(preview.holder->get_node_or_null(NodePath("Arrows")));
 	if (preview.arrows_layer == nullptr) {
@@ -842,7 +843,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 		preview.arrows_layer->set_name("Arrows");
 		preview.arrows_layer->kind = PatternPreviewLayer2D::LAYER_ARROWS;
 		apply_preview_z_order(preview.arrows_layer);
-		preview.holder->add_child(preview.arrows_layer);
+		run_user_code2d([&]() { preview.holder->add_child(preview.arrows_layer); });
 	}
 	set_preview_nodes(preview.holder, preview.dots_layer, preview.arrows_layer);
 	// Quiet collect: the preview must visualize, never scold (e.g. aimed

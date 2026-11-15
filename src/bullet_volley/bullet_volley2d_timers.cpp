@@ -2,6 +2,7 @@
 // BulletFactory2D once per volley per physics frame (run_custom_timers).
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -107,7 +108,7 @@ void BulletVolley2D::run_custom_timers(double delta) {
 			continue;
 		}
 		note_user_code();
-		callback.call();
+		run_user_code2d([&]() { callback.call(); });
 		if (ObjectDB::get_instance(ObjectID(self_id)) != this) {
 			return; // the callback freed this volley
 		}

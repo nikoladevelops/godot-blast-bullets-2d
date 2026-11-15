@@ -8,6 +8,7 @@
 #include "core/graze_targets2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -372,7 +373,7 @@ GrazePreviewLayer2D *PatternSpawner2D::resolve_graze_preview_layer(bool create) 
 		// out of the way. A pure lookup (create == false, e.g. a z-order write)
 		// must never rename or free an unrelated child.
 		existing->set_name(String(GRAZE_PREVIEW_NAME) + "Stale");
-		remove_child(existing);
+		run_user_code2d([&]() { remove_child(existing); });
 		existing->queue_free();
 	}
 	if (layer == nullptr && create) {
@@ -384,7 +385,7 @@ GrazePreviewLayer2D *PatternSpawner2D::resolve_graze_preview_layer(bool create) 
 		apply_preview_z_order(layer);
 		// Internal: never listed by get_children() (pattern markers, scans)
 		// and owner-less: never saved.
-		add_child(layer, false, INTERNAL_MODE_BACK);
+		run_user_code2d([&]() { add_child(layer, false, INTERNAL_MODE_BACK); });
 	}
 	if (layer != nullptr) {
 		graze_preview_layer = layer;

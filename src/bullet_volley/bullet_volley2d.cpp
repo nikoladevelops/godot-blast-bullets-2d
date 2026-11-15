@@ -6,6 +6,7 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/node_baseline2d.hpp"
 #include "core/physics_flush2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -35,7 +36,7 @@ void BulletVolley2D::force_delete() {
 	marked_for_internal_deletion = true;
 	Node *parent = get_parent();
 	if (parent) {
-		parent->remove_child(this);
+		run_user_code2d([&]() { parent->remove_child(this); });
 	}
 	memdelete(this); // Immediate deletion after removal from tree
 }
@@ -596,7 +597,7 @@ void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, Bul
 		is_active = false;
 		active_bullets_counter = 0;
 		set_all_physics_shapes_enabled_for_area(false);
-		bullets_container->add_child(this);
+		run_user_code2d([&]() { bullets_container->add_child(this); });
 		// Released for real: the populate data seeded this life, and a
 		// pooled volley keeps none of its resources (custom data, curves,
 		// texture, material...). No attachment was applied, so no user
@@ -613,7 +614,7 @@ void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, Bul
 	if (factory != nullptr && factory->debug_bullet_event_log_enabled) {
 		factory->debug_log_bullet_event("life", "", get_instance_id(), get_life_id(), amount_bullets, 0);
 	}
-	bullets_container->add_child(this);
+	run_user_code2d([&]() { bullets_container->add_child(this); });
 	// Effect layers first (trail shards rebuilt, factory one-shot bakes
 	// registered, spawn flashes at every bullet): an attachment callback
 	// below that clears bullets fires THIS life's effects.

@@ -1,4 +1,5 @@
 #include "data/bullet_pickup_data2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include "core/cached_string_names2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -325,7 +326,8 @@ Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
 	if (data.is_null()) {
 		return data;
 	}
-	Ref<BulletVolleyData2D> copy = Object::cast_to<BulletVolleyData2D>(data->duplicate(false).ptr());
+	Ref<BulletVolleyData2D> copy;
+	run_user_code2d([&]() { copy = Object::cast_to<BulletVolleyData2D>(data->duplicate(false).ptr()); });
 	if (copy.is_null()) {
 		return copy;
 	}
@@ -353,7 +355,7 @@ Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
 		if (resource == nullptr || std::find(own_ids.begin(), own_ids.end(), resource->get_instance_id()) != own_ids.end()) {
 			continue;
 		}
-		copy->set(name, resource->duplicate(true));
+		run_user_code2d([&]() { copy->set(name, resource->duplicate(true)); });
 	}
 	return copy;
 }

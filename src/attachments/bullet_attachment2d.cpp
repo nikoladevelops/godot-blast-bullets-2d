@@ -2,6 +2,7 @@
 #include "attachments/bullet_attachment_object_pool2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include <godot_cpp/classes/animated_sprite2d.hpp>
 #include <godot_cpp/classes/animation_player.hpp>
@@ -48,22 +49,27 @@ void BulletAttachment2D::_notification(int p_what) {
 }
 
 void BulletAttachment2D::call_on_bullet_spawn() {
+	UserCodeScope2D scope;
 	GDVIRTUAL_CALL(on_bullet_spawn);
 }
 
 void BulletAttachment2D::call_on_bullet_disable() {
+	UserCodeScope2D scope;
 	GDVIRTUAL_CALL(on_bullet_disable);
 }
 
 void BulletAttachment2D::call_on_bullet_enable() {
+	UserCodeScope2D scope;
 	GDVIRTUAL_CALL(on_bullet_enable);
 }
 
 void BulletAttachment2D::call_on_spawn_in_pool() {
+	UserCodeScope2D scope;
 	GDVIRTUAL_CALL(on_spawn_in_pool);
 }
 
 void BulletAttachment2D::call_on_time_scale_changed(double scale) {
+	UserCodeScope2D scope;
 	GDVIRTUAL_CALL(on_time_scale_changed, scale);
 }
 

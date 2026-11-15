@@ -2,6 +2,7 @@
 // knobs and the debug_* introspection used by the test suites.
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
 #include <unordered_set>
@@ -215,6 +216,10 @@ void BulletFactory2D::debug_free_like_release(Object *object) {
 		return;
 	}
 	memdelete(node);
+}
+
+bool BulletFactory2D::debug_in_user_code_scope() {
+	return user_code_depth2d() > 0;
 }
 
 Dictionary BulletFactory2D::debug_validate_spawn_data(const Ref<BulletVolleyData2D> &spawn_data) {

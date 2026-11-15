@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/user_code_scope2d.hpp"
+
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/string_name.hpp>
@@ -29,7 +31,7 @@ template <typename F>
 void guarded_user_call2d(godot::Node *node, EmitGuardState2D &state, F &&fn) {
 	const uint64_t id = (uint64_t)node->get_instance_id();
 	++state.depth;
-	fn();
+	run_user_code2d(fn);
 	if (godot::ObjectDB::get_instance(godot::ObjectID(id)) != static_cast<godot::Object *>(node)) {
 		return; // deleted anyway (cannot happen while the guard refuses): touch nothing
 	}
@@ -49,6 +51,7 @@ class GuardedScope2D {
 	godot::Node *node;
 	EmitGuardState2D &state;
 	uint64_t id;
+	UserCodeScope2D scope; // closed after the destructor body, whatever it returns
 
 public:
 	GuardedScope2D(godot::Node *p_node, EmitGuardState2D &p_state) :

@@ -3,6 +3,7 @@
 #include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "godot_cpp/core/memory.hpp"
 #include "godot_cpp/core/object.hpp"
 
@@ -282,7 +283,7 @@ void BulletVolleyDebugger2D::generate_debug_multimesh(Node *node_entered_contain
 	debugger_last_active_states.emplace_back(debugger_data_provider->is_active_for_debugging());
 
 	// Add the debugger multimesh to the tree so it starts rendering.
-	add_child(debugger_multimesh);
+	run_user_code2d([&]() { add_child(debugger_multimesh); });
 }
 
 Ref<Mesh> BulletVolleyDebugger2D::create_debug_mesh_for_shape(PhysicsServer2D::ShapeType type, const Vector2 &full_size) {

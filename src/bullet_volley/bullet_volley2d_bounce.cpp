@@ -4,6 +4,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -355,7 +356,8 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	bool volley_gone = false;
 	auto read_target = [&](const StringName &name) -> Variant {
 		note_user_code();
-		const Variant v = hit_target->get(name);
+		Variant v;
+		run_user_code2d([&]() { v = hit_target->get(name); });
 		if (!survived_user_code(self_id)) {
 			volley_gone = true;
 			hit_target = nullptr;

@@ -12,6 +12,7 @@
 #include "core/emit_on2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 #include "patterns/pattern_inputs2d.hpp"
 
@@ -195,7 +196,8 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 		// finished with queue_free (the flush then stops: stopped()).
 		guarded_user_call2d(this, emit_guard, [&]() { split_templates.clear(); });
 	}
-	Ref<BulletVolleyData2D> copy = source->duplicate(false);
+	Ref<BulletVolleyData2D> copy;
+	run_user_code2d([&]() { copy = source->duplicate(false); });
 	if (copy.is_null()) {
 		return source;
 	}

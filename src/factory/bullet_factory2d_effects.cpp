@@ -5,6 +5,7 @@
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/emit_guard2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
@@ -160,7 +161,7 @@ MultiMeshInstance2D *BulletFactory2D::fx_create_shard(Node *parent, const Ref<Te
 	// interpolation on, Godot 4.6+ MultiMeshInstance2D inherits the mode and
 	// every instance write would lerp over a tick.
 	shard->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
-	parent->add_child(shard);
+	run_user_code2d([&]() { parent->add_child(shard); });
 	return shard;
 }
 
@@ -186,7 +187,7 @@ void BulletFactory2D::fx_ensure_effects_container() {
 	// Same opt-out as the volley (bullet_volley2d.cpp): shards inherit this
 	// mode, and without the opt-out every one-shot instance write lerps.
 	container->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
-	add_child(container);
+	run_user_code2d([&]() { add_child(container); });
 }
 
 // Frees one bake's shard nodes (zeroed first so this frame never renders

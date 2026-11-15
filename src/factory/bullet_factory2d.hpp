@@ -755,6 +755,9 @@ public:
 	// through the C++ path that skips it. Nodes only (a RefCounted would be
 	// freed under its references).
 	static void debug_free_like_release(Object *object);
+	// True while the plugin runs user code it called (core/user_code_scope2d.hpp):
+	// tests read it from every callback to prove each channel is covered.
+	static bool debug_in_user_code_scope();
 	// Interpolation status. Keys: factory_enabled, project_enabled_2d,
 	// project_enabled_3d, mismatch (bool), hint. Mismatch = bullets look
 	// steppy despite the factory flag, or vice versa.

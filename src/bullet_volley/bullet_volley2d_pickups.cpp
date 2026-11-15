@@ -5,6 +5,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -103,7 +104,7 @@ bool BulletVolley2D::collect_pickup_bullet(int bullet_index, Node2D *collector) 
 		args.push_back(this);
 		args.push_back(bullet_index);
 		args.push_back(pickup->value);
-		pickup->collect_callback.callv(args);
+		run_user_code2d([&]() { pickup->collect_callback.callv(args); });
 		if (!survived_user_code(self_id)) {
 			return false;
 		}

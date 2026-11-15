@@ -11,6 +11,7 @@
 #include "core/live_object2d.hpp"
 #include "core/spawn_report2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
@@ -247,7 +248,7 @@ ShotRefusal2D BulletSpawner2D::shot_prepare() {
 	if (cached_volley_template.is_valid() && cached_spawn_data_id == spawn_id) {
 		volley_data = cached_volley_template;
 	} else {
-		volley_data = Ref<BulletVolleyData2D>(Object::cast_to<BulletVolleyData2D>(spawn_data->duplicate().ptr()));
+		run_user_code2d([&]() { volley_data = Ref<BulletVolleyData2D>(Object::cast_to<BulletVolleyData2D>(spawn_data->duplicate().ptr())); });
 		if (volley_data.is_null()) {
 			return ShotRefusal2D::refuse("BulletSpawner2D::shoot_once: could not duplicate spawn_data.", StringName("no_spawn_data"), true);
 		}

@@ -3,6 +3,7 @@
 #include "core/emit_on2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 #include "laser/laser_volley2d.hpp"
 
@@ -89,7 +90,7 @@ DespawnBoundsPreviewLayer2D *BulletFactory2D::resolve_despawn_preview_layer(bool
 		// of the way. A pure lookup (a z-order write, a setter refreshing an
 		// inactive preview) never renames or frees an unrelated child.
 		existing->set_name(String(DESPAWN_PREVIEW_NAME) + "Stale");
-		remove_child(existing);
+		run_user_code2d([&]() { remove_child(existing); });
 		existing->queue_free();
 	}
 	if (layer == nullptr && create) {
@@ -99,7 +100,7 @@ DespawnBoundsPreviewLayer2D *BulletFactory2D::resolve_despawn_preview_layer(bool
 		layer->set_as_top_level(true);
 		layer->set_z_index(despawn_bounds_preview_z_index);
 		// Internal: never listed by get_children() and owner-less: never saved.
-		add_child(layer, false, INTERNAL_MODE_BACK);
+		run_user_code2d([&]() { add_child(layer, false, INTERNAL_MODE_BACK); });
 	}
 	if (layer != nullptr) {
 		despawn_preview_layer = layer;
@@ -142,7 +143,7 @@ LaserDebugLayer2D *BulletFactory2D::resolve_laser_debug_layer(bool create) {
 		// of the way. A pure lookup (a z-order write, a setter refreshing an
 		// inactive preview) never renames or frees an unrelated child.
 		existing->set_name(String(LASER_DEBUG_LAYER_NAME) + "Stale");
-		remove_child(existing);
+		run_user_code2d([&]() { remove_child(existing); });
 		existing->queue_free();
 	}
 	if (layer == nullptr && create) {
@@ -151,7 +152,7 @@ LaserDebugLayer2D *BulletFactory2D::resolve_laser_debug_layer(bool create) {
 		layer->set_meta(PREVIEW_META_KEY, true);
 		layer->set_as_top_level(true);
 		// Internal: never listed by get_children() and owner-less: never saved.
-		add_child(layer, false, INTERNAL_MODE_BACK);
+		run_user_code2d([&]() { add_child(layer, false, INTERNAL_MODE_BACK); });
 	}
 	if (layer != nullptr) {
 		laser_debug_layer = layer;

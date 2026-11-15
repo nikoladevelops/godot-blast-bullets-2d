@@ -5,6 +5,7 @@
 
 #include "bullet_spawner/bullet_spawner2d.hpp"
 #include "core/physics_flush2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
 using namespace godot;
@@ -351,7 +352,7 @@ void BulletFactory2D::_notification(int p_what) {
 			}
 			remove_volley_from_tracking(volley);
 			if (Node *parent = volley->get_parent()) {
-				parent->remove_child(volley);
+				run_user_code2d([&]() { parent->remove_child(volley); });
 			}
 			volley->queue_free();
 		}
@@ -487,7 +488,7 @@ void BulletFactory2D::add_bullet_containers() {
 	Node *container = memnew(Node);
 	volley_container.set(container);
 	container->set_name("BulletVolleysContainer");
-	add_child(container);
+	run_user_code2d([&]() { add_child(container); });
 }
 
 void BulletFactory2D::add_bullet_attachment_container() {
@@ -495,7 +496,7 @@ void BulletFactory2D::add_bullet_attachment_container() {
 	Node *container = memnew(Node);
 	bullet_attachments_container.set(container);
 	container->set_name("BulletAttachmentsContainer");
-	add_child(container);
+	run_user_code2d([&]() { add_child(container); });
 }
 
 void BulletFactory2D::add_debuggers() {
@@ -504,7 +505,7 @@ void BulletFactory2D::add_debuggers() {
 	volley_debugger.set(debugger);
 	debugger->configure(volley_container.get(), "BulletVolleysDebugger", debugger_color_cached_before_ready);
 	debugger->set_debugger_z_index(debugger_z_index);
-	add_child(debugger);
+	run_user_code2d([&]() { add_child(debugger); });
 }
 
 void BulletFactory2D::apply_debugger_settings(BulletVolleyDebugger2D &debugger) const {

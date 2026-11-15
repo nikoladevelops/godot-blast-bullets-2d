@@ -10,6 +10,7 @@
 #include "core/live_object2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/transform_math2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 #include "patterns/pattern_inputs2d.hpp"
 
@@ -457,7 +458,8 @@ void BulletFactory2D::populate_pickup_pool(const Ref<BulletPickupData2D> &pickup
 		return;
 	}
 	// A pooled volley of this key needs spawn data that carries the transforms.
-	Ref<BulletVolleyData2D> data = pickup->volley_data()->duplicate();
+	Ref<BulletVolleyData2D> data;
+	run_user_code2d([&]() { data = pickup->volley_data()->duplicate(); });
 	TypedArray<Transform2D> transforms;
 	transforms.resize(bullet_count);
 	for (int i = 0; i < bullet_count; ++i) {

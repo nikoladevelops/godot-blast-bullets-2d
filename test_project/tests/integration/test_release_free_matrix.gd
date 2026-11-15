@@ -84,11 +84,13 @@ func _split_chain() -> BulletSplitData2D:
 	return chain
 
 
-## Arms the handler that release-frees `emitter` on the first `sig`.
+## Arms the handler that release-frees `emitter` on the first `sig`. It
+## records whether it ran inside the plugin's user-code scope (every handler
+## must: that scope is what refuses frees and structural calls).
 func _arm(emitter: Object, sig: String, fired: Array) -> void:
 	var free_it := func() -> void:
 		if fired.is_empty() and is_instance_valid(emitter):
-			fired.append(true)
+			fired.append(BulletFactory2D.debug_in_user_code_scope())
 			BulletFactory2D.debug_free_like_release(emitter)
 	emitter.connect(sig, _taking(free_it, _arg_count(emitter, sig)))
 
@@ -164,6 +166,7 @@ func test_freeing_the_spawner_from_its_own_signal(sig: String = use_parameters(_
 			sp.pause_shooting() # while auto-fire still runs (the cap ends it later)
 		await physics(1)
 	assert_false(fired.is_empty(), "%s was raised by the scenario" % sig)
+	assert_true(not fired.is_empty() and fired[0], "%s: its handler ran inside the user-code scope" % sig)
 	await idle(2)
 	assert_false(is_instance_valid(sp), "%s: the freed spawner is gone" % sig)
 	assert_eq(_errors(), [], "%s: freeing the emitter reported nothing" % sig)
@@ -228,6 +231,7 @@ func test_freeing_the_laser_spawner_from_its_own_signal(sig: String = use_parame
 			sp.pause_shooting()
 		await physics(1)
 	assert_false(fired.is_empty(), "%s was raised by the scenario" % sig)
+	assert_true(not fired.is_empty() and fired[0], "%s: its handler ran inside the user-code scope" % sig)
 	await idle(2)
 	assert_false(is_instance_valid(sp), "%s: the freed spawner is gone" % sig)
 	assert_eq(_errors(), [], "%s: freeing the emitter reported nothing" % sig)
@@ -279,6 +283,7 @@ func test_freeing_the_factory_from_its_own_signal(sig: String = use_parameters(_
 				f.reset()
 		await idle(1)
 	assert_false(fired.is_empty(), "%s was raised by the scenario" % sig)
+	assert_true(not fired.is_empty() and fired[0], "%s: its handler ran inside the user-code scope" % sig)
 	await idle(2)
 	assert_false(is_instance_valid(f), "%s: the freed factory is gone" % sig)
 	assert_eq(_errors(), [], "%s: freeing the emitter reported nothing" % sig)
@@ -308,6 +313,7 @@ func test_freeing_a_volley_from_its_own_signal(sig: String = use_parameters(_sig
 			break
 		await physics(1)
 	assert_false(fired.is_empty(), "%s was raised by the scenario" % sig)
+	assert_true(not fired.is_empty() and fired[0], "%s: its handler ran inside the user-code scope" % sig)
 	await idle(2)
 	assert_false(is_instance_valid(v), "%s: the freed volley is gone" % sig)
 	assert_eq(_errors(), [], "%s: freeing the emitter reported nothing" % sig)

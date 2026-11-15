@@ -13,6 +13,7 @@
 #include "core/collision_shape_helper2d.hpp"
 #include "core/color_math2d.hpp"
 #include "core/drop_ref2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "data/bullet_curves_data2d.hpp"
 #include "data/bullet_volley_data2d.hpp"
@@ -824,7 +825,8 @@ _ALWAYS_INLINE_ bool BulletVolley2D::attach_bullet_attachment_internal(int bulle
 		const uint64_t instantiating_id = get_instance_id();
 		const int instantiating_life = volley_generation;
 		const uint64_t instantiating_epoch = collision_epoch_for_bullet(bullet_index);
-		Node *fresh_inst = attachment_scene->instantiate();
+		Node *fresh_inst = nullptr;
+		run_user_code2d([&]() { fresh_inst = attachment_scene->instantiate(); });
 		if (!survived_user_code(instantiating_id) || volley_generation != instantiating_life || collision_epoch_for_bullet(bullet_index) != instantiating_epoch) {
 			if (fresh_inst != nullptr && !fresh_inst->is_queued_for_deletion()) {
 				fresh_inst->queue_free(); // nothing owns it any more
@@ -918,7 +920,7 @@ _ALWAYS_INLINE_ bool BulletVolley2D::attach_bullet_attachment_internal(int bulle
 		if (instance_alive && !attachment_instance->is_inside_tree()) {
 			factory->heal_owned_children(); // a script may have freed the container
 			if (Node *container = factory->bullet_attachments_container.get()) {
-				container->add_child(attachment_instance);
+				run_user_code2d([&]() { container->add_child(attachment_instance); });
 			}
 		}
 	} else {
