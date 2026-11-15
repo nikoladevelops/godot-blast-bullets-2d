@@ -572,8 +572,8 @@ Not covered yet: the recipe restores position, velocity and lifetime only, so ho
 
 ## Rules worth knowing
 
-- **Inside signal handlers**, structural factory calls (`reset()`, `free_*()`, `populate_*()`) are refused: use their `*_deferred` versions (for example `factory.reset_deferred()`). Editing bullets, spawning and clearing work anywhere.
-- **Free volleys with `queue_free()`**, never `free()`; better, let the pool handle them. A volley returned to the pool is a stale handle: do not keep using a reference after its bullets are gone.
+- **Inside the plugin's callbacks** (signal handlers, attachment and timer callbacks, a resource being released) and inside Godot's physics query flush, structural calls (`reset()`, `free_*()`, `populate_*()`, `set_collision_shape_runtime()`) are refused with one error: run them with `call_deferred(...)` or their `*_deferred` versions (for example `factory.reset_deferred()`). Everywhere else they run at once, a physics frame included. Editing bullets, spawning and clearing work anywhere.
+- **`free()` inside a plugin callback acts like `queue_free()`**: the volley, laser, spawner or factory stays valid until the end of the frame, then it is gone (Godot's own advice for freeing during a signal). Better, let the pool handle volleys. A volley returned to the pool is a stale handle: do not keep using a reference after its bullets are gone.
 - **Duplicate shared resources before editing them from code** (`data.duplicate()`), or every spawner using them changes.
 - **Your scripts may use `_ready()`, `_process()` and `_physics_process()`** on the factory and spawners: the plugin does its work through notifications, so both run.
 - **Collision signals arrive during the physics step** and the bullet is alive in the handler. Whether it dies is decided afterwards: lower its hit count in the handler (`volley.set_bullet_collision_count(bullet_index, 0)`) and it survives.

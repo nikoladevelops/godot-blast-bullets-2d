@@ -43,7 +43,7 @@ You can call `BulletFactory2D.spawn_volley()` yourself, but for a bullet hell **
 | Reward near misses | `graze_enabled`, `graze_node_group`, and one or more `GrazeZone2D` in `graze_zones` |
 | Cap the screen | `max_live_bullets` on the spawner (0 = unlimited): shots are skipped with `volley_skipped("over_budget")` |
 | Move the boss | `movement_enabled` with a `Path2D` in `movement_path`; shots inherit its speed (`inherit_movement_velocity`) |
-| Wipe the screen (bomb, player death, phase change) | `factory.clear_active_bullets()` (or the `_deferred` twin from a handler) |
+| Wipe the screen (bomb, player death, phase change) | `factory.clear_active_bullets()` (works inside handlers too) |
 | Stop and resume | `pause_shooting()`, `resume_shooting()`, `reset_shooting()`; `shoot_once()` for scripted shots |
 | Boss dies mid-attack | `orphaned_volleys` decides if its bullets keep flying or vanish |
 
@@ -123,8 +123,8 @@ $Boss.emitter_enabled = true                             # timing: $Boss.emitter
 
 ## 4. Gotchas that bite first-timers
 
-- **Structural calls** (`reset`, `free_*`, `populate_*`) are rejected inside physics frames and signal handlers: use the `*_deferred` versions there.
-- Use `queue_free()` on volleys, never `free()`. A pooled volley can be handed out again later, so do not keep a stale reference to an expired one.
+- **Structural calls** (`reset`, `free_*`, `populate_*`) are refused inside the plugin's callbacks (signal handlers, attachment and timer callbacks) and Godot's physics query flush: use `call_deferred(...)` or the `*_deferred` versions there. Anywhere else they run at once.
+- `free()` inside a plugin callback acts like `queue_free()` (gone at the end of the frame). A pooled volley can be handed out again later, so do not keep a stale reference to an expired one.
 - A spawner that is not ready, has no factory or no spawn data skips its shot and says why in `volley_skipped`. Check the editor warnings on the node (`get_setup_warnings()`).
 - Not supported: Y-sort, polygon collision shapes, bullet-to-bullet collision, save/load of live bullets.
 
