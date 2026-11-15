@@ -396,7 +396,25 @@ func origins(v: BulletVolley2D) -> Array:
 	return out
 
 
-## The smallest distance between any two of `points` (INF for fewer than 2).
+## The trail shards of a volley (canvas items, not nodes): one row per shard
+## of every trail layer (see FXShard2D::describe: multimesh, texture, material, modulate, z_index, z_as_relative, visibility_layer, light_mask, visible).
+func trail_shard_draws(v: BulletVolley2D) -> Array:
+	var out: Array = []
+	for bake in v.debug_get_effect_layers_info()["trail_bakes"]:
+		out.append_array(bake["shard_draws"])
+	return out
+
+
+## The one-shot effect shards of `f` (volley bakes and the manual hatch's):
+## one row per shard (see FXShard2D::describe: multimesh, texture, material, modulate, z_index, z_as_relative, visibility_layer, light_mask, visible).
+func effect_shard_draws(f: BulletFactory2D = null) -> Array:
+	var state: Dictionary = (f if f != null else factory).debug_get_effect_state()
+	var out: Array = []
+	for bake in state["bakes"] + state["manual"]:
+		out.append_array(bake["shard_draws"])
+	return out
+
+
 ## Problems in what the plugin hands the GPU: every float of every
 ## MultiMesh buffer under `root` (bullet volleys, effect and trail shards, the
 ## debugger), every laser body vertex and every look pose must be finite, and
@@ -412,9 +430,14 @@ func render_data_problems(root: Node, bound := 1.0e30) -> Array:
 		var mmi := n as MultiMeshInstance2D
 		if mmi != null and mmi.multimesh != null:
 			drawn.append(mmi.multimesh)
-		if n is BulletFactory2D: # the debugger's shapes are canvas items, not nodes
+		if n is BulletFactory2D: # the debugger's shapes and effect shards are canvas items, not nodes
 			for m in (n as BulletFactory2D).debug_get_debugger_meshes():
 				drawn.append(m["multimesh"])
+			for row in effect_shard_draws(n as BulletFactory2D):
+				drawn.append(row["multimesh"])
+		if n is BulletVolley2D: # its trail shards too
+			for row in trail_shard_draws(n as BulletVolley2D):
+				drawn.append(row["multimesh"])
 		for mm: MultiMesh in drawn:
 			var buf: PackedFloat32Array = mm.buffer
 			var stride := 8 + (4 if mm.use_colors else 0) + (4 if mm.use_custom_data else 0)
@@ -439,6 +462,7 @@ func render_data_problems(root: Node, bound := 1.0e30) -> Array:
 	return out
 
 
+## The smallest distance between any two of `points` (INF for fewer than 2).
 func min_pair_distance(points: Array) -> float:
 	var best := INF
 	for a in points.size():

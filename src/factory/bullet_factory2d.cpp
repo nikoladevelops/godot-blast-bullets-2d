@@ -267,6 +267,23 @@ void BulletFactory2D::_notification(int p_what) {
 		native_ready();
 		return;
 	}
+	if (p_what == NOTIFICATION_DRAW) {
+		// A texture filter / repeat change here or on an ancestor redraws the
+		// factory: the effect shards copy the container's new effective
+		// value, as child nodes set to "Parent Node" would inherit it.
+		if (Node2D *container = sprite_effects_container.get()) {
+			for (std::vector<FXOneShotBake> *list : { &fx_bakes, &fx_manual_bakes }) {
+				for (FXOneShotBake &bake : *list) {
+					for (const std::unique_ptr<FXShard2D> &shard : bake.shards) {
+						if (shard != nullptr) {
+							shard->sync_texture_settings(container);
+						}
+					}
+				}
+			}
+		}
+		return;
+	}
 	if (p_what == NOTIFICATION_ENTER_TREE) {
 		factories_in_tree.push_back(this);
 		// The physics flush runs before the SceneTree's physics_frame

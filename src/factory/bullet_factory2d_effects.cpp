@@ -45,7 +45,7 @@ static void fx_apply_slot_spin(BulletFactory2D::FXOneShotBake &bake, int slot_in
 		return;
 	}
 	BulletFactory2D::FXOneShotSlot &slot = bake.slots[slot_index];
-	if (!slot.active || slot.last_shard < 0 || slot.last_shard >= (int)bake.shards.size() || bake.shards[slot.last_shard].ptr == nullptr) {
+	if (!slot.active || slot.last_shard < 0 || slot.last_shard >= (int)bake.shards.size() || bake.shards[slot.last_shard] == nullptr) {
 		return;
 	}
 	if (!slot.fixed.is_finite()) {
@@ -90,7 +90,7 @@ static void fx_refresh_slot_color(BulletFactory2D::FXOneShotBake &bake, int slot
 		return;
 	}
 	BulletFactory2D::FXOneShotSlot &slot = bake.slots[slot_index];
-	if (!slot.active || slot.last_shard < 0 || slot.last_shard >= (int)bake.shards.size() || bake.shards[slot.last_shard].ptr == nullptr) {
+	if (!slot.active || slot.last_shard < 0 || slot.last_shard >= (int)bake.shards.size() || bake.shards[slot.last_shard] == nullptr) {
 		return;
 	}
 	Color tint(1, 1, 1, 1);
@@ -124,8 +124,7 @@ Vector2 BulletFactory2D::fx_quad_size_for_texture(const Ref<Texture2D> &tex) {
 	return frame_draw_size2d(tex, Vector2(32, 32));
 }
 
-MultiMeshInstance2D *BulletFactory2D::fx_create_shard(Node *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors) {
-	MultiMeshInstance2D *shard = memnew(MultiMeshInstance2D);
+std::unique_ptr<FXShard2D> BulletFactory2D::fx_create_shard(CanvasItem *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors) {
 	Ref<MultiMesh> mm;
 	mm.instantiate();
 	mm->set_transform_format(MultiMesh::TRANSFORM_2D);
@@ -145,23 +144,20 @@ MultiMeshInstance2D *BulletFactory2D::fx_create_shard(Node *parent, const Ref<Te
 			mm->set_instance_color(i, Color(1, 1, 1, 1));
 		}
 	}
-	shard->set_multimesh(mm);
-	shard->set_texture(tex);
-	if (mat.is_valid()) {
-		shard->set_material(mat);
-	}
-	shard->set_modulate(col);
-	shard->set_z_index(z);
-	shard->set_z_as_relative(z_rel);
-	shard->set_visibility_layer(vis);
-	shard->set_light_mask(light);
-	shard->set_visible(false);
-	// The plugin runs its own physics interpolation (same opt-out as the
-	// volley, the debugger and the attachments): with tree physics
-	// interpolation on, Godot 4.6+ MultiMeshInstance2D inherits the mode and
-	// every instance write would lerp over a tick.
-	shard->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
-	run_user_code2d([&]() { parent->add_child(shard); });
+	// A canvas item, never a node: creating, showing and hiding it runs no
+	// user code (no node_added, no visibility_changed), and no script can
+	// free it. It opts out of the engine's interpolation like the node did
+	// (the plugin interpolates the instance writes itself).
+	std::unique_ptr<FXShard2D> shard(new FXShard2D());
+	shard->multimesh = mm;
+	shard->texture = tex;
+	shard->material = mat;
+	shard->modulate = col;
+	shard->z_index = z;
+	shard->z_as_relative = z_rel;
+	shard->visibility_layer = vis;
+	shard->light_mask = light;
+	shard->create(parent);
 	return shard;
 }
 
@@ -190,64 +186,15 @@ void BulletFactory2D::fx_ensure_effects_container() {
 	run_user_code2d([&]() { add_child(container); });
 }
 
-// Frees one bake's shard nodes (zeroed first so this frame never renders
-// stale) and drops the record. Queue_free is deferred-safe by contract, so
-// teardown and reseed paths share it.
+// Frees one bake's shards (their canvas items go with them) and drops the
+// record. Runs no user code, so teardown and reseed paths share it.
 void BulletFactory2D::fx_erase_bake(FXOneShotBake &bake) {
-	for (size_t s = 0; s < bake.shards.size(); ++s) {
-		MultiMeshInstance2D *shard = bake.shards[s].get();
-		if (shard == nullptr) {
-			continue; // never made, or freed by a script
-		}
-		Ref<MultiMesh> mm = shard->get_multimesh();
-		if (mm.is_valid()) {
-			const Transform2D hidden = FX_HIDDEN_TRANSF;
-			for (int i = 0; i < mm->get_instance_count(); ++i) {
-				mm->set_instance_transform_2d(i, hidden);
-			}
-		}
-		shard->queue_free();
-	}
 	bake.shards.clear();
 	bake.shard_multimeshes.clear();
 	bake.slots.clear();
 	bake.anim.clear();
 	bake.active_count = 0;
 	bake.ring_cursor = 0;
-}
-
-void BulletFactory2D::fx_queue_visibility(MultiMeshInstance2D *node, bool visible) {
-	if (node == nullptr || node->is_queued_for_deletion()) {
-		return;
-	}
-	FXVisibilityWrite2D write;
-	write.id = (uint64_t)node->get_instance_id();
-	write.node = node;
-	write.visible = visible;
-	fx_visibility_writes.push_back(write);
-}
-
-void BulletFactory2D::fx_apply_queued_visibility() {
-	if (fx_visibility_writes.empty()) {
-		return;
-	}
-	// Swapped out: a handler may queue more writes (a nested clear or an
-	// effect spawn), which must not grow the batch being iterated.
-	std::vector<FXVisibilityWrite2D> pending;
-	pending.swap(fx_visibility_writes);
-	const LifeWatch watch = watch_life();
-	for (const FXVisibilityWrite2D &write : pending) {
-		if (watch.died()) {
-			return; // a handler freed the factory: no bake or shard may be reached again
-		}
-		// A handler may have freed the shard (or its container): ids are never
-		// reused, so a mismatch is a freed node and is skipped.
-		if (ObjectDB::get_instance(ObjectID(write.id)) != (Object *)write.node) {
-			continue;
-		}
-		note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
-		write.node->set_visible(write.visible);
-	}
 }
 
 bool BulletFactory2D::fx_register_volley_bake(uint64_t volley_id, int layer_index, const Ref<EffectLayerData2D> &layer, int amount_bullets) {
@@ -273,18 +220,12 @@ bool BulletFactory2D::fx_register_volley_bake(uint64_t volley_id, int layer_inde
 	const int ring = fx_ring_size_for_layer(layer, amount_bullets);
 	bake.slots.assign(ring, FXOneShotSlot());
 	const std::vector<Ref<Texture2D>> &frames = bake.anim.frames;
-	// Each shard is add_child'ed (SceneTree.node_added, the container's
-	// child_entered_tree: user code): never touch this factory once it died,
-	// and never create the next shard into a container a handler freed.
-	const LifeWatch watch = watch_life();
+	// Shards are canvas items: building them runs no user code.
+	Node2D *container = sprite_effects_container.get();
 	for (size_t f = 0; f < frames.size(); ++f) {
-		MultiMeshInstance2D *shard = fx_create_shard(sprite_effects_container.get(), frames[f], fx_quad_size_for_texture(frames[f]), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, ring, true);
-		bake.add_shard(shard);
-		if (watch.died() || sprite_effects_container.get() == nullptr) {
-			return false; // the factory (or the container a handler freed) is gone: the shards went with it
-		}
+		bake.add_shard(fx_create_shard(container, frames[f], fx_quad_size_for_texture(frames[f]), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, ring, true));
 	}
-	fx_bakes.push_back(bake);
+	fx_bakes.push_back(std::move(bake));
 	return true;
 }
 
@@ -343,7 +284,7 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 	FXOneShotSlot &slot = bake.slots[bake.ring_cursor];
 	const int slot_index = bake.ring_cursor;
 	bake.ring_cursor = (bake.ring_cursor + 1) % (int)bake.slots.size();
-	if (slot.active && slot.last_shard >= 0 && slot.last_shard < (int)bake.shards.size() && bake.shards[slot.last_shard].ptr != nullptr) {
+	if (slot.active && slot.last_shard >= 0 && slot.last_shard < (int)bake.shards.size() && bake.shards[slot.last_shard] != nullptr) {
 		bake.shard_multimesh(slot.last_shard)->set_instance_transform_2d(slot_index, FX_HIDDEN_TRANSF);
 	} else if (!slot.active) {
 		++bake.active_count;
@@ -384,7 +325,7 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 		spun = spun.rotated_local(Math::fposmod(layer->spin_degrees_per_sec * Math::PI / 180.0 * slot.start_age, Math::TAU));
 	}
 	slot.last_angle = spun.is_finite() ? spun.get_rotation() : t.get_rotation();
-	if (frame >= 0 && frame < (int)bake.shards.size() && bake.shards[frame].ptr != nullptr) {
+	if (frame >= 0 && frame < (int)bake.shards.size() && bake.shards[frame] != nullptr) {
 		Transform2D local = spun;
 		if (const Node2D *container = sprite_effects_container.get()) {
 			const Transform2D node_global = container->get_global_transform();
@@ -401,24 +342,10 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 			bake.shard_multimesh(frame)->set_instance_transform_2d(slot_index, local);
 			slot.angle_shard = frame;
 			fx_refresh_slot_color(bake, slot_index, slot.start_age, true);
-			// LAST write of the fire: set_visible runs the shard's
-			// visibility_changed handlers (user code). A handler that frees the
-			// volley owning this bake is refused by the volley's emit guard
-			// (finished with queue_free()), so the bake it would have
-			// unregistered stays alive for this call; nothing of the bake is
-			// touched afterwards either way.
-			MultiMeshInstance2D *shard_node = bake.shards[frame].get();
-			// An already visible shard: set_visible(true) is a no-op, so the
-			// handler can never run and the guard lookup is skipped (fires
-			// on an occupied shard stay exactly as cheap as before).
-			if (shard_node != nullptr && !shard_node->is_visible()) {
-				note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
-				BulletVolley2D *owner = bake.volley_id != 0 ? Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(bake.volley_id))) : nullptr;
-				if (owner != nullptr) {
-					guarded_user_call2d(owner, owner->emit_guard, [&]() { shard_node->set_visible(true); });
-				} else {
-					shard_node->set_visible(true);
-				}
+			// A canvas item: showing it runs no user code.
+			FXShard2D *shard = bake.shards[frame].get();
+			if (!shard->is_visible()) {
+				shard->set_visible(true);
 			}
 		}
 	}
@@ -470,9 +397,6 @@ void BulletFactory2D::age_fx_effects(double delta) {
 		}
 		++m;
 	}
-	// Only now run the queued visibility handlers: the bake vectors above may
-	// no longer be held (a handler can register a bake or clear the hatch).
-	fx_apply_queued_visibility();
 }
 
 void BulletFactory2D::age_fx_bake(FXOneShotBake &bake) {
@@ -494,7 +418,7 @@ void BulletFactory2D::age_fx_bake(FXOneShotBake &bake) {
 		}
 		const double age = slot.start_age + (fx_clock - slot.birth);
 		if (!Math::is_finite(age) || age >= slot.duration) {
-			if (slot.last_shard >= 0 && slot.last_shard < (int)bake.shards.size() && bake.shards[slot.last_shard].ptr != nullptr) {
+			if (slot.last_shard >= 0 && slot.last_shard < (int)bake.shards.size() && bake.shards[slot.last_shard] != nullptr) {
 				bake.shard_multimesh(slot.last_shard)->set_instance_transform_2d((int)s, FX_HIDDEN_TRANSF);
 			}
 			slot.active = false;
@@ -515,11 +439,11 @@ void BulletFactory2D::age_fx_bake(FXOneShotBake &bake) {
 		bool fresh = false;
 		if (frame != slot.last_shard && frame >= 0 && frame < (int)bake.shards.size()) {
 			fresh = true;
-			if (slot.last_shard >= 0 && slot.last_shard < (int)bake.shards.size() && bake.shards[slot.last_shard].ptr != nullptr) {
+			if (slot.last_shard >= 0 && slot.last_shard < (int)bake.shards.size() && bake.shards[slot.last_shard] != nullptr) {
 				bake.shard_multimesh(slot.last_shard)->set_instance_transform_2d((int)s, FX_HIDDEN_TRANSF);
 			}
 			slot.last_shard = frame;
-			if (bake.shards[frame].ptr != nullptr) {
+			if (bake.shards[frame] != nullptr) {
 				Transform2D local = slot.fixed;
 				if (container != nullptr) {
 					const Transform2D node_global = container->get_global_transform();
@@ -530,9 +454,9 @@ void BulletFactory2D::age_fx_bake(FXOneShotBake &bake) {
 				if (local.get_origin().is_finite()) {
 					bake.shard_multimesh(frame)->set_instance_transform_2d((int)s, local);
 					slot.angle_shard = frame;
-					// set_visible is user code (visibility_changed): queued, so
-					// no bake is held while it runs (see fx_queue_visibility).
-					fx_queue_visibility(bake.shards[frame].get(), true);
+					if (!bake.shards[frame]->is_visible()) {
+						bake.shards[frame]->set_visible(true);
+					}
 				}
 			}
 		}
@@ -547,7 +471,10 @@ void BulletFactory2D::age_fx_bake(FXOneShotBake &bake) {
 		}
 	}
 	for (size_t s = 0; s < bake.shards.size(); ++s) {
-		fx_queue_visibility(bake.shards[s].get(), occupancy[s] > 0);
+		FXShard2D *shard = bake.shards[s].get();
+		if (shard != nullptr && shard->is_visible() != (occupancy[s] > 0)) {
+			shard->set_visible(occupancy[s] > 0);
+		}
 	}
 }
 
@@ -582,9 +509,9 @@ static bool fx_shards_match_layer(const BulletFactory2D::FXOneShotBake &bake, co
 	if ((int)bake.slots.size() != fx_ring_size_for_layer(layer, 32)) {
 		return false;
 	}
-	for (const OwnedNode2D<MultiMeshInstance2D> &shard : bake.shards) {
-		if (const MultiMeshInstance2D *node = shard.get()) {
-			return node->get_material() == layer->material && node->get_modulate() == layer->self_modulate && node->get_z_index() == layer->z_index && node->is_z_relative() == layer->z_as_relative && node->get_visibility_layer() == (uint32_t)layer->visibility_layer && node->get_light_mask() == layer->light_mask;
+	for (const std::unique_ptr<FXShard2D> &shard : bake.shards) {
+		if (shard != nullptr) {
+			return shard->material == layer->material && shard->modulate == layer->self_modulate && shard->z_index == layer->z_index && shard->z_as_relative == layer->z_as_relative && shard->visibility_layer == layer->visibility_layer && shard->light_mask == layer->light_mask;
 		}
 	}
 	return true;
@@ -688,16 +615,12 @@ int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const 
 	const int ring = fx_ring_size_for_layer(layer, 32);
 	bake.slots.assign(ring, FXOneShotSlot());
 	const std::vector<Ref<Texture2D>> &frames = bake.anim.frames;
-	// Each shard is add_child'ed (SceneTree.node_added, the container's
-	// child_entered_tree: user code): never touch this factory once it died.
-	const LifeWatch watch = watch_life();
+	// Shards are canvas items: building them runs no user code.
+	Node2D *container = sprite_effects_container.get();
 	for (size_t f = 0; f < frames.size(); ++f) {
-		bake.add_shard(fx_create_shard(sprite_effects_container.ptr, frames[f], fx_quad_size_for_texture(frames[f]), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, ring, true));
-		if (watch.died() || sprite_effects_container.get() == nullptr) {
-			return -1; // the factory (or the container a handler freed) is gone: the shards went with it
-		}
+		bake.add_shard(fx_create_shard(container, frames[f], fx_quad_size_for_texture(frames[f]), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, ring, true));
 	}
-	fx_manual_bakes.push_back(bake);
+	fx_manual_bakes.push_back(std::move(bake));
 	return fx_fire_into_bake(fx_manual_bakes[fx_manual_bakes.size() - 1], at);
 }
 
@@ -714,16 +637,15 @@ void BulletFactory2D::clear_sprite_effects() {
 			bake.slots[s].last_shard = -1;
 		}
 		for (size_t s = 0; s < bake.shards.size(); ++s) {
-			if (MultiMeshInstance2D *node = bake.shards[s].get()) {
-				Ref<MultiMesh> mm = node->get_multimesh();
+			if (FXShard2D *shard = bake.shards[s].get()) {
+				const Ref<MultiMesh> &mm = shard->get_multimesh();
 				if (mm.is_valid()) {
 					const Transform2D hidden = FX_HIDDEN_TRANSF;
 					for (int k = 0; k < mm->get_instance_count(); ++k) {
 						mm->set_instance_transform_2d(k, hidden);
 					}
 				}
-				// set_visible is user code: queued, applied once no bake is held.
-				fx_queue_visibility(node, false);
+				shard->set_visible(false);
 			}
 		}
 		bake.active_count = 0;
@@ -733,7 +655,6 @@ void BulletFactory2D::clear_sprite_effects() {
 		fx_erase_bake(fx_manual_bakes[i]);
 	}
 	fx_manual_bakes.clear();
-	fx_apply_queued_visibility();
 }
 
 void BulletFactory2D::debug_set_effect_log_enabled(bool enabled) {
@@ -829,12 +750,19 @@ Dictionary BulletFactory2D::debug_get_effect_state() const {
 		e["layer"] = bake.layer_index;
 		e["active"] = bake.active_count;
 		e["slots"] = (int)bake.slots.size();
-		const MultiMeshInstance2D *first = bake.shards.empty() ? nullptr : bake.shards[0].get();
+		const FXShard2D *first = bake.shards.empty() ? nullptr : bake.shards[0].get();
 		if (first != nullptr) {
-			e["z_index"] = first->get_z_index();
-			e["visibility_layer"] = first->get_visibility_layer();
-			e["light_mask"] = first->get_light_mask();
+			e["z_index"] = first->z_index;
+			e["visibility_layer"] = first->visibility_layer;
+			e["light_mask"] = first->light_mask;
 		}
+		// What each shard draws (tests decode the buffers; the shards are
+		// canvas items, not nodes).
+		Array shard_rows;
+		for (const std::unique_ptr<FXShard2D> &shard : bake.shards) {
+			shard_rows.push_back(shard != nullptr ? shard->describe() : Dictionary());
+		}
+		e["shard_draws"] = shard_rows;
 		int busy = 0;
 		std::vector<uint8_t> seen(bake.shards.size(), 0);
 		for (size_t s = 0; s < bake.slots.size(); ++s) {

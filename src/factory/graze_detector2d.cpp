@@ -33,7 +33,6 @@ void GrazeDetector2D::set_config(const Config &p_config) {
 	if (p_config.source != config.source || p_config.node_group != config.node_group) {
 		// Other targets altogether: volleys meet new list uids and treat
 		// every slot as changed.
-		++mutations;
 		lists.clear();
 	}
 	if (p_config.target_path != config.target_path) {
@@ -53,7 +52,6 @@ void GrazeDetector2D::mark_due() {
 }
 
 void GrazeDetector2D::clear_lists() {
-	++mutations;
 	lists.clear();
 }
 
@@ -89,7 +87,6 @@ GrazeTargetList2D *GrazeDetector2D::list_for_group(const StringName &group, Bull
 		}
 	}
 	if (list == nullptr) {
-		++mutations;
 		// A new list: idle ones go first (never one of a live reader of this
 		// sweep), then it is created.
 		for (size_t i = 0; i < lists.size();) {
@@ -110,7 +107,6 @@ GrazeTargetList2D *GrazeDetector2D::list_for_group(const StringName &group, Bull
 		list->group = by_group ? group : StringName();
 		list->factory_id = factory_id;
 	} else if (by_group && lists.size() > 1 && (sweep & 63) == 0) {
-		++mutations;
 		// Now and then: drop this factory's groups nobody asked about.
 		for (size_t i = 0; i < lists.size();) {
 			const GrazeTargetList2D &l = *lists[i];
@@ -224,7 +220,6 @@ void GrazeDetector2D::scan(const StringName &group, SceneTree *tree, const World
 }
 
 void GrazeDetector2D::update(GrazeTargetList2D &list, BulletFactory2D &factory) {
-	++mutations;
 	const uint64_t sweep = factory.get_sweep_counter();
 	const uint64_t factory_id = factory.get_instance_id();
 	const uint64_t epoch = factory.get_user_code_epoch();

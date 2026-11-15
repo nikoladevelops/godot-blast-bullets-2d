@@ -1370,15 +1370,14 @@ func test_whiten_reads_an_atlas_region_only_inside_its_atlas() -> void:
 
 
 func test_every_frame_of_a_long_animation_bakes() -> void:
-	# No frame cap: a 30-frame layer bakes all 30 frames (one shard node each),
+	# No frame cap: a 30-frame layer bakes all 30 frames (one shard each),
 	# as a trail and as a one-shot, with nothing truncated or warned.
 	var layer := _make_layer(1, 30)
 	assert_true(factory.spawn_layer_effect(layer, Transform2D.IDENTITY) >= 0, "fires")
 	assert_eq(factory.debug_get_effect_state()["manual_frames"], 30, "every frame baked")
 	var trail := _make_layer(0, 30)
 	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 0.0, [trail], false))
-	var shards := v.get_children().filter(func(c): return c is MultiMeshInstance2D)
-	assert_eq(shards.size(), 30, "one trail shard per frame")
+	assert_eq(trail_shard_draws(v).size(), 30, "one trail shard per frame")
 	expect_no_errors("no error")
 	expect_warning_sequence([], "no truncation warning")
 
@@ -1457,11 +1456,6 @@ func test_manual_hatch_rebuilds_on_look_edits() -> void:
 	await _settle(factory)
 	var layer := _make_layer(3, 2)
 	assert_true(factory.spawn_layer_effect(layer, Transform2D(0.0, Vector2(60, 0))) >= 0, "fires")
-	var container: Node = null
-	for c in factory.get_children(true):
-		if c.name == "SpriteEffectsContainer":
-			container = c
-	assert_not_null(container, "the effects container")
 	layer.self_modulate = Color(1, 0, 0, 1)
 	layer.z_index = 9
 	var mat := CanvasItemMaterial.new()
@@ -1470,9 +1464,8 @@ func test_manual_hatch_rebuilds_on_look_edits() -> void:
 	assert_true(factory.spawn_layer_effect(layer, Transform2D(0.0, Vector2(60, 0))) >= 0, "fires again")
 	await idle(1)
 	var looks: Array = []
-	for c in container.get_children():
-		if c is MultiMeshInstance2D and is_instance_valid(c) and not c.is_queued_for_deletion():
-			looks.append([c.modulate, c.z_index, c.material == mat, (c as MultiMeshInstance2D).multimesh.instance_count])
+	for row in effect_shard_draws():
+		looks.append([row["modulate"], row["z_index"], row["material"] == mat, (row["multimesh"] as MultiMesh).instance_count])
 	assert_gt(looks.size(), 0, "shards exist")
 	for l in looks:
 		assert_eq(l, [Color(1, 0, 0, 1), 9, true, 7], "every shard carries the new look")
@@ -1506,11 +1499,9 @@ func test_a_full_reset_re_bakes_effect_layer_art() -> void:
 
 func _visible_effect_shards() -> int:
 	var n := 0
-	for c in factory.get_children(true):
-		if c.name == "SpriteEffectsContainer" and not c.is_queued_for_deletion():
-			for s in c.get_children():
-				if s is MultiMeshInstance2D and s.visible:
-					n += 1
+	for row in effect_shard_draws():
+		if row["visible"]:
+			n += 1
 	return n
 
 
@@ -1584,12 +1575,7 @@ func test_pooled_reuse_without_layers_starts_clean() -> void:
 	assert_eq(int(info.get("trail_bake_count", -1)), 0, "no trail bake for the new life")
 	for bake in factory.debug_get_effect_state().get("bakes", []):
 		assert_ne(int(bake.get("volley", 0)), int(again.get_instance_id()), "no one-shot bake routed to the reused volley")
-	await idle(1) # let the cleared trail shard nodes finish queue_free
-	var strays := 0
-	for child in again.get_children():
-		if child is MultiMeshInstance2D:
-			strays += 1
-	assert_eq(strays, 0, "the old trail shard nodes are gone, not drawn")
+	assert_eq(trail_shard_draws(again).size(), 0, "the old trail shards are gone, not drawn")
 	for i in 60:
 		await physics()
 		if not again.is_bullet_status_enabled(0):
@@ -1648,104 +1634,6 @@ func test_pooled_reuse_with_different_layers_uses_only_the_new_ones() -> void:
 			spawn_rows += 1
 	assert_eq(hit_rows, 1, "exactly one new On Hit")
 	assert_eq(spawn_rows, 0, "the old On Spawn never fired on the new life")
-
-
-## One-shot shards are children of the factory's effects container, so a
-## visibility_changed handler may free the volley that fired them (only the
-## emitter itself and its ancestors are the engine's own boundary). The fire
-## path must survive it: the volley's emit guard refuses the free and finishes
-## it with queue_free(), nothing of the bake is used after user code, and the
-## books stay balanced.
-func test_a_visibility_changed_handler_that_frees_the_volley_is_survived() -> void:
-	var layer := _make_layer(EffectLayerData2D.EFFECT_ON_CLEAR, 1)
-	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 0.0, [layer]))
-	await idle(1)
-	var shard: MultiMeshInstance2D = null
-	for c in factory.get_node("SpriteEffectsContainer").get_children():
-		if c is MultiMeshInstance2D:
-			shard = c
-			break
-	assert_not_null(shard, "the one-shot shard exists")
-	var freed := [false]
-	shard.visibility_changed.connect(func() -> void:
-		if not freed[0] and is_instance_valid(v):
-			freed[0] = true
-			v.free())
-	v.clear_all_bullets()
-	assert_true(freed[0], "the handler ran from the fire's set_visible")
-	assert_true(is_instance_valid(v), "a refused free keeps the volley alive until frame end")
-	assert_true(v.is_queued_for_deletion(), "the refused free finishes with queue_free")
-	await idle(2)
-	assert_false(is_instance_valid(v), "the volley is gone")
-	var books: Dictionary = factory.debug_assert_no_dangling()
-	assert_true(books["ok"], str(books["error"]))
-	expect_no_errors()
-
-
-## age_fx_effects holds no FXOneShotBake& across user code: a shard's
-## visibility_changed handler may register another manual effect, which
-## reallocates fx_manual_bakes. Aging must resume on the moved vector (both
-## bakes stay intact, both effects play), never on freed memory.
-## tools/run_sanitizer_tests.py runs this under AddressSanitizer.
-func test_registering_a_manual_effect_from_a_shard_visibility_handler_is_survived() -> void:
-	var layer := _make_layer(EffectLayerData2D.EFFECT_ON_CLEAR, 2) # a frame change at 0.1 s
-	var other := _make_layer(EffectLayerData2D.EFFECT_ON_CLEAR, 1)
-	assert_gte(factory.spawn_layer_effect(layer, Transform2D(0.0, Vector2.ZERO)), 0, "the manual effect fired")
-	await idle(1)
-	var shard: MultiMeshInstance2D = null
-	for c in factory.get_node("SpriteEffectsContainer").get_children():
-		if c is MultiMeshInstance2D:
-			shard = c
-			break
-	assert_not_null(shard, "the manual shard exists")
-	var registered := [false]
-	shard.visibility_changed.connect(func() -> void:
-		if not registered[0]:
-			registered[0] = true
-			factory.spawn_layer_effect(other, Transform2D(0.0, Vector2(40, 0))))
-	for i in 20:
-		await physics(1)
-		if registered[0]:
-			break
-	assert_true(registered[0], "the handler ran from the aging pass's set_visible")
-	assert_eq(int(factory.debug_get_effect_state().get("manual_bakes", 0)), 2, "both manual bakes exist")
-	assert_eq(factory.get_active_effect_count(), 2, "both manual effects are alive")
-	var books: Dictionary = factory.debug_assert_no_dangling()
-	assert_true(books["ok"], str(books["error"]))
-	expect_no_errors()
-
-
-## set_effect_layers registers one factory one-shot bake per layer; each shard
-## is add_child'ed, which runs SceneTree.node_added handlers (user code). A
-## handler that frees the volley there must not leave the registration loop
-## touching it for the next layer: the volley's emit guard refuses the free
-## and finishes it with queue_free(), and every bake it registered is
-## unregistered when it dies. tools/run_sanitizer_tests.py runs this under
-## AddressSanitizer.
-func test_a_node_added_handler_that_frees_the_volley_during_set_effect_layers_is_survived() -> void:
-	var l1 := _make_layer(EffectLayerData2D.EFFECT_ON_CLEAR, 1)
-	var l2 := _make_layer(EffectLayerData2D.EFFECT_ON_HIT, 1)
-	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 0.0, []))
-	await idle(1)
-	assert_eq(int(v.debug_get_effect_layers_info().get("data_layer_count", -1)), 0, "no layers to begin with")
-	var freed := [false]
-	var tree := factory.get_tree()
-	var on_added := func(node: Node) -> void:
-		if not freed[0] and is_instance_valid(v) and node is MultiMeshInstance2D:
-			freed[0] = true
-			v.free()
-	tree.node_added.connect(on_added)
-	v.set_effect_layers([l1, l2])
-	tree.node_added.disconnect(on_added)
-	assert_true(freed[0], "the handler ran while the bakes registered")
-	assert_true(is_instance_valid(v), "a refused free keeps the volley alive until frame end")
-	assert_true(v.is_queued_for_deletion(), "the refused free finishes with queue_free")
-	await idle(2)
-	assert_false(is_instance_valid(v), "the volley is gone")
-	assert_eq(int(factory.debug_get_effect_state().get("bake_count", -1)), 0, "its bakes died with it")
-	var books: Dictionary = factory.debug_assert_no_dangling()
-	assert_true(books["ok"], str(books["error"]))
-	expect_no_errors()
 
 
 ## An effect layer's LAST reference can drop inside set_effect_layers
@@ -1816,149 +1704,39 @@ func test_a_disabled_layer_predelede_freeing_the_volley_mid_setter_is_survived()
 	assert_not_null(quick_volley(2), "the factory still spawns")
 
 
-## A shard visibility handler that replaces the effect layers mid-tick runs a
-## nested trail rebuild. The tick must abandon its stale bake element (the
-## epoch) and keep running on a live volley; pre-fix this is a use-after-free.
-## NOTE: freeing the volley (an ancestor) from a child shard's signal is
-## Godot's own boundary (the engine destroys the children before the plugin's
-## PREDELETE refusal can cancel), so this pins the guardable hazard instead.
-func test_a_trail_handler_replacing_the_layers_mid_tick_is_survived() -> void:
-	var layer := _make_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 4)
-	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 30.0, [layer]))
-	await idle(1) # the first tick already showed frame 0's shard
-	var done := []
-	for c in v.get_children():
-		if c is MultiMeshInstance2D:
-			(c as MultiMeshInstance2D).visibility_changed.connect(func() -> void:
-				if done.is_empty():
-					done.append(true)
-					v.set_effect_layers([layer]))
-	step_factory(12) # a frame transition hides frame 0's shard inside the tick
-	assert_eq(done, [true], "the handler replaced the layers from an in-tick shard hide")
-	assert_true(is_instance_valid(v), "the volley survived the nested rebuild")
-	assert_eq(int(v.debug_get_effect_layers_info().get("trail_bake_count", -1)), 1, "one trail bake after the rebuild")
-	expect_no_errors()
-	step_factory(4)
-	assert_true(is_instance_valid(v), "and keeps ticking")
-	expect_no_errors()
-
-
-## A shard handler disabling a later bullet mid-tick must not corrupt the
-## iteration: the tick walks a snapshot and skips bullets disabled meanwhile.
-func test_a_trail_handler_disabling_another_bullet_mid_tick_is_safe() -> void:
-	var d := H.make_volley_data(3, 30.0, 8.0)
-	d.effect_layers = [_make_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 4)]
-	var v: BulletVolley2D = factory.spawn_volley(d)
-	await idle(1)
-	var done := []
-	for c in v.get_children():
-		if c is MultiMeshInstance2D:
-			(c as MultiMeshInstance2D).visibility_changed.connect(func() -> void:
-				if done.is_empty():
-					done.append(true)
-					v.disable_bullet(2))
-	step_factory(12)
-	assert_eq(done, [true], "the handler ran and disabled a bullet mid-tick")
-	assert_false(v.is_bullet_status_enabled(2), "bullet 2 disabled")
-	assert_eq(int(v.debug_get_volley_info().get("active_bullets", -1)), 2, "two bullets stay live")
-	expect_no_errors()
-
-
-## The soft-reset fast path (same layers, same bake version) hides the trail
-## shards. A shard's visibility_changed handler may rebake the layers (a
-## nested set_effect_layers swaps fx_trail_bakes): the outer loop must abandon
-## its bake then, never write through a reference into the destroyed vector.
-## tools/run_sanitizer_tests.py runs this under AddressSanitizer (it used to
-## be a heap-use-after-free).
-func test_a_trail_visibility_handler_that_rebakes_the_layers_is_survived() -> void:
-	var layer := _make_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 1)
-	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 0.0, [layer]))
-	step_factory(2) # a tick writes the trail, making its shard visible
-	var shard: MultiMeshInstance2D = null
-	for c in v.get_children():
-		if c is MultiMeshInstance2D:
-			shard = c
-			break
-	assert_not_null(shard, "the trail shard exists")
-	assert_true(shard.visible, "the tick showed the trail shard")
-	var rebound := [false]
-	shard.visibility_changed.connect(func() -> void:
-		if not rebound[0] and not shard.visible and is_instance_valid(v):
-			rebound[0] = true
-			v.set_effect_layers([]))
-	# The same list and the same bake versions take the soft-reset fast path,
-	# which hides every shard (`set_visible(false)` = the handler above).
-	v.set_effect_layers(v.get_effect_layers())
-	assert_true(rebound[0], "the handler ran from the soft reset")
-	assert_eq(v.get_effect_layers().size(), 0, "the nested rebake wins")
-	assert_false(v.has_trail_effects(), "the nested clear dropped the trail")
-	var books: Dictionary = factory.debug_assert_no_dangling()
-	assert_true(books["ok"], str(books["error"]))
-	await idle(1)
-	expect_no_errors()
-
-
-## play_effect_animation rebuilds its shard nodes; a node_added handler that
-## replaces the effect layers there must not leave the switch writing into a
-## stale bake (the epoch abandons the superseded switch).
-func test_play_effect_animation_survives_a_handler_replacing_the_layers() -> void:
-	var layer := _make_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 4)
-	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 30.0, [layer]))
-	await idle(1)
-	var fired := []
-	var tree := get_tree()
+## Effect shards (trail and one-shot frames) are canvas items, not nodes:
+## building, showing and hiding them adds no node and runs no user code
+## (no node_added, no visibility_changed: the move loop and the effect aging
+## run none), and no script can find or free one. They still draw: the
+## readouts list every shard with its look and buffer.
+func test_effect_shards_are_canvas_items_without_nodes() -> void:
+	# The effects container is the one node (made at the first one-shot).
+	assert_gte(factory.spawn_layer_effect(_make_layer(EffectLayerData2D.EFFECT_ON_CLEAR, 1), Transform2D.IDENTITY), 0, "the container exists")
+	var added: Array = []
 	var on_added := func(n: Node) -> void:
-		if fired.is_empty() and n is MultiMeshInstance2D and is_instance_valid(v) and v.is_ancestor_of(n):
-			fired.append(true)
-			v.set_effect_layers([layer])
-	tree.node_added.connect(on_added)
-	var switched := v.play_effect_animation(0, "default")
-	tree.node_added.disconnect(on_added)
-	assert_eq(fired, [true], "the handler replaced the layers while the animation switched")
-	assert_true(is_instance_valid(v), "the volley survived the nested rebuild")
-	assert_false(switched, "the superseded switch reports false")
+		if not (n is BulletVolley2D):
+			added.append("%s %s" % [n.get_class(), n.name])
+	get_tree().node_added.connect(on_added)
+	var trail := _make_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 4)
+	var clear := _make_layer(EffectLayerData2D.EFFECT_ON_CLEAR, 2)
+	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 30.0, [trail, clear]))
+	step_factory(12) # trail frame changes show and hide shards inside the tick
+	assert_true(v.play_effect_animation(0, &"default"), "the trail switches its animation")
+	assert_gte(factory.spawn_layer_effect(_make_layer(EffectLayerData2D.EFFECT_ON_HIT, 3), Transform2D.IDENTITY), 0, "a manual effect")
+	step_factory(2)
+	assert_eq(v.get_child_count(true), 0, "no shard node under the volley")
+	var container: Node = factory.get_node_or_null("SpriteEffectsContainer")
+	assert_not_null(container, "the effects container")
+	assert_eq(container.get_child_count(true), 0, "no shard node in the effects container")
+	var visible_trails := trail_shard_draws(v).filter(func(r): return r["visible"])
+	assert_gt(visible_trails.size(), 0, "the trail draws")
+	v.set_effect_layers([clear]) # every trail shard of the volley is freed
+	assert_eq(trail_shard_draws(v), [], "the trail shards are gone")
+	v.clear_all_bullets() # the On Clear flash
+	var visible_effects := effect_shard_draws().filter(func(r): return r["visible"])
+	assert_gt(visible_effects.size(), 0, "the one-shots draw")
+	step_factory(2)
+	get_tree().node_added.disconnect(on_added)
+	assert_eq(added, [], "no node was added for any shard")
+	assert_eq(render_data_problems(factory), [], "every shard buffer is finite")
 	expect_no_errors()
-
-
-static func _fresh_curves() -> BulletCurvesData2D:
-	var c := BulletCurvesData2D.new()
-	c.movement_speed_curve = H.make_flat_curve(100.0)
-	return c
-
-
-## A trail shard turning visible inside the move loop runs its handlers
-## (user code) while the loop still reads the bullet's own curves, the
-## shared curves and the flock turn buffer: a handler dropping the last Ref
-## of a curves resource or leaving the flock must never leave the loop
-## reading or writing freed memory (AddressSanitizer runs this suite).
-func test_a_trail_handler_dropping_what_the_move_loop_reads_is_survived(what: String = use_parameters(["own_curves", "shared_curves", "flock_leave"])) -> void:
-	var d := H.make_volley_data(3, 50.0, 30.0)
-	d.effect_layers = [H.make_effect_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 1)]
-	var v: BulletVolley2D = factory.spawn_volley(d)
-	for i in 3:
-		v.bullet_set_curves_data(i, _fresh_curves()) # the volley holds the last Refs
-	v.set_shared_bullet_curves_data(_fresh_curves())
-	var flock := H.make_flock(1.0, 1.0, 1.0)
-	flock.turn_smoothing_sec = 0.2
-	v.flock_join(flock)
-	var shards: Array = v.get_children().filter(func(c): return c is MultiMeshInstance2D)
-	assert_eq(shards.size(), 1, "one trail shard")
-	var fired := []
-	shards[0].visibility_changed.connect(func() -> void:
-		if not fired.is_empty():
-			return
-		fired.append(1)
-		match what:
-			"own_curves":
-				v.all_bullets_clear_curves_data()
-			"shared_curves":
-				v.remove_shared_bullet_curves_data()
-			"flock_leave":
-				v.flock_leave()
-	)
-	for k in 3:
-		step_factory(1)
-	assert_eq(fired.size(), 1, "the shard handler ran inside the tick")
-	for i in 3:
-		assert_true(v.get_bullet_transform(i).origin.is_finite(), "%s: bullet %d finite" % [what, i])
-	assert_eq(v.debug_check_invariants(), "", "consistent")

@@ -1,8 +1,8 @@
 extends BlastTest
 ## The plugin's helper nodes (the factory's volley, attachment and effect
-## containers, the collision debugger and its multimesh nodes, the sound
-## voices, effect and trail shards) are ordinary children a script can see
-## and free(). The contract: a freed helper is never touched again (no freed
+## containers, the collision debugger, the sound voices) are ordinary
+## children a script can see and free() (effect and trail shards and the
+## debugger's shapes are canvas items: no node to free). The contract: a freed helper is never touched again (no freed
 ## memory: tools/run_sanitizer_tests.py runs this suite under ASan), the
 ## factory recreates what it needs, and spawning, ticking, hits, effects,
 ## sounds, pooling, the debugger and teardown keep working.
@@ -84,7 +84,7 @@ func test_freeing_a_factory_helper_child_never_breaks_the_factory(child_name: St
 	assert_not_null(factory.get_node_or_null(child_name), "%s was recreated" % child_name)
 
 
-func test_freeing_effect_containers_and_shards_never_breaks_effects() -> void:
+func test_freeing_the_effects_container_never_breaks_effects() -> void:
 	var v: BulletVolley2D = factory.spawn_volley(_rich_data())
 	make_wall(Vector2(60, 0))
 	factory.body_entered.connect(func(_b, _v, _i) -> void: pass)
@@ -96,12 +96,6 @@ func test_freeing_effect_containers_and_shards_never_breaks_effects() -> void:
 	assert_not_null(effects, "the hit flash made the effects container")
 	if effects != null:
 		effects.free()
-	# The trail shards are children of the volley: free them mid-flight.
-	var fresh: BulletVolley2D = factory.spawn_volley(_rich_data())
-	await physics(1)
-	for c in fresh.get_children(true):
-		if c is MultiMeshInstance2D:
-			c.free()
 	var problems := await _exercise("effects")
 	assert_eq("\n".join(problems), "", "effects survive their nodes being freed")
 	assert_true(is_instance_valid(v), "first volley alive (pooled or flying)")

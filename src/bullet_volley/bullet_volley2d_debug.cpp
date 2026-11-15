@@ -414,15 +414,22 @@ Dictionary BulletVolley2D::debug_get_effect_layers_info() const {
 		e["layer_index"] = bake.layer_index;
 		e["frames"] = bake.anim.size();
 		e["shards"] = (int)bake.shards.size();
-		const MultiMeshInstance2D *first = bake.shards.empty() ? nullptr : bake.shards[0].get();
+		const FXShard2D *first = bake.shards.empty() ? nullptr : bake.shards[0].get();
 		if (first != nullptr) {
-			e["z_index"] = first->get_z_index();
-			e["z_as_relative"] = first->is_z_relative();
-			e["modulate"] = first->get_modulate();
-			e["shard_texture_valid"] = first->get_texture().is_valid();
-			e["visibility_layer"] = first->get_visibility_layer();
-			e["light_mask"] = first->get_light_mask();
+			e["z_index"] = first->z_index;
+			e["z_as_relative"] = first->z_as_relative;
+			e["modulate"] = first->modulate;
+			e["shard_texture_valid"] = first->texture.is_valid();
+			e["visibility_layer"] = first->visibility_layer;
+			e["light_mask"] = first->light_mask;
 		}
+		// What each shard draws (tests decode the buffers; the shards are
+		// canvas items, not nodes).
+		Array shard_rows;
+		for (const std::unique_ptr<FXShard2D> &shard : bake.shards) {
+			shard_rows.push_back(shard != nullptr ? shard->describe() : Dictionary());
+		}
+		e["shard_draws"] = shard_rows;
 		int shown = 0;
 		for (size_t s = 0; s < bake.shard_visible.size(); ++s) {
 			if (bake.shard_visible[s]) {
@@ -468,7 +475,7 @@ Transform2D BulletVolley2D::debug_get_trail_transform(int layer_index, int bulle
 			return Transform2D();
 		}
 		const int frame = bake.bullet_shard[bullet_index];
-		if (frame < 0 || frame >= (int)bake.shards.size() || bake.shards[frame].ptr == nullptr) {
+		if (frame < 0 || frame >= (int)bake.shards.size() || bake.shards[frame] == nullptr) {
 			return Transform2D();
 		}
 		if (bullet_index < 0 || bullet_index >= (int)bake.bullet_trail_transf.size()) {

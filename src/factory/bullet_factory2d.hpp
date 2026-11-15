@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/canvas_draw_item2d.hpp"
+#include "core/fx_shard2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/native_callbacks2d.hpp"
 #include "core/structural_gate2d.hpp"
@@ -411,6 +412,12 @@ public:
 		int angle_shard = -1;
 	};
 	struct FXOneShotBake {
+		// Move-only (it owns its shards' canvas items).
+		FXOneShotBake() = default;
+		FXOneShotBake(const FXOneShotBake &) = delete;
+		FXOneShotBake &operator=(const FXOneShotBake &) = delete;
+		FXOneShotBake(FXOneShotBake &&) = default;
+		FXOneShotBake &operator=(FXOneShotBake &&) = default;
 		uint64_t volley_id = 0;
 		int layer_index = -1;
 		Ref<EffectLayerData2D> layer;
@@ -419,42 +426,38 @@ public:
 		uint64_t layer_version = 0;
 		// The baked animation (frames, seconds, end boundaries, total).
 		SpriteAnim2D anim;
-		// Ordinary children a script may free: read through get().
-		std::vector<OwnedNode2D<MultiMeshInstance2D>> shards;
+		// The shards (canvas items, core/fx_shard2d.hpp): owned here.
+		std::vector<std::unique_ptr<FXShard2D>> shards;
 		// Parallel to shards: each shard's MultiMesh, cached so the per-slot
-		// writes every frame skip a get_multimesh() engine call and the
-		// Ref reference()/unreference() pair that comes with it.
+		// writes every frame read a raw pointer (no Ref churn).
 		std::vector<Ref<MultiMesh>> shard_multimeshes;
 		std::vector<FXOneShotSlot> slots;
 		int ring_cursor = 0;
 		int active_count = 0;
 
-		// A shard node a script freed (cold paths only: one ObjectDB lookup each).
+		// A shard whose owner node a script freed (the effects container):
+		// cold paths only (one ObjectDB lookup each).
 		bool any_shard_lost() const {
-			for (const OwnedNode2D<MultiMeshInstance2D> &shard : shards) {
-				if (shard.lost()) {
+			for (const std::unique_ptr<FXShard2D> &shard : shards) {
+				if (shard == nullptr || shard->lost()) {
 					return true;
 				}
 			}
 			return false;
 		}
 		// Appends a shard and caches its MultiMesh.
-		void add_shard(MultiMeshInstance2D *shard) {
-			shards.push_back(shard);
+		void add_shard(std::unique_ptr<FXShard2D> shard) {
 			shard_multimeshes.push_back(shard != nullptr ? shard->get_multimesh() : Ref<MultiMesh>());
+			shards.push_back(std::move(shard));
 		}
-		// Raw pointer on purpose (no Ref churn on the per-slot path); the shard
-		// node owns its MultiMesh, so the pointer stays valid.
+		// Raw pointer on purpose (no Ref churn on the per-slot path); the
+		// shard keeps its MultiMesh, so the pointer stays valid.
 		_ALWAYS_INLINE_ MultiMesh *shard_multimesh(int shard_index) const {
 			if (shard_index >= 0 && shard_index < (int)shard_multimeshes.size() && shard_multimeshes[shard_index].is_valid()) {
 				return shard_multimeshes[shard_index].ptr();
 			}
-			MultiMeshInstance2D *node = shards[shard_index].get();
-			if (node == nullptr) {
-				return nullptr;
-			}
-			const Ref<MultiMesh> owned_by_node = node->get_multimesh();
-			return owned_by_node.ptr();
+			const FXShard2D *shard = shards[shard_index].get();
+			return shard != nullptr ? shard->multimesh.ptr() : nullptr;
 		}
 	};
 
@@ -478,20 +481,6 @@ public:
 	// allocating it fresh per bake per tick was heap churn on every physics
 	// frame. Sized per use via assign (no preservation needed).
 	std::vector<int> fx_occupancy_scratch;
-	// Visibility writes collected while the bake loops hold FXOneShotBake&:
-	// set_visible runs a shard's visibility_changed handlers (user code), and
-	// a handler may register another bake (the vectors reallocate), clear the
-	// manual bakes or free shards. No bake may be held across one, so the
-	// loops queue plain ids here and the outermost caller applies them once
-	// its bake references are gone (fx_apply_queued_visibility).
-	struct FXVisibilityWrite2D {
-		uint64_t id = 0;
-		MultiMeshInstance2D *node = nullptr;
-		bool visible = false;
-	};
-	std::vector<FXVisibilityWrite2D> fx_visibility_writes;
-	void fx_queue_visibility(MultiMeshInstance2D *node, bool visible);
-	void fx_apply_queued_visibility();
 
 	// Structural calls queued by the *_deferred wrappers, flushed together on
 	// the next SceneTree process_frame (idle, outside the physics step).
@@ -512,11 +501,12 @@ public:
 	OwnedNode2D<Node2D> sprite_effects_container;
 
 	// Shared shard helpers (volleys reuse these for trail shards): per-frame
-	// node owning one baked texture, sized from that texture. with_colors
-	// enables the per-instance color array (ramp sampling needs it);
-	// instances start white so untinted layers render untouched.
+	// canvas item (under `parent`) drawing one baked texture, sized from
+	// that texture. with_colors enables the per-instance color array (ramp
+	// sampling needs it); instances start white so untinted layers render
+	// untouched.
 	static Vector2 fx_quad_size_for_texture(const Ref<Texture2D> &tex);
-	static MultiMeshInstance2D *fx_create_shard(Node *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors);
+	static std::unique_ptr<FXShard2D> fx_create_shard(CanvasItem *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors);
 
 	void fx_ensure_effects_container();
 	// Frees one bake's shard nodes (zeroed first so this frame never renders

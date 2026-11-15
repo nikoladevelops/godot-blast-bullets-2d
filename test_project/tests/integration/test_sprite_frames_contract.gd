@@ -92,10 +92,10 @@ func _layer(trigger: int, sf: SpriteFrames, anim: StringName) -> EffectLayerData
 	return layer
 
 
-## The one-shot shard nodes of the factory (one per frame of every bake).
+## The one-shot shards of the factory (canvas items, read as rows: one per
+## frame of every bake).
 func _effect_shards() -> Array:
-	var container := factory.get_node_or_null("SpriteEffectsContainer")
-	return [] if container == null else container.get_children().filter(func(c): return c is MultiMeshInstance2D)
+	return effect_shard_draws()
 
 
 ## A laser firing along +x for as long as it lives, `sf` / `anim` on the
@@ -127,10 +127,10 @@ func _laser(kind: String, sf: SpriteFrames, anim: StringName) -> LaserVolley2D:
 
 
 ## Builds `sf` / `anim` through one consumer; returns what draws it:
-## {"volley": the bullet volley, "shards": effect shard nodes in frame order,
+## {"volley": the bullet volley, "shards": effect shard rows in frame order,
 ## "laser": the laser}.
 func _build(kind: String, sf: SpriteFrames, anim: StringName) -> Dictionary:
-	var before := _effect_shards()
+	var before := _effect_shards().map(func(r): return r["multimesh"])
 	var out := {"volley": null, "shards": [], "laser": null}
 	match kind:
 		BULLET:
@@ -149,7 +149,7 @@ func _build(kind: String, sf: SpriteFrames, anim: StringName) -> Dictionary:
 			var d := _volley_data(H.make_sprite_frames(), &"")
 			d.effect_layers = [_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, sf, anim)]
 			out.volley = factory.spawn_volley(d)
-			out.shards = out.volley.get_children().filter(func(c): return c is MultiMeshInstance2D)
+			out.shards = trail_shard_draws(out.volley)
 		ONE_SHOT:
 			var d := _volley_data(H.make_sprite_frames(), &"")
 			d.effect_layers = [_layer(EffectLayerData2D.EFFECT_ON_SPAWN, sf, anim)]
@@ -167,7 +167,7 @@ func _build(kind: String, sf: SpriteFrames, anim: StringName) -> Dictionary:
 		_:
 			out.laser = _laser(kind, sf, anim)
 	if kind in ONE_SHOTS:
-		out.shards = _effect_shards().filter(func(c): return not before.has(c))
+		out.shards = _effect_shards().filter(func(r): return not before.has(r["multimesh"]))
 	return out
 
 
@@ -182,7 +182,7 @@ func _drawn(kind: String, built: Dictionary) -> Texture2D:
 		if shown is Array:
 			return null if shown.is_empty() else shown[0][1]
 		return shown
-	return null if built.shards.is_empty() else (built.shards[0] as MultiMeshInstance2D).texture
+	return null if built.shards.is_empty() else built.shards[0]["texture"]
 
 
 func test_an_empty_default_never_hides_a_populated_animation() -> void:
@@ -282,7 +282,8 @@ func test_speed_zero_shows_a_trail_on_its_first_frame() -> void:
 	assert_eq(built.shards.size(), 2, "both frames bake")
 	for i in 8:
 		factory.debug_advance_time(0.25)
-	assert_eq([built.shards[0].visible, built.shards[1].visible], [true, false], "frame 0 shows, frame 1 never does")
+	var now := trail_shard_draws(built.volley) # rows are snapshots: read them again
+	assert_eq([now[0]["visible"], now[1]["visible"]], [true, false], "frame 0 shows, frame 1 never does")
 	assert_eq(built.volley.debug_get_trail_transform(0, 0).origin, built.volley.get_bullet_transform(0).origin, "the trail follows its bullet")
 	expect_no_errors("speed 0 is a valid trail speed")
 
@@ -678,8 +679,8 @@ func test_a_frame_with_a_margin_sizes_the_quad_as_drawn() -> void:
 	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(7, 7), "the bullet quad")
 	assert_eq(v.get_texture().get_size(), Vector2(7, 7), "the baked box")
 	var built := await _build(MANUAL, _sf({"default": [frame]}), &"")
-	var shard: MultiMeshInstance2D = built.shards[0]
-	assert_eq((shard.multimesh.mesh as QuadMesh).size, Vector2(7, 7), "an effect shard's quad")
+	var shard: Dictionary = built.shards[0]
+	assert_eq((shard["multimesh"].mesh as QuadMesh).size, Vector2(7, 7), "an effect shard's quad")
 	var pickup := BulletPickupData2D.new()
 	pickup.sprite_frames = _sf({"default": [frame]})
 	assert_eq(pickup.get_volley_data().texture_size, Vector2(7, 7), "a pickup's size")

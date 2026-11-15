@@ -172,11 +172,6 @@ public:
 		children_parent_id = parent_id;
 		mark_due();
 	}
-	// Bumped whenever a list may change shape (an update, a new or dropped
-	// list): a volley's graze tick reads a list's vectors in place and stops
-	// when user code inside its move loop moved this (the vectors may have
-	// been reallocated).
-	uint64_t mutations = 0;
 	// Debug counters: scans run by this detector, detectors alive.
 	uint64_t scans = 0;
 	static int64_t live_count;

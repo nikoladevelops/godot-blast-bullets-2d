@@ -138,15 +138,14 @@ func test_every_plugin_multimesh_is_never_culled() -> void:
 	v.clear_bullet(0) # the On Clear flash makes the one-shot effect shards
 	await physics(2)
 	var meshes: Array = [v.multimesh]
-	for c in v.get_children(true):
-		if c is MultiMeshInstance2D:
-			meshes.append(c.multimesh)
-	for c in factory.get_node("SpriteEffectsContainer").get_children(true):
-		if c is MultiMeshInstance2D:
-			meshes.append(c.multimesh)
-	for m in factory.debug_get_debugger_meshes(): # canvas items: read through the factory
+	# Shards and debugger shapes are canvas items: read through the readouts.
+	for row in trail_shard_draws(v):
+		meshes.append(row["multimesh"])
+	for row in effect_shard_draws():
+		meshes.append(row["multimesh"])
+	for m in factory.debug_get_debugger_meshes():
 		meshes.append(m["multimesh"])
-	assert_gt(meshes.size(), 4, "volley, trail shards, effect shards and debugger nodes found")
+	assert_gt(meshes.size(), 4, "volley, trail shards, effect shards and debugger shapes found")
 	var far := AABB(Vector3(-1e9, -1e9, 0), Vector3(2e9, 2e9, 0))
 	var bad := 0
 	for mm in meshes:

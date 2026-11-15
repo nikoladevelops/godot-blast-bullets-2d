@@ -94,7 +94,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 263 files / 2898 tests, ~40 s, leak-checked
+python3 tools/run_tests.py                                       # 263 files / 2889 tests, ~40 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -980,9 +980,11 @@ src/
   table == the proven set). Gameplay calls (clears, conversions, spawning,
   re-arming) stay legal in handlers.
 - R4, internal drawings are canvas items, not nodes
-  (`core/canvas_draw_item2d.hpp`): graze rings, despawn preview, laser debug
-  overlay so far (pattern preview, debugger meshes and shards still nodes:
-  the plan in ~/.claude/plans/operation-model-refactor.md). Prove a draw
+  (`core/canvas_draw_item2d.hpp`, `core/fx_shard2d.hpp`): graze rings,
+  despawn preview, laser debug overlay, the debugger's shapes, trail and
+  one-shot effect shards (the pattern preview is still nodes: the plan in
+  ~/.claude/plans/operation-model-refactor.md). Showing, hiding or building
+  one runs no user code, so the move loop and the effect aging run none. Prove a draw
   change in a real window (pixel diff vs the old build). A new RS item starts
   VISIBLE: never cache "already set" server state (no getters).
 - The `*_deferred` twins queue through `queue_structural_call` (next idle
@@ -1170,7 +1172,6 @@ replayed once on resume.
 | A paused factory's transform setters move the attachment node at once (its interpolation pass never runs) | `test_mix_teleport` |
 | Preview tracks refuse the lattice/waterfall products the dispatch refuses and never sweep arms x amount | `test_spawner_preview_track_coincidence` |
 | A volley's own visibility_changed handlers are guarded on drain/enable/wake (a release-path free is refused, finished with queue_free); freeing the volley from a CHILD's signal is Godot's own boundary | `test_volley_freeze_contract` (the child case is documented, never tested) |
-| The move loop walks a snapshot of the live set, skips bullets disabled by a trail handler, and re-checks liveness after a shard visibility toggle | `test_volley_fx_layers` |
 | Effect-layer rebuilds carry an epoch: a nested set_effect_layers/play_effect_animation abandons the outer loop instead of touching a stale bake | `test_volley_fx_layers` |
 | `free_bullets_pool` clears the buckets before deleting (tree_exiting/resource callbacks may spawn); release_life re-checks after every resource/connection drop | `test_factory_pooling`, `test_volley_freeze_contract` |
 | Every GDScript "how many instances" entry is bounded by max_bullets_per_pattern (populate bullets/attachments/lasers/pickups, generate_random_data, the limit setter's 1e6 ceiling); play_sound rejects a non-finite position | `test_factory_input_limits`, `test_data_setter_contract`, `test_patterns_bullet_limit` |
@@ -1229,7 +1230,6 @@ replayed once on resume.
 | Movement velocity is measured over the time each step took (endpoint frames, Loop wraps); a new path or space is a jump | `spawner/test_spawner_movement` |
 | Every system that plays SpriteFrames (bullets, `play_sprite_animation`, pickups, trails, one-shots, `spawn_layer_effect`, the laser body and its five LaserSpriteLook2D slots) picks, times and draws a frame by the same rules; an AtlasTexture frame draws its region (margin box, zero region = whole atlas, nested, compressed), never its sheet | `integration/test_sprite_frames_contract` |
 | An AtlasTexture rect is TRUNCATED per component like Godot (`Rect2 -> Rect2i`): a fractional region/margin bakes the size `get_size()` draws (never a round()ed box), a region axis under 1 px is the atlas's whole axis, and a region past the sheet is CLIPPED to it (fully outside reads transparent) - never "unreadable", which fell back to drawing the WHOLE sheet across the quad | `integration/test_sprite_frames_contract` |
-| The trail soft reset (`fx_soft_reset_trail_layers`) runs a shard's `visibility_changed` handlers: every hide goes through `guarded_user_call2d` and the loop abandons its bake on `fx_trail_epoch` / death / queued (a nested `set_effect_layers` destroys the vector; ASan caught the write) | `volley/test_volley_fx_layers` |
 | `override_frame_color` toggled live keeps the animation's frame, time, paused and finished state | `volley/test_volley_fx_layers` |
 | A rejected range applies NOTHING, also through a nested all_bullets_* call (callers return on `!ensure_indexes_match_amount_bullets_range`: the emptied (0, -1) reads as the whole volley); every range method names its args `bullet_index_start` / `bullet_index_end_inclusive` | `volley/test_volley_range_contract` (state-checked sweep) |
 | Gravity setters and state resets report the velocity without the dropped fall speed at once | `volley/test_volley_velocity_composition` |
@@ -1276,7 +1276,6 @@ replayed once on resume.
 | A wake resumes a SUSPENDED attachment only (one attached while frozen already heard the attach); a non-finite offset is reported once per `all_bullets_set_attachment` | `pooling/test_pool_attachments` |
 | Laser segment lengths past sqrt(FLT_MAX) are measured in double (`segment_length2d`); `end_laser(true)` inside a natural fade still finishes with On Finish; every read of a pooled laser matches a fresh laser except its life readouts | `laser/test_laser_world`, `sound/test_sound_laser`, `laser/test_laser_pooled_handle` |
 | The movement velocity of the frame an endpoint pause ends is measured from the pause's end; a detached spawner shoots from its generator; a `shoot_from` spin past FLT_MAX is refused; a `burst_finished` handler's new warning survives `burst_enabled = false` | `spawner/test_spawner_movement`, `factory/test_factory_despawn_triggers`, `spawner/test_spawner_pattern_lists`, `spawner/test_spawner_burst_telegraph` |
-| A trail shard's `visibility_changed` handler is user code INSIDE the move loop: the loop re-reads the bullet's own curves, keeps the shared curves alive for the tick, re-reads a graze target list the handler rescanned (`GrazeDetector2D::mutations`), stops the tick on a new life / flock leave / bounce frames change, and every shard and node show/hide calls `note_user_code()` first | `volley/test_volley_fx_layers`, `volley/test_volley_graze_handlers`, `integration/test_mix_teleport` |
 | Paused overlaps are tracked per target shape (a REMOVED ends only a pair parked during the pause); shape mode replays parked records AND new pairs; a parked bounce record's velocity-less estimate spans every physics frame since its pose was read (`queue_physics_frame`) | `volley/test_volley_pause_overlaps`, `volley/test_volley_bounce` |
 | The bounce tick id advances every tick (bounce armed inside a hit handler never swallows the drain's other records) | `volley/test_volley_bounce` |
 | `stop_pattern_list()` from a handler stops a simultaneous list too (a NEW list started there still runs on its own) | `spawner/test_spawner_pattern_lists` |
@@ -1284,7 +1283,7 @@ replayed once on resume.
 | A zero-delta tick (time_scale 0, a hit-stop) moves a locked rigid orbiter by exactly its center's move since its last tick, never a snap onto its slot (the lock tick may stop short of it) | `volley/test_volley_orbit_own_center` |
 | A split child template never changes the spawn data it copies (`Resource::duplicate(false)` shares Array properties: the copy gets fresh arrays); templates of freed spawn data are dropped at the next template and every 512 sweeps | `spawner/test_spawner_split` |
 | Every user-code channel runs inside ONE scope; inside it a free() of a plugin object acts like queue_free() (valid now, gone after the frame, books exact) and structural calls are refused with one text; outside it free() deletes at once and structural calls run (a physics frame included) | `integration/test_user_code_scope`, `integration/test_free_model`, `regression/test_deferred_matrix`, `factory/test_factory_handler_rejects` |
-| Internal drawings (graze rings, despawn preview, laser debug overlay) are canvas items: no node, no tree signal, never saved; pixel-identical to the old nodes | `spawner/test_spawner_graze_preview`, `factory/test_factory_despawn_preview`, `laser/test_laser_debugger` |
+| Internal drawings (graze rings, despawn preview, laser debug overlay, debugger shapes, trail and one-shot effect shards) are canvas items: no node, no tree signal, no user code when shown or hidden, never saved; pixel-identical to the old nodes. Shards follow their owner's effective texture filter / repeat (resynced on its redraw) | `spawner/test_spawner_graze_preview`, `factory/test_factory_despawn_preview`, `laser/test_laser_debugger`, `volley/test_volley_fx_layers` (`test_effect_shards_are_canvas_items_without_nodes`) |
 | A game session plays the same in every cycle (grazes, hits, kills), keeps the game's data, and ends each cycle at the same Object / Node counts once the pools are emptied | `integration/test_gameplay_soak` |
 | Every split request drop runs under the factory's guard (flush end and stopped path); every plugin node holding user Resources refuses a free from its own destructor (`destroying`), attachments included; `populate_lasers_pool` takes the operation guard | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
 
@@ -1402,15 +1401,14 @@ replayed once on resume.
   GDScript is a use-after-free, and a raw-Variant target Array carried across
   user code is the same bug): `live_object2d<T>(variant)` reads the id and
   resolves it through ObjectDB.
-- Plugin-created nodes (containers, debugger and its multimesh nodes, sound
-  voices, effect and trail shards, preview holders) are ordinary children a
-  script can `free()`. Cache them as `OwnedNode2D<T>` (`core/owned_node2d.hpp`)
-  and read them through `get()`; NEVER validate a pointer with
+- Plugin-created nodes (containers, the debugger node, sound voices, preview
+  holders) are ordinary children a script can `free()`. Cache them as
+  `OwnedNode2D<T>` (`core/owned_node2d.hpp`) and read them through `get()`;
+  NEVER validate a pointer with
   `ObjectDB::get_instance(ObjectID(p->get_instance_id())) == p` (that reads
   freed memory). Cold paths heal (`heal_owned_children`, the voice and effects
-  containers); hot paths test `.ptr` for existence and write through the
-  cached `Ref<MultiMesh>`, touching the node only on rare calls.
-  `integration/test_owned_children_free.gd` frees each one.
+  containers; effect shards whose container a script freed are rebuilt, see
+  `FXShard2D::lost`). `integration/test_owned_children_free.gd` frees each one.
 - A spawner freed from user code inside its own shot (an attachment
   callback of the new volley) is refused in PREDELETE and queue_freed when the
   shot ends (`refused_free_during_shot`), like the factory and volleys.

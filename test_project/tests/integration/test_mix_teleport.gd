@@ -284,39 +284,25 @@ func test_a_locked_orbit_pulls_a_radial_teleport_back_onto_its_ring() -> void:
 	assert_true(v.bullet_is_orbiting_locked(0), "still locked")
 
 
-## A teleport writes the trail at once, and a trail shard's set_visible runs
-## its visibility_changed handlers (user code). A handler freeing ANOTHER
-## volley swap-removes it from the factory's list mid-walk: the walk goes on
-## with the volleys that still exist and never reads freed memory
-## (AddressSanitizer runs this suite: tools/run_sanitizer_tests.py). Freeing
-## the factory there is Godot's own boundary (an ancestor of the emitting
-## shard, AGENTS.md section 14), never tested.
-func test_a_trail_handler_freeing_another_volley_mid_teleport_is_survived(how: String = use_parameters(MOVES)) -> void:
+## A teleport writes the trail at once (the shards are canvas items: showing
+## them runs no user code), and a walk over every volley reaches each of them.
+func test_a_teleport_moves_the_trail_at_once(how: String = use_parameters(MOVES)) -> void:
 	factory.physics_interpolation = BulletFactory2D.INTERPOLATION_ON
 	var layer: EffectLayerData2D = H.make_effect_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 2)
 	var with_trail := H.make_volley_data(3, 0.0, 30.0)
 	with_trail.effect_layers = [layer]
 	var a: BulletVolley2D = factory.spawn_volley(with_trail)
 	var b: BulletVolley2D = factory.spawn_volley(with_trail)
-	var c: BulletVolley2D = factory.spawn_volley(H.make_volley_data(3, 0.0, 30.0))
+	factory.spawn_volley(H.make_volley_data(3, 0.0, 30.0))
 	await idle(2)
 	# The soft reset clears the shards' visible flags: the next trail write
-	# shows them again (a real visibility_changed).
+	# shows them again.
 	a.set_effect_layers([layer])
-	var fired: Array = []
-	for shard in a.get_children().filter(func(x): return x is MultiMeshInstance2D):
-		shard.visibility_changed.connect(func() -> void:
-			if fired.is_empty() and is_instance_valid(c):
-				fired.append(1)
-				c.free()
-		)
 	var b_before: float = b.get_bullet_transform(2).origin.x
 	_move(a, how)
-	assert_eq(fired.size(), 1, "%s: the shard handler ran" % how)
-	assert_true(freed_or_going(c), "%s: the other volley is queued (a free inside a plugin callback acts like queue_free)" % how)
-	assert_true(is_instance_valid(a) and is_instance_valid(b), "%s: the rest lives" % how)
+	assert_true(trail_shard_draws(a).any(func(r): return r["visible"]), "%s: the trail shows again" % how)
 	assert_almost_eq(a.debug_get_trail_transform(0, 0).origin, a.get_bullet_transform(0).origin, Vector2(0.01, 0.01), "%s: the trail rides the teleport" % how)
 	if how == "factory_shift_all":
-		assert_almost_eq(b.get_bullet_transform(2).origin.x, b_before + 40.0, 0.001, "the walk reached the volley after the freed one")
+		assert_almost_eq(b.get_bullet_transform(2).origin.x, b_before + 40.0, 0.001, "the walk reached every volley")
 	var again: BulletVolley2D = factory.spawn_volley(H.make_volley_data(3, 0.0, 30.0))
 	assert_not_null(again, "the factory keeps spawning")

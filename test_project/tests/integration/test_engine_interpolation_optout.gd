@@ -3,7 +3,10 @@ extends BlastTest
 ## bullets, effects, attachments and the debugger must not be engine
 ## interpolated (the plugin runs its own interpolation). With tree
 ## physics_interpolation on, Godot 4.6+ MultiMeshInstance2D inherits the mode
-## and every instance write would lerp over a tick.
+## and every instance write would lerp over a tick. Effect shards and the
+## debugger's shapes are RenderingServer canvas items (no node): they are
+## created with canvas_item_set_interpolated(false) (core/fx_shard2d.hpp);
+## these tests walk every NODE the same features bring.
 
 
 func before_each() -> void:

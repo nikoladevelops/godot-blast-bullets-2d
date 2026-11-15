@@ -116,63 +116,6 @@ func test_target_freed_by_any_live_handler_is_never_tested_later_in_the_sweep() 
 	assert_eq(later.get_bullet_grazed_rings(0, 0), 0, "nor spent its Once ring on it")
 
 
-func test_target_freed_by_a_trail_shard_handler_is_never_tested_later() -> void:
-	# A trail shard turning visible inside the move loop runs its
-	# visibility_changed handlers: user code inside the sweep too (§20.2).
-	var t := make_graze_target(Vector2(10, 0))
-	var builder_data := H.make_volley_data(1, 0.0, 60.0)
-	builder_data.transforms = H.transforms_at([Vector2(900, 900)])
-	var builder: BulletVolley2D = factory.spawn_volley(builder_data)
-	builder.graze_set_zones([H.make_graze_zone([0.5])], &"graze_targets") # builds the list first
-	var trail_data := H.make_volley_data(1, 0.0, 60.0)
-	trail_data.transforms = H.transforms_at([Vector2(-900, -900)])
-	trail_data.effect_layers = [H.make_effect_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 1)]
-	var trail: BulletVolley2D = factory.spawn_volley(trail_data)
-	var later := graze_volley(H.transforms_at([Vector2(10, 0)]), 0.0)
-	later.graze_set_zones([H.make_graze_zone([20.0])], &"graze_targets")
-	var log_entries := H.record_graze(factory)
-	var shards: Array = trail.get_children().filter(func(c): return c is MultiMeshInstance2D)
-	assert_eq(shards.size(), 1, "one trail shard")
-	shards[0].visibility_changed.connect(func() -> void:
-		if is_instance_valid(t):
-			t.free())
-	step_factory()
-	assert_false(is_instance_valid(t), "the shard handler freed the target")
-	assert_eq(log_entries, [], "the later volley never grazed the dead target")
-	assert_eq(later.get_bullet_grazed_rings(0, 0), 0, "nor spent its Once ring on it")
-
-
-## The tick reads a long target list in place (more than 8 targets): a trail
-## shard handler inside the move loop that makes the list rescan (its vectors
-## reallocate) is read again, never through freed memory, and every bullet
-## of the tick still grazes (AddressSanitizer runs this suite).
-func test_a_trail_handler_rescanning_the_list_mid_move_is_survived() -> void:
-	var spawner := make_spawner(H.make_volley_data(1, 0.0, 60.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
-	spawner.graze_node_group = &"graze_targets" # Node Group + interval 0: shares the factory's list
-	for k in 9: # more than INLINE_TARGETS (8): the volley reads the list's vectors
-		make_graze_target(Vector2(200.0 * k, 0.0))
-	await idle(1)
-	var d := H.make_volley_data(4, 0.0, 60.0)
-	d.transforms = H.transforms_at([Vector2(0, 0), Vector2(4, 0), Vector2(8, 0), Vector2(12, 0)])
-	d.effect_layers = [H.make_effect_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 1)]
-	var v: BulletVolley2D = factory.spawn_volley(d)
-	v.graze_set_zones([H.make_graze_zone([40.0])], &"graze_targets")
-	var log_entries := H.record_graze(factory)
-	var shards: Array = v.get_children().filter(func(c): return c is MultiMeshInstance2D)
-	assert_eq(shards.size(), 1, "the trail shard exists")
-	var ran := [false]
-	shards[0].visibility_changed.connect(func() -> void:
-		if ran[0]:
-			return
-		ran[0] = true
-		make_graze_target(Vector2(-300, 0)) # a newcomer: the rescan grows the vectors
-		spawner.refresh_graze_targets())
-	step_factory(1)
-	assert_true(ran[0], "the handler ran inside the move loop")
-	assert_eq(H.graze_kinds(log_entries), ["enter:0:0", "enter:1:0", "enter:2:0", "enter:3:0"], "every bullet grazed the live target")
-	assert_eq(broken_bullets(v, false), [], "no bullet was corrupted")
-
-
 func test_target_freed_by_an_attachment_disable_callback_is_never_tested_later() -> void:
 	# The disable-path attachment callbacks (on_bullet_disable) are user code
 	# inside the sweep too: a target they free must drop out of this sweep's

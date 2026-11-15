@@ -29,9 +29,9 @@ BulletVolley2D::FXLayerSnapshot BulletVolley2D::fx_snapshot_layer(const Ref<Effe
 
 //// SPRITE EFFECT (FX LAYER) TRAILS ////
 
-// Bakes one trail layer's frames and builds one shard node per frame
-// (children of the volley: pooling hides them, freeing is automatic, and
-// relative z tracks the volley). Shard textures never change, so per-tick
+// Bakes one trail layer's frames and builds one shard per frame (canvas
+// items under the volley's item: pooling hides them, relative z tracks the
+// volley, building and showing them runs no user code). Shard textures never change, so per-tick
 // work is a single instance write into the current frame's shard.
 void BulletVolley2D::fx_rebuild_trail_layers(const TypedArray<EffectLayerData2D> &layers) {
 	// Dropping the previous trail bakes drops their layer Refs: the last one
@@ -60,31 +60,12 @@ void BulletVolley2D::fx_rebuild_trail_layers(const TypedArray<EffectLayerData2D>
 		}
 		bake.layer = layer;
 		bake.layer_index = li;
-		const uint64_t entry_epoch = fx_trail_epoch;
+		// Shards are canvas items: building them runs no user code.
 		for (size_t f = 0; f < bake.anim.frames.size(); ++f) {
-			const Ref<Texture2D> frame = bake.anim.frames[f];
-			MultiMeshInstance2D *shard = nullptr;
-			// add_child runs node_added handlers (user code): guard the free of
-			// this volley and re-check after it.
-			guarded_user_call2d(this, emit_guard, [&]() {
-				shard = BulletFactory2D::fx_create_shard(this, frame, BulletFactory2D::fx_quad_size_for_texture(frame), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, amount_bullets, true);
-			});
-			if (fx_trail_epoch != entry_epoch || !survived_user_code(self_id) || is_queued_for_deletion()) {
-				// A handler replaced the layers or asked to free the volley (the
-				// guard refused it): drop the shards this loop made, keep whatever
-				// the nested call left in the member list.
-				for (auto &created : bake.shards) {
-					if (MultiMeshInstance2D *node = created.get()) {
-						node->queue_free();
-					}
-				}
-				if (shard != nullptr) {
-					shard->queue_free();
-				}
-				return;
-			}
-			bake.shards.push_back(shard);
-			bake.shard_multimeshes.push_back(shard != nullptr ? shard->get_multimesh() : Ref<MultiMesh>());
+			const Ref<Texture2D> &frame = bake.anim.frames[f];
+			std::unique_ptr<FXShard2D> shard = BulletFactory2D::fx_create_shard(this, frame, BulletFactory2D::fx_quad_size_for_texture(frame), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, amount_bullets, true);
+			bake.shard_multimeshes.push_back(shard->get_multimesh());
+			bake.shards.push_back(std::move(shard));
 		}
 		bake.shard_visible.assign(bake.shards.size(), 0);
 		bake.shard_refcount.assign(bake.shards.size(), 0);
@@ -98,38 +79,20 @@ void BulletVolley2D::fx_rebuild_trail_layers(const TypedArray<EffectLayerData2D>
 		bake.bullet_shard.assign(amount_bullets, -1);
 		bake.bullet_trail_transf.assign(amount_bullets, Transform2D());
 		bake.bullet_trail_tint.assign(amount_bullets, Color(1, 1, 1, 1));
-		fx_trail_bakes.push_back(bake);
+		fx_trail_bakes.push_back(std::move(bake));
 	}
 }
 
 void BulletVolley2D::fx_clear_trail_layers() {
-	// Every rebuild invalidates loops that hold a bake element across user
-	// code (nested set_effect_layers / play_effect_animation).
-	++fx_trail_epoch;
 	// The bakes are swapped into a local first: dropping their layer Refs is
 	// the destruction of a script layer, whose NOTIFICATION_PREDELETE is user
 	// code that may free this volley (proven under ASan). Destroying them in
 	// place would keep mutating the member vector (storage inside the volley)
 	// after that free. The local dies here, after every read of `this`, and
 	// the caller re-checks before touching the volley again.
+	// The shards' canvas items are freed with them (no node, no user code).
 	std::vector<FXTrailBake> dying;
 	dying.swap(fx_trail_bakes);
-	for (size_t b = 0; b < dying.size(); ++b) {
-		for (size_t s = 0; s < dying[b].shards.size(); ++s) {
-			MultiMeshInstance2D *shard = dying[b].shards[s].get();
-			if (shard == nullptr) {
-				continue; // never made, or freed by a script
-			}
-			// Zero first: a queued-free node still renders this frame.
-			Ref<MultiMesh> mm = shard->get_multimesh();
-			if (mm.is_valid()) {
-				for (int i = 0; i < mm->get_instance_count(); ++i) {
-					mm->set_instance_transform_2d(i, zero_transform);
-				}
-			}
-			shard->queue_free();
-		}
-	}
 }
 
 // Full reseed from a layer list: retains it for trigger routing, rebuilds
@@ -155,12 +118,6 @@ bool BulletVolley2D::fx_layers_match_seeded(const TypedArray<EffectLayerData2D> 
 		if (bake.layer.is_null() || bake.shards.empty() || bake.animation_override) {
 			return false;
 		}
-		for (const OwnedNode2D<MultiMeshInstance2D> &handle : bake.shards) {
-			const MultiMeshInstance2D *shard = handle.get();
-			if (shard == nullptr || shard->is_queued_for_deletion()) {
-				return false; // freed by a script: rebuild
-			}
-		}
 		if ((int)bake.bullet_shard.size() != amount_bullets) {
 			return false;
 		}
@@ -174,28 +131,18 @@ bool BulletVolley2D::fx_layers_match_seeded(const TypedArray<EffectLayerData2D> 
 }
 
 void BulletVolley2D::fx_soft_reset_trail_layers() {
-	// set_visible(false) runs a shard's visibility_changed handlers (user
-	// code): a nested set_effect_layers/play_effect_animation swaps
-	// fx_trail_bakes (fx_clear_trail_layers), so the loop below must abandon
-	// its bake on a moved epoch or a freed/queued volley, never write into
-	// the destroyed vector (ASan: heap-use-after-free).
-	const uint64_t entry_epoch = fx_trail_epoch;
-	const uint64_t self_id = get_instance_id();
+	// Shards are canvas items: hiding them runs no user code.
 	for (FXTrailBake &bake : fx_trail_bakes) {
 		for (int i = 0; i < (int)bake.bullet_shard.size(); ++i) {
 			const int shard_index = bake.bullet_shard[i];
-			if (shard_index >= 0 && shard_index < (int)bake.shards.size() && bake.shards[shard_index].ptr != nullptr) {
+			if (shard_index >= 0 && shard_index < (int)bake.shards.size() && bake.shards[shard_index] != nullptr) {
 				bake.shard_multimesh(shard_index)->set_instance_transform_2d(i, zero_transform);
 			}
 		}
 		for (size_t s = 0; s < bake.shards.size(); ++s) {
-			MultiMeshInstance2D *node = bake.shards[s].get();
-			if (node != nullptr && s < bake.shard_visible.size() && bake.shard_visible[s]) {
-				note_user_code(); // a shard's visibility_changed handlers run inside the sweep
-				guarded_user_call2d(this, emit_guard, [&]() { node->set_visible(false); });
-				if (fx_trail_epoch != entry_epoch || !survived_user_code(self_id) || is_queued_for_deletion()) {
-					return;
-				}
+			FXShard2D *shard = bake.shards[s].get();
+			if (shard != nullptr && s < bake.shard_visible.size() && bake.shard_visible[s]) {
+				shard->set_visible(false);
 			}
 		}
 		bake.shard_visible.assign(bake.shards.size(), 0);
@@ -265,11 +212,8 @@ void BulletVolley2D::fx_reseed_from_data(const TypedArray<EffectLayerData2D> &la
 		if (user_code_freed2d(this, self_id)) {
 			return; // the factory's old bake Refs dropped a script layer's last Ref
 		}
-		// Registering a bake builds its shard nodes: every add_child runs
-		// SceneTree.node_added handlers (user code), and one may free this
-		// volley. Under the volley's emit guard that free is refused and
-		// finished with queue_free(), so this loop never resumes on a freed
-		// volley and the bakes it registers die with it in PREDELETE.
+		// Registering a bake runs no user code (its shards are canvas
+		// items); the guard stays for the layer Refs the loop copies.
 		guarded_user_call2d(this, emit_guard, [&]() {
 			for (int li = 0; li < layers.size(); ++li) {
 				Ref<EffectLayerData2D> layer = layers[li];
@@ -323,7 +267,7 @@ void BulletVolley2D::fx_fire_oneshot(int trigger, int bullet_index, const Transf
 		bullet_factory->fx_fire(get_instance_id(), li, at);
 		fired = true;
 		if (!survived_user_code(self_id)) {
-			return; // fx_fire adds shard nodes (user code): the factory or volley may be gone
+			return; // fx_fire may drop a layer's last Ref (user code): the factory or volley may be gone
 		}
 	}
 	if (fired && factory_alive() && bullet_factory->debug_effect_log_enabled) {
@@ -385,10 +329,9 @@ void BulletVolley2D::all_bullets_set_trail_enabled(int layer_index, bool trail_o
 
 // Switches one trail layer to another baked animation (same frames for the
 // next reseed; one-shot layers switch through their layer resource +
-// set_effect_layers). Shard nodes are rebuilt: counts follow the new frame
+// set_effect_layers). Shards are rebuilt: counts follow the new frame
 // list, per-bullet phase/toggles survive.
 bool BulletVolley2D::play_effect_animation(int layer_index, const StringName &animation) {
-	const uint64_t self_id = get_instance_id();
 	for (size_t b = 0; b < fx_trail_bakes.size(); ++b) {
 		if (fx_trail_bakes[b].layer_index != layer_index || fx_trail_bakes[b].layer.is_null()) {
 			continue;
@@ -397,25 +340,10 @@ bool BulletVolley2D::play_effect_animation(int layer_index, const StringName &an
 		if (!fx_trail_bakes[b].layer->bake_effect_animation(animation, frame_cache(), baked)) {
 			return false;
 		}
-		// This rebuild invalidates every outer loop over the bakes.
-		++fx_trail_epoch;
-		const uint64_t epoch = fx_trail_epoch;
 		{
-			// Old shards out (queue_free: deferred, no user code), then the new
-			// animation and bookkeeping in place.
+			// Old shards out (their canvas items freed, no user code), then
+			// the new animation and bookkeeping in place.
 			FXTrailBake &bake = fx_trail_bakes[b];
-			for (auto &created : bake.shards) {
-				if (MultiMeshInstance2D *node = created.get()) {
-					// Zero first: a queued-free node still renders this frame.
-					Ref<MultiMesh> mm = node->get_multimesh();
-					if (mm.is_valid()) {
-						for (int i = 0; i < mm->get_instance_count(); ++i) {
-							mm->set_instance_transform_2d(i, zero_transform);
-						}
-					}
-					node->queue_free();
-				}
-			}
 			bake.shards.clear();
 			bake.shard_multimeshes.clear();
 			bake.shard_visible.clear();
@@ -432,28 +360,15 @@ bool BulletVolley2D::play_effect_animation(int layer_index, const StringName &an
 				bake.bullet_on.assign(amount_bullets, 1);
 			}
 		}
-		// Create the shards without holding a reference into the bake list:
-		// each add_child runs node_added handlers (user code) that may replace
-		// the layers or ask to free the volley (refused by the guard above).
-		const int frame_count = (int)fx_trail_bakes[b].anim.frames.size();
-		for (int f = 0; f < frame_count; ++f) {
-			const Ref<Texture2D> frame = fx_trail_bakes[b].anim.frames[f];
-			const Ref<EffectLayerData2D> layer = fx_trail_bakes[b].layer;
-			MultiMeshInstance2D *shard = nullptr;
-			guarded_user_call2d(this, emit_guard, [&]() {
-				shard = BulletFactory2D::fx_create_shard(this, frame, BulletFactory2D::fx_quad_size_for_texture(frame), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, amount_bullets, true);
-			});
-			if (fx_trail_epoch != epoch || !survived_user_code(self_id) || is_queued_for_deletion()) {
-				if (shard != nullptr) {
-					shard->queue_free();
-				}
-				return false; // a handler replaced the layers or freed the volley
-			}
-			FXTrailBake &live = fx_trail_bakes[b];
-			live.shards.push_back(shard);
-			live.shard_multimeshes.push_back(shard != nullptr ? shard->get_multimesh() : Ref<MultiMesh>());
-		}
+		// Shards are canvas items: building them runs no user code.
 		FXTrailBake &live = fx_trail_bakes[b];
+		const Ref<EffectLayerData2D> &layer = live.layer;
+		for (size_t f = 0; f < live.anim.frames.size(); ++f) {
+			const Ref<Texture2D> &frame = live.anim.frames[f];
+			std::unique_ptr<FXShard2D> shard = BulletFactory2D::fx_create_shard(this, frame, BulletFactory2D::fx_quad_size_for_texture(frame), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, amount_bullets, true);
+			live.shard_multimeshes.push_back(shard->get_multimesh());
+			live.shards.push_back(std::move(shard));
+		}
 		live.shard_visible.assign(live.shards.size(), 0);
 		live.shard_refcount.assign(live.shards.size(), 0);
 		return true;

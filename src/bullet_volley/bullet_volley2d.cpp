@@ -488,6 +488,18 @@ void BulletVolley2D::_notification(int p_what) {
 				queue_free();
 			}
 		} break;
+		case NOTIFICATION_DRAW: {
+			// A texture filter / repeat change (here or on an ancestor)
+			// redraws the volley: its trail shards copy the new effective
+			// value, as child nodes set to "Parent Node" would inherit it.
+			for (FXTrailBake &bake : fx_trail_bakes) {
+				for (const std::unique_ptr<FXShard2D> &shard : bake.shards) {
+					if (shard != nullptr) {
+						shard->sync_texture_settings(this);
+					}
+				}
+			}
+		} break;
 	}
 }
 

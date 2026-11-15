@@ -237,35 +237,30 @@ _ALWAYS_INLINE_ void BulletVolley2D::mark_collision_queued(int bullet_index, int
 	}
 }
 
-_ALWAYS_INLINE_ bool BulletVolley2D::write_trail_instances(int bullet_index) {
+_ALWAYS_INLINE_ void BulletVolley2D::write_trail_instances(int bullet_index) {
 	if (fx_trail_bakes.empty()) {
-		return false;
+		return;
 	}
 	if (bullet_index < 0 || bullet_index >= amount_bullets) {
-		return false;
+		return;
 	}
 	if (bullet_index >= (int)all_cached_instance_transforms.size()) {
-		return false;
+		return;
 	}
 	if (!all_bullets_enabled_set.contains(bullet_index)) {
-		return false;
+		return;
 	}
-	return write_trail_from_global(bullet_index, all_cached_instance_transforms[bullet_index]);
+	write_trail_from_global(bullet_index, all_cached_instance_transforms[bullet_index]);
 }
 
-_ALWAYS_INLINE_ bool BulletVolley2D::write_trail_from_global(int bullet_index, const Transform2D &bullet_transf) {
+_ALWAYS_INLINE_ void BulletVolley2D::write_trail_from_global(int bullet_index, const Transform2D &bullet_transf) {
 	if (bullet_index < 0 || bullet_index >= amount_bullets) {
-		return false;
+		return;
 	}
 	if (!bullet_transf.get_origin().is_finite() || !Math::is_finite(bullet_transf.get_rotation())) {
-		return false;
+		return;
 	}
-	// A shard's set_visible runs its visibility_changed handlers synchronously
-	// (user code): guard the free of this volley, and abandon the loop if a
-	// handler replaced the bake list (epoch) or the volley/factory died.
-	const uint64_t self_id = get_instance_id();
-	const uint64_t trail_epoch = fx_trail_epoch;
-	bool user_code_ran = false;
+	// Shards are canvas items: showing and hiding them runs no user code.
 	for (auto &bake : fx_trail_bakes) {
 		if (bake.layer.is_null() || bake.anim.empty() || bake.shards.empty()) {
 			continue;
@@ -319,7 +314,7 @@ _ALWAYS_INLINE_ bool BulletVolley2D::write_trail_from_global(int bullet_index, c
 		}
 		if (bake.bullet_shard[bullet_index] != frame) {
 			const int prev = bake.bullet_shard[bullet_index];
-			if (prev >= 0 && prev < (int)bake.shards.size() && bake.shards[prev].ptr != nullptr) {
+			if (prev >= 0 && prev < (int)bake.shards.size() && bake.shards[prev] != nullptr) {
 				bake.shard_multimesh(prev)->set_instance_transform_2d(bullet_index, zero_transform);
 				// Leaving shard: hide it now when nobody else rides it
 				// (previously it stayed flagged visible until an
@@ -327,14 +322,7 @@ _ALWAYS_INLINE_ bool BulletVolley2D::write_trail_from_global(int bullet_index, c
 				if (prev < (int)bake.shard_refcount.size() && bake.shard_refcount[prev] > 0) {
 					if (--bake.shard_refcount[prev] == 0 && prev < (int)bake.shard_visible.size()) {
 						bake.shard_visible[prev] = 0;
-						if (MultiMeshInstance2D *node = bake.shards[prev].get()) {
-							note_user_code(); // a shard's visibility_changed handlers run inside the sweep
-							guarded_user_call2d(this, emit_guard, [&]() { node->set_visible(false); });
-							user_code_ran = true;
-							if (fx_trail_epoch != trail_epoch || !survived_user_code(self_id) || is_queued_for_deletion()) {
-								return user_code_ran;
-							}
-						}
+						bake.shards[prev]->set_visible(false);
 					}
 				}
 			}
@@ -343,9 +331,7 @@ _ALWAYS_INLINE_ bool BulletVolley2D::write_trail_from_global(int bullet_index, c
 				++bake.shard_refcount[frame];
 			}
 		}
-		// Existence only (a pointer compare): the writes below go through
-		// the cached MultiMesh Ref, which outlives a freed shard node.
-		if (bake.shards[frame].ptr == nullptr) {
+		if (bake.shards[frame] == nullptr) {
 			continue;
 		}
 		bake.shard_multimesh(frame)->set_instance_transform_2d(bullet_index, local);
@@ -392,33 +378,21 @@ _ALWAYS_INLINE_ bool BulletVolley2D::write_trail_from_global(int bullet_index, c
 			if (frame < (int)bake.shard_visible.size()) {
 				bake.shard_visible[frame] = 1;
 			}
-			if (MultiMeshInstance2D *node = bake.shards[frame].get()) {
-				note_user_code(); // a shard's visibility_changed handlers run inside the sweep
-				guarded_user_call2d(this, emit_guard, [&]() { node->set_visible(true); });
-				user_code_ran = true;
-				if (fx_trail_epoch != trail_epoch || !survived_user_code(self_id) || is_queued_for_deletion()) {
-					return user_code_ran;
-				}
-			}
+			bake.shards[frame]->set_visible(true);
 		}
 	}
-	return user_code_ran;
 }
 
 _ALWAYS_INLINE_ void BulletVolley2D::hide_trail_instances(int bullet_index) {
 	if (fx_trail_bakes.empty() || bullet_index < 0 || bullet_index >= amount_bullets) {
 		return;
 	}
-	// set_visible runs shard visibility handlers (user code): guard the free,
-	// and stop if a handler replaced the bake list.
-	const uint64_t self_id = get_instance_id();
-	const uint64_t trail_epoch = fx_trail_epoch;
 	for (auto &bake : fx_trail_bakes) {
 		if (bullet_index < 0 || bullet_index >= (int)bake.bullet_shard.size()) {
 			continue;
 		}
 		const int prev = bake.bullet_shard[bullet_index];
-		if (prev >= 0 && prev < (int)bake.shards.size() && bake.shards[prev].ptr != nullptr) {
+		if (prev >= 0 && prev < (int)bake.shards.size() && bake.shards[prev] != nullptr) {
 			bake.shard_multimesh(prev)->set_instance_transform_2d(bullet_index, zero_transform);
 		}
 		bake.bullet_shard[bullet_index] = -1;
@@ -427,14 +401,8 @@ _ALWAYS_INLINE_ void BulletVolley2D::hide_trail_instances(int bullet_index) {
 		if (prev >= 0 && prev < (int)bake.shard_refcount.size() && bake.shard_refcount[prev] > 0) {
 			if (--bake.shard_refcount[prev] == 0 && prev < (int)bake.shard_visible.size()) {
 				bake.shard_visible[prev] = 0;
-				if (prev < (int)bake.shards.size() && bake.shards[prev].ptr != nullptr) {
-					if (MultiMeshInstance2D *node = bake.shards[prev].get()) {
-						note_user_code(); // a shard's visibility_changed handlers run inside the sweep
-						guarded_user_call2d(this, emit_guard, [&]() { node->set_visible(false); });
-						if (fx_trail_epoch != trail_epoch || !survived_user_code(self_id) || is_queued_for_deletion()) {
-							return;
-						}
-					}
+				if (prev < (int)bake.shards.size() && bake.shards[prev] != nullptr) {
+					bake.shards[prev]->set_visible(false);
 				}
 			}
 		}

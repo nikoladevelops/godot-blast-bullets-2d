@@ -430,17 +430,10 @@ void BulletVolley2D::move_bullets(double delta) {
 	}();
 
 	BulletStep2D b;
-	// The trail writes below run user code that may drop the shared curves'
-	// last Ref: this tick keeps reading the ones it sampled (an edit applies
-	// from the next tick). One reference per tick, none per bullet.
-	const Ref<BulletCurvesData2D> tick_shared_curves = t.shared_curves != nullptr ? shared_bullet_curves_data : Ref<BulletCurvesData2D>();
 	{ // One node inverse for the whole loop (trail writes convert per bullet).
-		// The trail writes run shard visibility handlers (user code) that may
-		// disable/enable bullets: walk a stable snapshot, skip bullets disabled
-		// meanwhile, and stop when a handler asked to free this volley (the
-		// emit guard refuses the free and finishes it with queue_free).
-		const uint64_t loop_self_id = get_instance_id();
-		const int loop_life = get_life_id();
+		// The loop runs no user code (trail shards are canvas items, the
+		// reach is only recorded): it walks a snapshot of the live set all
+		// the same, a cheap copy that keeps it independent of what it moves.
 		NodeInverseScope tick_inverse_scope(this);
 		std::vector<int> &active = tick_active_scratch;
 		active.assign(all_bullets_enabled_set.get_active_indexes().begin(), all_bullets_enabled_set.get_active_indexes().end());
@@ -486,26 +479,7 @@ void BulletVolley2D::move_bullets(double delta) {
 			b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)delta;
 			step_pattern_and_forces(t, b);
 			step_orbit(t, b);
-			const bool placed_user_code = step_place(t, b);
-			if (placed_user_code) {
-				if (!survived_user_code(loop_self_id) || is_queued_for_deletion()) {
-					return; // a shard/reach handler asked for a free refused by the guard
-				}
-				// The handler may have started a new life, re-armed the graze
-				// zones, left the flock (its turn buffer is gone) or reset the
-				// bounce frames: this tick's context is stale, the remaining
-				// bullets move next tick.
-				if (get_life_id() != loop_life || (t.graze && (graze_zone_slots != t.graze_zone_slots || graze_state.size() != (size_t)amount_bullets * (size_t)graze_zone_slots)) || (t.flock_rate != nullptr && (flock_turn_rate.data() != t.flock_rate || (int)flock_turn_rate.size() != amount_bullets)) || (t.bounce_frames != nullptr && all_bounce_frame.data() != t.bounce_frames)) {
-					break;
-				}
-				// A rescan of the graze targets (its vectors reallocated) is read
-				// again, in place, like the next volley of this sweep would.
-				if (t.graze && graze_tick_view_stale(t.graze_zone_slots)) {
-					prepare_graze_tick();
-				}
-				// Its own curves may have been dropped (the last Ref frees them).
-				b.curves = (i < (int)all_bullet_curves_data.size() && all_bullet_curves_data[i].is_valid()) ? all_bullet_curves_data[i].ptr() : nullptr;
-			}
+			step_place(t, b);
 			if (t.graze) {
 				step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
 			}
@@ -1059,7 +1033,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_orbit(const MoveTick2D &t, BulletStep2
 // the texture-only rotation stripped, frozen while rotate_only_textures),
 // offset it, push it to the physics server, carry the attachment and the
 // trail, then test the homing reach at the post-move position.
-_ALWAYS_INLINE_ bool BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2D &b) {
+_ALWAYS_INLINE_ void BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2D &b) {
 	const int i = b.i;
 	Vector2 &origin = all_cached_instance_origin[i];
 	const Vector2 pre_move_origin = origin;
@@ -1101,7 +1075,7 @@ _ALWAYS_INLINE_ bool BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2
 
 	physics_server->area_set_shape_transform(area, i, shape);
 	move_bullet_attachment(b.velocity_delta, i);
-	const bool trail_user_code = write_trail_instances(i); // shard set_visible handlers are user code
+	write_trail_instances(i);
 
 	// 7b. REACHED: the whole move of this tick (pre-move origin -> origin) is
 	// tested, so a fast bullet cannot fly through the threshold circle; the
@@ -1111,7 +1085,6 @@ _ALWAYS_INLINE_ bool BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2
 		// loop): no user code here, so no per-bullet liveness check either.
 		try_to_emit_bullet_homing_target_reached_signal(*b.steering_deque, b.steering_deque == &shared_homing_deque, i, pre_move_origin, b.target_pos, b.velocity_delta);
 	}
-	return trail_user_code;
 }
 
 // 8b. GRAZE. The bullet's motion this tick is the segment p1 - v -> p1;

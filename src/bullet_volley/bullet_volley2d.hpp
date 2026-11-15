@@ -9,6 +9,7 @@
 #include "core/collision_shape_helper2d.hpp"
 #include "core/dynamic_sparse_set.hpp"
 #include "core/emit_guard2d.hpp"
+#include "core/fx_shard2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/reentrancy_guard2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -812,13 +813,19 @@ public:
 
 	// SPRITE EFFECT (FX LAYER) RELATED
 
-	// One baked trail layer: per-frame shard nodes (children of the volley,
-	// so pooling hides them, freeing is automatic, and relative z tracks the
-	// volley), baked textures, and per-bullet phase/toggle state. Shards are
+	// One baked trail layer: per-frame shards (canvas items under the
+	// volley's item, core/fx_shard2d.hpp: pooling hides them with the volley,
+	// relative z tracks the volley, showing one runs no user code), baked textures, and per-bullet phase/toggle state. Shards are
 	// rebuilt on spawn/enable reseed and freed on reset/teardown, never per
 	// frame. One-shot layers bake at the factory instead (they outlive the
 	// volley); this volley only keeps the layer list for trigger routing.
 	struct FXTrailBake {
+		// Move-only (it owns its shards' canvas items).
+		FXTrailBake() = default;
+		FXTrailBake(const FXTrailBake &) = delete;
+		FXTrailBake &operator=(const FXTrailBake &) = delete;
+		FXTrailBake(FXTrailBake &&) = default;
+		FXTrailBake &operator=(FXTrailBake &&) = default;
 		Ref<EffectLayerData2D> layer;
 		int layer_index = -1;
 		// Set by play_effect_animation: the shards hold another animation's
@@ -827,8 +834,8 @@ public:
 		// The baked animation; the per-tick frame lookup binary searches its
 		// end boundaries. A held animation (speed 0) shows its first frame.
 		SpriteAnim2D anim;
-		// Ordinary children a script may free: read through get().
-		std::vector<OwnedNode2D<MultiMeshInstance2D>> shards;
+		// The shards: owned here (destroying one frees its canvas item).
+		std::vector<std::unique_ptr<FXShard2D>> shards;
 		// Parallel to shards: each shard's MultiMesh, cached so the per-bullet
 		// trail writes skip a get_multimesh() extension call (and Ref churn).
 		std::vector<Ref<MultiMesh>> shard_multimeshes;
@@ -850,29 +857,20 @@ public:
 		// Last written per-bullet tint (same readback caveat as above).
 		std::vector<Color> bullet_trail_tint;
 
-		// Cached shard MultiMesh (falls back to the node when the cache is
-		// short, e.g. a shard list rebuilt elsewhere). Raw pointer on purpose:
-		// returning a Ref by value costs a reference()/unreference() engine
-		// call pair per bullet per tick on the trail write path. The shard
-		// node owns its MultiMesh, so the pointer stays valid.
+		// Cached shard MultiMesh (falls back to the shard when the cache is
+		// short). Raw pointer on purpose: returning a Ref by value costs a
+		// reference()/unreference() engine call pair per bullet per tick on
+		// the trail write path. The shard keeps its MultiMesh, so the
+		// pointer stays valid.
 		_ALWAYS_INLINE_ MultiMesh *shard_multimesh(int shard_index) const {
 			if (shard_index >= 0 && shard_index < (int)shard_multimeshes.size() && shard_multimeshes[shard_index].is_valid()) {
 				return shard_multimeshes[shard_index].ptr();
 			}
-			MultiMeshInstance2D *node = shards[shard_index].get();
-			if (node == nullptr) {
-				return nullptr;
-			}
-			const Ref<MultiMesh> owned_by_node = node->get_multimesh();
-			return owned_by_node.ptr();
+			const FXShard2D *shard = shards[shard_index].get();
+			return shard != nullptr ? shard->multimesh.ptr() : nullptr;
 		}
 	};
 	std::vector<FXTrailBake> fx_trail_bakes;
-	// Bumped whenever the bake list is cleared or one bake is rebuilt in
-	// place: a loop that runs user code between element writes re-checks it
-	// and abandons its stale element (a nested set_effect_layers or
-	// play_effect_animation).
-	uint64_t fx_trail_epoch = 0;
 
 	// Layer list retained from the last reseed (spawn/enable/live set), used
 	// to route trigger events to the factory one-shot bakes.
@@ -911,15 +909,13 @@ public:
 	// plus the bullet's random phase, composes the follow transform, moves
 	// shards when the frame changes. Called from both move_bullets loops
 	// after the instance transform is final, and from enable_bullet wakes.
-	// Returns true when a shard's set_visible ran user code this call (the
-	// caller re-checks liveness before touching this volley again).
-	_ALWAYS_INLINE_ bool write_trail_instances(int bullet_index);
+	// Runs no user code (shards are canvas items).
+	_ALWAYS_INLINE_ void write_trail_instances(int bullet_index);
 
 	// Core trail write from an explicit global pose (physics cache above,
 	// lerped pose from the interpolation pass below). Frame, shard routing
 	// and per-instance ramp sampling live here so both paths stay identical.
-	// Returns true when a shard's set_visible ran user code.
-	_ALWAYS_INLINE_ bool write_trail_from_global(int bullet_index, const Transform2D &bullet_transf);
+	_ALWAYS_INLINE_ void write_trail_from_global(int bullet_index, const Transform2D &bullet_transf);
 
 	// Hides one bullet across every trail shard (disable path). Retires a
 	// shard's visibility when nothing tracks it anymore, so a fully
@@ -1985,9 +1981,7 @@ protected:
 	// Reused snapshot of the active bullets for the interpolation pass (its
 	// attachment writes run user code, so it walks a stable copy).
 	std::vector<int> interp_active_scratch;
-	// Reused snapshot of the live bullets for the tick's move loop. Its trail
-	// writes run shard visibility handlers (user code) that may disable or
-	// enable bullets, so the loop must never iterate the live dense vector.
+	// Reused snapshot of the live bullets for the tick's move loop.
 	std::vector<int> tick_active_scratch;
 
 	// HOMING
@@ -2343,9 +2337,8 @@ public:
 	_ALWAYS_INLINE_ void step_rotation(const MoveTick2D &t, BulletStep2D &b);
 	_ALWAYS_INLINE_ void step_pattern_and_forces(const MoveTick2D &t, BulletStep2D &b);
 	_ALWAYS_INLINE_ void step_orbit(const MoveTick2D &t, BulletStep2D &b);
-	// Returns true when a trail shard's set_visible or the homing reach signal
-	// ran user code (the caller re-checks liveness before continuing).
-	_ALWAYS_INLINE_ bool step_place(const MoveTick2D &t, BulletStep2D &b);
+	// Runs no user code (the reach is only recorded).
+	_ALWAYS_INLINE_ void step_place(const MoveTick2D &t, BulletStep2D &b);
 	_ALWAYS_INLINE_ void step_speed(const MoveTick2D &t, BulletStep2D &b);
 	// velocity = direction x speed + inherited offset + fall speed.
 	_ALWAYS_INLINE_ void refresh_cached_velocity(int bullet_index);
@@ -2989,10 +2982,9 @@ public:
 		bool sorted = false;
 		real_t slab_reach = 0.0;
 		const uint32_t *order = nullptr;
-		// The list's stable slots (valid during this tick's move only; a
-		// trail shard handler inside the move that rescans the list makes the
-		// loop read them again: graze_tick_view_stale): slot -> target id,
-		// and the serial of each slot's last change.
+		// The list's stable slots (valid during this tick's move only: the
+		// move loop runs no user code): slot -> target id, and the serial of
+		// each slot's last change.
 		const uint64_t *slot_ids = nullptr;
 		const uint64_t *slot_changed = nullptr;
 		uint32_t slot_count = 0;
@@ -3092,13 +3084,6 @@ public:
 	real_t graze_tick_shape_radius = 0.0;
 	std::vector<uint16_t> graze_state;
 	GrazeTickTargets2D graze_tick_targets;
-	// The detector this tick's targets came from and its mutation count then
-	// (never dereferenced unless it is still this volley's detector).
-	const GrazeDetector2D *graze_tick_detector = nullptr;
-	uint64_t graze_tick_detector_mutations = 0;
-	// True when user code inside the move loop may have changed what the
-	// graze tick reads in place (the list rescanned, the zones re-armed).
-	bool graze_tick_view_stale(int zone_slots) const;
 	GrazeTickZone2D graze_tick_zones[MAX_GRAZE_ZONES];
 	bool graze_tick_active = false;
 	// Zones that had live targets last tick (bit per zone): losing them
