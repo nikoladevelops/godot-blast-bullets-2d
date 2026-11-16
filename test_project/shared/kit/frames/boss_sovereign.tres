@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_01.png" id="1_a3veg"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_02.png" id="2_lc7ln"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_03.png" id="3_6krha"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_04.png" id="4_rq2nx"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_a3veg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_lc7ln")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6krha")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_rq2nx")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]

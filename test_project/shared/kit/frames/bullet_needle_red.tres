@@ -1,0 +1,14 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/bullets/needle_red.png" id="1_b66lx"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_b66lx")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 1.0
+}]

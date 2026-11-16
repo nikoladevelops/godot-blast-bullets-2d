@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_01.png" id="1_mv4dv"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_02.png" id="2_h1w1t"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_03.png" id="3_iwm2h"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_04.png" id="4_4wklf"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_mv4dv")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_h1w1t")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_iwm2h")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_4wklf")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]

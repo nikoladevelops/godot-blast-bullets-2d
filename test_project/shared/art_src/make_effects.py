@@ -1,293 +1,323 @@
-"""The test project's effects and backgrounds (shared/art/effects, shared/art/background):
+"""Effect animations (shared/art/effects), all drawn 2x and downsampled:
 
-  explosion_NN.png   16 frames, 256 px: flash, a noise-shaped fireball cooling from
-                     white to orange to smoke, a shockwave ring and spark streaks
-  hit_spark_NN.png    8 frames, 128 px: an impact burst: flash, shock ring, tapered sparks (bullet hits)
-  laser_impact_NN.png 8 frames, 128 px: a laser's wall / target impact, sparks thrown back along -X
-  muzzle_flash_NN.png 4 frames, 128 px: a cone flash pointing right (spawn flashes)
-  laser_beam_NN.png   4 frames, 256 x 64: a beam body that tiles along x
-  laser_orb_NN.png    8 frames, 128 px: a pulsing orb (laser muzzle and tip)
-  nebula.png         2048 px, tiles seamlessly (periodic FFT noise), finished in PhotoCraft
-  stars.png          1024 px, tiles seamlessly, transparent (a parallax layer)
+  explosion_NN.png     16 frames, 256 px: flash, a cauliflower fireball of puffs cooling from
+                       white through amber and magenta to violet smoke, a shock ring, sparks, embers
+  hit_spark_NN.png      8 frames, 128 px: an impact burst (bullet hits)
+  laser_impact_NN.png   8 frames, 128 px: sparks thrown back along -x (a beam meeting a wall or target)
+  muzzle_flash_NN.png   4 frames, 128 px: a cone flash pointing right
+  shockwave_NN.png      8 frames, 256 px: an expanding ring (bombs, phase breaks, build / sell)
+  twinkle_NN.png        6 frames, 64 px: a four-point glint (graze, pickups)
+  laser_beam_NN.png     4 frames, 256 x 64: a beam body that tiles along x
+  laser_orb_NN.png      8 frames, 128 px: a pulsing orb (laser muzzle and tip)
+  laser_charge_NN.png   8 frames, 128 px: light gathering into a point (laser charge)
 
-Everything is drawn 2x larger and downsampled (clean edges). Deterministic.
+The laser frames, shockwave and twinkle are white: the data's modulate or color ramp tints them.
 
     python3 test_project/shared/art_src/make_effects.py [names]   (ART_OUT=<dir> previews elsewhere)
 """
 import os
-import subprocess
 import sys
 
 import numpy as np
 from PIL import Image
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ART = os.environ.get("ART_OUT") or os.path.normpath(os.path.join(HERE, "..", "art"))
+import kit
+from palette import NEON
+
+SS = 2
 
 
-def save(rgba, path, size):
-    img = Image.fromarray((np.clip(rgba, 0, 1) * 255).astype(np.uint8), "RGBA")
-    if img.size[0] != size:
-        img = img.resize((size, size), Image.Resampling.LANCZOS)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    img.save(path)
+def field(w, h=None):
+    """Coordinates in -1..1 (x right, y down) at SS x the output size, plus r and angle."""
+    h = h or w
+    yy, xx = np.mgrid[0:h * SS, 0:w * SS]
+    xx = (xx + 0.5) / (w * SS / 2.0) - 1.0
+    yy = (yy + 0.5) / (h * SS / 2.0) - 1.0
+    return xx, yy, np.hypot(xx, yy), np.arctan2(yy, xx)
 
 
 def periodic_noise(n, beta, seed):
-    """Tileable fractal noise: white noise shaped by 1/f^beta in the frequency domain."""
+    """Tileable fractal noise in 0..1: white noise shaped by 1/f^beta."""
     rng = np.random.default_rng(seed)
     f = np.fft.fftfreq(n)
     fx, fy = np.meshgrid(f, f)
     amp = 1.0 / np.maximum(np.hypot(fx, fy), 1.0 / n) ** beta
-    spec = np.fft.fft2(rng.standard_normal((n, n))) * amp
-    x = np.real(np.fft.ifft2(spec))
+    x = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * amp))
     return (x - x.min()) / (x.max() - x.min())
 
 
 def ramp(v, stops):
-    """Colour ramp: stops = [(t, (r, g, b, a)), ...] -> (..., 4)."""
     ts = np.array([s[0] for s in stops])
     cs = np.array([s[1] for s in stops], dtype=np.float64)
-    out = np.empty(v.shape + (4,))
-    for c in range(4):
-        out[..., c] = np.interp(v, ts, cs[:, c])
-    return out
+    return np.stack([np.interp(v, ts, cs[:, c]) for c in range(4)], axis=-1)
 
 
-def over(dst, src):
-    a = src[..., 3:4]
-    rgb = src[..., :3] * a + dst[..., :3] * dst[..., 3:4] * (1 - a)
-    alpha = a + dst[..., 3:4] * (1 - a)
-    return np.concatenate([np.where(alpha > 1e-6, rgb / np.maximum(alpha, 1e-6), 0), alpha], axis=-1)
+class Layer:
+    """Premultiplied float RGBA."""
+    def __init__(self, shape):
+        self.rgb = np.zeros(shape + (3,))
+        self.a = np.zeros(shape)
+
+    def over(self, rgba):
+        a = np.clip(rgba[..., 3], 0, 1)
+        self.rgb = rgba[..., :3] * a[..., None] + self.rgb * (1 - a[..., None])
+        self.a = a + self.a * (1 - a)
+
+    def light(self, color, amount):
+        amount = np.clip(amount, 0, None)
+        self.rgb += np.asarray(color, dtype=float) * amount[..., None]
+        self.a = np.clip(self.a + amount, 0, 1)
+
+    def save(self, name):
+        h, w = self.a.shape[0] // SS, self.a.shape[1] // SS
+        # fade to nothing before the canvas edge (no square of leftover light)
+        yy, xx = np.mgrid[0:h * SS, 0:w * SS]
+        edge = np.minimum(np.minimum(xx, w * SS - 1 - xx), np.minimum(yy, h * SS - 1 - yy)) / (min(w, h) * SS * 0.06)
+        fade = np.clip(edge, 0, 1)
+        rgb = (self.rgb * fade[..., None]).reshape(h, SS, w, SS, 3).mean(axis=(1, 3))
+        a = (self.a * fade).reshape(h, SS, w, SS).mean(axis=(1, 3))
+        straight = np.where(a[..., None] > 1e-6, rgb / np.maximum(a[..., None], 1e-6), 0)
+        out = np.dstack([np.clip(straight, 0, 1), np.clip(a, 0, 1)])
+        return kit.save(Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA"), "effects", name)
 
 
-def add_light(dst, rgb, intensity):
-    """Additive glow (alpha grows with the light)."""
-    out = dst.copy()
-    out[..., :3] = out[..., :3] * out[..., 3:4] + rgb * intensity[..., None]
-    out[..., 3] = np.clip(out[..., 3] + intensity, 0, 1)
-    out[..., :3] = np.where(out[..., 3:4] > 1e-6, out[..., :3] / np.maximum(out[..., 3:4], 1e-6), 0)
-    return out
-
-
-# ------------------------------------------------------------------ explosion
-def explosion():
-    n, frames = 512, 16
-    yy, xx = (np.mgrid[0:n, 0:n] - n / 2 + 0.5) / (n / 2)
-    r = np.hypot(xx, yy)
-    ang = np.arctan2(yy, xx)
-    turb = periodic_noise(n, 1.6, 11)
-    rng = np.random.default_rng(5)
-    sparks = [(rng.uniform(0, 2 * np.pi), rng.uniform(0.55, 1.0), rng.uniform(0.006, 0.012)) for _ in range(28)]
-    for k in range(frames):
-        t = k / (frames - 1)
-        img = np.zeros((n, n, 4))
-        # Fireball: radius eases out, edge distorted by noise that drifts outward.
-        R = 0.12 + 0.62 * (1 - (1 - t) ** 2.4)
-        edge = R * (0.78 + 0.32 * np.roll(turb, int(40 * t), axis=0))
-        inside = np.clip((edge - r) / (0.18 * R + 1e-3), 0, 1)
-        heat = np.clip(1.15 - t * 1.25 - r / (R + 1e-3) * 0.6 + (turb - 0.5) * 0.5, 0, 1)
-        fire = ramp(heat, [(0, (0.10, 0.08, 0.09, 0.0)), (0.12, (0.25, 0.12, 0.10, 0.75)),
-                           (0.35, (0.85, 0.22, 0.08, 0.95)), (0.6, (1.0, 0.55, 0.12, 1.0)),
-                           (0.85, (1.0, 0.86, 0.45, 1.0)), (1.0, (1.0, 1.0, 0.92, 1.0))])
-        smoke_fade = np.clip(1.4 - t * 1.3, 0, 1)
-        fire[..., 3] *= inside * smoke_fade
-        img = over(img, fire)
-        # Shockwave ring.
-        ring_r = 0.2 + 0.85 * t ** 0.7
-        ring = np.exp(-((r - ring_r) / (0.025 + 0.02 * t)) ** 2) * (1 - t) ** 1.5
-        img = add_light(img, np.array([1.0, 0.75, 0.45]), ring * 0.8)
-        # Spark streaks flying out.
-        for a, speed, w in sparks:
-            d = speed * (0.15 + 0.95 * t ** 0.6)
-            length = 0.12 * (1 - t)
-            along = r * np.cos(ang - a)
-            across = r * np.abs(np.sin(ang - a))
-            m = np.exp(-(across / w) ** 2) * np.clip(1 - np.abs(along - d) / max(length, 1e-3), 0, 1) * (along > 0)
-            img = add_light(img, np.array([1.0, 0.85, 0.5]), m * (1 - t) ** 1.2)
-        # Opening flash.
-        flash = np.exp(-(r / (0.25 + 0.4 * t)) ** 2) * max(0.0, 1 - t * 4) ** 2
-        img = add_light(img, np.array([1.0, 1.0, 0.95]), flash)
-        save(img, os.path.join(ART, "effects", f"explosion_{k + 1:02d}.png"), 256)
-
-
-def burst(n, t, rays, ray_rgb, ring_rgb, core_rgb, ray_width=0.028, reach=0.95):
-    """One frame (t in 0..1) of an impact burst: a white-hot flash, an
-    expanding shock ring and tapered sparks with hot heads flying out."""
-    yy, xx = (np.mgrid[0:n, 0:n] - n / 2 + 0.5) / (n / 2)
-    r = np.hypot(xx, yy)
-    ang = np.arctan2(yy, xx)
-    img = np.zeros((n, n, 4))
-    fade = (1 - t) ** 1.3
-    # Shock ring.
-    ring_r = 0.18 + 0.7 * t ** 0.6
-    ring = np.exp(-((r - ring_r) / (0.03 + 0.05 * t)) ** 2) * (1 - t) ** 1.6
-    img = add_light(img, ring_rgb, ring * 0.45)
-    # Sparks: tapered streaks, thickest at the head, white near the head.
-    for a, speed, width in rays:
-        head = speed * reach * (0.3 + 0.7 * (1 - (1 - t) ** 2.0))
-        length = 0.55 * (1 - t) ** 0.8 + 0.08
+def streaks(r, ang, t, sparks, reach, width):
+    """Tapered sparks flying out: each (angle, speed, width factor); a hot head and a fading tail."""
+    out = np.zeros(r.shape)
+    for a, speed, w in sparks:
+        d = speed * reach * (1 - (1 - t) ** 2.2)  # decelerating
+        length = 0.30 * speed * (1 - t) ** 0.8 + 0.02
         along = r * np.cos(ang - a)
         across = r * np.abs(np.sin(ang - a))
-        u = np.clip((along - (head - length)) / length, 0, 1)  # 0 at the tail, 1 at the head
-        inside = (along <= head + 0.02) & (along > 0)
-        w = ray_width * width * (0.12 + 0.88 * u)
-        m = np.exp(-(across / np.maximum(w, 1e-4)) ** 2) * u ** 0.5 * inside
-        img = add_light(img, ray_rgb, np.clip(m * fade * 1.3, 0, 1))
-        img = add_light(img, np.array([1.0, 1.0, 1.0]), m * u ** 2 * fade)
-    # Core flash (first frames) and a soft glow.
-    core = np.exp(-(r / (0.16 + 0.22 * t)) ** 2) * (1 - t) ** 2.4
-    glow = np.exp(-(r / (0.45 + 0.2 * t)) ** 2) * (1 - t) ** 2 * 0.45
-    img = add_light(img, core_rgb, glow)
-    img = add_light(img, np.array([1.0, 1.0, 1.0]), np.clip(core * 1.4, 0, 1))
-    return img
+        u = np.clip((d - along) / length, 0, 1)  # 0 at the head, 1 at the tail end
+        body = np.exp(-(across / (width * w * (1.0 - 0.75 * u))) ** 2) * (1 - u) ** 1.5 * (along > 0) * (along <= d + width * 2)
+        head = np.exp(-(((along - d) ** 2 + across ** 2) / (width * w * 1.8) ** 2))
+        out += (body + head * 0.8) * (1 - t) ** 1.1
+    return out
 
 
-def hit_spark():
-    """8 frames, 128 px: a bright impact burst (bullet hits; tinted by each
-    effect's self_modulate, so the art is near white with a cool edge)."""
-    n, frames = 256, 8
-    rng = np.random.default_rng(9)
-    rays = [(a + rng.uniform(-0.18, 0.18), rng.uniform(0.6, 1.0), rng.uniform(0.7, 1.3)) for a in np.linspace(0, 2 * np.pi, 11, endpoint=False)]
+FIRE = [  # heat -> color: violet smoke, magenta, amber, white-hot
+    (0.00, (0.10, 0.07, 0.20, 0.00)), (0.10, (0.16, 0.10, 0.30, 0.55)), (0.26, (0.48, 0.12, 0.38, 0.88)),
+    (0.42, (1.00, 0.24, 0.42, 0.97)), (0.60, (1.00, 0.56, 0.16, 1.00)), (0.80, (1.00, 0.88, 0.50, 1.00)),
+    (1.00, (1.00, 1.00, 0.95, 1.00)),
+]
+AMBER, MAGENTA, WHITE = np.array(NEON["amber"][0]), np.array(NEON["magenta"][0]), np.array([1.0, 1.0, 1.0])
+
+
+def explosion():
+    n, frames = 256, 16
+    x, y, r, ang = field(n)
+    N = n * SS
+    grain = periodic_noise(N, 1.9, 11)
+    fine = periodic_noise(N, 1.2, 12)
+    rng = np.random.default_rng(5)
+    puffs = [(i * 2 * np.pi / 20 * 7 + rng.uniform(-0.2, 0.2), 0.12 + 0.38 * ((i * 0.618) % 1.0), rng.uniform(0.22, 0.36), rng.uniform(0.75, 1.25)) for i in range(20)]  # spread evenly all around
+    puffs[0] = (0.0, 0.0, 0.42, 0.8)  # one in the middle
+    sparks = [(rng.uniform(0, 2 * np.pi), rng.uniform(0.5, 1.0), rng.uniform(0.7, 1.3)) for _ in range(30)]
+    embers = [(rng.uniform(0, 2 * np.pi), rng.uniform(0.25, 0.8), rng.uniform(0.0, 0.3)) for _ in range(40)]
+    out = []
     for k in range(frames):
         t = k / (frames - 1)
-        img = burst(n, t, rays, np.array([0.8, 0.97, 1.0]), np.array([0.7, 0.95, 1.0]), np.array([0.85, 0.97, 1.0]))
-        save(img, os.path.join(ART, "effects", f"hit_spark_{k + 1:02d}.png"), 128)
+        grow = 1 - (1 - t) ** 2.6
+        img = Layer(x.shape)
+        density = np.zeros(x.shape)
+        heat = np.zeros(x.shape)
+        for a, dist, size, cool in puffs:
+            d = dist * (0.35 + 0.95 * grow)
+            px, py = d * np.cos(a), d * np.sin(a)
+            rad = size * (0.45 + 0.85 * grow) * (1.0 - 0.25 * t ** 2)
+            ball = np.clip(1.0 - np.hypot(x - px, y - py) / rad, 0, 1)
+            density += ball ** 2  # a smooth union: neighbours merge into one cloud
+            heat = np.maximum(heat, (ball > 0) * np.clip(1.25 - t * 1.45 * cool, 0, 1.25))
+        density = np.sqrt(density)
+        # billowy edges: erode with noise that swells with the cloud, more as it cools
+        shift = int(30 * grow)
+        turb = 0.65 * np.roll(grain, (shift, -shift), axis=(0, 1)) + 0.35 * fine
+        density = density - (0.18 + 0.55 * t) * turb
+        alpha = kit.smooth(0.0, 0.14, density)
+        middle = np.clip(1.0 - r / (0.30 + 0.55 * grow), 0, 1)  # hottest in the heart of the blast
+        h = np.clip(heat * (0.30 + 0.45 * middle + 0.30 * np.clip(density, 0, 1)) + (turb - 0.5) * 0.30, 0, 1)
+        fire = ramp(h, FIRE)
+        fire[..., 3] *= alpha * np.clip(1.5 - t * 1.45, 0, 1) ** 0.8
+        img.over(fire)
+        img.light(AMBER, alpha * np.clip(h - 0.45, 0, 1) * 0.5)  # the hot part blooms
+        ring_r = 0.16 + 0.80 * t ** 0.62
+        ring = np.exp(-((r - ring_r) / (0.018 + 0.03 * t)) ** 2) * (1 - t) ** 1.6
+        img.light(0.55 * AMBER + 0.45 * WHITE, ring * 0.5)
+        img.light(AMBER * 0.6 + WHITE * 0.4, streaks(r, ang, t, sparks, 0.95, 0.011) * 0.95)
+        for a, speed, delay in embers:  # slow glowing dots that outlive the fire
+            te = np.clip((t - delay) / (1 - delay), 0, 1)
+            d = speed * 0.9 * (1 - (1 - te) ** 1.8)
+            e = np.exp(-((x - d * np.cos(a)) ** 2 + (y - d * np.sin(a)) ** 2) / 0.012 ** 2)
+            img.light(AMBER, e * (te > 0) * (1 - te) ** 0.7 * 0.9)
+        flash = np.exp(-(r / (0.22 + 0.5 * t)) ** 2) * max(0.0, 1 - t * 3.6) ** 2
+        img.light(WHITE, flash * 1.3)
+        out.append(img.save(f"explosion_{k + 1:02d}.png"))
+    return out
 
 
-def laser_impact():
-    """8 frames, 128 px: where a laser meets a wall or a target (wall_impact_look,
-    pierce_look): a hot flash with sparks thrown back (+X is along the beam,
-    so the sparks fan out toward -X, back at the shooter)."""
-    n, frames = 256, 8
-    rng = np.random.default_rng(13)
-    rays = [(np.pi + rng.uniform(-1.25, 1.25), rng.uniform(0.55, 1.0), rng.uniform(0.7, 1.2)) for _ in range(11)]
+def burst(stem, frames, n, color, rays, reach=0.92, cone=None, seed=3):
+    """An impact: a white-hot flash, a shock ring and sparks (cone = (direction, half angle) throws them one way)."""
+    x, y, r, ang = field(n)
+    rng = np.random.default_rng(seed)
+    if cone:
+        sparks = [(cone[0] + rng.uniform(-cone[1], cone[1]), rng.uniform(0.45, 1.0), rng.uniform(0.7, 1.3)) for _ in range(rays)]
+    else:
+        sparks = [(i * 2 * np.pi / rays + rng.uniform(-0.25, 0.25), rng.uniform(0.5, 1.0), rng.uniform(0.7, 1.3)) for i in range(rays)]
+    out = []
     for k in range(frames):
-        t = k / (frames - 1)
-        img = burst(n, t, rays, np.array([1.0, 0.92, 0.85]), np.array([1.0, 0.9, 0.95]), np.array([1.0, 0.95, 1.0]), ray_width=0.024, reach=0.92)
-        save(img, os.path.join(ART, "effects", f"laser_impact_{k + 1:02d}.png"), 128)
+        t = k / frames
+        img = Layer(x.shape)
+        ring_r = 0.12 + 0.62 * t ** 0.6
+        ring = np.exp(-((r - ring_r) / (0.03 + 0.03 * t)) ** 2) * (1 - t) ** 1.8
+        if cone:
+            ring *= 0.35
+        img.light(color * 0.6 + WHITE * 0.4, ring * 0.8)
+        img.light(color * 0.55 + WHITE * 0.45, streaks(r, ang, t, sparks, reach, 0.026))
+        core = np.exp(-(r / (0.16 + 0.20 * t)) ** 2) * (1 - t) ** 2.2
+        img.light(color, core * 0.9)
+        img.light(WHITE, np.exp(-(r / (0.09 + 0.10 * t)) ** 2) * (1 - t) ** 2.6 * 1.4)
+        out.append(img.save(f"{stem}_{k + 1:02d}.png"))
+    return out
 
 
 def muzzle_flash():
-    n, frames = 256, 4
-    yy, xx = (np.mgrid[0:n, 0:n] - n / 2 + 0.5) / (n / 2)
+    n, frames = 128, 4
+    x, y, r, ang = field(n)
+    out = []
     for k in range(frames):
         t = k / frames
-        length = 0.9 - 0.5 * t
-        x = (xx + 0.6) / length
-        cone = np.clip(1 - x, 0, 1) * (x > 0) * np.exp(-(yy / (0.08 + 0.25 * np.clip(x, 0, 1))) ** 2)
-        core = np.exp(-(((xx + 0.55) / 0.18) ** 2 + (yy / 0.12) ** 2))
-        img = add_light(np.zeros((n, n, 4)), np.array([0.6, 0.97, 1.0]), cone * (1 - t * 0.7))
-        img = add_light(img, np.array([1.0, 1.0, 1.0]), core * (1 - t))
-        save(img, os.path.join(ART, "effects", f"muzzle_flash_{k + 1:02d}.png"), 128)
+        img = Layer(x.shape)
+        length = 0.55 + 0.35 * t
+        for spread, w, gain in ((0.0, 0.16, 1.0), (0.55, 0.09, 0.7), (-0.55, 0.09, 0.7)):
+            xr, yr = kit.rot(x + 0.55, y, spread)
+            u = np.clip(xr / length, 0, 1)
+            tongue = np.exp(-(yr / (w * (1 - u) + 0.012)) ** 2) * (xr > 0) * (1 - u) ** 0.7
+            img.light(AMBER * 0.7 + WHITE * 0.3, tongue * gain * (1 - t) ** 1.3)
+            img.light(WHITE, tongue ** 3 * gain * (1 - t) ** 1.6)
+        img.light(WHITE, np.exp(-(np.hypot(x + 0.5, y) / 0.2) ** 2) * (1 - t) ** 1.5 * 1.3)
+        out.append(img.save(f"muzzle_flash_{k + 1:02d}.png"))
+    return out
+
+
+def shockwave():
+    n, frames = 256, 8
+    x, y, r, ang = field(n)
+    out = []
+    for k in range(frames):
+        t = k / frames
+        img = Layer(x.shape)
+        rr = 0.10 + 0.82 * (1 - (1 - t) ** 2.0)
+        width = 0.050 * (1 - t) + 0.012
+        ring = np.exp(-((r - rr) / width) ** 2)
+        inner = np.clip((rr - r) / 0.5, 0, 1) ** 0.5 * (r < rr) * 0.25  # a faint filled wake behind the front
+        img.light(WHITE, (ring + inner * np.clip(1 - (rr - r) / 0.35, 0, 1)) * (1 - t) ** 1.2)
+        out.append(img.save(f"shockwave_{k + 1:02d}.png"))
+    return out
+
+
+def twinkle():
+    n, frames = 64, 6
+    x, y, r, ang = field(n)
+    out = []
+    for k in range(frames):
+        t = k / frames
+        s = np.sin(np.pi * (t + 0.5 / frames))  # grows, then shrinks
+        img = Layer(x.shape)
+        xr, yr = kit.rot(x, y, 0.5 * t)
+        arm = lambda u, v, L, w: np.exp(-(v / w) ** 2) * np.clip(1 - np.abs(u) / L, 0, 1) ** 1.5
+        star = arm(xr, yr, 0.85 * s, 0.035) + arm(yr, xr, 0.85 * s, 0.035)
+        xd, yd = kit.rot(xr, yr, np.pi / 4)
+        star += 0.5 * (arm(xd, yd, 0.45 * s, 0.03) + arm(yd, xd, 0.45 * s, 0.03))
+        img.light(WHITE, star * s + np.exp(-(r / (0.16 * s + 0.02)) ** 2) * s)
+        out.append(img.save(f"twinkle_{k + 1:02d}.png"))
+    return out
 
 
 def laser_beam():
-    """4 frames, 256 x 64: a white-hot core in a soft glow with energy ripples that tile
-    along x (periodic noise), so a tiled, scrolling body has no seams. Tinted by the laser."""
-    w, h, frames = 512, 128, 4
-    y = (np.arange(h) - h / 2 + 0.5) / (h / 2)
-    flow = periodic_noise(w, 1.4, 21)  # square periodic field: use rows of it
+    w, h, frames = 256, 64, 4
+    x, y, r, ang = field(w, h)
+    out = []
     for k in range(frames):
-        t = k / frames
-        img = np.zeros((h, w, 4))
-        rows = flow[(np.arange(h) * 3 + int(t * w)) % w][:, :w]
-        shifted = np.roll(rows, int(t * w), axis=1)
-        wob = (shifted - 0.5) * 0.18
-        glow = np.exp(-((y[:, None] + wob) / 0.55) ** 2) * (0.55 + 0.45 * shifted)
-        core = np.exp(-((y[:, None] + wob * 0.4) / 0.16) ** 2)
-        img = add_light(img, np.array([0.85, 0.9, 1.0]), glow * 0.8)
-        img = add_light(img, np.array([1.0, 1.0, 1.0]), core)
-        out = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA").resize((256, 64), Image.Resampling.LANCZOS)
-        path = os.path.join(ART, "effects", f"laser_beam_{k + 1:02d}.png")
-        out.save(path)
+        ph = 2 * np.pi * k / frames
+        img = Layer(x.shape)
+        # x spans -1..1 across the tile: whole periods keep it seamless
+        ripple = 0.10 * np.sin(np.pi * 3 * x - ph) + 0.05 * np.sin(np.pi * 7 * x + 2 * ph)
+        sheath = np.exp(-(y / (0.52 + ripple)) ** 2)
+        img.light(np.array([0.72, 0.80, 1.0]), sheath * 0.55)
+        pulse = 0.5 + 0.5 * np.sin(np.pi * 4 * x - 2 * ph)  # bright packets running along the beam
+        img.light(WHITE, np.exp(-(y / (0.24 + 0.04 * pulse)) ** 2) * (0.75 + 0.25 * pulse))
+        img.light(WHITE, np.exp(-(y / 0.10) ** 2))
+        for off in (-0.46, 0.46):  # thin edge filaments
+            img.light(WHITE, np.exp(-((y - off - ripple * 0.5 * np.sign(off)) / 0.035) ** 2) * 0.35)
+        hh = img.a.shape[0] // SS  # no edge fade along x (it must tile): save by hand
+        rgb = img.rgb.reshape(hh, SS, w, SS, 3).mean(axis=(1, 3))
+        a = img.a.reshape(hh, SS, w, SS).mean(axis=(1, 3))
+        straight = np.where(a[..., None] > 1e-6, rgb / np.maximum(a[..., None], 1e-6), 0)
+        data = np.dstack([np.clip(straight, 0, 1), np.clip(a, 0, 1)])
+        out.append(kit.save(Image.fromarray((data * 255 + 0.5).astype(np.uint8), "RGBA"), "effects", f"laser_beam_{k + 1:02d}.png"))
+    return out
 
 
 def laser_orb():
-    """8 frames, 128 px: a pulsing white-hot orb in a tinted halo with a slowly
-    turning four-point flare (muzzle and tip looks; the laser's modulate tints it)."""
-    n, frames = 256, 8
-    yy, xx = (np.mgrid[0:n, 0:n] - n / 2 + 0.5) / (n / 2)
-    r = np.hypot(xx, yy)
-    ang = np.arctan2(yy, xx)
+    n, frames = 128, 8
+    x, y, r, ang = field(n)
+    out = []
+    for k in range(frames):
+        ph = 2 * np.pi * k / frames
+        s = 1.0 + 0.10 * np.sin(ph)
+        img = Layer(x.shape)
+        img.light(np.array([0.72, 0.80, 1.0]), np.exp(-(r / (0.40 * s)) ** 2) * 0.55)
+        flare = np.exp(-(r / 0.45) ** 2) * (0.5 + 0.5 * np.cos(4 * (ang + ph / 4))) ** 8 * 0.45  # four slow rays
+        img.light(WHITE, flare)
+        img.light(WHITE, np.exp(-(r / (0.21 * s)) ** 2) * 1.2)
+        ring_r = 0.34 + 0.05 * np.sin(ph)
+        img.light(WHITE, np.exp(-((r - ring_r) / 0.022) ** 2) * 0.45)
+        out.append(img.save(f"laser_orb_{k + 1:02d}.png"))
+    return out
+
+
+def laser_charge():
+    n, frames = 128, 8
+    x, y, r, ang = field(n)
+    rng = np.random.default_rng(9)
+    motes = [(rng.uniform(0, 2 * np.pi), rng.uniform(0, 1), rng.uniform(0.6, 1.0)) for _ in range(26)]
+    out = []
     for k in range(frames):
         t = k / frames
-        pulse = 0.9 + 0.1 * np.sin(2 * np.pi * t)
-        img = np.zeros((n, n, 4))
-        halo = np.exp(-(r / (0.5 * pulse)) ** 2) * 0.75
-        corona = np.exp(-(r / (0.26 * pulse)) ** 2)
-        core = np.exp(-(r / (0.11 * pulse)) ** 2)
-        spin = t * np.pi / 2
-        flare = sum(np.exp(-(np.abs(np.sin(ang - spin - q * np.pi / 2)) * r / 0.022) ** 2) for q in range(2)) * np.clip(1 - r / 0.95, 0, 1) ** 2.2
-        diag = sum(np.exp(-(np.abs(np.sin(ang - spin - np.pi / 4 - q * np.pi / 2)) * r / 0.018) ** 2) for q in range(2)) * np.clip(1 - r / 0.55, 0, 1) ** 2.5 * 0.5
-        img = add_light(img, np.array([0.75, 0.88, 1.0]), halo)
-        img = add_light(img, np.array([0.92, 0.97, 1.0]), corona * 0.9)
-        img = add_light(img, np.array([1.0, 1.0, 1.0]), np.clip(core * 1.5 + flare * 0.85 + diag, 0, 1))
-        save(img, os.path.join(ART, "effects", f"laser_orb_{k + 1:02d}.png"), 128)
+        img = Layer(x.shape)
+        for a, phase, reach in motes:  # motes fall inward, looping
+            u = (phase + t) % 1.0
+            d = reach * 0.85 * (1 - u) ** 1.4
+            along, across = r * np.cos(ang - a), r * np.abs(np.sin(ang - a))
+            tail = np.exp(-(across / 0.016) ** 2) * np.clip(1 - np.abs(along - d - 0.05) / 0.07, 0, 1) * (along > 0)
+            img.light(WHITE, tail * u ** 0.6 * 0.9 * (r > 0.16))
+        s = 0.9 + 0.1 * np.sin(2 * np.pi * t)
+        img.light(np.array([0.72, 0.80, 1.0]), np.exp(-(r / (0.34 * s)) ** 2) * 0.6)
+        img.light(WHITE, np.exp(-(r / (0.16 * s)) ** 2) * 1.2)
+        out.append(img.save(f"laser_charge_{k + 1:02d}.png"))
+    return out
 
 
-# ------------------------------------------------------------------ backgrounds
-def nebula(work):
-    n = 2048
-    a = periodic_noise(n, 1.9, 1)
-    b = periodic_noise(n, 2.2, 2)
-    c = periodic_noise(n, 1.5, 3)
-    base = np.stack([np.full((n, n), 0.020), np.full((n, n), 0.027), np.full((n, n), 0.055)], axis=-1)
-    violet = np.array([0.36, 0.14, 0.52])
-    teal = np.array([0.06, 0.36, 0.48])
-    rose = np.array([0.55, 0.12, 0.32])
-    cloud_a = np.clip((a - 0.45) * 2.4, 0, 1) ** 1.6
-    cloud_b = np.clip((b - 0.5) * 2.6, 0, 1) ** 1.8
-    wisps = np.clip((c - 0.55) * 3.0, 0, 1) ** 2.2
-    rgb = base + cloud_a[..., None] * violet * 0.55 + cloud_b[..., None] * teal * 0.5 + (wisps * cloud_a)[..., None] * rose * 0.6
-    # Faint stars baked in (the bright ones are the parallax layer).
-    rng = np.random.default_rng(4)
-    for _ in range(2600):
-        y, x = rng.integers(0, n, 2)
-        rgb[y, x] += rng.uniform(0.15, 0.45)
-    raw = os.path.join(work, "nebula_raw.png")
-    Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8), "RGB").save(raw)
-    out = os.path.join(ART, "background", "nebula.png")
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    # PhotoCraft: a touch more colour and a fine film grain (no banding in the dark gradients).
-    r = subprocess.run(["flatpak", "run", "--filesystem=" + work, "--filesystem=" + os.path.dirname(out),
-                        "--command=photocraft-cli", "ai.storyteller.photocraft", "run", raw,
-                        "--cmd", "image.adjustments.vibrance", "--params", '{"vibrance": 25, "saturation": 8}',
-                        "--cmd", "filter.noise.addNoise", "--params", '{"amount": 1.2, "distribution": "gaussian", "monochromatic": true, "seed": 3}',
-                        "--out", out], capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit("photocraft failed:\n" + r.stdout[-800:] + r.stderr[-800:])
+EFFECTS = {
+    "explosion": explosion,
+    "hit_spark": lambda: burst("hit_spark", 8, 128, AMBER, 11),
+    "laser_impact": lambda: burst("laser_impact", 8, 128, np.array([0.72, 0.80, 1.0]), 14, cone=(np.pi, 1.15), seed=7),
+    "muzzle_flash": muzzle_flash, "shockwave": shockwave, "twinkle": twinkle,
+    "laser_beam": laser_beam, "laser_orb": laser_orb, "laser_charge": laser_charge,
+}
 
 
-def stars():
-    n = 2048  # drawn 2x, saved at 1024
-    img = np.zeros((n, n, 4))
-    rng = np.random.default_rng(8)
-    yy, xx = np.mgrid[-12:13, -12:13]
-    for _ in range(420):
-        cy, cx = rng.integers(0, n, 2)
-        size = rng.choice([1.2, 1.6, 2.2, 3.2], p=[0.5, 0.3, 0.15, 0.05])
-        tint = rng.choice([[1, 1, 1], [0.75, 0.9, 1.0], [1.0, 0.85, 0.7], [0.8, 1.0, 1.0]])
-        glow = np.exp(-(xx ** 2 + yy ** 2) / (2 * size ** 2)) + 0.25 * np.exp(-(xx ** 2 + yy ** 2) / (2 * (size * 3) ** 2))
-        if size >= 2.2:  # a soft cross on the bright ones
-            glow += 0.35 * np.exp(-(yy ** 2) / 1.2 - (xx ** 2) / (size * 30)) + 0.35 * np.exp(-(xx ** 2) / 1.2 - (yy ** 2) / (size * 30))
-        ys, xs = (yy + cy) % n, (xx + cx) % n  # wrap: the layer tiles
-        a = np.clip(img[ys, xs, 3] + glow, 0, 1)
-        img[ys, xs, :3] = tint
-        img[ys, xs, 3] = a
-    save(img, os.path.join(ART, "background", "stars.png"), 1024)
-
-
-def main():
-    import tempfile
-    only = sys.argv[1:]
-    work = tempfile.mkdtemp(prefix="fx_", dir=os.environ.get("ART_WORK"))
-    for name, make in (("explosion", explosion), ("hit_spark", hit_spark), ("laser_impact", laser_impact), ("muzzle_flash", muzzle_flash),
-                       ("laser_beam", laser_beam), ("laser_orb", laser_orb), ("nebula", lambda: nebula(work)), ("stars", stars)):
+def main(only=()):
+    paths = []
+    for name, draw in EFFECTS.items():
         if not only or name in only:
-            make()
-    print("effects and backgrounds written to", ART)
+            paths += draw()
+            print("drew", name)
+    return paths
 
 
 if __name__ == "__main__":
-    main()
+    out = main(sys.argv[1:])
+    if os.environ.get("ART_OUT"):
+        kit.preview(out, os.path.join(os.environ["ART_OUT"], "effects_preview.png"), cell=128, cols=8)

@@ -1,0 +1,12 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/game/boss_warning.wav" id="1_2aaam"]
+
+[resource]
+trigger = 1
+streams = Array[AudioStream]([ExtResource("1_2aaam")])
+volume_db = -6.0
+random_volume_offset_db = 1.0
+positional = false
+min_interval_sec = 0.0
+max_voices = 2

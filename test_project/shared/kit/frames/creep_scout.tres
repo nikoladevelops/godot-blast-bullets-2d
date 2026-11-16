@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/creeps/scout_01.png" id="1_apwb5"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/scout_02.png" id="2_1ymuy"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/scout_03.png" id="3_51wgl"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/scout_04.png" id="4_l8r8j"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_apwb5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_1ymuy")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_51wgl")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_l8r8j")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 10.0
+}]

@@ -1,0 +1,17 @@
+[gd_resource type="LaserSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/laser_fire_01.wav" id="1_3xlif"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_fire_02.wav" id="2_ql14j"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_fire_03.wav" id="3_aq4va"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_fire_04.wav" id="4_gv8lu"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_fire_05.wav" id="5_oqsb6"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_fire_06.wav" id="6_0nu45"]
+
+[resource]
+trigger = 3
+streams = Array[AudioStream]([ExtResource("1_3xlif"), ExtResource("2_ql14j"), ExtResource("3_aq4va"), ExtResource("4_gv8lu"), ExtResource("5_oqsb6"), ExtResource("6_0nu45")])
+stream_mode = 3
+volume_db = -9.0
+random_pitch = 1.04
+random_volume_offset_db = 1.0
+max_voices = 3

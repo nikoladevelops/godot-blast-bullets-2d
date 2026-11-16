@@ -1,0 +1,14 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/bullets/star_red.png" id="1_2e25d"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_2e25d")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 1.0
+}]

@@ -1,0 +1,11 @@
+[gd_resource type="EffectLayerData2D" format=3]
+
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/twinkle.tres" id="1_037ny"]
+
+[resource]
+trigger = 6
+sprite_frames = ExtResource("1_037ny")
+self_modulate = Color(1.3, 1.3, 1.6, 1)
+z_index = 20
+scale = Vector2(0.8, 0.8)
+randomize_rotation = true

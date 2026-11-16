@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_01.png" id="1_eo8jm"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_02.png" id="2_dox54"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_03.png" id="3_hwgvi"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_04.png" id="4_kttla"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_eo8jm")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_dox54")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_hwgvi")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_kttla")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 36.0
+}]

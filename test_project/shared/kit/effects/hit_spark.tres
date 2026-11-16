@@ -1,0 +1,11 @@
+[gd_resource type="EffectLayerData2D" format=3]
+
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="1_4foyd"]
+
+[resource]
+trigger = 2
+sprite_frames = ExtResource("1_4foyd")
+self_modulate = Color(1.4, 1.2, 1, 1)
+z_index = 20
+scale = Vector2(0.6, 0.6)
+randomize_rotation = true

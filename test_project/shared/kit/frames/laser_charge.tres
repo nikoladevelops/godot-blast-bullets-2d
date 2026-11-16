@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_01.png" id="1_8nthg"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_02.png" id="2_fhvpy"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_03.png" id="3_4xipe"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_04.png" id="4_0ytyj"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_05.png" id="5_ajmjd"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_06.png" id="6_grirt"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_07.png" id="7_ucdj6"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_08.png" id="8_q4k7w"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_8nthg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_fhvpy")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_4xipe")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_0ytyj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_ajmjd")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_grirt")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_ucdj6")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_q4k7w")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 16.0
+}]

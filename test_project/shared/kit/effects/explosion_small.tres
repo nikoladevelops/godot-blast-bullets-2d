@@ -1,0 +1,11 @@
+[gd_resource type="EffectLayerData2D" format=3]
+
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/explosion.tres" id="1_h3l1p"]
+
+[resource]
+trigger = 3
+sprite_frames = ExtResource("1_h3l1p")
+self_modulate = Color(1.25, 1.25, 1.25, 1)
+z_index = 20
+scale = Vector2(0.45, 0.45)
+randomize_rotation = true

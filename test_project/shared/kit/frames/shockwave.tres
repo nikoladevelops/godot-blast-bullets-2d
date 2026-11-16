@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_01.png" id="1_dgva7"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_02.png" id="2_yh6v2"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_03.png" id="3_vxtjt"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_04.png" id="4_3o8r8"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_05.png" id="5_hcl5d"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_06.png" id="6_m1j3k"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_07.png" id="7_3tgx7"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_08.png" id="8_clcxl"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_dgva7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_yh6v2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_vxtjt")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_3o8r8")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_hcl5d")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_m1j3k")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_3tgx7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_clcxl")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 22.0
+}]

@@ -1,0 +1,15 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/game/enemy_shot_01.wav" id="1_ahvju"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/enemy_shot_02.wav" id="2_5o6tq"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/enemy_shot_03.wav" id="3_8flws"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/enemy_shot_04.wav" id="4_au4qu"]
+
+[resource]
+streams = Array[AudioStream]([ExtResource("1_ahvju"), ExtResource("2_5o6tq"), ExtResource("3_8flws"), ExtResource("4_au4qu")])
+stream_mode = 3
+volume_db = -20.0
+random_pitch = 1.1
+random_volume_offset_db = 1.0
+min_interval_sec = 0.07
+max_voices = 3

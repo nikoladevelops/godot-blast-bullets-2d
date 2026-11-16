@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_01.png" id="1_und5t"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_02.png" id="2_qhxgh"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_03.png" id="3_kumy7"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_04.png" id="4_ov6wj"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_und5t")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_qhxgh")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_kumy7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_ov6wj")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 10.0
+}]

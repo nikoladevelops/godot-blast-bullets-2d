@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_01.png" id="1_pslhl"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_02.png" id="2_rg5qi"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_03.png" id="3_vtpgh"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_04.png" id="4_ekh0x"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_05.png" id="5_y75cr"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_06.png" id="6_q27ia"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_07.png" id="7_34kde"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_08.png" id="8_u2tff"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_pslhl")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_rg5qi")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_vtpgh")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_ekh0x")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_y75cr")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_q27ia")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_34kde")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_u2tff")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 12.0
+}]

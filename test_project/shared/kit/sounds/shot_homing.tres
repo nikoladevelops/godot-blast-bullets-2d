@@ -1,0 +1,13 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/game/shot_homing_01.wav" id="1_c4uap"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/shot_homing_02.wav" id="2_fw6fx"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/shot_homing_03.wav" id="3_rjifk"]
+
+[resource]
+streams = Array[AudioStream]([ExtResource("1_c4uap"), ExtResource("2_fw6fx"), ExtResource("3_rjifk")])
+stream_mode = 3
+volume_db = -12.0
+random_pitch = 1.05
+random_volume_offset_db = 1.0
+min_interval_sec = 0.03

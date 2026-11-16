@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_01.png" id="1_8vuy6"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_02.png" id="2_1ieub"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_03.png" id="3_jdoqb"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_04.png" id="4_mohvb"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_05.png" id="5_xt3sp"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_06.png" id="6_utxkr"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_07.png" id="7_mkn22"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_08.png" id="8_6ns5g"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_8vuy6")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_1ieub")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_jdoqb")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_mohvb")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_xt3sp")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_utxkr")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_mkn22")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_6ns5g")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 12.0
+}]

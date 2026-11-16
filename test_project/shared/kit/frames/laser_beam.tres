@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_01.png" id="1_kemr3"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_02.png" id="2_mwvao"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_03.png" id="3_xjerc"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_04.png" id="4_ngkgc"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_kemr3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_mwvao")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_xjerc")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_ngkgc")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 14.0
+}]

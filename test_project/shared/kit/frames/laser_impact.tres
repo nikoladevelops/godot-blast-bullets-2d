@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_01.png" id="1_b2rpg"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_02.png" id="2_611xr"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_03.png" id="3_v6ngm"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_04.png" id="4_wcfda"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_05.png" id="5_0b1wq"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_06.png" id="6_mfxve"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_07.png" id="7_wfv66"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/laser_impact_08.png" id="8_hn2ev"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_b2rpg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_611xr")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_v6ngm")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_wcfda")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_0b1wq")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_mfxve")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_wfv66")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_hn2ev")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 30.0
+}]

@@ -1,0 +1,10 @@
+[gd_resource type="EffectLayerData2D" format=3]
+
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/shockwave.tres" id="1_sajk6"]
+
+[resource]
+trigger = 3
+sprite_frames = ExtResource("1_sajk6")
+self_modulate = Color(1.2, 1.5, 2, 1)
+z_index = 20
+randomize_rotation = true

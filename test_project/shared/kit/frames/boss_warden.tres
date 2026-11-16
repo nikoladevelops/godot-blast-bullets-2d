@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_01.png" id="1_vlyhm"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_02.png" id="2_bokxe"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_03.png" id="3_ykaat"]
+[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_04.png" id="4_3prqp"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_vlyhm")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_bokxe")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_ykaat")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_3prqp")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]

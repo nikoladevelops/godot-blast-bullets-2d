@@ -1,0 +1,34 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_01.png" id="1_p4moc"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_02.png" id="2_uc1p7"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_03.png" id="3_2xcqi"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_04.png" id="4_5c8hg"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_05.png" id="5_n6waw"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_06.png" id="6_pn282"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_p4moc")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_uc1p7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_2xcqi")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_5c8hg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_n6waw")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_pn282")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 26.0
+}]

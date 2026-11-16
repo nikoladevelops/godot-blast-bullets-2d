@@ -1,0 +1,14 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/bullets/rice_violet.png" id="1_qv21s"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_qv21s")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 1.0
+}]

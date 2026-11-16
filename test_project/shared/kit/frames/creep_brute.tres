@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_01.png" id="1_ok3nc"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_02.png" id="2_h77mt"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_03.png" id="3_7spt8"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_04.png" id="4_nipmm"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_ok3nc")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_h77mt")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_7spt8")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_nipmm")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 10.0
+}]

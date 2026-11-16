@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_01.png" id="1_ulqd5"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_02.png" id="2_56nvl"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_03.png" id="3_b4pc5"]
+[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_04.png" id="4_fsdcf"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_ulqd5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_56nvl")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_b4pc5")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_fsdcf")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 10.0
+}]

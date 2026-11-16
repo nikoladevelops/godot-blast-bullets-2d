@@ -1,0 +1,14 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/gem_collect_01.wav" id="1_lsnii"]
+[ext_resource type="AudioStream" path="res://shared/sound/gem_collect_02.wav" id="2_swgaj"]
+[ext_resource type="AudioStream" path="res://shared/sound/gem_collect_03.wav" id="3_5wvd4"]
+
+[resource]
+trigger = 1
+streams = Array[AudioStream]([ExtResource("1_lsnii"), ExtResource("2_swgaj"), ExtResource("3_5wvd4")])
+stream_mode = 3
+volume_db = -12.0
+random_pitch = 1.05
+random_volume_offset_db = 1.0
+min_interval_sec = 0.03

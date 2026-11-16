@@ -1,0 +1,14 @@
+[gd_resource type="LaserSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/laser_impact_01.wav" id="1_ekpqo"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_impact_02.wav" id="2_qfdnf"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_impact_03.wav" id="3_mbdx4"]
+[ext_resource type="AudioStream" path="res://shared/sound/laser_impact_04.wav" id="4_jh2fw"]
+
+[resource]
+streams = Array[AudioStream]([ExtResource("1_ekpqo"), ExtResource("2_qfdnf"), ExtResource("3_mbdx4"), ExtResource("4_jh2fw")])
+stream_mode = 3
+volume_db = -12.0
+random_pitch = 1.04
+random_volume_offset_db = 1.0
+max_voices = 3

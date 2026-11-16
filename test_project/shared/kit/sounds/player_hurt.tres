@@ -1,0 +1,16 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/player_hurt_01.wav" id="1_w5t5x"]
+[ext_resource type="AudioStream" path="res://shared/sound/player_hurt_02.wav" id="2_icwg7"]
+[ext_resource type="AudioStream" path="res://shared/sound/player_hurt_03.wav" id="3_dt2vp"]
+[ext_resource type="AudioStream" path="res://shared/sound/player_hurt_04.wav" id="4_sagbx"]
+
+[resource]
+trigger = 1
+streams = Array[AudioStream]([ExtResource("1_w5t5x"), ExtResource("2_icwg7"), ExtResource("3_dt2vp"), ExtResource("4_sagbx")])
+stream_mode = 3
+volume_db = -5.0
+random_pitch = 1.03
+random_volume_offset_db = 1.0
+min_interval_sec = 0.1
+max_voices = 2

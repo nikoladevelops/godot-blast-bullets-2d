@@ -1,0 +1,13 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/game/shot_spread_01.wav" id="1_sgb3p"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/shot_spread_02.wav" id="2_rsbij"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/shot_spread_03.wav" id="3_okl56"]
+
+[resource]
+streams = Array[AudioStream]([ExtResource("1_sgb3p"), ExtResource("2_rsbij"), ExtResource("3_okl56")])
+stream_mode = 3
+volume_db = -11.0
+random_pitch = 1.05
+random_volume_offset_db = 1.0
+min_interval_sec = 0.03

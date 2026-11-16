@@ -1,0 +1,14 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" path="res://shared/sound/explosion_01.wav" id="1_k80mn"]
+[ext_resource type="AudioStream" path="res://shared/sound/explosion_02.wav" id="2_gbqwe"]
+[ext_resource type="AudioStream" path="res://shared/sound/explosion_03.wav" id="3_8nsfu"]
+[ext_resource type="AudioStream" path="res://shared/sound/explosion_04.wav" id="4_3bg8n"]
+
+[resource]
+trigger = 2
+streams = Array[AudioStream]([ExtResource("1_k80mn"), ExtResource("2_gbqwe"), ExtResource("3_8nsfu"), ExtResource("4_3bg8n")])
+stream_mode = 3
+volume_db = -6.0
+random_pitch = 1.1
+random_volume_offset_db = 1.0

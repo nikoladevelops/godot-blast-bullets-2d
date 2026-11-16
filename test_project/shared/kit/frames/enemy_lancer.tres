@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_01.png" id="1_ts70o"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_02.png" id="2_sw45g"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_03.png" id="3_445as"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_04.png" id="4_wgaxx"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_05.png" id="5_eaf5i"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_06.png" id="6_c8c78"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_07.png" id="7_iqkec"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_lancer/lancer_08.png" id="8_snc32"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_ts70o")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_sw45g")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_445as")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_wgaxx")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_eaf5i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_c8c78")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_iqkec")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_snc32")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 12.0
+}]
