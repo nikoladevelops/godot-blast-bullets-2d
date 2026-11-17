@@ -186,7 +186,11 @@ void PatternSpawner2D::set_helper_path2d_space(Path2DSpace value) {
 		UtilityFunctions::push_error((String(get_class()) + ": invalid helper_path2d_space, keeping the old value."));
 		return;
 	}
+	if (helper_path2d_space == (int)value) {
+		return; // unchanged: no rebake, the auto-fire latch stays
+	}
 	helper_path2d_space = (int)value;
+	on_config_changed();
 	on_pattern_changed();
 }
 
@@ -220,7 +224,11 @@ void PatternSpawner2D::set_helper_path2d_distribution(Path2DDistribution value) 
 		UtilityFunctions::push_error((String(get_class()) + ": invalid helper_path2d_distribution, keeping the old value."));
 		return;
 	}
+	if (helper_path2d_distribution == (int)value) {
+		return; // unchanged: no rebake, the auto-fire latch stays
+	}
 	helper_path2d_distribution = (int)value;
+	on_config_changed();
 	// Spacing/anchor/overflow visibility depends on this mode.
 	notify_property_list_changed();
 	on_pattern_changed();
@@ -233,7 +241,11 @@ void PatternSpawner2D::set_helper_path2d_overflow(Path2DOverflow value) {
 		UtilityFunctions::push_error((String(get_class()) + ": invalid helper_path2d_overflow, keeping the old value."));
 		return;
 	}
+	if (helper_path2d_overflow == (int)value) {
+		return; // unchanged: no rebake, the auto-fire latch stays
+	}
 	helper_path2d_overflow = (int)value;
+	on_config_changed();
 	on_pattern_changed();
 }
 
@@ -244,7 +256,11 @@ void PatternSpawner2D::set_helper_path2d_anchor(Path2DAnchor value) {
 		UtilityFunctions::push_error((String(get_class()) + ": invalid helper_path2d_anchor, keeping the old value."));
 		return;
 	}
+	if (helper_path2d_anchor == (int)value) {
+		return; // unchanged: no rebake, the auto-fire latch stays
+	}
 	helper_path2d_anchor = (int)value;
+	on_config_changed();
 	on_pattern_changed();
 }
 
@@ -255,7 +271,11 @@ void PatternSpawner2D::set_helper_path2d_facing(Path2DFacing value) {
 		UtilityFunctions::push_error((String(get_class()) + ": invalid helper_path2d_facing, keeping the old value."));
 		return;
 	}
+	if (helper_path2d_facing == (int)value) {
+		return; // unchanged: no rebake, the auto-fire latch stays
+	}
 	helper_path2d_facing = (int)value;
+	on_config_changed();
 	on_pattern_changed();
 }
 
@@ -341,6 +361,7 @@ void PatternSpawner2D::apply_pattern_preset(int preset) {
 		if (NOTIFY) {                                                                                      \
 			notify_property_list_changed();                                                                \
 		}                                                                                                  \
+		on_config_changed(); /* a real change re-arms the auto-fire error report */                        \
 		on_pattern_changed();                                                                              \
 	}
 #include "patterns/pattern_knob_table2d.inc"

@@ -208,6 +208,51 @@ func test_every_same_value_write_keeps_the_auto_fire_latch(kind: String = use_pa
 	sp.set_shooting_enabled(false)
 
 
+## A real change of any pattern knob re-arms the auto-fire report (the
+## table-driven helper_* setters once only refreshed the pattern).
+func test_every_pattern_knob_change_rearms_the_auto_fire_latch() -> void:
+	var sp: PatternSpawner2D = ClassDB.instantiate("BulletSpawner2D")
+	sp.set_shooting_enabled(false)
+	sp.shoot_interval_sec = 0.05
+	add(sp)
+	sp.set_bullet_factory(factory)
+	sp.set_shooting_enabled(true)
+	await idle(10)
+	expect_errors_containing("no spawn_data assigned", 1, "one report, latched")
+	var silent: Array = []
+	for prop in sp.get_property_list():
+		var name := str(prop.name)
+		if not name.begins_with("helper_") or not (prop.usage & PROPERTY_USAGE_STORAGE):
+			continue
+		var value: Variant = sp.get(name)
+		match typeof(value):
+			TYPE_FLOAT:
+				sp.set(name, value + 0.5 if value < 1.0 else value - 0.5)
+			TYPE_INT:
+				sp.set(name, value + 1 if value < 2 else value - 1)
+			TYPE_BOOL:
+				sp.set(name, not value)
+			_:
+				continue
+		for err in get_errors(): # a knob that refused the nudge is not a change
+			if not err.handled and err.contains_text("keeping the old value"):
+				err.handled = true
+		if sp.get(name) == value:
+			continue
+		await idle(4)
+		var seen := 0
+		for err in get_errors():
+			if not err.handled and err.contains_text("no spawn_data assigned"):
+				err.handled = true
+				seen += 1
+		if seen == 0:
+			silent.append(name)
+	assert_eq(", ".join(silent), "", "knob changes that kept the stale latch")
+	for err in get_errors():
+		err.handled = true # warnings of odd knob values are not the subject
+	sp.set_shooting_enabled(false)
+
+
 ## A real transforms_generator change re-arms the auto-fire report; writing
 ## the same generator back keeps the latch (the documented policy).
 func test_a_transforms_generator_change_rearms_the_auto_fire_error() -> void:
