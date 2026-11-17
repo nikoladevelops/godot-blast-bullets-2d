@@ -43,7 +43,8 @@ public:
 		SOUND_ON_TELEGRAPH = 9,
 		SOUND_ON_FLIGHT = 10,
 		SOUND_ON_DESPAWN = 11,
-		SOUND_ON_SPLIT = 12
+		SOUND_ON_SPLIT = 12,
+		SOUND_ON_ANY_HIT = 13 // every counted hit, killing or survived (the effect layers' On Any Hit)
 	};
 
 	// Which event plays this sound (see SoundTrigger). On Shot and On

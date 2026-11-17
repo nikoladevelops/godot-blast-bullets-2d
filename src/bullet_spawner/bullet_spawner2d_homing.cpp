@@ -229,6 +229,18 @@ void BulletSpawner2D::set_homing_max_detection_range(double value) {
 	clear_empty_homing_targets_warning();
 }
 
+bool BulletSpawner2D::get_homing_warn_when_no_target() const {
+	return homing_warn_when_no_target;
+}
+
+void BulletSpawner2D::set_homing_warn_when_no_target(bool value) {
+	if (value == homing_warn_when_no_target) {
+		return;
+	}
+	homing_warn_when_no_target = value;
+	clear_empty_homing_targets_warning();
+}
+
 Vector2 BulletSpawner2D::get_homing_global_position() const {
 	return homing_global_position;
 }
@@ -809,6 +821,11 @@ Array BulletSpawner2D::resolve_homing_targets(bool quiet, bool advance_round_rob
 		homing_candidate_pass_filled = true;
 	}
 	if (candidates.is_empty()) {
+		// A source that is set up right and finds nobody (the enemies are
+		// gone, or out of range) is gameplay: a game may switch the note off.
+		if (!homing_warn_when_no_target) {
+			return targets;
+		}
 		if (homing_target_source == HOMING_SOURCE_NODE_NAME) {
 			warn_empty_homing_targets_once(String("BulletSpawner2D::resolve_homing_targets: no live Node2D named like '") + homing_node_name + "' found, volley flies without homing.", quiet);
 		} else if (homing_target_source == HOMING_SOURCE_NODE_CHILDREN) {

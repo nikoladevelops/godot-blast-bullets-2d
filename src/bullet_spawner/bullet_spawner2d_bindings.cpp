@@ -68,7 +68,7 @@ void BulletSpawner2D::_validate_property(PropertyInfo &p_property) const {
 					show = homing_target_source == HOMING_SOURCE_NODE_NAME;
 				} else if (property_name == "homing_children_parent_path" || property_name == "homing_children_recursive") {
 					show = homing_target_source == HOMING_SOURCE_NODE_CHILDREN;
-				} else if (property_name == "homing_target_selection" || property_name == "homing_max_targets" || property_name == "homing_max_detection_range") {
+				} else if (property_name == "homing_target_selection" || property_name == "homing_max_targets" || property_name == "homing_max_detection_range" || property_name == "homing_warn_when_no_target") {
 					show = multi_source;
 				} else if (property_name == "homing_filter_group") {
 					show = multi_source || homing_target_source == HOMING_SOURCE_NODE_PATH;
@@ -281,6 +281,9 @@ void BulletSpawner2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_homing_max_detection_range"), &BulletSpawner2D::get_homing_max_detection_range);
 	ClassDB::bind_method(D_METHOD("set_homing_max_detection_range", "value"), &BulletSpawner2D::set_homing_max_detection_range);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "homing_max_detection_range"), "set_homing_max_detection_range", "get_homing_max_detection_range");
+	ClassDB::bind_method(D_METHOD("get_homing_warn_when_no_target"), &BulletSpawner2D::get_homing_warn_when_no_target);
+	ClassDB::bind_method(D_METHOD("set_homing_warn_when_no_target", "value"), &BulletSpawner2D::set_homing_warn_when_no_target);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "homing_warn_when_no_target"), "set_homing_warn_when_no_target", "get_homing_warn_when_no_target");
 	ClassDB::bind_method(D_METHOD("get_homing_global_position"), &BulletSpawner2D::get_homing_global_position);
 	ClassDB::bind_method(D_METHOD("set_homing_global_position", "value"), &BulletSpawner2D::set_homing_global_position);
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "homing_global_position"), "set_homing_global_position", "get_homing_global_position");

@@ -115,6 +115,37 @@ func test_destroy_kill_only_hit_survived_only() -> void:
 	assert_true(_logged(destroy.get_instance_id()).size() == 1, "survived hit never sounds destroy")
 
 
+
+## On Any Hit is the impact sound of every counted hit: the killing one (where
+## On Hit stays silent) and the survived ones, once each, like the effect
+## layers' On Any Hit.
+func test_any_hit_sounds_on_killing_and_survived_hits() -> void:
+	handle_events(factory)
+	factory.debug_set_sound_log_enabled(true)
+	make_wall(Vector2(200, 0))
+	assert_eq(BulletSoundData2D.SOUND_ON_ANY_HIT, 13, "appended after On Split (serialized ids never move)")
+	var any := H.make_sound(BulletSoundData2D.SOUND_ON_ANY_HIT)
+	var hit := H.make_sound(BulletSoundData2D.SOUND_ON_HIT)
+	var destroy := H.make_sound(BulletSoundData2D.SOUND_ON_DESTROY)
+	var killer: BulletVolley2D = factory.spawn_volley(_hit_data(1))
+	killer.sound_set_effects([any, hit, destroy])
+	for i in 90:
+		await physics(1)
+		if not _logged(destroy.get_instance_id()).is_empty():
+			break
+	assert_eq(_logged(any.get_instance_id()).size(), 1, "the killing hit sounds On Any Hit once")
+	assert_eq(_logged(destroy.get_instance_id()).size(), 1, "beside On Destroy")
+	assert_almost_eq((_logged(any.get_instance_id())[0] as Dictionary)["position"], (_logged(destroy.get_instance_id())[0] as Dictionary)["position"], Vector2(0.01, 0.01), "at the impact pose")
+	var survivor: BulletVolley2D = factory.spawn_volley(_hit_data(5))
+	survivor.sound_set_effects([any, hit])
+	for i in 90:
+		await physics(1)
+		if not _logged(hit.get_instance_id()).is_empty():
+			break
+	assert_eq(_logged(hit.get_instance_id()).size(), 1, "a survived hit sounds On Hit")
+	assert_eq(_logged(any.get_instance_id()).size(), 2, "and On Any Hit beside it")
+
+
 func test_bounce_fires_every_ricochet() -> void:
 	handle_events(factory) # the hits / grazes / expiries are handled; this test pins something else
 	factory.debug_set_sound_log_enabled(true)

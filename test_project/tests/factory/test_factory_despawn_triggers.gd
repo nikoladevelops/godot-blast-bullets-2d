@@ -232,9 +232,11 @@ func test_trigger_ids_are_stable_and_validated() -> void:
 	assert_eq(sound.trigger, 11, "accepted")
 	sound.trigger = BulletSoundData2D.SOUND_ON_SPLIT
 	assert_eq(sound.trigger, 12, "On Split (12) is accepted")
+	sound.trigger = BulletSoundData2D.SOUND_ON_ANY_HIT
+	assert_eq(sound.trigger, 13, "On Any Hit (13) is accepted")
 	@warning_ignore("int_as_enum_without_match") # deliberate invalid value: the API must reject it
-	sound.trigger = (13 as BulletSoundData2D.SoundTrigger)
-	expect_errors_containing("BulletSoundData2D: trigger must be", 1, "13 is out of range")
+	sound.trigger = (14 as BulletSoundData2D.SoundTrigger)
+	expect_errors_containing("BulletSoundData2D: trigger must be", 1, "14 is out of range")
 
 
 ## A burst whose first-shot warning is refused (the muzzle outside) never

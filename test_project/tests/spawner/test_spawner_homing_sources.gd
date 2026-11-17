@@ -428,6 +428,31 @@ func test_range_cull_to_empty_warns_once() -> void:
 	assert_eq(_warnings("no live Node2D found in group 'far'"), 1, "out of range counts as none, warned once")
 
 
+## A game where the target group is often empty (homing missiles between two
+## waves) turns the "found nothing" warning off; setup mistakes still warn.
+func test_the_no_target_warning_can_be_switched_off() -> void:
+	var sp := _tracking_spawner(BulletSpawner2D.HOMING_SOURCE_NODE_GROUP)
+	assert_true(sp.homing_warn_when_no_target, "on by default")
+	sp.homing_warn_when_no_target = false
+	sp.set_homing_node_group(&"nobody")
+	for i in 2:
+		assert_true(sp.shoot_once(), "plain volley %d still fires" % i)
+	_node("Far", Vector2(900, 0), ["nobody"])
+	sp.set_homing_max_detection_range(100.0)
+	assert_true(sp.shoot_once(), "a target out of range: still plain, still quiet")
+	assert_eq(_warnings("volley flies without homing"), 0, "no warning while it is off")
+	assert_eq(_resolved(sp, 0), [], "the volleys still resolve no target")
+	sp.set_homing_node_group(&"")
+	assert_true(sp.shoot_once(), "a setup mistake")
+	assert_eq(_warnings("homing_node_group is empty, volley flies without homing"), 1, "an empty group NAME still warns: that is a mistake, not gameplay")
+	sp.set_homing_node_group(&"nobody")
+	sp.set_homing_max_detection_range(0.0)
+	sp.homing_warn_when_no_target = true
+	get_tree().call_group(&"nobody", &"free")
+	assert_true(sp.shoot_once(), "back on")
+	assert_eq(_warnings("no live Node2D found in group 'nobody', volley flies without homing"), 1, "switched on again it warns again")
+
+
 # --- Node Path ----------------------------------------------------------------
 
 

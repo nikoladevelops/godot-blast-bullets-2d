@@ -158,7 +158,7 @@
 			What plays: each play picks one entry per [member stream_mode] (nulls skipped). Put one WAV for a single sound or five hit variations without building an [AudioStreamRandomizer]; an empty or all-null list plays nothing (warns once).
 		</member>
 		<member name="trigger" type="int" setter="set_trigger" getter="get_trigger" enum="BulletSoundData2D.SoundTrigger" default="0">
-			Which event plays this sound. On Shot and On Telegraph are spawner-only: a factory volley never fires them. On Despawn plays where a bullet leaves through the factory's despawn bounds ([member BulletFactory2D.despawn_bounds_enabled]) and nowhere else.
+			Which event plays this sound. On Shot and On Telegraph are spawner-only: a factory volley never fires them. On Hit plays only on a hit the bullet survives and On Destroy only on the killing one; On Any Hit plays on both (the impact sound of one-hit bullets). On Despawn plays where a bullet leaves through the factory's despawn bounds ([member BulletFactory2D.despawn_bounds_enabled]) and nowhere else.
 		</member>
 		<member name="trigger_chance" type="float" setter="set_trigger_chance" getter="get_trigger_chance" default="1.0">
 			Play probability per event. 0 never plays, 1 always plays. Must be finite and between 0 and 1.
@@ -224,6 +224,9 @@
 		</constant>
 		<constant name="SOUND_ON_SPLIT" value="12" enum="SoundTrigger">
 			Played where a bullet splits into children ([BulletSplitStage2D]), whatever made it split.
+		</constant>
+		<constant name="SOUND_ON_ANY_HIT" value="13" enum="SoundTrigger">
+			Plays on every counted hit, at the impact pose: beside On Destroy on a killing blow and beside On Hit on a survived one (like [constant EffectLayerData2D.EFFECT_ON_ANY_HIT]). The impact sound for bullets that die on their first hit, where On Hit never plays. A hit a bounce consumes sounds the bounce only.
 		</constant>
 		<constant name="SOUND_LIMIT_REPLACE_OLDEST" value="0" enum="SoundLimitMode">
 			Past max_voices, stop this sound's oldest voice and reuse it.

@@ -139,6 +139,7 @@ public:
 	// Detection radius around the spawner for the multi-target sources
 	// (node group, node name). 0 = unlimited. Must stay finite and >= 0.
 	double homing_max_detection_range = 0.0;
+	bool homing_warn_when_no_target = true;
 	// Snapshot chased per volley for HOMING_SOURCE_GLOBAL_POSITION.
 	Vector2 homing_global_position = Vector2(0, 0);
 	// Node chased per volley for HOMING_SOURCE_NODE_PATH. Must point at a
@@ -256,6 +257,8 @@ public:
 	void set_homing_max_targets(int value);
 	double get_homing_max_detection_range() const;
 	void set_homing_max_detection_range(double value);
+	bool get_homing_warn_when_no_target() const;
+	void set_homing_warn_when_no_target(bool value);
 	Vector2 get_homing_global_position() const;
 	void set_homing_global_position(const Vector2 &value);
 	NodePath get_homing_target_path() const;

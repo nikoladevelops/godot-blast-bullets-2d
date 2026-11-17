@@ -28,8 +28,8 @@ uint64_t BulletSoundData2D::mask_epoch = 0;
 
 BulletSoundData2D::SoundTrigger BulletSoundData2D::get_trigger() const { return static_cast<SoundTrigger>(trigger); }
 void BulletSoundData2D::set_trigger(SoundTrigger value) {
-	if (value < SOUND_ON_SHOT || value > SOUND_ON_SPLIT) {
-		UtilityFunctions::push_error("BulletSoundData2D: trigger must be 0 (On Shot), 1 (On Hit), 2 (On Destroy), 3 (On Bounce), 4 (On Lifetime Over), 5 (On Clear), 6 (On Homing Target Reached), 7 (On Graze), 8 (On Graze Exit), 9 (On Telegraph), 10 (On Flight), 11 (On Despawn) or 12 (On Split), keeping the old value.");
+	if (value < SOUND_ON_SHOT || value > SOUND_ON_ANY_HIT) {
+		UtilityFunctions::push_error("BulletSoundData2D: trigger must be 0 (On Shot), 1 (On Hit), 2 (On Destroy), 3 (On Bounce), 4 (On Lifetime Over), 5 (On Clear), 6 (On Homing Target Reached), 7 (On Graze), 8 (On Graze Exit), 9 (On Telegraph), 10 (On Flight), 11 (On Despawn), 12 (On Split) or 13 (On Any Hit), keeping the old value.");
 		return;
 	}
 	if (trigger == value) {
@@ -149,7 +149,7 @@ void BulletSoundData2D::_validate_property(PropertyInfo &p_property) const {
 void BulletSoundData2D::bind_own_trigger_properties() {
 	ClassDB::bind_method(D_METHOD("get_trigger"), &BulletSoundData2D::get_trigger);
 	ClassDB::bind_method(D_METHOD("set_trigger", "value"), &BulletSoundData2D::set_trigger);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "trigger", PROPERTY_HINT_ENUM, "On Shot,On Hit,On Destroy,On Bounce,On Lifetime Over,On Clear,On Homing Target Reached,On Graze,On Graze Exit,On Telegraph,On Flight,On Despawn,On Split"), "set_trigger", "get_trigger");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "trigger", PROPERTY_HINT_ENUM, "On Shot,On Hit,On Destroy,On Bounce,On Lifetime Over,On Clear,On Homing Target Reached,On Graze,On Graze Exit,On Telegraph,On Flight,On Despawn,On Split,On Any Hit"), "set_trigger", "get_trigger");
 
 	ClassDB::bind_method(D_METHOD("get_ring_index"), &BulletSoundData2D::get_ring_index);
 	ClassDB::bind_method(D_METHOD("set_ring_index", "value"), &BulletSoundData2D::set_ring_index);
@@ -200,6 +200,7 @@ void BulletSoundData2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(SOUND_ON_FLIGHT);
 	BIND_ENUM_CONSTANT(SOUND_ON_DESPAWN);
 	BIND_ENUM_CONSTANT(SOUND_ON_SPLIT);
+	BIND_ENUM_CONSTANT(SOUND_ON_ANY_HIT);
 	BIND_ENUM_CONSTANT(SOUND_LIMIT_REPLACE_OLDEST);
 	BIND_ENUM_CONSTANT(SOUND_LIMIT_SKIP_NEW);
 	BIND_ENUM_CONSTANT(STEAL_OLDEST);

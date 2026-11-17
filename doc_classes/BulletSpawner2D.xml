@@ -1127,6 +1127,9 @@
 		<member name="homing_update_interval" type="float" setter="set_homing_update_interval" getter="get_homing_update_interval" default="0.0">
 			Seconds between target position refreshes. 0 refreshes every tick.
 		</member>
+		<member name="homing_warn_when_no_target" type="bool" setter="set_homing_warn_when_no_target" getter="get_homing_warn_when_no_target" default="true">
+			Whether a shot warns (once per homing configuration) when its Node Group, Node Name or Node Children source is set up right but finds no target: nobody in the group, nobody with that name, or nobody within [member homing_max_detection_range]. The volley flies without homing either way. Turn it off in a game where that is ordinary play (homing missiles fired between two waves, enemies out of range). Setup mistakes still warn while it is off: an empty [member homing_node_group] or [member homing_node_name], a path that points at nothing.
+		</member>
 		<member name="inherit_movement_velocity" type="bool" setter="set_inherit_movement_velocity" getter="get_inherit_movement_velocity" default="false">
 			Bullets fired while the spawner moves inherit its movement velocity ([method get_movement_velocity] x [member movement_velocity_inherit_factor]), so a moving turret's shots carry its momentum for their whole life. Homing bullets aim through that momentum (they cancel it across the line of sight), but only while their own speed is larger than the sideways part of the inherited velocity: lower the factor for slow homing bullets. Off by default.
 		</member>

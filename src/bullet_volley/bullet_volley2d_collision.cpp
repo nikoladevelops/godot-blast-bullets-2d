@@ -962,6 +962,10 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		if (!(split & SPLIT_SILENCE_DEATH)) {
 			sound_fire(BulletSoundData2D::SOUND_ON_DESTROY, bullet_index, impact_transf.get_origin());
 		}
+		// On Any Hit is the impact's sound, not the death's: like the effect
+		// trigger of the same name it plays on every counted hit, a split's
+		// silenced death included. Before the disable, like the destroy sound.
+		sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact_transf.get_origin());
 		// Destroy explosion only (never the hit spark too): the killing blow
 		// gets one visual, at the impact pose. The attachment goes back to
 		// the pool with the bullet (the handler already saw it).
@@ -981,6 +985,7 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		// Hit sparks for counted, survived hits (a consumed bounce already
 		// fired its bounce spark, so it stays silent here).
 		sound_fire(BulletSoundData2D::SOUND_ON_HIT, bullet_index, impact_transf.get_origin());
+		sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact_transf.get_origin());
 		fx_fire_oneshot(EFFECT_ON_HIT, bullet_index, impact_transf);
 		fx_fire_oneshot(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		// Split on a hit it survived, at the impact pose (a consumed bounce
