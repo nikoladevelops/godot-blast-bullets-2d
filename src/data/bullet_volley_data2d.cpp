@@ -45,6 +45,35 @@ void BulletVolleyData2D::set_sprite_frames(const Ref<SpriteFrames> &new_sprite_f
 	emit_changed();
 }
 
+Ref<Texture2D> BulletVolleyData2D::get_texture() const {
+	return texture;
+}
+void BulletVolleyData2D::set_texture(const Ref<Texture2D> &new_texture) {
+	if (texture == new_texture) {
+		return;
+	}
+	// The old texture and its frames drop after the last write (a scripted
+	// texture's PREDELETE may free this resource's holder).
+	Ref<Texture2D> old_texture = texture;
+	Ref<SpriteFrames> old_frames = texture_frames;
+	texture = new_texture;
+	texture_frames.unref();
+	emit_changed();
+}
+
+Ref<SpriteFrames> BulletVolleyData2D::shown_frames() const {
+	if (sprite_frames.is_valid() || texture.is_null()) {
+		return sprite_frames;
+	}
+	if (texture_frames.is_null()) {
+		Ref<SpriteFrames> built;
+		built.instantiate(); // comes with an empty "default" animation
+		built->add_frame(StringName("default"), texture);
+		texture_frames = built;
+	}
+	return texture_frames;
+}
+
 StringName BulletVolleyData2D::get_animation() const {
 	return animation;
 }
@@ -1174,6 +1203,10 @@ void BulletVolleyData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_sprite_frames"), &BulletVolleyData2D::get_sprite_frames);
 	ClassDB::bind_method(D_METHOD("set_sprite_frames", "new_sprite_frames"), &BulletVolleyData2D::set_sprite_frames);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sprite_frames", PROPERTY_HINT_RESOURCE_TYPE, "SpriteFrames"), "set_sprite_frames", "get_sprite_frames");
+
+	ClassDB::bind_method(D_METHOD("get_texture"), &BulletVolleyData2D::get_texture);
+	ClassDB::bind_method(D_METHOD("set_texture", "new_texture"), &BulletVolleyData2D::set_texture);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "texture", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), "set_texture", "get_texture");
 
 	ClassDB::bind_method(D_METHOD("get_animation"), &BulletVolleyData2D::get_animation);
 	ClassDB::bind_method(D_METHOD("set_animation", "new_animation"), &BulletVolleyData2D::set_animation);

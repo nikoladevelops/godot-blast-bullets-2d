@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
 [ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
-[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="e7"]
+[ext_resource type="Texture2D" path="res://shared/art/bullets/orb_magenta.png" id="e7"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 
@@ -18,7 +18,7 @@ max_speed = 170.0
 radius = 6.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
-sprite_frames = ExtResource("e7")
+texture = ExtResource("e7")
 texture_size = Vector2(40, 40)
 max_life_time = 6.0
 scale_in_sec = 0.15

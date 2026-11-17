@@ -36,6 +36,14 @@ public:
 	// animation (speed=fps, per-frame duration multiplier, loop flag).
 	Ref<SpriteFrames> sprite_frames;
 
+	// One image for bullets that are not animated: drawn as a one-frame
+	// animation when sprite_frames is empty (sprite_frames wins when both are set).
+	Ref<Texture2D> texture;
+	// The one-frame SpriteFrames built from `texture` (lazily, per texture).
+	mutable Ref<SpriteFrames> texture_frames;
+	// What the bullets show: sprite_frames, else the texture as one frame, else null.
+	Ref<SpriteFrames> shown_frames() const;
+
 	// Which SpriteFrames animation to play. Empty or "default" auto-resolves silently:
 	// "default" if present, else the first animation. Explicit wrong names fall back
 	// to the first animation with a single error.
@@ -250,6 +258,9 @@ public:
 
 	Ref<SpriteFrames> get_sprite_frames() const;
 	void set_sprite_frames(const Ref<SpriteFrames> &new_sprite_frames);
+
+	Ref<Texture2D> get_texture() const;
+	void set_texture(const Ref<Texture2D> &new_texture);
 
 	StringName get_animation() const;
 	void set_animation(const StringName &new_animation);

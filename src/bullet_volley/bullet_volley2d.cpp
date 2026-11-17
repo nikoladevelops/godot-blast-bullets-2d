@@ -407,7 +407,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	set_up_life_time_timer(data.max_life_time, data.max_life_time);
 	reset_bullet_life_times();
 	seed_bullet_life_times(data);
-	set_up_multimesh(amount_bullets, data.mesh, resolve_quad_size(data.sprite_frames, data.animation, data.texture_size), data.wants_bullet_colors() || spawn_colors_ptr != nullptr);
+	set_up_multimesh(amount_bullets, data.mesh, resolve_quad_size(data.shown_frames(), data.animation, data.texture_size), data.wants_bullet_colors() || spawn_colors_ptr != nullptr);
 	set_up_bullet_instances(data);
 	reset_attachment_state_for_reuse();
 	set_rotation_data(data.all_bullet_rotation_data, data.rotate_only_textures, data.tile_all_bullet_rotation_data);
@@ -426,8 +426,9 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	// cause. Appearance snapshot first: the rebuild whitens frames when the
 	// data asks for it, and the fade half starts transparent when fading in.
 	snapshot_appearance_from_data(data);
-	if (data.sprite_frames.is_valid()) {
-		rebuild_sprite_animation(data.sprite_frames, data.animation);
+	const Ref<SpriteFrames> shown_frames = data.shown_frames(); // sprite_frames, or the plain texture as one frame
+	if (shown_frames.is_valid()) {
+		rebuild_sprite_animation(shown_frames, data.animation);
 	} else {
 		// Frames are optional (a mesh or a material draws): the volley draws
 		// untextured, silently (the spawn validation warns when nothing draws).

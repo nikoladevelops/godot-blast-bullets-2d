@@ -261,7 +261,7 @@ Dictionary BulletFactory2D::debug_validate_spawn_data(const Ref<BulletVolleyData
 		// means nothing renders; warn loudly in tests before shipping invisible volleys.
 		// Note: texture facing (RIGHT) cannot be detected automatically; the
 		// docs + spawn warning below are the lint for that.
-		if (spawn_data->sprite_frames.is_null() && spawn_data->mesh.is_null() && spawn_data->texture_size == Vector2(0, 0)) {
+		if (spawn_data->shown_frames().is_null() && spawn_data->mesh.is_null() && spawn_data->texture_size == Vector2(0, 0)) {
 			d["warning"] = "No sprite_frames and zero texture_size: bullets will be invisible. Assign SpriteFrames (art facing Vector2.RIGHT) or a texture_size/mesh.";
 		}
 	}

@@ -326,6 +326,9 @@
 		<member name="stop_rotation_when_max_reached" type="bool" setter="set_stop_rotation_when_max_reached" getter="get_stop_rotation_when_max_reached" default="false">
 			Set this to true if you want for the bullets to stop rotating when they reach the maximum rotation speed.
 		</member>
+		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
+			One image for bullets that are not animated: the volley shows it as a one-frame animation, sized like the image unless [member texture_size] says otherwise, with the art facing [code]Vector2.RIGHT[/code]. [member sprite_frames] wins when both are set. A new texture shows from the next spawn (volleys in flight keep theirs; switch a live one with [method BulletVolley2D.play_sprite_animation]).
+		</member>
 		<member name="texture_rotation_radians" type="float" setter="set_texture_rotation_radians" getter="get_texture_rotation_radians" default="0.0">
 			If your texture is not rotated properly, you can use this property to rotate it more.
 		</member>

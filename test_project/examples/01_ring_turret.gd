@@ -1,7 +1,9 @@
 extends "res://examples/common/example.gd"
 ## The smallest setup: one BulletSpawner2D, configured in the inspector.
 ## Select Turret/Spawner and look at Patterns (Ring, 18 bullets), Spin and
-## Shooting. This script only reacts to hits: one handler on the factory.
+## Shooting. Its spawn data (a BulletVolleyData2D) holds the bullet: one
+## `texture`, a speed and a collision shape. This script only reacts to hits:
+## one handler on the factory.
 
 
 func _ready() -> void:

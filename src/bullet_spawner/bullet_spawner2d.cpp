@@ -545,7 +545,7 @@ void BulletSpawner2D::shift_owned_shots(const Vector2 &jump) {
 void BulletSpawner2D::append_payload_warnings(PackedStringArray &out) const {
 	if (spawn_data.is_null()) {
 		out.push_back("No spawn_data: assign a BulletVolleyData2D (speed, art, collision) to fire.");
-	} else if (spawn_data->sprite_frames.is_null() && spawn_data->mesh.is_null()) {
+	} else if (spawn_data->shown_frames().is_null() && spawn_data->mesh.is_null()) {
 		out.push_back("spawn_data has no sprite_frames (or mesh): bullets will be invisible.");
 	}
 }

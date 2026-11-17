@@ -217,3 +217,49 @@ func test_reactivating_a_pooled_volley_does_nothing() -> void:
 	factory.reactivate_volley(p)
 	expect_no_errors()
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "the books stay balanced")
+
+
+## A bullet that is one image needs no SpriteFrames: BulletVolleyData2D.texture
+## draws it (sized like the image), sprite_frames wins when both are set, and a
+## new texture shows from the next spawn.
+func test_a_plain_texture_draws_the_bullets() -> void:
+	var image := Image.create(20, 12, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	var texture := ImageTexture.create_from_image(image)
+	var d := H.make_still_data(2)
+	d.sprite_frames = null
+	d.texture_size = Vector2.ZERO
+	d.texture = texture
+	assert_eq(d.texture, texture, "the property round-trips")
+	watch_signals(d)
+	d.texture = texture
+	assert_signal_emit_count(d, "changed", 0, "a same-value write is a no-op")
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	expect_warning_sequence([]) # not invisible: no warning
+	assert_not_null(v, "it spawns")
+	var shown: SpriteFrames = v.get_sprite_frames()
+	assert_not_null(shown, "the volley plays a one-frame animation")
+	assert_eq(shown.get_frame_count(&"default"), 1, "one frame")
+	assert_eq(shown.get_frame_texture(&"default", 0), texture, "the texture itself")
+	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(20, 12), "the quad takes the image's size")
+	assert_eq(factory.debug_validate_spawn_data(d).get("warning", ""), "", "the validator sees art")
+	# sprite_frames wins.
+	var frames := SpriteFrames.new()
+	var other := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	frames.add_frame(&"default", other)
+	d.sprite_frames = frames
+	var v2: BulletVolley2D = factory.spawn_volley(d)
+	assert_eq(v2.get_sprite_frames(), frames, "sprite_frames is used when both are set")
+	# A new texture shows from the next spawn; null clears it.
+	d.sprite_frames = null
+	d.texture = other
+	assert_signal_emit_count(d, "changed", 3, "every accepted edit emits changed once")
+	var v3: BulletVolley2D = factory.spawn_volley(d)
+	assert_eq(v3.get_sprite_frames().get_frame_texture(&"default", 0), other, "the new texture")
+	d.texture = null
+	factory.spawn_volley(d)
+	expect_warning_sequence(["Warning in spawn_volley: no sprite_frames/mesh/texture_size, bullets will be invisible. Assign SpriteFrames with art facing Vector2.RIGHT, or set texture_size/mesh."])
+	var sp := make_spawner(d, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	assert_true("\n".join(sp.get_setup_warnings()).contains("bullets will be invisible"), "no art: the spawner's setup warning says so")
+	d.texture = texture
+	assert_false("\n".join(sp.get_setup_warnings()).contains("bullets will be invisible"), "a texture is art")
