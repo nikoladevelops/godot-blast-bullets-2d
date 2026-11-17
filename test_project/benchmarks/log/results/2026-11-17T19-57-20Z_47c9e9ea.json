@@ -1,0 +1,2051 @@
+{
+  "timestamp": "2026-11-17T19-57-20Z",
+  "commit": "47c9e9ea",
+  "dirty": false,
+  "repeat": 5,
+  "machine": {
+    "cpu": "AMD Ryzen 7 8840HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "os": "Linux-7.3.4-1-cachyos-x86_64-with-glibc2.44",
+    "python": "3.14.10"
+  },
+  "scenarios": {
+    "attachments_500": {
+      "active_bullets_mean": 453.333333333333,
+      "collision_records": 0,
+      "description": "500 bullets with node attachments, refired every 90 frames",
+      "engine_ms": {
+        "max": 0.505,
+        "mean": 0.0539566666666667,
+        "p50": 0.048,
+        "p95": 0.065,
+        "p99": 0.323
+      },
+      "expired_bullets": 2000,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 0.296,
+        "mean": 0.0312933333333333,
+        "p50": 0.028,
+        "p95": 0.037,
+        "p99": 0.189
+      },
+      "frame_ms": {
+        "max": 0.507,
+        "mean": 0.0572866666666667,
+        "p50": 0.048,
+        "p95": 0.065,
+        "p99": 0.398
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0577812194824219,
+      "memory_static_peak_mb": 37.454761505127,
+      "nodes_end": 1012.0,
+      "objects_end": 3082.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 15,
+      "pool_misses": 5,
+      "spawned_bullets": 1500,
+      "step_ms": {
+        "max": 0.331,
+        "mean": 0.00316666666666667,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "warmup_frames": 60
+    },
+    "bounce_box_2k": {
+      "active_bullets_mean": 2000.0,
+      "collision_records": 0,
+      "description": "2k bullets bouncing inside a box (bounce resolution every hit)",
+      "engine_ms": {
+        "max": 0.164,
+        "mean": 0.125216666666667,
+        "p50": 0.123,
+        "p95": 0.136,
+        "p99": 0.15
+      },
+      "expired_bullets": 0,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 0.084,
+        "mean": 0.0581433333333333,
+        "p50": 0.057,
+        "p95": 0.064,
+        "p99": 0.073
+      },
+      "frame_ms": {
+        "max": 0.164,
+        "mean": 0.12542,
+        "p50": 0.123,
+        "p95": 0.137,
+        "p99": 0.15
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396575927734375,
+      "memory_static_peak_mb": 33.9720935821533,
+      "nodes_end": 25.0,
+      "objects_end": 1621.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.001,
+        "mean": 0.00019,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "clash_5k_bounce": {
+      "active_bullets_mean": 5000.0,
+      "collision_records": 0,
+      "description": "5k bullets bouncing off each other (clash pass)",
+      "engine_ms": {
+        "max": 3.133,
+        "mean": 1.19959,
+        "p50": 1.166,
+        "p95": 1.258,
+        "p99": 2.223
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "clash_contacts": 448,
+        "clash_pass_usec": 787
+      },
+      "factory_tick_ms": {
+        "max": 2.876,
+        "mean": 0.989456666666667,
+        "p50": 0.961,
+        "p95": 1.044,
+        "p99": 1.518
+      },
+      "frame_ms": {
+        "max": 3.135,
+        "mean": 1.20134666666667,
+        "p50": 1.168,
+        "p95": 1.26,
+        "p99": 2.235
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0417823791503906,
+      "memory_static_peak_mb": 35.3717355728149,
+      "nodes_end": 57.0,
+      "objects_end": 1890.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 50,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.016,
+        "mean": 0.00177333333333333,
+        "p50": 0.002,
+        "p95": 0.002,
+        "p99": 0.004
+      },
+      "warmup_frames": 60
+    },
+    "clash_laser_cut_2k": {
+      "active_bullets_mean": 1159.80333333333,
+      "collision_records": 0,
+      "description": "16 sweeping beams cutting 2k bullets",
+      "engine_ms": {
+        "max": 2.453,
+        "mean": 0.537206666666667,
+        "p50": 0.49,
+        "p95": 0.912,
+        "p99": 1.467
+      },
+      "expired_bullets": 584,
+      "extra": {
+        "clash_pass_usec": 108
+      },
+      "factory_tick_ms": {
+        "max": 2.313,
+        "mean": 0.448456666666667,
+        "p50": 0.407,
+        "p95": 0.774,
+        "p99": 1.298
+      },
+      "frame_ms": {
+        "max": 5.117,
+        "mean": 0.63902,
+        "p50": 0.491,
+        "p95": 0.915,
+        "p99": 4.525
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 3.20010757446289,
+      "memory_static_peak_mb": 38.8158760070801,
+      "nodes_end": 167.0,
+      "objects_end": 2499.0,
+      "objects_growth": 541,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 102,
+      "pool_misses": 158,
+      "spawned_bullets": 20000,
+      "step_ms": {
+        "max": 3.597,
+        "mean": 0.102283333333333,
+        "p50": 0.002,
+        "p95": 0.003,
+        "p99": 3.474
+      },
+      "warmup_frames": 60
+    },
+    "cold_spawn_scaling": {
+      "active_bullets_mean": 0.0,
+      "collision_records": 0,
+      "description": "cold (pool-miss) spawn time for 1k/2k/4k/8k-bullet volleys",
+      "engine_ms": {
+        "max": 0.005,
+        "mean": 0.0039,
+        "p50": 0.004,
+        "p95": 0.004,
+        "p99": 0.005
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "cold_1000_ms": 0.342,
+        "cold_2000_ms": 0.677,
+        "cold_4000_ms": 1.506,
+        "cold_8000_ms": 10.935,
+        "scaling_8k_over_1k": 31.9736842105263
+      },
+      "factory_tick_ms": {
+        "max": 0.001,
+        "mean": 0.0001,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "frame_ms": {
+        "max": 0.005,
+        "mean": 0.00403333333333333,
+        "p50": 0.004,
+        "p95": 0.005,
+        "p99": 0.005
+      },
+      "gate_p95": true,
+      "measure_frames": 30,
+      "memory_static_growth_mb": 0.00826644897460938,
+      "memory_static_peak_mb": 55.353367805481,
+      "nodes_end": 7.0,
+      "objects_end": 1539.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 12,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.001,
+        "mean": 0.0001,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 5
+    },
+    "cold_volleys_in_physics": {
+      "active_bullets_mean": 1735.33333333333,
+      "collision_records": 0,
+      "description": "40 cold monitorable volleys per wave spawned inside _physics_process",
+      "engine_ms": {
+        "max": 6.705,
+        "mean": 1.08889,
+        "p50": 1.252,
+        "p95": 1.846,
+        "p99": 5.849
+      },
+      "expired_bullets": 27400,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 0.715,
+        "mean": 0.0735633333333333,
+        "p50": 0.083,
+        "p95": 0.123,
+        "p99": 0.619
+      },
+      "frame_ms": {
+        "max": 6.709,
+        "mean": 1.08931333333333,
+        "p50": 1.253,
+        "p95": 1.846,
+        "p99": 5.852
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0168647766113281,
+      "memory_static_peak_mb": 51.0484161376953,
+      "nodes_end": 408.0,
+      "objects_end": 2741.0,
+      "objects_growth": -28200,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 400,
+      "spawned_bullets": 27400,
+      "step_ms": {
+        "max": 0.004,
+        "mean": 0.000423333333333333,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.003
+      },
+      "warmup_frames": 0
+    },
+    "collision_storm": {
+      "active_bullets_mean": 1400.0,
+      "collision_records": 60000,
+      "description": "200-bullet volley/frame dying on walls (collision drain + pool churn)",
+      "engine_ms": {
+        "max": 2.56,
+        "mean": 0.710213333333333,
+        "p50": 0.637,
+        "p95": 0.878,
+        "p99": 0.928
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "records_per_frame": 200.0
+      },
+      "factory_tick_ms": {
+        "max": 0.29,
+        "mean": 0.202193333333333,
+        "p50": 0.177,
+        "p95": 0.258,
+        "p99": 0.266
+      },
+      "frame_ms": {
+        "max": 2.627,
+        "mean": 0.773933333333333,
+        "p50": 0.698,
+        "p95": 0.96,
+        "p99": 1.013
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 34.7945833206177,
+      "nodes_end": 23.0,
+      "objects_end": 2395.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 352,
+      "pool_misses": 8,
+      "spawned_bullets": 60000,
+      "step_ms": {
+        "max": 0.547,
+        "mean": 0.06372,
+        "p50": 0.056,
+        "p95": 0.085,
+        "p99": 0.094
+      },
+      "warmup_frames": 60
+    },
+    "colors_10k_flight": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets in flight with per-bullet colors (stride 12)",
+      "engine_ms": {
+        "max": 2.081,
+        "mean": 0.581816666666667,
+        "p50": 0.569,
+        "p95": 0.605,
+        "p99": 0.653
+      },
+      "expired_bullets": 0,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 0.995,
+        "mean": 0.27814,
+        "p50": 0.273,
+        "p95": 0.291,
+        "p99": 0.316
+      },
+      "frame_ms": {
+        "max": 2.083,
+        "mean": 0.582053333333333,
+        "p50": 0.569,
+        "p95": 0.605,
+        "p99": 0.654
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 36.894681930542,
+      "nodes_end": 17.0,
+      "objects_end": 1609.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.002,
+        "mean": 0.00023,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "curvy_graze_300": {
+      "active_bullets_mean": 0.0,
+      "collision_records": 0,
+      "description": "256 curvy lasers grazing among 300 targets (2-ring zone)",
+      "engine_ms": {
+        "max": 3.058,
+        "mean": 1.03630666666667,
+        "p50": 1.212,
+        "p95": 1.331,
+        "p99": 1.362
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "grazes": 2447
+      },
+      "factory_tick_ms": {
+        "max": 2.445,
+        "mean": 0.583956666666667,
+        "p50": 0.658,
+        "p95": 0.763,
+        "p99": 0.791
+      },
+      "frame_ms": {
+        "max": 3.06,
+        "mean": 1.03761,
+        "p50": 1.213,
+        "p95": 1.331,
+        "p99": 1.362
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0400505065917969,
+      "memory_static_peak_mb": 33.6162633895874,
+      "nodes_end": 316.0,
+      "objects_end": 1858.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 0,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.106,
+        "mean": 0.00130666666666667,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "warmup_frames": 240
+    },
+    "curvy_lasers_256": {
+      "active_bullets_mean": 0.0,
+      "collision_records": 0,
+      "description": "256 curvy tracking lasers (8 x 32), a wave every 2 s, 1.9 s lives",
+      "engine_ms": {
+        "max": 2.634,
+        "mean": 0.708993333333333,
+        "p50": 0.857,
+        "p95": 0.869,
+        "p99": 0.907
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "lasers": 8
+      },
+      "factory_tick_ms": {
+        "max": 0.634,
+        "mean": 0.259063333333333,
+        "p50": 0.301,
+        "p95": 0.311,
+        "p99": 0.32
+      },
+      "frame_ms": {
+        "max": 2.635,
+        "mean": 0.710783333333333,
+        "p50": 0.858,
+        "p95": 0.87,
+        "p99": 0.909
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0400505065917969,
+      "memory_static_peak_mb": 32.9116106033325,
+      "nodes_end": 17.0,
+      "objects_end": 1558.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 0,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.12,
+        "mean": 0.00189333333333333,
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.003
+      },
+      "warmup_frames": 240
+    },
+    "debugger_10k_flight": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets in flight, collision debugger on",
+      "engine_ms": {
+        "max": 2.357,
+        "mean": 0.60106,
+        "p50": 0.592,
+        "p95": 0.61,
+        "p99": 0.643
+      },
+      "expired_bullets": 0,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 1.936,
+        "mean": 0.276606666666667,
+        "p50": 0.272,
+        "p95": 0.278,
+        "p99": 0.295
+      },
+      "frame_ms": {
+        "max": 2.359,
+        "mean": 0.60123,
+        "p50": 0.592,
+        "p95": 0.61,
+        "p99": 0.643
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 37.1208419799805,
+      "nodes_end": 17.0,
+      "objects_end": 1629.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.001,
+        "mean": 0.00021,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "emitter_storm": {
+      "active_bullets_mean": 12531.9466666667,
+      "collision_records": 0,
+      "description": "256 emitter bullets firing 8-rings every 0.25 s (~8k children)",
+      "engine_ms": {
+        "max": 6.85,
+        "mean": 3.29237666666667,
+        "p50": 3.059,
+        "p95": 4.557,
+        "p99": 6.247
+      },
+      "expired_bullets": 41152,
+      "extra": {
+        "emitted": 10212
+      },
+      "factory_tick_ms": {
+        "max": 4.554,
+        "mean": 2.12835,
+        "p50": 1.985,
+        "p95": 2.782,
+        "p99": 3.887
+      },
+      "frame_ms": {
+        "max": 6.858,
+        "mean": 3.29677,
+        "p50": 3.062,
+        "p95": 4.568,
+        "p99": 6.251
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 55.2097101211548,
+      "nodes_end": 1552.0,
+      "objects_end": 6454.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 8696,
+      "pool_misses": 1544,
+      "spawned_bullets": 41152,
+      "step_ms": {
+        "max": 0.174,
+        "mean": 0.00453666666666667,
+        "p50": 0.004,
+        "p95": 0.006,
+        "p99": 0.011
+      },
+      "warmup_frames": 300
+    },
+    "factory_warm_spawn_5k": {
+      "active_bullets_mean": 90000.0,
+      "collision_records": 0,
+      "description": "5000-bullet TypedArray spawn every frame (script API), warm pool",
+      "engine_ms": {
+        "max": 15.624,
+        "mean": 11.57504,
+        "p50": 11.26,
+        "p95": 14.104,
+        "p99": 15.186
+      },
+      "expired_bullets": 1000000,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 6.109,
+        "mean": 3.4095,
+        "p50": 3.314,
+        "p95": 3.789,
+        "p99": 5.755
+      },
+      "frame_ms": {
+        "max": 16.936,
+        "mean": 12.91006,
+        "p50": 12.517,
+        "p95": 15.517,
+        "p99": 16.554
+      },
+      "gate_p95": true,
+      "measure_frames": 200,
+      "memory_static_growth_mb": 0.0289115905761719,
+      "memory_static_peak_mb": 69.1930437088013,
+      "nodes_end": 26.0,
+      "objects_end": 6601.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 221,
+      "pool_misses": 19,
+      "spawned_bullets": 1000000,
+      "step_ms": {
+        "max": 3.82,
+        "mean": 1.316935,
+        "p50": 1.266,
+        "p95": 1.448,
+        "p99": 2.975
+      },
+      "warmup_frames": 40
+    },
+    "flock_10k_flight": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets in flight, 10 Per Volley flocks (dense, capped)",
+      "engine_ms": {
+        "max": 7.619,
+        "mean": 4.98544,
+        "p50": 4.908,
+        "p95": 5.412,
+        "p99": 7.231
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "flock_pass_usec": 3460,
+        "neighbor_checks": 327819
+      },
+      "factory_tick_ms": {
+        "max": 6.717,
+        "mean": 4.56765666666667,
+        "p50": 4.499,
+        "p95": 4.743,
+        "p99": 6.608
+      },
+      "frame_ms": {
+        "max": 7.624,
+        "mean": 4.98782333333333,
+        "p50": 4.91,
+        "p95": 5.413,
+        "p99": 7.233
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0398902893066406,
+      "memory_static_peak_mb": 36.5930032730103,
+      "nodes_end": 17.0,
+      "objects_end": 1610.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.024,
+        "mean": 0.00229666666666667,
+        "p50": 0.002,
+        "p95": 0.005,
+        "p99": 0.014
+      },
+      "warmup_frames": 60
+    },
+    "flock_10k_interval": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets, 10 Per Volley flocks, steering refreshed every 3 ticks",
+      "engine_ms": {
+        "max": 4.949,
+        "mean": 2.71364,
+        "p50": 2.678,
+        "p95": 2.794,
+        "p99": 4.529
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "flock_pass_usec": 1497,
+        "neighbor_checks": 108825,
+        "queried_members": 3330
+      },
+      "factory_tick_ms": {
+        "max": 4.337,
+        "mean": 2.30107333333333,
+        "p50": 2.275,
+        "p95": 2.357,
+        "p99": 4.039
+      },
+      "frame_ms": {
+        "max": 4.951,
+        "mean": 2.71560333333333,
+        "p50": 2.68,
+        "p95": 2.796,
+        "p99": 4.532
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 36.5928926467896,
+      "nodes_end": 17.0,
+      "objects_end": 1610.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.016,
+        "mean": 0.00187666666666667,
+        "p50": 0.002,
+        "p95": 0.003,
+        "p99": 0.005
+      },
+      "warmup_frames": 60
+    },
+    "flock_2k_swarm": {
+      "active_bullets_mean": 2000.0,
+      "collision_records": 0,
+      "description": "2k bullets, one Shared flock (default rules)",
+      "engine_ms": {
+        "max": 2.85,
+        "mean": 0.910013333333333,
+        "p50": 0.897,
+        "p95": 0.977,
+        "p99": 0.993
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "flock_pass_usec": 752,
+        "neighbor_checks": 82784
+      },
+      "factory_tick_ms": {
+        "max": 2.719,
+        "mean": 0.825496666666667,
+        "p50": 0.811,
+        "p95": 0.889,
+        "p99": 0.91
+      },
+      "frame_ms": {
+        "max": 2.851,
+        "mean": 0.91164,
+        "p50": 0.899,
+        "p95": 0.978,
+        "p99": 0.995
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0405693054199219,
+      "memory_static_peak_mb": 33.9896821975708,
+      "nodes_end": 27.0,
+      "objects_end": 1680.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 20,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.005,
+        "mean": 0.00162666666666667,
+        "p50": 0.002,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "warmup_frames": 60
+    },
+    "flock_5k_stacked": {
+      "active_bullets_mean": 5000.0,
+      "collision_records": 0,
+      "description": "5k bullets stacked on one point, one flock (cap bound)",
+      "engine_ms": {
+        "max": 4.693,
+        "mean": 2.67029666666667,
+        "p50": 2.653,
+        "p95": 2.79,
+        "p99": 4.575
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "flock_pass_usec": 2043,
+        "neighbor_checks": 160598
+      },
+      "factory_tick_ms": {
+        "max": 4.441,
+        "mean": 2.42875666666667,
+        "p50": 2.429,
+        "p95": 2.512,
+        "p99": 4.319
+      },
+      "frame_ms": {
+        "max": 4.694,
+        "mean": 2.67188,
+        "p50": 2.655,
+        "p95": 2.793,
+        "p99": 4.577
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 48.3998575210571,
+      "nodes_end": 8.0,
+      "objects_end": 1547.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 1,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.007,
+        "mean": 0.00169333333333333,
+        "p50": 0.002,
+        "p95": 0.002,
+        "p99": 0.005
+      },
+      "warmup_frames": 60
+    },
+    "flock_homing_bursts": {
+      "active_bullets_mean": 1466.3,
+      "collision_records": 0,
+      "description": "55-bullet homing bursts every 0.15 s, 128 px random sizes, wobble, one default flock",
+      "engine_ms": {
+        "max": 3.109,
+        "mean": 1.20571333333333,
+        "p50": 1.185,
+        "p95": 1.214,
+        "p99": 1.474
+      },
+      "expired_bullets": 1870,
+      "extra": {
+        "flock_pass_usec": 685,
+        "neighbor_checks": 51321
+      },
+      "factory_tick_ms": {
+        "max": 3.025,
+        "mean": 1.13749666666667,
+        "p50": 1.115,
+        "p95": 1.17,
+        "p99": 1.405
+      },
+      "frame_ms": {
+        "max": 3.201,
+        "mean": 1.21879333333333,
+        "p50": 1.187,
+        "p95": 1.307,
+        "p99": 1.592
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 34.3273687362671,
+      "nodes_end": 34.0,
+      "objects_end": 1751.0,
+      "objects_growth": -5,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 39,
+      "pool_misses": 27,
+      "spawned_bullets": 1815,
+      "step_ms": {
+        "max": 0.201,
+        "mean": 0.0134766666666667,
+        "p50": 0.002,
+        "p95": 0.1,
+        "p99": 0.133
+      },
+      "warmup_frames": 60
+    },
+    "graze_10k_flight": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets in flight, graze armed (3 rings, 1 moving target)",
+      "engine_ms": {
+        "max": 2.369,
+        "mean": 0.614866666666667,
+        "p50": 0.603,
+        "p95": 0.633,
+        "p99": 0.666
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "grazes": 500
+      },
+      "factory_tick_ms": {
+        "max": 1.665,
+        "mean": 0.31503,
+        "p50": 0.307,
+        "p95": 0.321,
+        "p99": 0.345
+      },
+      "frame_ms": {
+        "max": 2.369,
+        "mean": 0.615513333333333,
+        "p50": 0.603,
+        "p95": 0.634,
+        "p99": 0.667
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 36.6036729812622,
+      "nodes_end": 18.0,
+      "objects_end": 1611.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.005,
+        "mean": 0.000646666666666667,
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "warmup_frames": 60
+    },
+    "graze_64_targets": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets in flight, graze armed (3 rings, 64 moving targets)",
+      "engine_ms": {
+        "max": 2.448,
+        "mean": 0.678993333333333,
+        "p50": 0.667,
+        "p95": 0.703,
+        "p99": 0.735
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "grazes": 7178
+      },
+      "factory_tick_ms": {
+        "max": 2.099,
+        "mean": 0.378006666666667,
+        "p50": 0.373,
+        "p95": 0.405,
+        "p99": 0.416
+      },
+      "frame_ms": {
+        "max": 2.461,
+        "mean": 0.69234,
+        "p50": 0.68,
+        "p95": 0.716,
+        "p99": 0.748
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 36.71324634552,
+      "nodes_end": 81.0,
+      "objects_end": 1674.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.031,
+        "mean": 0.0126066666666667,
+        "p50": 0.012,
+        "p95": 0.013,
+        "p99": 0.017
+      },
+      "warmup_frames": 60
+    },
+    "graze_storm": {
+      "active_bullets_mean": 7866.66666666667,
+      "collision_records": 0,
+      "description": "graze storm: 2k-bullet rings spawned on the player every 0.25 s",
+      "engine_ms": {
+        "max": 17.477,
+        "mean": 1.7627,
+        "p50": 1.003,
+        "p95": 4.721,
+        "p99": 8.926
+      },
+      "expired_bullets": 40000,
+      "extra": {
+        "events": 142000
+      },
+      "factory_tick_ms": {
+        "max": 2.652,
+        "mean": 0.404926666666667,
+        "p50": 0.267,
+        "p95": 1.486,
+        "p99": 1.504
+      },
+      "frame_ms": {
+        "max": 17.477,
+        "mean": 1.79675333333333,
+        "p50": 1.004,
+        "p95": 4.722,
+        "p99": 8.926
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396614074707031,
+      "memory_static_peak_mb": 42.4113454818726,
+      "nodes_end": 12.0,
+      "objects_end": 3558.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 20,
+      "pool_misses": 4,
+      "spawned_bullets": 40000,
+      "step_ms": {
+        "max": 0.681,
+        "mean": 0.0343166666666667,
+        "p50": 0.0,
+        "p95": 0.458,
+        "p99": 0.549
+      },
+      "warmup_frames": 60
+    },
+    "hit_handlers_2k": {
+      "active_bullets_mean": 1870.47333333333,
+      "collision_records": 32857,
+      "description": "100-bullet volley/frame into walls, a GDScript hit handler per bullet (live emit + kill decision)",
+      "engine_ms": {
+        "max": 3.294,
+        "mean": 1.20871666666667,
+        "p50": 1.127,
+        "p95": 1.625,
+        "p99": 1.818
+      },
+      "expired_bullets": 652,
+      "extra": {
+        "handler_calls": 38157,
+        "healed": 4769
+      },
+      "factory_tick_ms": {
+        "max": 1.496,
+        "mean": 0.335123333333333,
+        "p50": 0.299,
+        "p95": 0.445,
+        "p99": 0.565
+      },
+      "frame_ms": {
+        "max": 3.349,
+        "mean": 1.29207,
+        "p50": 1.188,
+        "p95": 1.702,
+        "p99": 1.901
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 4.02059555053711,
+      "memory_static_peak_mb": 40.1286172866821,
+      "nodes_end": 181.0,
+      "objects_end": 2470.0,
+      "objects_growth": 318,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 194,
+      "pool_misses": 166,
+      "spawned_bullets": 30000,
+      "step_ms": {
+        "max": 0.919,
+        "mean": 0.0833533333333333,
+        "p50": 0.063,
+        "p95": 0.167,
+        "p99": 0.184
+      },
+      "warmup_frames": 60
+    },
+    "homing_2k_moving_targets": {
+      "active_bullets_mean": 2000.0,
+      "collision_records": 0,
+      "description": "2k homing bullets chasing 4 moving targets",
+      "engine_ms": {
+        "max": 1.36,
+        "mean": 0.157026666666667,
+        "p50": 0.149,
+        "p95": 0.165,
+        "p99": 0.188
+      },
+      "expired_bullets": 0,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 0.782,
+        "mean": 0.0876233333333333,
+        "p50": 0.084,
+        "p95": 0.091,
+        "p99": 0.111
+      },
+      "frame_ms": {
+        "max": 1.369,
+        "mean": 0.158176666666667,
+        "p50": 0.15,
+        "p95": 0.166,
+        "p99": 0.189
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396575927734375,
+      "memory_static_peak_mb": 33.9942216873169,
+      "nodes_end": 31.0,
+      "objects_end": 1683.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 20,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.009,
+        "mean": 0.00115,
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "warmup_frames": 60
+    },
+    "kitchen_sink": {
+      "active_bullets_mean": 7458.53333333333,
+      "collision_records": 0,
+      "description": "3 spawners (spin spiral, fan, homing ring) + moving player + walls",
+      "engine_ms": {
+        "max": 2.337,
+        "mean": 0.48629,
+        "p50": 0.503,
+        "p95": 0.61,
+        "p99": 0.677
+      },
+      "expired_bullets": 8840,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 1.301,
+        "mean": 0.27631,
+        "p50": 0.298,
+        "p95": 0.329,
+        "p99": 0.356
+      },
+      "frame_ms": {
+        "max": 2.338,
+        "mean": 0.487063333333333,
+        "p50": 0.505,
+        "p95": 0.611,
+        "p99": 0.679
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 2.6812858581543,
+      "memory_static_peak_mb": 37.0475416183472,
+      "nodes_end": 94.0,
+      "objects_end": 1813.0,
+      "objects_growth": 162,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 81,
+      "pool_misses": 81,
+      "spawned_bullets": 14300,
+      "step_ms": {
+        "max": 0.007,
+        "mean": 0.000776666666666667,
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "warmup_frames": 60
+    },
+    "laser_beams_256": {
+      "active_bullets_mean": 0.0,
+      "collision_records": 0,
+      "description": "256 sweeping beams (8 lasers), walls, graze, 24 pierce targets",
+      "engine_ms": {
+        "max": 2.178,
+        "mean": 0.425753333333333,
+        "p50": 0.418,
+        "p95": 0.438,
+        "p99": 0.478
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "hits": 8324
+      },
+      "factory_tick_ms": {
+        "max": 1.956,
+        "mean": 0.37819,
+        "p50": 0.371,
+        "p95": 0.392,
+        "p99": 0.426
+      },
+      "frame_ms": {
+        "max": 2.179,
+        "mean": 0.426306666666667,
+        "p50": 0.418,
+        "p95": 0.438,
+        "p99": 0.478
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 33.278847694397,
+      "nodes_end": 73.0,
+      "objects_end": 1651.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 0,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.007,
+        "mean": 0.000586666666666667,
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "laser_looks_256": {
+      "active_bullets_mean": 0.0,
+      "collision_records": 0,
+      "description": "256 sweeping beams (8 lasers) with body, muzzle, tip and pierce animations",
+      "engine_ms": {
+        "max": 1.508,
+        "mean": 0.27674,
+        "p50": 0.268,
+        "p95": 0.281,
+        "p99": 0.311
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "hits": 763
+      },
+      "factory_tick_ms": {
+        "max": 0.893,
+        "mean": 0.181913333333333,
+        "p50": 0.177,
+        "p95": 0.185,
+        "p99": 0.212
+      },
+      "frame_ms": {
+        "max": 1.508,
+        "mean": 0.276933333333333,
+        "p50": 0.268,
+        "p95": 0.281,
+        "p99": 0.312
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 33.4292573928833,
+      "nodes_end": 64.0,
+      "objects_end": 1648.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 0,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.002,
+        "mean": 0.00022,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "lifetime_signal_10k": {
+      "active_bullets_mean": 7375.0,
+      "collision_records": 0,
+      "description": "10k bullets expiring on one frame with a live life_time_over handler per volley (3 waves)",
+      "engine_ms": {
+        "max": 2.775,
+        "mean": 0.511404166666667,
+        "p50": 0.583,
+        "p95": 0.766,
+        "p99": 2.372
+      },
+      "expired_bullets": 30000,
+      "extra": {
+        "bullets_listed": 30000,
+        "handler_calls": 30
+      },
+      "factory_tick_ms": {
+        "max": 2.37,
+        "mean": 0.234420833333333,
+        "p50": 0.268,
+        "p95": 0.281,
+        "p99": 2.246
+      },
+      "frame_ms": {
+        "max": 9.023,
+        "mean": 0.5637375,
+        "p50": 0.584,
+        "p95": 0.768,
+        "p99": 4.557
+      },
+      "gate_p95": true,
+      "measure_frames": 240,
+      "memory_static_growth_mb": 1.82015609741211,
+      "memory_static_peak_mb": 42.6616487503052,
+      "nodes_end": 17.0,
+      "objects_end": 11620.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 30,
+      "pool_misses": 0,
+      "spawned_bullets": 30000,
+      "step_ms": {
+        "max": 6.248,
+        "mean": 0.0473708333333333,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 2.5
+      },
+      "warmup_frames": 10
+    },
+    "mass_expiry_10k": {
+      "active_bullets_mean": 7375.0,
+      "collision_records": 0,
+      "description": "10k bullets expiring on the same frame (3 waves)",
+      "engine_ms": {
+        "max": 2.69,
+        "mean": 0.500283333333333,
+        "p50": 0.583,
+        "p95": 0.762,
+        "p99": 2.135
+      },
+      "expired_bullets": 30000,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 1.117,
+        "mean": 0.215104166666667,
+        "p50": 0.268,
+        "p95": 0.299,
+        "p99": 0.8
+      },
+      "frame_ms": {
+        "max": 7.5,
+        "mean": 0.549370833333333,
+        "p50": 0.584,
+        "p95": 0.762,
+        "p99": 4.237
+      },
+      "gate_p95": true,
+      "measure_frames": 240,
+      "memory_static_growth_mb": 1.82015609741211,
+      "memory_static_peak_mb": 42.6228837966919,
+      "nodes_end": 17.0,
+      "objects_end": 11619.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 30,
+      "pool_misses": 0,
+      "spawned_bullets": 30000,
+      "step_ms": {
+        "max": 4.757,
+        "mean": 0.0428583333333333,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 2.284
+      },
+      "warmup_frames": 10
+    },
+    "multi_spawner_pooled_8x": {
+      "active_bullets_mean": 10054.1866666667,
+      "collision_records": 0,
+      "description": "8 auto-fire spawners (spin, homing, split, graze) into one warm pool, ~10k live",
+      "engine_ms": {
+        "max": 3.09,
+        "mean": 0.97461,
+        "p50": 0.943,
+        "p95": 1.238,
+        "p99": 1.691
+      },
+      "expired_bullets": 33904,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 2.571,
+        "mean": 0.50712,
+        "p50": 0.462,
+        "p95": 0.708,
+        "p99": 0.887
+      },
+      "frame_ms": {
+        "max": 3.093,
+        "mean": 0.97576,
+        "p50": 0.944,
+        "p95": 1.239,
+        "p99": 1.7
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.300910949707031,
+      "memory_static_peak_mb": 41.7441053390503,
+      "nodes_end": 442.0,
+      "objects_end": 2864.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 1438,
+      "pool_misses": 422,
+      "spawned_bullets": 33792,
+      "step_ms": {
+        "max": 0.011,
+        "mean": 0.00115,
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.005
+      },
+      "warmup_frames": 180
+    },
+    "pickup_convert_5k": {
+      "active_bullets_mean": 3352.07666666667,
+      "collision_records": 0,
+      "description": "5k bullets converted to pickups every 60 frames, magnet to a target, collected on arrival",
+      "engine_ms": {
+        "max": 3.423,
+        "mean": 0.65659,
+        "p50": 0.809,
+        "p95": 1.603,
+        "p99": 2.964
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "conversions": 7
+      },
+      "factory_tick_ms": {
+        "max": 1.829,
+        "mean": 0.37711,
+        "p50": 0.226,
+        "p95": 0.899,
+        "p99": 1.272
+      },
+      "frame_ms": {
+        "max": 6.167,
+        "mean": 0.699463333333333,
+        "p50": 0.809,
+        "p95": 1.603,
+        "p99": 5.407
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 2.05813217163086,
+      "memory_static_peak_mb": 44.4296884536743,
+      "nodes_end": 10.0,
+      "objects_end": 6557.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 14,
+      "pool_misses": 0,
+      "spawned_bullets": 50000,
+      "step_ms": {
+        "max": 2.742,
+        "mean": 0.0431033333333333,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 2.505
+      },
+      "warmup_frames": 70
+    },
+    "pool_churn": {
+      "active_bullets_mean": 9000.0,
+      "collision_records": 0,
+      "description": "one 300-bullet volley per frame, 0.5 s life (warm-pool spawn + expiry)",
+      "engine_ms": {
+        "max": 2.325,
+        "mean": 0.717593333333333,
+        "p50": 0.703,
+        "p95": 0.737,
+        "p99": 0.826
+      },
+      "expired_bullets": 90000,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 1.271,
+        "mean": 0.285253333333333,
+        "p50": 0.277,
+        "p95": 0.299,
+        "p99": 0.343
+      },
+      "frame_ms": {
+        "max": 2.689,
+        "mean": 0.794463333333333,
+        "p50": 0.773,
+        "p95": 0.83,
+        "p99": 1.222
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 37.7528734207153,
+      "nodes_end": 38.0,
+      "objects_end": 4072.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 329,
+      "pool_misses": 31,
+      "spawned_bullets": 90000,
+      "step_ms": {
+        "max": 0.632,
+        "mean": 0.0766,
+        "p50": 0.071,
+        "p95": 0.093,
+        "p99": 0.198
+      },
+      "warmup_frames": 60
+    },
+    "sound_flight_10k": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets in flight, On Flight hum following every bullet",
+      "engine_ms": {
+        "max": 3.383,
+        "mean": 1.53552666666667,
+        "p50": 1.504,
+        "p95": 1.545,
+        "p99": 3.294
+      },
+      "expired_bullets": 0,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 3.033,
+        "mean": 1.23601333333333,
+        "p50": 1.208,
+        "p95": 1.231,
+        "p99": 2.034
+      },
+      "frame_ms": {
+        "max": 3.383,
+        "mean": 1.53575666666667,
+        "p50": 1.504,
+        "p95": 1.545,
+        "p99": 3.295
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0535087585449219,
+      "memory_static_peak_mb": 36.6809072494507,
+      "nodes_end": 28.0,
+      "objects_end": 1655.0,
+      "objects_growth": 5,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.001,
+        "mean": 0.00025,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "sound_hit_storm": {
+      "active_bullets_mean": 1400.0,
+      "collision_records": 60000,
+      "description": "200-bullet volley/frame dying on walls with an On Hit sound",
+      "engine_ms": {
+        "max": 2.519,
+        "mean": 0.70357,
+        "p50": 0.637,
+        "p95": 0.878,
+        "p99": 0.922
+      },
+      "expired_bullets": 0,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 0.483,
+        "mean": 0.20003,
+        "p50": 0.176,
+        "p95": 0.258,
+        "p99": 0.273
+      },
+      "frame_ms": {
+        "max": 2.61,
+        "mean": 0.768293333333333,
+        "p50": 0.7,
+        "p95": 0.963,
+        "p99": 1.009
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 34.7934122085571,
+      "nodes_end": 23.0,
+      "objects_end": 2397.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 352,
+      "pool_misses": 8,
+      "spawned_bullets": 60000,
+      "step_ms": {
+        "max": 0.139,
+        "mean": 0.0647233333333333,
+        "p50": 0.057,
+        "p95": 0.088,
+        "p99": 0.093
+      },
+      "warmup_frames": 60
+    },
+    "spawner_aimed_regen_2k": {
+      "active_bullets_mean": 36000.0,
+      "collision_records": 0,
+      "description": "2000-bullet aimed spawner regenerating its pattern every frame (uncacheable source)",
+      "engine_ms": {
+        "max": 4.792,
+        "mean": 2.39355,
+        "p50": 2.319,
+        "p95": 2.703,
+        "p99": 4.438
+      },
+      "expired_bullets": 400000,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 3.269,
+        "mean": 1.250555,
+        "p50": 1.199,
+        "p95": 1.397,
+        "p99": 2.39
+      },
+      "frame_ms": {
+        "max": 5.448,
+        "mean": 2.80459,
+        "p50": 2.719,
+        "p95": 3.174,
+        "p99": 4.854
+      },
+      "gate_p95": true,
+      "measure_frames": 200,
+      "memory_static_growth_mb": 0.0594596862792969,
+      "memory_static_peak_mb": 45.7846956253052,
+      "nodes_end": 28.0,
+      "objects_end": 1606.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 221,
+      "pool_misses": 19,
+      "spawned_bullets": 400000,
+      "step_ms": {
+        "max": 0.66,
+        "mean": 0.410355,
+        "p50": 0.398,
+        "p95": 0.447,
+        "p99": 0.55
+      },
+      "warmup_frames": 40
+    },
+    "spawner_moving_preview_1500": {
+      "active_bullets_mean": 11465.0,
+      "collision_records": 0,
+      "description": "1500-bullet spawner on a moving parent, runtime preview on, firing 4/s",
+      "engine_ms": {
+        "max": 2.344,
+        "mean": 0.615483333333333,
+        "p50": 0.573,
+        "p95": 1.106,
+        "p99": 1.459
+      },
+      "expired_bullets": 25500,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 1.714,
+        "mean": 0.329153333333333,
+        "p50": 0.324,
+        "p95": 0.403,
+        "p99": 0.446
+      },
+      "frame_ms": {
+        "max": 2.345,
+        "mean": 0.616186666666667,
+        "p50": 0.574,
+        "p95": 1.107,
+        "p99": 1.46
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 1.81652069091797,
+      "memory_static_peak_mb": 37.4178590774536,
+      "nodes_end": 17.0,
+      "objects_end": 1577.0,
+      "objects_growth": 12,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 16,
+      "pool_misses": 8,
+      "spawned_bullets": 30000,
+      "step_ms": {
+        "max": 0.005,
+        "mean": 0.00067,
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "warmup_frames": 60
+    },
+    "spawner_override_shots": {
+      "active_bullets_mean": 3840.0,
+      "collision_records": 0,
+      "description": "40 spawners x shoot_once_with() per frame (empty / one-knob overrides)",
+      "engine_ms": {
+        "max": 2.839,
+        "mean": 0.643505,
+        "p50": 0.574,
+        "p95": 0.933,
+        "p99": 1.659
+      },
+      "expired_bullets": 128000,
+      "extra": {
+        "override_empty_us": 34.355,
+        "override_knob_us": 78.345,
+        "plain_us": 19.16
+      },
+      "factory_tick_ms": {
+        "max": 1.734,
+        "mean": 0.38385,
+        "p50": 0.339,
+        "p95": 0.569,
+        "p99": 1.038
+      },
+      "frame_ms": {
+        "max": 4.855,
+        "mean": 1.783905,
+        "p50": 1.946,
+        "p95": 2.468,
+        "p99": 3.319
+      },
+      "gate_p95": true,
+      "measure_frames": 200,
+      "memory_static_growth_mb": 0.0276069641113281,
+      "memory_static_peak_mb": 38.9960126876831,
+      "nodes_end": 327.0,
+      "objects_end": 2439.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 9320,
+      "pool_misses": 480,
+      "spawned_bullets": 128000,
+      "step_ms": {
+        "max": 2.736,
+        "mean": 1.1404,
+        "p50": 1.377,
+        "p95": 1.572,
+        "p99": 1.968
+      },
+      "warmup_frames": 30
+    },
+    "spawner_path_move_1500": {
+      "active_bullets_mean": 17595.0,
+      "collision_records": 0,
+      "description": "1500-bullet star spawner moving along a Path2D, preview on, firing 8/s",
+      "engine_ms": {
+        "max": 3.661,
+        "mean": 0.966903333333333,
+        "p50": 0.865,
+        "p95": 1.45,
+        "p99": 1.83
+      },
+      "expired_bullets": 55500,
+      "extra": {
+        "pattern_cache_hits": 47,
+        "pattern_cache_misses": 2,
+        "preview_rebuilds": 1
+      },
+      "factory_tick_ms": {
+        "max": 2.161,
+        "mean": 0.508356666666667,
+        "p50": 0.486,
+        "p95": 0.58,
+        "p99": 0.648
+      },
+      "frame_ms": {
+        "max": 3.661,
+        "mean": 0.96718,
+        "p50": 0.865,
+        "p95": 1.45,
+        "p99": 1.83
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 2.53288650512695,
+      "memory_static_peak_mb": 40.0311279296875,
+      "nodes_end": 21.0,
+      "objects_end": 1590.0,
+      "objects_growth": 12,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 36,
+      "pool_misses": 12,
+      "spawned_bullets": 60000,
+      "step_ms": {
+        "max": 0.001,
+        "mean": 0.000276666666666667,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "spawner_spin_preview_1500": {
+      "active_bullets_mean": 11465.0,
+      "collision_records": 0,
+      "description": "1500-bullet heart spawner, spin + runtime preview, firing 4/s",
+      "engine_ms": {
+        "max": 2.793,
+        "mean": 0.648176666666667,
+        "p50": 0.587,
+        "p95": 1.292,
+        "p99": 2.14
+      },
+      "expired_bullets": 25500,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 1.259,
+        "mean": 0.321793333333333,
+        "p50": 0.322,
+        "p95": 0.413,
+        "p99": 0.502
+      },
+      "frame_ms": {
+        "max": 2.793,
+        "mean": 0.648433333333333,
+        "p50": 0.587,
+        "p95": 1.292,
+        "p99": 2.14
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 9.23255920410156,
+      "memory_static_peak_mb": 45.669469833374,
+      "nodes_end": 16.0,
+      "objects_end": 1576.0,
+      "objects_growth": 12,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 16,
+      "pool_misses": 8,
+      "spawned_bullets": 30000,
+      "step_ms": {
+        "max": 0.002,
+        "mean": 0.00025,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    },
+    "spawner_warm_shot_5k": {
+      "active_bullets_mean": 90000.0,
+      "collision_records": 0,
+      "description": "5000-bullet heart spawner, shoot_once every frame, warm pool",
+      "engine_ms": {
+        "max": 17.191,
+        "mean": 11.942115,
+        "p50": 11.675,
+        "p95": 14.805,
+        "p99": 16.106
+      },
+      "expired_bullets": 1000000,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 6.516,
+        "mean": 3.664345,
+        "p50": 3.561,
+        "p95": 4.234,
+        "p99": 6.132
+      },
+      "frame_ms": {
+        "max": 18.099,
+        "mean": 12.893135,
+        "p50": 12.578,
+        "p95": 15.939,
+        "p99": 17.423
+      },
+      "gate_p95": true,
+      "measure_frames": 200,
+      "memory_static_growth_mb": 33.5161323547363,
+      "memory_static_peak_mb": 161.874897956848,
+      "nodes_end": 27.0,
+      "objects_end": 1605.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 221,
+      "pool_misses": 19,
+      "spawned_bullets": 1000000,
+      "step_ms": {
+        "max": 2.726,
+        "mean": 0.937525,
+        "p50": 0.915,
+        "p95": 1.016,
+        "p99": 1.204
+      },
+      "warmup_frames": 40
+    },
+    "split_storm": {
+      "active_bullets_mean": 1675.0,
+      "collision_records": 0,
+      "description": "500 parents -> 2000 children -> 4000 grandchildren (two-stage split)",
+      "engine_ms": {
+        "max": 8.092,
+        "mean": 0.763086111111111,
+        "p50": 0.268,
+        "p95": 3.065,
+        "p99": 6.126
+      },
+      "expired_bullets": 19500,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 6.412,
+        "mean": 0.623897222222222,
+        "p50": 0.178,
+        "p95": 2.466,
+        "p99": 5.261
+      },
+      "frame_ms": {
+        "max": 8.094,
+        "mean": 0.766586111111111,
+        "p50": 0.268,
+        "p95": 3.066,
+        "p99": 6.127
+      },
+      "gate_p95": false,
+      "measure_frames": 360,
+      "memory_static_growth_mb": 0.209842681884766,
+      "memory_static_peak_mb": 63.9119157791138,
+      "nodes_end": 2509.0,
+      "objects_end": 9560.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 7508,
+      "pool_misses": 2502,
+      "spawned_bullets": 19500,
+      "step_ms": {
+        "max": 0.323,
+        "mean": 0.00306666666666667,
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.006
+      },
+      "warmup_frames": 130
+    },
+    "trails_fx_2k": {
+      "active_bullets_mean": 1966.66666666667,
+      "collision_records": 0,
+      "description": "2k bullets with trail + spawn-flash layers, refired every 60 frames",
+      "engine_ms": {
+        "max": 1.294,
+        "mean": 0.274546666666667,
+        "p50": 0.261,
+        "p95": 0.373,
+        "p99": 0.454
+      },
+      "expired_bullets": 10000,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 0.939,
+        "mean": 0.20259,
+        "p50": 0.193,
+        "p95": 0.304,
+        "p99": 0.314
+      },
+      "frame_ms": {
+        "max": 2.253,
+        "mean": 0.30244,
+        "p50": 0.261,
+        "p95": 0.374,
+        "p99": 2.058
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0397758483886719,
+      "memory_static_peak_mb": 35.0842638015747,
+      "nodes_end": 12.0,
+      "objects_end": 3716.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 20,
+      "pool_misses": 4,
+      "spawned_bullets": 10000,
+      "step_ms": {
+        "max": 1.797,
+        "mean": 0.0280033333333333,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 1.613
+      },
+      "warmup_frames": 60
+    },
+    "volley_10k_flight": {
+      "active_bullets_mean": 10000.0,
+      "collision_records": 0,
+      "description": "10k bullets in flight, no overlaps",
+      "engine_ms": {
+        "max": 2.427,
+        "mean": 0.581983333333333,
+        "p50": 0.568,
+        "p95": 0.61,
+        "p99": 0.758
+      },
+      "expired_bullets": 0,
+      "extra": {},
+      "factory_tick_ms": {
+        "max": 1.197,
+        "mean": 0.27829,
+        "p50": 0.27,
+        "p95": 0.287,
+        "p99": 0.364
+      },
+      "frame_ms": {
+        "max": 2.427,
+        "mean": 0.582196666666667,
+        "p50": 0.568,
+        "p95": 0.611,
+        "p99": 0.76
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 36.5865917205811,
+      "nodes_end": 17.0,
+      "objects_end": 1609.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 10,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.002,
+        "mean": 0.000233333333333333,
+        "p50": 0.0,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "warmup_frames": 60
+    }
+  },
+  "godot": "4.7.2-stable (arch_linux)",
+  "debug_build": true
+}

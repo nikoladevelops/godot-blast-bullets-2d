@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-11-17T05-58-05Z",
+  "commit": "f1ad511e",
+  "dirty": false,
+  "repeat": 5,
+  "machine": {
+    "cpu": "AMD Ryzen 7 8840HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "os": "Linux-7.3.4-1-cachyos-x86_64-with-glibc2.44",
+    "python": "3.14.10"
+  },
+  "scenarios": {
+    "emitter_storm": {
+      "active_bullets_mean": 12531.9466666667,
+      "collision_records": 0,
+      "description": "256 emitter bullets firing 8-rings every 0.25 s (~8k children)",
+      "engine_ms": {
+        "max": 7.179,
+        "mean": 3.35024,
+        "p50": 2.96,
+        "p95": 5.436,
+        "p99": 6.284
+      },
+      "expired_bullets": 41152,
+      "extra": {
+        "emitted": 10212
+      },
+      "factory_tick_ms": {
+        "max": 4.777,
+        "mean": 2.15074666666667,
+        "p50": 1.888,
+        "p95": 3.579,
+        "p99": 4.273
+      },
+      "frame_ms": {
+        "max": 7.182,
+        "mean": 3.355,
+        "p50": 2.963,
+        "p95": 5.439,
+        "p99": 6.29
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0396232604980469,
+      "memory_static_peak_mb": 55.054726600647,
+      "nodes_end": 1552.0,
+      "objects_end": 6453.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 8696,
+      "pool_misses": 1544,
+      "spawned_bullets": 41152,
+      "step_ms": {
+        "max": 0.175,
+        "mean": 0.00466,
+        "p50": 0.003,
+        "p95": 0.007,
+        "p99": 0.011
+      },
+      "warmup_frames": 300
+    }
+  },
+  "godot": "4.7.2-stable (arch_linux)",
+  "debug_build": true
+}

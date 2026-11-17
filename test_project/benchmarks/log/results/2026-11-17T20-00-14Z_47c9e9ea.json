@@ -1,0 +1,67 @@
+{
+  "timestamp": "2026-11-17T20-00-14Z",
+  "commit": "47c9e9ea",
+  "dirty": false,
+  "repeat": 5,
+  "machine": {
+    "cpu": "AMD Ryzen 7 8840HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "os": "Linux-7.3.4-1-cachyos-x86_64-with-glibc2.44",
+    "python": "3.14.10"
+  },
+  "scenarios": {
+    "spawner_override_shots": {
+      "active_bullets_mean": 3840.0,
+      "collision_records": 0,
+      "description": "40 spawners x shoot_once_with() per frame (empty / one-knob overrides)",
+      "engine_ms": {
+        "max": 2.736,
+        "mean": 0.628595,
+        "p50": 0.565,
+        "p95": 0.935,
+        "p99": 1.362
+      },
+      "expired_bullets": 128000,
+      "extra": {
+        "override_empty_us": 31.565,
+        "override_knob_us": 70.015,
+        "plain_us": 18.245
+      },
+      "factory_tick_ms": {
+        "max": 2.316,
+        "mean": 0.37997,
+        "p50": 0.331,
+        "p95": 0.595,
+        "p99": 1.044
+      },
+      "frame_ms": {
+        "max": 5.026,
+        "mean": 1.77354,
+        "p50": 1.969,
+        "p95": 2.368,
+        "p99": 3.963
+      },
+      "gate_p95": true,
+      "measure_frames": 200,
+      "memory_static_growth_mb": 0.0276069641113281,
+      "memory_static_peak_mb": 38.9960126876831,
+      "nodes_end": 327.0,
+      "objects_end": 2439.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 9320,
+      "pool_misses": 480,
+      "spawned_bullets": 128000,
+      "step_ms": {
+        "max": 3.407,
+        "mean": 1.144945,
+        "p50": 1.383,
+        "p95": 1.569,
+        "p99": 1.842
+      },
+      "warmup_frames": 30
+    }
+  },
+  "godot": "4.7.2-stable (arch_linux)",
+  "debug_build": true
+}

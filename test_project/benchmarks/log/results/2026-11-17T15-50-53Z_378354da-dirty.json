@@ -1,0 +1,115 @@
+{
+  "timestamp": "2026-11-17T15-50-53Z",
+  "commit": "378354da",
+  "dirty": true,
+  "repeat": 5,
+  "machine": {
+    "cpu": "AMD Ryzen 7 8840HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "os": "Linux-7.3.4-1-cachyos-x86_64-with-glibc2.44",
+    "python": "3.14.10"
+  },
+  "scenarios": {
+    "clash_5k_bounce": {
+      "active_bullets_mean": 5000.0,
+      "collision_records": 0,
+      "description": "5k bullets bouncing off each other (clash pass)",
+      "engine_ms": {
+        "max": 5.056,
+        "mean": 2.66001333333333,
+        "p50": 2.551,
+        "p95": 3.133,
+        "p99": 4.473
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "clash_contacts": 448,
+        "clash_pass_usec": 2056
+      },
+      "factory_tick_ms": {
+        "max": 4.466,
+        "mean": 2.3772,
+        "p50": 2.305,
+        "p95": 2.773,
+        "p99": 4.157
+      },
+      "frame_ms": {
+        "max": 5.06,
+        "mean": 2.66340666666667,
+        "p50": 2.554,
+        "p95": 3.136,
+        "p99": 4.476
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 0.0417823791503906,
+      "memory_static_peak_mb": 35.3514699935913,
+      "nodes_end": 57.0,
+      "objects_end": 1890.0,
+      "objects_growth": 0,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 0,
+      "pool_misses": 50,
+      "spawned_bullets": 0,
+      "step_ms": {
+        "max": 0.011,
+        "mean": 0.0031,
+        "p50": 0.003,
+        "p95": 0.005,
+        "p99": 0.008
+      },
+      "warmup_frames": 60
+    },
+    "clash_laser_cut_2k": {
+      "active_bullets_mean": 1371.46,
+      "collision_records": 0,
+      "description": "16 sweeping beams cutting 2k bullets",
+      "engine_ms": {
+        "max": 4.234,
+        "mean": 1.41257333333333,
+        "p50": 1.306,
+        "p95": 2.648,
+        "p99": 3.486
+      },
+      "expired_bullets": 0,
+      "extra": {
+        "clash_pass_usec": 549
+      },
+      "factory_tick_ms": {
+        "max": 3.636,
+        "mean": 1.17611333333333,
+        "p50": 1.101,
+        "p95": 2.191,
+        "p99": 2.811
+      },
+      "frame_ms": {
+        "max": 8.511,
+        "mean": 1.55867666666667,
+        "p50": 1.31,
+        "p95": 3.085,
+        "p99": 7.291
+      },
+      "gate_p95": true,
+      "measure_frames": 300,
+      "memory_static_growth_mb": 6.58970642089844,
+      "memory_static_peak_mb": 42.185022354126,
+      "nodes_end": 267.0,
+      "objects_end": 3351.0,
+      "objects_growth": 1393,
+      "physics_ticks_per_second": 60,
+      "pool_hits": 2,
+      "pool_misses": 258,
+      "spawned_bullets": 20000,
+      "step_ms": {
+        "max": 4.799,
+        "mean": 0.147253333333333,
+        "p50": 0.003,
+        "p95": 0.008,
+        "p99": 4.295
+      },
+      "warmup_frames": 60
+    }
+  },
+  "godot": "4.7.2-stable (arch_linux)",
+  "debug_build": true
+}
