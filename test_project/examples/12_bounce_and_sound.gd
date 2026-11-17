@@ -4,7 +4,9 @@ extends "res://examples/common/example.gd"
 ## how often a bullet may bounce; its effect layers and the spawner's Sound
 ## group react to the "On Bounce" trigger. Sounds go through the factory's
 ## mixer: many bullets bouncing at once never stack into noise
-## (min_interval_sec, max_voices on the sound entry).
+## (min_interval_sec, max_voices on the sound entry). The spawner's Clash
+## group (a default BulletClash2D: Bounce) makes later rings bounce off the
+## earlier ones as well: bullets against bullets, no physics layers needed.
 
 var bounces := 0
 

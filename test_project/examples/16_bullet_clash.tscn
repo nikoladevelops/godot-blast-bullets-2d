@@ -1,0 +1,142 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/16_bullet_clash.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/enemy_lancer.tres" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_orb.tres" id="e7"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_impact.tres" id="e8"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_charge.tres" id="e9"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_beam.tres" id="e10"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e11"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="e12"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e13"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="e14"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e15"]
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_1"]
+frames = ExtResource("e9")
+scale = Vector2(0.9, 0.9)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_2"]
+frames = ExtResource("e7")
+scale = Vector2(0.7, 0.7)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_3"]
+frames = ExtResource("e7")
+scale = Vector2(0.4, 0.4)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_4"]
+frames = ExtResource("e8")
+scale = Vector2(0.9, 0.9)
+
+[sub_resource type="LaserData2D" id="LaserData2D_5"]
+length = 900.0
+width = 18.0
+charge_sec = 0.9
+grow_sec = 0.12
+active_sec = 2.6
+fade_sec = 0.3
+warning_color = Color(1, 0.3, 0.35, 0.8)
+sweep_speed_degrees = 40.0
+sweep_arc_degrees = 110.0
+collision_mask = 2
+hit_interval_sec = 0.3
+modulate = Color(1.6, 0.45, 0.5, 1)
+body_frames = ExtResource("e10")
+body_mode = 1
+body_scroll_speed = 700.0
+body_end_fade = 24.0
+charge_look = SubResource("LaserSpriteLook2D_1")
+muzzle_look = SubResource("LaserSpriteLook2D_2")
+tip_look = SubResource("LaserSpriteLook2D_3")
+pierce_look = SubResource("LaserSpriteLook2D_4")
+
+
+[sub_resource type="BulletClash2D" id="BulletClash2D_beam"]
+clash_layer = 4
+
+[sub_resource type="BulletClash2D" id="BulletClash2D_enemy"]
+response = 1
+clash_layer = 2
+clash_mask = 5
+
+[sub_resource type="EffectLayerData2D" id="EffectLayerData2D_pop"]
+trigger = 3
+sprite_frames = ExtResource("e14")
+scale = Vector2(0.6, 0.6)
+self_modulate = Color(1.8, 0.6, 1.6, 1)
+randomize_rotation = true
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_slow"]
+speed = 120.0
+max_speed = 120.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_orb"]
+radius = 7.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_orbs"]
+sprite_frames = ExtResource("e12")
+texture_size = Vector2(28, 28)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_slow")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_orb")
+effect_layers = Array[EffectLayerData2D]([SubResource("EffectLayerData2D_pop")])
+
+[node name="BulletClash" type="Node2D"]
+script = ExtResource("e1")
+title = "16  Bullet clash"
+tip = "Your shots and the sweeping beam cancel the orbs (BulletClash2D: what a bullet is, what it reacts to, what happens to it). Set the Clash group on any spawner; no physics layers needed."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 540)
+
+[node name="Turret" parent="." instance=ExtResource("e11")]
+position = Vector2(576, 170)
+health = 0
+
+[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+spawn_data = SubResource("BulletVolleyData2D_orbs")
+pattern_source = 3
+helper_bullets_amount = 18
+helper_ring_radius = 30.0
+shoot_interval_sec = 0.7
+spin_enabled = true
+spin_speed_deg_per_sec = 23.0
+clash_enabled = true
+clash = SubResource("BulletClash2D_enemy")
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e13")])
+
+[node name="Lancer" type="Node2D" parent="."]
+position = Vector2(140, 90)
+
+[node name="Ship" type="AnimatedSprite2D" parent="Lancer"]
+scale = Vector2(0.42, 0.42)
+sprite_frames = ExtResource("e6")
+autoplay = "default"
+
+[node name="Laser" type="LaserSpawner2D" parent="Lancer"]
+position = Vector2(0, 34)
+laser_data = SubResource("LaserData2D_5")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_direction_angle = 0.9
+shoot_interval_sec = 4.2
+clash_enabled = true
+clash = SubResource("BulletClash2D_beam")
+
+[node name="LiveInspector" parent="." instance=ExtResource("e15")]

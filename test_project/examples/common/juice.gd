@@ -17,20 +17,12 @@ static func shake(from: Node, amount: float) -> void:
 
 ## A hit-stop: the whole bullet world (bullets, lasers, timers, effects)
 ## slows to `scale` for `seconds` of real time, then resumes. One factory
-## property does it: BulletFactory2D.time_scale.
+## call does it: BulletFactory2D.hit_stop.
 static func hit_stop(factory: BulletFactory2D, seconds := 0.07, scale := 0.05) -> void:
-	if not is_instance_valid(factory) or not factory.is_inside_tree() or factory.has_meta(&"hit_stop"):
-		return # one at a time: the first decides when it ends
-	var before := factory.time_scale
-	factory.set_meta(&"hit_stop", true)
-	factory.time_scale = scale
-	# A tween owned by the factory: it dies with it (a scene change mid hit-stop
-	# leaves nothing behind) and ignores Engine.time_scale.
-	var t := factory.create_tween().set_ignore_time_scale(true)
-	t.tween_interval(seconds)
-	t.tween_callback(func() -> void:
-		factory.time_scale = before
-		factory.remove_meta(&"hit_stop"))
+	# The factory's own hit-stop: real-time countdown, overlapping calls keep
+	# the longest and strongest, the scale it had comes back afterwards.
+	if is_instance_valid(factory):
+		factory.hit_stop(seconds, scale)
 
 
 ## A bright flash on a sprite that eases back (values above 1 bloom).

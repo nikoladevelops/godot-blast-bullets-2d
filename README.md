@@ -92,6 +92,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `13_pattern_gallery` | every shape pattern, one after another, with the spawner's own preview |
 | `14_curves_and_wobble` | motion from resources alone: a speed curve, wobble, acceleration and spin, per-bullet colors |
 | `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
+| `16_bullet_clash` | bullets against bullets and beams (`BulletClash2D`): your shots and a sweeping laser cancel enemy orbs |
 
 The art, sounds and music of the test project are generated: the scripts in [`test_project/shared/art_src/`](test_project/shared/art_src) draw every sprite, effect and background and synthesize every sound, and [`test_project/shared/kit/`](test_project/shared/kit) holds the resources the scenes share (sprite frames, effect layers, sound entries, the UI theme).
 

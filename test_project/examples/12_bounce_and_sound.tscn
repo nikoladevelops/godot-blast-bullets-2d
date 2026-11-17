@@ -43,6 +43,8 @@ random_pitch = 1.12
 min_interval_sec = 0.04
 max_voices = 4
 
+[sub_resource type="BulletClash2D" id="BulletClash2D_10"]
+
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_7"]
 speed = 260.0
 max_speed = 260.0
@@ -69,7 +71,7 @@ effect_layers = Array[EffectLayerData2D]([SubResource("EffectLayerData2D_5")])
 [node name="BounceAndSound" type="Node2D"]
 script = ExtResource("e1")
 title = "12  Bounce and sound"
-tip = "Bullets ricochet off the walls up to 3 times (Bounce and Ricochet group of the spawn data). Sparks and sounds use the On Bounce trigger; the mixer keeps many bounces from stacking."
+tip = "Bullets ricochet off the walls up to 3 times (Bounce and Ricochet group of the spawn data). Sparks and sounds use the On Bounce trigger; the mixer keeps many bounces from stacking. The Clash group makes the rings bounce off each other too."
 
 [node name="SpaceBackground" parent="." instance=ExtResource("e2")]
 
@@ -158,6 +160,8 @@ helper_ring_radius = 30.0
 shoot_interval_sec = 1.1
 spin_enabled = true
 spin_speed_deg_per_sec = 37.0
+clash_enabled = true
+clash = SubResource("BulletClash2D_10")
 sound_enabled = true
 sound_effects = Array[BulletSoundData2D]([ExtResource("e13"), SubResource("BulletSoundData2D_6")])
 
