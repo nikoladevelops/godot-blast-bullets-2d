@@ -326,7 +326,9 @@ bool BulletFactory2D::tick_lasers(double delta, const bool &alive) {
 		laser->sweep_tick_stamp = sweep_counter;
 		double first_delta = delta;
 		if (laser->first_tick_lead != 0.0) {
-			first_delta = Math::max(0.0, delta + laser->first_tick_lead); // see first_tick_lead
+			if (Engine::get_singleton()->get_physics_frames() == laser->first_tick_due_frame) {
+				first_delta = Math::max(0.0, delta + laser->first_tick_lead); // see first_tick_lead
+			}
 			laser->first_tick_lead = 0.0;
 		}
 		laser->tick(capped_volley_delta(first_delta, laser_time_factor(*laser)));

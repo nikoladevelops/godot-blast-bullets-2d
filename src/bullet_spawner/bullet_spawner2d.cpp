@@ -347,6 +347,7 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	bullets->owner_spawner_id = get_instance_id();
 	// Its bullets move from when the shot was due (exact stream spacing).
 	bullets->first_tick_lead = shot_first_tick_lead(*factory);
+	bullets->first_tick_due_frame = factory->first_tick_due_frame();
 	if (!shot_speed_factors.empty()) {
 		bullets->apply_speed_factors(shot_speed_factors.data(), (int)shot_speed_factors.size());
 	}

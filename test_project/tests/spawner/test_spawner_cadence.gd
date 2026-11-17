@@ -721,3 +721,29 @@ func test_auto_fire_names_a_broken_pattern_once() -> void:
 		sp.set_shooting_enabled(false)
 		assert_false(sp.shoot_once(), "a manual shot")
 		expect_error_sequence(causes[source], "%d: a manual shot always reports" % source)
+
+
+## A shot fired while the bullet world is paused gets no first-tick lead: its
+## first tick comes after the pause, a full step like every other bullet (the
+## lead once applied many frames late and left those bullets a step behind).
+func test_shots_fired_during_a_pause_take_a_full_first_step() -> void:
+	var sp := make_spawner(H.make_volley_data(1, 300.0, 30.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
+	sp.process_callback = BulletSpawner2D.PROCESS_PHYSICS
+	sp.shoot_interval_sec = 0.05
+	var volleys: Array = []
+	sp.volley_fired.connect(func(v, _n) -> void: volleys.append(v))
+	sp.set_shooting_enabled(true)
+	await idle(10)
+	factory.set_is_factory_processing_bullets(false)
+	await idle(12) # the spawner keeps firing into the paused world
+	sp.set_shooting_enabled(false)
+	var fired_in_pause := volleys.size()
+	factory.set_is_factory_processing_bullets(true)
+	var before := volleys.map(func(v): return (v as BulletVolley2D).get_bullet_transform(0).origin.x)
+	await idle(1)
+	var steps := []
+	for k in volleys.size():
+		steps.append(snappedf((volleys[k] as BulletVolley2D).get_bullet_transform(0).origin.x - float(before[k]), 0.01))
+	assert_gt(fired_in_pause, 2, "shots during the pause")
+	assert_true(steps.all(func(s): return absf(s - 5.0) < 0.01), "every bullet moves 300 / 60 px on the first tick after the pause: %s" % [steps])
+	factory.free_active_bullets()

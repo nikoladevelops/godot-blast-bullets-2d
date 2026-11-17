@@ -219,6 +219,10 @@ public:
 	// Manual and script spawns keep their full first tick (deterministic for
 	// code that steps the factory itself).
 	double first_tick_lead(double overshoot_sec) const;
+	// The engine physics frame whose sweep is the shot's first tick (this one
+	// before its sweep, else the next). A first tick in any other frame (the
+	// world was paused meanwhile) takes a plain full step.
+	uint64_t first_tick_due_frame() const;
 	static double capped_volley_delta(double delta, double time_factor) {
 		const double scaled = delta * time_factor;
 		return scaled < MAX_VOLLEY_TICK_DELTA ? scaled : MAX_VOLLEY_TICK_DELTA;

@@ -63,6 +63,15 @@ double BulletFactory2D::first_tick_lead(double overshoot_sec) const {
 	return overshoot - (Math::is_finite(fraction) ? Math::clamp(fraction, 0.0, 1.0) : 0.0) * step;
 }
 
+uint64_t BulletFactory2D::first_tick_due_frame() const {
+	const Engine *engine = Engine::get_singleton();
+	const uint64_t frames = engine->get_physics_frames();
+	if (engine->is_in_physics_frame() && sweep_physics_frame != frames) {
+		return frames; // this frame's sweep is still to come
+	}
+	return frames + 1;
+}
+
 // The delta one volley runs on: the bullet-world delta times the time scale of
 // its owner spawner while that lives (and opted in). Orphans, factory-spawned
 // and pooled volleys (owner 0) run on the factory scale alone.
@@ -104,8 +113,12 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 		const double time_factor = volley_time_factor(*volley);
 		double first_delta = delta;
 		if (volley->first_tick_lead != 0.0) {
-			// Its first tick: from when its shot was due (first_tick_lead).
-			first_delta = Math::max(0.0, delta + volley->first_tick_lead);
+			// Its first tick: from when its shot was due (first_tick_lead),
+			// only in the frame the lead was measured for (a pause between
+			// the shot and this tick makes it a plain step like every bullet).
+			if (Engine::get_singleton()->get_physics_frames() == volley->first_tick_due_frame) {
+				first_delta = Math::max(0.0, delta + volley->first_tick_lead);
+			}
 			volley->first_tick_lead = 0.0;
 		}
 		const double volley_delta = capped_volley_delta(first_delta, time_factor);
