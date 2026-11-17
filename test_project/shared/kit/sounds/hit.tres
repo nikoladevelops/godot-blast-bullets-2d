@@ -6,7 +6,7 @@
 [ext_resource type="AudioStream" path="res://shared/sound/enemy_hit_04.wav" id="4_a37ic"]
 
 [resource]
-trigger = 1
+trigger = 2
 streams = Array[AudioStream]([ExtResource("1_63inm"), ExtResource("2_d5rwf"), ExtResource("3_37ofu"), ExtResource("4_a37ic")])
 stream_mode = 3
 volume_db = -9.0

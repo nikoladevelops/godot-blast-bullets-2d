@@ -1,7 +1,56 @@
-[gd_scene format=3 uid="uid://ckuwkgukqvtvm"]
+[gd_scene format=3]
 
-[ext_resource type="PackedScene" uid="uid://dpk5aw81fio42" path="res://benchmark_scene/benchmark.tscn" id="1_02yd2"]
+[ext_resource type="Script" path="res://launcher/launcher.gd" id="script"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="bg"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="env"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="orb"]
+[ext_resource type="AudioStream" path="res://shared/sound/music/menu.ogg" id="music"]
 
-[node name="Main" type="Node" unique_id=231766521]
+[sub_resource type="BulletSpeedData2D" id="speed"]
+speed = 70.0
+max_speed = 70.0
 
-[node name="BenchmarkScene" parent="." unique_id=349220869 instance=ExtResource("1_02yd2")]
+[sub_resource type="BulletVolleyData2D" id="data"]
+sprite_frames = ExtResource("orb")
+texture_size = Vector2(30, 30)
+max_life_time = 9.0
+self_modulate = Color(1, 1, 1, 0.5)
+fade_in_sec = 0.5
+fade_out_sec = 1.5
+shared_bullet_speed_data = SubResource("speed")
+collision_layer = 0
+collision_mask = 0
+
+[sub_resource type="Gradient" id="colors"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.21, 0.91, 1, 1, 0.6, 0.42, 1, 1, 1, 0.24, 0.6, 1)
+
+[node name="Launcher" type="Node2D"]
+script = ExtResource("script")
+
+[node name="SpaceBackground" parent="." instance=ExtResource("bg")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("env")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Backdrop" type="Node2D" parent="."]
+position = Vector2(860, 330)
+
+[node name="Spawner" type="BulletSpawner2D" parent="Backdrop"]
+spawn_data = SubResource("data")
+pattern_source = 20
+helper_bullets_amount = 60
+helper_rose_petals = 5
+helper_rose_radius = 90.0
+shoot_interval_sec = 1.4
+spin_enabled = true
+spin_speed_deg_per_sec = 14.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("colors")
+bullet_color_shift_per_shot = 0.08
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("music")
+volume_db = -14.0
+autoplay = true

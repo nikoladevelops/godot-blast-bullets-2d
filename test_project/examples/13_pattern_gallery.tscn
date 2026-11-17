@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/13_pattern_gallery.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="e5"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e6"]
+
+[sub_resource type="Gradient" id="Gradient_1"]
+offsets = PackedFloat32Array(0, 0.33, 0.66, 1)
+colors = PackedColorArray(0.21, 0.91, 1, 1, 0.6, 0.42, 1, 1, 1, 0.24, 0.6, 1, 1, 0.63, 0.18, 1)
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_2"]
+speed = 90.0
+max_speed = 90.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_4"]
+sprite_frames = ExtResource("e5")
+texture_size = Vector2(34, 34)
+max_life_time = 2.4
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_2")
+collision_layer = 0
+collision_mask = 0
+collision_shape = SubResource("CircleShape2D_3")
+fade_out_sec = 0.5
+
+[node name="PatternGallery" type="Node2D"]
+script = ExtResource("e1")
+title = "13  Pattern gallery"
+tip = "Every pattern is one dropdown: pattern_source, plus a few knobs of its own. The dots are the spawner's own preview (Preview group), shown at runtime here."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Spawner" type="BulletSpawner2D" parent="."]
+position = Vector2(576, 320)
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 3
+helper_bullets_amount = 24
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+
+[node name="LiveInspector" parent="." instance=ExtResource("e6")]

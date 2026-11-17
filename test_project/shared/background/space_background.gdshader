@@ -12,7 +12,7 @@ uniform float nebula_parallax = 0.04;
 uniform float far_parallax = 0.12;
 uniform float near_parallax = 0.3;
 uniform vec2 drift = vec2(-6.0, 3.0); // px per second, nebula speed (stars move faster)
-uniform float nebula_brightness = 0.75;
+uniform float nebula_brightness = 1.25;
 uniform float star_brightness = 1.0;
 uniform vec4 tint : source_color = vec4(1.0);
 

@@ -1,0 +1,148 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/14_curves_and_wobble.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_shard_cyan.tres" id="e7"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_rice_magenta.tres" id="e8"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_star_white.tres" id="e9"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e10"]
+
+[sub_resource type="Curve" id="Curve_1"]
+_limits = [0.0, 420.0, 0.0, 1.0]
+_data = [Vector2(0, 380), 0.0, 0.0, 0, 0, Vector2(0.22, 20), 0.0, 0.0, 0, 0, Vector2(0.45, 20), 0.0, 0.0, 0, 0, Vector2(1, 420), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="BulletCurvesData2D" id="BulletCurvesData2D_2"]
+movement_speed_curve = SubResource("Curve_1")
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_3"]
+speed = 200.0
+max_speed = 200.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_4"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(42, 42)
+max_life_time = 4.5
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_3")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_4")
+shared_bullet_curves_data = SubResource("BulletCurvesData2D_2")
+
+[sub_resource type="BulletWobbleData2D" id="BulletWobbleData2D_6"]
+enabled = true
+amplitude = 55.0
+frequency_hz = 1.6
+phase_step_per_bullet = 0.5
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_7"]
+speed = 150.0
+max_speed = 150.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_8"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_9"]
+sprite_frames = ExtResource("e8")
+texture_size = Vector2(42, 42)
+max_life_time = 5.5
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_7")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_8")
+shared_bullet_wobble_data = SubResource("BulletWobbleData2D_6")
+
+[sub_resource type="Gradient" id="Gradient_10"]
+colors = PackedColorArray(1, 0.85, 0.3, 1, 1, 0.3, 0.55, 1)
+
+[sub_resource type="BulletRotationData2D" id="BulletRotationData2D_11"]
+rotation_speed = 6.0
+max_rotation_speed = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_12"]
+speed = 40.0
+max_speed = 420.0
+acceleration = 160.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_13"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_14"]
+sprite_frames = ExtResource("e9")
+texture_size = Vector2(44, 44)
+max_life_time = 4.5
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_12")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_13")
+shared_bullet_rotation_data = SubResource("BulletRotationData2D_11")
+rotate_only_textures = true
+
+[node name="CurvesAndWobble" type="Node2D"]
+script = ExtResource("e1")
+title = "14  Curves and wobble"
+tip = "Three turrets, the same ring, three motions from resources alone. Left: a speed curve (rush, stall, go). Middle: wobble (snakes). Right: acceleration and spin, colored per bullet."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 540)
+
+[node name="TurretCurve" parent="." instance=ExtResource("e6")]
+position = Vector2(236, 150)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="TurretCurve"]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 3
+helper_bullets_amount = 14
+helper_ring_radius = 30.0
+shoot_interval_sec = 1.5
+spin_enabled = true
+spin_speed_deg_per_sec = 20.0
+
+[node name="TurretWobble" parent="." instance=ExtResource("e6")]
+position = Vector2(576, 150)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="TurretWobble"]
+spawn_data = SubResource("BulletVolleyData2D_9")
+pattern_source = 3
+helper_bullets_amount = 12
+helper_ring_radius = 30.0
+shoot_interval_sec = 0.9
+spin_enabled = true
+spin_speed_deg_per_sec = 25.0
+
+[node name="TurretSpin" parent="." instance=ExtResource("e6")]
+position = Vector2(916, 150)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="TurretSpin"]
+spawn_data = SubResource("BulletVolleyData2D_14")
+pattern_source = 3
+helper_bullets_amount = 12
+helper_ring_radius = 30.0
+shoot_interval_sec = 1.1
+spin_enabled = true
+spin_speed_deg_per_sec = -30.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_10")
+
+[node name="LiveInspector" parent="." instance=ExtResource("e10")]

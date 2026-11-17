@@ -1,0 +1,104 @@
+extends Area2D
+## The player ship of the examples and the games.
+##   Move: WASD or the arrow keys. Hold Shift to focus (slow, the hitbox shows).
+##   Fire: hold Space or the left mouse button.
+##   Weapons: keys 1-4. Every weapon is a BulletSpawner2D under Weapons, set
+##   up in the inspector; this script only decides which one may shoot.
+## The ship is an Area2D on the "player" layer (2): enemy bullets mask it.
+
+signal weapon_changed(index: int, weapon_name: String)
+signal was_hit
+
+const Juice := preload("res://examples/common/juice.gd")
+const FX := preload("res://examples/common/fx.gd")
+
+@export var speed := 340.0
+@export var focus_speed := 150.0
+## Seconds of invulnerability after a hit (the ship blinks).
+@export var invulnerable_sec := 1.0
+## The play area the ship stays in; an empty rect means the visible screen.
+@export var bounds := Rect2()
+
+## Off while the player is dead or a cutscene runs.
+var can_fire := true
+var weapon := 0
+var weapons: Array[BulletSpawner2D] = []
+var _invulnerable_until := 0.0
+var _blink: Tween
+@onready var _ship: AnimatedSprite2D = $Ship
+@onready var _dot: Sprite2D = $HitboxDot
+
+
+func _ready() -> void:
+	add_to_group(&"player")
+	for child in $Weapons.get_children():
+		if child is BulletSpawner2D:
+			child.shooting_enabled = false # a weapon fires only while the button is held
+			weapons.append(child)
+	select_weapon(0)
+
+
+func _physics_process(delta: float) -> void:
+	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var focus := Input.is_physical_key_pressed(KEY_SHIFT)
+	position += move.limit_length(1.0) * (focus_speed if focus else speed) * delta
+	var area := bounds if bounds.has_area() else Rect2(Vector2.ZERO, get_viewport_rect().size)
+	position = position.clamp(area.position + Vector2(20, 20), area.end - Vector2(20, 20))
+	# The ship leans into a turn and lights its engines when it moves.
+	_ship.rotation = lerp_angle(_ship.rotation, move.x * 0.22, 1.0 - exp(-14.0 * delta))
+	var wanted := &"moving" if move.y < -0.1 or absf(move.x) > 0.1 else &"default"
+	if _ship.animation != wanted:
+		_ship.play(wanted)
+	_dot.modulate.a = move_toward(_dot.modulate.a, 1.0 if focus else 0.0, delta * 8.0)
+	var firing := can_fire and Input.is_action_pressed(&"player_shoot")
+	for i in weapons.size():
+		weapons[i].shooting_enabled = firing and i == weapon
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var slot: int = [KEY_1, KEY_2, KEY_3, KEY_4].find(event.physical_keycode)
+		if slot >= 0 and slot < weapons.size():
+			select_weapon(slot)
+
+
+func select_weapon(slot: int) -> void:
+	weapon = clampi(slot, 0, weapons.size() - 1)
+	weapon_changed.emit(weapon, weapons[weapon].name)
+
+
+func weapon_names() -> Array:
+	return weapons.map(func(w: BulletSpawner2D) -> String: return w.name)
+
+
+func is_invulnerable() -> bool:
+	return Time.get_ticks_msec() / 1000.0 < _invulnerable_until
+
+
+## Call when a bullet touches the ship. Returns false while it is still
+## invulnerable from the last hit (the caller then takes no health).
+func hit() -> bool:
+	if is_invulnerable():
+		return false
+	_invulnerable_until = Time.get_ticks_msec() / 1000.0 + invulnerable_sec
+	var factory := get_parent().get_node_or_null("BulletFactory2D") as BulletFactory2D
+	if factory != null:
+		FX.player_hurt(factory, global_position)
+	Juice.flash(_ship, Color(3.0, 0.6, 0.6), 0.25)
+	if _blink != null:
+		_blink.kill()
+	_blink = create_tween().set_loops(maxi(int(invulnerable_sec / 0.16), 1))
+	_blink.tween_property(_ship, "self_modulate:a", 0.25, 0.08)
+	_blink.tween_property(_ship, "self_modulate:a", 1.0, 0.08)
+	was_hit.emit()
+	return true
+
+
+## The ship is gone: no input, no hits (the caller plays the explosion).
+func die() -> void:
+	can_fire = false
+	hide()
+	set_physics_process(false)
+	for w in weapons:
+		w.shooting_enabled = false
+	set_deferred(&"monitorable", false)

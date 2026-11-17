@@ -3,6 +3,7 @@ extends Node
 ##   res://shared/kit/frames/   SpriteFrames (bullets, effects, ships, creeps)
 ##   res://shared/kit/effects/  EffectLayerData2D (sparks, explosions, flashes)
 ##   res://shared/kit/sounds/   BulletSoundData2D / LaserSoundData2D entries
+##   res://shared/kit/ui/       the neon Theme of the examples, the games and the test lab
 ## Scenes reference these files; rerun after regenerating art or sounds:
 ##   godot --headless --path test_project res://shared/kit/build_kit.tscn
 
@@ -16,11 +17,12 @@ var _failed := false
 
 
 func _ready() -> void:
-	for dir in ["frames", "effects", "sounds"]:
+	for dir in ["frames", "effects", "sounds", "ui"]:
 		DirAccess.make_dir_recursive_absolute(OUT + dir)
 	_build_frames()
 	_build_effects()
 	_build_sounds()
+	_build_theme()
 	print("kit built" if not _failed else "kit build FAILED")
 	get_tree().quit(1 if _failed else 0)
 
@@ -100,9 +102,10 @@ func _fx(name: String, frames: String, trigger: int, scale := 1.0, tint := Color
 
 func _build_effects() -> void:
 	# Tints above 1 bloom in the examples' WorldEnvironment (HDR 2D glow).
-	_fx("hit_spark", "hit_spark", EffectLayerData2D.EFFECT_ON_HIT, 0.6, Color(1.4, 1.2, 1.0))
-	_fx("hit_spark_cyan", "hit_spark", EffectLayerData2D.EFFECT_ON_HIT, 0.55, Color(0.5, 1.3, 1.6))
-	_fx("hit_spark_magenta", "hit_spark", EffectLayerData2D.EFFECT_ON_HIT, 0.55, Color(1.6, 0.5, 1.0))
+	# On Any Hit: a spark for every hit that counts, the killing one too (On Hit is for hits a bullet survives).
+	_fx("hit_spark", "hit_spark", EffectLayerData2D.EFFECT_ON_ANY_HIT, 0.6, Color(1.4, 1.2, 1.0))
+	_fx("hit_spark_cyan", "hit_spark", EffectLayerData2D.EFFECT_ON_ANY_HIT, 0.55, Color(0.5, 1.3, 1.6))
+	_fx("hit_spark_magenta", "hit_spark", EffectLayerData2D.EFFECT_ON_ANY_HIT, 0.55, Color(1.6, 0.5, 1.0))
 	_fx("pop", "twinkle", EffectLayerData2D.EFFECT_ON_DESTROY, 0.7)
 	_fx("clear_pop", "twinkle", EffectLayerData2D.EFFECT_ON_CLEAR, 0.8, Color(1.3, 1.3, 1.6))
 	_fx("graze_glint", "twinkle", EffectLayerData2D.EFFECT_ON_HIT, 0.9, Color(1.6, 1.6, 2.0))
@@ -165,7 +168,7 @@ func _build_sounds() -> void:
 	_sound("shot_homing", shot, "game/shot_homing", 3, -12.0)
 	_sound("shot_nova", shot, "game/shot_nova", 2, -10.0)
 	_sound("enemy_shot", shot, "game/enemy_shot", 4, -20.0, 1.1, 0.07, 3)
-	_sound("hit", BulletSoundData2D.SOUND_ON_HIT, "enemy_hit", 4, -9.0, 1.06, 0.03, 4)
+	_sound("hit", BulletSoundData2D.SOUND_ON_DESTROY, "enemy_hit", 4, -9.0, 1.06, 0.03, 4) # a one-hit bullet lands: its hit is its end
 	_sound("player_hurt", BulletSoundData2D.SOUND_ON_HIT, "player_hurt", 4, -5.0, 1.03, 0.1, 2)
 	_sound("explosion", BulletSoundData2D.SOUND_ON_DESTROY, "explosion", 4, -6.0, 1.1, 0.05, 4)
 	_sound("graze", BulletSoundData2D.SOUND_ON_GRAZE, "game/graze", 4, -14.0, 1.08, 0.03, 4)
@@ -184,3 +187,52 @@ func _build_sounds() -> void:
 	hum.random_pitch = 1.0
 	hum.fade_out_sec = 0.15
 	_save(hum, hum.resource_path)
+
+
+# ---------------------------------------------------------------- the UI theme
+const INK := Color(0.86, 0.93, 1.0)
+const CYAN := Color(0.21, 0.91, 1.0)
+const PANEL := Color(0.035, 0.05, 0.11, 0.88)
+
+
+func _box(bg: Color, border: Color, width := 1, radius := 8, pad := 10) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = bg
+	b.border_color = border
+	b.set_border_width_all(width)
+	b.set_corner_radius_all(radius)
+	b.set_content_margin_all(pad)
+	b.anti_aliasing = true
+	return b
+
+
+func _build_theme() -> void:
+	var t := Theme.new()
+	t.default_font = load("res://shared/ui/fonts/Exo2.ttf")
+	t.default_font_size = 16
+	t.set_color(&"font_color", &"Label", INK)
+	t.set_color(&"font_shadow_color", &"Label", Color(0, 0, 0, 0.6))
+	t.set_constant(&"shadow_offset_x", &"Label", 0)
+	t.set_constant(&"shadow_offset_y", &"Label", 1)
+	t.set_stylebox(&"panel", &"PanelContainer", _box(PANEL, Color(CYAN, 0.35)))
+	t.set_stylebox(&"panel", &"Panel", _box(PANEL, Color(CYAN, 0.35)))
+	# Buttons: dim outline, lit when hovered, filled when pressed.
+	t.set_stylebox(&"normal", &"Button", _box(Color(0.06, 0.09, 0.18, 0.9), Color(CYAN, 0.45), 1, 8, 12))
+	var hover := _box(Color(0.08, 0.16, 0.28, 0.95), CYAN, 2, 8, 12)
+	hover.shadow_color = Color(CYAN, 0.35)
+	hover.shadow_size = 8
+	t.set_stylebox(&"hover", &"Button", hover)
+	t.set_stylebox(&"pressed", &"Button", _box(Color(0.10, 0.36, 0.48, 1.0), CYAN, 2, 8, 12))
+	t.set_stylebox(&"disabled", &"Button", _box(Color(0.05, 0.06, 0.10, 0.7), Color(0.4, 0.45, 0.55, 0.3), 1, 8, 12))
+	var focus := _box(Color(0, 0, 0, 0), Color(CYAN, 0.9), 2, 8, 12)
+	focus.draw_center = false
+	t.set_stylebox(&"focus", &"Button", focus)
+	t.set_color(&"font_color", &"Button", INK)
+	t.set_color(&"font_hover_color", &"Button", Color.WHITE)
+	t.set_color(&"font_pressed_color", &"Button", Color.WHITE)
+	t.set_color(&"font_disabled_color", &"Button", Color(0.5, 0.55, 0.65, 0.6))
+	# Bars: a dark trough, the fill is tinted per bar through `modulate`.
+	t.set_stylebox(&"background", &"ProgressBar", _box(Color(0.03, 0.04, 0.09, 0.9), Color(1, 1, 1, 0.18), 1, 6, 0))
+	t.set_stylebox(&"fill", &"ProgressBar", _box(Color.WHITE, Color(1, 1, 1, 0), 0, 5, 0))
+	t.set_color(&"font_color", &"ProgressBar", Color(1, 1, 1, 0))
+	_save(t, OUT + "ui/neon_theme.tres")

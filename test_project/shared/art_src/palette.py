@@ -8,9 +8,9 @@ def _hex(h):
 
 
 NAVY = _hex("#070b1a")       # the darkest background tone
-HULL_DARK = _hex("#141a30")  # ship plating, shadow side
-HULL = _hex("#26304f")       # ship plating
-HULL_LIGHT = _hex("#4a5a86")  # ship plating, lit edge
+HULL_DARK = _hex("#2b365c")  # ship plating, shadow side
+HULL = _hex("#4a5b92")       # ship plating
+HULL_LIGHT = _hex("#8fa3d8")  # ship plating, lit edge
 WHITE = (1.0, 1.0, 1.0)
 
 NEON = {

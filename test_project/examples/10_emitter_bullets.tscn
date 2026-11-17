@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/10_emitter_bullets.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_needle_cyan.tres" id="e7"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_big_cyan.tres" id="e8"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e9"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e10"]
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
+speed = 230.0
+max_speed = 230.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 4.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(40, 40)
+max_life_time = 2.6
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_2")
+
+[sub_resource type="BulletEmitterData2D" id="BulletEmitterData2D_4"]
+interval_sec = 0.45
+start_delay_sec = 0.4
+spin_per_shot_degrees = 20.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_5"]
+speed = 85.0
+max_speed = 85.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_6"]
+radius = 13.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_7"]
+sprite_frames = ExtResource("e8")
+texture_size = Vector2(76, 76)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_5")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_6")
+
+[node name="EmitterBullets" type="Node2D"]
+script = ExtResource("e1")
+title = "10  Emitter bullets"
+tip = "Bullets that shoot: each slow carrier orb fires the pattern of Turret/Needles (a template spawner with its own shooting off) every 0.45 s."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 540)
+
+[node name="Turret" parent="." instance=ExtResource("e6")]
+position = Vector2(576, 140)
+track_player = false
+
+[node name="Needles" type="BulletSpawner2D" parent="Turret"]
+spawn_data = SubResource("BulletVolleyData2D_3")
+pattern_source = 3
+helper_bullets_amount = 6
+helper_ring_radius = 8.0
+shooting_enabled = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+spawn_data = SubResource("BulletVolleyData2D_7")
+pattern_source = 3
+helper_bullets_amount = 5
+helper_ring_radius = 40.0
+shoot_interval_sec = 2.6
+spin_enabled = true
+spin_speed_deg_per_sec = 25.0
+emitter_enabled = true
+emitter = SubResource("BulletEmitterData2D_4")
+emitter_spawner_path = NodePath("../Needles")
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e9")])
+
+[node name="LiveInspector" parent="." instance=ExtResource("e10")]

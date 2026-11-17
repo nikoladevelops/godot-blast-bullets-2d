@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/15_time_and_bombs.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_amber.tres" id="e7"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
+speed = 190.0
+max_speed = 190.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(40, 40)
+max_life_time = 8.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_2")
+effect_layers = Array[EffectLayerData2D]([])
+
+[node name="TimeAndBombs" type="Node2D"]
+script = ExtResource("e1")
+title = "15  Time and bombs"
+tip = "Hold Q for slow motion (BulletFactory2D.time_scale). B clears the bullets around you (clear_bullets_in_circle). The dashed frame is the factory's Despawn Bounds: bullets that leave it are removed."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+despawn_bounds_enabled = true
+despawn_bounds_rect = Rect2(150, 60, 852, 540)
+despawn_bounds_preview_during_runtime = true
+despawn_bounds_color = Color(0.3, 0.9, 1, 0.07)
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 540)
+
+[node name="Turret" parent="." instance=ExtResource("e6")]
+position = Vector2(576, 190)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+spawn_data = SubResource("BulletVolleyData2D_3")
+pattern_source = 13
+helper_bullets_amount = 5
+helper_multispiral_arms = 5
+shoot_interval_sec = 0.14
+spin_enabled = true
+spin_speed_deg_per_sec = 95.0
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e8")])
+
+[node name="LiveInspector" parent="." instance=ExtResource("e9")]

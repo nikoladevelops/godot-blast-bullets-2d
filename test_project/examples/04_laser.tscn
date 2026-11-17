@@ -1,140 +1,91 @@
 [gd_scene format=3]
-[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="world_env"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="bg_space"]
-[ext_resource type="SpriteFrames" path="res://shared/effects/laser_beam_frames.tres" id="fx_beam"]
-[ext_resource type="SpriteFrames" path="res://shared/effects/laser_orb_frames.tres" id="fx_orb"]
-[ext_resource type="SpriteFrames" path="res://shared/effects/laser_impact_frames.tres" id="fx_impact"]
-[ext_resource type="LaserSoundData2D" path="res://shared/effects/laser_fire_sound.tres" id="snd_fire"]
-[ext_resource type="LaserSoundData2D" path="res://shared/effects/laser_impact_sound.tres" id="snd_impact"]
-[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="live_inspector"]
 
-[ext_resource type="Script" path="res://examples/04_laser.gd" id="1_jwtmk"]
-[ext_resource type="Script" path="res://examples/common/example_player.gd" id="2_7ypw5"]
-[ext_resource type="Theme" path="res://shared/ui/test_lab_theme.tres" id="8_o047x"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_base.png" id="9_wprjc"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_01.png" id="art_moving_01"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_02.png" id="art_moving_02"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_03.png" id="art_moving_03"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_04.png" id="art_moving_04"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_05.png" id="art_moving_05"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_06.png" id="art_moving_06"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_07.png" id="art_moving_07"]
-[ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_08.png" id="art_moving_08"]
+[ext_resource type="Script" path="res://examples/04_laser.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/enemy_lancer.tres" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_orb.tres" id="e7"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_impact.tres" id="e8"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_charge.tres" id="e9"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_beam.tres" id="e10"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_charge.tres" id="e11"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="e12"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_hum.tres" id="e13"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_impact.tres" id="e14"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e15"]
 
-[sub_resource type="SpriteFrames" id="SpriteFrames_xqcec"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": ExtResource("art_moving_01")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_moving_02")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_moving_03")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_moving_04")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_moving_05")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_moving_06")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_moving_07")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_moving_08")
-}],
-"loop": 1,
-"name": &"default",
-"speed": 14.0
-}]
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_xcrcj"]
-radius = 8.0
-
-[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_muzzle"]
-frames = ExtResource("fx_orb")
-scale = Vector2(0.6, 0.6)
-
-[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_tip"]
-frames = ExtResource("fx_orb")
-scale = Vector2(0.35, 0.35)
-
-[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_pierce"]
-frames = ExtResource("fx_impact")
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_1"]
+frames = ExtResource("e9")
 scale = Vector2(0.9, 0.9)
 
-[sub_resource type="LaserData2D" id="LaserData2D_ghp5f"]
-length = 760.0
-width = 16.0
-charge_sec = 0.8
-active_sec = 2.4
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_2"]
+frames = ExtResource("e7")
+scale = Vector2(0.7, 0.7)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_3"]
+frames = ExtResource("e7")
+scale = Vector2(0.4, 0.4)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_4"]
+frames = ExtResource("e8")
+scale = Vector2(0.9, 0.9)
+
+[sub_resource type="LaserData2D" id="LaserData2D_5"]
+length = 900.0
+width = 18.0
+charge_sec = 0.9
+grow_sec = 0.12
+active_sec = 2.6
 fade_sec = 0.3
-sweep_speed_degrees = 45.0
+warning_color = Color(1, 0.3, 0.35, 0.8)
+sweep_speed_degrees = 40.0
 sweep_arc_degrees = 110.0
 collision_mask = 2
 hit_interval_sec = 0.3
-modulate = Color(1, 0.23921569, 0.56078434, 1)
-body_frames = ExtResource("fx_beam")
+modulate = Color(1.6, 0.45, 0.5, 1)
+body_frames = ExtResource("e10")
 body_mode = 1
-body_scroll_speed = 600.0
+body_scroll_speed = 700.0
 body_end_fade = 24.0
-muzzle_look = SubResource("LaserSpriteLook2D_muzzle")
-tip_look = SubResource("LaserSpriteLook2D_tip")
-pierce_look = SubResource("LaserSpriteLook2D_pierce")
+charge_look = SubResource("LaserSpriteLook2D_1")
+muzzle_look = SubResource("LaserSpriteLook2D_2")
+tip_look = SubResource("LaserSpriteLook2D_3")
+pierce_look = SubResource("LaserSpriteLook2D_4")
 
-[node name="Laser" type="Node2D" unique_id=17510645]
-script = ExtResource("1_jwtmk")
+[node name="Laser" type="Node2D"]
+script = ExtResource("e1")
+title = "04  Laser"
+tip = "Lancer/Laser is a LaserSpawner2D. The beam charges (a thin warning line), fires, then sweeps: stay out of it. Its LaserData2D holds the phases, the sweep and the looks."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("bg_space")]
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1765192327]
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
 
-[node name="Player" type="Area2D" parent="." unique_id=1253171773 groups=["player"]]
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
 position = Vector2(576, 540)
-collision_layer = 2
-collision_mask = 0
-script = ExtResource("2_7ypw5")
 
-[node name="Ship" type="AnimatedSprite2D" parent="Player" unique_id=1252291133]
-scale = Vector2(0.1875, 0.1875)
-sprite_frames = SubResource("SpriteFrames_xqcec")
+[node name="Lancer" type="Node2D" parent="."]
+position = Vector2(576, 120)
+
+[node name="Ship" type="AnimatedSprite2D" parent="Lancer"]
+scale = Vector2(0.42, 0.42)
+sprite_frames = ExtResource("e6")
 autoplay = "default"
 
-[node name="Hitbox" type="CollisionShape2D" parent="Player" unique_id=649125984]
-shape = SubResource("CircleShape2D_xcrcj")
-
-[node name="Tip" type="Label" parent="." unique_id=1890315135]
-offset_left = 16.0
-offset_top = 548.0
-offset_right = 330.0
-offset_bottom = 636.0
-theme = ExtResource("8_o047x")
-theme_override_font_sizes/font_size = 15
-text = "The beam charges (thin line), then sweeps: stay out of it."
-
-autowrap_mode = 3
-vertical_alignment = 2
-[node name="Emitter" type="Node2D" parent="." unique_id=1582113926]
-position = Vector2(576, 110)
-
-[node name="Base" type="Sprite2D" parent="Emitter" unique_id=1289907939]
-scale = Vector2(0.25, 0.25)
-texture = ExtResource("9_wprjc")
-
-[node name="Laser" type="LaserSpawner2D" parent="Emitter" unique_id=1682583517]
-laser_data = SubResource("LaserData2D_ghp5f")
+[node name="Laser" type="LaserSpawner2D" parent="Lancer"]
+position = Vector2(0, 34)
+laser_data = SubResource("LaserData2D_5")
 pattern_source = 4
 helper_bullets_amount = 1
-helper_fan_direction_angle = 1.5707963267948966
-shoot_interval_sec = 4.0
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 4.2
 sound_enabled = true
-sound_effects = [ExtResource("snd_fire"), ExtResource("snd_impact")]
+sound_effects = Array[LaserSoundData2D]([ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14")])
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("world_env")]
-
-[node name="LiveInspector" parent="." instance=ExtResource("live_inspector")]
+[node name="LiveInspector" parent="." instance=ExtResource("e15")]

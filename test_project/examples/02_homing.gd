@@ -1,19 +1,21 @@
-extends Node2D
-## Bullets that chase the player: the Homing group of Turret/Spawner targets
-## the node group "player". Hold the RIGHT mouse button (the left one fires)
-## and the spawner hunts the mouse instead: its homing source switches to
-## Mouse (read every frame), and retarget_live_volleys() turns the bullets
-## already flying at once. Let go and they hunt the player again.
+extends "res://examples/common/example.gd"
+## Bullets that chase: the Homing group of Turret/Spawner targets the node
+## group "player". Hold the RIGHT mouse button and the spawner hunts the
+## cursor instead: its homing source switches to Mouse (read every frame) and
+## retarget_live_volleys() turns the bullets already flying at once.
 ##
-## Why switch the source instead of calling home_live_volleys_to(cursor):
-## the spawner retargets its live bullets every homing_retarget_interval_sec
-## from its OWN source, so a one-off redirect would be undone within 0.5 s.
+## Why switch the source instead of calling home_live_volleys_to(cursor): the
+## spawner retargets its live bullets every homing_retarget_interval_sec from
+## its OWN source, so a one-off redirect would be undone within half a second.
 
 @onready var spawner: BulletSpawner2D = $Turret/Spawner
 
 
 func _ready() -> void:
-	spawner.area_entered.connect(func(target: Object, _v, _b): if target == $Player: $Player.hit())
+	super()
+	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
+		if target == player:
+			player.hit())
 
 
 func _unhandled_input(event: InputEvent) -> void:

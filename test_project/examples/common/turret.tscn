@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/turret.gd" id="script"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_base.png" id="base"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_gun.png" id="gun"]
+
+[sub_resource type="CircleShape2D" id="hurt"]
+radius = 30.0
+
+[node name="Turret" type="Node2D"]
+script = ExtResource("script")
+
+[node name="Base" type="Sprite2D" parent="."]
+scale = Vector2(0.34, 0.34)
+texture = ExtResource("base")
+
+[node name="Gun" type="Sprite2D" parent="."]
+rotation = 1.5707964
+scale = Vector2(0.34, 0.34)
+texture = ExtResource("gun")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("hurt")

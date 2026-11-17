@@ -1,0 +1,164 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/12_bounce_and_sound.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="e6"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/graze_01.wav" id="e7"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/graze_02.wav" id="e8"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/graze_03.wav" id="e9"]
+[ext_resource type="AudioStream" path="res://shared/sound/game/graze_04.wav" id="e10"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e11"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_ring_cyan.tres" id="e12"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e13"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e14"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
+size = Vector2(1000, 8)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_2"]
+size = Vector2(1000, 8)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_3"]
+size = Vector2(8, 532)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4"]
+size = Vector2(8, 532)
+
+[sub_resource type="EffectLayerData2D" id="EffectLayerData2D_5"]
+trigger = 4
+sprite_frames = ExtResource("e6")
+scale = Vector2(0.5, 0.5)
+self_modulate = Color(0.6, 1.4, 1.8, 1)
+randomize_rotation = true
+
+[sub_resource type="BulletSoundData2D" id="BulletSoundData2D_6"]
+trigger = 3
+streams = Array[AudioStream]([ExtResource("e7"), ExtResource("e8"), ExtResource("e9"), ExtResource("e10")])
+stream_mode = 3
+volume_db = -10.0
+random_pitch = 1.12
+min_interval_sec = 0.04
+max_voices = 4
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_7"]
+speed = 260.0
+max_speed = 260.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_8"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_9"]
+sprite_frames = ExtResource("e12")
+texture_size = Vector2(40, 40)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_7")
+collision_layer = 0
+collision_mask = 10
+collision_shape = SubResource("CircleShape2D_8")
+monitorable = true
+bounce_mask = 8
+bounce_max_count = 3
+bounce_mode = 1
+fade_out_sec = 0.4
+effect_layers = Array[EffectLayerData2D]([SubResource("EffectLayerData2D_5")])
+
+[node name="BounceAndSound" type="Node2D"]
+script = ExtResource("e1")
+title = "12  Bounce and sound"
+tip = "Bullets ricochet off the walls up to 3 times (Bounce and Ricochet group of the spawn data). Sparks and sounds use the On Bounce trigger; the mixer keeps many bounces from stacking."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 540)
+
+[node name="WallTop" type="StaticBody2D" parent="."]
+position = Vector2(576, 70)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallTop"]
+shape = SubResource("RectangleShape2D_1")
+
+[node name="Look" type="ColorRect" parent="WallTop"]
+offset_left = -500.0
+offset_top = -4.0
+offset_right = 500.0
+offset_bottom = 4.0
+color = Color(0.2, 0.75, 0.95, 0.85)
+mouse_filter = 2
+
+[node name="WallBottom" type="StaticBody2D" parent="."]
+position = Vector2(576, 610)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallBottom"]
+shape = SubResource("RectangleShape2D_2")
+
+[node name="Look" type="ColorRect" parent="WallBottom"]
+offset_left = -500.0
+offset_top = -4.0
+offset_right = 500.0
+offset_bottom = 4.0
+color = Color(0.2, 0.75, 0.95, 0.85)
+mouse_filter = 2
+
+[node name="WallLeft" type="StaticBody2D" parent="."]
+position = Vector2(84, 340)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallLeft"]
+shape = SubResource("RectangleShape2D_3")
+
+[node name="Look" type="ColorRect" parent="WallLeft"]
+offset_left = -4.0
+offset_top = -266.0
+offset_right = 4.0
+offset_bottom = 266.0
+color = Color(0.2, 0.75, 0.95, 0.85)
+mouse_filter = 2
+
+[node name="WallRight" type="StaticBody2D" parent="."]
+position = Vector2(1068, 340)
+collision_layer = 8
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="WallRight"]
+shape = SubResource("RectangleShape2D_4")
+
+[node name="Look" type="ColorRect" parent="WallRight"]
+offset_left = -4.0
+offset_top = -266.0
+offset_right = 4.0
+offset_bottom = 266.0
+color = Color(0.2, 0.75, 0.95, 0.85)
+mouse_filter = 2
+
+[node name="Turret" parent="." instance=ExtResource("e11")]
+position = Vector2(576, 200)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+spawn_data = SubResource("BulletVolleyData2D_9")
+pattern_source = 3
+helper_bullets_amount = 10
+helper_ring_radius = 30.0
+shoot_interval_sec = 1.1
+spin_enabled = true
+spin_speed_deg_per_sec = 37.0
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e13"), SubResource("BulletSoundData2D_6")])
+
+[node name="LiveInspector" parent="." instance=ExtResource("e14")]

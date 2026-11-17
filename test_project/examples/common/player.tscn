@@ -1,0 +1,164 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/player.gd" id="script"]
+[ext_resource type="Script" path="res://examples/common/bullet_damage.gd" id="damage"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/player_ship.tres" id="ship"]
+[ext_resource type="Texture2D" path="res://shared/art/bullets/orb_white.png" id="dot"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_bolt_cyan.tres" id="bolt"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_shard_cyan.tres" id="shard"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_amber.tres" id="dart"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_ring_green.tres" id="ring"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark_cyan.tres" id="spark"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark.tres" id="spark_warm"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_rapid.tres" id="snd_rapid"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_spread.tres" id="snd_spread"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_homing.tres" id="snd_homing"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_nova.tres" id="snd_nova"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/hit.tres" id="snd_hit"]
+
+[sub_resource type="CircleShape2D" id="hitbox"]
+radius = 5.0
+
+[sub_resource type="CircleShape2D" id="bullet_shape"]
+radius = 7.0
+
+[sub_resource type="Resource" id="damage_1"]
+script = ExtResource("damage")
+amount = 1
+
+[sub_resource type="Resource" id="damage_2"]
+script = ExtResource("damage")
+amount = 2
+
+[sub_resource type="BulletSpeedData2D" id="speed_rapid"]
+speed = 950.0
+max_speed = 950.0
+
+[sub_resource type="BulletVolleyData2D" id="data_rapid"]
+sprite_frames = ExtResource("bolt")
+texture_size = Vector2(52, 52)
+max_life_time = 1.2
+shared_bullet_speed_data = SubResource("speed_rapid")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("bullet_shape")
+shared_bullets_custom_data = SubResource("damage_1")
+effect_layers = Array[EffectLayerData2D]([ExtResource("spark")])
+
+[sub_resource type="BulletSpeedData2D" id="speed_spread"]
+speed = 640.0
+max_speed = 640.0
+
+[sub_resource type="BulletVolleyData2D" id="data_spread"]
+sprite_frames = ExtResource("shard")
+texture_size = Vector2(46, 46)
+max_life_time = 1.1
+shared_bullet_speed_data = SubResource("speed_spread")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("bullet_shape")
+shared_bullets_custom_data = SubResource("damage_1")
+effect_layers = Array[EffectLayerData2D]([ExtResource("spark")])
+
+[sub_resource type="BulletSpeedData2D" id="speed_homing"]
+speed = 300.0
+max_speed = 620.0
+acceleration = 700.0
+
+[sub_resource type="BulletVolleyData2D" id="data_homing"]
+sprite_frames = ExtResource("dart")
+texture_size = Vector2(48, 48)
+max_life_time = 2.4
+shared_bullet_speed_data = SubResource("speed_homing")
+homing_take_control_of_texture_rotation = true
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("bullet_shape")
+shared_bullets_custom_data = SubResource("damage_2")
+effect_layers = Array[EffectLayerData2D]([ExtResource("spark_warm")])
+
+[sub_resource type="BulletSpeedData2D" id="speed_nova"]
+speed = 520.0
+max_speed = 520.0
+
+[sub_resource type="BulletVolleyData2D" id="data_nova"]
+sprite_frames = ExtResource("ring")
+texture_size = Vector2(44, 44)
+max_life_time = 0.9
+fade_out_sec = 0.25
+shared_bullet_speed_data = SubResource("speed_nova")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("bullet_shape")
+shared_bullets_custom_data = SubResource("damage_1")
+effect_layers = Array[EffectLayerData2D]([ExtResource("spark")])
+
+[node name="Player" type="Area2D" groups=["player"]]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("script")
+
+[node name="Ship" type="AnimatedSprite2D" parent="."]
+scale = Vector2(0.3, 0.3)
+sprite_frames = ExtResource("ship")
+autoplay = "default"
+
+[node name="Hitbox" type="CollisionShape2D" parent="."]
+shape = SubResource("hitbox")
+
+[node name="HitboxDot" type="Sprite2D" parent="."]
+modulate = Color(1, 1, 1, 0)
+z_index = 30
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("dot")
+
+[node name="Weapons" type="Node2D" parent="."]
+position = Vector2(0, -22)
+
+[node name="Rapid" type="BulletSpawner2D" parent="Weapons"]
+spawn_data = SubResource("data_rapid")
+pattern_source = 4
+helper_bullets_amount = 2
+helper_fan_spread = 0.07
+helper_fan_direction_angle = -1.5707964
+shooting_enabled = false
+shoot_interval_sec = 0.085
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("snd_rapid"), ExtResource("snd_hit")])
+
+[node name="Spread" type="BulletSpawner2D" parent="Weapons"]
+spawn_data = SubResource("data_spread")
+pattern_source = 4
+helper_bullets_amount = 7
+helper_fan_spread = 1.0
+helper_fan_direction_angle = -1.5707964
+shooting_enabled = false
+shoot_interval_sec = 0.22
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("snd_spread"), ExtResource("snd_hit")])
+
+[node name="Homing" type="BulletSpawner2D" parent="Weapons"]
+spawn_data = SubResource("data_homing")
+pattern_source = 4
+helper_bullets_amount = 3
+helper_fan_spread = 0.9
+helper_fan_direction_angle = -1.5707964
+shooting_enabled = false
+shoot_interval_sec = 0.28
+homing_enabled = true
+homing_mode = 1
+homing_node_group = &"enemy"
+homing_smoothing = 7.0
+homing_take_control_of_texture_rotation = true
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("snd_homing"), ExtResource("snd_hit")])
+
+[node name="Nova" type="BulletSpawner2D" parent="Weapons"]
+spawn_data = SubResource("data_nova")
+pattern_source = 3
+helper_bullets_amount = 20
+helper_ring_radius = 22.0
+shooting_enabled = false
+shoot_interval_sec = 0.4
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("snd_nova"), ExtResource("snd_hit")])

@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/shake_camera.gd" id="1"]
+
+[node name="ShakeCamera" type="Camera2D"]
+anchor_mode = 0
+script = ExtResource("1")

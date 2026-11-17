@@ -1,13 +1,15 @@
-extends Node2D
-## A turret fires spinning rings. Everything about the shot is set in the
-## inspector of Turret/Spawner (Patterns: Ring, Spin: on); the script only
-## reacts when a bullet hits the player.
+extends "res://examples/common/example.gd"
+## The smallest setup: one BulletSpawner2D, configured in the inspector.
+## Select Turret/Spawner and look at Patterns (Ring, 18 bullets), Spin and
+## Shooting. This script only reacts to hits: one handler on the factory.
 
 
 func _ready() -> void:
-	$Turret/Spawner.area_entered.connect(_on_bullet_hit)
+	super()
+	factory.area_entered.connect(_on_bullet_hit)
 
 
-func _on_bullet_hit(target: Object, _volley: BulletVolley2D, _bullet: int) -> void:
-	if target == $Player:
-		$Player.hit()
+## Every bullet in the scene reports here: `target` is the Area2D it touched.
+func _on_bullet_hit(target: Object, _volley: BulletVolley2D, _bullet_index: int) -> void:
+	if target == player:
+		player.hit() # flash, sound, a moment of invulnerability

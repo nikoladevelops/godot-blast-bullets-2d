@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/11_flocking_swarm.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_hive.tres" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_green.tres" id="e7"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
+
+[sub_resource type="BulletFlock2D" id="BulletFlock2D_1"]
+separation = 12.0
+alignment = 1.0
+cohesion = 1.5
+neighbor_range = 140.0
+separation_range = 26.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_2"]
+speed = 170.0
+max_speed = 170.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3"]
+radius = 5.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_4"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(40, 40)
+max_life_time = 9.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_2")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_3")
+homing_take_control_of_texture_rotation = true
+
+[node name="FlockingSwarm" type="Node2D"]
+script = ExtResource("e1")
+title = "11  Flocking swarm"
+tip = "Hive/Spawner's bullets flock (Flocking group) while homing on you (Homing group): a living cloud, not a line. F switches the flock off and on."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 540)
+
+[node name="Hive" type="Node2D" parent="."]
+position = Vector2(576, 130)
+
+[node name="Ship" type="AnimatedSprite2D" parent="Hive"]
+scale = Vector2(0.3, 0.3)
+sprite_frames = ExtResource("e6")
+autoplay = "default"
+
+[node name="Spawner" type="BulletSpawner2D" parent="Hive"]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 11
+helper_bullets_amount = 14
+helper_scatter_burst_radius = 50.0
+shoot_interval_sec = 1.3
+homing_enabled = true
+homing_node_group = &"player"
+homing_smoothing = 1.6
+homing_take_control_of_texture_rotation = true
+flock_enabled = true
+flock = SubResource("BulletFlock2D_1")
+max_live_bullets = 140
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e8")])
+
+[node name="LiveInspector" parent="." instance=ExtResource("e9")]
