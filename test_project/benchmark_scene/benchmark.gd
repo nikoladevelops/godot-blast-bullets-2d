@@ -53,6 +53,12 @@ func _ready() -> void:
 	
 
 
+## Esc returns to the launcher (when the lab was opened from it or run on its own).
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE and get_tree().current_scene == self:
+		get_tree().change_scene_to_file("res://main.tscn")
+
+
 func _on_bullet_spawner_2d_area_entered(_hit_target_area: Object, _volley: BulletVolley2D, _bullet_index: int) -> void:
 	if log_spawner_hits:
 		print("Spawner hit an area!")

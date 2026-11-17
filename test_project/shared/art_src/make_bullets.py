@@ -4,6 +4,7 @@ color and a soft glow. Every sprite points right (+x, Godot's forward) and its
 hitbox-relevant body fills about half the canvas (the rest is glow).
 
 Shapes: orb, big (128 px), ring, rice, shard, needle, star, bolt, dart.
+Also the test lab's two animated comets (128 px): player_bullets/rocket_NN.png and enemy_bullets/plasma_rocket_NN.png.
 Colors: palette.NEON ("white" is the tintable family for per-bullet colors).
 
     python3 test_project/shared/art_src/make_bullets.py   (ART_OUT=<dir> previews elsewhere)
@@ -90,6 +91,26 @@ def dart(rim, hot):
     return c.image()
 
 
+def comet(rim, hot, t):
+    """One frame (t in 0..1, a seamless loop) of an animated plasma comet: the
+    head pulses and the tail flickers. The test lab's animated bullets."""
+    c = Canvas(128)
+    wob = np.sin(2 * np.pi * t)
+    tail = 46.0 + 8.0 * wob
+    ripple = 2.2 * np.sin(c.x * 0.22 + 2 * np.pi * t * 2) * smooth(30.0, -40.0, c.x)  # the tail waves, the head does not
+    y = c.y - ripple
+    w = (11.0 + 1.2 * wob) * smooth(-tail, 26.0, c.x) ** 1.4
+    d = np.hypot(np.minimum(c.x + tail, 0.0) + np.maximum(c.x - 30.0, 0.0), y) - w
+    fade = smooth(-tail - 4.0, 0.0, c.x)
+    c.add(rim, 0.6 * np.exp(-np.maximum(d, 0.0) / 9.0) * fade)
+    c.over(rim, cover(d) * fade)
+    c.over(hot, cover(d + 3.4) * fade)
+    c.over((1, 1, 1), cover(d + 6.2) * smooth(-18.0, 16.0, c.x))
+    head = np.hypot(c.x - 28.0, c.y)
+    c.add((1, 1, 1), 0.5 * np.exp(-head / (5.0 + 1.5 * wob)))
+    return c.image()
+
+
 SHAPES = {
     "orb": orb, "big": lambda rim, hot: orb(rim, hot, 128, 30.0), "ring": ring, "rice": rice,
     "shard": shard, "needle": needle, "star": star, "bolt": bolt, "dart": dart,
@@ -101,6 +122,10 @@ def main():
     for shape, draw in SHAPES.items():
         for color, (rim, hot) in NEON.items():
             paths.append(kit.save(draw(rim, hot), "bullets", f"{shape}_{color}.png"))
+    # The animated pair of the test lab (the file names are the ones its scenes use).
+    for folder, stem, count, color in (("player_bullets", "rocket", 10, "cyan"), ("enemy_bullets", "plasma_rocket", 8, "magenta")):
+        for k in range(count):
+            paths.append(kit.save(comet(*NEON[color], k / count), folder, f"{stem}_{k + 1:02d}.png"))
     print("drew", len(paths), "bullets")
     return paths
 

@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://dpk5aw81fio42"]
 
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="neon_env"]
 [ext_resource type="Script" uid="uid://bt7w5vkn7u1xt" path="res://benchmark_scene/benchmark.gd" id="1_cfubd"]
 [ext_resource type="Texture2D" uid="uid://4gdgni3y4km7" path="res://icon.svg" id="3_1inld"]
 [ext_resource type="PackedScene" uid="uid://bv1i7q8bxfe2c" path="res://benchmark_scene/player/player.tscn" id="3_hsp4v"]
@@ -322,6 +323,8 @@ volume_db = -8.0
 script = ExtResource("1_cfubd")
 
 [node name="SpaceBackground" parent="." instance=ExtResource("bg_space")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("neon_env")]
 
 [node name="LaserSpawner2D" type="LaserSpawner2D" parent="." unique_id=2093696587]
 bullet_factory_path = NodePath("../BulletFactory2D")
