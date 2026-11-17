@@ -212,6 +212,25 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 			clash_contacts.push_back(ClashContact2D{ j, i, nullptr, 0, -1, -n, overlap * (real_t)0.5, a.position - n * a.radius, fresh });
 		}
 	};
+	// Inside a cell the entries of one volley are contiguous (gathered volley
+	// by volley, sorted by entry): groups. Two groups are distance-tested
+	// only when one side can react to the other (layers, masks, the same
+	// volley / spawner switches are one per volley): a dense volley that
+	// ignores itself costs nothing (20000 bullets at radius_scale 100 once
+	// tested 2e8 pairs per tick for no possible contact).
+	auto group_end = [&](size_t from, size_t end) -> size_t {
+		const uint64_t vid = clash_entries[clash_order[from].entry].volley_id;
+		size_t g = from + 1;
+		while (g < end && clash_entries[clash_order[g].entry].volley_id == vid) {
+			++g;
+		}
+		return g;
+	};
+	auto groups_react = [&](size_t ga, size_t gb) -> bool {
+		const ClashEntry2D &a = clash_entries[clash_order[ga].entry];
+		const ClashEntry2D &b = clash_entries[clash_order[gb].entry];
+		return reacts(a, b.rules->clash_layer, b.volley_id, b.owner_id) || reacts(b, a.rules->clash_layer, a.volley_id, a.owner_id);
+	};
 	static const int64_t forward[4][2] = { { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
 	for (size_t k = 0; k < clash_order.size();) {
 		size_t end = k + 1;
@@ -219,19 +238,44 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 			++end;
 		}
 		const ClashEntry2D &first = clash_entries[clash_order[k].entry];
-		for (size_t x = k; x < end; ++x) {
-			for (size_t y = x + 1; y < end; ++y) {
-				test_pair(clash_order[x].entry, clash_order[y].entry);
+		// The cell against itself: every group with itself and the later groups.
+		for (size_t ga = k; ga < end;) {
+			const size_t ga_end = group_end(ga, end);
+			for (size_t gb = ga; gb < end;) {
+				const size_t gb_end = group_end(gb, end);
+				if (groups_react(ga, gb)) {
+					for (size_t x = ga; x < ga_end; ++x) {
+						for (size_t y = (gb == ga ? x + 1 : gb); y < gb_end; ++y) {
+							test_pair(clash_order[x].entry, clash_order[y].entry);
+						}
+					}
+				}
+				gb = gb_end;
 			}
+			ga = ga_end;
 		}
+		// Against the four forward neighbours (every pair once).
 		for (const int64_t *f : forward) {
 			size_t nb = 0;
 			size_t ne = 0;
 			cell_range(clash_cell_key(first.cx + f[0], first.cy + f[1]), nb, ne);
-			for (size_t x = k; x < end; ++x) {
-				for (size_t y = nb; y < ne; ++y) {
-					test_pair(clash_order[x].entry, clash_order[y].entry);
+			if (nb == ne) {
+				continue;
+			}
+			for (size_t ga = k; ga < end;) {
+				const size_t ga_end = group_end(ga, end);
+				for (size_t gb = nb; gb < ne;) {
+					const size_t gb_end = group_end(gb, ne);
+					if (groups_react(ga, gb)) {
+						for (size_t x = ga; x < ga_end; ++x) {
+							for (size_t y = gb; y < gb_end; ++y) {
+								test_pair(clash_order[x].entry, clash_order[y].entry);
+							}
+						}
+					}
+					gb = gb_end;
 				}
+				ga = ga_end;
 			}
 		}
 		k = end;

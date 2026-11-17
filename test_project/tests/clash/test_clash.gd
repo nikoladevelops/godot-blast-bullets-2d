@@ -531,3 +531,40 @@ func test_a_clash_handler_cannot_nest_a_sweep() -> void:
 	assert_eq(nested, [false, false], "both nested calls refused")
 	expect_error_sequence(["BulletFactory2D::debug_advance_time: called from inside a factory tick, nothing advanced.", "BulletFactory2D::debug_advance_time: called from inside a factory tick, nothing advanced."])
 	assert_true(is_instance_valid(pair[0]), "alive")
+
+
+## Pairs that can never react are never distance-tested: one dense volley that
+## ignores itself, or two whose layers and masks never meet, cost nothing (a
+## 20000-bullet volley at radius_scale 100 once froze a tick for a second).
+func test_pairs_that_cannot_react_are_never_tested() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var dense := func(n: int, rules: BulletClash2D) -> BulletVolley2D:
+		var t: Array = []
+		for i in n:
+			t.append(Transform2D(0.0, Vector2(rng.randf_range(0, 400), rng.randf_range(0, 400))))
+		var d := H.make_still_data(1)
+		d.transforms = t
+		d.collision_shape = H.make_circle_shape(4.0)
+		var v: BulletVolley2D = factory.spawn_volley(d)
+		v.clash_join(rules)
+		return v
+	var wide := BulletClash2D.new()
+	wide.radius_scale = 100.0 # every bullet touches every other one
+	dense.call(20000, wide)
+	var t0 := Time.get_ticks_msec()
+	factory.debug_advance_time(1.0 / 60.0)
+	assert_eq(factory.debug_get_clash_stats()["pairs_tested"], 0, "a volley that ignores itself tests no pair")
+	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(200.0), "and costs no time")
+	factory.free_active_bullets()
+	await idle(1)
+	var shots := BulletClash2D.new()
+	shots.clash_layer = 1
+	shots.clash_mask = 0
+	var enemy := BulletClash2D.new()
+	enemy.clash_layer = 2
+	enemy.clash_mask = 4 # reacts to beams only, never to the shots
+	dense.call(2000, shots)
+	dense.call(2000, enemy)
+	factory.debug_advance_time(1.0 / 60.0)
+	assert_eq(factory.debug_get_clash_stats()["pairs_tested"], 0, "layers and masks that never meet: no pair tested")
