@@ -20,13 +20,14 @@ const FAN_FORWARD := PI / 2
 var _aim := PI / 2 # down the screen
 @onready var _gun: Sprite2D = $Gun
 @onready var _spawner: Node2D = get_node_or_null("Spawner")
+var _cached_factory: BulletFactory2D
 
 
 func _ready() -> void:
 	add_to_group(&"enemy") # the player's homing weapon hunts this group
-	var factory := _factory()
-	if factory != null:
-		factory.area_entered.connect(_on_bullet_hit)
+	_cached_factory = FX.factory_of(self) # found once: wherever it sits in the scene
+	if _cached_factory != null:
+		_cached_factory.area_entered.connect(_on_bullet_hit)
 
 
 func _physics_process(delta: float) -> void:
@@ -56,4 +57,4 @@ func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) 
 
 
 func _factory() -> BulletFactory2D:
-	return get_parent().get_node_or_null("BulletFactory2D") as BulletFactory2D
+	return _cached_factory

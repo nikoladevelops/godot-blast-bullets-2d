@@ -45,11 +45,12 @@ func _physics_process(delta: float) -> void:
 	if not aims:
 		return
 	if target != null:
+		# Global angles: a tower placed rotated still aims where the creep is.
 		var wanted := (target.global_position - global_position).angle()
-		head.rotation = rotate_toward(head.rotation, wanted, deg_to_rad(turn_speed_degrees) * delta)
-		weapon.rotation = head.rotation
+		head.global_rotation = rotate_toward(head.global_rotation, wanted, deg_to_rad(turn_speed_degrees) * delta)
+		weapon.global_rotation = head.global_rotation
 	# Fire only at something, and only once the barrel points at it.
-	weapon.shooting_enabled = target != null and absf(angle_difference(head.rotation, (target.global_position - global_position).angle())) < 0.35
+	weapon.shooting_enabled = target != null and absf(angle_difference(head.global_rotation, (target.global_position - global_position).angle())) < 0.35
 
 
 func _nearest_creep() -> Area2D:

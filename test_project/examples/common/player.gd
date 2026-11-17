@@ -69,6 +69,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func select_weapon(slot: int) -> void:
+	if weapons.is_empty():
+		return # a Player without weapon spawners just flies
 	weapon = clampi(slot, 0, weapons.size() - 1)
 	weapon_changed.emit(weapon, weapons[weapon].name)
 
@@ -87,7 +89,7 @@ func hit() -> bool:
 	if is_invulnerable():
 		return false
 	make_invulnerable(invulnerable_sec)
-	var factory := get_parent().get_node_or_null("BulletFactory2D") as BulletFactory2D
+	var factory := FX.factory_of(self)
 	if factory != null:
 		FX.player_hurt(factory, global_position)
 	Juice.flash(_ship, Color(3.0, 0.6, 0.6), 0.25)

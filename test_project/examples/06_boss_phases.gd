@@ -38,10 +38,15 @@ func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -
 
 func _enter_phase_two() -> void:
 	phase = 2
-	boss.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_MULTISPIRAL
-	boss.helper_bullets_amount = 4
-	boss.shoot_interval_sec = 0.09
-	boss.spin_speed_deg_per_sec = 140.0
+	# One call sets the whole attack up (unknown names are refused with a
+	# suggestion); boss.restore_settings() would bring phase one back.
+	boss.apply_settings({
+		"pattern_source": BulletSpawner2D.PATTERN_FROM_HELPER_MULTISPIRAL,
+		"helper_bullets_amount": 4,
+		"helper_multispiral_arms": 2, # a double spiral
+		"shoot_interval_sec": 0.09,
+		"spin_speed_deg_per_sec": 140.0,
+	})
 	factory.clear_bullets_in_circle(boss.global_position, 4000.0, PLAYER_LAYER) # a breath between phases
 	FX.explosion(factory, boss.global_position, 1)
 	hud.announce("PHASE 2", Color(1.0, 0.3, 0.6))

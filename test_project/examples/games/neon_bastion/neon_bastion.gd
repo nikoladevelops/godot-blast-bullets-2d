@@ -236,12 +236,12 @@ func select(pad: int) -> void:
 		var tower: Node2D = towers[pad]
 		_menu_text.text = "%s  tier %d      damage %d   every %.2f s   range %d" % [tower.display_name, tower.tier, tower.damage[tower.tier - 1], tower.interval[tower.tier - 1], tower.range_px]
 		if tower.tier < 3:
-			_menu_row.add_child(_button("Upgrade   %d" % tower.upgrade_cost(), upgrade.bind(pad), gold >= tower.upgrade_cost()))
-		_menu_row.add_child(_button("Sell   +%d" % tower.sell_value(), sell.bind(pad), true))
+			_menu_row.add_child(_button("Upgrade   %d" % tower.upgrade_cost(), upgrade.bind(pad), tower.upgrade_cost()))
+		_menu_row.add_child(_button("Sell   +%d" % tower.sell_value(), sell.bind(pad), 0))
 	else:
 		_menu_text.text = "Build a tower"
 		for kind: String in TOWERS:
-			var b := _button("%s   %d" % [_catalog[kind][0], _catalog[kind][1]], build.bind(pad, kind), gold >= _catalog[kind][1])
+			var b := _button("%s   %d" % [_catalog[kind][0], _catalog[kind][1]], build.bind(pad, kind), _catalog[kind][1])
 			b.tooltip_text = _catalog[kind][2]
 			_menu_row.add_child(b)
 
@@ -273,10 +273,11 @@ func _build_menu() -> void:
 	hud.add_child(_menu)
 
 
-func _button(text: String, action: Callable, affordable: bool) -> Button:
+func _button(text: String, action: Callable, cost: int) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.disabled = not affordable
+	b.set_meta(&"cost", cost)
+	b.disabled = gold < cost
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(action)
 	return b
@@ -287,8 +288,12 @@ func _show_stats() -> void:
 	hud.set_counter("lives", "Lives", lives)
 	hud.set_counter("wave", "Wave", "%d / %d" % [wave, WAVES.size()])
 	hud.set_counter("score", "Score", score)
+	# Prices may have become affordable: the buttons are updated in place
+	# (rebuilding them would swallow a click that is half way through).
 	if selected >= 0 and is_instance_valid(_menu) and _menu.visible:
-		select(selected) # prices may have become affordable
+		for b in _menu_row.get_children():
+			if b is Button and b.has_meta(&"cost"):
+				b.disabled = gold < int(b.get_meta(&"cost"))
 
 
 # ---------------------------------------------------------------- the board

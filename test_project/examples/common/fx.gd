@@ -64,3 +64,16 @@ static func boss_death(factory: BulletFactory2D, center: Vector2, radius := 60.0
 	t.tween_callback(func() -> void:
 		explosion(factory, center, 2)
 		Juice.hit_stop(factory, 0.12))
+
+
+## The BulletFactory2D a node's bullets go to, wherever both sit in the scene:
+## the nearest one found beside the node or beside one of its ancestors
+## (like the plugin's own spawner fallback, placement does not matter).
+static func factory_of(node: Node) -> BulletFactory2D:
+	var at := node
+	while at != null:
+		for child in at.get_children():
+			if child is BulletFactory2D:
+				return child
+		at = at.get_parent()
+	return null

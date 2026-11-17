@@ -129,6 +129,7 @@ func _rebuild() -> void:
 		spawner.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_RING
 		spawner.helper_ring_radius = 20.0
 		spawner.shoot_interval_sec = 0.5
+		spawner.shoot_initial_delay_sec = 0.5 * (_spawners.size() % 8) / 8.0 # staggered: their volleys never all join the physics space in one tick
 		spawner.spin_enabled = true
 		spawner.spin_speed_deg_per_sec = 40.0 if _spawners.size() % 2 == 0 else -40.0
 		spawner.bullet_color_mode = BulletSpawner2D.COLOR_MODE_GRADIENT_ACROSS_PATTERN
@@ -138,6 +139,10 @@ func _rebuild() -> void:
 	for i in _spawners.size():
 		_spawners[i].position = Vector2.from_angle(TAU * i / _spawners.size()) * (SPAWNER_RING if _spawners.size() > 1 else 0.0)
 		_spawners[i].helper_bullets_amount = bullets_per_shot
+		# A ring wide enough for its bullets: thousands of shapes packed into a
+		# few pixels make Godot's physics broadphase stall (and, past ~35k
+		# clustered shapes, abort). Spread out, the same count runs fine.
+		_spawners[i].helper_ring_radius = clampf(bullets_per_shot * 0.08, 20.0, 300.0)
 
 
 ## Doubles the load every two seconds while the frame rate holds; at the first

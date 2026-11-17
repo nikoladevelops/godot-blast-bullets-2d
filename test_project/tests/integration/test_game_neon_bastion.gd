@@ -174,3 +174,38 @@ func _texts(root: Node) -> String:
 	for n in root.find_children("*", "Label", true, false):
 		texts.append((n as Label).text)
 	return " | ".join(texts)
+
+
+## A tower placed rotated aims in world space: the head points at the creep
+## and the weapon fires.
+func test_a_rotated_tower_aims_at_the_creep() -> void:
+	var game := await _play()
+	game.gold = 1000
+	assert_true(game.build(2, "gatling"), "built")
+	var tower: Node2D = game.towers[2]
+	tower.rotation = 1.2
+	var creep := _dummy(game, 2)
+	for i in 120:
+		await physics(1)
+	var wanted: float = (creep.global_position - tower.global_position).angle()
+	assert_lt(absf(angle_difference(tower.head.global_rotation, wanted)), 0.05, "the head points at the creep")
+	assert_true(tower.weapon.shooting_enabled, "and the weapon fires")
+	await _end(game)
+
+
+## A kill while the build menu is open keeps its buttons (a rebuild would
+## swallow a click half way through); affordability still updates.
+func test_a_kill_keeps_the_build_menu_buttons() -> void:
+	var game := await _play()
+	game.gold = 10
+	game.select(1)
+	var before: Array = game._menu_row.get_children()
+	assert_gt(before.size(), 0, "the build buttons")
+	assert_true(before[0].disabled, "too poor at first")
+	game.gold = 1000
+	var creep := _dummy(game, 2)
+	game._on_creep_died(creep)
+	await idle(1)
+	assert_eq(game._menu_row.get_children(), before, "the same buttons")
+	assert_false(before[0].disabled, "now affordable")
+	await _end(game)

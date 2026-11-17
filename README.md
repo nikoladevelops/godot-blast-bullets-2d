@@ -89,7 +89,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `10_emitter_bullets` | bullets that shoot: carriers firing another spawner's pattern on a timer |
 | `11_flocking_swarm` | a homing swarm that behaves like a flock (F switches flocking off and on) |
 | `12_bounce_and_sound` | ricochets off walls, with sparks and mixed sound on every bounce |
-| `13_pattern_gallery` | every pattern source, one after another, with the spawner's own preview |
+| `13_pattern_gallery` | every shape pattern, one after another, with the spawner's own preview |
 | `14_curves_and_wobble` | motion from resources alone: a speed curve, wobble, acceleration and spin, per-bullet colors |
 | `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
 
@@ -235,7 +235,7 @@ Every snippet assumes `spawner` is a `BulletSpawner2D`, `factory` your `BulletFa
 
 ```gdscript
 spawner.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_AIMED
-spawner.helper_aimed_target = spawner.get_path_to(player)   # aims a cone at the player, with lead
+spawner.helper_aimed_target = spawner.get_path_to(player)   # aims a cone at where the player is now (helper_aimed_prediction leads a target that has get_velocity())
 spawner.spin_enabled = true                                # turn the whole pattern while firing
 spawner.spin_speed_deg_per_sec = 90.0
 spawner.burst_enabled = true                               # 3 quick shots, then a pause

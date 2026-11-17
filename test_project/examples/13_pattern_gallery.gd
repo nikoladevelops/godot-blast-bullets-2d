@@ -1,5 +1,6 @@
 extends "res://examples/common/example.gd"
-## Every pattern source of a spawner, one after another. Left / Right step
+## The spawner's shape patterns, one after another (the sources that read
+## the scene - Children, Self, Aimed, Path2D, Custom - have their own examples). Left / Right step
 ## through them, Space pauses the tour. Each entry only sets pattern_source
 ## and a few knobs: the same values you would type in the inspector's
 ## Patterns group. The dotted preview is the spawner's own (Preview group).
@@ -24,13 +25,22 @@ const PATTERNS := [
 	["Lattice", BulletSpawner2D.PATTERN_FROM_HELPER_LATTICE, 48, {"helper_lattice_columns": 8, "helper_lattice_rows": 6}],
 	["Wave", BulletSpawner2D.PATTERN_FROM_HELPER_WAVE, 30, {"helper_wave_width": 420.0, "helper_wave_amplitude": 50.0, "helper_wave_waves": 2.0}],
 	["Scatter", BulletSpawner2D.PATTERN_FROM_HELPER_SCATTER, 40, {"helper_scatter_burst_radius": 110.0, "helper_scatter_seed": 7}],
+	["Grid", BulletSpawner2D.PATTERN_FROM_HELPER_GRID, 30, {"helper_grid_rows_per_column": 5, "helper_grid_column_offset": 30.0, "helper_grid_row_offset": 30.0}],
+	["Line", BulletSpawner2D.PATTERN_FROM_HELPER_LINE, 16, {"helper_line_spacing": 24.0}],
+	["Rain", BulletSpawner2D.PATTERN_FROM_HELPER_RAIN, 30, {"helper_rain_band_width": 500.0, "helper_rain_seed": 3}],
+	["Waterfall", BulletSpawner2D.PATTERN_FROM_HELPER_WATERFALL, 40, {"helper_waterfall_columns": 10, "helper_waterfall_rows": 4, "helper_waterfall_seed": 5}],
+	["Counter spiral", BulletSpawner2D.PATTERN_FROM_HELPER_COUNTER_SPIRAL, 48, {"helper_counter_spiral_arms": 4, "helper_counter_spiral_radius_step": 6.0}],
+	["Corridor", BulletSpawner2D.PATTERN_FROM_HELPER_CORRIDOR, 30, {"helper_corridor_width": 500.0, "helper_corridor_gap_width": 120.0}],
+	["Star polygon", BulletSpawner2D.PATTERN_FROM_HELPER_STAR_POLYGON, 50, {"helper_star_polygon_vertices": 7, "helper_star_polygon_radius": 130.0}],
+	["Circle", BulletSpawner2D.PATTERN_FROM_HELPER_CIRCLE, 32, {"helper_circle_radius": 110.0}],
+	["Rectangle", BulletSpawner2D.PATTERN_FROM_HELPER_RECTANGLE, 40, {"helper_rectangle_size": Vector2(260, 140)}],
+	["Trapezoid", BulletSpawner2D.PATTERN_FROM_HELPER_TRAPEZOID, 36, {"helper_trapezoid_base_bottom": 240.0, "helper_trapezoid_base_top": 120.0, "helper_trapezoid_height": 140.0}],
 ]
 const TOUR_SEC := 2.6
 
 var index := 0
 var touring := true
 var _next_in := TOUR_SEC
-var _defaults := {}
 @onready var spawner: BulletSpawner2D = $Spawner
 @onready var gradient: Gradient = spawner.bullet_color_gradient
 
@@ -38,9 +48,6 @@ var _defaults := {}
 func _ready() -> void:
 	super()
 	hud.set_hint("Left / Right  previous / next pattern      Space  pause the tour")
-	for entry: Array in PATTERNS: # remember the knobs' defaults: every pattern starts clean
-		for key: String in entry[3]:
-			_defaults[key] = spawner.get(key)
 	show_pattern(0)
 
 
@@ -68,11 +75,11 @@ func show_pattern(new_index: int) -> void:
 	index = posmod(new_index, PATTERNS.size())
 	_next_in = TOUR_SEC
 	var entry: Array = PATTERNS[index]
-	for key: String in _defaults:
-		spawner.set(key, _defaults[key])
-	spawner.pattern_source = entry[1]
-	spawner.helper_bullets_amount = entry[2]
-	for key: String in entry[3]:
-		spawner.set(key, entry[3][key])
+	# restore_first: the previous pattern's knobs go back to the scene's values,
+	# so every pattern starts clean.
+	var settings: Dictionary = entry[3].duplicate()
+	settings["pattern_source"] = entry[1]
+	settings["helper_bullets_amount"] = entry[2]
+	spawner.apply_settings(settings, true)
 	spawner.shoot_once() # show it at once, then the spawner's own interval repeats it
 	hud.set_counter("pattern", "%d / %d" % [index + 1, PATTERNS.size()], entry[0])
