@@ -2463,7 +2463,7 @@ budget, a fresh separating overlap still reflecting into a wall (the
 the nudged pose (documented), a locked FollowTarget orbit switching to
 Anchored, a zero-length Lock On beam, `is_texture_rotation_permanent`
 hitboxes of split children, Fill Inside with a large `fill_margin` costing
-seconds, a timer split refused by `split_max_pending`.
+seconds, a timer split refused by `split_max_pending`; pattern layouts: equal custom layer scales stacking rings, `helper_ring_random_rotation` ignored by Fill Inside, `helper_outline_layer_twist` invisible in Even Per Layer (each changes saved geometry).
 
 ## 32. The showcase (asset kit, examples, games, launcher)
 
