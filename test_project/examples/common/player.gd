@@ -23,6 +23,10 @@ const FX := preload("res://examples/common/fx.gd")
 var can_fire := true
 var weapon := 0
 var weapons: Array[BulletSpawner2D] = []
+## Weapons that fire together with the selected one (a game's side guns).
+var extra_weapons: Array[int] = []
+## On: the number keys do not switch weapons (a game that hands them out itself).
+var weapon_keys_locked := false
 var _invulnerable_until := 0.0
 var _blink: Tween
 @onready var _ship: AnimatedSprite2D = $Ship
@@ -52,13 +56,13 @@ func _physics_process(delta: float) -> void:
 	_dot.modulate.a = move_toward(_dot.modulate.a, 1.0 if focus else 0.0, delta * 8.0)
 	var firing := can_fire and Input.is_action_pressed(&"player_shoot")
 	for i in weapons.size():
-		weapons[i].shooting_enabled = firing and i == weapon
+		weapons[i].shooting_enabled = firing and (i == weapon or i in extra_weapons)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var slot: int = [KEY_1, KEY_2, KEY_3, KEY_4].find(event.physical_keycode)
-		if slot >= 0 and slot < weapons.size():
+		if slot >= 0 and slot < weapons.size() and not weapon_keys_locked:
 			select_weapon(slot)
 
 
@@ -80,18 +84,23 @@ func is_invulnerable() -> bool:
 func hit() -> bool:
 	if is_invulnerable():
 		return false
-	_invulnerable_until = Time.get_ticks_msec() / 1000.0 + invulnerable_sec
+	make_invulnerable(invulnerable_sec)
 	var factory := get_parent().get_node_or_null("BulletFactory2D") as BulletFactory2D
 	if factory != null:
 		FX.player_hurt(factory, global_position)
 	Juice.flash(_ship, Color(3.0, 0.6, 0.6), 0.25)
-	if _blink != null:
-		_blink.kill()
-	_blink = create_tween().set_loops(maxi(int(invulnerable_sec / 0.16), 1))
-	_blink.tween_property(_ship, "self_modulate:a", 0.25, 0.08)
-	_blink.tween_property(_ship, "self_modulate:a", 1.0, 0.08)
 	was_hit.emit()
 	return true
+
+
+## No hit counts for `seconds` (after a hit, a bomb, a respawn); the ship blinks.
+func make_invulnerable(seconds: float) -> void:
+	_invulnerable_until = maxf(_invulnerable_until, Time.get_ticks_msec() / 1000.0 + seconds)
+	if _blink != null:
+		_blink.kill()
+	_blink = create_tween().set_loops(maxi(int(seconds / 0.16), 1))
+	_blink.tween_property(_ship, "self_modulate:a", 0.25, 0.08)
+	_blink.tween_property(_ship, "self_modulate:a", 1.0, 0.08)
 
 
 ## The ship is gone: no input, no hits (the caller plays the explosion).

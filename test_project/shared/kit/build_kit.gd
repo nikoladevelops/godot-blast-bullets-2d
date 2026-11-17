@@ -168,7 +168,7 @@ func _build_sounds() -> void:
 	_sound("shot_homing", shot, "game/shot_homing", 3, -12.0)
 	_sound("shot_nova", shot, "game/shot_nova", 2, -10.0)
 	_sound("enemy_shot", shot, "game/enemy_shot", 4, -20.0, 1.1, 0.07, 3)
-	_sound("hit", BulletSoundData2D.SOUND_ON_DESTROY, "enemy_hit", 4, -9.0, 1.06, 0.03, 4) # a one-hit bullet lands: its hit is its end
+	_sound("hit", BulletSoundData2D.SOUND_ON_ANY_HIT, "enemy_hit", 4, -9.0, 1.06, 0.03, 4) # every hit that counts, the killing one too
 	_sound("player_hurt", BulletSoundData2D.SOUND_ON_HIT, "player_hurt", 4, -5.0, 1.03, 0.1, 2)
 	_sound("explosion", BulletSoundData2D.SOUND_ON_DESTROY, "explosion", 4, -6.0, 1.1, 0.05, 4)
 	_sound("graze", BulletSoundData2D.SOUND_ON_GRAZE, "game/graze", 4, -14.0, 1.08, 0.03, 4)

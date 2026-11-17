@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/void_runner/void_runner.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="AudioStream" path="res://shared/sound/music/runner.ogg" id="e6"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
+
+[node name="VoidRunner" type="Node2D"]
+script = ExtResource("e1")
+title = "Void Runner"
+how_to_play = "Formations sweep in along their paths. Shoot the amber carriers:
+they drop power-ups that upgrade your guns. A warden waits halfway, a sovereign at the end."
+music = ExtResource("e6")
+save_name = "void_runner"
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 560)
+
+[node name="Enemies" type="Node2D" parent="."]
+
+[node name="LiveInspector" parent="." instance=ExtResource("e7")]

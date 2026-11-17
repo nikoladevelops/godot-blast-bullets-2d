@@ -31,7 +31,7 @@ data = bullets(s, "dart_amber", size=48, speed=240.0, max_speed=620.0, accel=900
                homing_take_control_of_texture_rotation=True, effect_layers=arr("EffectLayerData2D", [s.fx("explosion_small")]))
 s.node("Weapon", "BulletSpawner2D", spawn_data=data, pattern_source=FAN, helper_bullets_amount=1, helper_fan_spread=0.7, helper_fan_direction_angle=0.0,
        shooting_enabled=False, shoot_interval_sec=1.3, homing_enabled=True, homing_mode=1, homing_node_group=SN("creep"), homing_smoothing=9.0,
-       homing_take_control_of_texture_rotation=True, homing_max_detection_range=420.0, split_enabled=True, split_data=split, **sounds(s, "shot_homing", "explosion"))
+       homing_take_control_of_texture_rotation=True, homing_max_detection_range=420.0, homing_warn_when_no_target=False, split_enabled=True, split_data=split, **sounds(s, "shot_homing", "explosion"))
 s.write("examples/games/neon_bastion/towers/missile.tscn")
 
 # Tesla: a tracking beam that pierces.

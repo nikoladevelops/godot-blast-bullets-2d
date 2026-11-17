@@ -29,6 +29,8 @@ def NP(s):
 def val(v):
     if isinstance(v, R):
         return str(v)
+    if v is None:
+        return "null"
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, (int, float)):

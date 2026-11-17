@@ -11,6 +11,8 @@ const HOVER := preload("res://shared/sound/game/ui_hover.wav")
 ## section, title, scene, what it shows
 const ENTRIES := [
 	["GAMES", "Neon Bastion", "res://examples/games/neon_bastion/neon_bastion.tscn", "Tower defense: build and upgrade five towers against ten waves."],
+	["GAMES", "Starfall", "res://examples/games/starfall/starfall.tscn", "Bullet hell: three bosses, graze for score, bombs turn bullets into gems."],
+	["GAMES", "Void Runner", "res://examples/games/void_runner/void_runner.tscn", "Shmup: formations on curves, power-ups that upgrade your guns, two bosses."],
 	["EXAMPLES", "01  Ring turret", "res://examples/01_ring_turret.tscn", "One spawner, set up in the inspector."],
 	["EXAMPLES", "02  Homing", "res://examples/02_homing.tscn", "Bullets that chase the player or the cursor."],
 	["EXAMPLES", "03  Graze score", "res://examples/03_graze_score.tscn", "Points for near misses."],

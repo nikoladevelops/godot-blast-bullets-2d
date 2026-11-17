@@ -148,6 +148,7 @@ shoot_interval_sec = 0.28
 homing_enabled = true
 homing_mode = 1
 homing_node_group = &"enemy"
+homing_warn_when_no_target = false
 homing_smoothing = 7.0
 homing_take_control_of_texture_rotation = true
 sound_enabled = true

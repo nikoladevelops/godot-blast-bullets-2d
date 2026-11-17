@@ -89,6 +89,7 @@ homing_node_group = &"creep"
 homing_smoothing = 9.0
 homing_take_control_of_texture_rotation = true
 homing_max_detection_range = 420.0
+homing_warn_when_no_target = false
 split_enabled = true
 split_data = SubResource("BulletSplitData2D_5")
 sound_enabled = true
