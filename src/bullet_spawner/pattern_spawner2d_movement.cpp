@@ -128,6 +128,7 @@ void PatternSpawner2D::set_movement_timing(MovementTiming value) {
 	if (movement_reject(value < MOVEMENT_TIMING_DURATION || value > MOVEMENT_TIMING_SPEED, (String(get_class()) + ": movement_timing must be 0 (Duration) or 1 (Speed), keeping the old value."))) {
 		return;
 	}
+	movement.jumped = movement.jumped || (int)value != (int)movement.timing; // a new time->progress mapping moves the pose: a jump
 	movement.timing = value;
 	notify_property_list_changed();
 }
@@ -138,6 +139,7 @@ void PatternSpawner2D::set_movement_duration_sec(double value) {
 	if (movement_reject(!is_finite_real2d(value) || value <= 0.0, (String(get_class()) + ": movement_duration_sec must be finite and > 0, keeping the old value."))) {
 		return;
 	}
+	movement.jumped = movement.jumped || value != movement.duration_sec; // the pose moves with the mapping: a jump, never travel
 	movement.duration_sec = value;
 }
 
@@ -147,6 +149,7 @@ void PatternSpawner2D::set_movement_speed(double value) {
 	if (movement_reject(!is_finite_real2d(value) || value <= 0.0, (String(get_class()) + ": movement_speed must be finite and > 0, keeping the old value."))) {
 		return;
 	}
+	movement.jumped = movement.jumped || value != movement.speed;
 	movement.speed = value;
 }
 
@@ -156,6 +159,7 @@ void PatternSpawner2D::set_movement_transition(Tween::TransitionType value) {
 	if (movement_reject((int)value < 0 || (int)value >= (int)Easing2D::TRANS_COUNT, (String(get_class()) + ": movement_transition must be a Tween.TransitionType (0..11), keeping the old value."))) {
 		return;
 	}
+	movement.jumped = movement.jumped || (int)value != (int)movement.transition;
 	movement.transition = value;
 }
 
@@ -165,6 +169,7 @@ void PatternSpawner2D::set_movement_ease(Tween::EaseType value) {
 	if (movement_reject((int)value < 0 || (int)value >= (int)Easing2D::EASE_COUNT, (String(get_class()) + ": movement_ease must be a Tween.EaseType (0..3), keeping the old value."))) {
 		return;
 	}
+	movement.jumped = movement.jumped || (int)value != (int)movement.ease;
 	movement.ease = value;
 }
 
@@ -174,6 +179,7 @@ void PatternSpawner2D::set_movement_progress_curve(const Ref<Curve> &value) {
 	// The old curve drops here: a script curve's PREDELETE may free this
 	// spawner (refused, then queue_free) before the notify below.
 	GuardedScope2D drop_guard(this, emit_guard);
+	movement.jumped = movement.jumped || value != movement.progress_curve;
 	movement.progress_curve = value;
 	notify_property_list_changed();
 }
@@ -223,7 +229,10 @@ void PatternSpawner2D::set_movement_rotation_offset_deg(double value) {
 
 bool PatternSpawner2D::get_movement_cubic_sampling() const { return movement.cubic_sampling; }
 
-void PatternSpawner2D::set_movement_cubic_sampling(bool value) { movement.cubic_sampling = value; }
+void PatternSpawner2D::set_movement_cubic_sampling(bool value) {
+	movement.jumped = movement.jumped || value != movement.cubic_sampling;
+	movement.cubic_sampling = value;
+}
 
 bool PatternSpawner2D::get_movement_autostart() const { return movement.autostart; }
 

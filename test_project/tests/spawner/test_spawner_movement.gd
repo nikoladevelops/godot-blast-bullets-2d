@@ -606,3 +606,17 @@ func test_loop_wrap_and_seek_restart_interpolation_but_ping_pong_does_not() -> v
 	await idle(75) # past the 1 s turn-around
 	assert_gte(pp.get_movement_leg(), 1, "the ping-pong turned around")
 	assert_eq(int(pp.debug_get_movement_state().get("interpolation_resets", -1)), 0, "PING_PONG never resets (continuous)")
+
+
+## A changed time->progress mapping mid-play (duration, speed, timing,
+## easing, progress curve) moves the pose at once: a jump, never travel. The
+## velocity a shot inherits never spikes from it.
+func test_a_mapping_change_mid_play_is_a_jump() -> void:
+	var sp := _mover(path, func(s): s.movement_loop_mode = BulletSpawner2D.MOVEMENT_LOOP_LOOP)
+	await idle(30)
+	var before := sp.get_movement_velocity()
+	sp.movement_duration_sec = 0.6 # the same leg time maps much further along
+	await idle(1)
+	assert_lt(sp.get_movement_velocity().length(), before.length() * 2.0, "no spike on the jump frame")
+	await idle(1)
+	assert_almost_eq(sp.get_movement_velocity().x, 500.0, 25.0, "then the new speed (300 px / 0.6 s)")

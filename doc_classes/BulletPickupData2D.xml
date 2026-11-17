@@ -29,7 +29,7 @@
 		[/codeblock]
 		[signal BulletFactory2D.pickup_collected] works for any Node2D target: an Area2D, a CharacterBody2D, a RigidBody2D, a plain Node2D... With [member collect_on_collision] and a [member collision_mask] the collector is whatever the pickup touches.
 
-		Every accepted change emits [signal Resource.changed]; an edit reaches the next conversion, not pickups already flying. [member collect_callback] is the exception: runtime state read live at every collection (flying pickups included), it emits nothing.
+		Every accepted change emits [signal Resource.changed]; an edit reaches the next conversion, not pickups already flying. [member collect_callback], [member value], [member collect_sound] and [member collect_effect] are the exceptions: read live at every collection (flying pickups included); [member collect_callback] emits nothing.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -160,7 +160,7 @@
 			Shortcut for a single static image, used only when [member sprite_frames] is empty. With neither, a small white disc is used so a pickup is never invisible.
 		</member>
 		<member name="texture_size" type="Vector2" setter="set_texture_size" getter="get_texture_size" default="Vector2(0, 0)">
-			Drawn size in pixels. (0, 0) uses the size of the texture or of the animation's first frame. Both components must be finite and 0 or more.
+			Drawn size in pixels. (0, 0) uses the size of the texture or of the animation's first frame; an axis of 0 alone takes that axis from it. Both components must be finite, 0 or more and at most 1000000 px.
 		</member>
 		<member name="tint" type="Color" setter="set_tint" getter="get_tint" default="Color(1, 1, 1, 1)">
 			Color and opacity of the pickup (alpha is the opacity): a translucent bullet can become a solid gem or the other way round. Every component must be finite.

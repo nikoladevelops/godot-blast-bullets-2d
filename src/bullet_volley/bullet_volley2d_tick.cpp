@@ -432,7 +432,7 @@ void BulletVolley2D::move_bullets(double delta) {
 			}
 			t.flock_face = flock_view.face_heading && !is_rotation_data_active;
 			t.flock_basis_owns_heading = adjust_direction_based_on_rotation && !rotate_only_textures;
-			t.flock_homing_basis = !t.shared_pattern && !is_rotation_data_active;
+			t.flock_homing_basis = !t.shared_pattern && !is_rotation_data_active && homing_take_control_of_texture_rotation; // only homing that steers through the rotation re-derives the heading from it
 		}
 		return t;
 	}();

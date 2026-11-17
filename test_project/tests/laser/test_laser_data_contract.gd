@@ -96,3 +96,16 @@ func test_presets_write_behavior_and_keep_the_looks() -> void:
 		if str(p["name"]) == "preset":
 			preset_usage = int(p["usage"])
 	assert_eq(preset_usage & PROPERTY_USAGE_STORAGE, 0, "the preset is never saved")
+
+
+## The editor-only preset menu repaints once when a knob is tuned off the
+## preset it showed (it then reads Custom), like BulletFlock2D's.
+func test_the_preset_menu_repaints_when_a_knob_leaves_the_preset() -> void:
+	var d := LaserData2D.create_preset(LaserData2D.PRESET_INSTANT_BEAM)
+	assert_eq(d.preset, LaserData2D.PRESET_INSTANT_BEAM, "the menu shows the preset")
+	watch_signals(d)
+	d.width = d.width + 7.0
+	assert_signal_emit_count(d, "property_list_changed", 1, "one repaint")
+	assert_eq(d.preset, LaserData2D.PRESET_CUSTOM, "now Custom")
+	d.width = d.width + 1.0
+	assert_signal_emit_count(d, "property_list_changed", 1, "no repaint while it stays Custom")

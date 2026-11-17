@@ -37,6 +37,10 @@ bool BulletVolley2D::homing_follow(const Variant &targets, double retarget_inter
 		UtilityFunctions::push_error("homing_follow: targets must be a BulletTargets2D or null, nothing changed.");
 		return false;
 	}
+	// Each -> Shared: the per-bullet picks would keep winning over the shared one.
+	if (follow_detector != nullptr && follow_mode == HOMING_FOLLOW_EACH_NEAREST && mode == HOMING_FOLLOW_SHARED_NEAREST) {
+		all_bullets_clear_homing_targets();
+	}
 	follow_detector = handle->get_detector();
 	follow_interval = retarget_interval;
 	follow_time_left = 0.0; // the next tick picks

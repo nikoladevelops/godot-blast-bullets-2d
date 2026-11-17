@@ -2128,7 +2128,7 @@
 		<method name="is_emitter_armed" qualifiers="const">
 			<return type="bool" />
 			<description>
-				Returns [code]true[/code] while this volley's bullets emit (a spawner's Emitter Bullets group or [method emitter_set]).
+				Returns [code]true[/code] while this volley holds an emitter configuration (a spawner's Emitter Bullets group or [method emitter_set]). The configuration stays while its spawner switches the group off or its template is freed: the bullets then simply fire nothing.
 			</description>
 		</method>
 		<method name="is_graze_armed" qualifiers="const">

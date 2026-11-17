@@ -80,7 +80,7 @@
 			How many times one bullet may split in one life, counted over every trigger (0 = no limit; the spawner warns about an unlimited survivor). Only matters with [member parent_survives]: a bullet that left splitting and was woken again ([method BulletVolley2D.enable_bullet]) splits again. Manual splits ignore it. Hidden while [member parent_survives] is off.
 		</member>
 		<member name="parent_survives" type="bool" setter="set_parent_survives" getter="get_parent_survives" default="false">
-			When on, a split that does not kill the bullet (bounce, survived hit, homing reached, graze, the [member split_after_sec] timer, a manual split) adds the children and the parent keeps flying, splitting again on later triggers up to [member max_splits_per_bullet]. Deaths (killing hit, lifetime, despawn, clear) always take the parent. Off: the children replace the parent (it leaves without death effects of its own; On Split fires).
+			When on, a split that does not kill the bullet (bounce, survived hit, homing reached, graze, the [member split_after_sec] timer, a manual split) adds the children and the parent keeps flying, splitting again on later triggers up to [member max_splits_per_bullet]. Deaths (killing hit, lifetime, despawn, clear) always take the parent. Off: the children replace the parent (it leaves; On Split fires, and its own death effects and sounds fire only while [member fire_death_effects] is on).
 		</member>
 		<member name="relative_to_parent_heading" type="bool" setter="set_relative_to_parent_heading" getter="get_relative_to_parent_heading" default="true">
 			When on, directions are measured from the parent's flight heading; off, from the world's +X axis.
@@ -89,7 +89,7 @@
 			The children's size relative to the parent (must be greater than 0).
 		</member>
 		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
-			0 = Godot's global random numbers. Any other value makes the random parts (chance, Random In Spread, jitter, Random speed) a pure function of the seed, the generation and the parent bullet's index: a seeded stage splits a given bullet the same way every time.
+			0 = Godot's global random numbers. Any other value makes the random parts (chance, Random In Spread, jitter, Random speed) a pure function of the seed, the generation, the parent bullet's index, the shot (the volley's life) and how many times that parent split already: a seeded stage replays exactly when the same shots split the same bullets, while successive shots and a surviving parent's repeat splits each split another way.
 		</member>
 		<member name="spawn_offset_px" type="float" setter="set_spawn_offset_px" getter="get_spawn_offset_px" default="0.0">
 			Children start this far from the parent's position, each along its own direction (0 = all on the parent's position).

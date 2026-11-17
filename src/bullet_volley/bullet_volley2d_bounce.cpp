@@ -165,6 +165,9 @@ static bool bounce_precise_normal_from_target(Object *hit_target, const Vector2 
 	TypedArray<Node> children = target_node->get_children();
 	for (int k = 0; k < children.size(); ++k) {
 		if (CollisionShape2D *cs = Object::cast_to<CollisionShape2D>(children[k])) {
+			if (cs->is_disabled()) {
+				continue; // not in the physics world: the bullet never touched it
+			}
 			if (bounce_normal_from_shape_node(cs, bullet_pos, r_normal)) {
 				return true;
 			}

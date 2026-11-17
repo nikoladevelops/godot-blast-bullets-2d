@@ -121,6 +121,16 @@ void BulletVolley2D::bullet_set_velocity(int bullet_index, const Vector2 &new_ve
 }
 
 void BulletVolley2D::all_bullets_set_velocity(const Vector2 &new_velocity, int bullet_index_start, int bullet_index_end_inclusive) {
+	// A shared speed curve owns every bullet: one warning, not one per bullet.
+	if (new_velocity.is_finite() && shared_bullet_curves_data.is_valid() && shared_bullet_curves_data->movement_speed_curve.is_valid()) {
+		if (!ensure_indexes_match_amount_bullets_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_velocity")) {
+			return;
+		}
+		if (bullet_index_start <= bullet_index_end_inclusive) {
+			speed_curve_owns_speed(bullet_index_start, "velocity");
+		}
+		return;
+	}
 	for_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_velocity", [&](int i) { bullet_set_velocity(i, new_velocity); });
 }
 
@@ -999,6 +1009,16 @@ void BulletVolley2D::set_bullet_direction_towards_position(int bullet_index, con
 }
 
 void BulletVolley2D::all_bullets_set_direction_towards_position(const Vector2 &target_position, int bullet_index_start, int bullet_index_end_inclusive) {
+	// A shared direction curve owns every bullet: one warning, not one per bullet.
+	if (target_position.is_finite() && shared_bullet_curves_data.is_valid() && (shared_bullet_curves_data->x_direction_curve.is_valid() || shared_bullet_curves_data->y_direction_curve.is_valid())) {
+		if (!ensure_indexes_match_amount_bullets_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_direction_towards_position")) {
+			return;
+		}
+		if (bullet_index_start <= bullet_index_end_inclusive) {
+			direction_curve_owns_direction(bullet_index_start);
+		}
+		return;
+	}
 	for_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_direction_towards_position", [&](int i) { set_bullet_direction_towards_position(i, target_position); });
 }
 

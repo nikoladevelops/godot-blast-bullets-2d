@@ -105,6 +105,10 @@ void BulletPickupData2D::set_texture_size(Vector2 p_value) {
 		UtilityFunctions::push_error("BulletPickupData2D: texture_size must be finite with both components >= 0, keeping the old value.");
 		return;
 	}
+	if (p_value.x > 1000000.0 || p_value.y > 1000000.0) {
+		UtilityFunctions::push_error("BulletPickupData2D: texture_size must be at most 1000000 px per axis, keeping the old value.");
+		return;
+	}
 	if (assign_if_changed2d(texture_size, p_value)) {
 		accepted_change();
 	}
@@ -348,6 +352,16 @@ Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
 		const Dictionary prop = props[i];
 		const StringName name = prop["name"];
 		const Variant value = copy->get(name);
+		// duplicate(false) shares Array and Dictionary properties with the
+		// cached original: the copy gets containers of its own (entries stay).
+		if (value.get_type() == Variant::ARRAY) {
+			copy->set(name, Array(value).duplicate(false));
+			continue;
+		}
+		if (value.get_type() == Variant::DICTIONARY) {
+			copy->set(name, Dictionary(value).duplicate(false));
+			continue;
+		}
 		if (value.get_type() != Variant::OBJECT) {
 			continue;
 		}

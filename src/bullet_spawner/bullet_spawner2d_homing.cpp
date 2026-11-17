@@ -135,8 +135,22 @@ void BulletSpawner2D::set_homing_mode(HomingMode value) {
 		UtilityFunctions::push_error("BulletSpawner2D: invalid homing_mode, keeping the old value.");
 		return;
 	}
+	const bool to_shared = value == HOMING_SHARED && homing_mode == HOMING_PER_BULLET;
 	homing_mode = value;
 	notify_property_list_changed();
+	if (to_shared) {
+		// The per-bullet queues this spawner handed out would keep winning
+		// over the shared one: Shared means one queue for the volley.
+		// retarget_live_volleys() (or the next interval) fills it.
+		const PackedInt64Array ids = volley_tracker.snapshot(get_instance_id());
+		const uint64_t self_id = get_instance_id();
+		for (int i = 0; i < ids.size(); ++i) {
+			BulletVolley2D *volley = VolleyTracker2D::resolve_tracked(ids[i], self_id);
+			if (volley != nullptr && !volley->is_homing_following()) {
+				volley->all_bullets_clear_homing_targets();
+			}
+		}
+	}
 }
 
 BulletSpawner2D::HomingTargetSource BulletSpawner2D::get_homing_target_source() const {

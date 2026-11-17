@@ -186,7 +186,7 @@ void BulletSpawner2D::emitter_live_volleys(std::unordered_set<uint64_t> &r_chang
 			// free this spawner (proven under AddressSanitizer). Read nothing
 			// on `this` after it and re-validate the volley before counting it.
 			apply_volley_emitter(volley);
-			if (still_owned2d(entry, self_id) != nullptr && entry.volley->emitter_config != nullptr) {
+			if (still_owned2d(entry, self_id) != nullptr && emitter_shared != nullptr && entry.volley->emitter_config == emitter_shared) {
 				r_changed.insert(entry.id);
 			}
 			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {

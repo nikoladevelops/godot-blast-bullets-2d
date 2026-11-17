@@ -52,7 +52,7 @@ void LaserData2D::store(double &field, double value) {
 	if (!assign_if_changed2d(field, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 // Reject-and-keep setters: NAME, the accepted condition, the wording.
@@ -95,7 +95,7 @@ void LaserData2D::set_type(LaserType value) {
 		return;
 	}
 	notify_property_list_changed();
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_aim(LaserAim value) {
@@ -107,7 +107,7 @@ void LaserData2D::set_aim(LaserAim value) {
 		return;
 	}
 	notify_property_list_changed();
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_body_mode(BodyMode value) {
@@ -119,7 +119,7 @@ void LaserData2D::set_body_mode(BodyMode value) {
 		return;
 	}
 	notify_property_list_changed();
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_warning_color(const Color &value) {
@@ -130,7 +130,7 @@ void LaserData2D::set_warning_color(const Color &value) {
 	if (!assign_if_changed2d(warning_color, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_modulate(const Color &value) {
@@ -141,35 +141,35 @@ void LaserData2D::set_modulate(const Color &value) {
 	if (!assign_if_changed2d(modulate, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_hit_while_growing(bool value) {
 	if (!assign_if_changed2d(hit_while_growing, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_antialiased(bool value) {
 	if (!assign_if_changed2d(antialiased, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_keep_tracking_when_active(bool value) {
 	if (!assign_if_changed2d(keep_tracking_when_active, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_follow_spawner(bool value) {
 	if (!assign_if_changed2d(follow_spawner, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_wall_mask(int64_t value) {
@@ -181,7 +181,7 @@ void LaserData2D::set_wall_mask(int64_t value) {
 		return;
 	}
 	notify_property_list_changed(); // reflections gate on it
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_reflections(int value) {
@@ -192,7 +192,7 @@ void LaserData2D::set_reflections(int value) {
 	if (!assign_if_changed2d(reflections, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_collision_mask(int64_t value) {
@@ -203,28 +203,28 @@ void LaserData2D::set_collision_mask(int64_t value) {
 	if (!assign_if_changed2d(collision_mask, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_ignore_despawn_bounds(bool value) {
 	if (!assign_if_changed2d(ignore_despawn_bounds, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_collide_with_bodies(bool value) {
 	if (!assign_if_changed2d(collide_with_bodies, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_collide_with_areas(bool value) {
 	if (!assign_if_changed2d(collide_with_areas, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_pierce_limit(int value) {
@@ -235,7 +235,7 @@ void LaserData2D::set_pierce_limit(int value) {
 	if (!assign_if_changed2d(pierce_limit, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_max_hits_per_beam(int value) {
@@ -246,14 +246,14 @@ void LaserData2D::set_max_hits_per_beam(int value) {
 	if (!assign_if_changed2d(max_hits_per_beam, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_color_ramp(const Ref<Gradient> &value) {
 	if (!assign_if_changed2d(color_ramp, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_body_frames(const Ref<SpriteFrames> &value) {
@@ -261,14 +261,14 @@ void LaserData2D::set_body_frames(const Ref<SpriteFrames> &value) {
 		return;
 	}
 	++looks_serial;
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_body_material(const Ref<Material> &value) {
 	if (!assign_if_changed2d(body_material, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::set_effects(const Array &value) {
@@ -282,7 +282,7 @@ void LaserData2D::set_effects(const Array &value) {
 	if (!assign_if_changed2d(effects, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 const char *LaserData2D::look_property(int slot) {
@@ -319,12 +319,12 @@ void LaserData2D::set_look(LookSlot slot, const Ref<LaserSpriteLook2D> &value) {
 		value->connect(changed, on_changed);
 	}
 	++looks_serial;
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::_on_look_changed() {
 	++looks_serial;
-	emit_changed();
+	changed_with_menu();
 }
 
 bool LaserData2D::_set(const StringName &p_name, const Variant &p_value) {
@@ -398,7 +398,7 @@ void LaserData2D::set_z_index(int value) {
 	if (!assign_if_changed2d(z_index, value)) {
 		return;
 	}
-	emit_changed();
+	changed_with_menu();
 }
 
 void LaserData2D::apply_preset(Preset preset) {
@@ -429,7 +429,7 @@ void LaserData2D::apply_preset(Preset preset) {
 	pierce_limit = r.pierce_limit;
 	hit_interval_sec = r.hit_interval;
 	notify_property_list_changed();
-	emit_changed();
+	changed_with_menu();
 }
 
 Ref<LaserData2D> LaserData2D::create_preset(Preset preset) {
@@ -570,5 +570,16 @@ void LaserData2D::_bind_methods() {
 }
 
 #undef LASER_BIND
+
+// Every accepted change: the editor-only preset menu repaints when the preset
+// the knobs match changes (a knob tuned off a preset shows Custom at once),
+// then `changed` is emitted (user code: nothing of `this` is read after it).
+void LaserData2D::changed_with_menu() {
+	if (shown_preset >= 0 && (int)get_matching_preset() != shown_preset) {
+		shown_preset = -1; // the inspector reads it again
+		notify_property_list_changed();
+	}
+	emit_changed();
+}
 
 } //namespace BlastBullets2D

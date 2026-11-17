@@ -163,3 +163,26 @@ func test_editing_the_returned_spawn_data_never_changes_the_pickup() -> void:
 	var pv: BulletVolley2D = pickups[0]
 	assert_almost_eq(pv.get_life_time_left(), 3.0, 0.05, "the conversion spawns the pickup's own data, not the edited copy")
 
+
+
+## The copy's Array and Dictionary properties are containers of its own:
+## appending to them changes neither the pickup nor the next read.
+func test_the_returned_spawn_data_owns_its_containers() -> void:
+	var p := BulletPickupData2D.new()
+	var copy := p.get_volley_data()
+	copy.effect_layers.append(EffectLayerData2D.new())
+	copy.instance_shader_parameters["tint"] = 1.0
+	var fresh := p.get_volley_data()
+	assert_eq(fresh.effect_layers.size(), 0, "the pickup's layers are untouched")
+	assert_false(fresh.instance_shader_parameters.has("tint"), "its shader parameters too")
+	assert_eq(p.effect_layers.size(), 0, "and the pickup itself")
+
+
+## A size the pickup accepts is a size its spawn data can draw.
+func test_the_pickup_size_ceiling_matches_the_spawn_data() -> void:
+	var p := BulletPickupData2D.new()
+	p.texture_size = Vector2(2000000, 8)
+	expect_error_sequence(["BulletPickupData2D: texture_size must be at most 1000000 px per axis, keeping the old value."])
+	assert_eq(p.texture_size, Vector2.ZERO, "kept")
+	p.texture_size = Vector2(1000000, 8)
+	assert_eq(p.texture_size, Vector2(1000000, 8), "the limit itself is fine")

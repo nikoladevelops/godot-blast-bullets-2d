@@ -3135,3 +3135,65 @@ func test_a_paused_bounce_record_measures_the_target_over_the_whole_pause() -> v
 	assert_eq(v.bullet_get_bounce_count(1), 1, "the parked record bounced on resume")
 	var vx: float = v.debug_get_bounce_info(1)["last_target_velocity"].x
 	assert_between(vx, -1000.0, -800.0, "the hurtbox's own speed (read %s)" % vx)
+
+
+func _wall_shot(precise: bool) -> BulletVolley2D:
+	var d := H.make_volley_data(1, 300.0, 30.0)
+	d.transforms = [Transform2D(0.0, Vector2(100, 0))]
+	d.monitorable = true
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.set_collision_mask_from_array([3])
+	d.set_bounce_mask_from_array([3])
+	d.bounce_max_count = 0
+	if precise:
+		d.bounce_mode = BulletVolleyData2D.BOUNCE_PRECISE_SHAPE
+	return factory.spawn_volley(d)
+
+
+## Precise Shape reflects off the shape the bullet touched: a DISABLED
+## CollisionShape2D (not in the physics world) is never asked for a normal.
+func test_precise_bounce_skips_a_disabled_shape() -> void:
+	handle_events(factory)
+	var wall := StaticBody2D.new()
+	wall.position = Vector2(250, 0)
+	wall.collision_layer = 4
+	var ghost := CollisionShape2D.new()
+	ghost.shape = RectangleShape2D.new()
+	ghost.shape.size = Vector2(20, 400)
+	ghost.rotation = PI / 4.0
+	ghost.disabled = true
+	wall.add_child(ghost)
+	var real := CollisionShape2D.new()
+	real.shape = RectangleShape2D.new()
+	real.shape.size = Vector2(20, 400)
+	wall.add_child(real)
+	add(wall)
+	await physics(2)
+	var v := _wall_shot(true)
+	for i in 120:
+		await physics(1)
+		if v.bullet_get_bounce_count(0) >= 1:
+			break
+	assert_almost_eq(v.get_bullet_direction(0).x, -1.0, 0.001, "reflected straight back off the enabled face")
+
+
+## A pinball setup handles bounces only: no "hit is not handled" warning.
+func test_a_bounce_handler_handles_a_free_bounce() -> void:
+	make_wall(Vector2(200, 0), Vector2(20, 400), 4, 2)
+	await physics(2)
+	var heard := [0]
+	factory.bounce_body_entered.connect(func(_t: Object, _v: BulletVolley2D, _i: int) -> void: heard[0] += 1)
+	var d := H.make_volley_data(1, 300.0, 30.0)
+	d.monitorable = true
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.set_collision_mask_from_array([3])
+	d.set_bounce_mask_from_array([3])
+	d.bounce_max_count = 0
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	for i in 120:
+		await physics(1)
+		if heard[0] > 0:
+			break
+	assert_eq(heard[0], 1, "the bounce handler ran")
+	expect_warning_sequence([])
+	v.queue_free()

@@ -300,8 +300,10 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 	if (!s.is_finite()) {
 		s = Vector2(1, 1);
 	}
-	if (layer->random_scale_max > layer->random_scale_min && Math::is_finite(layer->random_scale_min) && Math::is_finite(layer->random_scale_max)) {
-		const float mul = CosmeticRng2D::randf_range((float)layer->random_scale_min, (float)layer->random_scale_max);
+	// Any range is applied (a fixed pair too); only the default (1, 1) is off
+	// and draws nothing from the cosmetic generator.
+	if (layer->random_scale_max >= layer->random_scale_min && !(layer->random_scale_min == 1.0 && layer->random_scale_max == 1.0) && Math::is_finite(layer->random_scale_min) && Math::is_finite(layer->random_scale_max)) {
+		const float mul = layer->random_scale_min == layer->random_scale_max ? (float)layer->random_scale_min : CosmeticRng2D::randf_range((float)layer->random_scale_min, (float)layer->random_scale_max);
 		if (Math::is_finite((double)mul) && mul > 0.0f) {
 			s *= mul;
 		}

@@ -234,7 +234,7 @@
 			Smallest per-axis scale factors (mode Per Axis). Both components must be finite and above 0; each axis swaps with its maximum when inverted.
 		</member>
 		<member name="bullet_scale_mode" type="int" setter="set_bullet_scale_mode" getter="get_bullet_scale_mode" enum="PatternSpawner2D.BulletScaleMode" default="0">
-			How each bullet's size is randomized at shot time: Off (default), Uniform (one factor per bullet from [member bullet_scale_min] to [member bullet_scale_max], both axes together) or Per Axis (an independent factor per axis from [member bullet_scale_min_xy] to [member bullet_scale_max_xy]). The factor multiplies the bullet's transform basis, so its collision shape follows; a graze zone that counts bullet size uses the largest scale of the volley. Randomization applies to shots only: the preview, [method collect_spawn_transforms] and the pattern cache never see it.
+			How each bullet's size is randomized at shot time: Off (default), Uniform (one factor per bullet from [member bullet_scale_min] to [member bullet_scale_max], both axes together) or Per Axis (an independent factor per axis from [member bullet_scale_min_xy] to [member bullet_scale_max_xy]). The factor multiplies the bullet's transform basis, so its collision shape follows; a graze zone that counts bullet size counts each bullet's own scale, so randomized bullets graze bullet by bullet. Randomization applies to shots only: the preview, [method collect_spawn_transforms] and the pattern cache never see it.
 		</member>
 		<member name="bullet_speed_scale_max" type="float" setter="set_bullet_speed_scale_max" getter="get_bullet_speed_scale_max" default="1.0">
 			Upper end of the random speed multiplier. See [member bullet_speed_scale_min].

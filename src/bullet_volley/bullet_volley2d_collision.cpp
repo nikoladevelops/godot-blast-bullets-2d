@@ -755,6 +755,14 @@ static bool handled_on2d(Object *emitter, Object *factory, const StringName &a, 
 Object *BulletVolley2D::resolve_hit_emitter_checked(const StringName &signal) {
 	Object *emitter = resolve_signal_emitter();
 	Object *factory = routing_factory();
+	// A bounce event handled by a bounce handler is handled (a pinball-only
+	// setup has no hit handler on purpose); the check then waits for a hit.
+	if (!drain_handlers_checked && emitter != nullptr) {
+		const CachedStringNames2D &names = CachedStringNames2D::get();
+		if ((signal == names.bounce_area_entered || signal == names.bounce_body_entered) && handled_on2d(emitter, factory, names.bounce_area_entered, names.bounce_body_entered)) {
+			return route_owned_signal2d(emitter, factory, signal);
+		}
+	}
 	if (!drain_handlers_checked) {
 		drain_handlers_checked = true;
 		if (emitter == nullptr) {

@@ -613,3 +613,27 @@ func test_a_reset_from_a_handler_leaves_nothing_armed() -> void:
 	assert_true(fired[0], "the handler ran")
 	assert_eq(factory.debug_get_flock_stats()["armed_volleys"], 0, "the deferred reset disarmed every flock")
 	assert_true(factory.debug_assert_no_dangling()["ok"], "consistent")
+
+
+## face_heading off keeps the sprite and hitbox where they were, also while a
+## homing target is queued that does not steer through the rotation.
+func test_face_heading_off_holds_with_non_steering_homing() -> void:
+	var tr := [Transform2D(0.0, Vector2(0, 0)), Transform2D(0.0, Vector2(0, 40))]
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(10, 4)
+	var make := func(homing: bool) -> BulletVolley2D:
+		var f := H.make_flock(0.0, 0.0, 3.0)
+		f.face_heading = false
+		var d := H.make_flight_data(tr, 100.0, 1000.0)
+		d.collision_shape = rect
+		d.homing_take_control_of_texture_rotation = false
+		var v: BulletVolley2D = factory.spawn_volley(d)
+		v.flock_join(f)
+		if homing:
+			v.shared_homing_deque_push_back_global_position_target(Vector2(0, 400))
+		return v
+	var plain: BulletVolley2D = make.call(false)
+	var homing: BulletVolley2D = make.call(true)
+	step_factory(20)
+	assert_almost_eq(homing.get_bullet_transform(0).get_rotation(), plain.get_bullet_transform(0).get_rotation(), 0.0001, "the sprite keeps its facing like without homing")
+	expect_warning_sequence(["BulletVolley2D has homing targets but homing_take_control_of_texture_rotation is false (and no movement pattern/rotation data), so homing will not steer bullets. Set it to true."])

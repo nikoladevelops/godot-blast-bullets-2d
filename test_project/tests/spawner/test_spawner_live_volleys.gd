@@ -558,3 +558,87 @@ func test_live_writes_count_only_the_volleys_they_change() -> void:
 		"You are trying to set bullet speed directly while having a movement speed curve assigned to the shared curves data. The curve will override any direct speed changes. Set the curve to null first if you want to set speed directly.",
 		"You are trying to set bullet velocity directly while having a movement speed curve assigned to the shared curves data. The curve will override any direct velocity changes. Set the curve to null first if you want to set velocity directly.",
 	])
+
+
+## Switching homing_mode from Per Bullet to Shared drops the per-bullet
+## queues the spawner handed out: the shared target steers the volley.
+func test_switching_to_shared_homing_steers_by_the_shared_target() -> void:
+	var t1: Node2D = add(Node2D.new())
+	t1.position = Vector2(200, 0)
+	t1.add_to_group(&"mode_targets")
+	var t2: Node2D = add(Node2D.new())
+	t2.position = Vector2(-200, 0)
+	t2.add_to_group(&"mode_targets")
+	await idle(2)
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 120.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.helper_ring_radius = 10.0
+	sp.set_homing_enabled(true)
+	sp.homing_target_source = BulletSpawner2D.HOMING_SOURCE_NODE_GROUP
+	sp.homing_node_group = &"mode_targets"
+	sp.homing_mode = BulletSpawner2D.HOMING_PER_BULLET
+	sp.homing_target_selection = BulletSpawner2D.HOMING_SELECT_DISTRIBUTE
+	sp.homing_max_targets = 2
+	sp.homing_smoothing = 0.0
+	sp.homing_take_control_of_texture_rotation = true
+	sp.homing_retarget_interval_sec = 1000.0
+	var got: Array = []
+	sp.volley_fired.connect(func(v, _n) -> void: got.append(v), CONNECT_ONE_SHOT)
+	assert_true(sp.shoot_once(), "fired")
+	var v: BulletVolley2D = got[0]
+	await idle(1)
+	sp.homing_mode = BulletSpawner2D.HOMING_SHARED
+	sp.homing_target_selection = BulletSpawner2D.HOMING_SELECT_NEAREST
+	sp.homing_max_targets = 1
+	sp.retarget_live_volleys()
+	step_factory(2)
+	var shared: Node2D = v.shared_homing_deque_get_current_homing_target()
+	for i in 2:
+		var to_target := (shared.global_position - v.get_bullet_transform(i).origin).normalized()
+		assert_gt(v.get_bullet_direction(i).dot(to_target), 0.99, "bullet %d chases the shared target" % i)
+
+
+## homing_follow switched from Each Nearest to Shared Nearest steers by the
+## shared pick (the per-bullet picks are dropped).
+func test_homing_follow_each_then_shared_steers_by_the_shared_pick() -> void:
+	var near: Node2D = add(Node2D.new())
+	near.position = Vector2(100, 0)
+	near.add_to_group(&"switch_targets")
+	await idle(2)
+	var d := H.make_volley_data(2, 0.0, 120.0)
+	d.transforms = [Transform2D(0.0, Vector2(0, 0)), Transform2D(0.0, Vector2(20, 0))]
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.set_homing_smoothing(0.0)
+	v.set_homing_take_control_of_texture_rotation(true)
+	v.homing_follow(BulletTargets2D.from_group(&"switch_targets"), 0.0, BulletVolley2D.HOMING_FOLLOW_EACH_NEAREST)
+	step_factory(1)
+	v.homing_follow(BulletTargets2D.from_positions(PackedVector2Array([Vector2(0, -500)])), 0.0, BulletVolley2D.HOMING_FOLLOW_SHARED_NEAREST)
+	step_factory(2)
+	assert_lt(v.get_bullet_direction(0).y, -0.9, "steers up to the shared point")
+
+
+## A shared curve owns every bullet: the live aim and velocity calls warn
+## once per volley, never once per bullet.
+func test_live_aim_and_velocity_under_a_shared_curve_warn_once() -> void:
+	var sp := make_spawner(H.make_volley_data(8, 100.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 8)
+	var got: Array = []
+	sp.volley_fired.connect(func(v, _n) -> void: got.append(v), CONNECT_ONE_SHOT)
+	assert_true(sp.shoot_once(), "fired")
+	var v: BulletVolley2D = got[0]
+	await idle(1)
+	var curves := BulletCurvesData2D.new()
+	curves.x_direction_curve = H.make_flat_curve(0.5)
+	curves.movement_speed_curve = H.make_flat_curve(100.0)
+	v.shared_bullet_curves_data = curves
+	sp.aim_live_volleys_at(Vector2(500, 500))
+	expect_warning_sequence(["You are trying to set bullet direction directly while having a direction curve assigned to the shared curves data. The curve will override any direct direction changes. Set the curve to null first if you want to set direction directly."])
+	sp.override_live_volleys_velocity(Vector2(10, 10))
+	assert_eq(_count_warnings(), 1, "one velocity warning for 8 bullets")
+
+
+func _count_warnings() -> int:
+	var n := 0
+	for err in get_errors():
+		if not err.handled and err.is_push_warning():
+			err.handled = true
+			n += 1
+	return n

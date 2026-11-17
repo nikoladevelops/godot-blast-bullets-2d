@@ -61,7 +61,9 @@ PackedStringArray BulletSpawner2D::debug_explain_features() const {
 		homing_round_robin_last_count = round_robin_count;
 		homing_distribute_degenerate_warned = distribute_warned;
 		String line = String("Homing: on, source ") + homing_source_name2d(homing_target_source) + ", " + itos(homing_targets) + " target(s) found now. ";
-		if (homing_targets == 0) {
+		if (homing_target_source == HOMING_SOURCE_MOUSE) {
+			line = String("Homing: on, source ") + homing_source_name2d(homing_target_source) + ": bullets chase the mouse cursor (read every tick). ";
+		} else if (homing_targets == 0) {
 			line += "Bullets fly straight until a target appears (check the source's setting: an empty group, name or path finds nothing). ";
 		}
 		if (homing_smoothing <= 0.0) {

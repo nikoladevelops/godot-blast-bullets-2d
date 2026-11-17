@@ -1740,3 +1740,26 @@ func test_effect_shards_are_canvas_items_without_nodes() -> void:
 	assert_eq(added, [], "no node was added for any shard")
 	assert_eq(render_data_problems(factory), [], "every shard buffer is finite")
 	expect_no_errors()
+
+
+## A random scale range of one value applies that value; only (1, 1) is off.
+func test_a_fixed_random_scale_pair_applies_its_value() -> void:
+	var sf := SpriteFrames.new()
+	var img := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	sf.add_frame(&"default", ImageTexture.create_from_image(img))
+	var layer := EffectLayerData2D.new()
+	layer.trigger = EffectLayerData2D.EFFECT_ON_HIT
+	layer.sprite_frames = sf
+	for pair in [[0.5, 0.5, 0.5], [1.0, 1.0, 1.0], [1.5, 1.5, 1.5]]:
+		layer.random_scale_min = pair[0]
+		layer.random_scale_max = pair[1]
+		var slot := factory.spawn_layer_effect(layer, Transform2D.IDENTITY)
+		var found := -1.0
+		for b in factory.debug_get_effect_state()["manual"]:
+			for s in b["live_slots"]:
+				if int(s["slot"]) == slot:
+					found = (s["fixed"] as Transform2D).x.length()
+		assert_almost_eq(found, float(pair[2]), 0.0001, "pair %s" % [pair])
+		factory.clear_sprite_effects()
+		await idle(1)

@@ -217,7 +217,13 @@ public:
 	void apply_preset(Preset preset);
 	static Ref<LaserData2D> create_preset(Preset preset);
 	Preset get_matching_preset() const;
-	Preset get_preset() const { return get_matching_preset(); }
+	Preset get_preset() const {
+		shown_preset = (int)get_matching_preset();
+		return (Preset)shown_preset;
+	}
+	// The preset the inspector menu last read (-1: never read).
+	mutable int shown_preset = -1;
+	void changed_with_menu();
 
 	void _validate_property(PropertyInfo &p_property) const;
 	// Scenes saved before the looks keep loading: charge_frames ..

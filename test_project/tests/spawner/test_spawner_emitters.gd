@@ -756,3 +756,19 @@ func test_a_huge_spin_per_shot_keeps_the_emitter_firing() -> void:
 		step_factory(1, 0.5)
 	expect_no_errors()
 	assert_gte(shots.size(), 9, "one shot per second, every second (got %d)" % shots.size())
+
+
+## apply_to_live_volleys counts only volleys it changed: a spawner without a
+## template arms nothing and reports 0.
+func test_live_emitter_counts_only_real_changes() -> void:
+	var tpl := make_spawner(H.make_volley_data(1, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	var sp := make_spawner(H.make_volley_data(1, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	sp.emitter_enabled = true # no template path
+	var got: Array = []
+	sp.volley_fired.connect(func(v: BulletVolley2D, _n: int) -> void: got.append(v))
+	sp.shoot_once()
+	var timing := BulletEmitterData2D.new()
+	timing.interval_sec = 10.0
+	assert_true(got[0].emitter_set(timing, tpl), "a script arms it")
+	assert_eq(sp.apply_to_live_volleys(BulletSpawner2D.LIVE_EMITTER), 0, "nothing to arm: nothing changed")
+	assert_eq(got[0].emitter_get_data(), timing, "the script's config stays")

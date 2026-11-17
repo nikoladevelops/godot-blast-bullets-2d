@@ -414,7 +414,10 @@ Vector2 BulletVolley2D::resolve_quad_size(const Ref<SpriteFrames> &p_sprite_fram
 	if (override_size.is_finite() && override_size.x > 0.0f && override_size.y > 0.0f) {
 		return override_size;
 	}
-	if (override_size != Vector2(0, 0) && (!override_size.is_finite() || override_size.x <= 0.0f || override_size.y <= 0.0f)) {
+	// An axis of 0 is derived from the first frame on its own (the setter
+	// accepts it and the docs describe it); only a broken value warns.
+	const bool usable = override_size.is_finite() && override_size.x >= 0.0f && override_size.y >= 0.0f;
+	if (!usable) {
 		WarnOnce2D::warn(0, 3u, WarnOnce2D::key_of(override_size.x * 1024.0f), WarnOnce2D::key_of(override_size.y * 1024.0f), "BulletVolley2D: texture_size override is non-finite or non-positive, deriving size from the first frame.");
 	}
 	// Silent fallback: rebuild_sprite_animation owns all error reporting (spawn calls
@@ -424,7 +427,11 @@ Vector2 BulletVolley2D::resolve_quad_size(const Ref<SpriteFrames> &p_sprite_fram
 		return Vector2(32, 32);
 	}
 	// The first frame's size as drawn (an AtlasTexture's region plus margin).
-	return frame_draw_size2d(p_sprite_frames->get_frame_texture(anim, 0), Vector2(32, 32));
+	const Vector2 drawn = frame_draw_size2d(p_sprite_frames->get_frame_texture(anim, 0), Vector2(32, 32));
+	if (usable) {
+		return Vector2(override_size.x > 0.0f ? override_size.x : drawn.x, override_size.y > 0.0f ? override_size.y : drawn.y);
+	}
+	return drawn;
 }
 
 } // namespace BlastBullets2D
