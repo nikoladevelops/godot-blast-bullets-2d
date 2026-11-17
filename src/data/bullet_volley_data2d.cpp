@@ -188,6 +188,13 @@ void BulletVolleyData2D::set_collision_shape_offset(const Vector2 &new_collision
 	emit_changed();
 }
 
+void BulletVolleyData2D::set_continuous_collision(bool value) {
+	if (!assign_if_changed2d(continuous_collision, value)) {
+		return;
+	}
+	emit_changed();
+}
+
 bool BulletVolleyData2D::get_monitorable() const {
 	return monitorable;
 }
@@ -1543,6 +1550,10 @@ void BulletVolleyData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_monitorable"), &BulletVolleyData2D::get_monitorable);
 	ClassDB::bind_method(D_METHOD("set_monitorable", "new_monitorable"), &BulletVolleyData2D::set_monitorable);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "monitorable"), "set_monitorable", "get_monitorable");
+
+	ClassDB::bind_method(D_METHOD("get_continuous_collision"), &BulletVolleyData2D::get_continuous_collision);
+	ClassDB::bind_method(D_METHOD("set_continuous_collision", "value"), &BulletVolleyData2D::set_continuous_collision);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "continuous_collision"), "set_continuous_collision", "get_continuous_collision");
 
 	ClassDB::bind_method(D_METHOD("get_emit_collision_signals"), &BulletVolleyData2D::get_emit_collision_signals);
 	ClassDB::bind_method(D_METHOD("set_emit_collision_signals", "value"), &BulletVolleyData2D::set_emit_collision_signals);

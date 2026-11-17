@@ -62,7 +62,16 @@ void BulletVolley2D::tick(double delta) {
 	}
 	// 2. Integration (no user code runs inside; homing reaches and grazes
 	// are queued).
+	const bool ccd = continuous_collision && area_space.is_valid();
+	if (ccd) {
+		ccd_prev_origin.assign(all_cached_instance_origin.begin(), all_cached_instance_origin.end());
+	}
 	move_bullets(delta);
+	// 2a. Continuous collision: a bullet that crossed a target in one step
+	// stops at it (no user code: physics queries only).
+	if (ccd) {
+		continuous_collision_pass();
+	}
 	// 2b. Flight sounds: one offer per live bullet at its current pose, only
 	// when armed (one mask bit, otherwise zero per-bullet cost).
 	sound_refresh_mask();

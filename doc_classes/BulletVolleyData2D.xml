@@ -172,6 +172,9 @@
 
 			Note: You can enable the [BulletFactory2D]'s debugger to make collision shapes visible.
 		</member>
+		<member name="continuous_collision" type="bool" setter="set_continuous_collision" getter="get_continuous_collision" default="false">
+			Continuous collision for fast bullets. Off (the default), a bullet that moves farther than its own size in one physics tick can step over a thin target (a 6 px wall, a small hurtbox) between two physics steps. On, a bullet that moved farther than its own radius is checked along its path: when the path crossed a target on its [member collision_mask] that it did not already touch, the bullet is placed at the first point that touches it, and the next physics step reports the hit or bounce as usual (same signals, counts, piercing and bounces). Slow bullets move exactly as without it. Costs one shape query per fast bullet per tick (more when it actually crosses something): turn it on for fast player shots, snipers and railgun bullets, not for slow curtains.
+		</member>
 		<member name="effect_layers" type="EffectLayerData2D[]" setter="set_effect_layers" getter="get_effect_layers" default="[]">
 			Stackable sprite-effect layers (trails, spawn flashes, hit sparks, destroy explosions, bounce sparks, lifetime fizzles, manual-clear puffs). Each entry renders through its own per-frame shards: one extra draw call per animation frame while anything is visible, zero when idle. Empty (default) disables the whole feature. Assign custom SpriteFrames per layer. Cost scales with art (frames), bullets, and active one-shots, not with layer count alone.
 		</member>

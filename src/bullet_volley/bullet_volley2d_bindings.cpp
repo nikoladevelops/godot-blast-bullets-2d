@@ -663,6 +663,8 @@ void BulletVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_collision_layer_from_array", "array_of_layers"), &BulletVolley2D::set_collision_layer_from_array);
 	ClassDB::bind_method(D_METHOD("set_collision_mask_from_array", "array_of_masks"), &BulletVolley2D::set_collision_mask_from_array);
 
+	ClassDB::bind_method(D_METHOD("get_continuous_collision"), &BulletVolley2D::get_continuous_collision);
+	ClassDB::bind_method(D_METHOD("set_continuous_collision", "value"), &BulletVolley2D::set_continuous_collision);
 	ClassDB::bind_method(D_METHOD("get_monitorable"), &BulletVolley2D::get_monitorable);
 	ClassDB::bind_method(D_METHOD("set_monitorable", "value"), &BulletVolley2D::set_monitorable);
 

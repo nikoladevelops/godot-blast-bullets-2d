@@ -1934,6 +1934,12 @@
 				The collision shape currently cached for this multimesh.
 			</description>
 		</method>
+		<method name="get_continuous_collision" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether this volley's fast bullets use continuous collision (see [member BulletVolleyData2D.continuous_collision]); every spawn or reuse reads it from the spawn data.
+			</description>
+		</method>
 		<method name="get_fade_base_modulate" qualifiers="const">
 			<return type="Color" />
 			<description>
@@ -2485,6 +2491,13 @@
 			<param index="0" name="new_shape" type="Shape2D" />
 			<description>
 				Deferred twin of [method set_collision_shape_runtime]: queued on the factory's idle structural queue, so it is safe to call from collision and lifetime handlers (where a shape change is rejected).
+			</description>
+		</method>
+		<method name="set_continuous_collision">
+			<return type="void" />
+			<param index="0" name="value" type="bool" />
+			<description>
+				Turns continuous collision on or off for this volley's bullets in flight (see [member BulletVolleyData2D.continuous_collision]). The next spawn or reuse reads the spawn data again.
 			</description>
 		</method>
 		<method name="set_fade_base_modulate">

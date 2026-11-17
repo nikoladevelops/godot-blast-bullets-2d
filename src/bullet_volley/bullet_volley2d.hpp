@@ -59,13 +59,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <godot_cpp/classes/atlas_texture.hpp>
+#include <godot_cpp/classes/circle_shape2d.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance2d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
+#include <godot_cpp/classes/physics_direct_space_state2d.hpp>
 #include <godot_cpp/classes/physics_server2d.hpp>
+#include <godot_cpp/classes/physics_shape_query_parameters2d.hpp>
 #include <godot_cpp/classes/quad_mesh.hpp>
+#include <godot_cpp/classes/rectangle_shape2d.hpp>
 #include <godot_cpp/classes/shape2d.hpp>
 #include <godot_cpp/classes/sprite_frames.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -1210,6 +1214,18 @@ public:
 
 	// Saves whether the bullets can detect bodies or not
 	bool monitorable = false;
+	// Continuous collision (bullet_volley2d_ccd.cpp): a bullet that moved
+	// farther than its own radius in a tick is placed at the first target its
+	// path crossed, so the physics step reports the hit it would have skipped.
+	bool continuous_collision = false;
+	std::vector<Vector2> ccd_prev_origin;
+	Ref<PhysicsShapeQueryParameters2D> ccd_query;
+	Ref<CircleShape2D> ccd_circle;
+	Ref<RectangleShape2D> ccd_box;
+	void continuous_collision_pass();
+	bool ccd_overlaps(PhysicsDirectSpaceState2D *space, const Vector2 &at, real_t radius, const std::vector<uint64_t> &among, std::vector<uint64_t> *r_found);
+	bool get_continuous_collision() const { return continuous_collision; }
+	void set_continuous_collision(bool value) { continuous_collision = value; }
 	Ref<Shape2D> cached_collision_shape;
 
 	// Typed cache resolved once at spawn/enable via casting. Physics + debugger branch on this, no per-bullet cast.

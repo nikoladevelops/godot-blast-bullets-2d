@@ -113,6 +113,9 @@ public:
 
 	// If set to true it would mean it can detect bodies. I suggest you do NOT enable it, because it tanks performance, but I left it just in case someone is stubborn and has that need. Instead consider adding an Area2D to the body that you are trying to damage and set up its collision layer correctly so that the bullets can interact with it.
 	bool monitorable = false;
+	// Fast bullets never step over a thin target (continuous collision): see
+	// BulletVolley2D::continuous_collision_pass.
+	bool continuous_collision = false;
 
 	// False = these bullets intentionally report no hits: they still collide,
 	// die and bounce, but area_entered / body_entered / bounce_* never fire
@@ -287,6 +290,8 @@ public:
 
 	bool get_monitorable() const;
 	void set_monitorable(bool new_monitorable);
+	bool get_continuous_collision() const { return continuous_collision; }
+	void set_continuous_collision(bool value);
 
 	bool get_emit_collision_signals() const { return emit_collision_signals; }
 	void set_emit_collision_signals(bool value) {
