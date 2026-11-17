@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://stress/stress_test.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_base.png" id="e6"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1"]
+radius = 30.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 30.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3"]
+radius = 30.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_4"]
+radius = 30.0
+
+[node name="StressTest" type="Node2D"]
+script = ExtResource("e1")
+title = "Stress test"
+tip = "How many bullets hold a steady frame rate here? G ramps the load up until it drops. C shows the collision shapes."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+despawn_bounds_enabled = true
+despawn_bounds_rect = Rect2(-200, -200, 1600, 1100)
+despawn_bounds_preview = false
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 540)
+
+[node name="Spawners" type="Node2D" parent="."]
+position = Vector2(576, 300)
+
+[node name="Targets" type="Node2D" parent="."]
+
+[node name="Target1" type="Area2D" parent="Targets" groups=["enemy"]]
+position = Vector2(200, 150)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target1"]
+shape = SubResource("CircleShape2D_1")
+
+[node name="Look" type="Sprite2D" parent="Targets/Target1"]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e6")
+
+[node name="Target2" type="Area2D" parent="Targets" groups=["enemy"]]
+position = Vector2(952, 150)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target2"]
+shape = SubResource("CircleShape2D_2")
+
+[node name="Look" type="Sprite2D" parent="Targets/Target2"]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e6")
+
+[node name="Target3" type="Area2D" parent="Targets" groups=["enemy"]]
+position = Vector2(200, 470)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target3"]
+shape = SubResource("CircleShape2D_3")
+
+[node name="Look" type="Sprite2D" parent="Targets/Target3"]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e6")
+
+[node name="Target4" type="Area2D" parent="Targets" groups=["enemy"]]
+position = Vector2(952, 470)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target4"]
+shape = SubResource("CircleShape2D_4")
+
+[node name="Look" type="Sprite2D" parent="Targets/Target4"]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e6")
+
+[node name="LiveInspector" parent="." instance=ExtResource("e7")]
