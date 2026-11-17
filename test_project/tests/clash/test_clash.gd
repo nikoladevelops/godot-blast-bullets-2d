@@ -414,3 +414,120 @@ func test_an_unhandled_spawner_clash_falls_through_to_the_factory() -> void:
 	await idle(3)
 	assert_eq(on_factory.size(), 2, "both sides on the factory")
 	assert_true(on_factory.has(sp.get_live_volleys()[0]), "the spawner's bullet among them")
+
+
+# ---- Clash-aware bombs and shields (clash_bullets_in_circle / _rect).
+
+## A still bullet at `pos` armed with `rules` (8 px radius).
+func _still(pos: Vector2, rules: BulletClash2D, speed := 0.0) -> BulletVolley2D:
+	var d := H.make_volley_data(1, speed, 30.0)
+	d.transforms = [Transform2D(0.0, pos)]
+	d.collision_shape = H.make_circle_shape(8.0)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.clash_join(rules)
+	return v
+
+
+func _bomb_layer(layer: int) -> BulletClash2D:
+	var b := BulletClash2D.new()
+	b.clash_layer = layer
+	return b
+
+
+func test_a_clash_bomb_destroys_what_reacts_to_it_and_nothing_else() -> void:
+	var cancel := BulletClash2D.new()
+	cancel.response = BulletClash2D.CLASH_DESTROY
+	cancel.clash_mask = 4 # reacts to the bomb's layer
+	var deaf := BulletClash2D.new()
+	deaf.response = BulletClash2D.CLASH_DESTROY
+	deaf.clash_mask = 1 # not the bomb's layer
+	var inside := _still(Vector2(50, 0), cancel)
+	var edge := _still(Vector2(107, 0), cancel) # 100 + 8: touching the edge counts
+	var outside := _still(Vector2(130, 0), cancel)
+	var spared := _still(Vector2(-50, 0), deaf)
+	var plain := factory.spawn_volley(H.make_still_data(1)) # not armed at all
+	var seen := []
+	var bomb := _bomb_layer(4)
+	factory.bullet_clashed.connect(func(v, i, other, other_index, at): seen.append([v, i, other, other_index, at]))
+	assert_eq(factory.clash_bullets_in_circle(Vector2.ZERO, 100.0, bomb), 2, "two bullets reacted")
+	assert_false(inside.is_volley_active(), "inside: destroyed")
+	assert_false(edge.is_volley_active(), "touching the edge: destroyed")
+	assert_true(outside.is_volley_active(), "outside: untouched")
+	assert_true(spared.is_volley_active(), "its mask lacks the bomb's layer: untouched")
+	assert_true(plain.is_volley_active(), "an unarmed volley: untouched")
+	assert_eq(seen.size(), 2, "one signal per reacting bullet")
+	assert_eq(seen[0][2], bomb, "other = the bomb's BulletClash2D")
+	assert_eq(seen[0][3], -1, "other_index -1")
+
+
+func test_a_clash_bomb_counts_durability_per_call() -> void:
+	var tough := BulletClash2D.new()
+	tough.response = BulletClash2D.CLASH_DESTROY
+	tough.clash_mask = 4
+	tough.durability = 2
+	var v := _still(Vector2(10, 0), tough)
+	var bomb := _bomb_layer(4)
+	factory.clash_bullets_in_circle(Vector2.ZERO, 50.0, bomb)
+	assert_true(v.is_volley_active(), "the first pulse is one clash")
+	assert_eq(v.bullet_get_clash_count(0), 1, "counted")
+	factory.clash_bullets_in_circle(Vector2.ZERO, 50.0, bomb)
+	assert_false(v.is_volley_active(), "the second destroys it")
+
+
+func test_a_clash_shield_pushes_bouncing_bullets_out_and_back() -> void:
+	var bouncy := BulletClash2D.new()
+	bouncy.clash_mask = 4 # Bounce by default
+	var v := _still(Vector2(-60, 0), bouncy, 200.0) # flies +x, into the shield
+	factory.clash_bullets_in_circle(Vector2.ZERO, 80.0, _bomb_layer(4))
+	assert_almost_eq(v.get_bullet_transform(0).origin.distance_to(Vector2.ZERO), 88.0, 1.0, "out to the edge, just touching")
+	assert_lt(v.get_bullet_direction(0).x, -0.99, "reflected off the shield")
+	assert_true(v.is_volley_active(), "a bounce destroys nothing")
+
+
+func test_a_rect_bomb_pushes_inside_bullets_through_the_nearest_edge() -> void:
+	var bouncy := BulletClash2D.new()
+	bouncy.clash_mask = 4
+	var v := _still(Vector2(90, 0), bouncy, 0.0)
+	assert_eq(factory.clash_bullets_in_rect(Rect2(-100, -100, 200, 200), _bomb_layer(4)), 1, "reacted")
+	assert_almost_eq(v.get_bullet_transform(0).origin.x, 108.0, 1.0, "out through the right edge (10 px away) plus its radius")
+
+
+func test_clash_bombs_refuse_bad_arguments() -> void:
+	assert_eq(factory.clash_bullets_in_circle(Vector2.ZERO, 50.0, null), 0, "no clash")
+	expect_error_sequence(["clash_bullets_in_circle: clash must be a BulletClash2D (its clash_layer is what the bullets react to), nothing changed."])
+	assert_eq(factory.clash_bullets_in_circle(Vector2(NAN, 0), 50.0, BulletClash2D.new()), 0, "a NaN center")
+	assert_eq(get_errors().filter(func(e): return not e.handled).size(), 1, "one error")
+	for e in get_errors():
+		e.handled = true
+
+
+func test_clash_bomb_handlers_may_free_everything() -> void:
+	var cancel := BulletClash2D.new()
+	cancel.response = BulletClash2D.CLASH_DESTROY
+	cancel.clash_mask = 4
+	for i in 6:
+		_still(Vector2(i * 5, 0), cancel)
+	var calls := [0]
+	factory.bullet_clashed.connect(func(_v, _i, _o, _oi, _at):
+		calls[0] += 1
+		if calls[0] == 2:
+			factory.clear_active_bullets())
+	factory.clash_bullets_in_circle(Vector2.ZERO, 100.0, _bomb_layer(4))
+	assert_eq(calls[0], 2, "the clear took the rest: no signal for bullets already gone")
+	var books: Dictionary = factory.debug_assert_no_dangling()
+	assert_true(books["ok"], books["error"])
+
+
+## A handler of a post-tick stage (the clash pass) cannot start another sweep
+## of the same factory: debug_advance_time is refused for the whole sweep
+## (the nested pass would clear the contacts the outer one walks).
+func test_a_clash_handler_cannot_nest_a_sweep() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_REPORT
+	var pair := _head_on(clash)
+	var nested := []
+	factory.bullet_clashed.connect(func(_v, _i, _o, _oi, _at) -> void: nested.append(factory.debug_advance_time(1.0 / 60.0)))
+	_ticks(40)
+	assert_eq(nested, [false, false], "both nested calls refused")
+	expect_error_sequence(["BulletFactory2D::debug_advance_time: called from inside a factory tick, nothing advanced.", "BulletFactory2D::debug_advance_time: called from inside a factory tick, nothing advanced."])
+	assert_true(is_instance_valid(pair[0]), "alive")

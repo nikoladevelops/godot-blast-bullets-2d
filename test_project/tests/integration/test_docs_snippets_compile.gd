@@ -18,6 +18,7 @@ var data: BulletVolleyData2D
 var laser: LaserVolley2D
 var lasers: LaserSpawner2D
 var sparks: BulletSpawner2D
+var player_gun: BulletSpawner2D
 var coin: BulletPickupData2D
 var score: int
 func spawn_spark(_at: Vector2, _normal: Vector2) -> void: pass

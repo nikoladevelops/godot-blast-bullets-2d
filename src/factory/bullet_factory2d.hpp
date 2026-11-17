@@ -873,6 +873,12 @@ public:
 	// The last clash pass at a glance: {armed_volleys, bullets, pairs_tested,
 	// contacts, bounces, destroyed, reports, pass_usec}.
 	Dictionary debug_get_clash_stats() const;
+	// Clash-aware bombs and shields: every armed bullet in the area whose
+	// clash_mask holds clash.clash_layer reacts by its own response (Destroy,
+	// Bounce out of the area, Report) once per call. Returns how many reacted.
+	int clash_bullets_in_circle(const Vector2 &center, real_t radius, const Ref<BulletClash2D> &clash);
+	int clash_bullets_in_rect(const Rect2 &rect, const Ref<BulletClash2D> &clash);
+	int clash_bullets_in_area(const char *function_name, bool circle, const Vector2 &center, real_t radius, const Rect2 &rect, const Ref<BulletClash2D> &clash);
 	int get_flock_armed_volleys() const { return flock_armed_volleys; }
 	// The flock an empty flock slot stands for (a spawner's Flocking group
 	// with no BulletFlock2D, BulletVolley2D.flock_join(null)): one per
@@ -1099,6 +1105,9 @@ private:
 	// (free_*, reset) must not run then; they error out and suggest call_deferred.
 	// Spawning only appends, so it stays allowed.
 	bool is_iterating_bullets = false;
+	// The whole sweep (ticks AND the post-tick passes: clashes, split and
+	// emitter flushes): a handler there never starts a nested sweep.
+	bool sweep_running = false;
 
 	// Reusable per-frame iteration buffers (dense-index + the pointer that
 	// occupied that index when the snapshot was taken). Avoid 2-4 heap

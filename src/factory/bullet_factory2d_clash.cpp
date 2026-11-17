@@ -404,6 +404,164 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	return true;
 }
 
+// ---- Clash-aware bombs and shields: one clash of every armed bullet in an
+// area against `clash` (a clash body at the area). A bullet reacts when its
+// mask holds clash.clash_layer, by its OWN response: Destroy (durability),
+// Bounce (pushed out of the area and reflected off its edge), Report.
+int BulletFactory2D::clash_bullets_in_circle(const Vector2 &center, real_t radius, const Ref<BulletClash2D> &clash) {
+	return clash_bullets_in_area("clash_bullets_in_circle", true, center, radius, Rect2(), clash);
+}
+
+int BulletFactory2D::clash_bullets_in_rect(const Rect2 &rect, const Ref<BulletClash2D> &clash) {
+	return clash_bullets_in_area("clash_bullets_in_rect", false, Vector2(), 0.0, rect, clash);
+}
+
+int BulletFactory2D::clash_bullets_in_area(const char *function_name, bool circle, const Vector2 &center, real_t radius, const Rect2 &rect, const Ref<BulletClash2D> &clash) {
+	Rect2 normalized;
+	if (!area_args_valid(function_name, circle, center, radius, rect, normalized)) {
+		return 0;
+	}
+	if (clash.is_null()) {
+		UtilityFunctions::push_error(String(function_name) + ": clash must be a BulletClash2D (its clash_layer is what the bullets react to), nothing changed.");
+		return 0;
+	}
+	if (is_factory_busy) {
+		UtilityFunctions::push_error(String(function_name) + ": BulletFactory2D is busy (a sweep is running). Clash after it, e.g. from the next frame.");
+		return 0;
+	}
+	if (!is_ready || is_tearing_down) {
+		UtilityFunctions::push_error(String(function_name) + ": BulletFactory2D is not ready or is being freed. Ignoring the request.");
+		return 0;
+	}
+	struct Hit {
+		BulletVolley2D *volley;
+		uint64_t volley_id;
+		uint32_t life;
+		int bullet;
+		uint64_t owner_id;
+		BulletClash2D::ClashResponse response;
+		int durability;
+		Vector2 normal;
+		real_t push;
+		Vector2 at;
+	};
+	const uint32_t layer = clash->clash_layer;
+	std::vector<Hit> hits;
+	// ---- Gather (no user code).
+	for (const VolleyIterationEntry &entry : snapshot_volley_entries()) {
+		BulletVolley2D *volley = entry.volley;
+		if (ObjectDB::get_instance(ObjectID(entry.id)) != volley || !volley->is_active || volley->is_queued_for_deletion()) {
+			continue;
+		}
+		const BulletClash2D *rules = volley->clash_rules();
+		if (rules == nullptr || !rules->reacts_to(layer)) {
+			continue;
+		}
+		for (int bullet : volley->all_bullets_enabled_set.get_active_indexes()) {
+			if (bullet < 0 || bullet >= volley->amount_bullets || bullet >= (int)volley->all_cached_instance_origin.size()) {
+				continue;
+			}
+			const Vector2 pos = volley->all_cached_instance_origin[bullet];
+			const real_t r = volley->clash_bullet_radius(bullet) * rules->radius_scale;
+			if (!pos.is_finite() || !Math::is_finite(r)) {
+				continue;
+			}
+			Vector2 normal(1, 0);
+			real_t push = 0.0;
+			Vector2 at;
+			if (circle) {
+				const Vector2 d = pos - center;
+				const real_t dist = d.length();
+				if (!Math::is_finite(dist) || dist > radius + r) {
+					continue;
+				}
+				if (dist > (real_t)0.0001) {
+					normal = d / dist;
+				}
+				push = radius + r - dist; // out to the edge, the bullet just touching it
+				at = center + normal * radius;
+			} else {
+				const Vector2 lo = normalized.position;
+				const Vector2 hi = normalized.position + normalized.size;
+				const Vector2 nearest(Math::clamp(pos.x, lo.x, hi.x), Math::clamp(pos.y, lo.y, hi.y));
+				const Vector2 d = pos - nearest;
+				const real_t dist = d.length();
+				if (!Math::is_finite(dist) || dist > r) {
+					continue;
+				}
+				if (dist > (real_t)0.0001) {
+					normal = d / dist; // outside: away from the closest edge point
+					push = r - dist;
+					at = nearest;
+				} else {
+					// Inside: out through the nearest edge.
+					const real_t left = pos.x - lo.x, right = hi.x - pos.x, top = pos.y - lo.y, bottom = hi.y - pos.y;
+					real_t depth = left;
+					normal = Vector2(-1, 0);
+					if (right < depth) {
+						depth = right;
+						normal = Vector2(1, 0);
+					}
+					if (top < depth) {
+						depth = top;
+						normal = Vector2(0, -1);
+					}
+					if (bottom < depth) {
+						depth = bottom;
+						normal = Vector2(0, 1);
+					}
+					push = depth + r;
+					at = pos + normal * depth;
+				}
+			}
+			hits.push_back(Hit{ volley, entry.id, (uint32_t)volley->get_life_id(), bullet, volley->owner_spawner_id, rules->response, rules->durability, normal, push, at });
+		}
+	}
+	// ---- Bounces (no user code).
+	for (const Hit &h : hits) {
+		if (h.response == BulletClash2D::CLASH_BOUNCE) {
+			const BulletClash2D *rules = h.volley->clash_rules();
+			h.volley->clash_bounce(h.bullet, h.normal, rules != nullptr ? rules->bounce_strength : (real_t)1.0, h.push + (real_t)0.5);
+		}
+	}
+	// ---- Signals, then Destroy (user code: re-check everything by id).
+	const LifeWatch watch = watch_life();
+	const StringName &clash_signal = CachedStringNames2D::get().bullet_clashed;
+	auto live = [&](const Hit &h) -> bool {
+		BulletVolley2D *v = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(h.volley_id)));
+		return v == h.volley && v->is_active && !v->is_queued_for_deletion() && (uint32_t)v->get_life_id() == h.life && v->all_bullets_enabled_set.contains(h.bullet);
+	};
+	int reacted = 0;
+	for (const Hit &h : hits) {
+		if (!live(h)) {
+			continue;
+		}
+		++reacted;
+		Object *emitter = this;
+		if (h.owner_id != 0) {
+			Object *owner = ObjectDB::get_instance(ObjectID(h.owner_id));
+			emitter = owner != nullptr ? route_owned_signal2d(owner, this, clash_signal) : this;
+		}
+		if (emitter != nullptr && emitter->has_connections(clash_signal)) {
+			note_user_code();
+			emit_on2d(emitter, clash_signal, h.volley, h.bullet, clash, -1, h.at);
+			if (watch.died()) {
+				return reacted;
+			}
+			if (!live(h)) {
+				continue;
+			}
+		}
+		if (h.response == BulletClash2D::CLASH_DESTROY) {
+			h.volley->clash_hit(h.bullet, h.durability);
+			if (watch.died()) {
+				return reacted;
+			}
+		}
+	}
+	return reacted;
+}
+
 Dictionary BulletFactory2D::debug_get_clash_stats() const {
 	Dictionary d;
 	d["armed_volleys"] = clash_stats.armed_volleys;

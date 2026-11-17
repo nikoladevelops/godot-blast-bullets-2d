@@ -26,6 +26,29 @@
 				Ends a running [method hit_stop] at once and restores the [member time_scale] it had. Does nothing when none runs.
 			</description>
 		</method>
+		<method name="clash_bullets_in_circle">
+			<return type="int" />
+			<param index="0" name="center" type="Vector2" />
+			<param index="1" name="radius" type="float" />
+			<param index="2" name="clash" type="BulletClash2D" />
+			<description>
+				A clash-aware bomb or shield pulse: every armed bullet (see [BulletClash2D]) whose body touches the circle and whose [member BulletClash2D.clash_mask] holds [param clash]'s [member BulletClash2D.clash_layer] reacts ONCE by its own response: Destroy counts one clash toward its durability, Bounce pushes it out of the circle (just touching the edge) and reflects it off the edge, Report only signals. [signal bullet_clashed] fires per reacting bullet with [code]other[/code] = [param clash] and [code]other_index[/code] = -1. Bullets that do not react (another mask, no Clash group) are untouched, unlike [method clear_bullets_in_circle]. Returns how many bullets reacted. Legal inside handlers; refused while the factory is busy.
+				[codeblock]
+				var bomb := BulletClash2D.new()
+				bomb.clash_layer = 8 # enemy bullets that should be cancelled have 8 in their clash_mask
+				factory.clash_bullets_in_circle(player.global_position, 300.0, bomb)
+				[/codeblock]
+				Called every physics frame it is a shield: Bounce bullets slide off it, Destroy bullets with durability lose one per frame.
+			</description>
+		</method>
+		<method name="clash_bullets_in_rect">
+			<return type="int" />
+			<param index="0" name="rect" type="Rect2" />
+			<param index="1" name="clash" type="BulletClash2D" />
+			<description>
+				The rect twin of [method clash_bullets_in_circle]: Bounce pushes a bullet out through the nearest edge (a bullet outside but touching it, away from the closest edge point).
+			</description>
+		</method>
 		<method name="clear_active_bullets">
 			<return type="int" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
@@ -1041,7 +1064,7 @@
 			<param index="3" name="other_index" type="int" />
 			<param index="4" name="position" type="Vector2" />
 			<description>
-				A bullet started touching a bullet or laser beam it reacts to ([BulletClash2D]), live: the bullet is still alive in the handler, before its response destroys it. [param other] is the other [BulletVolley2D] ([param other_index] its bullet) or the [LaserVolley2D] ([param other_index] its beam), null when an earlier handler freed it; [param position] is where they touch. A spawner's bullets report on their spawner while it has a handler connected, else here. Fires once per side per contact (a long overlap reports once).
+				A bullet started touching a bullet or laser beam it reacts to ([BulletClash2D]), live: the bullet is still alive in the handler, before its response destroys it. [param other] is the other [BulletVolley2D] ([param other_index] its bullet), the [LaserVolley2D] ([param other_index] its beam), or the [BulletClash2D] given to [method clash_bullets_in_circle] / [method clash_bullets_in_rect] ([param other_index] -1); null when an earlier handler freed it; [param position] is where they touch. A spawner's bullets report on their spawner while it has a handler connected, else here. Fires once per side per contact (a long overlap reports once).
 			</description>
 		</signal>
 		<signal name="bullet_graze_exited">

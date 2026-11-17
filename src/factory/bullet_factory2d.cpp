@@ -669,13 +669,15 @@ void BulletFactory2D::native_physics_process(double delta) {
 	const std::shared_ptr<bool> life = alive_flag;
 	const bool &alive = *life;
 	// Every way out of the sweep (a step stopped by user code included)
-	// leaves the iteration flag down while this factory lives.
+	// leaves the iteration and sweep flags down while this factory lives.
+	sweep_running = true;
 	struct IterationScope {
 		BulletFactory2D *factory;
 		std::shared_ptr<bool> life;
 		~IterationScope() {
 			if (life != nullptr && *life) {
 				factory->is_iterating_bullets = false;
+				factory->sweep_running = false;
 			}
 		}
 	} iteration_scope{ this, life };

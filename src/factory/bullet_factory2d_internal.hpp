@@ -49,4 +49,7 @@ _ALWAYS_INLINE_ static const PoolKey *resolve_pool_key(const Ref<VolleyPoolKey2D
 	return &storage;
 }
 
+// One validation for every area query (circle or rect): reports and returns false on bad input.
+bool area_args_valid(const char *function_name, bool circle, const Vector2 &center, real_t radius, const Rect2 &rect, Rect2 &r_normalized);
+
 } // namespace BlastBullets2D

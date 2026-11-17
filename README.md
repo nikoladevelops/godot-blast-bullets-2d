@@ -71,7 +71,7 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 
 The games share a little code worth stealing: one hit handler on the factory for every bullet, a data-driven boss, a stage timeline, hit-stop through `BulletFactory2D.time_scale`, a pause menu (pausing the tree pauses the bullet world with it).
 
-### Fifteen examples ([`test_project/examples/`](test_project/examples))
+### Sixteen examples ([`test_project/examples/`](test_project/examples))
 
 Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
@@ -392,6 +392,89 @@ if not nearest.is_empty():
 </details>
 
 <details>
+<summary><b>Bullets against bullets and beams</b> (Clash)</summary>
+
+Two separate systems decide what a bullet touches:
+
+| | Collision layer / mask (Collision group of the spawn data) | Clash layer / mask ([`BulletClash2D`](#reference), Clash group of a spawner) |
+|---|---|---|
+| Touches | your nodes: `Area2D` hurtboxes, bodies, walls, TileMaps | other bullets and laser beams |
+| Detected by | Godot physics (one area per volley) | the factory's own math pass (no physics layers, no areas) |
+| Reports | `area_entered`, `body_entered`, bounces | `bullet_clashed` |
+| Costs | always on | nothing until a spawner turns its Clash group on |
+
+A `BulletClash2D` describes ONE side, like a physics body: `clash_layer` is what the bullet is, `clash_mask` what it reacts to, `response` what happens to it (Bounce, Destroy or Report).
+
+```gdscript
+# The player's shots cancel enemy bullets and fly on.
+var shots := BulletClash2D.new()
+shots.clash_layer = 1          # "I am a player shot"
+shots.clash_mask = 0           # react to nothing: keep flying
+player_gun.clash = shots      # player_gun: the BulletSpawner2D of the player's weapon
+player_gun.clash_enabled = true
+
+var enemy := BulletClash2D.new()
+enemy.clash_layer = 2
+enemy.clash_mask = 1 | 4       # react to player shots (1) and the laser below (4)
+enemy.response = BulletClash2D.CLASH_DESTROY
+enemy.durability = 1           # big bullets: take 3 shots
+spawner.clash = enemy         # spawner: the boss's BulletSpawner2D
+spawner.clash_enabled = true
+
+# A laser beam that cuts bullets (beams never react themselves).
+var cutter := BulletClash2D.new()
+cutter.clash_layer = 4
+lasers.clash = cutter         # lasers: a LaserSpawner2D
+lasers.clash_enabled = true
+
+# Bullets that bounce off each other: the defaults (Bounce, layer 1, mask 1).
+var bouncy := BulletClash2D.new()
+bouncy.with_same_volley = true          # the bullets of one shot too
+sparks.clash = bouncy
+sparks.clash_enabled = true
+
+# Score per cancelled bullet.
+spawner.bullet_clashed.connect(func(_volley, _bullet_index, _other, _other_index, _at):
+	score += 10)
+```
+
+**Clash-aware bombs and shields:** `clash_bullets_in_circle` / `clash_bullets_in_rect` act as a clash body for one moment. Only the bullets whose `clash_mask` holds the bomb's layer react, each by its own response, so a bomb can cancel enemy bullets, bounce others away and leave your own shots alone.
+
+```gdscript
+var bomb := BulletClash2D.new()
+bomb.clash_layer = 8                        # enemy rules: clash_mask includes 8
+factory.clash_bullets_in_circle(player.global_position, 300.0, bomb)
+
+# A shield: the same call every physics frame (from _physics_process) around the
+# player. Bounce bullets slide off it; Destroy bullets lose one durability per frame.
+factory.clash_bullets_in_circle(player.global_position, 60.0, bomb)
+```
+</details>
+
+<details>
+<summary><b>Game feel and boss attacks</b> (hit-stop, apply_settings)</summary>
+
+```gdscript
+# A hit-stop: the bullet world (and the spawners) slows for real seconds, then the
+# time scale it had comes back. Overlapping calls keep the longest and strongest.
+factory.hit_stop(0.08)          # a short freeze on a kill
+factory.hit_stop(0.4, 0.3)      # a moment of slow motion on a boss phase change
+
+# A boss attack in one call: unknown names are refused with a suggestion, wrong
+# types with the expected type. restore_first undoes the previous attack first.
+spawner.apply_settings({
+	"pattern_source": BulletSpawner2D.PATTERN_FROM_HELPER_MULTISPIRAL,
+	"helper_bullets_amount": 4,
+	"helper_multispiral_arms": 2,
+	"shoot_interval_sec": 0.09,
+	"spin_enabled": true,
+	"spin_speed_deg_per_sec": 140.0,
+}, true)
+spawner.restore_settings()       # back to the scene's own setup
+```
+</details>
+
+<details>
 <summary><b>Bullets that fire bullets, split or flock</b> (Emitter Bullets, Splitting, Flocking)</summary>
 
 ```gdscript
@@ -576,7 +659,7 @@ Know these before you build a game around the plugin:
 
 - **No Y-sorting.** A volley draws as one canvas item, so bullets cannot sort between your Y-sorted characters. Use `z_index` (Rendering and Material) to put bullets above or below them. Top-down, side-view and shmup games are the sweet spot.
 - **Collision shapes:** `CircleShape2D`, `RectangleShape2D` and `CapsuleShape2D` (one shape per volley; each bullet's scale applies). Other shapes fall back to a circle with an error.
-- **Bullets behave like `Area2D`s:** they detect and bounce, but they are not rigid bodies (no impulses), and bullets do not collide with each other.
+- **Bullets behave like `Area2D`s:** they detect and bounce, but they are not rigid bodies (no impulses). Bullets touch other bullets and laser beams only through the Clash group ([`BulletClash2D`](#recipes)), which measures them as circles (each shape's bounding radius).
 - **Very fast bullets** move in steps of one physics tick. A bullet that travels further than its own size in one tick can step over a thin target: make thin targets thicker, or the hitbox larger.
 - **Bullets per volley:** up to `max_bullets_per_pattern` (project setting, default 20,000). Many large volleys stacked on one spot can still overload Godot's physics broadphase; spread out, 100,000 bullets run fine.
 - **No built-in save/load or network sync** of bullets in flight (see [Multiplayer status](#multiplayer-status)).
@@ -605,7 +688,7 @@ Not covered yet: the recipe restores position, velocity and lifetime only, so ho
 
 - **In-editor docs:** every class (<kbd>F1</kbd> → `BulletSpawner2D`, `BulletFactory2D`, `BulletVolley2D`, `LaserSpawner2D`...).
 - **[QUICKSTART.md](QUICKSTART.md):** one page of common bullet-hell recipes.
-- **Examples:** [`test_project/examples/`](test_project/examples), fifteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
+- **Examples:** [`test_project/examples/`](test_project/examples), sixteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
 - **Arcane Barrage:** the full game project, for [Ko-fi](https://ko-fi.com/realnikich) and [Patreon](https://patreon.com/realnikich) supporters.
 
 <details>

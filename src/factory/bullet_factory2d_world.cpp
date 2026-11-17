@@ -243,6 +243,9 @@ struct AreaClearRecord {
 	PackedVector2Array positions;
 };
 
+} // namespace
+
+// Shared with the clash bombs (bullet_factory2d_clash.cpp).
 bool area_args_valid(const char *function_name, bool circle, const Vector2 &center, real_t radius, const Rect2 &rect, Rect2 &r_normalized) {
 	if (circle) {
 		if (!Math::is_finite(center.x) || !Math::is_finite(center.y) || !Math::is_finite(radius) || radius < 0.0) {
@@ -258,7 +261,6 @@ bool area_args_valid(const char *function_name, bool circle, const Vector2 &cent
 	r_normalized = rect.abs();
 	return true;
 }
-} // namespace
 
 bool BulletFactory2D::can_hit_mask_valid(const String &function_name, int64_t can_hit_mask, const char *tail) {
 	// A GDScript int is 64-bit; a collision mask holds 32 bits.

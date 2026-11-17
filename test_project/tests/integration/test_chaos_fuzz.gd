@@ -44,6 +44,7 @@ var targets: Array = []
 var world: Node2D
 var other_parent: Node2D
 var flock: BulletFlock2D
+var clashes: Array = [] # shared BulletClash2D resources (edited live by op 48)
 var zones: Array = []
 var sound: BulletSoundData2D
 var laser_sound: LaserSoundData2D
@@ -111,7 +112,7 @@ func before_each() -> void:
 	zones.clear()
 	skipped_ops = Array(OS.get_environment("CHAOS_SKIP").split(",", false)).map(func(x): return int(x))
 	passive_handlers = OS.get_environment("CHAOS_SKIP_HANDLERS") == "1"
-	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0}
+	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0}
 
 
 ## A spawn data template: `n` bullets of a random shape, features on by roll.
@@ -249,6 +250,9 @@ func _build_world() -> void:
 	for k in 6:
 		_add_target()
 	flock = H.make_flock(rng.randf_range(0.0, 10.0), rng.randf_range(0.0, 2.0), rng.randf_range(0.0, 2.0))
+	clashes = []
+	for k in 3:
+		clashes.append(_chaos_clash())
 	zones = [H.make_graze_zone([rng.randf_range(10.0, 60.0), rng.randf_range(60.0, 120.0)])]
 	sound = H.make_sound([BulletSoundData2D.SOUND_ON_HIT, BulletSoundData2D.SOUND_ON_SPLIT, BulletSoundData2D.SOUND_ON_CLEAR, BulletSoundData2D.SOUND_ON_GRAZE][rng.randi() % 4], rng.randi_range(1, 6))
 	laser_sound = H.make_laser_sound(rng.randi() % 14, rng.randi_range(1, 6))
@@ -360,6 +364,9 @@ func _add_spawner() -> void:
 		sp.split_data = chain
 	if rng.randf() < 0.3:
 		sp.time_scale = [0.0, 0.5, 2.0][rng.randi() % 3]
+	if rng.randf() < 0.4:
+		sp.clash = clashes[rng.randi() % clashes.size()]
+		sp.clash_enabled = true
 	if rng.randf() < 0.3:
 		sp.burst_enabled = true
 		sp.burst_count = rng.randi_range(2, 4)
@@ -406,6 +413,9 @@ func _connect_handlers(emitter: Object) -> void:
 		_handler(children, 0))
 	emitter.connect("bullet_grazed", func(_t, v, i, _z, _r) -> void:
 		stats["grazes"] += 1
+		_handler(v, i))
+	emitter.connect("bullet_clashed", func(v, i, _o, _oi, _at) -> void:
+		stats["clashes"] += 1
 		_handler(v, i))
 	if emitter.has_signal("volley_fired"):
 		emitter.connect("volley_fired", func(v, _n) -> void:
@@ -558,6 +568,9 @@ func _add_laser_spawner() -> void:
 	if rng.randf() < 0.3:
 		ls.sound_enabled = true
 		ls.sound_effects = [laser_sound]
+	if rng.randf() < 0.4:
+		ls.clash = clashes[rng.randi() % clashes.size()]
+		ls.clash_enabled = true
 	add(ls)
 	if ls.laser_target_source == LaserSpawner2D.LASER_TARGET_NODE_CHILDREN:
 		ls.laser_target_children_parent_path = ls.get_path_to(world)
@@ -668,8 +681,8 @@ func _live_target():
 
 ## One operation from an idle point (structural calls allowed).
 func _operate() -> void:
-	var roll := rng.randi() % 94
-	if roll >= 47:
+	var roll := rng.randi() % 98
+	if roll >= 49:
 		roll = 0 # half of all operations are shots
 	if skipped_ops.has(roll):
 		return
@@ -1044,6 +1057,44 @@ func _operate() -> void:
 				factory.populate_lasers_pool(rng.randi_range(1, 4), rng.randi_range(1, 3))
 			elif rng.randf() < 0.3:
 				factory.free_lasers_pool(-1 if rng.randf() < 0.5 else rng.randi_range(1, 4))
+		47:
+			# A clash-aware bomb (or shield pulse) anywhere on the battlefield.
+			stats["clash_bombs"] += 1
+			var bomb := _chaos_clash()
+			if rng.randf() < 0.5:
+				factory.clash_bullets_in_circle(Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300)), rng.randf_range(0.0, 400.0), bomb)
+			else:
+				factory.clash_bullets_in_rect(Rect2(rng.randf_range(-300, 300), rng.randf_range(-300, 300), rng.randf_range(-200, 400), rng.randf_range(-200, 400)), bomb)
+		48:
+			# Live edits of a shared clash resource, a switch, a re-arm.
+			var c: BulletClash2D = clashes[rng.randi() % clashes.size()]
+			match rng.randi() % 4:
+				0:
+					c.response = (rng.randi() % 3) as BulletClash2D.ClashResponse
+				1:
+					c.clash_mask = rng.randi_range(0, 7)
+					c.clash_layer = rng.randi_range(0, 7)
+				2:
+					c.durability = rng.randi_range(1, 3)
+					c.radius_scale = rng.randf_range(0.2, 4.0)
+				3:
+					var sp = _live_spawner()
+					if sp != null:
+						sp.clash_enabled = not sp.clash_enabled
+						sp.apply_to_live_volleys(BulletSpawner2D.LIVE_CLASH)
+
+
+func _chaos_clash() -> BulletClash2D:
+	var c := BulletClash2D.new()
+	c.response = (rng.randi() % 3) as BulletClash2D.ClashResponse
+	c.clash_layer = rng.randi_range(1, 7)
+	c.clash_mask = rng.randi_range(0, 7)
+	c.durability = rng.randi_range(1, 3)
+	c.bounce_strength = rng.randf_range(0.0, 2.0)
+	c.radius_scale = rng.randf_range(0.5, 3.0)
+	c.with_same_volley = rng.randf() < 0.3
+	c.with_same_spawner = rng.randf() < 0.7
+	return c
 
 
 func _shape_type(d: BulletVolleyData2D) -> int:

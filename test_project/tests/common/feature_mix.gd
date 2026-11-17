@@ -32,7 +32,7 @@ const FEATURES := [
 	# steering
 	"homing", "orbit", "flock", "retarget", "aimed", "follow",
 	# collision
-	"bounce", "hits", "graze",
+	"bounce", "hits", "graze", "clash",
 	# lifecycle
 	"lifetime_short", "lifetime_handler", "split", "despawn_bounds", "area_clear", "teleport",
 	"freeze_wake", "park", "pickups", "timers", "orphan", "life_times", "emitter",
@@ -262,6 +262,17 @@ func _configure() -> void:
 		sp.orbiting_enabled = true
 	if has("flock"):
 		sp.flock_enabled = true
+	if has("clash"):
+		# The ring's own bullets touch: each takes up to two clashes from its
+		# neighbours and dies at the third (later contacts: flock, bounce...).
+		var rules := BulletClash2D.new()
+		rules.response = BulletClash2D.CLASH_DESTROY
+		rules.durability = 3
+		rules.with_same_volley = true
+		rules.radius_scale = 2.5 # 5 px bullets 15 px apart on the ring: they touch
+		sp.clash = rules
+		sp.clash_enabled = true
+		sp.bullet_clashed.connect(func(_v, _i, _o, _oi, _at) -> void: _stat("clashes"))
 	if has("retarget"):
 		sp.homing_retarget_interval_sec = 0.2
 		sp.retarget_applied.connect(func(_n) -> void: _stat("retargets"))
@@ -560,6 +571,8 @@ func _evidence(f: String) -> String:
 			ok = int(stats.get("orbit_locked", 0)) > 0
 		"flock":
 			ok = int(stats.get("flock_members", 0)) > 0
+		"clash":
+			ok = int(stats.get("clashes", 0)) > 0
 		"retarget":
 			ok = int(stats.get("retargets", 0)) > 0
 		"follow":

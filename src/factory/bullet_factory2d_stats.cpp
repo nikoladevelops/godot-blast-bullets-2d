@@ -739,7 +739,7 @@ bool BulletFactory2D::debug_advance_time(double delta) {
 		UtilityFunctions::push_error("BulletFactory2D::debug_advance_time: the factory is queued for deletion, nothing advanced.");
 		return false;
 	}
-	if (is_iterating_bullets) {
+	if (is_iterating_bullets || sweep_running) {
 		UtilityFunctions::push_error("BulletFactory2D::debug_advance_time: called from inside a factory tick, nothing advanced.");
 		return false;
 	}
