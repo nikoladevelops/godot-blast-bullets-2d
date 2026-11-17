@@ -245,3 +245,66 @@ func test_a_half_second_hitch_and_a_zero_delta_stay_finite_and_consistent() -> v
 	for bad in [-0.1, INF, NAN]:
 		assert_false(factory.debug_advance_time(bad), "rejected: %s" % bad)
 		expect_error_sequence(["BulletFactory2D::debug_advance_time: delta must be finite and >= 0, nothing advanced."])
+
+
+## A frozen tick (time scale 0, a hit-stop) turns nothing: wobble, direction
+## curves and a bounce's sprite pursuit hold, and pick up where they were.
+func test_a_frozen_tick_turns_no_wobble() -> void:
+	var d := H.make_volley_data(1, 0.0, 60.0)
+	var wob := BulletWobbleData2D.new()
+	wob.enabled = true
+	wob.mode = BulletWobbleData2D.WOBBLE_LATERAL
+	wob.amplitude = 100.0
+	wob.frequency_hz = 1.0
+	wob.phase_step_per_bullet = 0.0
+	wob.face_movement_direction = false
+	d.shared_bullet_wobble_data = wob
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	step_factory(16, 1.0 / 60.0)
+	var before := v.get_bullet_direction(0)
+	factory.time_scale = 0.0
+	step_factory(6, 1.0 / 60.0)
+	assert_almost_eq(v.get_bullet_direction(0).angle(), before.angle(), 0.0001, "no heading change while frozen")
+
+
+func _curved(rot: float, x: float, y: float, mode: int) -> BulletVolley2D:
+	var d := H.make_volley_data(1, 100.0, 60.0)
+	d.transforms = [Transform2D(rot, Vector2.ZERO)]
+	var c := BulletCurvesData2D.new()
+	c.x_direction_curve = H.make_flat_curve(x)
+	c.x_direction_curve_mode = mode
+	if y != 0.0:
+		c.y_direction_curve = H.make_flat_curve(y)
+		c.y_direction_curve_mode = mode
+	c.rotate_towards_adjusted_direction = false
+	d.shared_bullet_curves_data = c
+	return factory.spawn_volley(d)
+
+
+func test_a_frozen_tick_turns_no_direction_curve() -> void:
+	var v := _curved(PI / 2.0, 0.5, 0.0, BulletCurvesData2D.Additive)
+	step_factory(1, 1.0 / 60.0)
+	var before := v.get_bullet_direction(0)
+	factory.time_scale = 0.0
+	step_factory(10, 1.0 / 60.0)
+	assert_almost_eq(v.get_bullet_direction(0).angle(), before.angle(), 0.0001, "frozen: the curve does not steer")
+
+
+func test_slow_motion_steers_a_direction_curve_by_bullet_time() -> void:
+	var normal := _curved(PI / 2.0, 0.05, 0.0, BulletCurvesData2D.Additive)
+	var slow := _curved(PI / 2.0, 0.05, 0.0, BulletCurvesData2D.Additive)
+	slow.set_time_scale(0.25)
+	step_factory(2, 1.0 / 60.0)
+	var turned_normal := absf(angle_difference(PI / 2.0, normal.get_bullet_direction(0).angle()))
+	step_factory(6, 1.0 / 60.0)
+	var turned_slow := absf(angle_difference(PI / 2.0, slow.get_bullet_direction(0).angle()))
+	assert_almost_eq(turned_slow, turned_normal, turned_normal * 0.1, "8 ticks at a quarter speed turn like 2 at full speed")
+
+
+func test_two_override_axes_ignore_the_launch_heading() -> void:
+	for rot in [0.0, PI / 2.0, 2.5]:
+		var v := _curved(rot, 0.8, 0.6, BulletCurvesData2D.Override)
+		step_factory(1, 1.0 / 60.0)
+		var dir := v.get_bullet_direction(0)
+		assert_almost_eq(dir.x, 0.8, 0.0001, "x from the curve, launch %s" % rot)
+		assert_almost_eq(dir.y, 0.6, 0.0001, "y from the curve, launch %s" % rot)

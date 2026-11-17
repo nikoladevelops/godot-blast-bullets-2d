@@ -382,7 +382,7 @@ int BulletFactory2D::end_lasers_in_area(const char *function_name, bool circle, 
 	// end_laser runs no user code (the next tick announces and signals).
 	int n = 0;
 	for (LaserVolley2D *laser : all_lasers) {
-		if (laser != nullptr && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
+		if (laser != nullptr && laser_listed(laser) && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
 			laser->end_laser(fade);
 			++n;
 		}

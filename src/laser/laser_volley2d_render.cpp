@@ -130,7 +130,26 @@ void LaserVolley2D::interpolated_points(const Beam &b, double fraction, std::vec
 			}
 			return;
 		}
-		r_points = b.points; // the head jumped (no shared path): this tick's
+		// No shared path: the head flew farther in one tick than the body is
+		// long (a fast bolt). That is flight, not a jump (a scripted jump
+		// restarts the history): every point glides from where it was drawn.
+		if (r_aligned != nullptr) {
+			*r_aligned = false;
+		}
+		if (b.prev_points.size() == b.points.size()) {
+			r_points.resize(b.points.size());
+			for (size_t k = 0; k < b.points.size(); ++k) {
+				r_points[k] = b.prev_points[k].lerp(b.points[k], f);
+			}
+			return;
+		}
+		// Another point count: the body keeps this tick's shape and glides
+		// with its head.
+		const Vector2 back = (b.prev_points.back() - b.points.back()) * ((real_t)1.0 - f);
+		r_points.resize(b.points.size());
+		for (size_t k = 0; k < b.points.size(); ++k) {
+			r_points[k] = b.points[k] + back;
+		}
 		return;
 	}
 	const bool straight = b.points.size() == 2 && b.prev_points.size() == 2;

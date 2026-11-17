@@ -131,6 +131,10 @@ void BulletVolley2D::tick(double delta) {
 // Values move_bullets computes once per tick, before the bullet loop.
 struct BulletVolley2D::MoveTick2D {
 	double delta = 0.0;
+	// Additive direction curves add their offset once per NOMINAL physics
+	// tick: delta x ticks per second (exactly 1 at the project rate and
+	// time scale 1, so slow motion steers slower and a frozen tick not at all).
+	real_t curve_add_scale = 1.0;
 	bool homing_interval_reached = false;
 	bool shared_homing = false; // the shared deque holds targets this tick
 	bool per_bullet_homing = false; // some bullet holds its own targets
@@ -259,6 +263,10 @@ void BulletVolley2D::move_bullets(double delta) {
 	const MoveTick2D t = [&]() {
 		MoveTick2D t;
 		t.delta = delta;
+		if (shared_bullet_curves_data.is_valid() || !all_bullet_curves_data.empty()) {
+			const double scale = delta * (double)Engine::get_singleton()->get_physics_ticks_per_second();
+			t.curve_add_scale = Math::abs(scale - 1.0) < 1e-6 ? (real_t)1.0 : (real_t)scale;
+		}
 		if (bounce_frames_active && (int)all_bounce_frame.size() >= amount_bullets) {
 			t.bounce_frames = all_bounce_frame.data();
 		}
@@ -678,25 +686,32 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_direction_curves(const MoveTick2D &t, 
 		*b.direction = bounce_frame_unapply(b.i, *b.direction);
 	}
 	const BulletCurvesData2D *texture_source = nullptr;
+	// Both axes are written first, then the heading is normalized ONCE (an
+	// axis never sees the other's renormalized value).
+	const Vector2 before = *b.direction;
+	Vector2 dir = before;
 	if (own_x) {
-		apply_x_direction_curve(*b.direction, b.curves);
+		write_direction_axis2d(dir, 0, b.curves->x_direction_curve_mode, get_bullet_curves_x_direction_offset(b.curves), b.curves->x_direction_curve_strength, t.curve_add_scale);
 		texture_source = b.curves;
 	} else if (t.shared_x) {
-		apply_direction_axis2d(*b.direction, 0, t.shared_x_mode, t.shared_x_offset, t.shared_x_strength);
+		write_direction_axis2d(dir, 0, t.shared_x_mode, t.shared_x_offset, t.shared_x_strength, t.curve_add_scale);
 		texture_source = t.shared_curves;
 	}
 	if (own_y) {
-		apply_y_direction_curve(*b.direction, b.curves);
+		write_direction_axis2d(dir, 1, b.curves->y_direction_curve_mode, get_bullet_curves_y_direction_offset(b.curves), b.curves->y_direction_curve_strength, t.curve_add_scale);
 		if (texture_source == nullptr) {
 			texture_source = b.curves;
 		}
 	} else if (t.shared_y) {
-		apply_direction_axis2d(*b.direction, 1, t.shared_y_mode, t.shared_y_offset, t.shared_y_strength);
+		write_direction_axis2d(dir, 1, t.shared_y_mode, t.shared_y_offset, t.shared_y_strength, t.curve_add_scale);
 		// First-wins, like the own_y branch above: a shared y-curve must not
 		// steal the facing source from the bullet's own (or shared) x-curve.
 		if (texture_source == nullptr) {
 			texture_source = t.shared_curves;
 		}
+	}
+	if (texture_source != nullptr) {
+		*b.direction = dir.length_squared() < 0.00000001 ? before : safe_normalized2d(dir);
 	}
 	if (framed) {
 		*b.direction = bounce_frame_apply(b.i, *b.direction);
@@ -745,6 +760,8 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 	if (w.has_last && Math::abs((curves_elapsed_time - delta) - w.last_time) < 1e-6) {
 		// Clock continuous: exactly the offset applied last tick.
 		prev_off = w.last_offset;
+	} else if (delta == 0.0) {
+		prev_off = now_off; // a frozen tick (time scale 0, hit-stop) moves nothing
 	} else if (prev_in && delta > 0.0) {
 		const real_t prev_base = phased ? (wobble_distance_traveled[i] - (*b.direction * all_cached_speed[i]).length() * (real_t)delta) * 0.02 : prev_t - w.delay_sec;
 		const real_t prev_damp = (w.damping_per_sec > 0.0 && prev_t > w.delay_sec) ? (real_t)Math::exp(-(double)(w.damping_per_sec * (prev_t - w.delay_sec))) : 1.0;
@@ -819,11 +836,13 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_rotation(const MoveTick2D &t, BulletSt
 	// skipped while adjust_direction_based_on_rotation owns ballistics.
 	if (t.bounce && bounce_rotate_texture && bounce_rotation_smooth > 0.0 && !adjust_direction_based_on_rotation && i < (int)bounce_visual_pending.size() && bounce_visual_pending[i] && i < (int)bounce_visual_target.size()) {
 		const Vector2 want = bounce_visual_target[i];
-		if (want.length_squared() > 0.00000001 && Math::is_finite((double)bounce_rotation_smooth) && delta > 0.0) {
-			rotate_to_target(i, want, bounce_rotation_smooth * (real_t)delta, false);
-			const Vector2 fwd = (*b.transf)[0].rotated(-cache_texture_rotation_radians);
-			if (fwd.length_squared() > 0.00000001 && fwd.normalized().dot(want.normalized()) > 0.9999) {
-				bounce_visual_pending[i] = 0;
+		if (want.length_squared() > 0.00000001 && Math::is_finite((double)bounce_rotation_smooth)) {
+			if (delta > 0.0) { // a frozen tick holds the pursuit
+				rotate_to_target(i, want, bounce_rotation_smooth * (real_t)delta, false);
+				const Vector2 fwd = (*b.transf)[0].rotated(-cache_texture_rotation_radians);
+				if (fwd.length_squared() > 0.00000001 && fwd.normalized().dot(want.normalized()) > 0.9999) {
+					bounce_visual_pending[i] = 0;
+				}
 			}
 		} else {
 			bounce_visual_pending[i] = 0;

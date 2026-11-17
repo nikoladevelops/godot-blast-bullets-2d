@@ -99,7 +99,8 @@ bool LaserVolley2D::advance_phases(double delta) {
 		const double carry = phase_time - len;
 		const LaserPhase next = (LaserPhase)(phase + 1);
 		set_phase(next);
-		phase_time = carry;
+		// FINISHED is instantaneous: its handlers read 0 s spent in it.
+		phase_time = next == PHASE_FINISHED ? 0.0 : carry;
 		if (next == PHASE_GROWING && !beams.empty()) {
 			fire_event(LaserSoundData2D::LASER_SOUND_ON_FIRE, beams[0].points.empty() ? beams[0].muzzle : beams[0].points.front());
 		}

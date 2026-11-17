@@ -236,3 +236,17 @@ func test_a_spent_bolt_ended_from_its_fading_handler_finishes_once() -> void:
 	assert_true(l.is_pooled(), "finished")
 	assert_eq(kinds.count(["phase", LaserVolley2D.PHASE_FINISHED]), 1, "FINISHED announced once (%s)" % [log_entries])
 	assert_eq(kinds.count(["finished"]), 1, "one laser_finished")
+
+
+## FINISHED is instantaneous: its handlers read no time spent in it.
+func test_the_finishing_handlers_read_no_phase_time() -> void:
+	var d := H.make_laser(0.0, 0.0, 0.125, 0.1)
+	factory.spawn_laser(d, [Transform2D(0.0, Vector2.ZERO)] as Array[Transform2D])
+	var seen := []
+	factory.laser_phase_changed.connect(func(laser: LaserVolley2D, p: int) -> void:
+		if p == LaserVolley2D.PHASE_FINISHED:
+			seen.append(laser.get_phase_time()))
+	factory.laser_finished.connect(func(laser: LaserVolley2D) -> void: seen.append(laser.get_phase_time()))
+	for i in 6:
+		step_factory(1, 0.0625)
+	assert_eq(seen, [0.0, 0.0], "0 s in FINISHED, inside both signals")

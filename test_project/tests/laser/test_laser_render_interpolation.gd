@@ -526,6 +526,18 @@ func test_a_growing_bolt_glides_instead_of_snapping() -> void:
 	assert_almost_eq(_length(mid), 240.0, 0.5, "a full-length trail keeps its length mid-frame")
 
 
+## A bolt faster than its body per tick (1600 px/s, 20 px body at 1/16 s:
+## the head flies 100 px) shares no path with last tick: it still glides.
+func test_a_bolt_faster_than_its_body_glides() -> void:
+	var d := H.make_laser(0.0, 0.0, 5.0, 0.0, 20.0)
+	d.type = LaserData2D.LASER_BOLT
+	d.speed = 1600.0
+	var l := _fire(d, Transform2D(0.0, Vector2(100, 100)))
+	assert_eq("\n".join(_check_continuity(l, 6, "fast bolt")), "", "a fast bolt never snaps a whole tick")
+	var mid: PackedVector2Array = _pts(l, 0.5)
+	assert_almost_eq(_length(mid), 20.0, 0.5, "and keeps its length mid-frame")
+
+
 func _length(p: PackedVector2Array) -> float:
 	var total := 0.0
 	for k in range(1, p.size()):

@@ -485,3 +485,12 @@ func test_a_queued_laser_is_never_listed_counted_or_ticked() -> void:
 	await idle(1)
 	assert_false(is_instance_valid(l), "deleted")
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "consistent books")
+
+
+## A laser a script queued for deletion is gone for the area enders too.
+func test_area_enders_skip_a_queued_laser() -> void:
+	var l := factory.spawn_laser(H.make_laser(0.0, 0.0, 0.0, 0.0, 200.0), [Transform2D(0.0, Vector2.ZERO)] as Array[Transform2D])
+	step_factory(1, 0.0625)
+	l.queue_free()
+	assert_eq(factory.end_lasers_in_circle(Vector2(100, 0), 5.0, false), 0, "a queued laser is not ended again")
+	assert_eq(factory.end_lasers_in_rect(Rect2(90, -5, 20, 10), false), 0, "nor by the rect")

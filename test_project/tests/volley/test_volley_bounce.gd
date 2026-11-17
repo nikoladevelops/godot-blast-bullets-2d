@@ -401,6 +401,29 @@ func test_t8_smooth_visual_pursuit_lags_then_converges() -> void:
 	assert_true(v8.debug_get_bounce_info(0).get("visual_pending", true) == false, "pursuit flag clears on arrival")
 
 
+## A frozen tick (time scale 0, a hit-stop) right after a bounce holds the
+## sprite's pursuit; it converges once time runs again.
+func test_t8b_a_frozen_tick_holds_the_visual_pursuit() -> void:
+	await _arena()
+	await _settle(factory)
+	var d := _bounce_data(Vector2.ZERO, 0.0, 300.0, [4], [4])
+	d.bounce_rotation_smooth = 3.0
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	for i in 120:
+		await physics()
+		if _bounce_body.size() >= 1:
+			break
+	await idle(1)
+	factory.time_scale = 0.0
+	step_factory(1, 1.0 / 60.0)
+	assert_true(bool(v.debug_get_bounce_info(0).get("visual_pending", false)), "a frozen tick keeps the pursuit pending")
+	factory.time_scale = 1.0
+	for i in 150:
+		await physics()
+	var lag: float = absf(wrapf(v.get_bullet_transform(0).get_rotation() - v.get_bullet_direction(0).angle(), -PI, PI))
+	assert_true(lag < 0.15, "and the sprite still converges onto the heading")
+
+
 func test_t9_mixes_homing_wobble_gravity_curves_stay_finite() -> void:
 	# BOUNCE T9 mixes: homing + wobble + gravity + curves stay finite
 	await _arena()

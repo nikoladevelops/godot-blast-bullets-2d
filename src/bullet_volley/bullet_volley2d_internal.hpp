@@ -611,6 +611,16 @@ _ALWAYS_INLINE_ void BulletVolley2D::populate_shared_curves_related_data(const R
 // One direction-curve channel on axis 0 (x) or 1 (y): Additive adds
 // offset * strength to that component, Override replaces it. A near-zero
 // result keeps the incoming heading (no stall, no snap to angle 0).
+// The raw write of one channel (no normalization): the tick writes both axes,
+// then normalizes once. add_scale scales an Additive offset (nominal ticks).
+static _ALWAYS_INLINE_ void write_direction_axis2d(Vector2 &direction, int axis, DirectionCurveMode mode, real_t offset, real_t strength, real_t add_scale) {
+	if (mode == DirectionCurveMode::Additive) {
+		direction[axis] += offset * strength * add_scale;
+	} else {
+		direction[axis] = offset * strength;
+	}
+}
+
 static _ALWAYS_INLINE_ void apply_direction_axis2d(Vector2 &direction, int axis, DirectionCurveMode mode, real_t offset, real_t strength) {
 	const Vector2 before = direction;
 	if (mode == DirectionCurveMode::Additive) {
