@@ -28,6 +28,7 @@ const ENTRIES := [
 	["EXAMPLES", "13  Pattern gallery", "res://examples/13_pattern_gallery.tscn", "Every pattern source, one after another."],
 	["EXAMPLES", "14  Curves and wobble", "res://examples/14_curves_and_wobble.tscn", "Motion shaped by curves, wobble and spin."],
 	["EXAMPLES", "15  Time and bombs", "res://examples/15_time_and_bombs.tscn", "Slow motion, area clears, despawn bounds."],
+	["TOOLS", "Stress test", "res://stress/stress_test.tscn", "Push the bullet count until the frame rate drops; collision shapes, overdrive gun."],
 	["TOOLS", "Test lab", "res://benchmark_scene/benchmark.tscn", "Every feature live: counts, collision, pools, physics rates."],
 ]
 
@@ -37,6 +38,7 @@ var _sound: AudioStreamPlayer
 
 
 func _ready() -> void:
+	get_tree().physics_interpolation = true # the backdrop bullets stay smooth above 60 Hz
 	_sound = AudioStreamPlayer.new()
 	_sound.volume_db = -12.0
 	add_child(_sound)

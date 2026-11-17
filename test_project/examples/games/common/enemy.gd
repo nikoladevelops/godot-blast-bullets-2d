@@ -86,8 +86,8 @@ func _build(enemy_type: String, health_scale: float) -> void:
 		stage.split_on_hit = false
 		stage.split_on_lifetime_over = true
 		stage.count = t.split[2]
-		stage.direction_mode = 1 # Ring
-		stage.speed_mode = 2 # From Spawn Data
+		stage.direction_mode = BulletSplitStage2D.DIRECTION_RING
+		stage.speed_mode = BulletSplitStage2D.SPEED_FROM_SPAWN_DATA
 		stage.child_data = Arsenal.bullets(t.split[0], t.split[1])
 		var split := BulletSplitData2D.new()
 		split.stages = [stage] as Array[BulletSplitStage2D]
@@ -104,7 +104,8 @@ func _ready() -> void:
 ## Flies in to `at`, fights for `stay` seconds, then leaves the way it came.
 func fly(from: Vector2, at: Vector2, stay: float) -> void:
 	global_position = from
-	var t := create_tween()
+	reset_physics_interpolation() # it starts here: no streak from the origin
+	var t := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	t.tween_property(self, "global_position", at, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_callback(func() -> void: gun.shooting_enabled = true)
 	t.tween_interval(stay)
@@ -120,6 +121,7 @@ func follow(curve: Curve2D, speed: float, head_start_px: float) -> void:
 	_speed = speed
 	_progress = head_start_px
 	global_position = curve.sample_baked(0.0)
+	reset_physics_interpolation()
 	gun.shooting_enabled = true
 
 

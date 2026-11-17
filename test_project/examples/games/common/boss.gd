@@ -95,7 +95,8 @@ func enter(at: Vector2, sway := 240.0) -> void:
 	_home = at
 	_sway = sway
 	global_position = at + Vector2(0, -320)
-	var t := create_tween()
+	reset_physics_interpolation() # it starts here: no streak from the origin
+	var t := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	t.tween_property(self, "global_position", at, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_callback(func() -> void:
 		_arrived = true
@@ -107,7 +108,8 @@ func spawners() -> Array:
 	return [gun, template, laser]
 
 
-func _process(delta: float) -> void:
+## Physics step: with physics interpolation on, Godot smooths what moves here.
+func _physics_process(delta: float) -> void:
 	if not _arrived or not alive:
 		return
 	_clock += delta

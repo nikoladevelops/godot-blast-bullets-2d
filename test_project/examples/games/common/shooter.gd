@@ -16,8 +16,10 @@ const SND_BOSS := preload("res://shared/kit/sounds/boss_warning.tres")
 const SND_PHASE := preload("res://shared/kit/sounds/phase_break.tres")
 const SND_POWER := preload("res://shared/kit/sounds/powerup.tres")
 
-@export var lives := 3
-@export var bombs := 3
+@export var lives := 6
+@export var bombs := 4
+## Every this many gems are worth an extra life.
+@export var gems_per_extra_life := 150
 
 var gems := 0
 var grazes := 0
@@ -196,7 +198,7 @@ func player_hit() -> void:
 		player.die()
 		lose("Shot down.")
 	else:
-		player.make_invulnerable(2.0)
+		player.make_invulnerable(2.5)
 
 
 ## Turns every bullet that can hit the player into gems and ends the lasers.
@@ -228,9 +230,16 @@ func _on_grazed(_target: Node2D, volley: BulletVolley2D, bullet_index: int, _zon
 
 
 func _on_gem_collected(_target: Node2D, _at: Vector2, _volley: BulletVolley2D, _bullet_index: int, value: Variant) -> void:
+	var before := gems
 	gems += int(value)
 	add_score(int(value) * 20)
 	hud.set_counter("gems", "Gems", gems)
+	@warning_ignore("integer_division") # whole lives only
+	if gems_per_extra_life > 0 and gems / gems_per_extra_life > before / gems_per_extra_life and not over:
+		lives += 1
+		factory.play_sound(SND_POWER, player.global_position)
+		hud.announce("EXTRA LIFE", Color(1.0, 0.5, 0.8), 0.5)
+		_show_stats()
 
 
 func _show_stats() -> void:

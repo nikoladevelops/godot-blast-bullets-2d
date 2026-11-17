@@ -19,7 +19,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
 	var paused := get_tree().paused
-	match event.physical_keycode:
+	var key: Key = event.physical_keycode
+	if key != KEY_P and key != KEY_ESCAPE and not (key == KEY_R and paused):
+		return # everything else (R while playing too) belongs to the game
+	# Handled first: leaving or restarting removes this node from the tree at once.
+	get_viewport().set_input_as_handled()
+	match key:
 		KEY_P:
 			set_paused(not paused)
 		KEY_ESCAPE:
@@ -28,12 +33,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			else:
 				set_paused(true)
 		KEY_R:
-			if paused:
-				get_tree().paused = false
-				get_tree().reload_current_scene()
-		_:
-			return
-	get_viewport().set_input_as_handled()
+			get_tree().paused = false
+			get_tree().reload_current_scene()
 
 
 func set_paused(on: bool) -> void:

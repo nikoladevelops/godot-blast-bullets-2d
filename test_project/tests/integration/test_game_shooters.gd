@@ -17,7 +17,8 @@ func _play(path: String) -> Node:
 	add_in_own_world(game)
 	(game.get_viewport() as SubViewport).size = Vector2i(1152, 648)
 	await idle(2)
-	game.save_name = "" # a test never writes the player's best score
+	if "save_name" in game:
+		game.save_name = "" # a test never writes the player's best score
 	return game
 
 
@@ -98,7 +99,7 @@ func test_grazing_scores_and_a_hit_costs_a_life() -> void:
 	await _end(game)
 
 
-func test_the_bomb_turns_bullets_into_gems_three_times() -> void:
+func test_the_bomb_turns_bullets_into_gems_until_none_are_left() -> void:
 	var game := await _play(STARFALL)
 	var game_factory: BulletFactory2D = game.get_node("BulletFactory2D")
 	game.begin()
@@ -109,11 +110,12 @@ func test_the_bomb_turns_bullets_into_gems_three_times() -> void:
 		await physics(1)
 		if game_factory.count_bullets_in_circle(Vector2.ZERO, 1.0e6, game.PLAYER_LAYER) >= 24:
 			break
+	var bombs: int = game.bombs
 	assert_gt(game.bomb(), 0, "the bomb made gems")
-	assert_eq(game.bombs, 2, "one bomb spent")
+	assert_eq(game.bombs, bombs - 1, "one bomb spent")
 	assert_eq(game_factory.get_nearest_bullet(Vector2.ZERO, 1.0e6, game.PLAYER_LAYER), {}, "nothing dangerous is left")
-	game.bomb()
-	game.bomb()
+	while game.bombs > 0:
+		game.bomb()
 	assert_eq(game.bomb(), 0, "no bombs left: nothing happens")
 	assert_eq(game.bombs, 0, "never below zero")
 	await physics(120)
@@ -262,3 +264,48 @@ func test_a_full_stage_start_runs_clean(path: String = use_parameters([STARFALL,
 	expect_no_errors()
 	expect_warning_sequence([])
 	await _end(game)
+
+
+func test_gems_earn_extra_lives() -> void:
+	var game := await _play(STARFALL)
+	game.begin()
+	game.run_timeline([])
+	var lives: int = game.lives
+	game.gems = game.gems_per_extra_life - 1
+	game._on_gem_collected(game.player, Vector2.ZERO, null, 0, 1)
+	assert_eq(game.lives, lives + 1, "crossing the gem mark gives a life")
+	game._on_gem_collected(game.player, Vector2.ZERO, null, 0, 1)
+	assert_eq(game.lives, lives + 1, "once per mark")
+	await _end(game)
+
+
+## R restarts while playing (the pause menu must leave the key to the game)
+## and Esc / P / R-while-paused are the pause menu's.
+func test_the_pause_menu_takes_only_its_own_keys() -> void:
+	var game := await _play(STARFALL)
+	game.begin()
+	var viewport := game.get_viewport()
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.physical_keycode = KEY_R
+	game._pause._unhandled_key_input(key)
+	assert_false(viewport.is_input_handled(), "R while playing is left to the game (restart)")
+	assert_false(game.get_tree().paused, "and nothing pauses")
+	key.physical_keycode = KEY_P
+	game._pause._unhandled_key_input(key)
+	assert_true(game.get_tree().paused, "P pauses")
+	game._pause._unhandled_key_input(key)
+	assert_false(game.get_tree().paused, "P again resumes")
+	await _end(game)
+
+
+## Smooth on every monitor: the games run with Godot's physics interpolation
+## on, the factory follows it, and leaving the scene puts the switch back.
+func test_games_run_interpolated_and_restore_the_switch(path: String = use_parameters([STARFALL, RUNNER, "res://examples/games/neon_bastion/neon_bastion.tscn", "res://examples/01_ring_turret.tscn"])) -> void:
+	assert_false(get_tree().physics_interpolation, "off outside the showcase scenes")
+	var game := await _play(path)
+	await physics(3)
+	assert_true(get_tree().physics_interpolation, "the scene turned Godot's interpolation on")
+	assert_true((game.get_node("BulletFactory2D") as BulletFactory2D).is_physics_interpolation_active(), "the factory follows it (Follow Project)")
+	await _end(game)
+	assert_false(get_tree().physics_interpolation, "restored on the way out")

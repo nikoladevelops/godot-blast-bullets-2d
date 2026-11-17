@@ -30,7 +30,7 @@ func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -
 		hp = maxi(hp - damage_of(volley, bullet_index), 0)
 		_show_hp()
 		Juice.flash($Boss/Ship)
-		if phase == 1 and hp <= MAX_HP / 2:
+		if phase == 1 and hp * 2 <= MAX_HP:
 			_enter_phase_two()
 		elif hp == 0:
 			_die()

@@ -55,11 +55,12 @@ static func bomb(factory: BulletFactory2D, at: Vector2) -> void:
 
 ## A boss going down: a chain of blasts over its body, then one big one.
 static func boss_death(factory: BulletFactory2D, center: Vector2, radius := 60.0) -> void:
-	for i in 7:
-		if not is_instance_valid(factory) or not factory.is_inside_tree():
-			return
-		explosion(factory, center + Vector2.from_angle(randf() * TAU) * randf_range(0.2, 1.0) * radius, 1)
-		await factory.get_tree().create_timer(0.12).timeout
-	if is_instance_valid(factory) and factory.is_inside_tree():
+	# A tween owned by the factory: a scene change mid-chain stops it with the factory.
+	var t := factory.create_tween()
+	for i in 7: # seven small blasts 0.12 s apart, then the big one
+		t.tween_callback(func() -> void:
+			explosion(factory, center + Vector2.from_angle(randf() * TAU) * randf_range(0.2, 1.0) * radius, 1))
+		t.tween_interval(0.12)
+	t.tween_callback(func() -> void:
 		explosion(factory, center, 2)
-		Juice.hit_stop(factory, 0.12)
+		Juice.hit_stop(factory, 0.12))

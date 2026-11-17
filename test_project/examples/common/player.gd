@@ -27,6 +27,8 @@ var weapons: Array[BulletSpawner2D] = []
 var extra_weapons: Array[int] = []
 ## On: the number keys do not switch weapons (a game that hands them out itself).
 var weapon_keys_locked := false
+## Scales the ship's own speed (the slow-motion example sets it to the factory's time_scale).
+var time_scale := 1.0
 var _invulnerable_until := 0.0
 var _blink: Tween
 @onready var _ship: AnimatedSprite2D = $Ship
@@ -45,7 +47,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	var focus := Input.is_physical_key_pressed(KEY_SHIFT)
-	position += move.limit_length(1.0) * (focus_speed if focus else speed) * delta
+	position += move.limit_length(1.0) * (focus_speed if focus else speed) * time_scale * delta
 	var area := bounds if bounds.has_area() else Rect2(Vector2.ZERO, get_viewport_rect().size)
 	position = position.clamp(area.position + Vector2(20, 20), area.end - Vector2(20, 20))
 	# The ship leans into a turn and lights its engines when it moves.

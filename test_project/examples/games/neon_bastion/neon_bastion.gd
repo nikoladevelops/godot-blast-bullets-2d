@@ -141,6 +141,7 @@ func _spawn_creep(type: String) -> Creep:
 	creep.died.connect(_on_creep_died)
 	creep.escaped.connect(_on_creep_escaped)
 	path.add_child(creep)
+	creep.reset_physics_interpolation() # it starts at the road's first point
 	return creep
 
 

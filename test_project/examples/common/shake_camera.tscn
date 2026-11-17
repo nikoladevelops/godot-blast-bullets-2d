@@ -4,4 +4,5 @@
 
 [node name="ShakeCamera" type="Camera2D"]
 anchor_mode = 0
+process_callback = 0
 script = ExtResource("1")

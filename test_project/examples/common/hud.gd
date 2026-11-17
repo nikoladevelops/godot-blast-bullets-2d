@@ -152,9 +152,9 @@ func set_bar(key: String, label: String, value: float, max_value: float, color: 
 		row.add_child(bar)
 		_bar_box.add_child(row)
 		_bars[key] = bar
-	var bar: ProgressBar = _bars[key]
-	bar.max_value = max_value
-	bar.create_tween().tween_property(bar, "value", value, 0.15)
+	var shown: ProgressBar = _bars[key]
+	shown.max_value = max_value
+	shown.create_tween().tween_property(shown, "value", value, 0.15)
 
 
 func remove_bar(key: String) -> void:
@@ -169,13 +169,13 @@ func set_counter(key: String, label: String, value: Variant) -> void:
 		var l := _label("", 18)
 		_counter_box.add_child(l)
 		_counters[key] = l
-	var l: Label = _counters[key]
+	var counter: Label = _counters[key]
 	var text := "%s  %s" % [label, value]
-	if l.text != text and l.text != "": # a small pop when it changes
-		l.pivot_offset = Vector2(0, 12)
-		l.scale = Vector2(1.18, 1.18)
-		l.create_tween().tween_property(l, "scale", Vector2.ONE, 0.15)
-	l.text = text
+	if counter.text != text and counter.text != "": # a small pop when it changes
+		counter.pivot_offset = Vector2(0, 12)
+		counter.scale = Vector2(1.18, 1.18)
+		counter.create_tween().tween_property(counter, "scale", Vector2.ONE, 0.15)
+	counter.text = text
 
 
 ## A big centred banner for a moment ("PHASE 2", "WAVE 3").

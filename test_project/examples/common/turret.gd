@@ -41,7 +41,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## The player's shots reach the factory (the weapons have no handler of their own).
-func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -> void:
+func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) -> void:
 	if target != $Hurtbox:
 		return
 	Juice.flash(_gun, Color(3.0, 2.0, 1.6))

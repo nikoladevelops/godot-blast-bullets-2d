@@ -132,6 +132,7 @@ func on_enemy_died(enemy: Node2D) -> void:
 		item.position = enemy.global_position
 		item.collected.connect(power_up)
 		add_child(item)
+		item.reset_physics_interpolation()
 
 
 ## One level up: see _apply_power for what each level adds.

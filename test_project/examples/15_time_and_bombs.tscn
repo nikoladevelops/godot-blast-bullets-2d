@@ -31,7 +31,7 @@ effect_layers = Array[EffectLayerData2D]([])
 [node name="TimeAndBombs" type="Node2D"]
 script = ExtResource("e1")
 title = "15  Time and bombs"
-tip = "Hold Q for slow motion (BulletFactory2D.time_scale). B clears the bullets around you (clear_bullets_in_circle). The dashed frame is the factory's Despawn Bounds: bullets that leave it are removed."
+tip = "Hold Q for slow motion: BulletFactory2D.time_scale slows bullets AND every spawner (yours too); T lets the ship ignore it. B clears the bullets around you (clear_bullets_in_circle). The dashed frame is the factory's Despawn Bounds: bullets that leave it are removed."
 
 [node name="SpaceBackground" parent="." instance=ExtResource("e2")]
 

@@ -24,10 +24,13 @@ static func hit_stop(factory: BulletFactory2D, seconds := 0.07, scale := 0.05) -
 	var before := factory.time_scale
 	factory.set_meta(&"hit_stop", true)
 	factory.time_scale = scale
-	await factory.get_tree().create_timer(seconds, true, false, true).timeout
-	if is_instance_valid(factory):
+	# A tween owned by the factory: it dies with it (a scene change mid hit-stop
+	# leaves nothing behind) and ignores Engine.time_scale.
+	var t := factory.create_tween().set_ignore_time_scale(true)
+	t.tween_interval(seconds)
+	t.tween_callback(func() -> void:
 		factory.time_scale = before
-		factory.remove_meta(&"hit_stop")
+		factory.remove_meta(&"hit_stop"))
 
 
 ## A bright flash on a sprite that eases back (values above 1 bloom).

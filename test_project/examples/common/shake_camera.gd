@@ -13,6 +13,9 @@ var _time := 0.0
 func _ready() -> void:
 	add_to_group(&"shake_camera")
 	anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	# With physics interpolation on, a Camera2D must update in the physics step
+	# (Godot overrides it with a warning otherwise).
+	process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	ignore_rotation = false
 
 
@@ -20,7 +23,7 @@ func add_trauma(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_time += delta
 	_trauma = maxf(_trauma - decay * delta, 0.0)
 	var power := _trauma * _trauma

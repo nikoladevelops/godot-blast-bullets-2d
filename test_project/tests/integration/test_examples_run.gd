@@ -442,9 +442,22 @@ func test_slow_motion_and_the_bomb() -> void:
 	_key(KEY_Q, true)
 	await physics(3)
 	assert_almost_eq(example_factory.time_scale, scene.SLOW, 0.001, "holding Q slows the bullet world")
+	var player: Area2D = scene.get_node("Player")
+	var turret_gun: BulletSpawner2D = scene.get_node("Turret/Spawner")
+	assert_almost_eq(player.time_scale, scene.SLOW, 0.001, "the ship slows with the world")
+	var fired := turret_gun.get_volleys_fired()
+	await physics(120)
+	var slow_shots := turret_gun.get_volleys_fired() - fired
+	_key(KEY_T, true)
+	await physics(2)
+	_key(KEY_T, false)
+	assert_almost_eq(player.time_scale, 1.0, 0.001, "T: the ship ignores the slow motion (bullet time)")
 	_key(KEY_Q, false)
 	await physics(3)
 	assert_almost_eq(example_factory.time_scale, 1.0, 0.001, "letting go resumes it")
+	fired = turret_gun.get_volleys_fired()
+	await physics(120)
+	assert_gt(turret_gun.get_volleys_fired() - fired, slow_shots * 3, "spawners fire about four times slower in slow motion (the factory's time scale reaches them)")
 	scene.get_node("Player").global_position = Vector2(576, 330)
 	await physics(40)
 	var bombed: int = scene.bomb()
@@ -477,3 +490,32 @@ func test_the_launcher_lists_every_example_and_opens_them() -> void:
 	assert_gt((launcher.get_node("BulletFactory2D") as BulletFactory2D).get_active_bullet_count(), 0, "the backdrop pattern plays")
 	launcher.queue_free()
 	await idle(2)
+
+
+## The stress test scene (on the launcher): the load controls change the
+## spawners, the overdrive gun fires its fan, the collision debugger and the
+## interpolation switch toggle, and nothing errors or warns under load.
+func test_the_stress_scene_takes_a_load() -> void:
+	var scene := await _play("res://stress/stress_test.tscn")
+	var stress_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
+	scene.set_load(12, 128)
+	assert_eq(scene.get_node("Spawners").get_child_count(), 12, "twelve spawners")
+	scene.set_overdrive(true)
+	assert_eq((scene.player.weapons[0] as BulletSpawner2D).helper_bullets_amount, 96, "overdrive: a 96-bullet fan")
+	Input.action_press(&"player_shoot")
+	for i in 150:
+		scene.player.make_invulnerable(1.0)
+		await physics(1)
+	Input.action_release(&"player_shoot")
+	assert_gt(stress_factory.get_active_bullet_count(), 5000, "thousands of bullets in the air")
+	stress_factory.is_debugger_enabled = true
+	await physics(10)
+	scene.set_overdrive(false)
+	assert_eq((scene.player.weapons[0] as BulletSpawner2D).helper_bullets_amount, 2, "back to the normal gun")
+	scene.set_load(1, 8)
+	await idle(1) # the removed spawners were queue_free()d
+	assert_eq(scene.get_node("Spawners").get_child_count(), 1, "down to one spawner")
+	expect_no_errors()
+	expect_warning_sequence([])
+	scene.queue_free()
+	await idle(3)

@@ -18,11 +18,19 @@ const ENEMY_LAYER := 4
 @export_multiline var tip := ""
 
 var hud: HUD
+var _interpolation_before := false
 @onready var factory: BulletFactory2D = $BulletFactory2D
 @onready var player: Area2D = get_node_or_null("Player")
 
 
 func _ready() -> void:
+	# Smooth on every monitor: Godot interpolates the nodes between physics
+	# ticks and the factory (physics_interpolation = Follow Project, its
+	# default) does the same for bullets and lasers. A game normally turns this
+	# on once in Project Settings (Physics > Common > Physics Interpolation);
+	# the examples switch it here so the rest of the project is untouched.
+	_interpolation_before = get_tree().physics_interpolation
+	get_tree().physics_interpolation = true
 	hud = HUD.new()
 	add_child(hud)
 	hud.set_title(title)
@@ -32,6 +40,10 @@ func _ready() -> void:
 		hud.set_weapons(player.weapon_names())
 		hud.select_weapon(player.weapon)
 		player.weapon_changed.connect(func(index: int, _weapon_name: String) -> void: hud.select_weapon(index))
+
+
+func _exit_tree() -> void:
+	get_tree().physics_interpolation = _interpolation_before
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

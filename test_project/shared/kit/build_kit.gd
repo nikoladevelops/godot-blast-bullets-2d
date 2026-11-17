@@ -53,10 +53,10 @@ func _add(frames: SpriteFrames, anim: StringName, stem: String, count: int, fps:
 		frames.add_frame(anim, _tex(stem + ".png" if count == 1 else "%s_%02d.png" % [stem, i + 1]))
 
 
-func _frames(name: String, stem: String, count: int, fps: float, loop: bool) -> SpriteFrames:
+func _frames(file: String, stem: String, count: int, fps: float, loop: bool) -> SpriteFrames:
 	var f := SpriteFrames.new()
 	_add(f, &"default", stem, count, fps, loop)
-	_save(f, OUT + "frames/%s.tres" % name)
+	_save(f, OUT + "frames/%s.tres" % file)
 	return f
 
 
@@ -88,7 +88,7 @@ func _build_frames() -> void:
 		_frames("pickup_" + item, "pickups/" + item, 1, 1.0, true)
 
 
-func _fx(name: String, frames: String, trigger: int, scale := 1.0, tint := Color.WHITE) -> EffectLayerData2D:
+func _fx(file: String, frames: String, trigger: EffectLayerData2D.EffectTrigger, scale := 1.0, tint := Color.WHITE) -> EffectLayerData2D:
 	var e := EffectLayerData2D.new()
 	e.trigger = trigger
 	e.sprite_frames = load(OUT + "frames/%s.tres" % frames)
@@ -96,7 +96,7 @@ func _fx(name: String, frames: String, trigger: int, scale := 1.0, tint := Color
 	e.self_modulate = tint
 	e.randomize_rotation = true
 	e.z_index = 20 # over the bullets
-	_save(e, OUT + "effects/%s.tres" % name)
+	_save(e, OUT + "effects/%s.tres" % file)
 	return e
 
 
@@ -145,19 +145,19 @@ func _mix(sound: Resource, stem: String, count: int, volume_db: float, pitch_spr
 	sound.max_voices = voices
 
 
-func _sound(name: String, trigger: int, stem: String, count: int, volume_db: float, pitch_spread := 1.05, min_interval := 0.03, voices := 4) -> BulletSoundData2D:
+func _sound(file: String, trigger: BulletSoundData2D.SoundTrigger, stem: String, count: int, volume_db: float, pitch_spread := 1.05, min_interval := 0.03, voices := 4) -> BulletSoundData2D:
 	var s := BulletSoundData2D.new()
 	s.trigger = trigger
 	_mix(s, stem, count, volume_db, pitch_spread, min_interval, voices)
-	_save(s, OUT + "sounds/%s.tres" % name)
+	_save(s, OUT + "sounds/%s.tres" % file)
 	return s
 
 
-func _laser_sound(name: String, trigger: int, stem: String, count: int, volume_db: float) -> LaserSoundData2D:
+func _laser_sound(file: String, trigger: LaserSoundData2D.LaserSoundTrigger, stem: String, count: int, volume_db: float) -> LaserSoundData2D:
 	var s := LaserSoundData2D.new()
 	s.trigger = trigger
 	_mix(s, stem, count, volume_db, 1.04, 0.05, 3)
-	_save(s, OUT + "sounds/%s.tres" % name)
+	_save(s, OUT + "sounds/%s.tres" % file)
 	return s
 
 
