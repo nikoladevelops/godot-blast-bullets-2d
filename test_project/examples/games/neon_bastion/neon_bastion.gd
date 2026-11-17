@@ -52,6 +52,7 @@ var _menu: PanelContainer
 var _menu_row: HBoxContainer
 var _menu_text: Label
 var _ring: Node2D
+var _catalog := {} # tower kind -> [display name, cost, about], read once from the tower scenes
 @onready var path: Path2D = $Path
 
 
@@ -65,6 +66,10 @@ func _ready() -> void:
 		pad.position = marker.position
 		$Board.add_child(pad)
 		_pads.append(pad)
+	for kind: String in TOWERS:
+		var sample: Node2D = TOWERS[kind].instantiate()
+		_catalog[kind] = [sample.display_name, sample.cost, sample.about]
+		sample.free()
 	_build_menu()
 	_ring = Node2D.new() # draws the selected tower's range over the board
 	_ring.z_index = 3
@@ -175,11 +180,10 @@ func _wave_cleared() -> void:
 # ---------------------------------------------------------------- towers
 ## Builds a tower on a free pad. False (and a buzz) when it cannot.
 func build(pad: int, kind: String) -> bool:
-	var tower: Node2D = TOWERS[kind].instantiate()
-	if towers.has(pad) or pad < 0 or pad >= _pads.size() or gold < tower.cost or over:
-		tower.free()
+	if towers.has(pad) or pad < 0 or pad >= _pads.size() or gold < _catalog[kind][1] or over:
 		factory.play_sound(SND_ERROR, Vector2.ZERO)
 		return false
+	var tower: Node2D = TOWERS[kind].instantiate()
 	gold -= tower.cost
 	tower.position = _pads[pad].position
 	$Towers.add_child(tower)
@@ -236,11 +240,9 @@ func select(pad: int) -> void:
 	else:
 		_menu_text.text = "Build a tower"
 		for kind: String in TOWERS:
-			var sample: Node2D = TOWERS[kind].instantiate()
-			var b := _button("%s   %d" % [sample.display_name, sample.cost], build.bind(pad, kind), gold >= sample.cost)
-			b.tooltip_text = sample.about
+			var b := _button("%s   %d" % [_catalog[kind][0], _catalog[kind][1]], build.bind(pad, kind), gold >= _catalog[kind][1])
+			b.tooltip_text = _catalog[kind][2]
 			_menu_row.add_child(b)
-			sample.free()
 
 
 func _pad_at(at: Vector2) -> int:

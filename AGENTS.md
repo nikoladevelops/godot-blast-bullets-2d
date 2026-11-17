@@ -44,6 +44,7 @@ is not an explanation; skipping a step is.
 |  |  | 29 | Runtime control, colors, per-bullet lifetimes, scale-in, interpolation |
 |  |  | 30 | Sprite animations (src/sprite/: SpriteFrames rules, frame reader, frame cache) |
 |  |  | 31 | Rules for automated bug hunters (other models): Godot facts, false-positive traps, report format |
+|  |  | 32 | The showcase: asset kit, examples, games, launcher, look checks |
 
 ## 0. Golden rules
 
@@ -94,7 +95,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 263 files / 2891 tests, ~40 s, leak-checked
+python3 tools/run_tests.py                                       # 265 files / 2918 tests, ~40 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -1289,6 +1290,9 @@ replayed once on resume.
 | Every user-code channel runs inside ONE scope; inside it a free() of a plugin object acts like queue_free() (valid now, gone after the frame, books exact) and structural calls are refused with one text; outside it free() deletes at once and structural calls run (a physics frame included) | `integration/test_user_code_scope`, `integration/test_free_model`, `regression/test_deferred_matrix`, `factory/test_factory_handler_rejects` |
 | Internal drawings (graze rings, despawn preview, laser debug overlay, debugger shapes, trail and one-shot effect shards, the pattern preview) are canvas items: no node, no tree signal, no user code when shown or hidden, never saved; pixel-identical to the old nodes. Shards follow their owner's effective texture filter / repeat (resynced on its redraw) | `spawner/test_spawner_graze_preview`, `factory/test_factory_despawn_preview`, `laser/test_laser_debugger`, `volley/test_volley_fx_layers` (`test_effect_shards_are_canvas_items_without_nodes`), `spawner/test_spawner_preview_pose`, `integration/test_reentrant_frees` |
 | A game session plays the same in every cycle (grazes, hits, kills), keeps the game's data, and ends each cycle at the same Object / Node counts once the pools are emptied | `integration/test_gameplay_soak` |
+| `BulletVolleyData2D.texture` draws one image as a one-frame animation (`shown_frames()`: `sprite_frames` wins, the built frames are cached per texture and dropped on a new one); every "does this data have art" check goes through `shown_frames()` | `factory/test_factory_api_surface` |
+| `homing_warn_when_no_target` off silences only the "source set up right, found nobody" warning (empty group, nobody named, nobody in range); setup mistakes (empty group name, dead path) still warn; a change re-arms the once-latch | `spawner/test_spawner_homing_sources` |
+| Sound On Any Hit plays on every counted hit beside On Destroy / On Hit, a split's silenced death included (the effect trigger's twin) | `sound/test_sound_triggers` |
 | Every split request drop runs under the factory's guard (flush end and stopped path); every plugin node holding user Resources refuses a free from its own destructor (`destroying`), attachments included; `populate_lasers_pool` takes the operation guard | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
@@ -1676,6 +1680,7 @@ project's `.so`). For quick numeric comparisons load two
   Godot's RTLD_DEEPBIND; leak gate off: a sanitizer runtime makes every file
   report Orphan StringNames; wall-clock budgets scale through
   `BLAST_TIME_BUDGET_SCALE` / `BlastTest.time_budget_ms`).
+- Showcase (`tools/showcase/`): `run.sh <out> <frame> <keys> <scenes...>` runs scenes in a real window and builds a contact sheet (`shot.gd`: screenshots at physics frames, held keys, an optional driver script with `step(tree, scene, frame)`; drivers in `drivers/`, `abuse.gd` restarts and changes scenes mid-fight); `check.sh [scenes]` verifies every property name written in a `.tscn` (`check_scenes.gd`: an unknown property in a hand-written scene is silent in Godot); `tscn.py` + `gen_*.py` wrote the game scenes (authoring help, the scenes are edited in the editor afterwards). A `--script` path is resolved against the PROJECT: pass an absolute path.
 - Extra projects: `sync_project_folders.py` copies the built addon into every
   `extraProjectFolders` entry of `config.json` after each successful build
   (missing or non-Godot folders are skipped with one line); `manage_extra_folders.py`
@@ -1823,7 +1828,7 @@ emits `GRAZE_POINT_TARGET_BIT | index` ids and belongs in
 | Piece | Where | Notes |
 |---|---|---|
 | Mix part | `data/sound_mix2d.*`, `sound_mix_{declarations,accessors,binds}2d.inc` | `SoundMix2D`: HOW a sound plays (streams + stream mode, mix, spatial, audibility, limits, fades, ducking, priority, `follow`), a plain C++ base every sound resource inherits next to `Resource`; the `.inc` files generate its declarations, validated accessors (texts name `SOUND_DATA_NAME`) and binds in each class (hooks `SOUND_MIX_TRIGGER_BINDS()` / `SOUND_MIX_LIMIT_BINDS()` keep the inspector order). The mixer reads only `SoundMix2D` (`sound_resource()`, `sound_trigger()`, `sound_mix_of2d(obj)`) |
-| Entry resources | `data/bullet_sound_data2d.*`, `data/laser_sound_data2d.*` | WHEN it plays: `BulletSoundData2D` (13 SOUND_ON_* ids, ring/zone filters, volley-amount gate, `follow_bullet`); `LaserSoundData2D` (14 LASER_SOUND_ON_* ids: Shot 0, Telegraph 1, Charge 2, Fire 3, Active 4, Hit 5, Pierce Start 6, Pierce End 7, Wall Hit 8, Graze 9, Graze Exit 10, Finish 11, Ended Early 12, Despawn 13; ring/zone filters, `follow_beam`, `follow_point` Tip/Muzzle; the mix enums bound on it too). Both serialized: never renumber |
+| Entry resources | `data/bullet_sound_data2d.*`, `data/laser_sound_data2d.*` | WHEN it plays: `BulletSoundData2D` (14 SOUND_ON_* ids; On Hit = a survived hit, On Destroy = the killing one, On Any Hit (13) = both, fired before the disable like On Destroy, ring/zone filters, volley-amount gate, `follow_bullet`); `LaserSoundData2D` (14 LASER_SOUND_ON_* ids: Shot 0, Telegraph 1, Charge 2, Fire 3, Active 4, Hit 5, Pierce Start 6, Pierce End 7, Wall Hit 8, Graze 9, Graze Exit 10, Finish 11, Ended Early 12, Despawn 13; ring/zone filters, `follow_beam`, `follow_point` Tip/Muzzle; the mix enums bound on it too). Both serialized: never renumber |
 | Laser arming | `laser/laser_volley2d.cpp`, `_tick.cpp` | `sound_set_effects` / `sound_arm` take `LaserSoundData2D` only; `sound_fire(trigger, pos, beam, ring, zone)` at every event site (before the event's signal); On Active once per live beam per hitting tick at `sound_beam_point`; `charge_sounded` / `ended_early` reset in `begin_life`; a followed voice rides `beam_point` while `beam_sounds` (SoundFollowKind2D LASER_TIP / LASER_MUZZLE) |
 | Volley arming | `bullet_volley/bullet_volley2d_sound.cpp` | `sound_set_effects` (factory volleys), `sound_arm_from_spawner` (spawner volleys); trigger sites call `sound_fire`, On Flight calls `sound_fire_flight` from the tick |
 | Factory hatch | `factory/bullet_factory2d_sound.cpp` | `sound_offer` (volleys and spawner), `play_sound` (manual), debug readouts |
@@ -2435,3 +2440,40 @@ silent getters and its `time_scale` readout; `debug_assert_no_dangling`
 after a same-frame `queue_free`; emitter `max_shots` counting failed chance
 rolls; homing reach while gated; laser graze not swept;
 `debugger_max_providers` vs the laser overlay; the +-400000 world box.
+
+## 32. The showcase (asset kit, examples, games, launcher)
+
+`test_project/main.tscn` is the launcher (`launcher/launcher.gd`: one card per
+entry of `ENTRIES`; a missing scene is skipped). Esc in an example, a game or
+the test lab returns to it.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Art | `shared/art_src/make_{bullets,ships,units,effects,backgrounds}.py`, `make_all.py` | deterministic generators: numpy signed-distance drawing (`kit.py`, 4x supersampled) for bullets and effects, SVG through VectorCraft's headless CLI (`svgkit.py`, `flatpak run --command=vectorcraft-cli ... convert`) for ships, towers, creeps, pickups; PhotoCraft finishes the nebula. One palette (`palette.py`). `ART_OUT=<dir>` previews elsewhere. Read the PNG (and a windowed screenshot) before keeping a change |
+| Sound | `make_game_sounds.py`, `make_music.py`, `synth.py` (older sets: `make_sounds.py`) | numpy synthesis mastered through SoundCraft's CLI (`soundcraft-cli script`); music loops place every note modulo the loop length and keep the second of two mastered passes (seamless), ffmpeg encodes Ogg. Nobody listened to them when they were made: measure (peak, RMS, band balance) and have a human listen |
+| Kit | `shared/kit/build_kit.tscn` (`build_kit.gd`) | builds `shared/kit/{frames,effects,sounds,ui}` from the files: rerun after regenerating art (`godot --headless --path test_project res://shared/kit/build_kit.tscn`). A builder is a scene, never `extends SceneTree` (test lint R1 covers all of test_project) |
+| Examples | `examples/NN_*.tscn` + `examples/common/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory. `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
+| Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose), `shooter.gd` (one hit handler, lives, bombs, graze, gems, a stage timeline), `boss.gd` (phases and attacks as Dictionaries of spawner properties, defaults restored between attacks), `enemy.gd`, `arsenal.gd` (`configure()` errors on an unknown property name). Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
+
+Facts learned building it:
+- HDR 2D is on (`rendering/viewport/hdr_2d`): a modulate above 1 blooms in
+  `examples/common/world_environment.tscn`. A large bright Control (a wall, a
+  filled preview) blooms over the whole screen: keep big surfaces under 1.
+- A hit spark for bullets that die on their first hit is `EFFECT_ON_ANY_HIT`
+  (and `SOUND_ON_ANY_HIT`); On Hit never fires for them.
+- A weapon or tower takes its hits from its OWN spawner's signals
+  (`weapon.area_entered`, split children included; `laser_hit` on a
+  LaserSpawner2D): no custom data needed for per-tower damage. A tower that can
+  be sold sets `orphaned_volleys` to Clear.
+- A homing target path may name a node whose spawner is its child (the Halo
+  tower orbits the tower itself: Homing Node Path + Orbiting).
+- GDScript: `const S := BulletSpawner2D` is not a constant expression, a
+  script function named `_set` clashes with `Object._set`, a Control has no
+  `global_rotation` (a top-level Node2D holds a level health bar).
+- Godot leaks the old playback when a PLAYING `AudioStreamPlayer(2D)` is
+  restarted one frame before the process quits (probed with plain nodes: 3
+  leaked instances; `stop()` or `queue_free()` leak nothing): an exit-time leak
+  line that names an `AudioStreamPlayback` after a look check is that, not the
+  plugin.
+- The scratch folder of a session does not survive a reboot: helpers that
+  matter live in `tools/showcase/`.

@@ -60,21 +60,42 @@ Every clip and screenshot below is **Arcane Barrage**, a complete bullet-hell ga
 
 ## Learn from the examples
 
-[`test_project/examples/`](test_project/examples) holds nine small scenes, each a few nodes and one short script. Open `test_project/` in Godot, open a scene and press <kbd>F6</kbd>. In every example: <kbd>WASD</kbd> or the arrow keys move, hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons (Rapid, Spread, Homing, Nova); enemy turrets track you, hits spark and bosses explode.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, fifteen feature examples and the test lab. <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts, <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+
+### Three small games ([`test_project/examples/games/`](test_project/examples/games))
+
+| | | |
+|---|---|---|
+| <img src="showcase/screenshots/neon_bastion.jpg" alt="Neon Bastion, a tower defense" width="250"/> | <img src="showcase/screenshots/starfall.jpg" alt="Starfall, a bullet hell" width="250"/> | <img src="showcase/screenshots/void_runner.jpg" alt="Void Runner, a shmup" width="250"/> |
+| **Neon Bastion**, a tower defense. Five towers, each one spawner set up in the inspector: aimed bolts, homing missiles that split into shards, a tracking laser that pierces, shells that burst into rings, a shield of orbiting orbs. Ten waves, build / upgrade / sell. | **Starfall**, a bullet hell. Three stages and three bosses described as data (a boss attack is a Dictionary of spawner properties): emitter bullets, a homing flock, sweeping lasers. Graze for score; a bomb turns every bullet into gems. | **Void Runner**, a shmup. Formations fly along curves, carriers drop power-ups that upgrade the player's weapon spawners, a mid-boss and a final boss. |
+
+The games share a little code worth stealing: one hit handler on the factory for every bullet, a data-driven boss, a stage timeline, hit-stop through `BulletFactory2D.time_scale`, a pause menu (pausing the tree pauses the bullet world with it).
+
+### Fifteen examples ([`test_project/examples/`](test_project/examples))
+
+Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
 | Scene | Shows |
 |---|---|
-| `01_ring_turret` | a spinning ring pattern set up entirely in the inspector, and reacting to hits |
-| `02_homing` | bullets that chase the player, retargeted to the mouse while you hold the button |
+| `01_ring_turret` | the smallest setup: one spawner configured in the inspector (a ring that spins), one hit handler |
+| `02_homing` | bullets that chase the player, retargeted to the mouse while you hold the right button |
 | `03_graze_score` | points for near misses with a two-ring graze zone |
-| `04_laser` | a charging beam that sweeps the arena |
-| `05_split` | slow orbs that burst into rings of small bullets |
-| `06_boss_phases` | a boss that changes its attack at half health, and your ship's gun hitting it |
-| `07_player_gun` | a complete small fight: a gun that fires while you hold the button, ONE hit handler on the factory with damage from custom data, a boss strafing along a `Path2D`, a bomb that clears only the boss's bullets |
+| `04_laser` | a charging beam that sweeps the arena: phases, looks and sounds of a `LaserData2D` |
+| `05_split` | orbs that burst into a ring, whose bullets split again |
+| `06_boss_phases` | a boss that changes its attack at half health: phases are properties changed at the right moment |
+| `07_player_gun` | a complete small fight: hold-to-fire weapons, ONE hit handler on the factory with damage from custom data, a boss strafing along a `Path2D`, a bomb that clears only the boss's bullets |
 | `08_gem_pickups` | a bomb (B) that turns every bullet that can hit you into gems: they burst out, a magnet pulls them in, each one chimes and counts |
-| `09_shmup_boss` | a complete small shmup fight: a strafing boss with three phases and a rage, patterns that switch, per-phase bullet colors, health bars, victory and death screens (R restarts) |
+| `09_shmup_boss` | a three-phase boss with a rage, patterns that switch, per-phase bullet colors, health bars, victory and death screens |
+| `10_emitter_bullets` | bullets that shoot: carriers firing another spawner's pattern on a timer |
+| `11_flocking_swarm` | a homing swarm that behaves like a flock (F switches flocking off and on) |
+| `12_bounce_and_sound` | ricochets off walls, with sparks and mixed sound on every bounce |
+| `13_pattern_gallery` | every pattern source, one after another, with the spawner's own preview |
+| `14_curves_and_wobble` | motion from resources alone: a speed curve, wobble, acceleration and spin, per-bullet colors |
+| `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
 
-The rest of `test_project/` is the test lab: a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates), and the automated test suites. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
+The art, sounds and music of the test project are generated: the scripts in [`test_project/shared/art_src/`](test_project/shared/art_src) draw every sprite, effect and background and synthesize every sound, and [`test_project/shared/kit/`](test_project/shared/kit) holds the resources the scenes share (sprite frames, effect layers, sound entries, the UI theme).
+
+The test lab (`benchmark_scene/benchmark.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
 ## Install
 
@@ -99,7 +120,7 @@ You need three things:
 1. **Add a `BulletFactory2D`** to your level scene.
 2. **Add a `BulletSpawner2D`** (as a child of your boss, or anywhere). It finds the factory by itself.
 3. **Give it bullets:** in the inspector, **Setup → Spawn Data → New BulletVolleyData2D**, then open it and set:
-   - **Appearance → Sprite Frames:** a `SpriteFrames` with your bullet art. Draw bullets **facing right**.
+   - **Appearance → Texture:** your bullet image (or **Sprite Frames** for an animated bullet). Draw bullets **facing right**.
    - **Movement Speed → Shared Bullet Speed Data → New BulletSpeedData2D**, and set its **Speed** (try `200`). *Speed defaults to 0: without this the bullets stand still.*
    - **Collision → Collision Shape** (a `CircleShape2D` is the cheapest), plus **Collision Layer** and **Collision Mask** (what the bullets are, and what they hit).
 4. **Pick a pattern:** **Patterns → Pattern Source → Spiral** (or any other) and set **Helper Bullets Amount**. The editor draws a dot and an arrow for every bullet that will spawn.
@@ -424,7 +445,7 @@ A `BulletSoundData2D` says WHEN it plays (`trigger`) and HOW. Give a spawner a l
 ```gdscript
 # Hits: five variations, never the same one twice in a row, a little pitch and volume variety.
 var hit := BulletSoundData2D.new()
-hit.trigger = BulletSoundData2D.SOUND_ON_HIT     # also On Shot, Bounce, Graze, Flight, Split, Lifetime Over, Despawn...
+hit.trigger = BulletSoundData2D.SOUND_ON_ANY_HIT # every hit, the killing one too (On Hit: only hits a bullet survives); also On Shot, Bounce, Graze, Flight, Split...
 hit.streams = [preload("res://sfx/hit_1.wav"), preload("res://sfx/hit_2.wav"), preload("res://sfx/hit_3.wav")]
 hit.stream_mode = BulletSoundData2D.STREAM_RANDOM   # or WEIGHTED (stream_weights), SEQUENCE, SHUFFLE
 hit.random_pitch_min = 0.9                          # each play: pitch x a roll in 0.9..1.1
@@ -583,7 +604,7 @@ Not covered yet: the recipe restores position, velocity and lifetime only, so ho
 
 - **In-editor docs:** every class (<kbd>F1</kbd> → `BulletSpawner2D`, `BulletFactory2D`, `BulletVolley2D`, `LaserSpawner2D`...).
 - **[QUICKSTART.md](QUICKSTART.md):** one page of common bullet-hell recipes.
-- **Examples:** [`test_project/examples/`](test_project/examples), six small scenes (see [Learn from the examples](#learn-from-the-examples)).
+- **Examples:** [`test_project/examples/`](test_project/examples), fifteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
 - **Arcane Barrage:** the full game project, for [Ko-fi](https://ko-fi.com/realnikich) and [Patreon](https://patreon.com/realnikich) supporters.
 
 <details>
