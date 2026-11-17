@@ -2445,7 +2445,12 @@ rolls; homing reach while gated; laser graze not swept;
 
 `test_project/main.tscn` is the launcher (`launcher/launcher.gd`: one card per
 entry of `ENTRIES`; a missing scene is skipped). Esc in an example, a game or
-the test lab returns to it.
+the test lab returns to it. `stress/stress_test.tscn` is the stress scene (load
+ramp, overdrive gun, live `get_frame_stats()`, collision shapes, interpolation
+and VSync toggles). Before committing showcase scripts run
+`tools/showcase/gdscript_warnings.sh` (Godot shows GDScript warnings only in
+the editor: the script turns them into errors through a temporary
+`override.cfg`); it must print `0 GDScript warning(s)`.
 
 | Piece | Where | Notes |
 |---|---|---|
@@ -2477,3 +2482,15 @@ Facts learned building it:
   plugin.
 - The scratch folder of a session does not survive a reboot: helpers that
   matter live in `tools/showcase/`.
+- Smoothness: `example.gd` and the launcher switch
+  `SceneTree.physics_interpolation` on (restored on exit; the factory follows
+  it through Follow Project). Everything that moves does it in
+  `_physics_process` or a `TWEEN_PROCESS_PHYSICS` tween, a node placed by a
+  script calls `reset_physics_interpolation()`, and a Camera2D runs with
+  `process_callback` Physics (Godot warns otherwise).
+- A `SceneTree.create_timer` callback that captures a node outlives a scene
+  change ("Lambda capture at index 0 was freed"): delayed effects use a tween
+  owned by the factory, which dies with it.
+- Bullets never collide with bullets (a volley's area is not reported to
+  another volley; probed with two volleys on each other's layer, monitorable
+  on: 0 hits, 0 bounces).
