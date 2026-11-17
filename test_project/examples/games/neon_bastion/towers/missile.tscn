@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/towers/missile_1.png" id="e1"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/missile_2.png" id="e2"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/missile_3.png" id="e3"]
+[ext_resource type="Script" path="res://examples/games/neon_bastion/tower.gd" id="e4"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_shard_amber.tres" id="e5"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/explosion_small.tres" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_amber.tres" id="e7"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_homing.tres" id="e8"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/explosion.tres" id="e9"]
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
+speed = 330.0
+max_speed = 330.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
+sprite_frames = ExtResource("e5")
+texture_size = Vector2(34, 34)
+max_life_time = 0.22
+scale_in_sec = 0.0
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("CircleShape2D_2")
+fade_out_sec = 0.1
+
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_4"]
+split_on_hit = true
+split_on_lifetime_over = true
+count = 8
+direction_mode = 1
+speed_mode = 2
+child_data = SubResource("BulletVolleyData2D_3")
+
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_5"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_4")])
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_6"]
+speed = 240.0
+max_speed = 620.0
+acceleration = 900.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_7"]
+radius = 7.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_8"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(48, 48)
+max_life_time = 1.6
+scale_in_sec = 0.0
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_6")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("CircleShape2D_7")
+homing_take_control_of_texture_rotation = true
+effect_layers = Array[EffectLayerData2D]([ExtResource("e6")])
+
+[node name="Missile" type="Node2D"]
+script = ExtResource("e4")
+display_name = "Missile"
+about = "Homing missiles that burst into shards: splash damage."
+cost = 140
+range_px = 260.0
+damage = PackedInt32Array(3, 5, 8)
+interval = PackedFloat32Array(1.3, 1.1, 0.9)
+amount = PackedInt32Array(1, 2, 3)
+heads = Array[Texture2D]([ExtResource("e1"), ExtResource("e2"), ExtResource("e3")])
+
+[node name="Head" type="Sprite2D" parent="."]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e1")
+z_index = 2
+
+[node name="Weapon" type="BulletSpawner2D" parent="."]
+spawn_data = SubResource("BulletVolleyData2D_8")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_spread = 0.7
+helper_fan_direction_angle = 0.0
+shooting_enabled = false
+shoot_interval_sec = 1.3
+homing_enabled = true
+homing_mode = 1
+homing_node_group = &"creep"
+homing_smoothing = 9.0
+homing_take_control_of_texture_rotation = true
+homing_max_detection_range = 420.0
+split_enabled = true
+split_data = SubResource("BulletSplitData2D_5")
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e8"), ExtResource("e9")])

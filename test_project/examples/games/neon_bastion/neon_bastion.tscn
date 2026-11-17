@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/neon_bastion/neon_bastion.gd" id="e1"]
+[ext_resource type="AudioStream" path="res://shared/sound/music/bastion.ogg" id="e2"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e5"]
+[ext_resource type="Texture2D" path="res://shared/art/background/grid.png" id="e6"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
+
+[sub_resource type="Curve2D" id="Curve2D_1"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, -60, 180, 0, 0, 0, 0, 300, 180, 0, 0, 0, 0, 300, 390, 0, 0, 0, 0, 620, 390, 0, 0, 0, 0, 620, 170, 0, 0, 0, 0, 900, 170, 0, 0, 0, 0, 900, 490, 0, 0, 0, 0, 1260, 490)
+}
+point_count = 8
+
+[node name="NeonBastion" type="Node2D"]
+script = ExtResource("e1")
+title = "Neon Bastion"
+how_to_play = "Creeps follow the road to your core. Click a pad to build a tower,
+click a tower to upgrade or sell it. Ten waves; the last one brings a titan."
+music = ExtResource("e2")
+save_name = "neon_bastion"
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e3")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e4")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e5")]
+
+[node name="Floor" type="TextureRect" parent="."]
+offset_left = -200.0
+offset_top = -200.0
+offset_right = 1500.0
+offset_bottom = 900.0
+texture = ExtResource("e6")
+stretch_mode = 1
+modulate = Color(1.5, 1.5, 1.7, 1)
+mouse_filter = 2
+
+[node name="Board" type="Node2D" parent="."]
+
+[node name="Path" type="Path2D" parent="."]
+curve = SubResource("Curve2D_1")
+
+[node name="Pads" type="Node2D" parent="."]
+
+[node name="Pad1" type="Marker2D" parent="Pads"]
+position = Vector2(180, 290)
+
+[node name="Pad2" type="Marker2D" parent="Pads"]
+position = Vector2(420, 280)
+
+[node name="Pad3" type="Marker2D" parent="Pads"]
+position = Vector2(460, 480)
+
+[node name="Pad4" type="Marker2D" parent="Pads"]
+position = Vector2(740, 290)
+
+[node name="Pad5" type="Marker2D" parent="Pads"]
+position = Vector2(760, 80)
+
+[node name="Pad6" type="Marker2D" parent="Pads"]
+position = Vector2(1010, 330)
+
+[node name="Pad7" type="Marker2D" parent="Pads"]
+position = Vector2(780, 580)
+
+[node name="Pad8" type="Marker2D" parent="Pads"]
+position = Vector2(480, 90)
+
+[node name="Pad9" type="Marker2D" parent="Pads"]
+position = Vector2(200, 80)
+
+[node name="Pad10" type="Marker2D" parent="Pads"]
+position = Vector2(1040, 590)
+
+[node name="Towers" type="Node2D" parent="."]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="LiveInspector" parent="." instance=ExtResource("e7")]

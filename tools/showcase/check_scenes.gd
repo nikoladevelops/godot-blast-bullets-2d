@@ -50,8 +50,9 @@ func _check(path: String) -> int:
 		elif line.begins_with("["):
 			skip = true
 		elif not skip and line.contains(" = ") and not line.begins_with(" ") and not line.begins_with("\t") and not line.begins_with('"') and not line.begins_with("}"):
-			var key := line.get_slice(" = ", 0).get_slice("/", 0)
-			var ok: bool = (key in node) if node != null else known.has(key)
+			var full := line.get_slice(" = ", 0)
+			var key := full.get_slice("/", 0)
+			var ok: bool = (key in node) if node != null else (known.has(full) or known.has(key))
 			if not ok:
 				print("%s: unknown property '%s' in %s" % [path, key, where])
 				bad += 1

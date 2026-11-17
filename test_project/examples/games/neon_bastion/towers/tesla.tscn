@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/towers/tesla_1.png" id="e1"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/tesla_2.png" id="e2"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/tesla_3.png" id="e3"]
+[ext_resource type="Script" path="res://examples/games/neon_bastion/tower.gd" id="e4"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_orb.tres" id="e5"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_impact.tres" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_beam.tres" id="e7"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="e8"]
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_1"]
+frames = ExtResource("e5")
+scale = Vector2(0.35, 0.35)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_2"]
+frames = ExtResource("e6")
+scale = Vector2(0.6, 0.6)
+
+[sub_resource type="LaserData2D" id="LaserData2D_3"]
+length = 230.0
+width = 10.0
+charge_sec = 0.0
+grow_sec = 0.05
+active_sec = 0.45
+fade_sec = 0.12
+aim = 1
+turn_rate_degrees = 720.0
+collision_mask = 4
+collide_with_bodies = false
+collide_with_areas = true
+pierce_limit = 2
+hit_interval_sec = 0.12
+modulate = Color(1.0, 0.75, 2.0, 1)
+body_frames = ExtResource("e7")
+body_mode = 1
+body_scroll_speed = 500.0
+muzzle_look = SubResource("LaserSpriteLook2D_1")
+pierce_look = SubResource("LaserSpriteLook2D_2")
+
+[node name="Tesla" type="Node2D"]
+script = ExtResource("e4")
+display_name = "Tesla"
+about = "A beam that locks on and pierces through two creeps."
+cost = 160
+range_px = 230.0
+damage = PackedInt32Array(1, 2, 3)
+interval = PackedFloat32Array(1.0, 0.85, 0.7)
+amount = PackedInt32Array(1, 1, 1)
+heads = Array[Texture2D]([ExtResource("e1"), ExtResource("e2"), ExtResource("e3")])
+turn_speed_degrees = 720.0
+
+[node name="Head" type="Sprite2D" parent="."]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e1")
+z_index = 2
+
+[node name="Weapon" type="LaserSpawner2D" parent="."]
+laser_data = SubResource("LaserData2D_3")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_direction_angle = 0.0
+spawn_position_offset = Vector2(20, 0)
+spawn_position_offset_space = 1
+shooting_enabled = false
+shoot_interval_sec = 1.0
+laser_target_source = 1
+laser_target_group = &"creep"
+laser_retarget_interval_sec = 0.1
+sound_enabled = true
+sound_effects = Array[LaserSoundData2D]([ExtResource("e8")])

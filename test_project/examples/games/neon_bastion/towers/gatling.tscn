@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/towers/gatling_1.png" id="e1"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/gatling_2.png" id="e2"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/gatling_3.png" id="e3"]
+[ext_resource type="Script" path="res://examples/games/neon_bastion/tower.gd" id="e4"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark_cyan.tres" id="e5"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_bolt_cyan.tres" id="e6"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_rapid.tres" id="e7"]
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
+speed = 900.0
+max_speed = 900.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 6.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
+sprite_frames = ExtResource("e6")
+texture_size = Vector2(44, 44)
+max_life_time = 0.24
+scale_in_sec = 0.0
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("CircleShape2D_2")
+effect_layers = Array[EffectLayerData2D]([ExtResource("e5")])
+
+[node name="Gatling" type="Node2D"]
+script = ExtResource("e4")
+display_name = "Gatling"
+about = "Fast aimed fire. Cheap and reliable."
+cost = 80
+range_px = 190.0
+damage = PackedInt32Array(1, 2, 3)
+interval = PackedFloat32Array(0.22, 0.16, 0.11)
+amount = PackedInt32Array(1, 2, 3)
+heads = Array[Texture2D]([ExtResource("e1"), ExtResource("e2"), ExtResource("e3")])
+
+[node name="Head" type="Sprite2D" parent="."]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e1")
+z_index = 2
+
+[node name="Weapon" type="BulletSpawner2D" parent="."]
+spawn_data = SubResource("BulletVolleyData2D_3")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_spread = 0.12
+helper_fan_direction_angle = 0.0
+spawn_position_offset = Vector2(22, 0)
+spawn_position_offset_space = 1
+shooting_enabled = false
+shoot_interval_sec = 0.22
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e7")])

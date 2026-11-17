@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/towers/mortar_1.png" id="e1"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/mortar_2.png" id="e2"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/mortar_3.png" id="e3"]
+[ext_resource type="Script" path="res://examples/games/neon_bastion/tower.gd" id="e4"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_needle_green.tres" id="e5"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/explosion_small.tres" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_big_green.tres" id="e7"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_spread.tres" id="e8"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/explosion.tres" id="e9"]
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
+speed = 360.0
+max_speed = 360.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 5.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
+sprite_frames = ExtResource("e5")
+texture_size = Vector2(38, 38)
+max_life_time = 0.3
+scale_in_sec = 0.0
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("CircleShape2D_2")
+fade_out_sec = 0.12
+
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_4"]
+split_on_hit = true
+split_on_lifetime_over = true
+count = 12
+direction_mode = 1
+speed_mode = 2
+child_data = SubResource("BulletVolleyData2D_3")
+
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_5"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_4")])
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_6"]
+speed = 300.0
+max_speed = 300.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_7"]
+radius = 10.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_8"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(56, 56)
+max_life_time = 0.7
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_6")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("CircleShape2D_7")
+effect_layers = Array[EffectLayerData2D]([ExtResource("e6")])
+
+[node name="Mortar" type="Node2D"]
+script = ExtResource("e4")
+display_name = "Mortar"
+about = "Slow shells that burst into a ring of needles. Strong against crowds."
+cost = 120
+range_px = 250.0
+damage = PackedInt32Array(2, 3, 5)
+interval = PackedFloat32Array(1.6, 1.4, 1.15)
+amount = PackedInt32Array(1, 1, 1)
+heads = Array[Texture2D]([ExtResource("e1"), ExtResource("e2"), ExtResource("e3")])
+turn_speed_degrees = 260.0
+
+[node name="Head" type="Sprite2D" parent="."]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("e1")
+z_index = 2
+
+[node name="Weapon" type="BulletSpawner2D" parent="."]
+spawn_data = SubResource("BulletVolleyData2D_8")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_direction_angle = 0.0
+spawn_position_offset = Vector2(22, 0)
+spawn_position_offset_space = 1
+shooting_enabled = false
+shoot_interval_sec = 1.6
+split_enabled = true
+split_data = SubResource("BulletSplitData2D_5")
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e8"), ExtResource("e9")])
