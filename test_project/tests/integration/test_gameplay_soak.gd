@@ -50,7 +50,6 @@ var spawners: Array = [] # every spawner the level made (ledger + placement)
 var placement_checked := {} # spawner id -> true: compared against collect_spawn_transforms
 var stats := {}
 var game := {}
-var hitstop_left := 0
 var base_time_scale := 1.0
 var freeze_frames := 0 # >0: this tick must not move anything (hit-stop, pauses)
 var teleported := {} # node id -> frame of the last teleport (hit oracle slack)
@@ -156,7 +155,6 @@ func _build_level(seed_value: int) -> void:
 	pool_sizes.clear()
 	hit_keys.clear()
 	overlaps.clear()
-	hitstop_left = 0
 	base_time_scale = 1.0
 	freeze_frames = 0
 	frame = 0
@@ -435,9 +433,11 @@ func _on_hit(target: Object, v: BulletVolley2D, i: int) -> void:
 			hit_keys["%d:%d:%d" % [v.get_instance_id(), v.get_life_id(), i]] = true
 			_stat("cycle%d:player_hits" % cycle)
 			game["player_hp"] = int(game["player_hp"]) - 1
-			# Hit-stop: the bullet world freezes for 4 frames (set live).
-			(lv["factory"] as BulletFactory2D).time_scale = 0.0
-			hitstop_left = 4
+			# Hit-stop: the bullet world freezes for 4 frames (set live). The
+			# factory counts it down and restores the scale, also while the
+			# game loop is not running (a hit during the drain once froze the
+			# bullet world for good when the game counted it down itself).
+			(lv["factory"] as BulletFactory2D).hit_stop(4 * DT, 0.0)
 		"enemy", "boss":
 			if (v.get_collision_mask() & ENEMY_BITS) == 0:
 				_problem("a volley that cannot hit enemies hit one")
@@ -582,11 +582,7 @@ func _on_fired(sp: BulletSpawner2D, v: BulletVolley2D) -> void:
 func _game_tick(c: int, t: int) -> void:
 	var f: BulletFactory2D = lv["factory"]
 	var player: Node2D = lv["player"]
-	# Hit-stop countdown (handlers start it) and the scripted time scale.
-	if hitstop_left > 0:
-		hitstop_left -= 1
-		if hitstop_left == 0:
-			f.time_scale = base_time_scale
+	# The scripted time scale (a write ends a running hit-stop).
 	# The player strafes on a Lissajous path; dashes (teleport) now and then.
 	var s := float(frame) * DT
 	player.position = Vector2(ARENA.get_center().x + 380.0 * sin(s * 0.7), ARENA.end.y - 90.0 + 30.0 * sin(s * 1.3))
@@ -758,12 +754,15 @@ func _frame(c: int, t: int, record: bool) -> void:
 	var before := _snapshot()
 	var frozen := freeze_frames > 0 or f.time_scale == 0.0
 	var scale := f.time_scale
+	# A hit-stop that runs out restores the scale at the start of this sweep:
+	# the bullets move this tick, whatever a new hit inside it sets afterwards.
+	var hitstop_ends := f.is_hit_stopping() and f.get_hit_stop_time_left() <= DT + 1e-9
 	await idle(1)
 	frame += 1
 	if freeze_frames > 0:
 		freeze_frames -= 1
 	var after := _snapshot()
-	if f.time_scale == scale: # a hit-stop set inside the sweep freezes only the volleys after the hit
+	if f.time_scale == scale and not hitstop_ends: # a hit-stop set inside the sweep freezes only the volleys after the hit
 		_check_motion(before, after, frozen, scale)
 	prev_prev_ids = before
 	ledger.pull()
