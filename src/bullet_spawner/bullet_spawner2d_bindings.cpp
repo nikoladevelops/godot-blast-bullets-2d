@@ -457,11 +457,20 @@ void BulletSpawner2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "emitter_enabled"), "set_emitter_enabled", "get_emitter_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "emitter", PROPERTY_HINT_RESOURCE_TYPE, "BulletEmitterData2D"), "set_emitter", "get_emitter");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "emitter_spawner_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "PatternSpawner2D"), "set_emitter_spawner_path", "get_emitter_spawner_path");
+	bind_spawner_group(cls, SPAWNER_GROUP_CLASH);
 	bind_spawner_group(cls, SPAWNER_GROUP_GRAZE);
 	bind_spawner_group(cls, SPAWNER_GROUP_SOUND, SpawnerPropertyFilter2D(), "BulletSoundData2D");
 	bind_spawner_group(cls, SPAWNER_GROUP_PREVIEW);
 	bind_spawner_group(cls, SPAWNER_GROUP_MOVEMENT);
 	bind_spawner_group(cls, SPAWNER_GROUP_PERFORMANCE);
+	// Clashes: one of this spawner's bullets started touching a bullet or a
+	// laser beam it reacts to (see BulletFactory2D.bullet_clashed).
+	ADD_SIGNAL(MethodInfo("bullet_clashed",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index"),
+			PropertyInfo(Variant::OBJECT, "other"),
+			PropertyInfo(Variant::INT, "other_index"),
+			PropertyInfo(Variant::VECTOR2, "position")));
 	ADD_SIGNAL(MethodInfo("bullet_split",
 			PropertyInfo(Variant::VECTOR2, "position"),
 			PropertyInfo(Variant::INT, "cause"),

@@ -345,6 +345,18 @@ void BulletFactory2D::_bind_methods() {
 			PropertyInfo(Variant::INT, "cause"),
 			PropertyInfo(Variant::OBJECT, "children", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
 			PropertyInfo(Variant::INT, "depth")));
+	// Clashes (BulletClash2D): a bullet that started touching an armed bullet
+	// or laser beam it reacts to, live (before its response destroys it).
+	// `other` is the other BulletVolley2D (other_index its bullet) or the
+	// LaserVolley2D (other_index the beam); null when an earlier handler freed it.
+	ADD_SIGNAL(MethodInfo("bullet_clashed",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index"),
+			PropertyInfo(Variant::OBJECT, "other"),
+			PropertyInfo(Variant::INT, "other_index"),
+			PropertyInfo(Variant::VECTOR2, "position")));
+	ClassDB::bind_method(D_METHOD("debug_get_clash_stats"), &BulletFactory2D::debug_get_clash_stats);
+	ClassDB::bind_method(D_METHOD("get_clash_armed_volleys"), &BulletFactory2D::get_clash_armed_volleys);
 
 	ADD_GROUP("Sound", "sound_");
 
@@ -361,6 +373,10 @@ void BulletFactory2D::_bind_methods() {
 	ADD_GROUP("Time", "time_");
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &BulletFactory2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "value"), &BulletFactory2D::set_time_scale);
+	ClassDB::bind_method(D_METHOD("hit_stop", "duration_sec", "time_scale"), &BulletFactory2D::hit_stop, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("cancel_hit_stop"), &BulletFactory2D::cancel_hit_stop);
+	ClassDB::bind_method(D_METHOD("is_hit_stopping"), &BulletFactory2D::is_hit_stopping);
+	ClassDB::bind_method(D_METHOD("get_hit_stop_time_left"), &BulletFactory2D::get_hit_stop_time_left);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "time_scale", PROPERTY_HINT_RANGE, "0,4,0.01,or_greater"), "set_time_scale", "get_time_scale");
 
 	ADD_GROUP("Despawn Bounds", "despawn_bounds_");

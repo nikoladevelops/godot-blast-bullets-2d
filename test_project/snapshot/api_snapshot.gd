@@ -16,7 +16,7 @@ const PLUGIN_CLASSES: Array[StringName] = [
 	&"BulletWobbleData2D", &"VolleyPoolKey2D", &"BulletAttachment2D", &"BulletPatterns2D",
 	&"BulletFactory2D", &"BulletVolleyDebugger2D", &"BulletVolleyData2D", &"BulletVolley2D",
 	&"BulletSpawner2D", &"GrazeZone2D",
-	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D",
+	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D",
 	&"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"LaserData2D", &"LaserVolley2D", &"LaserSpawner2D",
 ]
 const AMOUNTS := [-1, 0, 1, 2, 7, 24, 10001]
@@ -594,7 +594,7 @@ func _probe_setters(section: String, label: String, obj: Object) -> void:
 
 func _snap_setters(section: String) -> void:
 	for cls in [&"BulletVolleyData2D", &"BulletSpeedData2D", &"BulletRotationData2D", &"BulletCurvesData2D",
-			&"BulletWobbleData2D", &"EffectLayerData2D", &"GrazeZone2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"LaserData2D"]:
+			&"BulletWobbleData2D", &"EffectLayerData2D", &"GrazeZone2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"LaserData2D", &"BulletClash2D"]:
 		_probe_setters(section, cls, ClassDB.instantiate(cls))
 	var sp := BulletSpawner2D.new()
 	sp.set_shooting_enabled(false)

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletClash2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		How bullets clash with other bullets and with laser beams: bounce off, be destroyed, or report.
+	</brief_description>
+	<description>
+		Bullets touching other bullets (of other volleys, other spawners and, with [member with_same_volley], their own volley) and laser beams. One resource describes ONE side of a clash, like a physics body: [member clash_layer] is what this bullet (or beam) is, [member clash_mask] what it reacts to, and [member response] what happens to IT when it touches something on its mask. The two sides react independently: player shots (layer 1, mask 0) can destroy enemy bullets (layer 2, mask 1, Destroy) and fly on untouched.
+		Arm bullets with the Clash group of a spawner ([member BulletSpawner2D.clash_enabled], [member BulletSpawner2D.clash]) or [method BulletVolley2D.clash_join]. A laser beam is a clash body only (it never reacts): arm it with [member LaserSpawner2D.clash] or [method LaserVolley2D.clash_join], and bullets whose mask holds its layer bounce off the beam or are cut by it (only while the beam can hit: never while charging or fading).
+		Detection is math in the factory's sweep (a spatial grid over every armed bullet: circle against circle, circle against the beam), so it needs no physics layers, areas or [member BulletVolleyData2D.monitorable], is deterministic, and costs nothing while nothing is armed. A bullet's size is its collision shape's bounding radius times its own scale times [member radius_scale]. A pair reacts once when it starts touching (Destroy, Report and the [signal BulletFactory2D.bullet_clashed] signal); Bounce pairs keep being pushed apart while they overlap.
+		Armed bullets keep a reference: edits reach bullets in flight on the next tick. Every accepted change emits [signal Resource.changed].
+		Recipes: bullets that bounce off each other: the defaults (Bounce, layer 1, mask 1) on both. A shield of bullets that eats enemy shots: shield bullets layer 4, mask 0; enemy bullets mask 4, Destroy. A laser that cuts bullets: the laser's resource layer 8; the bullets' mask 8, Destroy.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="bounce_strength" type="float" setter="set_bounce_strength" getter="get_bounce_strength" default="1.0">
+			Bounce response: the bullet's speed after a clash bounce, as a share of its speed before (1 keeps it, 0.5 halves it, above 1 speeds it up). Reflecting fires the bullet's On Bounce sound and effect triggers. Must be finite and &gt;= 0.
+		</member>
+		<member name="clash_layer" type="int" setter="set_clash_layer" getter="get_clash_layer" default="1">
+			What this bullet or beam IS for clashes (32 layers; the inspector shows the physics layer names for convenience, but clash layers are independent of collision layers). Another side reacts to it when its [member clash_mask] holds one of these layers. Must be between 0 and 4294967295.
+		</member>
+		<member name="clash_mask" type="int" setter="set_clash_mask" getter="get_clash_mask" default="1">
+			What this bullet REACTS TO: a touch with a bullet or beam whose [member clash_layer] shares a layer with this mask triggers [member response]. 0 reacts to nothing (the bullet still affects others through its layer). Ignored for lasers (beams never react). Must be between 0 and 4294967295.
+		</member>
+		<member name="durability" type="int" setter="set_durability" getter="get_durability" default="1">
+			Destroy response: how many separate clashes the bullet takes before it is destroyed (1 = the first). A clash it survives fires its On Hit and On Any Hit triggers; the killing one its On Destroy and On Any Hit triggers and, with a split armed, a split on a killing hit. The count belongs to the bullet's life ([method BulletVolley2D.bullet_get_clash_count]). Must be at least 1.
+		</member>
+		<member name="radius_scale" type="float" setter="set_radius_scale" getter="get_radius_scale" default="1.0">
+			Scales the bullet's clash size: its collision shape's bounding radius times its own scale times this (1 = the hitbox). Above 1 for a wide shield, below 1 for forgiving near misses. Must be finite, above 0 and at most 1000.
+		</member>
+		<member name="response" type="int" setter="set_response" getter="get_response" enum="BulletClash2D.ClashResponse" default="0">
+			What happens to this bullet when it starts touching something on its [member clash_mask]: Bounce (reflect off it, see [member bounce_strength]), Destroy (count toward [member durability]) or Report (only the [signal BulletFactory2D.bullet_clashed] signal). Every response reports through that signal. Serialized ids.
+		</member>
+		<member name="with_same_spawner" type="bool" setter="set_with_same_spawner" getter="get_with_same_spawner" default="true">
+			Whether bullets of different volleys fired by the same spawner react to each other (on by default: a turret's later rings bounce off its earlier ones). Off keeps one spawner's shots out of each other's way while they still clash with everything else.
+		</member>
+		<member name="with_same_volley" type="bool" setter="set_with_same_volley" getter="get_with_same_volley" default="false">
+			Whether the bullets of one volley (one shot) react to each other. Off by default: the bullets of a ring start next to each other and would clash at once. Turn it on for crowds that keep their distance or bullets that collide within one burst.
+		</member>
+	</members>
+	<constants>
+		<constant name="CLASH_BOUNCE" value="0" enum="ClashResponse">
+			Reflect off the other bullet (or the beam) like off a wall, scaled by [member bounce_strength]. A bullet already moving away keeps its heading; overlapping bullets are pushed apart.
+		</constant>
+		<constant name="CLASH_DESTROY" value="1" enum="ClashResponse">
+			Count the clash; at [member durability] clashes the bullet is destroyed (death cause "clash" in the factory's event log).
+		</constant>
+		<constant name="CLASH_REPORT" value="2" enum="ClashResponse">
+			Nothing happens to the bullet: only the [signal BulletFactory2D.bullet_clashed] signal (scoring, custom reactions).
+		</constant>
+	</constants>
+</class>

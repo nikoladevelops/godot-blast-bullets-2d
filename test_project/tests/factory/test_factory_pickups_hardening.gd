@@ -609,3 +609,26 @@ func test_a_volley_freed_by_its_collect_effect_nodes_is_survived() -> void:
 	assert_true(freed[0], "the effects container was added (and the handler queued the volley)")
 	var books: Dictionary = factory.debug_assert_no_dangling()
 	assert_true(books["ok"], books.get("error", ""))
+
+
+## The conversion reads the pickup data once: a pickup attachment that edits
+## it while the pickups spawn (inherit_custom_data off -> on) never makes the
+## conversion read per-bullet data it did not collect.
+func test_a_pickup_edit_during_the_conversion_never_changes_that_conversion() -> void:
+	var coin := BulletPickupData2D.new()
+	coin.magnet_delay_sec = 5.0
+	var probe_node := AttachmentHookProbe2D.new()
+	var scene := PackedScene.new()
+	scene.pack(probe_node)
+	probe_node.free()
+	coin.attachment = scene
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 100.0, 30.0))
+	v.bullet_set_custom_data(0, Resource.new())
+	AttachmentHookProbe2D.clear_hook()
+	AttachmentHookProbe2D.hook_on = ["spawn"]
+	AttachmentHookProbe2D.hook = func() -> void: coin.inherit_custom_data = true
+	var result := factory.convert_all_bullets_to_pickups(coin, Vector2(0, 1000))
+	AttachmentHookProbe2D.clear_hook()
+	assert_eq(result.size(), 1, "converted")
+	assert_null(result[0].bullet_get_custom_data(0), "the snapshot said: no custom data")
+	assert_true(coin.inherit_custom_data, "the edit stays for the next conversion")

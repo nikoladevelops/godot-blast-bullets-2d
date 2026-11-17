@@ -28,7 +28,7 @@ const ROUTED := [&"area_entered", &"body_entered", &"bounce_area_entered", &"bou
 ## to be covered before it ships.
 const SHARED_VOLLEY_PAYLOADS := [
 	"area_entered", "body_entered", "bounce_area_entered", "bounce_body_entered",
-	"bullet_graze_exited", "bullet_grazed", "bullet_split", "life_time_over",
+	"bullet_clashed", "bullet_graze_exited", "bullet_grazed", "bullet_split", "life_time_over",
 ]
 
 ## One row per triggerable signal: what makes the event happen. A bounce that

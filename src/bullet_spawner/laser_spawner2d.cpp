@@ -552,6 +552,19 @@ int LaserSpawner2D::apply_to_live_lasers(BitField<LiveVolleyGroup> groups) {
 				}
 			}
 		}
+		if (groups.has_flag(LIVE_CLASH)) {
+			const std::shared_ptr<ClashConfig2D> config = clash_config_for_shot();
+			if (config != nullptr && laser->clash_config != config) {
+				guarded_user_call2d(laser, laser->emit_guard, [&]() { laser->clash_config = config; });
+				touched = true;
+				if (user_code_freed2d(this, self_id)) {
+					return changed; // a clash resource PREDELETE freed this spawner
+				}
+				if (laser->is_queued_for_deletion()) {
+					continue;
+				}
+			}
+		}
 		if (retarget && laser_aims_at_targets2d(laser) && !laser->is_tracking()) { // a track() owns its targets
 			assign_targets(laser, targets);
 			touched = true;
@@ -634,6 +647,9 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 			laser->sound_arm(entries, sound_detector_ref(), (float)sound_volume_db);
 		}
 	}
+	// Clash: the beams become a clash body for bullets (no user code: a fresh
+	// laser holds no config to drop).
+	laser->clash_config = clash_config_for_shot();
 	warn_aim_mismatch_once();
 	if (aims_at_targets()) {
 		assign_targets(laser, resolve_laser_targets());
@@ -897,6 +913,7 @@ void LaserSpawner2D::_bind_methods() {
 	LASER_SPAWNER_BIND(laser_target_children_parent_path, NODE_PATH, PROPERTY_HINT_NONE, "")
 	LASER_SPAWNER_BIND(laser_target_children_recursive, BOOL, PROPERTY_HINT_NONE, "")
 	LASER_SPAWNER_BIND(laser_retarget_interval_sec, FLOAT, PROPERTY_HINT_RANGE, "0,5,0.01,or_greater,suffix:s")
+	bind_spawner_group(cls, SPAWNER_GROUP_CLASH);
 	bind_spawner_group(cls, SPAWNER_GROUP_GRAZE);
 	bind_spawner_group(cls, SPAWNER_GROUP_SOUND, SpawnerPropertyFilter2D(), "LaserSoundData2D");
 	bind_spawner_group(cls, SPAWNER_GROUP_PREVIEW, laser_skip);

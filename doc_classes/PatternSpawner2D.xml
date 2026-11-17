@@ -17,6 +17,14 @@
 				Applies a named starter pattern (radial dense/sparse, 3-arm spiral, narrow/wide aimed fan, slow ring, gap wall, rain, 6-petal flower, scatter burst, cross burst, star shell, heart bloom, snake wave, waterfall curtain, petal storm via Rose, twin counter-spiral, aimed trap via Corridor, blossom finale via Rose, terrain crest via Custom) and switches pattern_source to match. Presets are clean: every Patterns number, switch and vector knob and Spin (the spin angle included) first return to their defaults, so the same preset always gives the same pattern; the user lists ([member BulletSpawner2D.helper_skip_indices], [member BulletSpawner2D.helper_outline_layer_scales], [member BulletSpawner2D.helper_custom_transforms]) are kept like the wiring. The Transform subgroup (scales, muzzle offset, skip indices) and node wiring (aimed target, Path2D, custom array) are kept. Nothing fires. Custom (-1) does nothing; other values out of range fail loud. The twin counter-spiral and blossom finale presets turn spin on.
 			</description>
 		</method>
+		<method name="apply_settings">
+			<return type="int" />
+			<param index="0" name="settings" type="Dictionary" />
+			<param index="1" name="restore_first" type="bool" default="false" />
+			<description>
+				Sets this spawner's properties by name in one call, for a boss attack or a weapon level: [code]spawner.apply_settings({"pattern_source": BulletSpawner2D.PATTERN_FROM_HELPER_FAN, "helper_bullets_amount": 9, "shoot_interval_sec": 0.15})[/code]. Every value goes through its normal setter (refused values report the setter's error and keep the old value). An unknown name is refused with one error suggesting the closest name, a value of the wrong type with one error naming the expected type (an int is accepted for a float, a String for a StringName or NodePath). With [param restore_first] the previous [method apply_settings] calls are undone first, so attacks switch cleanly. Returns how many settings were handed to their setters. The preview rebuilds once.
+			</description>
+		</method>
 		<method name="begin_burst">
 			<return type="void" />
 			<description>
@@ -267,6 +275,18 @@
 			<return type="float" />
 			<description>
 				Seconds until the next shot of the running burst chain, on the spawner's own clock ([member BulletSpawner2D.time_scale] applies). 0 when no chain runs.
+			</description>
+		</method>
+		<method name="get_clash" qualifiers="const">
+			<return type="BulletClash2D" />
+			<description>
+				Getter of [member BulletSpawner2D.clash] and [member LaserSpawner2D.clash].
+			</description>
+		</method>
+		<method name="get_clash_enabled" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Getter of [member BulletSpawner2D.clash_enabled] and [member LaserSpawner2D.clash_enabled].
 			</description>
 		</method>
 		<method name="get_effective_generator" qualifiers="const">
@@ -2357,6 +2377,12 @@
 				Volleys fired since the last (re)arm. Reset with [method reset_shooting].
 			</description>
 		</method>
+		<method name="has_applied_settings" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether [method apply_settings] changed something that [method restore_settings] would put back.
+			</description>
+		</method>
 		<method name="is_movement_playing" qualifiers="const">
 			<return type="bool" />
 			<description>
@@ -2466,6 +2492,12 @@
 			<return type="Array" />
 			<description>
 				The listeners the runtime measures from right now (Node2D entries, Vector2 for point sources, empty for Godot's listener).
+			</description>
+		</method>
+		<method name="restore_settings">
+			<return type="void" />
+			<description>
+				Puts back every property [method apply_settings] changed, at the value it had before the FIRST change (the scene's own setup), then forgets them. Does nothing when nothing was applied.
 			</description>
 		</method>
 		<method name="resume_shooting">
@@ -2591,6 +2623,20 @@
 			<param index="0" name="value" type="float" />
 			<description>
 				Setter of [member BulletSpawner2D.burst_interval_sec] and [member LaserSpawner2D.burst_interval_sec].
+			</description>
+		</method>
+		<method name="set_clash">
+			<return type="void" />
+			<param index="0" name="value" type="BulletClash2D" />
+			<description>
+				Setter of [member BulletSpawner2D.clash] and [member LaserSpawner2D.clash].
+			</description>
+		</method>
+		<method name="set_clash_enabled">
+			<return type="void" />
+			<param index="0" name="value" type="bool" />
+			<description>
+				Setter of [member BulletSpawner2D.clash_enabled] and [member LaserSpawner2D.clash_enabled].
 			</description>
 		</method>
 		<method name="set_graze_children_parent_path">
@@ -5111,6 +5157,9 @@
 		</constant>
 		<constant name="LIVE_EMITTER" value="32" enum="LiveVolleyGroup" is_bitfield="true">
 			Emitter bullets: arms the volleys fired while [member BulletSpawner2D.emitter_enabled] was off (or taken over by a script) with the spawner's emitter settings.
+		</constant>
+		<constant name="LIVE_CLASH" value="64" enum="LiveVolleyGroup" is_bitfield="true">
+			Clashes: arms the volleys (or lasers) fired while [member BulletSpawner2D.clash_enabled] was off (or taken over by a script) with the spawner's clash rules.
 		</constant>
 		<constant name="LIVE_ALL" value="2147483647" enum="LiveVolleyGroup" is_bitfield="true">
 			Every group, including groups added in later versions.

@@ -805,7 +805,12 @@ Array BulletSpawner2D::resolve_homing_targets(bool quiet, bool advance_round_rob
 	// transforms_generator the spawner node can sit far from where bullets
 	// spawn.
 	const Vector2 muzzle_origin = shot_marker().get_origin();
+	// The empty-target warning names the range when the range emptied it.
+	String range_note;
 	if (homing_max_detection_range > 0.0 && !candidates.is_empty()) {
+		const double r = homing_max_detection_range;
+		const String r_text = (r == Math::floor(r) && r < 1e15) ? String::num_int64((int64_t)r) : String::num(r);
+		range_note = String(" within homing_max_detection_range (") + r_text + " px)";
 		const Vector2 origin = muzzle_origin;
 		const real_t max_dist_sq = (real_t)(homing_max_detection_range * homing_max_detection_range);
 		Array in_range;
@@ -827,11 +832,11 @@ Array BulletSpawner2D::resolve_homing_targets(bool quiet, bool advance_round_rob
 			return targets;
 		}
 		if (homing_target_source == HOMING_SOURCE_NODE_NAME) {
-			warn_empty_homing_targets_once(String("BulletSpawner2D::resolve_homing_targets: no live Node2D named like '") + homing_node_name + "' found, volley flies without homing.", quiet);
+			warn_empty_homing_targets_once(String("BulletSpawner2D::resolve_homing_targets: no live Node2D named like '") + homing_node_name + "' found" + range_note + ", volley flies without homing.", quiet);
 		} else if (homing_target_source == HOMING_SOURCE_NODE_CHILDREN) {
-			warn_empty_homing_targets_once("BulletSpawner2D::resolve_homing_targets: parent has no live Node2D children to chase, volley flies without homing.", quiet);
+			warn_empty_homing_targets_once(String("BulletSpawner2D::resolve_homing_targets: parent has no live Node2D children to chase") + range_note + ", volley flies without homing.", quiet);
 		} else {
-			warn_empty_homing_targets_once(String("BulletSpawner2D::resolve_homing_targets: no live Node2D found in group '") + String(homing_node_group) + "', volley flies without homing.", quiet);
+			warn_empty_homing_targets_once(String("BulletSpawner2D::resolve_homing_targets: no live Node2D found in group '") + String(homing_node_group) + "'" + range_note + ", volley flies without homing.", quiet);
 		}
 		return targets;
 	}

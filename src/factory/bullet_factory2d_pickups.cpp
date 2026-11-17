@@ -226,7 +226,11 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 	std::vector<Ref<Resource>> custom;
 	poses.reserve(total);
 	seeds.reserve(total);
+	// Every setting the conversion reads is read HERE: the spawns below run
+	// user code (pickup attachments) that may edit the pickup data.
 	const int mode = pickup->motion_mode;
+	const bool inherit_custom = pickup->inherit_custom_data;
+	const bool fire_clear_effects = pickup->fire_clear_effects;
 	const real_t scale = (real_t)pickup->scale_multiplier;
 	const bool scale_random = pickup->scale_random_min != 1.0 || pickup->scale_random_max != 1.0;
 	const bool rotate_random = pickup->rotation_random_min_degrees != 0.0 || pickup->rotation_random_max_degrees != 0.0;
@@ -276,7 +280,7 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 			seed.max_speed = volley->all_cached_max_speed[i];
 			seed.acceleration = volley->all_cached_acceleration[i];
 			seeds.push_back(seed);
-			if (pickup->inherit_custom_data) {
+			if (inherit_custom) {
 				custom.push_back(volley->bullet_get_custom_data(i));
 			}
 		}
@@ -296,9 +300,9 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 		if (volley == nullptr) {
 			break; // the spawn already said why; what spawned stays, the rest of the sources stay too
 		}
-		volley->seed_pickups(pickup, seeds.data() + spawned, (int)count);
+		volley->seed_pickups(pickup, mode, seeds.data() + spawned, (int)count);
 		volley->pickup_time_scale_owner_id = time_scale_owner;
-		if (pickup->inherit_custom_data) {
+		if (inherit_custom) {
 			for (size_t k = 0; k < count; ++k) {
 				if (custom[spawned + k].is_valid()) {
 					volley->bullet_set_custom_data((int)k, custom[spawned + k]);
@@ -374,7 +378,7 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 		if (ObjectDB::get_instance(ObjectID(record.id)) != record.volley || !record.volley->is_active) {
 			continue; // freed by an earlier callback
 		}
-		record.volley->disable_bullets_bulk(record.indexes, pickup->fire_clear_effects ? (int)EFFECT_ON_CLEAR : -1, &record.epochs, -1, false, "pickup");
+		record.volley->disable_bullets_bulk(record.indexes, fire_clear_effects ? (int)EFFECT_ON_CLEAR : -1, &record.epochs, -1, false, "pickup");
 		if (watch.died()) {
 			return result;
 		}

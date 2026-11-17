@@ -6,6 +6,7 @@
 #include "data/laser_data2d.hpp"
 #include "data/laser_sound_data2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
+#include "factory/clash_config2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
 
 #include <godot_cpp/classes/node2d.hpp>
@@ -188,6 +189,15 @@ public:
 	// retargets leave it alone. False (nothing changed) after one error.
 	bool track(const Variant &targets, double retarget_interval = 0.0);
 	bool is_tracking() const { return track_detector != nullptr; }
+	// Clashes (see clash_config): `clash` arms this laser's beams as a clash
+	// body (null leaves); readouts.
+	bool clash_join(const Ref<BulletClash2D> &clash);
+	void clash_leave();
+	Ref<BulletClash2D> get_clash() const;
+	bool is_clashing() const { return clash_rules() != nullptr; }
+	// The beam's clash geometry: its points and half width (false while it
+	// cannot hit: charging, fading, spent or pooled).
+	bool clash_beam(int beam_index, const std::vector<Vector2> *&r_points, real_t &r_half_width) const;
 	Vector2 get_beam_start(int beam_index) const;
 	Vector2 get_beam_end(int beam_index) const;
 	// A beam a followed sound voice may ride (in range, laser active, not
@@ -322,6 +332,14 @@ public:
 
 	BulletFactory2D *factory = nullptr;
 	std::shared_ptr<bool> factory_life;
+	// Clashes (BulletClash2D): a beam is a clash body for bullets whose
+	// clash_mask holds this laser's clash_layer (they bounce off it, are cut
+	// or report). Armed by its spawner (shared config) or clash_join; the
+	// factory's clash pass reads it; release_life drops it.
+	std::shared_ptr<ClashConfig2D> clash_config;
+	const BulletClash2D *clash_rules() const {
+		return clash_config != nullptr && clash_config->enabled && clash_config->clash.is_valid() ? clash_config->clash.ptr() : nullptr;
+	}
 	// 0 = factory-owned (spawn_laser, Hand To Factory orphans, detached).
 	uint64_t owner_spawner_id = 0;
 	bool pattern_target_warned = false; // one warning per life: a target a Pattern aim never uses

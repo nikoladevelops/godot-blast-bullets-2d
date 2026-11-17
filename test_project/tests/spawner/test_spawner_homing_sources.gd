@@ -425,7 +425,7 @@ func test_range_cull_to_empty_warns_once() -> void:
 	sp.set_homing_max_detection_range(100.0)
 	assert_true(sp.shoot_once(), "plain volley")
 	assert_true(sp.shoot_once(), "plain volley")
-	assert_eq(_warnings("no live Node2D found in group 'far'"), 1, "out of range counts as none, warned once")
+	assert_eq(_warnings("no live Node2D found in group 'far' within homing_max_detection_range (100 px), volley flies without homing."), 1, "out of range counts as none, warned once, and says it was the range")
 
 
 ## A game where the target group is often empty (homing missiles between two

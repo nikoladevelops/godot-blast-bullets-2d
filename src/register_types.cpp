@@ -75,6 +75,7 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(BulletWobbleData2D)
 	GDREGISTER_CLASS(GrazeZone2D)
 	GDREGISTER_CLASS(BulletFlock2D)
+	GDREGISTER_CLASS(BulletClash2D)
 	GDREGISTER_CLASS(BulletSplitStage2D)
 	GDREGISTER_CLASS(BulletSplitData2D)
 	GDREGISTER_CLASS(BulletEmitterData2D)

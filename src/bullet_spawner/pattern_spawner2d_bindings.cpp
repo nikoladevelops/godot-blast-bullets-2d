@@ -77,6 +77,10 @@ void PatternSpawner2D::_validate_property(PropertyInfo &p_property) const {
 	// Graze: everything but the master switch hides while graze is off; the
 	// line width also needs a preview toggle, each target source shows only
 	// its own knobs.
+	if (property_name == "clash" && !clash_enabled) {
+		p_property.usage &= ~PROPERTY_USAGE_EDITOR; // the resource hides while clashes are off
+		return;
+	}
 	if (property_name.begins_with("graze_")) {
 		bool show = property_name == "graze_enabled" || graze_enabled;
 		if (show && property_name == "graze_preview_line_width") {
@@ -206,6 +210,7 @@ void PatternSpawner2D::_bind_methods() {
 	BIND_BITFIELD_FLAG(LIVE_FLOCK);
 	BIND_BITFIELD_FLAG(LIVE_SPLIT);
 	BIND_BITFIELD_FLAG(LIVE_EMITTER);
+	BIND_BITFIELD_FLAG(LIVE_CLASH);
 	BIND_BITFIELD_FLAG(LIVE_ALL);
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &PatternSpawner2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "value"), &PatternSpawner2D::set_time_scale);
@@ -370,6 +375,9 @@ void PatternSpawner2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("spawn_pattern_list", "entries", "simultaneous", "interval_sec"), &PatternSpawner2D::spawn_pattern_list, DEFVAL(false), DEFVAL(0.25));
 	ClassDB::bind_method(D_METHOD("shoot_once"), &PatternSpawner2D::shoot_once);
 	ClassDB::bind_method(D_METHOD("shoot_once_with", "overrides"), &PatternSpawner2D::shoot_once_with);
+	ClassDB::bind_method(D_METHOD("apply_settings", "settings", "restore_first"), &PatternSpawner2D::apply_settings, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("restore_settings"), &PatternSpawner2D::restore_settings);
+	ClassDB::bind_method(D_METHOD("has_applied_settings"), &PatternSpawner2D::has_applied_settings);
 	ClassDB::bind_method(D_METHOD("shoot_from", "global_transform", "extra_spin_deg"), &PatternSpawner2D::shoot_from, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("stop_pattern_list"), &PatternSpawner2D::stop_pattern_list);
 	ClassDB::bind_method(D_METHOD("is_pattern_list_active"), &PatternSpawner2D::is_pattern_list_active);
@@ -404,6 +412,10 @@ void PatternSpawner2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(SOUND_LISTENER_MOUSE);
 	BIND_ENUM_CONSTANT(SOUND_LISTENER_GLOBAL_POSITIONS);
 
+	ClassDB::bind_method(D_METHOD("get_clash_enabled"), &PatternSpawner2D::get_clash_enabled);
+	ClassDB::bind_method(D_METHOD("set_clash_enabled", "value"), &PatternSpawner2D::set_clash_enabled);
+	ClassDB::bind_method(D_METHOD("get_clash"), &PatternSpawner2D::get_clash);
+	ClassDB::bind_method(D_METHOD("set_clash", "value"), &PatternSpawner2D::set_clash);
 	ClassDB::bind_method(D_METHOD("get_graze_enabled"), &PatternSpawner2D::get_graze_enabled);
 	ClassDB::bind_method(D_METHOD("set_graze_enabled", "value"), &PatternSpawner2D::set_graze_enabled);
 	ClassDB::bind_method(D_METHOD("get_graze_zones"), &PatternSpawner2D::get_graze_zones);
@@ -739,6 +751,11 @@ void PatternSpawner2D::bind_spawner_group(const StringName &cls, SpawnerGroup2D 
 			b.property(PropertyInfo(Variant::FLOAT, "spin_amplitude_deg"), "set_spin_amplitude_deg", "get_spin_amplitude_deg");
 			b.property(PropertyInfo(Variant::FLOAT, "spin_frequency_hz"), "set_spin_frequency_hz", "get_spin_frequency_hz");
 			b.property(PropertyInfo(Variant::BOOL, "spin_random_start_phase"), "set_spin_random_start_phase", "get_spin_random_start_phase");
+			break;
+		case SPAWNER_GROUP_CLASH:
+			b.group("Clash", "");
+			b.property(PropertyInfo(Variant::BOOL, "clash_enabled"), "set_clash_enabled", "get_clash_enabled");
+			b.property(PropertyInfo(Variant::OBJECT, "clash", PROPERTY_HINT_RESOURCE_TYPE, "BulletClash2D"), "set_clash", "get_clash");
 			break;
 		case SPAWNER_GROUP_GRAZE:
 			b.group("Graze", "");

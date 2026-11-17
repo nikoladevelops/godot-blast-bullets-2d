@@ -320,6 +320,7 @@ void LaserVolley2D::release_life() {
 		graze_state.clear();
 		sound_effects.clear();
 		sound_listeners.reset();
+		clash_config.reset(); // the clash rules (a script resource's drop runs under the guard)
 		sound_listener_group = StringName();
 		set_material(Ref<Material>());
 		custom_data = Variant();
@@ -683,6 +684,45 @@ bool LaserVolley2D::hitting_phase() const {
 }
 
 // ---- Script API -------------------------------------------------------------------------
+
+bool LaserVolley2D::clash_join(const Ref<BulletClash2D> &clash) {
+	if (reject_stale_handle("clash_join")) {
+		return false;
+	}
+	std::shared_ptr<ClashConfig2D> config;
+	if (clash.is_valid()) {
+		config = std::shared_ptr<ClashConfig2D>(new ClashConfig2D());
+		config->clash = clash;
+	}
+	// The old config (and its resource) drops under the guard: a script
+	// PREDELETE that frees this laser is refused and finished with queue_free.
+	guarded_user_call2d(this, emit_guard, [&]() { clash_config = config; });
+	return true;
+}
+
+void LaserVolley2D::clash_leave() {
+	if (reject_stale_handle("clash_leave")) {
+		return;
+	}
+	guarded_user_call2d(this, emit_guard, [&]() { clash_config.reset(); });
+}
+
+Ref<BulletClash2D> LaserVolley2D::get_clash() const {
+	return clash_rules() != nullptr ? clash_config->clash : Ref<BulletClash2D>();
+}
+
+bool LaserVolley2D::clash_beam(int beam_index, const std::vector<Vector2> *&r_points, real_t &r_half_width) const {
+	if (!active || pooled || phase == PHASE_FINISHED || !hitting_phase() || beam_index < 0 || beam_index >= (int)beams.size()) {
+		return false;
+	}
+	const Beam &b = beams[beam_index];
+	if (b.spent || b.points.size() < 2) {
+		return false;
+	}
+	r_points = &b.points;
+	r_half_width = get_current_width() * (real_t)0.5;
+	return Math::is_finite(r_half_width) && r_half_width >= (real_t)0.0;
+}
 
 #define LASER_BEAM_INDEX_OR(FN, FALLBACK)                                                                                                                                           \
 	if (beam_index < 0 || beam_index >= (int)beams.size()) {                                                                                                                        \
@@ -1280,6 +1320,10 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_beam_wall_normal", "beam_index"), &LaserVolley2D::get_beam_wall_normal);
 	ClassDB::bind_method(D_METHOD("get_pierced_targets", "beam_index"), &LaserVolley2D::get_pierced_targets);
 	ClassDB::bind_method(D_METHOD("get_current_width"), &LaserVolley2D::get_current_width);
+	ClassDB::bind_method(D_METHOD("clash_join", "clash"), &LaserVolley2D::clash_join);
+	ClassDB::bind_method(D_METHOD("clash_leave"), &LaserVolley2D::clash_leave);
+	ClassDB::bind_method(D_METHOD("get_clash"), &LaserVolley2D::get_clash);
+	ClassDB::bind_method(D_METHOD("is_clashing"), &LaserVolley2D::is_clashing);
 	ClassDB::bind_method(D_METHOD("set_beam_angle", "beam_index", "radians"), &LaserVolley2D::set_beam_angle);
 	ClassDB::bind_method(D_METHOD("set_targets", "targets"), &LaserVolley2D::set_targets);
 	ClassDB::bind_method(D_METHOD("set_beam_target", "beam_index", "target"), &LaserVolley2D::set_beam_target);

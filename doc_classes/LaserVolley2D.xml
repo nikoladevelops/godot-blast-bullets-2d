@@ -9,6 +9,19 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="clash_join">
+			<return type="bool" />
+			<param index="0" name="clash" type="BulletClash2D" />
+			<description>
+				Arms this laser's beams as a clash body ([BulletClash2D]): bullets whose [member BulletClash2D.clash_mask] holds its [member BulletClash2D.clash_layer] bounce off the beams or are cut by them while the beams can hit. Null leaves. Refused on a pooled handle.
+			</description>
+		</method>
+		<method name="clash_leave">
+			<return type="void" />
+			<description>
+				Stops this laser's beams from clashing with bullets.
+			</description>
+		</method>
 		<method name="debug_check_invariants" qualifiers="const">
 			<return type="String" />
 			<description>
@@ -143,6 +156,12 @@
 				Returns where beam [param beam_index] last stopped at a wall.
 			</description>
 		</method>
+		<method name="get_clash" qualifiers="const">
+			<return type="BulletClash2D" />
+			<description>
+				The clash rules of this laser's beams (null when not armed or switched off).
+			</description>
+		</method>
 		<method name="get_current_width" qualifiers="const">
 			<return type="float" />
 			<description>
@@ -243,6 +262,12 @@
 			<param index="0" name="beam_index" type="int" />
 			<description>
 				Returns [code]true[/code] while the end of beam [param beam_index] is hitting: stopped by a wall (outside the charge), or sitting on a target the beam hits now (a box of half the beam's width around the end touches it: a [member LaserData2D.pierce_limit] cut, a Lock On end, a bolt head inside a target). A target crossed earlier along the body does not count. This is what [member LaserSpriteLook2D.show_when] reads. The ends are measured (one physics query per beam touching a target) only while something wants them: a tip look that is not [constant LaserSpriteLook2D.SHOW_ALWAYS], or, after the first call, every tick of this life. A first call measures at once, except inside a physics callback (the space refuses queries there), where it counts walls only until the next tick.
+			</description>
+		</method>
+		<method name="is_clashing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether this laser's beams clash with bullets now.
 			</description>
 		</method>
 		<method name="is_graze_armed" qualifiers="const">

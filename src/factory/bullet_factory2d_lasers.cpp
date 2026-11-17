@@ -498,6 +498,9 @@ String BulletFactory2D::debug_check_lasers() const {
 			if (std::find(all_lasers.begin(), all_lasers.end(), laser) == all_lasers.end()) {
 				return "the laser pool holds an untracked laser";
 			}
+			if (laser->clash_config != nullptr) {
+				return "a pooled laser still clashes";
+			}
 		}
 	}
 	return String();

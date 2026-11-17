@@ -1,0 +1,416 @@
+extends BlastTest
+## Bullet clashes (BulletClash2D): bullets touching other armed bullets and
+## laser beams. Each side reacts by its own resource (its clash_mask against
+## the other's clash_layer): Bounce reflects it off the other, Destroy counts
+## toward durability and destroys it at it, Report only signals. A pair
+## reacts once when it starts touching; nothing is armed by default and the
+## pass costs nothing then; pooling drops everything a life armed.
+
+
+## Two head-on bullets 200 px apart on the x axis, armed with `clash` (each
+## its own resource when `other` is given).
+func _head_on(clash: BulletClash2D, other: BulletClash2D = null, speed := 200.0, radius := 8.0) -> Array:
+	var out := []
+	for side: float in [-1.0, 1.0]:
+		var d := H.make_volley_data(1, speed, 5.0)
+		d.transforms = [Transform2D(0.0 if side < 0 else PI, Vector2(side * 100.0, 0))]
+		d.collision_shape = H.make_circle_shape(radius)
+		var v: BulletVolley2D = factory.spawn_volley(d)
+		v.clash_join(clash if side < 0 or other == null else other)
+		out.append(v)
+	return out
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		factory.debug_advance_time(1.0 / 60.0)
+
+
+func _x(v: BulletVolley2D) -> float:
+	return v.get_bullet_transform(0).origin.x
+
+
+func test_nothing_clashes_by_default_and_the_pass_costs_nothing() -> void:
+	var events := []
+	factory.bullet_clashed.connect(func(_v, _i, _o, _oi, _at): events.append(1))
+	var out := []
+	for side: float in [-1.0, 1.0]:
+		var d := H.make_volley_data(1, 200.0, 5.0)
+		d.transforms = [Transform2D(0.0 if side < 0 else PI, Vector2(side * 100.0, 0))]
+		out.append(factory.spawn_volley(d))
+	_ticks(60)
+	assert_gt(_x(out[0]), 50.0, "unarmed bullets pass through each other")
+	assert_eq(events.size(), 0, "and report nothing")
+	assert_false(out[0].is_clashing(), "a volley is not armed by default")
+	var stats: Dictionary = factory.debug_get_clash_stats()
+	assert_eq(stats.armed_volleys, 0, "nothing armed")
+	assert_eq(stats.bullets, 0, "the pass gathered nothing")
+	assert_eq(BulletClash2D.new().response, BulletClash2D.CLASH_BOUNCE, "a new resource bounces")
+
+
+func test_bounce_reflects_both_bullets_away_from_each_other() -> void:
+	var clash := BulletClash2D.new()
+	var events := []
+	factory.bullet_clashed.connect(func(v: BulletVolley2D, i: int, o: Object, oi: int, at: Vector2): events.append([v, i, o, oi, at]))
+	var pair := _head_on(clash)
+	_ticks(30)
+	assert_lt(_x(pair[0]), -10.0, "the left bullet came back left")
+	assert_gt(_x(pair[1]), 10.0, "the right bullet came back right")
+	assert_almost_eq(pair[0].get_bullet_direction(0).x, -1.0, 0.001, "heading reflected")
+	assert_almost_eq(pair[1].get_bullet_direction(0).x, 1.0, 0.001, "heading reflected")
+	assert_almost_eq(pair[0].get_bullet_speed(0), 200.0, 0.01, "bounce_strength 1 keeps the speed")
+	assert_eq(events.size(), 2, "each side reports its clash once")
+	assert_eq(events[0][2], pair[1] if events[0][0] == pair[0] else pair[0], "naming the other volley")
+	assert_almost_eq(absf((events[0][4] as Vector2).x), 0.0, 9.0, "where they touched (between them)")
+
+
+func test_bounce_strength_scales_the_rebound() -> void:
+	var clash := BulletClash2D.new()
+	clash.bounce_strength = 0.5
+	var pair := _head_on(clash)
+	_ticks(40)
+	assert_almost_eq(pair[0].get_bullet_speed(0), 100.0, 0.01, "half the speed after the clash")
+
+
+func test_destroy_destroys_at_durability_with_the_death_triggers() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_DESTROY
+	factory.debug_set_bullet_event_log_enabled(true)
+	var pair := _head_on(clash)
+	_ticks(40)
+	assert_eq(factory.get_active_bullet_count(), 0, "both destroyed at their first clash (durability 1)")
+	var causes := []
+	for e: Dictionary in factory.debug_get_bullet_event_log():
+		if e.get("kind", "") == "disable":
+			causes.append(e.get("cause", ""))
+	assert_eq(causes, ["clash", "clash"], "the death cause is clash")
+	assert_eq(factory.get_clash_armed_volleys(), 0, "pooled volleys are disarmed")
+	assert_false(pair[0].is_clashing(), "the stale handle reads disarmed")
+
+
+func test_durability_counts_separate_clashes() -> void:
+	var tough := BulletClash2D.new()
+	tough.response = BulletClash2D.CLASH_DESTROY
+	tough.durability = 2
+	tough.clash_mask = 2
+	var hitter := BulletClash2D.new()
+	hitter.clash_layer = 2
+	hitter.clash_mask = 0 # hitters never react
+	var d := H.make_still_data(1)
+	d.collision_shape = H.make_circle_shape(8.0)
+	var target: BulletVolley2D = factory.spawn_volley(d)
+	target.clash_join(tough)
+	for n in 2:
+		var shot := H.make_volley_data(1, 300.0, 1.0)
+		shot.transforms = [Transform2D(0.0, Vector2(-120, 0))]
+		shot.collision_shape = H.make_circle_shape(8.0)
+		var hit: BulletVolley2D = factory.spawn_volley(shot)
+		hit.clash_join(hitter)
+		_ticks(40)
+		if n == 0:
+			assert_true(target.is_bullet_status_enabled(0), "the first clash only counts")
+			assert_eq(target.bullet_get_clash_count(0), 1, "one clash taken")
+			assert_gt(_x(hit), 50.0, "the hitter flew through (it reacts to nothing)")
+	assert_false(target.is_bullet_status_enabled(0), "the second separate clash destroyed it")
+
+
+func test_a_long_overlap_counts_once() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_REPORT
+	var events := []
+	factory.bullet_clashed.connect(func(_v, _i, _o, _oi, _at): events.append(1))
+	for x: float in [0.0, 6.0]:
+		var d := H.make_still_data(1)
+		d.transforms = [Transform2D(0.0, Vector2(x, 0))]
+		d.collision_shape = H.make_circle_shape(8.0)
+		factory.spawn_volley(d).clash_join(clash)
+	_ticks(30)
+	assert_eq(events.size(), 2, "one report per side while they keep touching")
+	assert_eq(factory.debug_get_clash_stats().contacts, 2, "still touching")
+
+
+func test_each_side_reacts_by_its_own_rules() -> void:
+	var shots := BulletClash2D.new() # the player's shots: layer 1, react to nothing
+	shots.clash_mask = 0
+	var enemy := BulletClash2D.new() # enemy bullets: layer 2, destroyed by layer 1
+	enemy.clash_layer = 2
+	enemy.clash_mask = 1
+	enemy.response = BulletClash2D.CLASH_DESTROY
+	var pair := _head_on(shots, enemy)
+	_ticks(60)
+	assert_true(pair[0].is_bullet_status_enabled(0), "the shot flies on")
+	assert_gt(_x(pair[0]), 100.0, "untouched")
+	assert_false(pair[1].is_bullet_status_enabled(0), "the enemy bullet was destroyed")
+	# Masks that do not meet: no contact at all.
+	var a := BulletClash2D.new()
+	a.clash_layer = 4
+	a.clash_mask = 4
+	var b := BulletClash2D.new()
+	b.clash_layer = 8
+	b.clash_mask = 8
+	var apart := _head_on(a, b)
+	_ticks(60)
+	assert_gt(_x(apart[0]), 100.0, "different layers pass through each other")
+
+
+func test_own_volley_and_own_spawner_switches() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_REPORT
+	var events := []
+	factory.bullet_clashed.connect(func(_v, _i, _o, _oi, _at): events.append(1))
+	var d := H.make_still_data(2)
+	d.transforms = [Transform2D(0.0, Vector2.ZERO), Transform2D(0.0, Vector2(4, 0))]
+	d.collision_shape = H.make_circle_shape(8.0)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.clash_join(clash)
+	_ticks(3)
+	assert_eq(events.size(), 0, "bullets of one volley ignore each other by default")
+	clash.with_same_volley = true
+	_ticks(3)
+	assert_eq(events.size(), 2, "with_same_volley: they clash")
+	# Two volleys of one spawner.
+	events.clear()
+	var own := BulletClash2D.new()
+	own.response = BulletClash2D.CLASH_REPORT
+	own.with_same_spawner = false
+	var sp := make_spawner(H.make_still_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	sp.spawn_data.collision_shape = H.make_circle_shape(8.0)
+	sp.clash = own
+	sp.clash_enabled = true
+	sp.bullet_clashed.connect(func(_v, _i, _o, _oi, _at): events.append(1))
+	sp.shoot_once()
+	sp.shoot_once()
+	await idle(3)
+	assert_eq(events.size(), 0, "with_same_spawner off: one spawner's volleys ignore each other")
+	own.with_same_spawner = true
+	await idle(3)
+	assert_eq(events.size(), 2, "switched on: the touching pair starts clashing (once per side)")
+	await idle(3)
+	assert_eq(events.size(), 2, "and keeps quiet while it keeps touching")
+
+
+func test_spawner_group_arms_and_switches_bullets_in_flight() -> void:
+	var clash := BulletClash2D.new()
+	var sp := make_spawner(H.make_volley_data(1, 200.0, 5.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	assert_false(sp.clash_enabled, "off by default")
+	sp.shoot_once()
+	var plain: BulletVolley2D = sp.get_live_volleys()[0]
+	assert_false(plain.is_clashing(), "fired while off: not armed")
+	sp.clash = clash
+	sp.clash_enabled = true
+	sp.shoot_once()
+	var armed: BulletVolley2D = sp.get_live_volleys()[1]
+	assert_true(armed.is_clashing(), "fired while on: armed")
+	assert_eq(armed.get_clash(), clash, "with the spawner's resource")
+	sp.clash_enabled = false
+	assert_false(armed.is_clashing(), "switching off reaches bullets in flight")
+	sp.clash_enabled = true
+	assert_true(armed.is_clashing(), "and on again")
+	assert_false(plain.is_clashing(), "the one fired while off stays plain")
+	sp.apply_to_live_volleys(BulletSpawner2D.LIVE_CLASH)
+	assert_true(plain.is_clashing(), "LIVE_CLASH arms it")
+	var other := BulletClash2D.new()
+	sp.clash = other
+	assert_eq(armed.get_clash(), other, "a new resource reaches bullets in flight")
+
+
+func test_lasers_cut_and_deflect_bullets() -> void:
+	var beam_rules := BulletClash2D.new()
+	beam_rules.clash_layer = 4
+	var data := LaserData2D.new()
+	data.length = 400.0
+	data.width = 12.0
+	data.charge_sec = 0.0
+	data.grow_sec = 0.0
+	data.active_sec = 5.0
+	var laser: LaserVolley2D = factory.spawn_laser(data, [Transform2D(PI / 2, Vector2(0, -200))])
+	assert_true(laser.clash_join(beam_rules), "a laser joins")
+	assert_true(laser.is_clashing(), "and is armed")
+	var cut := BulletClash2D.new()
+	cut.clash_mask = 4
+	cut.response = BulletClash2D.CLASH_DESTROY
+	var events := []
+	factory.bullet_clashed.connect(func(v, i, o, oi, at): events.append([o, oi]))
+	var d := H.make_volley_data(1, 200.0, 5.0)
+	d.transforms = [Transform2D(0.0, Vector2(-100, 0))]
+	d.collision_shape = H.make_circle_shape(6.0)
+	var shot: BulletVolley2D = factory.spawn_volley(d)
+	shot.clash_join(cut)
+	_ticks(60)
+	assert_false(shot.is_bullet_status_enabled(0), "the beam cut the bullet")
+	assert_eq(events.size(), 1, "reported once")
+	assert_eq(events[0][0], laser, "naming the laser")
+	assert_eq(events[0][1], 0, "and its beam")
+	var deflect := BulletClash2D.new()
+	deflect.clash_mask = 4
+	var d2 := H.make_volley_data(1, 200.0, 5.0)
+	d2.transforms = [Transform2D(0.0, Vector2(-100, 0))]
+	d2.collision_shape = H.make_circle_shape(6.0)
+	var bounced: BulletVolley2D = factory.spawn_volley(d2)
+	bounced.clash_join(deflect)
+	_ticks(60)
+	assert_lt(_x(bounced), -20.0, "it bounced off the beam")
+	laser.clash_leave()
+	assert_false(laser.is_clashing(), "a laser leaves")
+
+
+func test_a_charging_beam_touches_nothing() -> void:
+	var beam_rules := BulletClash2D.new()
+	var data := LaserData2D.new()
+	data.length = 400.0
+	data.charge_sec = 10.0
+	var laser: LaserVolley2D = factory.spawn_laser(data, [Transform2D(PI / 2, Vector2(0, -200))])
+	laser.clash_join(beam_rules)
+	var d := H.make_volley_data(1, 200.0, 5.0)
+	d.transforms = [Transform2D(0.0, Vector2(-100, 0))]
+	var shot: BulletVolley2D = factory.spawn_volley(d)
+	var cut := BulletClash2D.new()
+	cut.response = BulletClash2D.CLASH_DESTROY
+	shot.clash_join(cut)
+	_ticks(60)
+	assert_true(shot.is_bullet_status_enabled(0), "the warning line never cuts")
+
+
+func test_laser_spawner_group_arms_its_lasers() -> void:
+	var data := LaserData2D.new()
+	data.charge_sec = 0.0
+	data.grow_sec = 0.0
+	data.active_sec = 2.0
+	var ls := LaserSpawner2D.new()
+	ls.shooting_enabled = false
+	ls.laser_data = data
+	var clash := BulletClash2D.new()
+	ls.clash = clash
+	ls.clash_enabled = true
+	add(ls)
+	await idle(1)
+	assert_true(ls.shoot_once(), "fires")
+	var laser: LaserVolley2D = ls.get_live_lasers()[0]
+	assert_eq(laser.get_clash(), clash, "the laser carries the spawner's rules")
+	ls.clash_enabled = false
+	assert_false(laser.is_clashing(), "the switch reaches beams in flight")
+	ls.clash_enabled = true
+	laser.end_laser(false)
+	await idle(3)
+	assert_true(laser.is_pooled(), "pooled")
+	assert_false(laser.is_clashing(), "a pooled laser holds no rules")
+
+
+func test_a_clash_kill_splits_like_a_killing_hit() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_DESTROY
+	var stage := BulletSplitStage2D.new()
+	stage.count = 3
+	var split := BulletSplitData2D.new()
+	split.stages = [stage]
+	var splits := [0]
+	factory.bullet_split.connect(func(_p, _c, _ch, _d): splits[0] += 1)
+	var pair := _head_on(clash)
+	pair[0].split_set_data(split, H.make_volley_data(1, 100.0, 1.0))
+	_ticks(40)
+	assert_eq(splits[0], 1, "the destroyed bullet split (split_on_hit)")
+
+
+func test_handlers_may_free_clear_and_reset_inside_the_signal() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_REPORT
+	var seen := [0]
+	factory.bullet_clashed.connect(func(v: BulletVolley2D, _i: int, o: Object, _oi: int, _at: Vector2):
+		seen[0] += 1
+		if is_instance_valid(o) and o is BulletVolley2D:
+			o.clear_all_bullets()
+		v.queue_free()
+		factory.reset_deferred())
+	_head_on(clash)
+	_ticks(40)
+	await idle(3)
+	assert_gt(seen[0], 0, "the handler ran")
+	assert_eq(factory.get_clash_armed_volleys(), 0, "books exact after the frees")
+	expect_no_errors()
+
+
+func test_pooled_volleys_start_plain() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_DESTROY
+	clash.durability = 5
+	var d := H.make_volley_data(1, 0.0, 0.05)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.clash_join(clash)
+	await idle(10)
+	assert_true(v.is_pooled(), "expired into the pool")
+	var again: BulletVolley2D = factory.spawn_volley(d)
+	assert_eq(again, v, "the pool hands it back")
+	assert_false(again.is_clashing(), "without the old rules")
+	assert_eq(again.bullet_get_clash_count(0), 0, "and a clean count")
+	assert_true(again.clash_join(clash), "it can be armed again")
+
+
+func test_setters_refuse_bad_values() -> void:
+	var c := BulletClash2D.new()
+	@warning_ignore("int_as_enum_without_match")
+	c.response = 7 as BulletClash2D.ClashResponse
+	expect_error_sequence(["BulletClash2D: response must be 0 (Bounce), 1 (Destroy) or 2 (Report), keeping the old value."])
+	c.clash_layer = -1
+	expect_error_sequence(["BulletClash2D: clash_layer must be between 0 and 4294967295 (layers 1..32), keeping the old value."])
+	c.clash_mask = 4294967296
+	expect_error_sequence(["BulletClash2D: clash_mask must be between 0 and 4294967295 (layers 1..32), keeping the old value."])
+	c.clash_mask = 4294967295
+	assert_eq(c.clash_mask, 4294967295, "layer 32 included")
+	c.durability = 0
+	expect_error_sequence(["BulletClash2D: durability must be at least 1, keeping the old value."])
+	c.bounce_strength = NAN
+	expect_error_sequence(["BulletClash2D: bounce_strength must be finite and >= 0, keeping the old value."])
+	c.radius_scale = 0.0
+	expect_error_sequence(["BulletClash2D: radius_scale must be finite, > 0 and at most 1000, keeping the old value."])
+	assert_eq([c.response, c.clash_layer, c.durability, c.bounce_strength, c.radius_scale], [BulletClash2D.CLASH_BOUNCE, 1, 1, 1.0, 1.0], "every old value kept")
+
+
+func test_a_frozen_world_starts_no_contact() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_DESTROY
+	var pair := _head_on(clash, null, 200.0, 120.0) # they already overlap
+	factory.time_scale = 0.0
+	_ticks(10)
+	assert_true(pair[0].is_bullet_status_enabled(0), "time_scale 0: nothing clashes")
+	factory.time_scale = 1.0
+	_ticks(2)
+	assert_false(pair[0].is_bullet_status_enabled(0), "resumed: they clash")
+
+
+func test_spawner_volleys_report_on_their_spawner_first() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_REPORT
+	var on_spawner := []
+	var on_factory := []
+	factory.bullet_clashed.connect(func(_v, _i, _o, _oi, _at): on_factory.append(1))
+	var sp := make_spawner(H.make_still_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	sp.spawn_data.collision_shape = H.make_circle_shape(80.0) # wide: wherever the ring puts it, they touch
+	sp.clash = clash
+	sp.clash_enabled = true
+	sp.bullet_clashed.connect(func(_v, _i, _o, _oi, _at): on_spawner.append(1))
+	var d := H.make_still_data(1)
+	d.collision_shape = H.make_circle_shape(80.0)
+	factory.spawn_volley(d).clash_join(clash)
+	sp.shoot_once()
+	await idle(3)
+	assert_eq(on_spawner.size(), 1, "the spawner's bullet reports on its spawner")
+	assert_eq(on_factory.size(), 1, "the factory volley's on the factory")
+
+
+## A spawner with nothing connected lets the factory hear its bullets' clashes.
+func test_an_unhandled_spawner_clash_falls_through_to_the_factory() -> void:
+	var clash := BulletClash2D.new()
+	clash.response = BulletClash2D.CLASH_REPORT
+	var on_factory := []
+	factory.bullet_clashed.connect(func(v, _i, _o, _oi, _at): on_factory.append(v))
+	var sp := make_spawner(H.make_still_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	sp.spawn_data.collision_shape = H.make_circle_shape(80.0)
+	sp.clash = clash
+	sp.clash_enabled = true
+	sp.shoot_once()
+	var d := H.make_still_data(1)
+	d.collision_shape = H.make_circle_shape(80.0)
+	factory.spawn_volley(d).clash_join(clash)
+	await idle(3)
+	assert_eq(on_factory.size(), 2, "both sides on the factory")
+	assert_true(on_factory.has(sp.get_live_volleys()[0]), "the spawner's bullet among them")

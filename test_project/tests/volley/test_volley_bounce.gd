@@ -981,7 +981,7 @@ func test_t20_inspector_groups_stay_coherent() -> void:
 	assert_true(groups_found.has("Splitting"), "spawner Splitting group present")
 	# One layout: Setup, what it fires, where and when, what the bullets do,
 	# then Graze / Sound and the editor groups (test_spawner_inspector_layout).
-	assert_eq(spawner_group_order.slice(0, 18), ["Setup", "Bullets", "Patterns", "Shooting", "Time", "Spin", "Randomization", "Bullet Colors", "Homing", "Orbiting", "Flocking", "Splitting", "Emitter Bullets", "Graze", "Sound", "Preview", "Movement", "Performance"], "spawner group order")
+	assert_eq(spawner_group_order.slice(0, 19), ["Setup", "Bullets", "Patterns", "Shooting", "Time", "Spin", "Randomization", "Bullet Colors", "Homing", "Orbiting", "Flocking", "Splitting", "Emitter Bullets", "Clash", "Graze", "Sound", "Preview", "Movement", "Performance"], "spawner group order")
 	spawner20.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_GRID
 	await idle(1)
 	var ring_visible_grid := false

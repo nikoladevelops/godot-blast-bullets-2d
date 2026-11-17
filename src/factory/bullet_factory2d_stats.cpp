@@ -393,6 +393,9 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 			if (volley->flock_config != nullptr) {
 				return fail("pooled volley still flocks" + at);
 			}
+			if (volley->clash_config != nullptr || !volley->clash_hits.empty()) {
+				return fail("pooled volley still clashes" + at);
+			}
 			if (volley->split_config != nullptr || volley->split_spawn_data.is_valid() || volley->split_arming_cache != nullptr || !volley->split_counts.empty()) {
 				return fail("pooled volley still splits" + at);
 			}
@@ -410,6 +413,14 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 	}
 	if (flock_held != flock_armed_volleys) {
 		return fail("flock armed count (" + String::num_int64(flock_armed_volleys) + ") != volleys holding a flock config (" + String::num_int64(flock_held) + ")");
+	}
+	// The clash pass is gated the same way.
+	int clash_held = 0;
+	for (const BulletVolley2D *volley : all_volleys) {
+		clash_held += volley->clash_config != nullptr ? 1 : 0;
+	}
+	if (clash_held != clash_armed_volleys) {
+		return fail("clash armed count (" + String::num_int64(clash_armed_volleys) + ") != volleys holding a clash config (" + String::num_int64(clash_held) + ")");
 	}
 	int pooled_flags = 0;
 	for (const BulletVolley2D *volley : all_volleys) {

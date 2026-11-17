@@ -150,6 +150,13 @@ func test_freeing_the_spawner_from_its_own_signal(sig: String = use_parameters(_
 	sp.movement_duration_sec = 0.1
 	if sig == "volley_skipped":
 		sp.max_live_bullets = 1 # the second pull skips ("over_budget")
+	if sig == "bullet_clashed":
+		var clash := BulletClash2D.new() # the ring's own bullets touch at once
+		clash.response = BulletClash2D.CLASH_REPORT
+		clash.with_same_volley = true
+		clash.radius_scale = 10.0
+		sp.clash = clash
+		sp.clash_enabled = true
 	_handle_all(sp)
 	sp.orphaned_volleys = BulletSpawner2D.ORPHANED_VOLLEYS_REMOVE # its bullets leave with it (no unhandled-hit warnings after)
 	var fired: Array = []
@@ -260,6 +267,12 @@ func test_freeing_the_factory_from_its_own_signal(sig: String = use_parameters(_
 	var beams: Array[Transform2D] = [Transform2D(0.0, Vector2.ZERO), Transform2D(PI, Vector2.ZERO)]
 	var lv := f.spawn_laser(laser, beams)
 	lv.graze_set_zones([H.make_graze_zone([20.0])], &"rf_graze")
+	if sig == "bullet_clashed":
+		var clash := BulletClash2D.new() # the busy volley's own bullets touch at once
+		clash.response = BulletClash2D.CLASH_REPORT
+		clash.with_same_volley = true
+		clash.radius_scale = 100.0
+		v.clash_join(clash)
 	var pickup := BulletPickupData2D.new()
 	for k in 200:
 		if not fired.is_empty() or not is_instance_valid(f):

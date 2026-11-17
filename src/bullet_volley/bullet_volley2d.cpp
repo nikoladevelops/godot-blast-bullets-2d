@@ -39,6 +39,12 @@ void BulletVolley2D::force_delete() {
 	if (parent) {
 		run_user_code2d([&]() { parent->remove_child(this); });
 	}
+	// The removal ran user code: a handler may have drained or re-pooled
+	// this volley (it was still tracked) after the caller unlinked it. A
+	// deleted volley never stays in the pool or the volley list.
+	if (bullet_factory != nullptr && factory_alive()) {
+		bullet_factory->forget_volley(this);
+	}
 	memdelete(this); // Immediate deletion after removal from tree
 }
 
@@ -171,14 +177,14 @@ String BulletVolley2D::debug_get_life_state() const {
 void BulletVolley2D::set_is_auto_pooling_enabled(bool value) {
 	is_auto_pooling_enabled = value;
 	// A parked volley pools as soon as its owner lets it go.
-	if (value && is_parked() && !is_being_ticked && bullets_pool != nullptr) {
+	if (value && is_parked() && !is_being_ticked && live_pool() != nullptr) {
 		const uint64_t self_id = get_instance_id();
 		release_life();
 		if (user_code_freed2d(this, self_id)) {
 			return;
 		}
-		if (!is_active && !is_queued_for_deletion() && is_auto_pooling_enabled && !is_pooled_in_pool) {
-			bullets_pool->push(this, get_pool_key());
+		if (!is_active && !is_queued_for_deletion() && is_auto_pooling_enabled && !is_pooled_in_pool && live_pool() != nullptr) {
+			live_pool()->push(this, get_pool_key());
 		}
 	}
 }
@@ -227,7 +233,7 @@ void BulletVolley2D::on_volley_drained() {
 	if (is_active || active_bullets_counter > 0) {
 		return; // a handler woke a bullet: the drain is no longer due
 	}
-	if (!is_auto_pooling_enabled || bullets_pool == nullptr) {
+	if (!is_auto_pooling_enabled || live_pool() == nullptr) {
 		return; // PARKED: frozen, still owned, enable_bullet() resumes it
 	}
 	release_life();
@@ -236,10 +242,10 @@ void BulletVolley2D::on_volley_drained() {
 	}
 	// A release callback may have queued the volley for deletion or turned
 	// pooling off (then it stays parked, released).
-	if (is_active || active_bullets_counter > 0 || is_queued_for_deletion() || !is_auto_pooling_enabled || is_pooled_in_pool) {
+	if (is_active || active_bullets_counter > 0 || is_queued_for_deletion() || !is_auto_pooling_enabled || is_pooled_in_pool || live_pool() == nullptr) {
 		return;
 	}
-	bullets_pool->push(this, get_pool_key());
+	live_pool()->push(this, get_pool_key());
 }
 
 void BulletVolley2D::release_life() {
@@ -286,6 +292,7 @@ void BulletVolley2D::release_life() {
 		graze_detector.reset(); // the arming spawner's target settings
 		follow_detector.reset(); // homing_follow's targets
 		flock_set_config(nullptr); // the flock (and the factory's armed count)
+		clash_set_config(nullptr); // the clash rules (and the factory's armed count)
 		split_arm(nullptr, Ref<BulletVolleyData2D>(), 0); // the chain and the spawn data copy
 		split_counts.clear(); // what this life spent (split_arm keeps it across re-arming)
 		split_timer_fired_chain = 0;
@@ -517,6 +524,7 @@ void BulletVolley2D::predelete_teardown() {
 	// factory's armed count stays exact. The factory is still alive
 	// here (it frees its volleys inside its own PREDELETE).
 	flock_set_config(nullptr);
+	clash_set_config(nullptr);
 
 	clear_homing_state_for_teardown();
 
@@ -628,10 +636,10 @@ void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, Bul
 		// texture, material...). No attachment was applied, so no user
 		// code runs here.
 		release_life();
-		if (is_queued_for_deletion()) {
+		if (is_queued_for_deletion() || live_pool() == nullptr) {
 			return; // a release callback asked to free it (refused, queued)
 		}
-		bullets_pool->push(this, get_pool_key());
+		live_pool()->push(this, get_pool_key());
 		return;
 	}
 	all_bullets_enabled_set.activate_all_data();
@@ -704,8 +712,8 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	}
 	// A direct enable on a pooled instance takes it out of its bucket (the
 	// factory pop already did when it got here through spawn_volley).
-	if (is_pooled_in_pool && bullets_pool != nullptr) {
-		bullets_pool->try_remove_instance(this, get_pool_key());
+	if (is_pooled_in_pool && live_pool() != nullptr) {
+		live_pool()->try_remove_instance(this, get_pool_key());
 	}
 
 	// Reused RIDs keep their original type: a shape-type change recreates

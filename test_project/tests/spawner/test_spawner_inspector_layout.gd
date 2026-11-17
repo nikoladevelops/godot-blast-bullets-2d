@@ -11,9 +11,9 @@ extends BlastTest
 
 const BULLET_GROUPS := ["Setup", "Bullets", "Patterns", "Shooting", "Time", "Spin", "Randomization",
 	"Bullet Colors", "Homing", "Orbiting", "Flocking", "Splitting", "Emitter Bullets",
-	"Graze", "Sound", "Preview", "Movement", "Performance"]
+	"Clash", "Graze", "Sound", "Preview", "Movement", "Performance"]
 const LASER_GROUPS := ["Setup", "Lasers", "Patterns", "Shooting", "Time", "Spin", "Randomization",
-	"Laser Targeting", "Graze", "Sound", "Preview", "Movement", "Performance"]
+	"Laser Targeting", "Clash", "Graze", "Sound", "Preview", "Movement", "Performance"]
 const LASER_LEAVES_OUT := ["preview_draw_collision_rings", "preview_collision_ring_color", "preview_collision_ring_width",
 	"bullet_scale_mode", "bullet_scale_min", "bullet_scale_max", "bullet_scale_min_xy", "bullet_scale_max_xy"]
 
@@ -53,7 +53,7 @@ func test_every_property_sits_in_one_group_and_the_shared_ones_match() -> void:
 			if cls_props[prop_name][0] == "":
 				loose.append(prop_name)
 	assert_eq(loose, [], "no property outside a group")
-	var shared_groups := ["Setup", "Patterns", "Shooting", "Time", "Spin", "Randomization", "Graze", "Sound", "Preview", "Movement", "Performance"]
+	var shared_groups := ["Setup", "Patterns", "Shooting", "Time", "Spin", "Randomization", "Clash", "Graze", "Sound", "Preview", "Movement", "Performance"]
 	var mismatched: Array = []
 	var missing: Array = []
 	for prop_name in bullets:

@@ -11,6 +11,7 @@
 #include "core/variant_enum_cast2d.hpp"
 #include "debugger/graze_preview_layer2d.hpp"
 #include "factory/bullet_factory2d.hpp"
+#include "factory/clash_config2d.hpp"
 #include "patterns/bullet_patterns2d.hpp"
 #include "patterns/pattern_bake_cache2d.hpp"
 #include "patterns/pattern_knobs2d.hpp"
@@ -378,6 +379,16 @@ public:
 	// volley this spawner fired, so edits and refresh_graze_targets() reach
 	// bullets in flight; orphaned volleys keep the settings and the nodes
 	// the paths last pointed to. No cap on how many targets.
+	// Clash group (pattern_spawner2d_clash.cpp): what this spawner fires
+	// clashes with other armed bullets and beams by `clash`. One config shared
+	// with everything it armed: edits, a new resource and the switch reach
+	// what is in flight (orphans keep it).
+	bool clash_enabled = false;
+	Ref<BulletClash2D> clash;
+	std::shared_ptr<ClashConfig2D> clash_shared;
+	void apply_clash_config();
+	// The config a shot arms (nullptr while off or without a resource).
+	std::shared_ptr<ClashConfig2D> clash_config_for_shot();
 	bool graze_enabled = false;
 	// Up to BulletVolley2D::MAX_GRAZE_ZONES zones; null entries are kept
 	// (the inspector adds them) and skipped.
@@ -410,6 +421,10 @@ public:
 	bool graze_preview_during_runtime = false;
 	double graze_preview_line_width = 1.5;
 
+	bool get_clash_enabled() const;
+	void set_clash_enabled(bool value);
+	Ref<BulletClash2D> get_clash() const;
+	void set_clash(const Ref<BulletClash2D> &value);
 	bool get_graze_enabled() const;
 	void set_graze_enabled(bool value);
 	TypedArray<GrazeZone2D> get_graze_zones() const;
@@ -616,6 +631,14 @@ public:
 	// A normal shot otherwise (volley_fired, max_volleys, the nesting
 	// rule); no pattern_list_finished. True when it fired.
 	bool shoot_once_with(const Dictionary &overrides);
+	// Sets properties by name in one call (pattern_spawner2d_settings.cpp):
+	// unknown names (with a suggestion) and wrong types are refused one by
+	// one, every accepted value goes through its setter. Returns how many
+	// were handed to their setters. restore_settings puts back every
+	// property changed this way at its value before the first change.
+	int apply_settings(const Dictionary &settings, bool restore_first = false);
+	void restore_settings();
+	bool has_applied_settings() const;
 	void stop_pattern_list();
 	bool is_pattern_list_active() const;
 	// Next auto-shot interval with reload jitter applied.
@@ -655,6 +678,7 @@ public:
 		LIVE_FLOCK = 8,
 		LIVE_SPLIT = 16,
 		LIVE_EMITTER = 32,
+		LIVE_CLASH = 64,
 		LIVE_ALL = 0x7FFFFFFF
 	};
 	// False (default): a muzzle outside the factory's despawn bounds (while they
@@ -1344,6 +1368,8 @@ protected:
 	bool pattern_batch_dirty = false;
 	void begin_pattern_batch();
 	void end_pattern_batch();
+	// apply_settings: name -> the value before the first change.
+	Dictionary settings_baseline;
 	// Pattern-list entries are temporary overrides: snapshot every knob an
 	// entry or a preset can touch (Bullet Patterns, Spin, spawn_data) and
 	// restore the ones the entry changed (saved vs applied) that still differ.

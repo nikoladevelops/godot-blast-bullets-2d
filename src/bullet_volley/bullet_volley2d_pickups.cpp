@@ -11,9 +11,9 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
-void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, const PickupSeed *seeds, int count) {
+void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, const PickupSeed *seeds, int count) {
 	pickup_data = pickup;
-	const int mode = pickup->motion_mode;
+	const int mode = motion_mode; // the conversion's snapshot (user code ran since)
 	// Only the built-in coin physics has a magnet phase; the other modes steer
 	// from the start of the pull (homing delay) with the speed they were given.
 	pickup_magnet_started = mode != BulletPickupData2D::MOTION_BURST_AND_MAGNET;

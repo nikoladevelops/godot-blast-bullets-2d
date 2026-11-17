@@ -650,6 +650,7 @@ void BulletFactory2D::native_physics_process(double delta) {
 	PhysicsFlush2D::note_scene_physics_frame();
 	flush_physics_sync();
 	resolve_physics_interpolation();
+	advance_hit_stop(delta); // real time: the countdown never slows itself
 	struct SweepScope {
 		SweepScope() { ++PhysicsFlush2D::sweep_depth; }
 		~SweepScope() { --PhysicsFlush2D::sweep_depth; }
@@ -730,6 +731,12 @@ void BulletFactory2D::native_physics_process(double delta) {
 	}
 	refresh_laser_debug_layer();
 	is_iterating_bullets = false;
+
+	// Clashes: every armed bullet and beam where this sweep moved it (user
+	// code: the bullet_clashed signal, a destroyed bullet's callbacks).
+	if (!run_clash_pass(alive) || !sweep_may_continue(alive) || sweep_paused()) {
+		return;
+	}
 
 	// Splits recorded this sweep (and before it) spawn now, at the poses
 	// their parents died at; the children tick from the next sweep. User

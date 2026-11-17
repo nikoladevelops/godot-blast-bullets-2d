@@ -59,6 +59,22 @@ void BulletFactory2D::unlink_and_delete_volley(BulletVolley2D *volley) {
 	volley->force_delete();
 }
 
+void BulletFactory2D::forget_volley(BulletVolley2D *volley) {
+	if (is_tearing_down) {
+		return;
+	}
+	if (volley->is_pooled_in_pool && !volley_pool.try_remove_instance(volley, volley->get_pool_key())) {
+		volley_pool.try_remove_anywhere(volley);
+	}
+	volley->is_pooled_in_pool = false;
+	// Identity only (no scan): a tracked volley's index is always current,
+	// an untracked one (a mass free extracted it) is left alone.
+	const int id = volley->sparse_set_id;
+	if (id >= 0 && id < (int)all_volleys.size() && all_volleys[id] == volley) {
+		remove_volley_from_tracking(volley);
+	}
+}
+
 void BulletFactory2D::reindex_volleys() {
 	volley_set.clear();
 	for (int i = 0; i < (int)all_volleys.size(); ++i) {
@@ -181,10 +197,15 @@ void BulletFactory2D::free_disabled_volleys(const PoolKey *key) {
 			return;
 		}
 	}
+	// What the pool holds now was pooled by user code during the loop (a
+	// handler drained another volley): disabled too, so it goes as well.
 	if (key == nullptr) {
-		volley_pool.clear();
+		volley_pool.free_all_bullets();
 	} else {
 		volley_pool.free_specific_bullets(*key);
+	}
+	if (watch.died()) {
+		return;
 	}
 	reindex_volleys();
 }

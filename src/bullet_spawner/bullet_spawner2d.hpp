@@ -605,6 +605,7 @@ protected:
 	void graze_live_volleys(std::unordered_set<uint64_t> &r_changed);
 	void sound_live_volleys(std::unordered_set<uint64_t> &r_changed);
 	void flock_live_volleys(std::unordered_set<uint64_t> &r_changed);
+	void clash_live_volleys(std::unordered_set<uint64_t> &r_changed);
 	void split_live_volleys(std::unordered_set<uint64_t> &r_changed);
 	void homing_live_volleys(std::unordered_set<uint64_t> &r_changed);
 	static bool volley_has_own_homing_targets(BulletVolley2D *volley);
@@ -729,6 +730,8 @@ protected:
 	// Joins a freshly fired volley to flock (shoot_once, before the homing
 	// signals). Runs no user code.
 	void apply_volley_flock(BulletVolley2D *volley);
+	// Clash group: arms a fired volley with the shared clash config (no user code).
+	void apply_volley_clash(BulletVolley2D *volley);
 	// The Splitting settings shared with every volley this spawner armed
 	// (created on first arm); setters push into it.
 	std::shared_ptr<SplitConfig2D> split_shared;

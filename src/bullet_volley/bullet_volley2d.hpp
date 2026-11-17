@@ -26,6 +26,7 @@
 #include "data/effect_layer_data2d.hpp"
 #include "data/graze_zone2d.hpp"
 #include "factory/bullet_factory2d.hpp"
+#include "factory/clash_config2d.hpp"
 #include "factory/flock_solver2d.hpp"
 #include "godot_cpp/classes/curve.hpp"
 #include "godot_cpp/classes/curve2d.hpp"
@@ -569,6 +570,9 @@ public:
 	// survived_user_code() before touching this volley or bullet_factory.
 	std::shared_ptr<bool> factory_life;
 	_ALWAYS_INLINE_ bool factory_alive() const { return factory_life == nullptr || *factory_life; }
+	// The factory's pool while that factory lives: a volley a script moved
+	// out of a dying factory must never push into (or read) its freed pool.
+	_ALWAYS_INLINE_ VolleyPool *live_pool() const { return factory_alive() ? bullets_pool : nullptr; }
 	// The factory is deleted, or freed inside user code (refused and queued)
 	// or queue_freed: refuse new work on it (not for hot paths: one engine call).
 	bool factory_gone() const { return bullet_factory != nullptr && (!factory_alive() || bullet_factory->is_queued_for_deletion()); }
@@ -1635,7 +1639,7 @@ public:
 		real_t max_speed = 0.0; // the source's top speed and acceleration, kept in
 		real_t acceleration = 0.0; // MOTION_KEEP_BULLET_MOTION
 	};
-	void seed_pickups(const Ref<BulletPickupData2D> &pickup, const PickupSeed *seeds, int count);
+	void seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, const PickupSeed *seeds, int count);
 	// The magnet phase: once the delay has passed, drag ends and the bullets
 	// accelerate towards their homing target. One branch per tick until then.
 	void maybe_begin_pickup_magnet();
@@ -2737,6 +2741,7 @@ public:
 	// later arm falls back to the drain's live read).
 	bool wants_queued_target_motion() const { return bounce_enabled(); }
 	static constexpr int BOUNCE_VOLLEY_GONE = -1;
+	bool commit_reflection(int bullet_index, const Vector2 &surface_n, const Vector2 &new_dir, real_t new_speed, const Vector2 &stored_dir, real_t stored_speed, real_t strength, real_t nudge);
 	int try_handle_bounce(CollisionType collision_type, int bullet_index, int64_t entered_instance_id, Vector2 queued_target_velocity, bool queued_velocity_valid, Vector2 queued_target_position, bool queue_position_valid, uint64_t queue_physics_frame = 0);
 
 	// Seeds the speed/direction/velocity SoA from a per-bullet array (shared
@@ -3208,6 +3213,42 @@ public:
 	Dictionary debug_get_bullet_flock_info(int bullet_index) const;
 	// True when the last pass gathered this volley in its current life.
 	bool flock_view_current() const;
+
+	// CLASHES (bullet_volley2d_clash.cpp; the detection is the factory's
+	// clash pass, bullet_factory2d_clash.cpp). An armed volley holds a
+	// ClashConfig2D: its spawner's (shared, edits reach bullets in flight)
+	// or its own from clash_join. Bullets touching other armed bullets (or
+	// armed laser beams) on their clash_mask react by its response.
+	std::shared_ptr<ClashConfig2D> clash_config;
+	// Per bullet: clashes taken this life toward BulletClash2D.durability
+	// (sized on first use, dropped with every config and at release_life).
+	std::vector<int32_t> clash_hits;
+	// THE one place that arms or disarms (keeps the factory's armed count
+	// exact): spawner arming, join, leave, release_life and PREDELETE.
+	void clash_set_config(const std::shared_ptr<ClashConfig2D> &config);
+	// Factory volleys (or a script override of a spawner volley until its
+	// next life): clash by `clash`; null leaves.
+	bool clash_join(const Ref<BulletClash2D> &clash);
+	void clash_leave();
+	// The clash rules this volley uses (null when not armed or switched off).
+	Ref<BulletClash2D> get_clash() const;
+	bool is_clashing() const;
+	// Clashes bullet_index took this life (toward durability).
+	int bullet_get_clash_count(int bullet_index) const;
+	// The armed rules the pass reads (nullptr when off): one check per volley.
+	const BulletClash2D *clash_rules() const {
+		return clash_config != nullptr && clash_config->enabled && clash_config->clash.is_valid() ? clash_config->clash.ptr() : nullptr;
+	}
+	// The pass's responses (no user code inside, apart from the attachment
+	// callbacks of a destroyed bullet's disable). clash_bounce reflects the
+	// bullet's flight off `normal` (pointing away from what it touched) and
+	// moves it `push` px along it; false = refused (nothing changed).
+	bool clash_bounce(int bullet_index, const Vector2 &normal, real_t strength, real_t push);
+	// One clash toward durability; true when it destroyed the bullet. The
+	// caller re-checks the volley by id afterwards (attachment callbacks).
+	bool clash_hit(int bullet_index, int durability);
+	// The bullet's clash size: its shape's bounding radius times its scale.
+	real_t clash_bullet_radius(int bullet_index) const;
 
 	// SPLITTING (bullet_volley2d_split.cpp; the spawns are the factory's
 	// flush_splits). An armed volley holds a SplitConfig2D (the chain + the

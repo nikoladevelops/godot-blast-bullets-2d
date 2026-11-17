@@ -788,6 +788,11 @@ void BulletVolley2D::_bind_methods() {
 	// Flocking (bullet_volley2d_flock.cpp; the pass is the factory's).
 	ClassDB::bind_method(D_METHOD("flock_join", "flock", "scope"), &BulletVolley2D::flock_join, DEFVAL(BulletFlock2D::SCOPE_SHARED));
 	ClassDB::bind_method(D_METHOD("flock_leave"), &BulletVolley2D::flock_leave);
+	ClassDB::bind_method(D_METHOD("clash_join", "clash"), &BulletVolley2D::clash_join);
+	ClassDB::bind_method(D_METHOD("clash_leave"), &BulletVolley2D::clash_leave);
+	ClassDB::bind_method(D_METHOD("get_clash"), &BulletVolley2D::get_clash);
+	ClassDB::bind_method(D_METHOD("is_clashing"), &BulletVolley2D::is_clashing);
+	ClassDB::bind_method(D_METHOD("bullet_get_clash_count", "bullet_index"), &BulletVolley2D::bullet_get_clash_count);
 	ClassDB::bind_method(D_METHOD("flock_get"), &BulletVolley2D::flock_get);
 	ClassDB::bind_method(D_METHOD("flock_get_scope"), &BulletVolley2D::flock_get_scope);
 	ClassDB::bind_method(D_METHOD("debug_get_bullet_flock_steering", "bullet_index"), &BulletVolley2D::debug_get_bullet_flock_steering);

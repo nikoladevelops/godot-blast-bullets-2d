@@ -672,11 +672,11 @@ void BulletVolley2D::set_collision_shape_runtime(const Ref<Shape2D> &new_shape) 
 	// twice). An unpooled instance keeps its new key cached but stays out of every bucket
 	// on purpose: it is only reusable through a direct enable_volley() (which reads the
 	// live key) or free_disabled_bullets().
-	if (is_pooled_in_pool && bullets_pool != nullptr) {
+	if (is_pooled_in_pool && live_pool() != nullptr) {
 		const PoolKey new_key = get_pool_key();
 		if (!(new_key == old_key)) {
-			bullets_pool->try_remove_instance(this, old_key);
-			bullets_pool->push(this, new_key);
+			live_pool()->try_remove_instance(this, old_key);
+			live_pool()->push(this, new_key);
 		}
 	}
 }

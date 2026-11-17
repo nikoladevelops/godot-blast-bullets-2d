@@ -261,8 +261,8 @@ func _alive_at(volley: int, bullet: int, life: int, frame: int) -> Variant:
 
 
 # A manual split leaves like a clear (documented: all_bullets_split).
-const _DEATH_SOUND := {2: ["hit"], 4: ["lifetime"], 5: ["clear", "pickup", "split_manual"], 11: ["despawn"]}
-const _DEATH_EFFECT := {3: ["hit"], 5: ["lifetime"], 6: ["clear", "pickup", "split_manual"], 7: ["despawn"]}
+const _DEATH_SOUND := {2: ["hit", "clash"], 4: ["lifetime"], 5: ["clear", "pickup", "split_manual"], 11: ["despawn"]}
+const _DEATH_EFFECT := {3: ["hit", "clash"], 5: ["lifetime"], 6: ["clear", "pickup", "split_manual"], 7: ["despawn"]}
 const _EFFECT_ON_SPAWN := 1
 
 

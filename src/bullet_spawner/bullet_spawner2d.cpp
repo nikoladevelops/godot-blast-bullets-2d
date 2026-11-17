@@ -365,6 +365,7 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	apply_volley_graze(bullets);
 	apply_volley_sound(bullets);
 	apply_volley_flock(bullets);
+	apply_volley_clash(bullets);
 	apply_volley_split(bullets, volley_data);
 	apply_volley_emitter(bullets);
 	// Last-chance hook on the freshly spawned, stamped volley (before the

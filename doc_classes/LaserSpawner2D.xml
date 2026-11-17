@@ -110,6 +110,12 @@
 		<member name="burst_interval_sec" type="float" setter="set_burst_interval_sec" getter="get_burst_interval_sec" default="0.15">
 			Seconds between burst shots. Must be finite and above zero.
 		</member>
+		<member name="clash" type="BulletClash2D" setter="set_clash" getter="get_clash">
+			The clash rules ([BulletClash2D]) of the beams this spawner fires: bullets whose [member BulletClash2D.clash_mask] holds its [member BulletClash2D.clash_layer] bounce off the beams or are cut by them. Shared with the lasers already in flight.
+		</member>
+		<member name="clash_enabled" type="bool" setter="set_clash_enabled" getter="get_clash_enabled" default="false">
+			Clash group master switch: every laser fired while it is on is a clash body for bullets (see [BulletClash2D]; beams never react themselves). Off by default. The switch reaches lasers in flight; [method apply_to_live_lasers] with LIVE_CLASH arms lasers fired while it was off.
+		</member>
 		<member name="graze_children_parent_path" type="NodePath" setter="set_graze_children_parent_path" getter="get_graze_children_parent_path" default="NodePath(&quot;&quot;)">
 			Node Children source: the node whose [Node2D] children are the graze targets (e.g. an "Enemies" container). Resolved from this spawner; never this spawner or anything under it (a parent inside this spawner finds nothing), a [BulletFactory2D] or anything inside one. After the spawner is freed its volleys keep using the node this path pointed to.
 		</member>

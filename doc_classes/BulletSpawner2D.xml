@@ -257,6 +257,12 @@
 		<member name="burst_interval_sec" type="float" setter="set_burst_interval_sec" getter="get_burst_interval_sec" default="0.15">
 			Seconds between burst shots. Must be finite and above zero.
 		</member>
+		<member name="clash" type="BulletClash2D" setter="set_clash" getter="get_clash">
+			The clash rules ([BulletClash2D]) of what this spawner fires. Shared with everything it already fired: a new resource reaches bullets and beams in flight.
+		</member>
+		<member name="clash_enabled" type="bool" setter="set_clash_enabled" getter="get_clash_enabled" default="false">
+			Clash group master switch: every volley fired while it is on clashes by [member clash] with other armed bullets and laser beams (see [BulletClash2D]). Off by default: clashes cost nothing then. Turning it off stops clashes for what is in flight, on resumes them; [method apply_to_live_volleys] with LIVE_CLASH arms what was fired while it was off.
+		</member>
 		<member name="emitter" type="BulletEmitterData2D" setter="set_emitter" getter="get_emitter">
 			The timing of the emitter bullets (see [BulletEmitterData2D]). Empty uses a default timing ([method get_effective_emitter]). Edits reach bullets in flight.
 		</member>
@@ -1464,6 +1470,16 @@
 			<param index="2" name="bullet_index" type="int" />
 			<description>
 				Fired when one of this spawner's bullets bounces off a body. A consumed bounce fires both this and [signal body_entered].
+			</description>
+		</signal>
+		<signal name="bullet_clashed">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="other" type="Object" />
+			<param index="3" name="other_index" type="int" />
+			<param index="4" name="position" type="Vector2" />
+			<description>
+				One of this spawner's bullets started touching a bullet or laser beam it reacts to (see [signal BulletFactory2D.bullet_clashed]). With nothing connected here the event goes to the factory.
 			</description>
 		</signal>
 		<signal name="bullet_graze_exited">

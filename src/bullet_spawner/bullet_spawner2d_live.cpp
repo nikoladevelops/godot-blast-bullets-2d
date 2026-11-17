@@ -46,6 +46,12 @@ int BulletSpawner2D::apply_to_live_volleys(BitField<LiveVolleyGroup> groups) {
 			return (int)changed.size();
 		}
 	}
+	if (groups.has_flag(LIVE_CLASH)) {
+		clash_live_volleys(changed);
+		if (gone()) {
+			return (int)changed.size();
+		}
+	}
 	if (groups.has_flag(LIVE_SPLIT)) {
 		split_live_volleys(changed);
 		if (gone()) {
@@ -160,6 +166,40 @@ void BulletSpawner2D::flock_live_volleys(std::unordered_set<uint64_t> &r_changed
 		}
 		if (volley->flock_config == nullptr || volley->flock_config != flock_shared) {
 			apply_volley_flock(volley);
+			r_changed.insert(entry.id);
+			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
+				return;
+			}
+		}
+	}
+}
+
+void BulletSpawner2D::apply_volley_clash(BulletVolley2D *volley) {
+	if (volley == nullptr) {
+		return;
+	}
+	const std::shared_ptr<ClashConfig2D> config = clash_config_for_shot();
+	if (config != nullptr) {
+		volley->clash_set_config(config);
+	}
+}
+
+void BulletSpawner2D::clash_live_volleys(std::unordered_set<uint64_t> &r_changed) {
+	BulletFactory2D *factory = get_bullet_factory();
+	// Off and edits reach flying bullets through the shared config already:
+	// this arms what was fired while clashes were off (or taken over).
+	if (factory == nullptr || clash_config_for_shot() == nullptr) {
+		return;
+	}
+	const uint64_t self_id = get_instance_id();
+	const std::vector<OwnedVolley2D> owned = snapshot_owned2d(factory, self_id);
+	for (const OwnedVolley2D &entry : owned) {
+		BulletVolley2D *volley = still_owned2d(entry, self_id);
+		if (volley == nullptr) {
+			continue;
+		}
+		if (volley->clash_config != clash_shared) {
+			apply_volley_clash(volley);
 			r_changed.insert(entry.id);
 			if (user_code_freed2d(this, self_id) || shot_owner_dying()) {
 				return;

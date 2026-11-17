@@ -87,6 +87,15 @@ BulletVolley2D *VolleyPool::pop(const PoolKey &key) {
 }
 
 void VolleyPool::clear() {
+	// The dropped entries are no longer pooled: their flags say so (a stale
+	// flag sent a later delete scanning for a pool entry that was gone).
+	for (auto &[key, vec] : pool) {
+		for (BulletVolley2D *volley : vec) {
+			if (volley != nullptr) {
+				volley->is_pooled_in_pool = false;
+			}
+		}
+	}
 	pool.clear();
 }
 

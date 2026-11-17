@@ -894,6 +894,13 @@
 				How many times the specified bullet has bounced in its current life. Invalid indexes read 0. Cleared on disable and on every pool reuse.
 			</description>
 		</method>
+		<method name="bullet_get_clash_count" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				How many separate clashes [param bullet_index] took this life toward [member BulletClash2D.durability] (0 when the volley does not clash).
+			</description>
+		</method>
 		<method name="bullet_get_current_homing_target" qualifiers="const">
 			<return type="Variant" />
 			<param index="0" name="bullet_index" type="int" />
@@ -1355,6 +1362,19 @@
 			<param index="1" name="wobble_data" type="BulletWobbleData2D" />
 			<description>
 				Seeds wobble live for one bullet (null clears it back to the shared fallback, or inactive when unset). Invalid data errors and clears to the fallback. Example: [code]bullets.bullet_set_wobble_data(1, my_wobble); print(bullets.debug_get_wobble_info(1)["active"])[/code].
+			</description>
+		</method>
+		<method name="clash_join">
+			<return type="bool" />
+			<param index="0" name="clash" type="BulletClash2D" />
+			<description>
+				Arms this volley for clashes with [param clash] (its own rules, replacing a spawner's until the next life); null leaves. False (nothing changed) on a pooled handle or a volley no factory spawned.
+			</description>
+		</method>
+		<method name="clash_leave">
+			<return type="void" />
+			<description>
+				Stops this volley's clashes (until it is armed again).
 			</description>
 		</method>
 		<method name="clear_all_bullets">
@@ -1890,6 +1910,12 @@
 				Logical velocity of a specific bullet (direction x speed + inherited offset + integrated gravity fall speed when gravity is active). Excludes per-tick pattern/orbit displacement, which steers the movement delta after this value is computed. Use this for gameplay logic such as splitting bullets or speed checks.
 			</description>
 		</method>
+		<method name="get_clash" qualifiers="const">
+			<return type="BulletClash2D" />
+			<description>
+				The clash rules this volley uses: null when it is not armed or its spawner switched clashes off.
+			</description>
+		</method>
 		<method name="get_collision_layer" qualifiers="const">
 			<return type="int" />
 			<description>
@@ -2091,6 +2117,12 @@
 			<param index="0" name="bullet_index" type="int" />
 			<description>
 				Check the status of a specific bullet - whether it is enabled (active and visible on screen) or disabled (inactive and invisible)
+			</description>
+		</method>
+		<method name="is_clashing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether this volley's bullets clash now (armed, switched on, with rules).
 			</description>
 		</method>
 		<method name="is_emitter_armed" qualifiers="const">

@@ -309,6 +309,127 @@ void BulletVolley2D::apply_bounce_from_data(const BulletVolleyData2D &volley_dat
 	}
 }
 
+// The committed half of a bounce, shared by wall bounces (try_handle_bounce)
+// and bullet clashes (clash_bounce): stores the reflected flight (new_dir x
+// new_speed, stored as stored_dir x stored_speed in the bullet's own sign
+// convention), reflects gravity and the bounce frame across surface_n
+// scaled by strength, raises a capped max speed, nudges the bullet `nudge`
+// px along the normal and turns the sprite. False = refused (an overflowing
+// result): nothing was written.
+bool BulletVolley2D::commit_reflection(int bullet_index, const Vector2 &surface_n, const Vector2 &new_dir, real_t new_speed, const Vector2 &stored_dir, real_t stored_speed, real_t strength, real_t nudge) {
+	const Vector2 origin = all_cached_instance_origin[bullet_index];
+	// Strength is uncapped by design: a strong bounce raises the cached
+	// ceiling instead of clamping back down, so the boost survives the
+	// next tick's acceleration clamp. The per-bullet multiplier carries
+	// the same boost across curve overwrites (curves rewrite speed every
+	// tick, see the speed section); plain accel carries it inside the
+	// cached speed. Multipliers accumulate across bounces in one life.
+	// Deferred until the velocity commit below proves finite (see the
+	// overflow guard there): a refused bounce must not raise ceilings.
+	const real_t pending_ceiling_raise = (bullet_index < (int)all_cached_max_speed.size() && all_cached_max_speed[bullet_index] > 0.0 && new_speed > all_cached_max_speed[bullet_index]) ? new_speed : (real_t)-1.0;
+	// A non-StayLocked lock breaks: the bullet left the ring by definition.
+	if (bullet_index < (int)all_orbiting_status.size() && bullet_index < (int)all_orbiting_data.size() && all_orbiting_status[bullet_index] && all_orbiting_data[bullet_index].is_locked_orbiting) {
+		all_orbiting_data[bullet_index].is_locked_orbiting = false;
+	}
+	// Commit ballistics. Gravity fall speed reflects too so arcs continue
+	// naturally; the inherited wind offset rides along untouched.
+	// The composed velocity is guarded as a whole BEFORE any write:
+	// individually finite parts (unit direction, huge speed, wind, gravity)
+	// can still overflow their SUM (float Vector2 saturates near ~3.4e38).
+	// A non-finite total refuses the bounce with ballistics untouched, so
+	// no Inf speed/velocity ever poisons movement, curves, or
+	// interpolation for the rest of the volley's life.
+	Vector2 commit_gravity = Vector2(0, 0);
+	if (bullet_index < (int)all_gravity_velocity.size()) {
+		const Vector2 gv = all_gravity_velocity[bullet_index];
+		if (gv.is_finite() && gv.length_squared() > 0.0) {
+			// Gravity stays absolute on purpose (it is environmental fall,
+			// not contact motion): relativizing it would fling arcs near
+			// fast targets instead of continuing them naturally.
+			const Vector2 gr = gv.bounce(surface_n) * strength;
+			commit_gravity = gr.is_finite() ? gr : Vector2(0, 0);
+		} else if (gv.is_finite()) {
+			commit_gravity = gv;
+		}
+	}
+	// The bullet's mirror frame takes this reflection too: its share of the
+	// inherited momentum (and its direction curves) reflect with it.
+	BounceFrame2D new_frame = (bullet_index < (int)all_bounce_frame.size() ? all_bounce_frame[bullet_index] : BounceFrame2D()).reflected(surface_n);
+	const Vector2 commit_drift = new_frame.apply(inherited_velocity_offset);
+	const Vector2 commit_velocity = new_dir * new_speed + commit_drift + commit_gravity;
+	if (!commit_velocity.is_finite() || !new_frame.x_axis.is_finite() || !new_frame.y_axis.is_finite()) {
+		return false;
+	}
+	ensure_bounce_frames();
+	if (bullet_index < (int)all_bounce_frame.size()) {
+		all_bounce_frame[bullet_index] = new_frame;
+		bounce_frames_active = true;
+	}
+	all_cached_direction[bullet_index] = stored_dir;
+	all_cached_speed[bullet_index] = stored_speed;
+	// Ceiling raise lands only on a committed bounce: an overflowing hit
+	// must not lift the clamp for later ticks (acceleration would then
+	// chase an unreachable ceiling forever).
+	if (pending_ceiling_raise > 0.0 && bullet_index < (int)all_cached_max_speed.size()) {
+		all_cached_max_speed[bullet_index] = pending_ceiling_raise;
+	}
+	if (bullet_index >= 0) {
+		if (bullet_index >= (int)all_bounce_speed_multiplier.size()) {
+			ensure_bounce_vectors();
+		}
+		if (bullet_index < (int)all_bounce_speed_multiplier.size()) {
+			const real_t updated = all_bounce_speed_multiplier[bullet_index] * strength;
+			all_bounce_speed_multiplier[bullet_index] = Math::is_finite((double)updated) ? updated : (real_t)1.0;
+			bounce_speed_scaled = true;
+		}
+	}
+	if (bullet_index < (int)all_gravity_velocity.size()) {
+		all_gravity_velocity[bullet_index] = commit_gravity;
+	}
+	all_cached_velocity[bullet_index] = commit_velocity;
+	// Nudge out of the overlap along the normal so the next tick starts
+	// clean (no immediate re-hit). Position continuity is preserved for
+	// interpolation (prev untouched: the render lerps out of the wall).
+	const Vector2 new_origin = origin + surface_n * nudge;
+	if (new_origin.is_finite()) {
+		const Vector2 shift = new_origin - origin;
+		all_cached_instance_origin[bullet_index] = new_origin;
+		all_cached_instance_transforms[bullet_index].set_origin(new_origin);
+		sync_shape_transform_from_instance(bullet_index, all_cached_instance_transforms[bullet_index]);
+		carry_attachment_with_transform(bullet_index, all_cached_instance_transforms[bullet_index], shift);
+	}
+	// Visual follows the reflection. Snap now (same contract as homing:
+	// prev synced so the sprite never lags a frame), or arm the smooth
+	// pursuit that the movement tick slews toward. adjust_direction owns
+	// ballistics through the visual, so it must snap.
+	if (bounce_rotate_texture) {
+		if (bounce_rotation_smooth > 0.0 && Math::is_finite((double)bounce_rotation_smooth) && !adjust_direction_based_on_rotation) {
+			if (bullet_index < (int)bounce_visual_pending.size() && bullet_index < (int)bounce_visual_target.size()) {
+				bounce_visual_pending[bullet_index] = 1;
+				bounce_visual_target[bullet_index] = stored_dir;
+				if (bounce_last_delta > 0.0) {
+					rotate_to_target(bullet_index, stored_dir, bounce_rotation_smooth * (real_t)bounce_last_delta, false);
+				}
+			}
+		} else {
+			// Snap now. rotate_to_target syncs the whole previous transform,
+			// which would also snap the render position to the nudged origin;
+			// restore the previous origin so position keeps lerping while
+			// only the rotation snaps.
+			Vector2 prev_origin(0, 0);
+			bool have_prev = bullet_index >= 0 && bullet_index < (int)all_previous_instance_transf.size();
+			if (have_prev) {
+				prev_origin = all_previous_instance_transf[bullet_index].get_origin();
+			}
+			rotate_to_target(bullet_index, stored_dir, 0.0, false);
+			if (have_prev && bullet_index < (int)all_previous_instance_transf.size()) {
+				all_previous_instance_transf[bullet_index].set_origin(prev_origin);
+			}
+		}
+	}
+	return true;
+}
+
 int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_index, int64_t entered_instance_id, Vector2 queued_target_velocity, bool queued_velocity_valid, Vector2 queued_target_position, bool queue_position_valid, uint64_t queue_physics_frame) {
 	// Cached once: hit_target->get() with a fresh StringName per call pays
 	// an interning lookup on every bounce drain.
@@ -627,78 +748,8 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	// What the bullet stores (the flight is new_dir * new_speed either way).
 	const Vector2 stored_dir = reversed ? -new_dir : new_dir;
 	const real_t stored_speed = reversed ? -new_speed : new_speed;
-	// Strength is uncapped by design: a strong bounce raises the cached
-	// ceiling instead of clamping back down, so the boost survives the
-	// next tick's acceleration clamp. The per-bullet multiplier carries
-	// the same boost across curve overwrites (curves rewrite speed every
-	// tick, see the speed section); plain accel carries it inside the
-	// cached speed. Multipliers accumulate across bounces in one life.
-	// Deferred until the velocity commit below proves finite (see the
-	// overflow guard there): a refused bounce must not raise ceilings.
-	const real_t pending_ceiling_raise = (bullet_index < (int)all_cached_max_speed.size() && all_cached_max_speed[bullet_index] > 0.0 && new_speed > all_cached_max_speed[bullet_index]) ? new_speed : (real_t)-1.0;
-	// A non-StayLocked lock breaks: the bullet left the ring by definition.
-	if (bullet_index < (int)all_orbiting_status.size() && bullet_index < (int)all_orbiting_data.size() && all_orbiting_status[bullet_index] && all_orbiting_data[bullet_index].is_locked_orbiting) {
-		all_orbiting_data[bullet_index].is_locked_orbiting = false;
-	}
-	// Commit ballistics. Gravity fall speed reflects too so arcs continue
-	// naturally; the inherited wind offset rides along untouched.
-	// The composed velocity is guarded as a whole BEFORE any write:
-	// individually finite parts (unit direction, huge speed, wind, gravity)
-	// can still overflow their SUM (float Vector2 saturates near ~3.4e38).
-	// A non-finite total refuses the bounce with ballistics untouched, so
-	// no Inf speed/velocity ever poisons movement, curves, or
-	// interpolation for the rest of the volley's life.
-	Vector2 commit_gravity = Vector2(0, 0);
-	if (bullet_index < (int)all_gravity_velocity.size()) {
-		const Vector2 gv = all_gravity_velocity[bullet_index];
-		if (gv.is_finite() && gv.length_squared() > 0.0) {
-			// Gravity stays absolute on purpose (it is environmental fall,
-			// not contact motion): relativizing it would fling arcs near
-			// fast targets instead of continuing them naturally.
-			const Vector2 gr = gv.bounce(surface_n) * bounce_strength;
-			commit_gravity = gr.is_finite() ? gr : Vector2(0, 0);
-		} else if (gv.is_finite()) {
-			commit_gravity = gv;
-		}
-	}
-	// The bullet's mirror frame takes this reflection too: its share of the
-	// inherited momentum (and its direction curves) reflect with it.
-	BounceFrame2D new_frame = (bullet_index < (int)all_bounce_frame.size() ? all_bounce_frame[bullet_index] : BounceFrame2D()).reflected(surface_n);
-	const Vector2 commit_drift = new_frame.apply(inherited_velocity_offset);
-	const Vector2 commit_velocity = new_dir * new_speed + commit_drift + commit_gravity;
-	if (!commit_velocity.is_finite() || !new_frame.x_axis.is_finite() || !new_frame.y_axis.is_finite()) {
-		return 0;
-	}
-	ensure_bounce_frames();
-	if (bullet_index < (int)all_bounce_frame.size()) {
-		all_bounce_frame[bullet_index] = new_frame;
-		bounce_frames_active = true;
-	}
-	all_cached_direction[bullet_index] = stored_dir;
-	all_cached_speed[bullet_index] = stored_speed;
-	// Ceiling raise lands only on a committed bounce: an overflowing hit
-	// must not lift the clamp for later ticks (acceleration would then
-	// chase an unreachable ceiling forever).
-	if (pending_ceiling_raise > 0.0 && bullet_index < (int)all_cached_max_speed.size()) {
-		all_cached_max_speed[bullet_index] = pending_ceiling_raise;
-	}
-	if (bullet_index >= 0) {
-		if (bullet_index >= (int)all_bounce_speed_multiplier.size()) {
-			ensure_bounce_vectors();
-		}
-		if (bullet_index < (int)all_bounce_speed_multiplier.size()) {
-			const real_t updated = all_bounce_speed_multiplier[bullet_index] * bounce_strength;
-			all_bounce_speed_multiplier[bullet_index] = Math::is_finite((double)updated) ? updated : (real_t)1.0;
-			bounce_speed_scaled = true;
-		}
-	}
-	if (bullet_index < (int)all_gravity_velocity.size()) {
-		all_gravity_velocity[bullet_index] = commit_gravity;
-	}
-	all_cached_velocity[bullet_index] = commit_velocity;
-	// Nudge out of the overlap along the normal so the next tick starts
-	// clean (no immediate re-hit). Position continuity is preserved for
-	// interpolation (prev untouched: the render lerps out of the wall).
+	// Nudge distance: out of the overlap along the normal (the shape's
+	// bounding radius plus a margin), so the next tick starts clean.
 	real_t bound_radius = cached_circle_radius;
 	if (cached_effective_shape_type == PhysicsServer2D::SHAPE_RECTANGLE) {
 		bound_radius = MIN(cached_rect_size.x, cached_rect_size.y) * 0.5;
@@ -708,42 +759,8 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	if (!Math::is_finite((double)bound_radius) || bound_radius <= 0.0) {
 		bound_radius = 8.0;
 	}
-	const Vector2 new_origin = origin + surface_n * (bound_radius + 2.0);
-	if (new_origin.is_finite()) {
-		const Vector2 shift = new_origin - origin;
-		all_cached_instance_origin[bullet_index] = new_origin;
-		all_cached_instance_transforms[bullet_index].set_origin(new_origin);
-		sync_shape_transform_from_instance(bullet_index, all_cached_instance_transforms[bullet_index]);
-		carry_attachment_with_transform(bullet_index, all_cached_instance_transforms[bullet_index], shift);
-	}
-	// Visual follows the reflection. Snap now (same contract as homing:
-	// prev synced so the sprite never lags a frame), or arm the smooth
-	// pursuit that the movement tick slews toward. adjust_direction owns
-	// ballistics through the visual, so it must snap.
-	if (bounce_rotate_texture) {
-		if (bounce_rotation_smooth > 0.0 && Math::is_finite((double)bounce_rotation_smooth) && !adjust_direction_based_on_rotation) {
-			if (bullet_index < (int)bounce_visual_pending.size() && bullet_index < (int)bounce_visual_target.size()) {
-				bounce_visual_pending[bullet_index] = 1;
-				bounce_visual_target[bullet_index] = stored_dir;
-				if (bounce_last_delta > 0.0) {
-					rotate_to_target(bullet_index, stored_dir, bounce_rotation_smooth * (real_t)bounce_last_delta, false);
-				}
-			}
-		} else {
-			// Snap now. rotate_to_target syncs the whole previous transform,
-			// which would also snap the render position to the nudged origin;
-			// restore the previous origin so position keeps lerping while
-			// only the rotation snaps.
-			Vector2 prev_origin(0, 0);
-			bool have_prev = bullet_index >= 0 && bullet_index < (int)all_previous_instance_transf.size();
-			if (have_prev) {
-				prev_origin = all_previous_instance_transf[bullet_index].get_origin();
-			}
-			rotate_to_target(bullet_index, stored_dir, 0.0, false);
-			if (have_prev && bullet_index < (int)all_previous_instance_transf.size()) {
-				all_previous_instance_transf[bullet_index].set_origin(prev_origin);
-			}
-		}
+	if (!commit_reflection(bullet_index, surface_n, new_dir, new_speed, stored_dir, stored_speed, bounce_strength, bound_radius + 2.0)) {
+		return 0;
 	}
 	if (bullet_index < (int)all_bounce_count.size()) {
 		// bounce_max_count 0 means unlimited: saturate instead of overflowing

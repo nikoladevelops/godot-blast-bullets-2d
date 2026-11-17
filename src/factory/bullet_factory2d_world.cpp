@@ -20,6 +20,47 @@ void BulletFactory2D::set_time_scale(double value) {
 		return;
 	}
 	time_scale = value;
+	hit_stop_left = 0.0; // the script owns the scale from now on
+}
+
+void BulletFactory2D::hit_stop(double duration_sec, double scale) {
+	if (!Math::is_finite(duration_sec) || duration_sec < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D: hit_stop duration_sec must be finite and >= 0, nothing changed.");
+		return;
+	}
+	if (!Math::is_finite(scale) || scale < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D: hit_stop time_scale must be finite and >= 0, nothing changed.");
+		return;
+	}
+	if (duration_sec == 0.0) {
+		return;
+	}
+	if (hit_stop_left > 0.0) {
+		hit_stop_left = MAX(hit_stop_left, duration_sec);
+		time_scale = MIN(time_scale, scale);
+		return;
+	}
+	hit_stop_restore_scale = time_scale;
+	hit_stop_left = duration_sec;
+	time_scale = scale;
+}
+
+void BulletFactory2D::cancel_hit_stop() {
+	if (hit_stop_left <= 0.0) {
+		return;
+	}
+	hit_stop_left = 0.0;
+	time_scale = hit_stop_restore_scale;
+}
+
+void BulletFactory2D::advance_hit_stop(double real_delta) {
+	if (hit_stop_left <= 0.0) {
+		return;
+	}
+	hit_stop_left -= real_delta;
+	if (hit_stop_left <= 1e-9) {
+		cancel_hit_stop();
+	}
 }
 
 void BulletFactory2D::set_despawn_bounds_enabled(bool value) {

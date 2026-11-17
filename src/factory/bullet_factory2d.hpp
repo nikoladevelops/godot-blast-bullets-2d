@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <algorithm>
 
@@ -57,6 +58,7 @@ class BulletVolleyData2D;
 class BulletVolleyDebugger2D;
 class BulletVolley2D;
 class LaserVolley2D;
+class BulletClash2D;
 
 // Validates spawn data before any pool pop or memnew happens, so a bad resource can
 // never leave a half-set-up multimesh behind. Returns false with an error when invalid.
@@ -222,6 +224,15 @@ public:
 		return scaled < MAX_VOLLEY_TICK_DELTA ? scaled : MAX_VOLLEY_TICK_DELTA;
 	}
 	void set_time_scale(double value);
+	// A moment of slow motion (bullet_factory2d_world.cpp): the bullet world
+	// (and every spawner on it) runs at `scale` for `duration_sec` of real
+	// time, then the time_scale it had comes back. Overlaps keep the longest
+	// and the strongest; a script write of time_scale takes over.
+	void hit_stop(double duration_sec, double scale = 0.0);
+	void cancel_hit_stop();
+	bool is_hit_stopping() const { return hit_stop_left > 0.0; }
+	double get_hit_stop_time_left() const { return hit_stop_left; }
+	void advance_hit_stop(double real_delta);
 	// Bullets outside the rect (global space) and not heading back in are
 	// silently disabled each tick while enabled.
 	bool get_despawn_bounds_enabled() const { return despawn_bounds_enabled; }
@@ -856,6 +867,12 @@ public:
 	const FlockSolver2D &get_flock_solver() const { return flock_solver; }
 	// BulletVolley2D::flock_set_config is the ONLY caller (arm +1, disarm -1).
 	void flock_note_armed(int delta) { flock_armed_volleys += delta; }
+	// Clashes (bullet_factory2d_clash.cpp): armed volleys gate the pass.
+	void clash_note_armed(int delta) { clash_armed_volleys += delta; }
+	int get_clash_armed_volleys() const { return clash_armed_volleys; }
+	// The last clash pass at a glance: {armed_volleys, bullets, pairs_tested,
+	// contacts, bounces, destroyed, reports, pass_usec}.
+	Dictionary debug_get_clash_stats() const;
 	int get_flock_armed_volleys() const { return flock_armed_volleys; }
 	// The flock an empty flock slot stands for (a spawner's Flocking group
 	// with no BulletFlock2D, BulletVolley2D.flock_join(null)): one per
@@ -1023,6 +1040,8 @@ private:
 	// Set when the factory enters the scene tree. Editor runs of getters/setters only
 	// fill the cached values below; the real ones apply in _ready() once nodes exist.
 	double time_scale = 1.0;
+	double hit_stop_left = 0.0;
+	double hit_stop_restore_scale = 1.0;
 	bool pickup_conversion_running = false;
 	bool despawn_bounds_enabled = false;
 	// Godot's default viewport, so enabling without editing is sensible.
@@ -1109,6 +1128,53 @@ private:
 	SoundMixer2D sound_mixer;
 	FlockSolver2D flock_solver;
 	int flock_armed_volleys = 0;
+	// ---- Clashes (bullet_factory2d_clash.cpp).
+	int clash_armed_volleys = 0;
+	struct ClashEntry2D {
+		BulletVolley2D *volley = nullptr;
+		uint64_t volley_id = 0;
+		uint64_t owner_id = 0;
+		uint32_t life = 0;
+		int bullet = 0;
+		Vector2 position;
+		real_t radius = 0.0;
+		const BulletClash2D *rules = nullptr;
+		int64_t cx = 0;
+		int64_t cy = 0;
+	};
+	struct ClashCell2D {
+		int64_t key = 0;
+		int entry = 0;
+	};
+	struct ClashContact2D {
+		int self = 0; // the reacting entry
+		int other = -1; // the other bullet's entry (-1: a beam)
+		LaserVolley2D *laser = nullptr;
+		uint64_t laser_id = 0;
+		int beam = -1;
+		Vector2 normal; // away from what it touched
+		real_t push = 0.0; // how far it moves out
+		Vector2 point; // where they touch
+		bool fresh = false; // they started touching this pass
+	};
+	struct ClashStats2D {
+		int armed_volleys = 0;
+		int bullets = 0;
+		uint64_t pairs_tested = 0;
+		int contacts = 0;
+		int bounces = 0;
+		int destroyed = 0;
+		int reports = 0;
+		uint64_t pass_usec = 0;
+	};
+	std::vector<ClashEntry2D> clash_entries;
+	std::vector<ClashCell2D> clash_order;
+	std::unordered_map<int64_t, std::pair<int, int>> clash_cells;
+	std::vector<ClashContact2D> clash_contacts;
+	std::vector<int> clash_bounce_pick;
+	std::unordered_set<uint64_t> clash_previous_pairs;
+	std::unordered_set<uint64_t> clash_current_pairs;
+	ClashStats2D clash_stats;
 	Ref<BulletFlock2D> default_flock; // get_default_flock (made on first use)
 	// Splitting: the recorded splits (swapped out by each flush, so splits
 	// recorded during a flush wait for the next sweep) and reused scratch.
@@ -1202,6 +1268,8 @@ private:
 	double flock_clock = 0.0;
 	// The flock pass over this sweep's snapshot (bullet_factory2d_flock.cpp).
 	void run_flock_pass(double delta);
+	// The clash pass (after the lasers ticked): false = stop the sweep (user code freed the factory).
+	bool run_clash_pass(const bool &alive);
 	double graze_clock = 0.0;
 	uint64_t user_code_epoch = 0;
 	// _process runs for the interpolation pass (processing + interpolation)
@@ -1409,6 +1477,9 @@ private:
 	// dense list. Never shrinks volley_set (it auto-grows; shrinking only
 	// causes realloc churn and fragile ids).
 	void reindex_volleys();
+	// Takes a volley about to be deleted out of the pool and the volley list
+	// wherever user code left it (force_delete, after its tree removal).
+	void forget_volley(BulletVolley2D *volley);
 
 	// Frees disabled volleys (null key = every bucket) and drops the pool's
 	// leftovers. Backs free_bullets_pool().
