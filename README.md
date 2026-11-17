@@ -683,6 +683,7 @@ Not covered yet: the recipe restores position, velocity and lifetime only, so ho
 - **Your scripts may use `_ready()`, `_process()` and `_physics_process()`** on the factory and spawners: the plugin does its work through notifications, so both run.
 - **Collision signals arrive during the physics step** and the bullet is alive in the handler. Whether it dies is decided afterwards: lower its hit count in the handler (`volley.set_bullet_collision_count(bullet_index, 0)`) and it survives.
 - **When an enemy dies,** its spawner's `orphaned_volleys` setting decides what its bullets in flight do (keep flying and hand their hits to the factory, by default).
+- **A volley's `multimesh` is the plugin's:** read it freely (shaders, instance data), but do not resize or reformat it (`instance_count`, `transform_format`): Godot then reports index and buffer-size errors until the volley's next life, when the pool rebuilds it. Change bullets through the volley's own API (`set_bullet_transform`, `disable_bullet`, colors, scale).
 
 ## Reference
 
