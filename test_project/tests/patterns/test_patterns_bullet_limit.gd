@@ -153,3 +153,17 @@ func test_a_limit_above_the_ceiling_is_rejected() -> void:
 	BulletPatterns2D.set_max_bullets_per_pattern(1000001)
 	expect_error_sequence(["BulletPatterns2D: max_bullets_per_pattern must be <= 1000000, keeping the old value."])
 	assert_eq(BulletPatterns2D.get_max_bullets_per_pattern(), DEFAULT_LIMIT, "old value kept")
+
+
+## The outline inspector draws a star's / polygon's corners only for a count
+## the generator accepts: 2e9 star points once wrapped `points * 2` and filled
+## gigabytes of corners (it took a whole machine down).
+func test_the_outline_inspector_bounds_its_corner_counts() -> void:
+	var t0 := Time.get_ticks_msec()
+	var star := BulletPatterns2D.debug_describe_outline(BulletPatterns2D.DEBUG_SHAPE_STAR, 5, {"points": 2000000000})
+	expect_error_sequence(["helper_generate_transforms_star: points is absurdly large; keep it near the bullet count."])
+	var poly := BulletPatterns2D.debug_describe_outline(BulletPatterns2D.DEBUG_SHAPE_POLYGON, 5, {"vertices": 2000000000})
+	expect_error_sequence(["helper_generate_transforms_polygon: vertices is absurdly large; keep it near the bullet count."])
+	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(500.0), "no allocation for the refused counts")
+	assert_false(star["ok"], "the star was refused")
+	assert_false(poly["ok"], "the polygon was refused")

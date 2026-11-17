@@ -1,6 +1,7 @@
 // Outline debug inspectors: mathematical conformance checks (dot positions, gaps,
 // corner ownership, facing) used by the pattern test suites.
 
+#include "patterns/pattern_inputs2d.hpp"
 #include "patterns/patterns_internal.hpp"
 
 #include <cstdint>
@@ -163,7 +164,8 @@ Dictionary BulletPatterns2D::debug_describe_outline(int shape, int count, const 
 			const real_t radius = debug_param_real(params, "radius", 150.0);
 			const real_t rotation = debug_param_real(params, "rotation", 0.0);
 			volley = helper_generate_transforms_polygon(count, identity, vertices, radius, rotation, face_outward, facing_offset_deg, 0, outline_facing, outline_reverse, outline_slot_offset, 32.0, false, 0.0, 1, 0.2, 0, 0, 0, 0, PackedFloat32Array(), 0, 0, distribution, 1, corner_priority, corner_mode, (double)edge_margin, corner_facing);
-			if (vertices >= 3) {
+			// Corners only for a count the generator accepts (it refused the rest).
+			if (vertices >= 3 && vertices <= pattern_max_bullets()) {
 				for (int k = 0; k < vertices; ++k) {
 					const real_t a = rotation + Math::TAU * (real_t)k / (real_t)vertices;
 					corners.push_back(Vector2(Math::cos(a), Math::sin(a)) * radius);
@@ -207,7 +209,9 @@ Dictionary BulletPatterns2D::debug_describe_outline(int shape, int count, const 
 			const real_t inner = debug_param_real(params, "inner_radius", 65.0);
 			const real_t rotation = debug_param_real(params, "rotation", 0.0);
 			volley = helper_generate_transforms_star(count, identity, points, outer, inner, rotation, face_outward, facing_offset_deg, 0, outline_facing, outline_reverse, outline_slot_offset, 32.0, false, 0.0, 1, 0.2, 0, 0, 0, 0, PackedFloat32Array(), 0, 0, distribution, 1, corner_priority, corner_mode, (double)edge_margin, corner_facing);
-			if (points >= 2) {
+			// Corners only for a count the generator accepts: 2e9 points once
+			// wrapped points * 2 and filled gigabytes of corners.
+			if (points >= 2 && points <= pattern_max_bullets()) {
 				const int cn = points * 2;
 				for (int c = 0; c < cn; ++c) {
 					const real_t a = rotation + Math::TAU * (real_t)c / (real_t)cn;
