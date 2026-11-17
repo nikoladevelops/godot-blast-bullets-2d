@@ -103,6 +103,12 @@ jobs:
       - name: Editor smoke
         if: matrix.build == 'debug'
         run: python3 tools/run_editor_smoke.py
+      - name: Showcase scripts have no GDScript warnings
+        if: matrix.build == 'debug'
+        run: bash tools/showcase/gdscript_warnings.sh
+      - name: Showcase scenes name only real properties
+        if: matrix.build == 'debug'
+        run: bash tools/showcase/check.sh
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v4

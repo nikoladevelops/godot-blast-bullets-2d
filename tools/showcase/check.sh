@@ -5,4 +5,6 @@ project="$here/../../test_project"
 if [ $# -eq 0 ]; then
 	set -- res://main.tscn $(cd "$project" && find examples -name '*.tscn' | sort | sed 's#^#res://#')
 fi
-timeout 300 godot --headless --path "$project" --script "$here/check_scenes.gd" -- "$@" 2>&1 | grep -v "^Godot Engine\|^$"
+out=$(timeout 300 "${GODOT_BIN:-godot}" --headless --path "$project" --script "$here/check_scenes.gd" -- "$@" 2>&1 | grep -v "^Godot Engine\|^$")
+echo "$out"
+echo "$out" | grep -q " 0 problem(s)" # CI: a problem (or no verdict) fails the step

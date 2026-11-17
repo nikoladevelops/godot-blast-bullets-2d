@@ -45,6 +45,7 @@ is not an explanation; skipping a step is.
 |  |  | 30 | Sprite animations (src/sprite/: SpriteFrames rules, frame reader, frame cache) |
 |  |  | 31 | Rules for automated bug hunters (other models): Godot facts, false-positive traps, report format |
 |  |  | 32 | The showcase: asset kit, examples, games, launcher, look checks |
+|  |  | 33 | Clashes (BulletClash2D: bullets against bullets and beams), hit-stop, apply_settings |
 
 ## 0. Golden rules
 
@@ -95,7 +96,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 265 files / 2918 tests, ~40 s, leak-checked
+python3 tools/run_tests.py                                       # 269 files / 2981 tests, ~45 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -876,6 +877,7 @@ src/
   factory/bullet_factory2d_graze.cpp      graze debug readouts (the factory's detector lives in it)
   factory/graze_detector2d.cpp            GrazeDetector2D: graze target lists (stable slots, scans on the update interval, x-sorted slab order)
   factory/bullet_factory2d_flock.cpp      the per-sweep flock pass over the volley snapshot + debug_get_flock_stats (§23)
+  factory/bullet_factory2d_clash.cpp      the clash pass (bullets against bullets and beams) + debug_get_clash_stats (§33)
   factory/flock_solver2d.cpp              FlockSolver2D: gather, exact spatial hash grid, one steering vector per bullet; FlockConfig2D, FlockView2D
   factory/bullet_factory2d_lasers.cpp     spawn_laser(+_span), the laser list and pool, tick_lasers, redraws, clears (§27)
   factory/bullet_factory2d_emitter.cpp    the emitter-bullet queue and flush_emits (§28); factory/emit_queue2d.hpp its plain data
@@ -1294,6 +1296,19 @@ replayed once on resume.
 | `homing_warn_when_no_target` off silences only the "source set up right, found nobody" warning (empty group, nobody named, nobody in range); setup mistakes (empty group name, dead path) still warn; a change re-arms the once-latch | `spawner/test_spawner_homing_sources` |
 | Sound On Any Hit plays on every counted hit beside On Destroy / On Hit, a split's silenced death included (the effect trigger's twin) | `sound/test_sound_triggers` |
 | Every split request drop runs under the factory's guard (flush end and stopped path); every plugin node holding user Resources refuses a free from its own destructor (`destroying`), attachments included; `populate_lasers_pool` takes the operation guard | `volley/test_volley_crash_proof`, `laser/test_laser_pool_and_lifecycle` |
+| A deleted volley never stays in the pool or the volley list: `force_delete` forgets itself AFTER its tree removal (user code there may drain or re-pool it); `VolleyPool::clear` resets the flags of what it drops; `free_disabled_bullets` frees what a handler pooled during the call | `pooling/test_pool_mass_free_reentry` |
+| A volley that outlived its factory (moved out by a teardown callback) never touches that factory's pool (`live_pool()`: the pool only while the factory lives) | `pooling/test_pool_mass_free_reentry` |
+| A pickup conversion reads its pickup data once, before the spawns run user code (`inherit_custom_data`, `fire_clear_effects`, `motion_mode`) | `factory/test_factory_pickups_hardening` |
+| A bolt or curvy body faster than its length per tick glides point by point (no shared path is flight, not a jump) | `laser/test_laser_render_interpolation` |
+| Area enders skip queued lasers; FINISHED reads 0 s of phase time in its handlers | `laser/test_laser_pool_and_lifecycle`, `laser/test_laser_beam_phases` |
+| A frozen tick steers nothing (wobble, direction curves, bounce sprite pursuit); additive direction curves add per nominal tick (slow motion steers slower); both axes normalize once | `volley/test_volley_clock_audit`, `volley/test_volley_bounce` |
+| A bounce handler handles a free bounce (no "hit is not handled" warning); Precise Shape skips disabled CollisionShape2D children | `volley/test_volley_bounce` |
+| Switching homing Per Bullet -> Shared (spawner) or Each -> Shared (`homing_follow`) drops the per-bullet queues | `spawner/test_spawner_live_volleys` |
+| Bulk direction / velocity writes under a shared curve warn once per volley | `spawner/test_spawner_live_volleys` |
+| A changed movement time->progress mapping mid-play is a jump (no velocity spike) | `spawner/test_spawner_movement` |
+| Every real pattern knob change (table knobs and the Path2D knobs) re-arms the auto-fire report; a same Path2D value is a no-op | `spawner/test_spawner_config_ux` (ClassDB sweep) |
+| `get_volley_data` copies own their containers; a pickup `texture_size` above 1000000 px is refused; one zero `texture_size` axis is taken from the art alone | `data/test_pickup_data_resource`, `factory/test_factory_api_surface` |
+| A one-value effect `random_scale` pair applies its value (only (1, 1) is off); `face_heading` off holds with homing that does not steer through the rotation; the laser preset menu repaints when a knob leaves the preset | `volley/test_volley_fx_layers`, `volley/test_volley_flock_mixing`, `laser/test_laser_data_contract` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`
@@ -1606,9 +1621,9 @@ project's `.so`). For quick numeric comparisons load two
   `bind_spawner_group(cls, group, skip, sound_entry_class)` per shared group
   (`spawner_property_binder2d.hpp`) in its own order. BulletSpawner2D: Setup,
   Bullets, Patterns, Shooting, Time, Spin, Randomization, Bullet Colors,
-  Homing, Orbiting, Flocking, Splitting, Emitter Bullets, Graze, Sound,
+  Homing, Orbiting, Flocking, Splitting, Emitter Bullets, Clash, Graze, Sound,
   Preview, Movement, Performance. LaserSpawner2D: Setup, Lasers, Patterns,
-  Shooting, Time, Spin, Randomization, Laser Targeting, Graze, Sound,
+  Shooting, Time, Spin, Randomization, Laser Targeting, Clash, Graze, Sound,
   Preview, Movement, Performance (it leaves out the collision ring and the
   bullet scale knobs). A shared property carries the same group, type and
   hint on both (sound_effects excepted: each names its own sound class). Docs
@@ -2440,6 +2455,15 @@ silent getters and its `time_scale` readout; `debug_assert_no_dangling`
 after a same-frame `queue_free`; emitter `max_shots` counting failed chance
 rolls; homing reach while gated; laser graze not swept;
 `debugger_max_providers` vs the laser overlay; the +-400000 world box.
+From the November 17 scan (open on purpose): `fire_n_volleys` from a
+`volley_fired` handler leaving the timer at 0 (a salvo's first two shots one
+frame apart), On Telegraph sound skipped when a telegraph handler re-arms a
+budget, a fresh separating overlap still reflecting into a wall (the
+"first contact bounces" contract), a consumed bounce's hit handler reading
+the nudged pose (documented), a locked FollowTarget orbit switching to
+Anchored, a zero-length Lock On beam, `is_texture_rotation_permanent`
+hitboxes of split children, Fill Inside with a large `fill_margin` costing
+seconds, a timer split refused by `split_max_pending`.
 
 ## 32. The showcase (asset kit, examples, games, launcher)
 
@@ -2457,7 +2481,7 @@ the editor: the script turns them into errors through a temporary
 | Art | `shared/art_src/make_{bullets,ships,units,effects,backgrounds}.py`, `make_all.py` | deterministic generators: numpy signed-distance drawing (`kit.py`, 4x supersampled) for bullets and effects, SVG through VectorCraft's headless CLI (`svgkit.py`, `flatpak run --command=vectorcraft-cli ... convert`) for ships, towers, creeps, pickups; PhotoCraft finishes the nebula. One palette (`palette.py`). `ART_OUT=<dir>` previews elsewhere. Read the PNG (and a windowed screenshot) before keeping a change |
 | Sound | `make_game_sounds.py`, `make_music.py`, `synth.py` (older sets: `make_sounds.py`) | numpy synthesis mastered through SoundCraft's CLI (`soundcraft-cli script`); music loops place every note modulo the loop length and keep the second of two mastered passes (seamless), ffmpeg encodes Ogg. Nobody listened to them when they were made: measure (peak, RMS, band balance) and have a human listen |
 | Kit | `shared/kit/build_kit.tscn` (`build_kit.gd`) | builds `shared/kit/{frames,effects,sounds,ui}` from the files: rerun after regenerating art (`godot --headless --path test_project res://shared/kit/build_kit.tscn`). A builder is a scene, never `extends SceneTree` (test lint R1 covers all of test_project) |
-| Examples | `examples/NN_*.tscn` + `examples/common/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory. `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
+| Examples | `examples/NN_*.tscn` + `examples/common/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 16 examples (`16_bullet_clash`: shots and a beam cancel orbs). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
 | Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose), `shooter.gd` (one hit handler, lives, bombs, graze, gems, a stage timeline), `boss.gd` (phases and attacks as Dictionaries of spawner properties, defaults restored between attacks), `enemy.gd`, `arsenal.gd` (`configure()` errors on an unknown property name). Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
 
 Facts learned building it:
@@ -2494,3 +2518,57 @@ Facts learned building it:
 - Bullets never collide with bullets (a volley's area is not reported to
   another volley; probed with two volleys on each other's layer, monitorable
   on: 0 hits, 0 bounces).
+
+## 33. Clashes, hit-stop and spawner settings
+
+### 33.1 Clashes (`BulletClash2D`)
+
+Bullets touching bullets (other volleys, other spawners, with
+`with_same_volley` their own volley) and laser beams. One resource is ONE
+side, like a physics body: `clash_layer` = what it is, `clash_mask` = what
+it reacts to, `response` = what happens to IT (Bounce 0 / Destroy 1 /
+Report 2, serialized). Lasers are clash bodies only (beams never react; only
+while the beam can hit, never charging or fading).
+
+| Piece | Where | Notes |
+|---|---|---|
+| Resource | `data/bullet_clash2d.*` | layer, mask, response, `durability` (separate clashes before Destroy), `bounce_strength`, `radius_scale`, `with_same_volley` (off), `with_same_spawner` (on); every accepted change emits `changed` |
+| Shared config | `factory/clash_config2d.hpp` | `ClashConfig2D {clash, enabled}`: a spawner's `std::shared_ptr` shared with what it fired (edits and the switch reach flying bullets) |
+| Volley | `bullet_volley/bullet_volley2d_clash.cpp` | `clash_set_config` is THE choke point (keeps `clash_armed_volleys` exact; `release_life` and teardown disarm); `clash_join/leave/get_clash/is_clashing/bullet_get_clash_count`; `clash_bounce` (reflects through `commit_reflection`, the bounce's own commit; already separating = push only; On Bounce triggers), `clash_hit` (durability, death cause `"clash"` in the event log, On Hit / On Destroy / On Any Hit triggers, a split on the kill) |
+| Laser | `laser/laser_volley2d.cpp` | `clash_join/leave/get_clash/is_clashing`; `clash_beam` hands out the hitting beams' polylines |
+| Pass | `factory/bullet_factory2d_clash.cpp` | after `tick_lasers`, before `flush_splits`; nothing armed = return at once. Gathers armed bullets (radius = shape bound x own scale x `radius_scale`), sorts them by packed grid cell (cell = 2 x largest radius), one hash lookup per occupied cell, each cell against itself and its 4 forward neighbours (every pair once), beams by segment over the cells they cross (brute force when that is cheaper). Pairs are tracked across sweeps: Destroy, Report and the signal fire on a FRESH contact; Bounce pushes while they overlap (deepest contact per bullet) |
+| Signal | factory + `BulletSpawner2D` | `bullet_clashed(volley, bullet_index, other, other_index, position)`, live before the response kills; routed like hits (spawner first, factory when the spawner has nothing connected); handlers may free anything (each entry re-checked by id) |
+| Spawner | `bullet_spawner/pattern_spawner2d_clash.cpp` | Clash group (`clash_enabled`, `clash`) on both spawners, before Graze; `LIVE_CLASH` (64) in `apply_to_live_volleys` / `apply_to_live_lasers` |
+
+Pinned by `clash/test_clash.gd` (bounce, destroy, durability, long overlap
+once, layer/mask asymmetry, same volley/spawner switches, lasers cut and
+deflect, splits, routing, fall-through, pool neutrality, books). Cost
+(`clash_5k_bounce`: 5k bullets, ~450 contacts): ~0.8 ms pass, tick p50
+~1.0 ms; `clash_laser_cut_2k` (16 sweeping beams): ~0.1 ms pass. The first
+version binary-searched every neighbour cell per bullet: 2.0 ms; one
+cell map + forward neighbours halved it.
+
+### 33.2 Hit-stop (`BulletFactory2D.hit_stop`)
+
+`hit_stop(duration_sec, time_scale = 0)`: `time_scale` drops for
+`duration_sec` of REAL time (counted at the sweep start from the raw delta),
+then the scale it had comes back. Overlaps keep the longer duration and the
+smaller scale; a script write of `time_scale` takes over (the hit-stop
+ends); `cancel_hit_stop` restores at once. Spawners on the factory slow too.
+Frozen ticks steer nothing: wobble, additive direction curves (offset per
+NOMINAL physics tick, `MoveTick2D::curve_add_scale`) and the bounce sprite
+pursuit hold at delta 0 (`volley/test_volley_clock_audit.gd`,
+`factory/test_factory_hit_stop.gd`).
+
+### 33.3 Spawner settings (`apply_settings` / `restore_settings`)
+
+`PatternSpawner2D.apply_settings(dict, restore_first = false)` sets plugin
+properties by name through their setters (ClassDB list of the class and its
+plugin bases: never a script property), refusing unknown names (with a
+did-you-mean) and wrong types one by one (int -> float, String <->
+StringName/NodePath, null and the hinted class for objects). The first
+change of a name records its old value (containers copied);
+`restore_settings` writes them back and forgets them. The pattern preview
+rebuilds once per call. Pinned by `spawner/test_spawner_apply_settings.gd`;
+the gallery (`13_pattern_gallery`) and the boss (`06_boss_phases`) use it.
+
