@@ -1151,7 +1151,19 @@ private:
 		int bullet = 0;
 		Vector2 position;
 		real_t radius = 0.0;
-		const BulletClash2D *rules = nullptr;
+		// The rules' VALUES at gather time: a handler may replace or free the
+		// resource during the pass (and an edit applies from the next tick).
+		struct Rules {
+			uint32_t clash_layer = 0;
+			uint32_t clash_mask = 0;
+			int response = 0;
+			int durability = 1;
+			real_t bounce_strength = 1.0;
+			bool with_same_volley = false;
+			bool with_same_spawner = true;
+			bool reacts_to(uint32_t layer) const { return (clash_mask & layer) != 0; }
+		};
+		Rules rules;
 		int64_t cx = 0;
 		int64_t cy = 0;
 	};

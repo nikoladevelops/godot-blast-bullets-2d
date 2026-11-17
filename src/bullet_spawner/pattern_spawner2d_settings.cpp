@@ -3,6 +3,7 @@
 // to what it was before the first change.
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
+#include "core/user_code_scope2d.hpp"
 
 #include <godot_cpp/classes/class_db_singleton.hpp>
 #include <godot_cpp/classes/node2d.hpp>
@@ -83,15 +84,18 @@ String expected_name(const SettingInfo2D &info) {
 
 int PatternSpawner2D::apply_settings(const Dictionary &settings, bool restore_first) {
 	const String caller = String(get_class()) + String(".apply_settings");
+	const ObjectID self_id = ObjectID(get_instance_id());
 	if (restore_first) {
 		restore_settings();
+		if (user_code_freed2d(this, (uint64_t)self_id)) {
+			return 0; // a dropped Resource's script freed (queued) the spawner
+		}
 	}
 	if (settings.is_empty()) {
 		return 0;
 	}
 	TypedArray<Dictionary> props;
 	collect_setting_properties(get_class(), props);
-	const ObjectID self_id = ObjectID(get_instance_id());
 	begin_pattern_batch();
 	int applied = 0;
 	const Array keys = settings.keys();
@@ -152,8 +156,12 @@ int PatternSpawner2D::apply_settings(const Dictionary &settings, bool restore_fi
 			}
 			settings_baseline[key] = old;
 		}
-		set(key, value);
-		if (ObjectDB::get_instance(self_id) != this) {
+		// A setter's dropped Resource may run a script that frees this
+		// spawner: inside the user-code scope that free is queued until the
+		// frame ends (never under the engine's own Object::set), and a queued
+		// spawner counts as gone from here on.
+		run_user_code2d([&]() { set(key, value); });
+		if (user_code_freed2d(this, (uint64_t)self_id)) {
 			return applied; // a dropped Resource's script freed the spawner
 		}
 		++applied;
@@ -166,14 +174,19 @@ void PatternSpawner2D::restore_settings() {
 	if (settings_baseline.is_empty()) {
 		return;
 	}
-	const Dictionary baseline = settings_baseline;
-	settings_baseline = Dictionary();
+	// A copy, then the member emptied in place. Never `settings_baseline =
+	// Dictionary()`: godot-cpp's Dictionary move assignment constructs over
+	// the old value without destroying it (every restored resource leaked).
+	const Dictionary baseline = settings_baseline.duplicate();
+	settings_baseline.clear();
 	const ObjectID self_id = ObjectID(get_instance_id());
 	begin_pattern_batch();
 	const Array keys = baseline.keys();
 	for (int k = 0; k < keys.size(); ++k) {
-		set(keys[k], baseline[keys[k]]);
-		if (ObjectDB::get_instance(self_id) != this) {
+		const StringName name = keys[k];
+		const Variant value = baseline[keys[k]];
+		run_user_code2d([&]() { set(name, value); });
+		if (user_code_freed2d(this, (uint64_t)self_id)) {
 			return;
 		}
 	}

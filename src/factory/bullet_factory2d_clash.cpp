@@ -113,7 +113,13 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 			e.bullet = bullet;
 			e.position = pos;
 			e.radius = r;
-			e.rules = rules;
+			e.rules.clash_layer = rules->clash_layer;
+			e.rules.clash_mask = rules->clash_mask;
+			e.rules.response = (int)rules->response;
+			e.rules.durability = rules->durability;
+			e.rules.bounce_strength = rules->bounce_strength;
+			e.rules.with_same_volley = rules->with_same_volley;
+			e.rules.with_same_spawner = rules->with_same_spawner;
 			clash_entries.push_back(e);
 			max_radius = MAX(max_radius, r);
 		}
@@ -162,13 +168,13 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	// Does side `a` react to side `b`? Its mask against b's layer, and its
 	// own-volley / own-spawner switches.
 	auto reacts = [](const ClashEntry2D &a, uint32_t b_layer, uint64_t b_volley_id, uint64_t b_owner) -> bool {
-		if (!a.rules->reacts_to(b_layer)) {
+		if (!a.rules.reacts_to(b_layer)) {
 			return false;
 		}
 		if (a.volley_id == b_volley_id) {
-			return a.rules->with_same_volley;
+			return a.rules.with_same_volley;
 		}
-		if (a.owner_id != 0 && a.owner_id == b_owner && !a.rules->with_same_spawner) {
+		if (a.owner_id != 0 && a.owner_id == b_owner && !a.rules.with_same_spawner) {
 			return false;
 		}
 		return true;
@@ -188,8 +194,8 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		if (!(dist_sq < reach * reach)) {
 			return;
 		}
-		const bool a_reacts = reacts(a, b.rules->clash_layer, b.volley_id, b.owner_id);
-		const bool b_reacts = reacts(b, a.rules->clash_layer, a.volley_id, a.owner_id);
+		const bool a_reacts = reacts(a, b.rules.clash_layer, b.volley_id, b.owner_id);
+		const bool b_reacts = reacts(b, a.rules.clash_layer, a.volley_id, a.owner_id);
 		if (!a_reacts && !b_reacts) {
 			return;
 		}
@@ -229,7 +235,7 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	auto groups_react = [&](size_t ga, size_t gb) -> bool {
 		const ClashEntry2D &a = clash_entries[clash_order[ga].entry];
 		const ClashEntry2D &b = clash_entries[clash_order[gb].entry];
-		return reacts(a, b.rules->clash_layer, b.volley_id, b.owner_id) || reacts(b, a.rules->clash_layer, a.volley_id, a.owner_id);
+		return reacts(a, b.rules.clash_layer, b.volley_id, b.owner_id) || reacts(b, a.rules.clash_layer, a.volley_id, a.owner_id);
 	};
 	static const int64_t forward[4][2] = { { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
 	for (size_t k = 0; k < clash_order.size();) {
@@ -368,7 +374,7 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	clash_bounce_pick.assign(clash_entries.size(), -1);
 	for (int c = 0; c < (int)clash_contacts.size(); ++c) {
 		const ClashContact2D &k = clash_contacts[c];
-		if (clash_entries[k.self].rules->response != BulletClash2D::CLASH_BOUNCE) {
+		if (clash_entries[k.self].rules.response != BulletClash2D::CLASH_BOUNCE) {
 			continue;
 		}
 		int &pick = clash_bounce_pick[k.self];
@@ -385,7 +391,7 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		const ClashContact2D &k = clash_contacts[c];
 		// A beam is solid: the bullet takes the whole overlap (and a margin).
 		const real_t push = k.laser != nullptr ? k.push + (real_t)1.0 : k.push + (real_t)0.5;
-		if (e.volley->clash_bounce(e.bullet, k.normal, e.rules->bounce_strength, push)) {
+		if (e.volley->clash_bounce(e.bullet, k.normal, e.rules.bounce_strength, push)) {
 			++clash_stats.bounces;
 		}
 	}
@@ -415,8 +421,8 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 			other = ObjectDB::get_instance(ObjectID(o.volley_id)) == (Object *)o.volley ? (Object *)o.volley : nullptr;
 			other_index = o.bullet;
 		}
-		const BulletClash2D::ClashResponse response = e.rules->response;
-		const int durability = e.rules->durability;
+		const BulletClash2D::ClashResponse response = (BulletClash2D::ClashResponse)e.rules.response;
+		const int durability = e.rules.durability;
 		const Vector2 at = k.point;
 		// The signal first, while the bullet is alive in the handler (like hits).
 		Object *emitter = this;
@@ -485,6 +491,7 @@ int BulletFactory2D::clash_bullets_in_area(const char *function_name, bool circl
 		uint64_t owner_id;
 		BulletClash2D::ClashResponse response;
 		int durability;
+		real_t bounce_strength;
 		Vector2 normal;
 		real_t push;
 		Vector2 at;
@@ -558,14 +565,13 @@ int BulletFactory2D::clash_bullets_in_area(const char *function_name, bool circl
 					at = pos + normal * depth;
 				}
 			}
-			hits.push_back(Hit{ volley, entry.id, (uint32_t)volley->get_life_id(), bullet, volley->owner_spawner_id, rules->response, rules->durability, normal, push, at });
+			hits.push_back(Hit{ volley, entry.id, (uint32_t)volley->get_life_id(), bullet, volley->owner_spawner_id, rules->response, rules->durability, rules->bounce_strength, normal, push, at });
 		}
 	}
 	// ---- Bounces (no user code).
 	for (const Hit &h : hits) {
 		if (h.response == BulletClash2D::CLASH_BOUNCE) {
-			const BulletClash2D *rules = h.volley->clash_rules();
-			h.volley->clash_bounce(h.bullet, h.normal, rules != nullptr ? rules->bounce_strength : (real_t)1.0, h.push + (real_t)0.5);
+			h.volley->clash_bounce(h.bullet, h.normal, h.bounce_strength, h.push + (real_t)0.5);
 		}
 	}
 	// ---- Signals, then Destroy (user code: re-check everything by id).

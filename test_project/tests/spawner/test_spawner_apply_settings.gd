@@ -60,3 +60,35 @@ func test_resources_and_lasers_work_too() -> void:
 	expect_error_sequence(["LaserSpawner2D.apply_settings: setting 'laser_data' expects LaserData2D, got BulletVolleyData2D, ignoring it."])
 	ls.restore_settings()
 	assert_null(ls.laser_data, "restored to null")
+
+
+## restore_first: a restored Resource whose script frees the spawner ends the
+## call there (it once went on with the freed spawner: SIGSEGV).
+func test_a_restore_that_frees_the_spawner_ends_the_call() -> void:
+	var script := GDScript.new()
+	script.source_code = "extends BulletVolleyData2D\nvar victim: Node\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and is_instance_valid(victim):\n\t\tvictim.free()\n"
+	script.reload()
+	var sp := make_spawner(H.make_volley_data(2, 100.0, 3.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	var scripted = script.new()
+	scripted.victim = sp
+	assert_eq(sp.apply_settings({"spawn_data": scripted}), 1, "applied")
+	scripted = null # the spawner holds the only reference now
+	assert_eq(sp.apply_settings({"helper_bullets_amount": 3}, true), 0, "the restore freed the spawner: nothing more")
+	assert_true(not is_instance_valid(sp) or sp.is_queued_for_deletion(), "freed (queued until the frame ends)")
+	await idle(2)
+	assert_false(is_instance_valid(sp), "gone")
+
+
+## A restored resource is held by the spawner only: freeing the spawner frees
+## it (the baseline once leaked every restored value).
+func test_restored_resources_are_released_with_the_spawner() -> void:
+	var a := H.make_volley_data(2, 100.0, 3.0)
+	var wa: WeakRef = weakref(a)
+	var sp := make_spawner(a, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	a = null
+	sp.apply_settings({"spawn_data": H.make_volley_data(2, 100.0, 3.0)})
+	sp.restore_settings()
+	assert_eq(sp.spawn_data, wa.get_ref(), "restored")
+	sp.free()
+	await idle(1)
+	assert_null(wa.get_ref(), "released with the spawner")

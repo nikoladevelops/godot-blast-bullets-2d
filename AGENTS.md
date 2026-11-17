@@ -1335,6 +1335,13 @@ replayed once on resume.
   inside braces, and build non-ASCII text with `String::utf8(...)`
   (godot-cpp's `String(const char *)` reads Latin-1: "px/s²" showed as
   "px/sÂ²"). `tools/check_portability.py` checks all of it on Linux.
+- Never move-assign into a `Dictionary` that holds data (`d = Dictionary();`,
+  `d = make_dict();`): the pinned godot-cpp (10.0.0-rc2, `binding_generator.py`
+  `needs_copy_instead_of_move`) builds the new value over the old one WITHOUT
+  destroying it, so the old contents (and every object in them) leak. Copy from
+  an lvalue (the copy assignment destroys first), or `clear()` in place;
+  `Array`, `String` and the packed arrays swap and are fine. It leaked every
+  resource `restore_settings` put back (`spawner/test_spawner_apply_settings`).
 - Never bind a typed Node/Object pointer parameter: godot-cpp converts the
   argument through the object's raw pointer before the plugin runs, so a
   freed node a script still holds is read after free (it crashed in

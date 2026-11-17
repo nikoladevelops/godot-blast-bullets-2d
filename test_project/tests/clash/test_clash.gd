@@ -568,3 +568,36 @@ func test_pairs_that_cannot_react_are_never_tested() -> void:
 	dense.call(2000, enemy)
 	factory.debug_advance_time(1.0 / 60.0)
 	assert_eq(factory.debug_get_clash_stats()["pairs_tested"], 0, "layers and masks that never meet: no pair tested")
+
+
+## A handler that replaces the spawner's clash resource mid-pass (it may be
+## freed) never changes this pass: the rules are copied at gather time, the
+## new ones apply from the next tick.
+func test_replacing_the_rules_in_a_handler_applies_from_the_next_tick() -> void:
+	var sp := make_spawner(H.make_still_data(1), BulletSpawner2D.PATTERN_FROM_CHILDREN, 1)
+	sp.spawn_data.collision_shape = H.make_circle_shape(8.0)
+	for y in [0.0, 60.0]:
+		var m := Marker2D.new()
+		m.position = Vector2(0, y)
+		sp.add_child(m)
+	var rules := BulletClash2D.new()
+	rules.response = BulletClash2D.CLASH_DESTROY
+	sp.clash = rules
+	rules = null # the shared config holds the only reference
+	sp.clash_enabled = true
+	await idle(1)
+	var state := {"done": false}
+	sp.bullet_clashed.connect(func(_v, _i, _o, _oi, _at) -> void:
+		if state["done"]:
+			return
+		state["done"] = true
+		var report := BulletClash2D.new()
+		report.response = BulletClash2D.CLASH_REPORT
+		sp.clash = report) # the old resource dies here
+	sp.shoot_once()
+	sp.shoot_once()
+	var volleys: Array = sp.get_live_volleys()
+	factory.debug_advance_time(1.0 / 60.0)
+	assert_eq(factory.debug_get_clash_stats()["destroyed"], 4, "every contact of this pass used the rules it started with")
+	for v in volleys:
+		assert_false((v as BulletVolley2D).is_volley_active(), "destroyed")
