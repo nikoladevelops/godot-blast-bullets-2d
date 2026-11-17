@@ -59,7 +59,9 @@ void BulletFactory2D::advance_hit_stop(double real_delta) {
 	}
 	hit_stop_left -= real_delta;
 	if (hit_stop_left <= 1e-9) {
-		cancel_hit_stop();
+		// Over (also when this step overshot 0): the scale it had comes back.
+		hit_stop_left = 0.0;
+		time_scale = hit_stop_restore_scale;
 	}
 }
 

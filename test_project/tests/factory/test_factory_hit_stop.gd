@@ -61,3 +61,13 @@ func test_bullets_freeze_during_a_full_stop() -> void:
 	assert_eq(v.get_bullet_transform(0).origin, before, "a 0 scale freezes the bullets")
 	await idle(6)
 	assert_ne(v.get_bullet_transform(0).origin, before, "they move again after it")
+
+
+## A duration that is no multiple of the tick (the countdown overshoots 0)
+## still restores the scale.
+func test_a_duration_between_ticks_still_restores() -> void:
+	factory.time_scale = 0.9
+	factory.hit_stop(0.12, 0.05)
+	await idle(10)
+	assert_false(factory.is_hit_stopping(), "over")
+	assert_almost_eq(factory.time_scale, 0.9, 0.0001, "the scale it had comes back")

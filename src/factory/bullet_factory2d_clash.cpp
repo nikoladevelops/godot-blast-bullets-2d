@@ -30,7 +30,8 @@ namespace {
 
 // A grid cell's key: both coordinates packed (no hash collisions).
 inline int64_t clash_cell_key(int64_t ix, int64_t iy) {
-	return (ix << 32) ^ (iy & 0xFFFFFFFFLL);
+	// Shifted as unsigned: a negative cell index is legal (left of / above the origin).
+	return (int64_t)(((uint64_t)ix << 32) ^ ((uint64_t)iy & 0xFFFFFFFFULL));
 }
 
 inline int64_t clash_cell_coord(real_t v, real_t inv_cell) {
