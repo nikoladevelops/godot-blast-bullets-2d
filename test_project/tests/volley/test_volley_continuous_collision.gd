@@ -157,3 +157,25 @@ func test_a_target_queued_for_deletion_never_stops_a_fast_bullet() -> void:
 	await physics(1)
 	assert_almost_eq(v.get_bullet_transform(0).origin.x - before, 100.0, 0.5, "a full step past the corpse")
 	assert_eq(hits.size(), 0, "no hit on it")
+
+
+## The sweep follows the hitbox, not the sprite center: with a
+## collision_shape_offset the shifted hitbox stops on a thin target its
+## center path never touches (it flew through: no stop, no hit), and a
+## leading hitbox stops on the target, not a radius past it.
+func test_an_offset_hitbox_is_swept_where_it_flies(offset: Vector2 = use_parameters([Vector2(0, 20), Vector2(20, 0)])) -> void:
+	var thin := make_area(Vector2(90, offset.y), Vector2(8, 20))
+	await idle(2)
+	var hits := _hits_on(thin)
+	var d := H.make_volley_data(1, FAST, 5.0)
+	d.transforms = [Transform2D(0.0, Vector2(-100, 0))]
+	d.collision_shape = H.make_circle_shape(4.0)
+	d.collision_shape_offset = offset
+	d.set_collision_mask_from_array([3])
+	d.continuous_collision = true
+	_uncap(d)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	for i in 8:
+		await physics(1)
+	assert_eq(hits.size(), 1, "the hitbox hit the target its path crossed")
+	assert_false(v.is_volley_active(), "the hit took it")

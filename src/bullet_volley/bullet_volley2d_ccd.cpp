@@ -93,8 +93,12 @@ void BulletVolley2D::continuous_collision_pass() {
 		if (i < 0 || i >= amount_bullets || i >= (int)all_cached_instance_origin.size()) {
 			continue;
 		}
-		const Vector2 from = ccd_prev_origin[i];
-		const Vector2 to = all_cached_instance_origin[i];
+		// The hitbox flies where the shape sits: the instance origin plus the
+		// rotated collision_shape_offset the move just applied (a shifted
+		// hitbox crosses targets its sprite center never touches).
+		const Vector2 hitbox_offset = i < (int)all_cached_shape_transforms.size() ? all_cached_shape_transforms[i].get_origin() - all_cached_instance_origin[i] : Vector2();
+		const Vector2 from = ccd_prev_origin[i] + hitbox_offset;
+		const Vector2 to = all_cached_instance_origin[i] + hitbox_offset;
 		const Vector2 motion = to - from;
 		const real_t r = clash_bullet_radius(i);
 		const real_t len = motion.length();
@@ -143,8 +147,8 @@ void BulletVolley2D::continuous_collision_pass() {
 		if (touching >= (real_t)1.0) {
 			continue; // it touches at its new pose: the physics step reports it anyway
 		}
-		const Vector2 stop = from + motion * touching;
-		const Vector2 shift = stop - to;
+		const Vector2 stop = from + motion * touching - hitbox_offset;
+		const Vector2 shift = stop - all_cached_instance_origin[i];
 		all_cached_instance_origin[i] = stop;
 		all_cached_instance_transforms[i].set_origin(stop);
 		sync_shape_transform_from_instance(i, all_cached_instance_transforms[i]);
