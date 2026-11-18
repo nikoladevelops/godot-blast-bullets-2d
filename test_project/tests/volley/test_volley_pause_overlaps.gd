@@ -302,3 +302,73 @@ func test_shape_mode_replays_a_parked_record_and_new_pairs_separately() -> void:
 	_resume()
 	await physics(8)
 	assert_eq(hits, 4, "1 before the pause + the parked record + 2 new pairs")
+
+
+## A record parked mid-drain belongs to its bullet's life: when the bullet is
+## disabled and woken during the pause, the old record is dropped, while the
+## pairs the woken life starts are new hits that replay (they were merged
+## into the stale entry and dropped with it).
+func test_a_woken_bullets_new_pairs_replay_past_a_stale_parked_record() -> void:
+	var wall := _two_shape_wall(Vector2(600, 0))
+	await physics(2)
+	var d := _data()
+	d.transforms = [Transform2D(0.0, Vector2(600, 0))] # inside both shapes
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.set_is_auto_pooling_enabled(false)
+	v.set_collision_dedup_by_object(false)
+	factory.body_entered.connect(func(_t, vol, _i) -> void:
+		if vol == v and hits == 1:
+			_pause() # the second shape's record parks mid-drain
+	)
+	for k in 10:
+		await physics(1)
+		if hits >= 1:
+			break
+	assert_eq(hits, 1, "the first record hit, then the pause")
+	assert_eq(v.debug_get_paused_overlaps().size(), 1, "the other record waits")
+	v.disable_bullet(0)
+	await physics(2)
+	v.enable_bullet(0) # a new life inside both shapes: Godot reports two new pairs
+	await physics(3)
+	_resume()
+	await physics(8)
+	assert_eq(hits, 3, "1 before the pause + the 2 pairs of the woken life (the old record is dropped)")
+	assert_eq(v.get_bullet_collision_count(0), 3, "a freeze keeps the count: 1 + the 2 new pairs")
+	assert_not_null(wall)
+
+
+## Object mode, two targets: the target whose record parked mid-drain still
+## reports the woken life's overlap.
+func test_object_mode_a_woken_bullet_hits_every_target_it_sits_in() -> void:
+	var holders: Array = []
+	for tx in [-30.0, 30.0]:
+		var t := make_wall(Vector2(600 + tx, 0), Vector2(80, 80))
+		holders.append(t)
+	await physics(2)
+	var d := _data()
+	d.transforms = [Transform2D(0.0, Vector2(600, 0))] # inside both walls
+	_pause()
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.set_is_auto_pooling_enabled(false)
+	await physics(4)
+	assert_eq(v.debug_get_paused_overlaps().size(), 2, "both overlaps parked")
+	var paused_once := [false]
+	factory.body_entered.connect(func(_t, vol, _i) -> void:
+		if vol == v and not paused_once[0]:
+			paused_once[0] = true
+			_pause() # the other target's replayed record parks mid-drain
+	)
+	_resume()
+	for k in 8:
+		await physics(1)
+		if hits >= 1:
+			break
+	assert_eq(hits, 1, "one target replayed, then the pause")
+	v.disable_bullet(0)
+	await physics(2)
+	v.enable_bullet(0)
+	await physics(3)
+	_resume()
+	await physics(8)
+	assert_eq(hits, 3, "1 before + both targets of the woken life")
+	assert_eq(holders.size(), 2)

@@ -55,12 +55,20 @@ struct PausedOverlaps2D {
 		return index.find(Key{ bullet_index, target_id, type }) != index.end();
 	}
 	// One more overlapping shape pair of this target (a physics ADDED of its
-	// shape `target_shape`). The first epoch stays.
+	// shape `target_shape`). The first epoch of a life stays; a newer life
+	// (the bullet was disabled and woken during the pause) replaces what the
+	// old one parked, which the replay would drop by epoch anyway.
 	void add(int bullet_index, int64_t target_id, int type, uint64_t epoch, int target_shape) {
 		const Key key{ bullet_index, target_id, type };
 		const auto found = index.find(key);
 		if (found != index.end()) {
 			Entry &entry = entries[found->second];
+			if (epoch < entry.epoch) {
+				return; // an older life: never replayed
+			}
+			if (epoch > entry.epoch) {
+				restart_for_life(entry, epoch);
+			}
 			entry.shapes.push_back(target_shape);
 			entry.pairs = (int)entry.shapes.size();
 			return;
@@ -85,6 +93,12 @@ struct PausedOverlaps2D {
 		Entry *entry = nullptr;
 		if (found != index.end()) {
 			entry = &entries[found->second];
+			if (epoch < entry->epoch) {
+				return; // an older life: never replayed
+			}
+			if (epoch > entry->epoch) {
+				restart_for_life(*entry, epoch);
+			}
 		} else {
 			index.emplace(key, (uint32_t)entries.size());
 			Entry fresh;
@@ -160,6 +174,19 @@ struct PausedOverlaps2D {
 	}
 
 private:
+	// Drops what an older life of the bullet parked under this key.
+	static void restart_for_life(Entry &entry, uint64_t epoch) {
+		entry.epoch = epoch;
+		entry.shapes.clear();
+		entry.pairs = 0;
+		entry.records = 0;
+		entry.snapshot = false;
+		entry.velocity = Vector2();
+		entry.velocity_valid = false;
+		entry.position = Vector2();
+		entry.position_valid = false;
+		entry.physics_frame = 0;
+	}
 	struct Key {
 		int bullet_index;
 		int64_t target_id;
