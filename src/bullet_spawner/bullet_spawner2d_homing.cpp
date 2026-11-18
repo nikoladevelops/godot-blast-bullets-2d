@@ -1339,14 +1339,17 @@ void BulletSpawner2D::apply_volley_homing_and_orbiting(BulletVolley2D *bullets, 
 					bullets->shared_homing_deque_replace_homing_targets_with_new_target_array(resolved_targets);
 				} else if (homing_target_selection == HOMING_SELECT_DISTRIBUTE) {
 					// Deal the pool 1:1 across bullets (cycling): bullet i
-					// chases pool[i % pool]. Sized exactly to the volley so
-					// the engine assign validation always passes.
-					Array deal;
+					// chases pool[i % pool]. Each queue is REPLACED like every
+					// other arming path (a re-arm by apply_to_live_volleys
+					// must never keep a script's old target in front); a
+					// fresh spawn's queues are empty, so it is the same deal.
 					const int bullet_count = bullets->get_amount_bullets();
-					for (int i = 0; i < bullet_count; ++i) {
-						deal.push_back(resolved_targets[i % resolved_targets.size()]);
+					for (int bi = 0; bi < bullet_count; ++bi) {
+						if (!bullets->is_bullet_status_enabled(bi)) {
+							continue;
+						}
+						bullets->bullet_replace_homing_targets_with_new_target(bi, resolved_targets[bi % resolved_targets.size()]);
 					}
-					bullets->all_bullets_assign_homing_targets_array(deal);
 				} else {
 					bullets->all_bullets_replace_homing_targets_with_new_target_array(resolved_targets);
 				}

@@ -642,3 +642,33 @@ func _count_warnings() -> int:
 			err.handled = true
 			n += 1
 	return n
+
+
+## LIVE_HOMING arming in Distribute deals the targets resolved now: each
+## bullet's queue is REPLACED, like Shared and the other selections (a push
+## kept a script's old target in front, steering forever).
+func test_live_homing_distribute_replaces_each_bullets_queue() -> void:
+	var a := Node2D.new()
+	a.position = Vector2(100, 0)
+	add(a)
+	a.add_to_group(&"distribute_foes")
+	var b := Node2D.new()
+	b.position = Vector2(-100, 0)
+	add(b)
+	b.add_to_group(&"distribute_foes")
+	await idle(2)
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.homing_mode = BulletSpawner2D.HOMING_PER_BULLET
+	sp.homing_target_selection = BulletSpawner2D.HOMING_SELECT_DISTRIBUTE
+	sp.homing_max_targets = 2
+	sp.homing_node_group = &"distribute_foes"
+	assert_true(sp.shoot_once(), "a plain shot while homing is off")
+	var v: BulletVolley2D = sp.get_live_volleys()[0]
+	for i in 2:
+		v.bullet_homing_push_back_global_position_target(i, Vector2(0, 500))
+	sp.homing_enabled = true
+	sp.apply_to_live_volleys(BulletSpawner2D.LIVE_HOMING)
+	var got: Array = []
+	for i in 2:
+		got.append([v.bullet_homing_check_targets_amount(i), v.bullet_get_current_homing_target(i) is Node2D])
+	assert_eq(got, [[1, true], [1, true]], "one dealt node target per bullet, the old point gone")
