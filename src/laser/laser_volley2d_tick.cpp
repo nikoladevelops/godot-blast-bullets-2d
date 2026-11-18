@@ -341,7 +341,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 		b.pinned = false;
 		b.head = b.muzzle;
 		b.heading = b.angle;
-		b.bounces_left = d->reflections;
+		b.bounces_used = 0;
 		b.wave_clock = 0.0;
 		b.trail.clear();
 		b.trail.push_back(b.head);
@@ -410,8 +410,10 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 							b.trail.push_back(q);
 							b.head_extendable = false; // the wall point stays a corner
 						}
-						if (b.bounces_left > 0) {
-							--b.bounces_left;
+						// The live reflections value decides each wall (like a beam's
+						// trace): an edit in flight reaches the head.
+						if (b.bounces_used < d->reflections) {
+							++b.bounces_used;
 							const Vector2 h = dir_of(b.heading);
 							b.heading = (real_t)(h - n * ((real_t)2.0 * (h.x * n.x + h.y * n.y))).angle();
 							b.drift -= n * ((real_t)2.0 * (b.drift.x * n.x + b.drift.y * n.y)); // the drift bounces too

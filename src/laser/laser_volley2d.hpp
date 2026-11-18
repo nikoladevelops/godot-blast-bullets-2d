@@ -120,7 +120,7 @@ public:
 		bool spent = false;
 		int pierced_total = 0; // distinct targets it started piercing this life
 		std::vector<uint64_t> pierced_ids; // those targets (a re-entry is not a new one)
-		int bounces_left = 0;
+		int bounces_used = 0; // reflections this head made (bolts and curvy lasers)
 		// Bolts and curvy heads: the shot's inherited velocity (px/s), taken
 		// at launch and bounced with the head at every reflection.
 		Vector2 drift;

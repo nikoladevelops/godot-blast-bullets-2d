@@ -107,6 +107,30 @@ func test_a_wall_reflects_then_spends_the_head() -> void:
 	assert_eq(event_log.back()[1], "finished", "and the spent bolt ends the laser")
 
 
+## reflections is read live, like a beam reads it: raising it on the data
+## while a bolt or curvy head flies lets that head reflect off the next wall
+## (it used to keep the budget it launched with).
+func test_raising_reflections_in_flight_reaches_the_head(type: int = use_parameters([LaserData2D.LASER_BOLT, LaserData2D.LASER_CURVY])) -> void:
+	make_wall(Vector2(450, 0), Vector2(20, 400), 16)
+	await idle(2)
+	var d := _bolt(type)
+	d.wall_mask = 16
+	d.reflections = 0
+	var l := _fire(d)
+	_step(1)
+	d.reflections = 1 # a power-up while the head flies
+	_step(5) # tick 5 reaches the wall face (440)
+	var walls := event_log.filter(func(e) -> bool: return e[1] == "wall")
+	assert_eq(walls, [], "the head reflects instead of stopping")
+	assert_gt(absf(l.get_beam_angle(0)), PI * 0.5, "flying back")
+	d.reflections = 0 # taken away again: the next wall stops it
+	make_wall(Vector2(-150, 0), Vector2(20, 400), 16)
+	await idle(1)
+	_step(8)
+	walls = event_log.filter(func(e) -> bool: return e[1] == "wall")
+	assert_eq(walls.size(), 1, "one stop at the second wall")
+
+
 func test_a_tracking_bolt_turns_toward_its_target() -> void:
 	var d := _bolt()
 	d.aim = LaserData2D.LASER_AIM_TRACK

@@ -137,7 +137,7 @@
 			Editor only (never saved): picking a preset writes the behavior knobs (type, size, phases, aim, sweep, walls, pierce, hit interval), never the looks. Shows the preset the knobs match, else Custom.
 		</member>
 		<member name="reflections" type="int" setter="set_reflections" getter="get_reflections" default="0">
-			How many walls a beam (or a bolt or curvy head) reflects off before the next wall stops it. Each one is a ray per tick. 0 to 256.
+			How many walls a beam (or a bolt or curvy head) reflects off before the next wall stops it. Each one is a ray per tick. 0 to 256. Read live for every type: raising it while a bolt or curvy head flies lets that head reflect off the next wall (a head counts the walls it already reflected off).
 		</member>
 		<member name="speed" type="float" setter="set_speed" getter="get_speed" default="600.0">
 			Bolts and curvy lasers: how fast the head flies, in px/s. Must be finite and &gt;= 0.
