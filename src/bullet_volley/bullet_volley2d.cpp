@@ -21,6 +21,12 @@ bool BulletVolley2D::enable_volley_for_script(const Ref<BulletVolleyData2D> &dat
 	if (!BulletFactory2D::validate_owner_spawner_id(spawner_id, "enable_volley")) {
 		return false;
 	}
+	// The data contract of a spawn (finite fields, finite invertible poses).
+	// A size mismatch is enable_volley's own report.
+	if ((int)data->transforms.size() == amount_bullets && amount_bullets > 0 &&
+			(!validate_spawn_data_fields(data, amount_bullets, "enable_volley") || !validate_spawn_data_transforms(data, "enable_volley"))) {
+		return false;
+	}
 	const uint64_t self_id = get_instance_id();
 	if (!enable_volley(*data.ptr(), new_inherited_velocity_offset, spawner_id)) {
 		return false;

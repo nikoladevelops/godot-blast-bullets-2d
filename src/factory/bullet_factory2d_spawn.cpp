@@ -97,6 +97,16 @@ void warn_if_spawn_invisible(const Ref<BulletVolleyData2D> &spawn_data, const ch
 	}
 }
 
+bool validate_spawn_data_transforms(const Ref<BulletVolleyData2D> &spawn_data, const char *caller_name) {
+	const int bullet_count = spawn_data.is_valid() ? (int)spawn_data->transforms.size() : 0;
+	for (int i = 0; i < bullet_count; ++i) {
+		if (!validate_one_spawn_transform(spawn_data->transforms[i], i, caller_name)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 bool validate_spawn_data(const Ref<BulletVolleyData2D> &spawn_data, const char *caller_name) {
 	if (spawn_data.is_null() || spawn_data->transforms.size() == 0) {
 		SpawnReport2D::error(String("Error when trying to spawn bullets in ") + caller_name + ". No spawn_data or no transforms were provided. Ignoring the request");

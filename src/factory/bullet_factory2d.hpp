@@ -65,6 +65,9 @@ class BulletClash2D;
 // Shared by the factory spawn entries (via validate_spawn_request) and the pool
 // pre-population path.
 bool validate_spawn_data(const Ref<BulletVolleyData2D> &spawn_data, const char *caller_name);
+// The per-transform half of validate_spawn_data (finite, invertible), for
+// entry points that check the fields themselves (BulletVolley2D.enable_volley).
+bool validate_spawn_data_transforms(const Ref<BulletVolleyData2D> &spawn_data, const char *caller_name);
 // Split pieces (native span path): data fields for a volley of bullet_count,
 // a raw transform span, and the invisible-bullets heads-up.
 bool validate_spawn_data_fields(const Ref<BulletVolleyData2D> &spawn_data, int bullet_count, const char *caller_name);

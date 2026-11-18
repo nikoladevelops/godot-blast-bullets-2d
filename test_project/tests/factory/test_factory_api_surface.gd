@@ -277,3 +277,29 @@ func test_a_single_zero_texture_size_axis_is_derived_on_its_own() -> void:
 	var v: BulletVolley2D = factory.spawn_volley(d)
 	expect_warning_sequence([])
 	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(100, 12), "x as given, y from the image")
+
+
+## enable_volley (manual pooling) refuses the poses spawn_volley refuses,
+## with the same text, and leaves the volley pooled: a NaN origin or a zero
+## basis used to be accepted (an undrawable bullet and an engine error every
+## tick from its singular shape transform).
+func test_enable_volley_refuses_the_poses_spawn_volley_refuses(case: int = use_parameters([0, 1, 2])) -> void:
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 100.0, 30.0))
+	v.clear_all_bullets()
+	assert_true(v.is_pooled(), "pooled")
+	var bad := H.make_volley_data(1, 100.0, 30.0)
+	var poses := [Transform2D(0.0, Vector2(NAN, 0.0)), Transform2D(Vector2.ZERO, Vector2.ZERO, Vector2(10, 10)), Transform2D(0.0, Vector2(INF, 0.0))]
+	bad.transforms = [poses[case]]
+	var texts := ["transforms[0] contains NaN/Inf. Nothing was spawned.", "transforms[0] has zero or singular scale. Nothing was spawned.", "transforms[0] contains NaN/Inf. Nothing was spawned."]
+	assert_null(factory.spawn_volley(bad), "spawn_volley refuses")
+	expect_error_sequence(["Error in spawn_volley: " + texts[case]])
+	assert_false(v.enable_volley(bad), "enable_volley refuses too")
+	expect_error_sequence(["Error in enable_volley: " + texts[case]])
+	assert_true(v.is_pooled(), "the refused enable changed nothing")
+	var no_life := bad.duplicate()
+	no_life.transforms = [Transform2D(0.0, Vector2(5, 5))]
+	no_life.is_life_time_infinite = false
+	no_life.max_life_time = 1.0
+	assert_true(v.enable_volley(no_life), "a good pose enables")
+	step_factory(3)
+	expect_no_errors()
