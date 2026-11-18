@@ -92,3 +92,43 @@ func test_restored_resources_are_released_with_the_spawner() -> void:
 	sp.free()
 	await idle(1)
 	assert_null(wa.get_ref(), "released with the spawner")
+
+
+## A null resource (an empty Ref read back with get()) is a null: applied, and
+## restored the same way.
+func test_a_null_resource_applies_as_null() -> void:
+	var sp := make_spawner(H.make_volley_data(4, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	sp.flock = BulletFlock2D.new()
+	var empty: BulletFlock2D = null
+	assert_eq(sp.apply_settings({"flock": empty, "clash": sp.get("clash")}), 2, "typed nulls apply")
+	assert_null(sp.flock, "set to null")
+	sp.restore_settings()
+	assert_not_null(sp.flock, "restored")
+	assert_eq(sp.apply_settings({"flock": null}), 1, "an untyped null applies too")
+	assert_null(sp.flock, "set to null again")
+
+
+## One call, one preview rebuild: preview look setters, geometry knobs and a
+## restore_first all land in one batch.
+func test_one_call_rebuilds_the_preview_once() -> void:
+	var sp := make_preview_spawner(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 8)
+	await idle(6)
+	var before: int = sp.debug_get_preview_stats()["rebuilds"]
+	sp.apply_settings({"preview_dot_color": Color.RED, "preview_path_color": Color.BLUE, "helper_ring_radius": 90.0, "helper_bullets_amount": 12})
+	await idle(2)
+	assert_eq(sp.debug_get_preview_stats()["rebuilds"] - before, 1, "one rebuild for four settings")
+	before = sp.debug_get_preview_stats()["rebuilds"]
+	sp.apply_settings({"helper_ring_radius": 40.0}, true)
+	await idle(2)
+	assert_eq(sp.debug_get_preview_stats()["rebuilds"] - before, 1, "one rebuild with restore_first too")
+
+
+## The values are read once: a handler that edits the caller's Dictionary
+## while the setters run changes nothing of this call.
+func test_the_callers_dictionary_is_read_once() -> void:
+	var sp := make_spawner(H.make_volley_data(4, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	var settings := {"shooting_enabled": true, "helper_bullets_amount": 9}
+	sp.shooting_started.connect(func() -> void: settings.clear())
+	assert_eq(sp.apply_settings(settings), 2, "both applied")
+	assert_eq(sp.helper_bullets_amount, 9, "the second value was read before the handler emptied the Dictionary")
+	sp.set_shooting_enabled(false)

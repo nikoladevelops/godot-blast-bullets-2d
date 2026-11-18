@@ -867,6 +867,10 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 	if (bullet_index < (int)split_counts.size()) {
 		split_counts[bullet_index] = 0;
 	}
+	// And takes its clashes afresh (durability counts one life).
+	if (bullet_index < (int)clash_hits.size()) {
+		clash_hits[bullet_index] = 0;
+	}
 
 	multi->set_instance_transform_2d(bullet_index, to_local_for_multimesh(all_cached_instance_transforms[bullet_index])); // Start rendering the instance
 	write_trail_instances(bullet_index); // Wake resumes the trail with the bullet (a shard handler is user code)
@@ -1178,6 +1182,9 @@ void BulletVolley2D::reset_bullet_runtime_state(int bullet_index) {
 	}
 	if (bullet_index < (int)split_counts.size()) {
 		split_counts[bullet_index] = 0;
+	}
+	if (bullet_index < (int)clash_hits.size()) {
+		clash_hits[bullet_index] = 0;
 	}
 	// The fall speed and the bounce frame (drift) are gone: report it at once.
 	refresh_velocity_if_cached(bullet_index);

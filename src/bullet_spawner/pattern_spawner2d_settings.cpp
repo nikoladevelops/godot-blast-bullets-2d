@@ -56,6 +56,12 @@ bool value_fits(const SettingInfo2D &info, const Variant &value, String &r_got) 
 			}
 			const Object *obj = value.get_validated_object();
 			if (obj == nullptr) {
+				// A null object (an empty Ref read with get()) is a null; an
+				// id that names nothing any more is a freed object.
+				const ObjectID id = value;
+				if (!id.is_valid()) {
+					return true;
+				}
 				r_got = "a freed object";
 				return false;
 			}
@@ -82,9 +88,14 @@ String expected_name(const SettingInfo2D &info) {
 
 } // namespace
 
-int PatternSpawner2D::apply_settings(const Dictionary &settings, bool restore_first) {
+int PatternSpawner2D::apply_settings(const Dictionary &p_settings, bool restore_first) {
 	const String caller = String(get_class()) + String(".apply_settings");
 	const ObjectID self_id = ObjectID(get_instance_id());
+	// The caller's values as they are now: setters run user code (signals, a
+	// dropped resource's script) that may edit the caller's Dictionary.
+	const Dictionary settings = p_settings.duplicate();
+	// One batch for the restore and the new values: the preview rebuilds once.
+	begin_pattern_batch();
 	if (restore_first) {
 		restore_settings();
 		if (user_code_freed2d(this, (uint64_t)self_id)) {
@@ -92,11 +103,11 @@ int PatternSpawner2D::apply_settings(const Dictionary &settings, bool restore_fi
 		}
 	}
 	if (settings.is_empty()) {
+		end_pattern_batch();
 		return 0;
 	}
 	TypedArray<Dictionary> props;
 	collect_setting_properties(get_class(), props);
-	begin_pattern_batch();
 	int applied = 0;
 	const Array keys = settings.keys();
 	for (int k = 0; k < keys.size(); ++k) {
@@ -160,7 +171,9 @@ int PatternSpawner2D::apply_settings(const Dictionary &settings, bool restore_fi
 		// spawner: inside the user-code scope that free is queued until the
 		// frame ends (never under the engine's own Object::set), and a queued
 		// spawner counts as gone from here on.
-		run_user_code2d([&]() { set(key, value); });
+		// A null object is handed on as a real null.
+		const Variant handed = (value.get_type() == Variant::OBJECT && value.get_validated_object() == nullptr) ? Variant() : value;
+		run_user_code2d([&]() { set(key, handed); });
 		if (user_code_freed2d(this, (uint64_t)self_id)) {
 			return applied; // a dropped Resource's script freed the spawner
 		}

@@ -636,7 +636,7 @@ public:
 	// one, every accepted value goes through its setter. Returns how many
 	// were handed to their setters. restore_settings puts back every
 	// property changed this way at its value before the first change.
-	int apply_settings(const Dictionary &settings, bool restore_first = false);
+	int apply_settings(const Dictionary &p_settings, bool restore_first = false);
 	void restore_settings();
 	bool has_applied_settings() const;
 	void stop_pattern_list();

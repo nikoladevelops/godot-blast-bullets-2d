@@ -601,3 +601,27 @@ func test_replacing_the_rules_in_a_handler_applies_from_the_next_tick() -> void:
 	assert_eq(factory.debug_get_clash_stats()["destroyed"], 4, "every contact of this pass used the rules it started with")
 	for v in volleys:
 		assert_false((v as BulletVolley2D).is_volley_active(), "destroyed")
+
+
+## bullet_reset_state and a wake give a bullet its full durability again.
+func test_a_reset_or_a_wake_restores_the_durability() -> void:
+	var tough := BulletClash2D.new()
+	tough.response = BulletClash2D.CLASH_DESTROY
+	tough.clash_mask = 4
+	tough.durability = 2
+	var bomb := BulletClash2D.new()
+	bomb.clash_layer = 4
+	var d := H.make_still_data(1)
+	d.collision_shape = H.make_circle_shape(8.0)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.clash_join(tough)
+	factory.clash_bullets_in_circle(Vector2.ZERO, 20.0, bomb)
+	assert_eq(v.bullet_get_clash_count(0), 1, "one clash")
+	v.bullet_reset_state(0)
+	assert_eq(v.bullet_get_clash_count(0), 0, "reset clears it")
+	factory.clash_bullets_in_circle(Vector2.ZERO, 20.0, bomb)
+	assert_true(v.is_bullet_status_enabled(0), "fresh durability: it survives the next one")
+	v.set_is_auto_pooling_enabled(false)
+	v.disable_bullet(0)
+	v.enable_bullet(0)
+	assert_eq(v.bullet_get_clash_count(0), 0, "a wake starts a fresh count")

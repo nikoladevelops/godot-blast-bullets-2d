@@ -651,6 +651,12 @@ void PatternSpawner2D::snapshot_preview_sources() {
 }
 
 void PatternSpawner2D::rebuild_preview() {
+	// Inside a pattern batch (apply_settings, list overrides) every request
+	// becomes one rebuild at the batch's end.
+	if (pattern_batch_depth > 0) {
+		pattern_batch_dirty = true;
+		return;
+	}
 	// The gizmo draws where the generator is: a rebuild inside a shoot_from
 	// or emitter shot (a handler editing a knob) must not snapshot the shot's
 	// pose (the dirty checks compare the real generator, so it stuck there).

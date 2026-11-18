@@ -31,7 +31,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var wanted := SLOW if Input.is_physical_key_pressed(KEY_Q) else 1.0
-	if not is_equal_approx(factory.time_scale, wanted) and not factory.has_meta(&"hit_stop"):
+	if not is_equal_approx(factory.time_scale, wanted) and not factory.is_hit_stopping(): # a hit-stop owns the scale while it runs
 		factory.time_scale = wanted
 		hud.set_counter("time", "Time scale", "%.2f" % wanted)
 	player.time_scale = 1.0 if bullet_time else factory.time_scale
