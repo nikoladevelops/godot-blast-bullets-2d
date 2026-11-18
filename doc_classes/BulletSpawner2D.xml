@@ -1334,7 +1334,7 @@
 			Master switch for automatic shooting. [method shoot_once] works regardless.
 		</member>
 		<member name="show_pattern_preview" type="bool" setter="set_show_pattern_preview" getter="get_show_pattern_preview" default="true">
-			Shows one dot and facing arrow per bullet in the editor. Follows the generator live. Never saved to the scene.
+			Shows one dot and facing arrow per bullet in the editor. Follows the generator live. The switch is saved with the scene; the drawing never is (it is not a node).
 		</member>
 		<member name="show_preview_during_runtime" type="bool" setter="set_show_preview_during_runtime" getter="get_show_preview_during_runtime" default="false">
 			Also shows the preview while the game runs. Off by default. Switched off at runtime, the preview goes down at once; a spawner that leaves the tree takes its preview off an external [member transforms_generator] too (rebuilt when it enters again).

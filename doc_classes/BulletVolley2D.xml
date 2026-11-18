@@ -2902,7 +2902,7 @@
 			Note: both pooling flags are per-instance state, not spawn data; [method reset_pooling_flags_to_default] restores them.
 		</member>
 		<member name="is_life_time_infinite" type="bool" setter="set_is_life_time_infinite" getter="get_is_life_time_infinite" default="false">
-			If you set to true, then the lifetime will be ignored and bullets will never be destroyed.
+			If you set to true, then the lifetime will be ignored and bullets will never be destroyed. Changing it restarts the volley's curve clock (curves sampled in lifetime units follow the new life), and turning it off restarts the lifetime at its full [member BulletVolleyData2D.max_life_time].
 
 			Warning: If you don't implement "collision walls" or anything else to intercept/collide with the bullets, then they will truly live forever in your memory and you will experience lag.
 		</member>
