@@ -781,7 +781,7 @@
 			<param index="0" name="duration_sec" type="float" />
 			<param index="1" name="time_scale" type="float" default="0.0" />
 			<description>
-				A moment of slow motion for game feel (a hit, a kill, a bomb): the bullet world, and every spawner firing into this factory, runs at [param time_scale] (0 = frozen) for [param duration_sec] seconds of REAL time, then the [member time_scale] it had comes back. A hit-stop started while one runs keeps the longer duration and the stronger (smaller) scale. A script that writes [member time_scale] during one takes over (the hit-stop ends, its value stays). Physics, the player and your own nodes are not slowed: scale them yourself if they should be.
+				A moment of slow motion for game feel (a hit, a kill, a bomb): the bullet world, and every spawner firing into this factory, runs at [param time_scale] (0 = frozen) for [param duration_sec] seconds of REAL time, then the [member time_scale] it had comes back. A paused factory ([method set_is_factory_processing_bullets] off) holds the countdown: the rest runs after the resume. A hit-stop started while one runs keeps the longer duration and the stronger (smaller) scale. A script that writes [member time_scale] during one takes over (the hit-stop ends, its value stays). Physics, the player and your own nodes are not slowed: scale them yourself if they should be.
 				[codeblock]
 				func _on_enemy_killed() -&gt; void:
 				    factory.hit_stop(0.08) # a short freeze
