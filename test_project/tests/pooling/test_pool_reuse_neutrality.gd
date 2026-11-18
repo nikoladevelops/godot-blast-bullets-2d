@@ -254,7 +254,33 @@ func test_a_pooled_volley_keeps_no_material() -> void:
 	assert_null(ref.get_ref(), "the pool keeps the material alive no more")
 	var reused: BulletVolley2D = factory.spawn_volley(_plain())
 	assert_eq(reused, v, "reused")
-	assert_null(reused.get_instance_shader_parameter(&"tint"), "the old life's parameter is gone")
+	# Gone means no override: null, or the shader's own default once the
+	# RenderingServer built the uniform table (pool time reads it).
+	var tint = reused.get_instance_shader_parameter(&"tint")
+	assert_true(tint == null or tint == Color(1, 1, 1, 1), "the old life's red tint is gone: %s" % [tint])
+
+
+## A parameter a game script set on the volley itself (a hit flash through
+## set_instance_shader_parameter, not the spawn data) is gone for the next
+## life too (it stayed: the next owner drew the old flash).
+func test_a_script_set_instance_shader_parameter_is_dropped_at_pool_time() -> void:
+	var shader := Shader.new()
+	shader.code = "shader_type canvas_item; instance uniform float flash = 0.0;"
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	var data := _plain()
+	data.material = mat
+	var v: BulletVolley2D = factory.spawn_volley(data)
+	await idle(1)
+	v.set_instance_shader_parameter(&"flash", 0.25)
+	assert_eq(v.get_instance_shader_parameter(&"flash"), 0.25, "the script's flash")
+	factory.clear_active_bullets()
+	await idle(1)
+	assert_true(v.is_pooled(), "pooled")
+	var reused: BulletVolley2D = factory.spawn_volley(data)
+	assert_eq(reused, v, "reused")
+	var flash = reused.get_instance_shader_parameter(&"flash")
+	assert_true(flash == null or is_equal_approx(float(flash), 0.0), "the old life's flash is gone (null or the default 0): %s" % [flash])
 
 
 ## The modulate ramp is a user Resource of the life: pool time drops it like

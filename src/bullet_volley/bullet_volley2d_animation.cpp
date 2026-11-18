@@ -4,6 +4,10 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/user_code_scope2d.hpp"
 
+#include <godot_cpp/classes/rendering_server.hpp>
+
+#include <algorithm>
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -137,6 +141,27 @@ void BulletVolley2D::all_bullets_set_custom_data(const Ref<Resource> &new_custom
 }
 
 void BulletVolley2D::clear_applied_instance_shader_overrides() {
+	// Instance uniforms a game script set on the volley itself (a hit flash
+	// through set_instance_shader_parameter) go back to the material's
+	// defaults too, so the next life never draws them. Read while the
+	// material is still on (the list is empty once it is gone); the keys the
+	// plugin applied are cleared below as before.
+	if (get_material().is_valid()) {
+		RenderingServer *rs = RenderingServer::get_singleton();
+		const RID item = get_canvas_item();
+		const TypedArray<Dictionary> declared = rs->canvas_item_get_instance_shader_parameter_list(item);
+		for (int64_t k = 0; k < declared.size(); ++k) {
+			const Dictionary entry = declared[k];
+			const StringName name = entry.get("name", StringName());
+			if (String(name).is_empty() || std::find(applied_instance_shader_keys.begin(), applied_instance_shader_keys.end(), String(name)) != applied_instance_shader_keys.end()) {
+				continue;
+			}
+			const Variant value = rs->canvas_item_get_instance_shader_parameter(item, name);
+			if (value.get_type() != Variant::NIL && value != rs->canvas_item_get_instance_shader_parameter_default_value(item, name)) {
+				set_instance_shader_parameter(name, Variant());
+			}
+		}
+	}
 	for (const String &key : applied_instance_shader_keys) {
 		if (!key.is_empty()) {
 			set_instance_shader_parameter(key, Variant());
