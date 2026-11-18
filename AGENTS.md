@@ -2287,7 +2287,9 @@ A flying bullet fires a template spawner's whole pattern (any
 - Spawner factory fallback: an empty `bullet_factory_path` (nothing assigned)
   fires into the first factory in the tree that shares the spawner's
   World2D (one warning when several do); the cache resets on every
-  ENTER_TREE (a reparent may change the world). Tests that need a spawner
+  ENTER_TREE (a reparent may change the world) and is re-checked against the
+  spawner's world on every lookup (a factory moved to another world is left
+  behind: `test_spawner_tree`). Tests that need a spawner
   without a factory put it in its own world (`BlastTest.add_in_own_world` /
   `move_to_own_world`).
 - `orphaned_volleys` defaults to Hand To Factory: a dying NPC's bullets keep

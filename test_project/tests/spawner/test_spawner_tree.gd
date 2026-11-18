@@ -322,6 +322,20 @@ func test_a_moved_spawner_finds_its_new_worlds_factory() -> void:
 	assert_eq(sp.get_bullet_factory(), factory, "back in the main world")
 
 
+## The factory moving to another world (a level swapped into a SubViewport)
+## is no longer the unwired spawner's factory: the lookup re-checks the world
+## (it kept firing into the world the factory had moved to).
+func test_a_factory_moved_to_another_world_is_left_behind() -> void:
+	var sp := make_spawner()
+	sp.set_bullet_factory(null)
+	assert_eq(sp.get_bullet_factory(), factory, "the main world's factory")
+	move_to_own_world(factory)
+	assert_null(sp.get_bullet_factory(), "its world has none now")
+	factory.get_parent().remove_child(factory)
+	add(factory)
+	assert_eq(sp.get_bullet_factory(), factory, "back in the spawner's world")
+
+
 ## A game often subclasses its own base spawner script. The plugin must see
 ## `_process`/`_physics_process` inherited from a base GDScript too, or its
 ## set_process(false) silently stops the game's own logic while the plugin

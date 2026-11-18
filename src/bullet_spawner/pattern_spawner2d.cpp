@@ -101,8 +101,10 @@ BulletFactory2D *PatternSpawner2D::get_bullet_factory() const {
 
 BulletFactory2D *PatternSpawner2D::find_world_factory() const {
 	if (world_factory_id != 0) {
+		// Still in this spawner's world: a factory moved to another one (a
+		// level swapped into a SubViewport) is no longer the fallback.
 		BulletFactory2D *found = Object::cast_to<BulletFactory2D>(ObjectDB::get_instance(ObjectID(world_factory_id)));
-		if (found != nullptr && found->is_inside_tree() && !found->is_queued_for_deletion()) {
+		if (found != nullptr && found->is_inside_tree() && !found->is_queued_for_deletion() && is_inside_tree() && found->get_world_2d() == get_world_2d()) {
 			return found;
 		}
 		world_factory_id = 0;
