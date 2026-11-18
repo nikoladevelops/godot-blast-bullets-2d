@@ -47,6 +47,24 @@ inline bool target_node_present2d(Node2D *node, const World2D *world, Vector2 &r
 	return r_position.is_finite();
 }
 
+// A hit target that is gone: freed (null), queued for deletion, or inside a
+// node queued for deletion (an enemy root queue_freed from its hurtbox's hit
+// takes the hurtbox with it at the end of the frame). Every hit path (the
+// bullet drain, continuous collision, laser contacts) asks this, so no
+// bullet or beam hits a corpse. One parent walk per hit, never per tick.
+inline bool hit_target_gone2d(Object *target) {
+	if (target == nullptr || target->is_queued_for_deletion()) {
+		return true;
+	}
+	Node *node = Object::cast_to<Node>(target);
+	for (Node *p = node != nullptr ? node->get_parent() : nullptr; p != nullptr; p = p->get_parent()) {
+		if (p->is_queued_for_deletion()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // THE target filter of every node source of graze and homing: present
 // (above), never a preview layer (PREVIEW_META_KEY) and never a
 // BulletFactory2D or anything inside one. Who else is left out (the

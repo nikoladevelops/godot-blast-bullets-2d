@@ -1331,7 +1331,7 @@ replayed once on resume.
 | Round Robin keeps its spread through retarget passes: a volley keeps its target while it is still a candidate, else takes the next in the rotation | `spawner/test_spawner_homing_selection` |
 | A bounce off a multi-shape target in shape mode handles the contact once (one bounce, one counted hit when consumed); `helper_bullets_amount` refuses 0 (`shooting_enabled` off fires nothing); `max_neighbors` reads nearby cells first, not strictly nearest | documented |
 | Long sessions keep motion exact: the orbit angle stays within one turn (an unwrapped float32 angle stopped a slow orbiter dead past ~66000 rad), the wobble phase is reduced to one cycle in double (2 deg off after 11 hours) | `volley/test_volley_orbiting`, `volley/test_volley_curves_wobble` |
-| A target queued for deletion is gone for bullets like a freed one (no hit, no bounce, no pickup collect, never a CCD stop) and for a laser's hits later in the same tick: `queue_free()` in a hit handler never credits a second kill | `volley/test_volley_hit_contract`, `volley/test_volley_continuous_collision`, `laser/test_laser_pierce` |
+| A hit target queued for deletion, or inside a node queued for deletion (the enemy root of a hurtbox), is gone like a freed one (`hit_target_gone2d`: no hit, no bounce, no pickup collect, never a CCD stop, no laser contact or hit later in the same tick): `queue_free()` in a hit handler never credits a second kill | `volley/test_volley_hit_contract`, `volley/test_volley_continuous_collision`, `laser/test_laser_pierce` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`

@@ -5,6 +5,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/node_scan2d.hpp"
 #include "core/physics_flush2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/structural_gate2d.hpp"
@@ -869,10 +870,11 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 	// handler, or during a pause) is no longer something the bullet can
 	// hit: drop the record instead of counting a ghost hit or handing the
 	// handler a null target. A target queued for deletion (queue_free(), how
-	// a game kills an enemy) is gone too, like it is for lasers, homing and
-	// graze: no second kill credited to the corpse, no bullet spent on it.
+	// a game kills an enemy, also of the enemy root holding this hurtbox) is
+	// gone too, like for lasers: no second kill credited to the corpse, no
+	// bullet spent on it.
 	Object *hit_target = ObjectDB::get_instance(record.collided_instance_id);
-	if (hit_target == nullptr || hit_target->is_queued_for_deletion()) {
+	if (hit_target_gone2d(hit_target)) {
 		return;
 	}
 	if (bullet_factory != nullptr && factory_alive()) {

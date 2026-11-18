@@ -10,6 +10,7 @@
 
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/node_scan2d.hpp"
 
 #include <godot_cpp/classes/physics_server2d.hpp>
 
@@ -30,7 +31,7 @@ constexpr int CCD_REFINE_STEPS = 6;
 
 // The targets (instance ids, never 0: other bullet volleys' areas carry no
 // instance) the query shape touches; with `among`, only those in it. A
-// target queued for deletion is gone (the drain drops its hits too), so it
+// target queued for deletion (or inside one) is gone (the drain drops its hits too), so it
 // never stops a bullet.
 static void ccd_collect2d(PhysicsDirectSpaceState2D *space, const Ref<PhysicsShapeQueryParameters2D> &query, std::vector<uint64_t> &r_ids) {
 	r_ids.clear();
@@ -38,8 +39,7 @@ static void ccd_collect2d(PhysicsDirectSpaceState2D *space, const Ref<PhysicsSha
 	for (int64_t k = 0; k < hits.size(); ++k) {
 		const Dictionary hit = hits[k];
 		const uint64_t id = (uint64_t)(int64_t)hit.get("collider_id", 0);
-		const Object *target = id != 0 ? ObjectDB::get_instance(ObjectID(id)) : nullptr;
-		if (target == nullptr || target->is_queued_for_deletion()) {
+		if (id == 0 || hit_target_gone2d(ObjectDB::get_instance(ObjectID(id)))) {
 			continue;
 		}
 		if (std::find(r_ids.begin(), r_ids.end(), id) == r_ids.end()) {

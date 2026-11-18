@@ -244,3 +244,17 @@ func test_a_target_queued_for_deletion_mid_tick_is_not_hit() -> void:
 	_fire(H.make_laser(0.0, 0.0, 0.0, 0.0))
 	_step(1)
 	assert_eq(_kinds(), ["start:A", "hit:A", "start:C", "hit:C"], "B was queued before its turn")
+
+
+## The same when B is the hurtbox of an enemy root the handler queue_frees.
+func test_a_target_inside_a_node_queued_mid_tick_is_not_hit() -> void:
+	var enemy := Node2D.new()
+	add(enemy)
+	b.reparent(enemy)
+	await idle(2)
+	factory.laser_hit.connect(func(t: Object, _l: LaserVolley2D, _i: int, _p: Vector2) -> void:
+		if t == a and is_instance_valid(enemy):
+			enemy.queue_free())
+	_fire(H.make_laser(0.0, 0.0, 0.0, 0.0))
+	_step(1)
+	assert_eq(_kinds(), ["start:A", "hit:A", "start:C", "hit:C"], "B went with its root")

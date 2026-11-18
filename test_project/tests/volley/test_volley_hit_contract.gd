@@ -262,8 +262,11 @@ func test_handler_freeing_the_target_drops_its_remaining_records() -> void:
 ## is gone for the bullets like a freed one (and like it is for lasers,
 ## homing and graze). The other bullet of the same frame neither hits nor
 ## bounces off it and keeps flying (it hit the corpse before: a second kill
-## credited to the same enemy, and a bullet wasted on it).
-func test_handler_queue_freeing_the_target_drops_its_remaining_records(bounce: bool = use_parameters([false, true])) -> void:
+## credited to the same enemy, and a bullet wasted on it). The usual enemy is
+## a root node with a hurtbox child: queue_free() of the root takes the
+## hurtbox along, so it is gone the same way.
+func test_handler_queue_freeing_the_target_drops_its_remaining_records(mode: int = use_parameters([0, 1, 2])) -> void:
+	var bounce := mode == 1 # 0: hits, 1: bounces, 2: the enemy root holding the hurtbox is queued
 	var target := CharacterBody2D.new()
 	target.name = "Target"
 	target.position = Vector2(100, 0)
@@ -273,7 +276,10 @@ func test_handler_queue_freeing_the_target_drops_its_remaining_records(bounce: b
 	box.size = Vector2(10, 400)
 	col.shape = box
 	target.add_child(col)
-	add_child(target) # queue_freed by the handler, never autofreed
+	var enemy := Node2D.new() # the root a game queue_frees (mode 2)
+	enemy.name = "Enemy"
+	enemy.add_child(target)
+	add_child(enemy) # queue_freed by the handler, never autofreed
 	await physics()
 	var d := _hit_data([0.0, 40.0], 2)
 	var bounces: Array = []
@@ -285,9 +291,14 @@ func test_handler_queue_freeing_the_target_drops_its_remaining_records(bounce: b
 			_record(body, volley, idx, "bounce"))
 	on_hit = func(_volley, _idx, body: Object):
 		if is_instance_valid(target) and body == target:
-			target.queue_free()
+			if mode == 2:
+				enemy.queue_free()
+			else:
+				target.queue_free()
 	var v: BulletVolley2D = factory.spawn_volley(d)
 	await _wait_hits(1)
+	if mode != 2:
+		enemy.queue_free()
 	assert_eq(hits.size(), 1, "the second same-frame record against the queued target is dropped")
 	var survivor: int = 1 - int(hits[0]["index"])
 	assert_eq(v.get_bullet_collision_count(survivor), 0, "no hit counted on the corpse")

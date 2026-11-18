@@ -5,6 +5,7 @@
 // through the emit guard; after every one the laser re-checks itself and its
 // factory and stops touching anything that went away.
 
+#include "core/node_scan2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "laser/laser_geometry2d.hpp"
 #include "laser/laser_volley2d.hpp"
@@ -649,7 +650,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 			// A bullet volley's area carries no instance (collider null): bullets
 			// are never laser targets (pinned in test_laser_pierce).
 			Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(id)));
-			if (node == nullptr || node->is_queued_for_deletion()) {
+			if (node == nullptr || hit_target_gone2d(node)) {
 				continue;
 			}
 			if (d->wall_mask != 0 && Object::cast_to<Area2D>(node) == nullptr) {
@@ -788,7 +789,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 		Object *emitter = resolve_emitter();
 		// A target an earlier handler of this tick queued for deletion is
 		// gone, like at the gather (and like it is for bullets).
-		if (target == nullptr || emitter == nullptr || target->is_queued_for_deletion()) {
+		if (emitter == nullptr || hit_target_gone2d(target)) {
 			beams[beam_index].contacts[k].next_hit = next_hit;
 			continue;
 		}
@@ -818,7 +819,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 			}
 			target = ObjectDB::get_instance(ObjectID(c.id));
 			emitter = resolve_emitter();
-			if (target == nullptr || emitter == nullptr || target->is_queued_for_deletion()) {
+			if (emitter == nullptr || hit_target_gone2d(target)) {
 				continue;
 			}
 		}
