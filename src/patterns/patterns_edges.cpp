@@ -122,11 +122,11 @@ TypedArray<Transform2D> BulletPatterns2D::helper_apply_side_spread(
 		real_t spread_exponent,
 		uint64_t seed) {
 	if (side_mode < 0 || side_mode > 3) {
-		UtilityFunctions::push_error("helper_apply_side_spread: side_mode must be 0 (on path), 1 (outside), 2 (inside) or 3 (both).");
+		pattern_push_error("helper_apply_side_spread: side_mode must be 0 (on path), 1 (outside), 2 (inside) or 3 (both).");
 		return TypedArray<Transform2D>();
 	}
 	if (!Math::is_finite(spread) || spread < 0.0 || !Math::is_finite(spread_exponent) || spread_exponent < 0.01) {
-		UtilityFunctions::push_error("helper_apply_side_spread: spread must be finite and >= 0, spread_exponent finite and >= 0.01.");
+		pattern_push_error("helper_apply_side_spread: spread must be finite and >= 0, spread_exponent finite and >= 0.01.");
 		return TypedArray<Transform2D>();
 	}
 	TypedArray<Transform2D> out;
@@ -177,11 +177,11 @@ PackedVector2Array BulletPatterns2D::helper_compute_edge_normals(
 		bool flip) {
 	PackedVector2Array normals;
 	if (edge_points.size() <= 0) {
-		UtilityFunctions::push_error("helper_compute_edge_normals: edge_points must contain at least 1 point.");
+		pattern_push_error("helper_compute_edge_normals: edge_points must contain at least 1 point.");
 		return normals;
 	}
 	if (!compute_edge_normals_quiet(edge_points, closed, flip, normals)) {
-		UtilityFunctions::push_error("helper_compute_edge_normals: edge_points must be finite.");
+		pattern_push_error("helper_compute_edge_normals: edge_points must be finite.");
 		normals.clear();
 		return normals;
 	}
@@ -354,29 +354,29 @@ Dictionary BulletPatterns2D::helper_extract_edge_from_image(
 	result["normals"] = PackedVector2Array();
 	if (image.is_null() || image->is_empty()) {
 		if (!quiet)
-			UtilityFunctions::push_error("helper_extract_edge_from_image: image is null or empty.");
+			pattern_push_error("helper_extract_edge_from_image: image is null or empty.");
 		return result;
 	}
 	if (!Math::is_finite(threshold) || threshold < 0.0 || threshold > 1.0) {
 		if (!quiet)
-			UtilityFunctions::push_error("helper_extract_edge_from_image: threshold must be in [0, 1].");
+			pattern_push_error("helper_extract_edge_from_image: threshold must be in [0, 1].");
 		return result;
 	}
 	if (step < 1) {
 		if (!quiet)
-			UtilityFunctions::push_error("helper_extract_edge_from_image: step must be >= 1.");
+			pattern_push_error("helper_extract_edge_from_image: step must be >= 1.");
 		return result;
 	}
 	const int w = image->get_width();
 	const int h = image->get_height();
 	if (w <= 0 || h <= 0) {
 		if (!quiet)
-			UtilityFunctions::push_error("helper_extract_edge_from_image: image has no pixels.");
+			pattern_push_error("helper_extract_edge_from_image: image has no pixels.");
 		return result;
 	}
 	if (w > 2048 || h > 2048) {
 		if (!quiet)
-			UtilityFunctions::push_error("helper_extract_edge_from_image: image too large (max 2048x2048, got " + itos(w) + "x" + itos(h) + "); downscale or use the NODE source.");
+			pattern_push_error("helper_extract_edge_from_image: image too large (max 2048x2048, got " + itos(w) + "x" + itos(h) + "); downscale or use the NODE source.");
 		return result;
 	}
 	auto alpha_at = [&](int x, int y) -> real_t {
@@ -425,7 +425,7 @@ Dictionary BulletPatterns2D::helper_extract_edge_from_image(
 	}
 	if (points.is_empty()) {
 		if (!quiet)
-			UtilityFunctions::push_error("helper_extract_edge_from_image: no edge pixels found (threshold too high or image fully transparent).");
+			pattern_push_error("helper_extract_edge_from_image: no edge pixels found (threshold too high or image fully transparent).");
 	}
 	result["points"] = points;
 	result["normals"] = normals;

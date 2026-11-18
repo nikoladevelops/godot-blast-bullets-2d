@@ -42,7 +42,7 @@ void danmaku_clamp_slots_finite(const char *caller_name, PatternSlots2D &slots) 
 		slots[i] = t;
 	}
 	if (clamped) {
-		UtilityFunctions::push_warning(String(caller_name) + ": some slots overflowed to Inf/NaN or left the world box and were clamped to its edge; shrink the spacing/radius.");
+		pattern_push_warning(String(caller_name) + ": some slots overflowed to Inf/NaN or left the world box and were clamped to its edge; shrink the spacing/radius.");
 	}
 }
 
@@ -851,94 +851,94 @@ PatternSlots2D layout_outline_slots(const char *caller_name, const Transform2D &
 	// (like a second spawner with a bigger shape). Falls back to the
 	// slot-space origin (the marker origin) when degenerate.
 	if (normals.size() != n) {
-		UtilityFunctions::push_error(String(caller_name) + ": outline points/normals mismatch.");
+		pattern_push_error(String(caller_name) + ": outline points/normals mismatch.");
 		return out;
 	}
 	if (outline_placement < 0 || outline_placement > 2) {
-		UtilityFunctions::push_error(String(caller_name) + ": outline_placement must be 0 (on outline), 1 (layers) or 2 (fill inside).");
+		pattern_push_error(String(caller_name) + ": outline_placement must be 0 (on outline), 1 (layers) or 2 (fill inside).");
 		return out;
 	}
 	if (outline_facing < 0 || outline_facing > 2) {
-		UtilityFunctions::push_error(String(caller_name) + ": outline_facing must be 0 (normal), 1 (+90 deg) or 2 (-90 deg).");
+		pattern_push_error(String(caller_name) + ": outline_facing must be 0 (normal), 1 (+90 deg) or 2 (-90 deg).");
 		return out;
 	}
 	if (!Math::is_finite(facing_offset_degrees)) {
-		UtilityFunctions::push_error(String(caller_name) + ": facing_offset_degrees must be finite.");
+		pattern_push_error(String(caller_name) + ": facing_offset_degrees must be finite.");
 		return out;
 	}
 	const bool use_override = !facing_override.is_empty();
 	if (use_override && facing_override.size() != n) {
-		UtilityFunctions::push_error(String(caller_name) + ": facing override size mismatch.");
+		pattern_push_error(String(caller_name) + ": facing override size mismatch.");
 		return out;
 	}
 	if (outline_placement == BulletPatterns2D::OUTLINE_FILL_INSIDE) {
 		if (!Math::is_finite(fill_spacing) || fill_spacing <= 0.0 || !Math::is_finite(fill_margin) || fill_margin < 0.0) {
-			UtilityFunctions::push_error(String(caller_name) + ": fill_spacing must be finite and > 0, fill_margin finite and >= 0.");
+			pattern_push_error(String(caller_name) + ": fill_spacing must be finite and > 0, fill_margin finite and >= 0.");
 			return out;
 		}
 		if (!Math::is_finite(fill_min_spacing) || fill_min_spacing <= 0.0) {
-			UtilityFunctions::push_error(String(caller_name) + ": fill_min_spacing must be finite and > 0.");
+			pattern_push_error(String(caller_name) + ": fill_min_spacing must be finite and > 0.");
 			return out;
 		}
 	}
 	if (outline_placement == BulletPatterns2D::OUTLINE_LAYERS) {
 		if (layer_count < 1 || layer_count > 64 || !Math::is_finite(layer_scale) || layer_scale <= 0.0 || layer_scale > 8.0) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_count must be in [1, 64], layer_scale finite in (0, 8].");
+			pattern_push_error(String(caller_name) + ": layer_count must be in [1, 64], layer_scale finite in (0, 8].");
 			return out;
 		}
 		if (layer_side < BulletPatterns2D::OUTLINE_LAYER_OUTWARD || layer_side > BulletPatterns2D::OUTLINE_LAYER_BOTH) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_side must be 0 (outward), 1 (inward) or 2 (both).");
+			pattern_push_error(String(caller_name) + ": layer_side must be 0 (outward), 1 (inward) or 2 (both).");
 			return out;
 		}
 		if (layer_fill < BulletPatterns2D::OUTLINE_LAYER_INTERLEAVED || layer_fill > BulletPatterns2D::OUTLINE_LAYER_PINGPONG) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_fill must be 0 (interleaved), 1 (sequential), 2 (outer first) or 3 (ping-pong).");
+			pattern_push_error(String(caller_name) + ": layer_fill must be 0 (interleaved), 1 (sequential), 2 (outer first) or 3 (ping-pong).");
 			return out;
 		}
 		if (layer_start_offset < 0) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_start_offset must be >= 0 (0 = start on the outline).");
+			pattern_push_error(String(caller_name) + ": layer_start_offset must be >= 0 (0 = start on the outline).");
 			return out;
 		}
 		if (layer_scale_curve < BulletPatterns2D::OUTLINE_LAYER_CURVE_LINEAR || layer_scale_curve > BulletPatterns2D::OUTLINE_LAYER_CURVE_EXPONENTIAL) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_scale_curve must be 0 (linear) or 1 (exponential).");
+			pattern_push_error(String(caller_name) + ": layer_scale_curve must be 0 (linear) or 1 (exponential).");
 			return out;
 		}
 		if (layer_custom_scales.size() > 64) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_custom_scales holds at most 64 entries.");
+			pattern_push_error(String(caller_name) + ": layer_custom_scales holds at most 64 entries.");
 			return out;
 		}
 		for (int ci = 0; ci < layer_custom_scales.size(); ++ci) {
 			const double cs = (double)layer_custom_scales[ci];
 			if (!Math::is_finite(cs) || cs < 0.05 || cs > 64.0) {
-				UtilityFunctions::push_error(String(caller_name) + ": layer_custom_scales entries must be finite in [0.05, 64].");
+				pattern_push_error(String(caller_name) + ": layer_custom_scales entries must be finite in [0.05, 64].");
 				return out;
 			}
 		}
 		if (layer_max_dots < 0) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_max_dots must be >= 0 (0 = unlimited).");
+			pattern_push_error(String(caller_name) + ": layer_max_dots must be >= 0 (0 = unlimited).");
 			return out;
 		}
 		if (layer_layout < 0 || layer_layout > 1) {
-			UtilityFunctions::push_error(String(caller_name) + ": layer_layout must be 0 (shared loop) or 1 (even per layer).");
+			pattern_push_error(String(caller_name) + ": layer_layout must be 0 (shared loop) or 1 (even per layer).");
 			return out;
 		}
 		if (outline_distribution < 0 || outline_distribution > 1) {
-			UtilityFunctions::push_error(String(caller_name) + ": outline_distribution must be 0 (legacy) or 1 (symmetric).");
+			pattern_push_error(String(caller_name) + ": outline_distribution must be 0 (legacy) or 1 (symmetric).");
 			return out;
 		}
 		if (corner_priority < 0 || corner_priority > 2) {
-			UtilityFunctions::push_error(String(caller_name) + ": corner_priority must be 0 (horizontal), 1 (vertical) or 2 (balanced).");
+			pattern_push_error(String(caller_name) + ": corner_priority must be 0 (horizontal), 1 (vertical) or 2 (balanced).");
 			return out;
 		}
 		if (corner_mode < 0 || corner_mode > 1) {
-			UtilityFunctions::push_error(String(caller_name) + ": corner_mode must be 0 (pin corners) or 1 (even arc).");
+			pattern_push_error(String(caller_name) + ": corner_mode must be 0 (pin corners) or 1 (even arc).");
 			return out;
 		}
 		if (!Math::is_finite(edge_margin) || edge_margin < 0.0) {
-			UtilityFunctions::push_error(String(caller_name) + ": edge_margin must be finite and >= 0.");
+			pattern_push_error(String(caller_name) + ": edge_margin must be finite and >= 0.");
 			return out;
 		}
 		if (corner_facing < 0 || corner_facing > 2) {
-			UtilityFunctions::push_error(String(caller_name) + ": corner_facing must be 0 (side), 1 (miter) or 2 (smooth).");
+			pattern_push_error(String(caller_name) + ": corner_facing must be 0 (side), 1 (miter) or 2 (smooth).");
 			return out;
 		}
 		// Collapse precheck: the smallest dealt scale must stay usable,
@@ -959,7 +959,7 @@ PatternSlots2D layout_outline_slots(const char *caller_name, const Transform2D &
 			}
 			const double s = BulletPatterns2D::helper_layer_scale_factor(L, layer_scale, layer_side, layer_scale_curve, layer_custom_scales);
 			if (!Math::is_finite(s) || s < 0.05) {
-				UtilityFunctions::push_error(String(caller_name) + ": inward layers collapse below 5% size (lower the count/step).");
+				pattern_push_error(String(caller_name) + ": inward layers collapse below 5% size (lower the count/step).");
 				return out;
 			}
 		}
@@ -1104,7 +1104,7 @@ PatternSlots2D layout_outline_slots(const char *caller_name, const Transform2D &
 		PackedVector2Array boundary;
 		Vector2 center;
 		if (!fill_build_boundary(points, polygon_corners, dense_outline, boundary, center)) {
-			UtilityFunctions::push_error(String(caller_name) + ": fill inside needs a usable loop interior (degenerate outline).");
+			pattern_push_error(String(caller_name) + ": fill inside needs a usable loop interior (degenerate outline).");
 			return out;
 		}
 		const double spacing = fill_pick_spacing(boundary, fill_spacing_that_fits(boundary, fill_spacing, fill_stagger, fill_margin, fill_min_spacing, n), fill_stagger, fill_margin, n);
@@ -1112,7 +1112,7 @@ PatternSlots2D layout_outline_slots(const char *caller_name, const Transform2D &
 		fill_scan_cells(boundary, spacing, fill_stagger, fill_margin, &cells, 0);
 		const int count = (int)cells.size();
 		if (count == 0) {
-			UtilityFunctions::push_error(String(caller_name) + ": fill inside found no room for bullets (fill_margin too large for the shape?).");
+			pattern_push_error(String(caller_name) + ": fill inside found no room for bullets (fill_margin too large for the shape?).");
 			return out;
 		}
 		const int take = MIN(n, count);
@@ -1332,8 +1332,37 @@ PatternSlots2D layout_outline_slots(const char *caller_name, const Transform2D &
 	return out;
 }
 
+namespace {
+int generator_quiet_depth = 0;
+} // namespace
+
+void pattern_push_error(const String &message) {
+	if (generator_quiet_depth == 0) {
+		UtilityFunctions::push_error(message);
+	}
+}
+
+void pattern_push_warning(const String &message) {
+	if (generator_quiet_depth == 0) {
+		UtilityFunctions::push_warning(message);
+	}
+}
+
+PatternQuietScope2D::PatternQuietScope2D(bool p_active) :
+		active(p_active) {
+	if (active) {
+		++generator_quiet_depth;
+	}
+}
+
+PatternQuietScope2D::~PatternQuietScope2D() {
+	if (active) {
+		--generator_quiet_depth;
+	}
+}
+
 void pattern_reject(const char *caller_name, const char *tail) {
-	UtilityFunctions::push_error(String(caller_name) + ": " + tail);
+	pattern_push_error(String(caller_name) + ": " + tail);
 }
 
 bool pattern_check_corner_layout(const char *caller_name, const CornerLayout2D &corner, int layer_layout) {
@@ -1360,7 +1389,7 @@ bool pattern_check_corner_layout(const char *caller_name, const CornerLayout2D &
 
 bool pattern_check_amount(const char *caller_name, int transforms_amount) {
 	if (transforms_amount < 0 || transforms_amount > pattern_max_bullets()) {
-		UtilityFunctions::push_error(String(caller_name) + ": transforms_amount must be between 0 and " + String::num_int64(pattern_max_bullets()) + ".");
+		pattern_push_error(String(caller_name) + ": transforms_amount must be between 0 and " + String::num_int64(pattern_max_bullets()) + ".");
 		return false;
 	}
 	return true;
@@ -1368,7 +1397,7 @@ bool pattern_check_amount(const char *caller_name, int transforms_amount) {
 
 bool pattern_check_marker(const char *caller_name, const Transform2D &marker_transform, bool require_invertible) {
 	if (!marker_transform.get_origin().is_finite() || !Math::is_finite(marker_transform.get_rotation()) || !marker_transform.get_scale().is_finite()) {
-		UtilityFunctions::push_error(String(caller_name) + ": marker_transform contains NaN/Inf.");
+		pattern_push_error(String(caller_name) + ": marker_transform contains NaN/Inf.");
 		return false;
 	}
 	// Singular markers (e.g. (0, 1) scale: determinant 0) pass every finite
@@ -1376,7 +1405,7 @@ bool pattern_check_marker(const char *caller_name, const Transform2D &marker_tra
 	// and the slot math consume unconditionally. Reject loudly instead of
 	// emitting clamped-garbage volleys.
 	if (require_invertible && !is_transform_invertible_safe2d(marker_transform)) {
-		UtilityFunctions::push_error(String(caller_name) + ": marker_transform is singular (zero or degenerate scale); volley skipped.");
+		pattern_push_error(String(caller_name) + ": marker_transform is singular (zero or degenerate scale); volley skipped.");
 		return false;
 	}
 	return true;
@@ -1413,18 +1442,18 @@ double BulletPatterns2D::helper_layer_scale_factor(int layer_index, double scale
 		const int at = layer_index % custom_scales.size();
 		const double s = (at >= 0 && at < custom_scales.size()) ? (double)custom_scales[at] : 1.0;
 		if (!Math::is_finite(s) || s < 0.05 || s > 64.0) {
-			UtilityFunctions::push_error("helper_layer_scale_factor: custom_scales entries must be finite in [0.05, 64].");
+			pattern_push_error("helper_layer_scale_factor: custom_scales entries must be finite in [0.05, 64].");
 			return 1.0;
 		}
 		return s;
 	}
 	if (!Math::is_finite(scale_step) || scale_step <= 0.0 || scale_step > 8.0) {
-		UtilityFunctions::push_error("helper_layer_scale_factor: scale_step must be finite in (0, 8].");
+		pattern_push_error("helper_layer_scale_factor: scale_step must be finite in (0, 8].");
 		return 1.0;
 	}
 	const bool exponential = (scale_curve == OUTLINE_LAYER_CURVE_EXPONENTIAL);
 	if (scale_curve != OUTLINE_LAYER_CURVE_LINEAR && !exponential) {
-		UtilityFunctions::push_error("helper_layer_scale_factor: scale_curve must be 0 (linear) or 1 (exponential).");
+		pattern_push_error("helper_layer_scale_factor: scale_curve must be 0 (linear) or 1 (exponential).");
 		return 1.0;
 	}
 	if (side == OUTLINE_LAYER_INWARD) {
@@ -1442,7 +1471,7 @@ double BulletPatterns2D::helper_layer_scale_factor(int layer_index, double scale
 		return 1.0 / grow;
 	}
 	if (side != OUTLINE_LAYER_OUTWARD) {
-		UtilityFunctions::push_error("helper_layer_scale_factor: side must be 0 (outward), 1 (inward) or 2 (both).");
+		pattern_push_error("helper_layer_scale_factor: side must be 0 (outward), 1 (inward) or 2 (both).");
 		return 1.0;
 	}
 	return exponential ? Math::pow(1.0 + scale_step, (double)layer_index) : 1.0 + (double)layer_index * scale_step;
@@ -1493,7 +1522,7 @@ TypedArray<Transform2D> BulletPatterns2D::helper_apply_skip_indices(
 		const int idx = skip_indices[k];
 		if (idx < 0 || idx >= n) {
 			if (!warned_oob) {
-				UtilityFunctions::push_warning("helper_apply_skip_indices: skip index out of range, ignoring it.");
+				pattern_push_warning("helper_apply_skip_indices: skip index out of range, ignoring it.");
 				warned_oob = true;
 			}
 			continue;

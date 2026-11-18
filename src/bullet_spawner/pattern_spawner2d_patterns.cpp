@@ -196,6 +196,10 @@ PatternSlots2D PatternSpawner2D::generate_raw_pattern(Node2D *base, const Transf
 		default:
 			break;
 	}
+	// The preview's generation says nothing (a legal knob state the generator
+	// refuses draws no preview; the shot reports it). Only the generator
+	// runs in the scope: the scene inputs above (user code) keep their reports.
+	const PatternQuietScope2D quiet_scope(quiet);
 	return generate_raw(in);
 }
 

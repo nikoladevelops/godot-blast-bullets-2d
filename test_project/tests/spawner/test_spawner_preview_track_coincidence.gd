@@ -379,3 +379,39 @@ func test_a_legal_zero_knob_never_makes_the_preview_report_an_error(src: int = u
 		await idle(1)
 	gut.p("source %d: %d knobs" % [src, knobs.size()]) # Children/Self have none
 	assert_eq("\n".join(problems), "", "source %d: the preview reports only what the shot reports" % src)
+
+
+## A legal knob state the generator itself refuses (Fill Inside with no room,
+## a zero radius or arc under Fill Inside, wall gaps covering the wall) draws
+## no preview, silently: the editor printed the generator's error on every
+## rebuild (one per frame while a slider is dragged). The shot still reports.
+func test_a_refusing_generator_keeps_the_preview_silent(case: int = use_parameters([0, 1, 2, 3])) -> void:
+	var sp := make_preview_spawner(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 8)
+	await idle(2)
+	var shot_error := ""
+	match case:
+		0:
+			sp.helper_outline_placement = BulletPatterns2D.OUTLINE_FILL_INSIDE
+			for margin in [200.0, 201.0, 202.0, 203.0]: # a slider drag: one rebuild per write
+				sp.helper_outline_fill_margin = margin
+				await idle(2)
+			shot_error = "helper_generate_transforms_ring: fill inside found no room for bullets (fill_margin too large for the shape?)."
+		1:
+			sp.helper_ring_radius = 0.0
+			sp.helper_outline_placement = BulletPatterns2D.OUTLINE_FILL_INSIDE
+			shot_error = "helper_generate_transforms_ring: fill inside needs a usable loop interior (degenerate outline)."
+		2:
+			sp.helper_ring_arc = 0.0
+			sp.helper_outline_placement = BulletPatterns2D.OUTLINE_FILL_INSIDE
+			shot_error = "helper_generate_transforms_ring: fill inside needs a usable loop interior (degenerate outline)."
+		3:
+			sp.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_ELLIPSE
+			sp.helper_ellipse_mode = BulletPatterns2D.ELLIPSE_WALL
+			sp.helper_ellipse_gap_count = 64
+			sp.helper_ellipse_gap_width = 60.0
+			shot_error = "helper_generate_transforms_ellipse: the gaps cover the whole wall (lower gap_width or gap_count)."
+	await idle(6) # the preview rebuilds
+	expect_no_errors()
+	assert_eq(sp.debug_get_preview_dot_points().size(), 0, "nothing drawn")
+	assert_eq(sp.collect_spawn_transforms().size(), 0, "the shot path refuses too")
+	expect_error_sequence([shot_error])

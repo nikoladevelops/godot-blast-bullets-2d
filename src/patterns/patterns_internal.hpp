@@ -115,6 +115,23 @@ struct PatternTrackQuietScope2D {
 	PatternTrackQuietScope2D &operator=(const PatternTrackQuietScope2D &) = delete;
 };
 
+// Every report a generator makes (its head checks, pattern_reject, the
+// outline layout, the polyline and edge helpers) goes through these. While a
+// PatternQuietScope2D is active (the spawner preview's generation) they say
+// nothing: a legal knob state the generator refuses draws no preview,
+// silently, and the shot path reports it (pattern_layout2d.cpp).
+void pattern_push_error(const String &message);
+void pattern_push_warning(const String &message);
+struct PatternQuietScope2D {
+	explicit PatternQuietScope2D(bool active);
+	~PatternQuietScope2D();
+	PatternQuietScope2D(const PatternQuietScope2D &) = delete;
+	PatternQuietScope2D &operator=(const PatternQuietScope2D &) = delete;
+
+private:
+	bool active;
+};
+
 // Angular-sorted silhouette of a slot cloud around its average: recovers a
 // clean simple polygon for star-shaped outlines (star/flower/rose loops),
 // approximates one for self-intersecting weaves. Consecutive near-dupes

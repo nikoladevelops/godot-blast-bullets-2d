@@ -47,14 +47,14 @@ PatternSlots2D polyline_layout2d(const Transform2D &marker, const PackedVector2A
 	const int n = path_pts.size();
 	if (n < 2) {
 		if (!quiet)
-			UtilityFunctions::push_error(String(caller) + ": Path2D mode produced no points.");
+			pattern_push_error(String(caller) + ": Path2D mode produced no points.");
 		return out;
 	}
 	// Marker scale rides along (same as every factory generator); rotation
 	// composes below. Guard once: a non-finite marker poisons everything.
 	if (!marker.is_finite()) {
 		if (!quiet)
-			UtilityFunctions::push_error(String(caller) + ": Path2D mode marker transform is not finite.");
+			pattern_push_error(String(caller) + ": Path2D mode marker transform is not finite.");
 		return out;
 	}
 	const real_t marker_rot = marker.get_rotation();
@@ -139,7 +139,7 @@ PatternSlots2D polyline_layout2d(const Transform2D &marker, const PackedVector2A
 		double eff_spacing = p.spacing;
 		if (!(eff_spacing > 0.0) || !Math::is_finite(eff_spacing)) {
 			if (!quiet)
-				UtilityFunctions::push_error(String(caller) + ": Path2D spacing is not usable.");
+				pattern_push_error(String(caller) + ": Path2D spacing is not usable.");
 			return PatternSlots2D();
 		}
 		const double run = (double)(count - 1) * eff_spacing;
@@ -282,7 +282,7 @@ PatternSlots2D BulletPatterns2D::generate_polyline2d(int transforms_amount, Tran
 	const char *caller = "helper_generate_transforms_polyline";
 
 	if (transforms_amount < 0 || transforms_amount > pattern_max_bullets()) {
-		UtilityFunctions::push_error("helper_generate_transforms_polyline: transforms_amount must be in 0.." + itos(pattern_max_bullets()) + ".");
+		pattern_push_error("helper_generate_transforms_polyline: transforms_amount must be in 0.." + itos(pattern_max_bullets()) + ".");
 		return PatternSlots2D();
 	}
 	for (int i = 0; i < p.points.size(); ++i) {
