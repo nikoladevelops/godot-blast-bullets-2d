@@ -814,3 +814,36 @@ func test_a_wrong_name_reports_once_per_resource_not_per_spawn() -> void:
 	factory.spawn_volley(data)
 	factory.spawn_volley(data)
 	expect_error_sequence(["BulletVolley2D: sprite_frames has no animation with frames."])
+
+
+## The frame cache keeps only art that still exists: a level that loads its
+## atlas frames again (new AtlasTexture instances) leaves the old bakes
+## behind, and they are dropped as the cache grows instead of piling up to
+## the 4096-entry clear (a long session of reloads held every baked frame).
+func test_bakes_of_freed_atlas_frames_are_dropped() -> void:
+	var img := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	var sheet := ImageTexture.create_from_image(img)
+	for k in 1200:
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(0, 0, 4, 4)
+		var sf := SpriteFrames.new()
+		sf.add_frame(&"default", at)
+		var d := H.make_volley_data(1, 0.0, 1.0)
+		d.sprite_frames = sf
+		var v: BulletVolley2D = factory.spawn_volley(d)
+		v.clear_all_bullets() # pooled: the life drops its data, the frame is freed
+	var live := AtlasTexture.new() # one frame still in use keeps its bake
+	live.atlas = sheet
+	live.region = Rect2(0, 0, 2, 2)
+	var sf_live := SpriteFrames.new()
+	sf_live.add_frame(&"default", live)
+	var dl := H.make_volley_data(1, 0.0, 30.0)
+	dl.sprite_frames = sf_live
+	factory.spawn_volley(dl)
+	var stats: Dictionary = factory.debug_get_frame_cache_stats()
+	assert_lt(int(stats["entries"]), 600, "bakes of freed frames are dropped: %s" % [stats])
+	var builds := int(stats["builds"])
+	factory.spawn_volley(dl)
+	assert_eq(int(factory.debug_get_frame_cache_stats()["builds"]), builds, "a live frame keeps its bake (no new readback)")

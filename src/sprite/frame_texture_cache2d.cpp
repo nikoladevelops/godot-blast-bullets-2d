@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/atlas_texture.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/core/object.hpp>
 
 using namespace godot;
 
@@ -31,13 +32,27 @@ Ref<Texture2D> FrameTextureCache2D::build_whitened(const Ref<Texture2D> &source,
 	return texture_from_image2d(EffectLayerData2D::whiten_image_copy(reader.read(source)));
 }
 
-Ref<Texture2D> FrameTextureCache2D::lookup(std::unordered_map<uint64_t, Entry> &entries, const Ref<Texture2D> &source, bool whiten, FrameImageReader2D &reader) {
+void FrameTextureCache2D::prune_freed(std::unordered_map<uint64_t, Entry> &entries, size_t &mark) {
+	for (auto it = entries.begin(); it != entries.end();) {
+		if (ObjectDB::get_instance(ObjectID(it->first)) == nullptr) {
+			it = entries.erase(it);
+		} else {
+			++it;
+		}
+	}
+	mark = entries.size() * 2 > PRUNE_MIN ? entries.size() * 2 : PRUNE_MIN;
+}
+
+Ref<Texture2D> FrameTextureCache2D::lookup(std::unordered_map<uint64_t, Entry> &entries, size_t &prune_mark, const Ref<Texture2D> &source, bool whiten, FrameImageReader2D &reader) {
 	const uint64_t key = (uint64_t)source->get_instance_id();
 	const uint64_t signature = frame_signature2d(source);
 	auto it = entries.find(key);
 	if (it != entries.end() && it->second.signature == signature) {
 		++hits;
 		return it->second.texture;
+	}
+	if (it == entries.end() && entries.size() >= prune_mark) {
+		prune_freed(entries, prune_mark); // bakes of freed frames (a reloaded level's old art)
 	}
 	if (it == entries.end() && entries.size() >= MAX_ENTRIES) {
 		entries.clear();
@@ -60,19 +75,21 @@ Ref<Texture2D> FrameTextureCache2D::drawable(const Ref<Texture2D> &source, Frame
 	if (atlas.is_null()) {
 		return source; // draws itself: no entry, the texture's identity kept
 	}
-	return lookup(drawable_entries, source, false, reader);
+	return lookup(drawable_entries, drawable_prune_mark, source, false, reader);
 }
 
 Ref<Texture2D> FrameTextureCache2D::whitened(const Ref<Texture2D> &source, FrameImageReader2D &reader) {
 	if (source.is_null()) {
 		return Ref<Texture2D>();
 	}
-	return lookup(whitened_entries, source, true, reader);
+	return lookup(whitened_entries, whitened_prune_mark, source, true, reader);
 }
 
 void FrameTextureCache2D::clear() {
 	drawable_entries.clear();
 	whitened_entries.clear();
+	drawable_prune_mark = PRUNE_MIN;
+	whitened_prune_mark = PRUNE_MIN;
 	++clear_epoch;
 }
 

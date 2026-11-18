@@ -58,12 +58,19 @@ private:
 	// full BulletFactory2D.reset() clears the cache.
 	std::unordered_map<uint64_t, Entry> drawable_entries;
 	std::unordered_map<uint64_t, Entry> whitened_entries;
+	// An entry whose source was freed never hits again (its id is never
+	// reused): past this many entries a sweep drops them (prune_freed), and
+	// the mark moves to twice what is left (amortized O(1) per build).
+	static constexpr size_t PRUNE_MIN = 256;
+	size_t drawable_prune_mark = PRUNE_MIN;
+	size_t whitened_prune_mark = PRUNE_MIN;
+	static void prune_freed(std::unordered_map<uint64_t, Entry> &entries, size_t &mark);
 	uint64_t builds = 0;
 	uint64_t hits = 0;
 	uint64_t sheet_reads = 0;
 	uint64_t unreadable = 0;
 
-	Ref<Texture2D> lookup(std::unordered_map<uint64_t, Entry> &entries, const Ref<Texture2D> &source, bool whiten, FrameImageReader2D &reader);
+	Ref<Texture2D> lookup(std::unordered_map<uint64_t, Entry> &entries, size_t &prune_mark, const Ref<Texture2D> &source, bool whiten, FrameImageReader2D &reader);
 };
 
 } // namespace BlastBullets2D
