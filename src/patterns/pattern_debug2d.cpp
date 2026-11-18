@@ -5,12 +5,117 @@
 #include "patterns/patterns_internal.hpp"
 
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 using namespace godot;
 
 namespace BlastBullets2D {
 
 // ---- Outline debug inspectors (mathematical conformance framework) ----
+
+namespace {
+// Exact corner and nearest-edge lookups over a closed corner loop: the same
+// answers as the linear scans they replace (the first corner within
+// `corner_eps`, the lowest edge index at the minimal distance), in about
+// O(1) per dot instead of O(corners). A Star of 20000 points at 20000 dots
+// took 2-26 s with the scans (debug_describe_outline / debug_outline_quotas).
+struct OutlineLookup2D {
+	const PackedVector2Array &corners;
+	int cn = 0;
+	Vector2 origin;
+	real_t cell_w = 1.0;
+	real_t cell_h = 1.0;
+	int grid = 1;
+	real_t slack = 0.0; // float rounding margin of the ring stop test
+	std::vector<std::vector<int>> cells; // edge e touches cells[y * grid + x]
+
+	OutlineLookup2D(const PackedVector2Array &p_corners, real_t corner_eps) :
+			corners(p_corners), cn(p_corners.size()) {
+		Vector2 lo = corners[0];
+		Vector2 hi = corners[0];
+		real_t largest = 0.0;
+		for (int c = 1; c < cn; ++c) {
+			lo = lo.min(corners[c]);
+			hi = hi.max(corners[c]);
+		}
+		largest = MAX(MAX(Math::abs(lo.x), Math::abs(lo.y)), MAX(Math::abs(hi.x), Math::abs(hi.y)));
+		const real_t pad = corner_eps * (real_t)4.0 + largest * (real_t)1e-5;
+		lo -= Vector2(pad, pad);
+		hi += Vector2(pad, pad);
+		grid = (int)Math::clamp(Math::ceil(Math::sqrt((double)cn)), 1.0, 512.0);
+		origin = lo;
+		cell_w = MAX((hi.x - lo.x) / (real_t)grid, (real_t)1e-6);
+		cell_h = MAX((hi.y - lo.y) / (real_t)grid, (real_t)1e-6);
+		slack = (real_t)1e-3 * MIN(cell_w, cell_h) + largest * (real_t)1e-5 + corner_eps;
+		cells.resize((size_t)grid * (size_t)grid);
+		for (int e = 0; e < cn; ++e) {
+			const Vector2 a = corners[e];
+			const Vector2 b = corners[(e + 1) % cn];
+			const int x0 = cell_x(MIN(a.x, b.x) - pad);
+			const int x1 = cell_x(MAX(a.x, b.x) + pad);
+			const int y0 = cell_y(MIN(a.y, b.y) - pad);
+			const int y1 = cell_y(MAX(a.y, b.y) + pad);
+			for (int y = y0; y <= y1; ++y) {
+				for (int x = x0; x <= x1; ++x) {
+					cells[(size_t)y * (size_t)grid + (size_t)x].push_back(e);
+				}
+			}
+		}
+	}
+	int cell_x(real_t x) const { return (int)Math::clamp(Math::floor((double)((x - origin.x) / cell_w)), 0.0, (double)(grid - 1)); }
+	int cell_y(real_t y) const { return (int)Math::clamp(Math::floor((double)((y - origin.y) / cell_h)), 0.0, (double)(grid - 1)); }
+
+	// The first corner (lowest index) within eps of p, or -1. A corner c lies
+	// on edges c - 1 and c, whose padded boxes hold every point near it.
+	int corner_at(const Vector2 &p, real_t eps) const {
+		int found = -1;
+		for (const int e : cells[(size_t)cell_y(p.y) * (size_t)grid + (size_t)cell_x(p.x)]) {
+			for (const int c : { e, (e + 1) % cn }) {
+				if ((found < 0 || c < found) && p.distance_to(corners[c]) <= eps) {
+					found = c;
+				}
+			}
+		}
+		return found;
+	}
+
+	// The lowest edge index at the minimal outline_point_seg_dist (0 when
+	// nothing is finite, like the scan).
+	int nearest_edge(const Vector2 &p) const {
+		double best = 1e30;
+		int best_e = 0;
+		const int px = cell_x(p.x);
+		const int py = cell_y(p.y);
+		// Distances are measured from p; a cell r rings away is at least
+		// (r - 1) cells from p's clamped cell (a projection never grows them).
+		for (int r = 0; r <= grid; ++r) {
+			if (r > 1 && (double)((real_t)(r - 1) * MIN(cell_w, cell_h) - slack) > best) {
+				break;
+			}
+			for (int y = py - r; y <= py + r; ++y) {
+				if (y < 0 || y >= grid) {
+					continue;
+				}
+				const bool edge_row = (y == py - r || y == py + r);
+				for (int x = px - r; x <= px + r; x += (edge_row || r == 0) ? 1 : 2 * r) {
+					if (x < 0 || x >= grid) {
+						continue;
+					}
+					for (const int e : cells[(size_t)y * (size_t)grid + (size_t)x]) {
+						const double dd = outline_point_seg_dist(p, corners[e], corners[(e + 1) % cn]);
+						if (dd < best || (dd == best && e < best_e)) {
+							best = dd;
+							best_e = e;
+						}
+					}
+				}
+			}
+		}
+		return best_e;
+	}
+};
+} // namespace
 
 static real_t debug_param_real(const Dictionary &p, const StringName &k, real_t fallback) {
 	if (!p.has(k)) {
@@ -307,6 +412,10 @@ Dictionary BulletPatterns2D::debug_describe_outline(int shape, int count, const 
 		}
 		return c;
 	};
+	std::unique_ptr<OutlineLookup2D> lookup;
+	if (has_corners) {
+		lookup.reset(new OutlineLookup2D(corners, (real_t)1e-4));
+	}
 	for (int i = 0; i < m; ++i) {
 		const Transform2D t = volley[i];
 		const Vector2 p = t.get_origin();
@@ -316,13 +425,7 @@ Dictionary BulletPatterns2D::debug_describe_outline(int shape, int count, const 
 		const real_t base = f - flip - selector - facing_offset;
 		if (has_corners) {
 			const int cn = corners.size();
-			int ci = -1;
-			for (int c = 0; c < cn; ++c) {
-				if (p.distance_to(corners[c]) <= 1e-4) {
-					ci = c;
-					break;
-				}
-			}
+			const int ci = lookup->corner_at(p, (real_t)1e-4);
 			corner_index.push_back(ci);
 			corner_flags.push_back(ci >= 0 ? 1 : 0);
 			double best_d = 1e30;
@@ -342,14 +445,7 @@ Dictionary BulletPatterns2D::debug_describe_outline(int shape, int count, const 
 			} else {
 				// Interior dot: nearest segment by distance; facing
 				// expectation is that edge's normal (smooth lerps averaged).
-				double best_seg = 1e30;
-				for (int e = 0; e < cn; ++e) {
-					const double dd = outline_point_seg_dist(p, corners[e], corners[(e + 1) % cn]);
-					if (dd < best_seg) {
-						best_seg = dd;
-						best_e = e;
-					}
-				}
+				best_e = lookup->nearest_edge(p);
 				Vector2 expect = edge_normals[best_e];
 				if (corner_facing == BlastBullets2D::BulletPatterns2D::OUTLINE_CORNER_FACING_SMOOTH) {
 					const double seg_len = (double)corners[best_e].distance_to(corners[(best_e + 1) % cn]);
@@ -479,22 +575,16 @@ Dictionary BulletPatterns2D::debug_outline_quotas(int shape, int count, const Di
 	for (int e = 0; e < cn; ++e) {
 		interiors[e] = 0;
 	}
-	const PackedVector2Array rpts = rep["points"];
+	// describe already found each interior dot's nearest edge (the same
+	// search): count those instead of searching every edge again.
 	const PackedInt32Array rcidx = rep["corner_index"];
-	for (int i = 0; i < rpts.size(); ++i) {
-		if (rcidx[i] >= 0) {
+	const PackedInt32Array redges = rep["edge_ids"];
+	for (int i = 0; i < rcidx.size() && i < redges.size(); ++i) {
+		const int e = redges[i];
+		if (rcidx[i] >= 0 || e < 0 || e >= cn) {
 			continue;
 		}
-		double best_seg = 1e30;
-		int best_e = 0;
-		for (int e = 0; e < cn; ++e) {
-			const double dd = outline_point_seg_dist(rpts[i], corners[e], corners[(e + 1) % cn]);
-			if (dd < best_seg) {
-				best_seg = dd;
-				best_e = e;
-			}
-		}
-		interiors[best_e] = interiors[best_e] + 1;
+		interiors[e] = interiors[e] + 1;
 	}
 	double total = 0.0;
 	for (int e = 0; e < cn; ++e) {

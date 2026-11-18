@@ -167,3 +167,24 @@ func test_the_outline_inspector_bounds_its_corner_counts() -> void:
 	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(500.0), "no allocation for the refused counts")
 	assert_false(star["ok"], "the star was refused")
 	assert_false(poly["ok"], "the polygon was refused")
+
+
+## At the counts it accepts, the outline inspector answers promptly: every
+## dot was tested against every corner and every edge (a 20000-point star at
+## 20000 dots took 2 s, Even Arc 15 s, its quotas 26 s). A grid lookup gives
+## the same answers (the conformance suites compare them field by field).
+func test_the_outline_inspector_answers_promptly_at_its_limits() -> void:
+	var t0 := Time.get_ticks_msec()
+	var even := BulletPatterns2D.debug_outline_quotas(BulletPatterns2D.DEBUG_SHAPE_STAR, 20000, {"points": 20000, "outline_corner_mode": 1})
+	var pinned := BulletPatterns2D.debug_describe_outline(BulletPatterns2D.DEBUG_SHAPE_STAR, 20000, {"points": 20000})
+	var ms := Time.get_ticks_msec() - t0
+	assert_true(even["ok"] and pinned["ok"], "both answered")
+	assert_lt(ms, time_budget_ms(4000.0), "answered in %d ms (the scans took ~28 s)" % ms)
+	var interiors := 0
+	for n in even["interiors"]:
+		interiors += n
+	var corners := 0
+	for flag in pinned["corner_flags"]:
+		corners += flag
+	assert_gt(interiors, 0, "interior dots counted")
+	assert_gt(corners, 0, "corner dots found")
