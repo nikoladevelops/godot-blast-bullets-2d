@@ -96,7 +96,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 271 files / 3030 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 271 files / 3037 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -1322,6 +1322,14 @@ replayed once on resume.
 | `clash_enabled` with an empty `clash` is a setup warning (both spawners) | `clash/test_clash` |
 | `apply_settings` checks the elements of an engine-typed Array setting (Array[Transform2D]): a wrong one is refused with the plugin's text and not counted | `spawner/test_spawner_apply_settings` |
 | The outline inspectors (`debug_describe_outline`, `debug_outline_quotas`) answer at their limits through an exact grid lookup (`OutlineLookup2D`: same corner and nearest-edge answers, ties to the lowest index) | `patterns/test_patterns_bullet_limit` |
+| The shot nesting error names every signal a shot emits (`nested_shot_signal_names`: the class's own + `shooting_stopped`, `shooting_finished`); a simultaneous `spawn_pattern_list` inside a shot handler is refused ONCE up front (fires nothing, no `pattern_list_finished`, the running list untouched); a sequential one starts there | `spawner/test_spawner_cadence`, `laser/test_laser_spawner`, `spawner/test_spawner_pattern_lists` |
+| `movement_reverse` keeps the spot for every easing (every crossing scanned, the one nearest the mirrored ratio kept); `get_movement_progress` stays in 0..1 | `spawner/test_spawner_movement` |
+| Moving the Path2D or editing its curve while playing is travel (its motion is inherited); a new path / space / mapping is a jump | documented (`movement_path`) |
+| An Oscillate spin stores its phase (a fraction of the swing): a frequency change keeps the angle, 0 holds it | `spawner/test_spawner_spin_matrix` |
+| Bulk `all_bullets_*` homing pushes / replaces / assigns skip disabled bullets (frozen or dead); a frozen bullet takes its own per-bullet call | documented (probed: all ten methods) |
+| A locked FollowTarget ring reports its target's live position (`orbit_reported_center`); a follow-mode change anchors a locked ring where it circles now; a center write on a live FollowTarget ring warns (it has no effect) | `volley/test_volley_orbiting`, `volley/test_volley_api_coverage` |
+| Round Robin keeps its spread through retarget passes: a volley keeps its target while it is still a candidate, else takes the next in the rotation | `spawner/test_spawner_homing_selection` |
+| A bounce off a multi-shape target in shape mode handles the contact once (one bounce, one counted hit when consumed); `helper_bullets_amount` refuses 0 (`shooting_enabled` off fires nothing); `max_neighbors` reads nearby cells first, not strictly nearest | documented |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`
@@ -2480,24 +2488,18 @@ From the November 17 scan (open on purpose): `fire_n_volleys` from a
 frame apart), On Telegraph sound skipped when a telegraph handler re-arms a
 budget, a fresh separating overlap still reflecting into a wall (the
 "first contact bounces" contract), a consumed bounce's hit handler reading
-the nudged pose (documented), a locked FollowTarget orbit switching to
-Anchored, a zero-length Lock On beam, `is_texture_rotation_permanent`
+the nudged pose (documented), a zero-length Lock On beam, `is_texture_rotation_permanent`
 hitboxes of split children, Fill Inside with a large `fill_margin` costing
 seconds, a timer split refused by `split_max_pending`; pattern layouts: equal custom layer scales stacking rings, `helper_ring_random_rotation` ignored by Fill Inside, `helper_outline_layer_twist` invisible in Even Per Layer (each changes saved geometry).
-From the November 18 scans (open on purpose): the `shoot_once` re-entrancy
-error text not naming `shooting_finished` (the doc and the code reject it
-there), `spawn_pattern_list(entries, true)` from a spawner handler refused
-entry by entry, `movement_reverse` with a non-monotonic ease (BACK / ELASTIC
-jump), `BulletFlock2D.max_neighbors` "nearest first" vs the own-cell-first
-scan, in-place `Curve2D` edits of a movement path read as travel, an
-Oscillate frequency change re-phasing the swing, shape mode's consumed bounce
-dropping the other same-target shape hits, bulk per-bullet homing pushes
-skipping frozen bullets, `bullet_get_orbiting_center` reporting the lock-time
-point under FollowTarget, Round Robin's spread across volleys reset by a
-retarget pass, `helper_bullets_amount` refusing 0 while generators accept it;
-latent (not reproduced): `fire_pattern_list_override` touching `this` after a
-setter's resource drop, an attachment re-set from `on_bullet_disable` filed
-in the new scene's pool bucket.
+From the November 18 scans, latent (not reproduced): `fire_pattern_list_override`
+touching `this` after a setter's resource drop, an attachment re-set from
+`on_bullet_disable` filed in the new scene's pool bucket. Decided by the user's
+"good developer experience for 2D shooters" rule (2026-11-18, now §14 rows):
+the nesting text, simultaneous lists in handlers, reversing eased legs, the
+max_neighbors wording, in-place path edits (travel), the oscillate phase, bulk
+homing skipping disabled bullets, live orbit centers and follow-mode switches,
+the Round Robin spread, a consumed shape-mode bounce (one contact, one hit),
+and `helper_bullets_amount` refusing 0.
 
 ## 32. The showcase (asset kit, examples, games, launcher)
 
