@@ -654,3 +654,24 @@ func test_every_pose_jump_restarts_interpolation() -> void:
 	assert_eq(resets.call(sp), after_space + 1, "stop(true) back to the origin is a jump")
 	sp.movement_stop(true)
 	assert_eq(resets.call(sp), after_space + 1, "a stop that does not move restarts nothing")
+
+
+## movement_reverse keeps the spawner where it is for every easing, and the
+## progress readout stays in 0..1: BACK and ELASTIC (non-monotonic) made the
+## bisection land on the wrong crossing (ELASTIC dragged the gun to the path
+## start and reported a negative progress).
+func test_reverse_keeps_the_pose_for_every_easing(trans: int = use_parameters([Tween.TRANS_LINEAR, Tween.TRANS_SINE, Tween.TRANS_BACK, Tween.TRANS_ELASTIC])) -> void:
+	var sp := _mover(_line_path(Vector2(0, 0), Vector2(1000, 0)), func(s):
+		s.movement_transition = trans
+		s.movement_ease = Tween.EASE_OUT)
+	await idle(18) # 0.3 s into the 1 s leg
+	var before: float = sp.get_movement_progress()
+	sp.movement_reverse()
+	assert_almost_eq(sp.get_movement_progress(), before, 0.002, "the reversed leg starts at the same spot")
+	assert_almost_eq(sp.debug_get_movement_state()["progress"], before, 0.002, "the leg time stands for that spot")
+	for i in 30:
+		await idle(1)
+		var p: float = sp.get_movement_progress()
+		assert_true(p >= 0.0 and p <= 1.0, "progress in 0..1 (%f)" % p)
+		if p < 0.0 or p > 1.0:
+			break

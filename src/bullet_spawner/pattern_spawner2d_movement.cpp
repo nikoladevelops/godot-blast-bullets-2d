@@ -588,28 +588,69 @@ void PatternSpawner2D::movement_reverse() {
 	Path2D *path = get_movement_path_node();
 	Ref<Curve2D> curve = path != nullptr ? path->get_curve() : Ref<Curve2D>();
 	const double duration = movement.leg_duration(curve.is_valid() ? (double)curve->get_baked_length() : 0.0);
+	// The leg ratio we are at now: its mirror is where a symmetric easing
+	// continues from in the other direction.
+	const double old_ratio = duration > 0.0 ? CLAMP(movement.leg_elapsed / duration, 0.0, 1.0) : 0.0;
 	movement.leg_forward = !movement.leg_forward;
 	if (duration > 0.0) {
-		// Find the leg time whose eased progress lands on the current spot
-		// (bisection: easing may be non-monotonic, take the first crossing).
-		const double target = movement.leg_forward ? movement.progress : 1.0 - movement.progress;
-		double lo = 0.0;
-		double hi = 1.0;
-		for (int i = 0; i < 40; ++i) {
-			const double mid = 0.5 * (lo + hi);
-			if (movement.eased(mid) < target) {
-				lo = mid;
-			} else {
-				hi = mid;
+		// The pose stays where it is: find the leg ratio whose eased progress
+		// lands on the current spot. Easings may be non-monotonic (BACK,
+		// ELASTIC, a progress curve) and cross it several times: scan for
+		// every crossing, refine each, and keep the one nearest the mirrored
+		// ratio (the plain mirror for a symmetric easing). A spot the easing
+		// never reaches takes its closest sample.
+		const double target = movement.leg_forward ? CLAMP(movement.progress, 0.0, 1.0) : 1.0 - CLAMP(movement.progress, 0.0, 1.0);
+		const double mirrored = 1.0 - old_ratio;
+		constexpr int SAMPLES = 256;
+		double best_t = -1.0;
+		double best_gap = 1e30;
+		double closest_t = 0.0;
+		double closest_err = 1e30;
+		double prev_t = 0.0;
+		double prev_v = movement.eased(0.0) - target;
+		for (int k = 0; k <= SAMPLES; ++k) {
+			const double t = (double)k / (double)SAMPLES;
+			const double v = movement.eased(t) - target;
+			if (Math::abs(v) < closest_err) {
+				closest_err = Math::abs(v);
+				closest_t = t;
 			}
+			if (k > 0 && ((prev_v <= 0.0 && v >= 0.0) || (prev_v >= 0.0 && v <= 0.0))) {
+				double lo = prev_t;
+				double hi = t;
+				const bool rising = prev_v <= 0.0;
+				for (int i = 0; i < 40; ++i) {
+					const double mid = 0.5 * (lo + hi);
+					const double m = movement.eased(mid) - target;
+					if ((m < 0.0) == rising) {
+						lo = mid;
+					} else {
+						hi = mid;
+					}
+				}
+				const double crossing = 0.5 * (lo + hi);
+				const double gap = Math::abs(crossing - mirrored);
+				if (gap < best_gap) {
+					best_gap = gap;
+					best_t = crossing;
+				}
+			}
+			prev_t = t;
+			prev_v = v;
 		}
-		movement.leg_elapsed = hi * duration;
+		const double ratio = best_t >= 0.0 ? best_t : closest_t;
+		movement.leg_elapsed = ratio * duration;
+		// The progress the new leg time stands for (the same spot).
+		const double eased = movement.eased(ratio);
+		movement.progress = movement.leg_forward ? eased : 1.0 - eased;
 	}
 }
 
 bool PatternSpawner2D::is_movement_playing() const { return movement.playing; }
 
-double PatternSpawner2D::get_movement_progress() const { return movement.progress; }
+// The pose's progress: an overshooting easing (BACK, ELASTIC) runs past the
+// path ends inside the leg, where the pose holds the end.
+double PatternSpawner2D::get_movement_progress() const { return CLAMP(movement.progress, 0.0, 1.0); }
 
 int PatternSpawner2D::get_movement_leg() const { return movement.legs_completed; }
 
