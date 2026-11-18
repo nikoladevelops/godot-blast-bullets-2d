@@ -277,3 +277,34 @@ func test_lateral_amplitude_matches_its_documented_reach() -> void:
 		assert_almost_eq(reach, documented, documented * 0.15, "speed %s, amplitude %s, %s Hz" % c)
 		v.queue_free()
 		await idle(1)
+
+
+## A wobble keeps its waveform after hours of flight: the heading of an
+## angular wobble follows amplitude * sin(TAU f t) exactly at any age (the
+## phase was float32 seconds: 0.12 deg off after 1 hour, 2 deg after 11).
+func test_a_wobble_keeps_its_waveform_after_hours() -> void:
+	var w := BulletWobbleData2D.new()
+	w.enabled = true
+	w.mode = BulletWobbleData2D.WOBBLE_ANGULAR
+	w.amplitude = 30.0
+	w.frequency_hz = 2.0
+	w.phase_step_per_bullet = 0.0
+	var d := H.make_volley_data(1, 100.0, 1.0)
+	d.is_life_time_infinite = true
+	d.ignore_despawn_bounds = true
+	d.shared_bullet_wobble_data = w
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	factory.time_scale = 600.0 # 10 s per tick
+	while float(v.debug_get_clocks().curves_elapsed_time) < 40000.0: # 11 hours of flight
+		factory.debug_advance_time(1.0 / 60.0)
+	factory.time_scale = 1.0
+	var t0 := float(v.debug_get_clocks().curves_elapsed_time) # the tick samples its start time
+	factory.debug_advance_time(1.0 / 60.0)
+	var h0 := v.get_bullet_direction(0).angle()
+	var worst := 0.0
+	for k in 60:
+		var t := float(v.debug_get_clocks().curves_elapsed_time)
+		factory.debug_advance_time(1.0 / 60.0)
+		var want := h0 + deg_to_rad(30.0) * (sin(TAU * 2.0 * t) - sin(TAU * 2.0 * t0))
+		worst = maxf(worst, absf(angle_difference(want, v.get_bullet_direction(0).angle())))
+	assert_lt(rad_to_deg(worst), 0.01, "the heading follows the waveform (deg)")

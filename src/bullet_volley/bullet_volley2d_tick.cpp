@@ -237,12 +237,12 @@ static _ALWAYS_INLINE_ Vector2 clamp_step(Vector2 step, real_t max_step) {
 	return step;
 }
 
-// Long-session guard: the orbit angle only feeds rotated() (periodic), so
-// wrap it once float precision could degrade. The threshold keeps every
-// sane-session read bit-identical.
+// The orbit angle only feeds rotated() (periodic): keep it inside one turn.
+// An unwrapped float32 angle loses the step to rounding as it grows (past
+// ~66000 rad, hours of circling, a slow orbiter stopped dead).
 static _ALWAYS_INLINE_ void wrap_orbit_angle(real_t &angle) {
-	if (angle > 1000000.0 || angle < -1000000.0) {
-		angle = Math::fposmod(angle, (real_t)Math::TAU);
+	if (angle > (real_t)Math::PI || angle < -(real_t)Math::PI) {
+		angle = (real_t)wrap_angle_pi2d((double)angle);
 	}
 }
 
@@ -731,6 +731,13 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_direction_curves(const MoveTick2D &t, 
 	}
 }
 
+// TAU * frequency * base, reduced to one cycle in double (the waveforms are
+// TAU-periodic), so the float32 argument stays exact at any age.
+static _ALWAYS_INLINE_ real_t wobble_cycle_angle2d(real_t frequency_hz, double base) {
+	const double cycles = (double)frequency_hz * base;
+	return (real_t)(Math::TAU * (cycles - Math::floor(cycles)));
+}
+
 // 2b. WOBBLE (waveform flight modulation). Lateral displaces the heading
 // perpendicular to flight (snakes, weaves, curtains); angular oscillates
 // the heading itself (corkscrews, petals). Runs on the analytic offset DELTA
@@ -759,10 +766,12 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 	// The waveform starts at the delay (Sine at zero offset), like the
 	// damping: time from the window start, or the distance flown since then
 	// (step_place counts it only from the delay on).
+	// The waveform's phase is reduced to one cycle in double: float32 seconds
+	// (or distance) of a bullet flying for hours rounded the phase away.
 	const bool phased = w.distance_phased && i < (int)wobble_distance_traveled.size();
-	const real_t phase_base = phased ? wobble_distance_traveled[i] * 0.02 : now - w.delay_sec;
+	const double phase_base = phased ? wobble_distance_traveled[i] * 0.02 : curves_elapsed_time - (double)w.delay_sec;
 	const real_t damp = (w.damping_per_sec > 0.0 && now > w.delay_sec) ? (real_t)Math::exp(-(double)(w.damping_per_sec * (now - w.delay_sec))) : 1.0;
-	const real_t now_off = w.amplitude * damp * evaluate_wobble_waveform(w.waveform, Math::TAU * w.frequency_hz * phase_base + w.phase);
+	const real_t now_off = w.amplitude * damp * evaluate_wobble_waveform(w.waveform, wobble_cycle_angle2d(w.frequency_hz, phase_base) + w.phase);
 	const real_t prev_t = now - (real_t)delta;
 	const bool prev_in = prev_t >= w.delay_sec && (w.duration_sec <= 0.0 || prev_t < w.delay_sec + w.duration_sec);
 	real_t prev_off = 0.0;
@@ -772,9 +781,9 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 	} else if (delta == 0.0) {
 		prev_off = now_off; // a frozen tick (time scale 0, hit-stop) moves nothing
 	} else if (prev_in && delta > 0.0) {
-		const real_t prev_base = phased ? (wobble_distance_traveled[i] - (*b.direction * all_cached_speed[i]).length() * (real_t)delta) * 0.02 : prev_t - w.delay_sec;
+		const double prev_base = phased ? (wobble_distance_traveled[i] - (double)(*b.direction * all_cached_speed[i]).length() * delta) * 0.02 : (curves_elapsed_time - delta) - (double)w.delay_sec;
 		const real_t prev_damp = (w.damping_per_sec > 0.0 && prev_t > w.delay_sec) ? (real_t)Math::exp(-(double)(w.damping_per_sec * (prev_t - w.delay_sec))) : 1.0;
-		prev_off = w.amplitude * prev_damp * evaluate_wobble_waveform(w.waveform, Math::TAU * w.frequency_hz * prev_base + w.phase);
+		prev_off = w.amplitude * prev_damp * evaluate_wobble_waveform(w.waveform, wobble_cycle_angle2d(w.frequency_hz, prev_base) + w.phase);
 	}
 	const real_t frame_delta = now_off - prev_off;
 	w.has_last = Math::is_finite(now_off);

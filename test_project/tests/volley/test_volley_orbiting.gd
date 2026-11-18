@@ -211,3 +211,32 @@ func test_switching_a_follow_ring_to_anchored_anchors_it_where_it_is() -> void:
 	target.position = Vector2(0, 0)
 	await physics(10)
 	assert_almost_eq(v.get_bullet_transform(0).origin.distance_to(Vector2(400, 200)), 40.0, 1.0, "the ring stays there")
+
+
+## A ring that has circled for hours keeps its speed: the orbit angle stays a
+## small number (float32 lost the step to rounding once it grew: past ~66000
+## rad, about 10 hours of a 150 px/s orbit on an 80 px ring, a slow orbiter
+## stopped dead and faster ones changed speed by up to a quarter).
+func test_a_ring_circled_for_hours_keeps_its_speed() -> void:
+	var od := H.make_volley_data(1, 8000.0, 1.0)
+	od.is_life_time_infinite = true
+	od.ignore_despawn_bounds = true
+	var v: BulletVolley2D = factory.spawn_volley(od)
+	v.all_bullets_push_back_homing_target(target)
+	v.all_bullets_enable_orbiting(80.0)
+	factory.time_scale = 10.0
+	for i in 5000: # 5000 ticks of 16.7 rad: ~83000 rad of circling
+		factory.debug_advance_time(1.0 / 60.0)
+	assert_true(v.bullet_is_orbiting_locked(0), "locked")
+	assert_between(v.bullet_get_orbiting_angle(0), -PI, PI, "the angle stays one turn")
+	factory.time_scale = 1.0
+	v.set_bullet_speed(0, 15.0) # 15 px/s on 80 px: 0.1875 rad/s, 0.003125 rad per tick
+	var turned := 0.0
+	var last := v.bullet_get_orbiting_angle(0)
+	for i in 600:
+		factory.debug_advance_time(1.0 / 60.0)
+		var a := v.bullet_get_orbiting_angle(0)
+		turned += angle_difference(last, a)
+		last = a
+	assert_almost_eq(absf(turned), 1.875, 0.001, "10 s at 0.1875 rad/s")
+	assert_almost_eq(v.get_bullet_transform(0).origin.distance_to(target.position), 80.0, 0.01, "on the ring")

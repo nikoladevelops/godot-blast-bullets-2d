@@ -965,7 +965,7 @@
 			<return type="float" />
 			<param index="0" name="bullet_index" type="int" />
 			<description>
-				Returns the locked ring angle in radians for the specified bullet (the slot it holds on the ring).
+				Returns the locked ring angle in radians for the specified bullet (the slot it holds on the ring), always within one turn ([code]-PI[/code] to [code]PI[/code]), so a ring keeps its exact speed however long it circles.
 			</description>
 		</method>
 		<method name="bullet_get_orbiting_center">
