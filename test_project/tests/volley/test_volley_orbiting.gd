@@ -180,3 +180,34 @@ func test_a_same_target_replace_keeps_the_anchored_ring_center() -> void:
 	await physics(20)
 	assert_almost_eq(v.bullet_get_orbiting_center(0), center, Vector2(0.01, 0.01), "and it stays frozen where it locked")
 	assert_almost_eq(v.get_bullet_transform(0).origin.distance_to(center), 50.0, 3.0, "the bullet still circles the old center")
+
+
+## bullet_get_orbiting_center reports the center the ring circles now: under
+## FollowTarget that is the target where it is (it reported the point the
+## bullet locked on while the ring followed the moved target).
+func test_a_follow_target_ring_reports_its_live_center() -> void:
+	var v := _homing_volley(1, target)
+	v.bullet_enable_orbiting(0, 40.0, BulletVolley2D.OrbitRight, BulletVolley2D.FaceTarget, BulletVolley2D.FollowTarget, 0.0, BulletVolley2D.StayLocked, true)
+	await _wait_locked(v, 120)
+	assert_true(v.bullet_is_orbiting_locked(0), "locked")
+	target.position = Vector2(400, 200)
+	await physics(3)
+	assert_eq(v.bullet_get_orbiting_center(0), Vector2(400, 200), "the live center")
+	assert_eq(v.debug_get_orbiting_info(0)["center"], Vector2(400, 200), "the readout agrees")
+	assert_almost_eq(v.get_bullet_transform(0).origin.distance_to(target.position), 40.0, 1.0, "the ring is really there")
+
+
+## A follow-mode change keeps a locked ring where it circles now: a moved
+## FollowTarget ring switched to Anchored stays around the target's current
+## spot (it jumped back to the point it locked on).
+func test_switching_a_follow_ring_to_anchored_anchors_it_where_it_is() -> void:
+	var v := _homing_volley(1, target)
+	v.bullet_enable_orbiting(0, 40.0, BulletVolley2D.OrbitRight, BulletVolley2D.FaceTarget, BulletVolley2D.FollowTarget, 0.0, BulletVolley2D.StayLocked, true)
+	await _wait_locked(v, 120)
+	target.position = Vector2(400, 200)
+	await physics(3)
+	v.bullet_set_orbiting_follow_mode(0, BulletVolley2D.Anchored)
+	assert_eq(v.bullet_get_orbiting_center(0), Vector2(400, 200), "anchored where the ring is")
+	target.position = Vector2(0, 0)
+	await physics(10)
+	assert_almost_eq(v.get_bullet_transform(0).origin.distance_to(Vector2(400, 200)), 40.0, 1.0, "the ring stays there")

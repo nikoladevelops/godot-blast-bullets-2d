@@ -259,7 +259,11 @@ func test_rotation_ranges_texture_rotation_round_trip() -> void:
 	var c0: Vector2 = v7.bullet_get_orbiting_center(0)
 	assert_true(c0.distance_to(Vector2(400, 0)) < 60.0, "locked center near target")
 	v7.bullet_set_orbiting_center(0, Vector2(410, 10))
-	assert_true(v7.bullet_get_orbiting_center(0) == Vector2(410, 10), "locked center re-pinned")
+	expect_warning_sequence(["Bullet index 0 follows its target (FollowTarget): its ring stays on the target. Set its follow mode to Anchored to pin a center."])
+	assert_true(v7.bullet_get_orbiting_center(0) == Vector2(400, 0), "a FollowTarget ring reports its live target")
+	v7.bullet_set_orbiting_follow_mode(0, BulletVolley2D.Anchored)
+	v7.bullet_set_orbiting_center(0, Vector2(410, 10))
+	assert_true(v7.bullet_get_orbiting_center(0) == Vector2(410, 10), "an Anchored ring re-pins")
 	var a0: float = v7.bullet_get_orbiting_angle(0)
 	for i in 20:
 		await physics()

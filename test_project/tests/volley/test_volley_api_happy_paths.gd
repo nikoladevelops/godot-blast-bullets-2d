@@ -125,6 +125,7 @@ func test_all_bullets_orbit_center_repins_locked_rings_in_range_only() -> void:
 	v.set_homing_smoothing(8.0)
 	v.all_bullets_push_back_homing_target(Vector2(400, 0))
 	v.all_bullets_enable_orbiting(60.0)
+	v.all_bullets_set_orbiting_follow_mode(BulletVolley2D.Anchored) # a pinned center needs a ring that does not follow
 	v.all_bullets_set_orbiting_center(Vector2(1, 1))
 	expect_errors_containing("is not locked onto its ring yet", 2, "one warning per unlocked bullet")
 	for i in 120:

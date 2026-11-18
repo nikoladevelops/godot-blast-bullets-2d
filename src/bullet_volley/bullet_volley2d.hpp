@@ -2388,6 +2388,7 @@ public:
 	// follow_deadzone from it, then re-pins. Anchored ignores the target
 	// entirely: the ring freezes where it locked.
 	_ALWAYS_INLINE_ Vector2 orbit_effective_center(OrbitingData &orbiting_data, const Vector2 &live_target_pos);
+	Vector2 orbit_reported_center(int bullet_index) const;
 
 	// Stamp the lock bookkeeping shared by every lock site.
 	_ALWAYS_INLINE_ void orbit_stamp_lock(OrbitingData &orbiting_data, const Vector2 &center, const HomingTargetDeque &deque);

@@ -80,7 +80,7 @@ Dictionary BulletVolley2D::debug_get_orbiting_info(int bullet_index) const {
 	if (bullet_index >= 0 && bullet_index < (int)all_orbiting_data.size()) {
 		const OrbitingData &o = all_orbiting_data[bullet_index];
 		d["locked"] = o.is_locked_orbiting;
-		d["center"] = o.locked_center;
+		d["center"] = o.is_locked_orbiting ? orbit_reported_center(bullet_index) : o.locked_center;
 		d["angle"] = o.angle;
 		d["radius"] = o.radius;
 		d["direction"] = (int)o.direction;

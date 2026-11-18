@@ -270,6 +270,24 @@ bool BulletVolley2D::bullet_is_orbiting_locked(int bullet_index) {
 	return all_orbiting_data[bullet_index].is_locked_orbiting;
 }
 
+// The center a locked ring circles now: a live FollowTarget ring follows its
+// front target (the tick reads it every step; the stored point is where it
+// locked), every other case circles the stored center (Anchored, a deadzone
+// center the tick keeps, a frozen bullet).
+Vector2 BulletVolley2D::orbit_reported_center(int bullet_index) const {
+	const OrbitingData &o = all_orbiting_data[bullet_index];
+	if (o.follow_mode == FollowTarget && all_bullets_enabled_set.contains(bullet_index)) {
+		const HomingTargetDeque *live_deque = nullptr;
+		if (orbit_live_deque_for_bullet(bullet_index, live_deque) && live_deque != nullptr && !live_deque->empty()) {
+			const Vector2 live = live_deque->get_cached_front_target_global_position();
+			if (live.is_finite()) {
+				return live;
+			}
+		}
+	}
+	return o.locked_center;
+}
+
 Vector2 BulletVolley2D::bullet_get_orbiting_center(int bullet_index) {
 	if (!validate_bullet_index(bullet_index, "bullet_get_orbiting_center")) {
 		return Vector2(0, 0);
@@ -279,7 +297,7 @@ Vector2 BulletVolley2D::bullet_get_orbiting_center(int bullet_index) {
 	}
 	auto &orbiting_data = all_orbiting_data[bullet_index];
 	if (orbiting_data.is_locked_orbiting) {
-		return orbiting_data.locked_center;
+		return orbit_reported_center(bullet_index);
 	}
 	const HomingTargetDeque *live_deque = nullptr;
 	if (orbit_live_deque_for_bullet(bullet_index, live_deque) && live_deque != nullptr) {
@@ -315,6 +333,11 @@ void BulletVolley2D::bullet_set_orbiting_center(int bullet_index, const Vector2 
 		return;
 	}
 	orbiting_data.locked_center = new_center;
+	// A live FollowTarget ring circles its target every tick: the stored
+	// center only matters once it stops following (frozen, Anchored).
+	if (orbit_reported_center(bullet_index) != new_center && orbiting_data.follow_mode == FollowTarget) {
+		UtilityFunctions::push_warning("Bullet index " + String::num_int64(bullet_index) + " follows its target (FollowTarget): its ring stays on the target. Set its follow mode to Anchored to pin a center.");
+	}
 }
 
 void BulletVolley2D::bullet_set_orbiting_follow_mode(int bullet_index, OrbitingFollowMode new_follow_mode) {
@@ -328,7 +351,14 @@ void BulletVolley2D::bullet_set_orbiting_follow_mode(int bullet_index, OrbitingF
 	if (orbit_disabled_warn(bullet_index, "set orbiting follow mode")) {
 		return;
 	}
-	all_orbiting_data[bullet_index].follow_mode = new_follow_mode;
+	// A locked ring stays where it circles now: the stored center becomes
+	// that point first (a moved FollowTarget ring switched to Anchored jumped
+	// back to where it locked on).
+	OrbitingData &o = all_orbiting_data[bullet_index];
+	if (o.is_locked_orbiting && o.follow_mode != new_follow_mode) {
+		o.locked_center = orbit_reported_center(bullet_index);
+	}
+	o.follow_mode = new_follow_mode;
 }
 
 BulletVolley2D::OrbitingFollowMode BulletVolley2D::bullet_get_orbiting_follow_mode(int bullet_index) {
