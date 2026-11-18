@@ -766,11 +766,14 @@ _ALWAYS_INLINE_ bool BulletVolley2D::attach_bullet_attachment_internal(int bulle
 	const uint32_t pooling_key = BulletAttachmentObjectPool2D::make_pooling_key_for_scene(attachment_scene);
 	const bool key_recognized = pool.is_key_recognized(pooling_key);
 	const uint64_t setup_self_id = get_instance_id();
+	const int setup_life = volley_generation;
+	const uint64_t setup_epoch = collision_epoch_for_bullet(bullet_index);
 	bullet_disable_attachment(bullet_index);
 	// The release callback above (on_bullet_disable / on_time_scale_changed)
-	// runs user code that may free this volley or its factory (and the pool):
-	// nothing below may touch either unless both survived.
-	if (!survived_user_code(setup_self_id)) {
+	// runs user code that may free this volley or its factory (and the pool),
+	// or take this bullet out (a drain, a respawn of the same key): nothing
+	// below may touch either unless both survived with this bullet's life.
+	if (!survived_user_code(setup_self_id) || volley_generation != setup_life || collision_epoch_for_bullet(bullet_index) != setup_epoch) {
 		return false;
 	}
 	BulletAttachment2D *attachment_instance = pool.pop(pooling_key);

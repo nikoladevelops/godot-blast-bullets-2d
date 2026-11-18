@@ -428,9 +428,32 @@ func test_a_same_key_respawn_inside_a_fresh_spawn_callback_is_never_double_track
 	assert_true(books["ok"], str(books["error"]))
 	var ids: Array = Array(f.debug_get_live_volley_ids(0))
 	assert_eq(ids.count(nested[0].get_instance_id()), 1, "the instance is tracked exactly once")
+	assert_eq(nested[0].get_amount_active_attachments(), 0, "the nested plain life carries none of the outer data's attachments")
 	f.free_volley_deferred(nested[0])
 	await idle(2)
 	books = f.debug_assert_no_dangling()
+	assert_true(books["ok"], str(books["error"]))
+	expect_no_errors()
+
+
+## The same drain + same-key respawn from an attachment callback of
+## all_bullets_set_attachment: the loop stops at the new life (it attached the
+## old call's scene to bullets of the nested caller's life).
+func test_a_same_key_respawn_inside_set_attachment_gets_no_attachment() -> void:
+	var f := factory
+	var v: BulletVolley2D = f.spawn_volley(H.make_volley_data(3, 0.0, 30.0))
+	var nested: Array = []
+	AttachmentHookProbe2D.hook_on = ["spawn"]
+	AttachmentHookProbe2D.hook = func() -> void:
+		if nested.is_empty():
+			v.clear_all_bullets()
+			nested.append(f.spawn_volley(H.make_volley_data(3, 0.0, 30.0)))
+	v.all_bullets_set_attachment(probe_scene, Vector2.ZERO, true)
+	AttachmentHookProbe2D.clear_hook()
+	assert_eq(nested.size(), 1, "the callback spawned once")
+	assert_true(nested[0] == v, "the nested spawn popped the same instance")
+	assert_eq(v.get_amount_active_attachments(), 0, "the nested plain life carries no attachment")
+	var books: Dictionary = f.debug_assert_no_dangling()
 	assert_true(books["ok"], str(books["error"]))
 	expect_no_errors()
 

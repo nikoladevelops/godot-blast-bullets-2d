@@ -104,6 +104,7 @@ void BulletVolley2D::all_bullets_set_attachment(const Ref<PackedScene> &attachme
 	// Each attach runs attachment callbacks (user code): a freed volley or
 	// factory ends the loop.
 	const uint64_t self_id = get_instance_id();
+	const int life = volley_generation;
 	bool alive = true;
 	// A scene every bullet would refuse the same way (null, empty, foreign root)
 	// or a non-finite offset is reported once, for the first bullet of the
@@ -114,7 +115,9 @@ void BulletVolley2D::all_bullets_set_attachment(const Ref<PackedScene> &attachme
 		if (alive && !reported) {
 			bullet_set_attachment(i, attachment_scene, bullet_attachment_offset, stick_relative_to_bullet);
 			reported = scene_refused;
-			alive = survived_user_code(self_id);
+			// A callback may also drain and respawn this volley: the new life
+			// is not this call's.
+			alive = survived_user_code(self_id) && volley_generation == life;
 		}
 	});
 }

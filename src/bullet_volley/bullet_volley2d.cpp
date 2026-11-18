@@ -100,11 +100,13 @@ _ALWAYS_INLINE_ void BulletVolley2D::apply_shared_bullet_attachment_from_data(co
 		}
 		return;
 	}
+	const int life = volley_generation;
 	for (int i = 0; i < amount_bullets; ++i) {
 		// A callback of an earlier bullet may have drained this volley (it is
-		// pooled or parked now: attaching would leak into the pool) or
-		// disabled later bullets (a disabled bullet carries no attachment).
-		if (!is_active) {
+		// pooled or parked now: attaching would leak into the pool), drained
+		// and respawned it (a new life: not this data's) or disabled later
+		// bullets (a disabled bullet carries no attachment).
+		if (!is_active || volley_generation != life) {
 			break;
 		}
 		if (!all_bullets_enabled_set.contains(i)) {
