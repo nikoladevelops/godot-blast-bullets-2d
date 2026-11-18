@@ -808,7 +808,7 @@ bool PatternSpawner2D::shoot_once() {
 	// nested shoot_once() would recurse past the volley cap. Per-spawner latch
 	// stops self-recursion; global depth stops cross-spawner A->B->A ping-pong.
 	if (shoot_once_reentrant_guard || g_shoot_once_nesting_depth > 0) {
-		UtilityFunctions::push_error((String(get_class()) + "::shoot_once: re-entrant call from inside a spawner signal handler is not allowed (" + shot_signal_names() + "). Use call_deferred(\"shoot_once\") instead."));
+		UtilityFunctions::push_error((String(get_class()) + "::shoot_once: re-entrant call from inside a spawner signal handler is not allowed (" + nested_shot_signal_names() + "). Use call_deferred(\"shoot_once\") instead."));
 		return false;
 	}
 	// Latch held for the whole body; every return below goes through
@@ -1775,6 +1775,13 @@ int PatternSpawner2D::spawn_pattern_list(const Array &entries, bool simultaneous
 		UtilityFunctions::push_error((String(get_class()) + "::spawn_pattern_list: spawner is outside the scene tree."));
 		return 0;
 	}
+	// A simultaneous list fires now: inside a shot (any spawner's) every
+	// entry would be refused by the shot nesting rule. Refused once, up
+	// front, before it replaces the running list.
+	if (simultaneous && (shoot_once_reentrant_guard || g_shoot_once_nesting_depth > 0)) {
+		UtilityFunctions::push_error(String(get_class()) + "::spawn_pattern_list: a simultaneous list fires now, which a spawner signal handler can't do (" + nested_shot_signal_names() + "). Use call_deferred(\"spawn_pattern_list\", entries, true), or a sequential list (simultaneous false) that starts on the next frame.");
+		return 0;
+	}
 	// A new list replaces the running one (which never reports finished).
 	++cadence.pattern_list_serial;
 	if (simultaneous) {
@@ -1942,11 +1949,11 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 	const PatternStateSnapshot2D saved = snapshot_pattern_state();
 	// The spin angle is state a preset entry resets: it comes back too.
 	const double saved_angle = spin.angle_deg;
-	const double saved_spin_time = spin.time_sec;
+	const double saved_spin_phase = spin.phase;
 	bool fired = false;
 	if (apply_pattern_list_entry(entry, caller)) {
 		const double applied_angle = spin.angle_deg;
-		const double applied_spin_time = spin.time_sec;
+		const double applied_spin_phase = spin.phase;
 		const PatternStateSnapshot2D applied = snapshot_pattern_state();
 		fired = shoot_once();
 		restore_pattern_state(saved, applied);
@@ -1954,8 +1961,8 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 		if (applied_angle != saved_angle && spin.angle_deg == applied_angle) {
 			spin.angle_deg = saved_angle;
 		}
-		if (applied_spin_time != saved_spin_time && spin.time_sec == applied_spin_time) {
-			spin.time_sec = saved_spin_time;
+		if (applied_spin_phase != saved_spin_phase && spin.phase == applied_spin_phase) {
+			spin.phase = saved_spin_phase;
 		}
 	}
 	end_pattern_batch();

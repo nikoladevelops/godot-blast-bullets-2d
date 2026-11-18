@@ -1173,6 +1173,9 @@ public:
 	virtual const char *payload_key() const { return nullptr; }
 	// The signals a shot of this spawner emits (named in its nesting error).
 	virtual String shot_signal_names() const { return "volley_skipped"; }
+	// Every signal a shot emits while it runs (its own, then the cadence
+	// transitions a spent budget or a reached cap report).
+	String nested_shot_signal_names() const { return shot_signal_names() + ", shooting_stopped, shooting_finished"; }
 	virtual String payload_class_name() const { return String(); }
 	virtual bool apply_payload_override(const Variant &value) { return false; }
 	// The sound entries this spawner type arms: sound_effects' element class

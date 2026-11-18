@@ -322,3 +322,18 @@ func test_a_same_value_knob_write_neither_rebakes_nor_rebuilds() -> void:
 	sp.collect_spawn_transforms()
 	assert_gt(int(sp.debug_get_pattern_cache_info()["bakes"]), bakes, "a real change still rebakes")
 	assert_gt(int(sp.debug_get_preview_stats()["rebuilds"]), rebuilds, "and rebuilds the preview")
+
+
+## A simultaneous list fires now, so inside a shot handler it is refused
+## once, up front, with what to do instead: it was refused entry by entry
+## (one shoot_once nesting error each) and still reported finished.
+func test_a_simultaneous_list_inside_a_shot_handler_is_refused_once() -> void:
+	var sp := make_spawner(H.make_volley_data(4), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	watch_signals(sp)
+	var result := [-1]
+	sp.volley_fired.connect(func(_v, _n) -> void: result[0] = sp.spawn_pattern_list([{"helper_bullets_amount": 3}, {"helper_bullets_amount": 5}], true), CONNECT_ONE_SHOT)
+	assert_true(sp.shoot_once(), "the outer shot fires")
+	assert_eq(result[0], 0, "nothing fired")
+	expect_error_sequence(["BulletSpawner2D::spawn_pattern_list: a simultaneous list fires now, which a spawner signal handler can't do (pre_shoot, homing_targets_resolved, volley_homing_configured, volley_fired, volley_skipped, shooting_stopped, shooting_finished). Use call_deferred(\"spawn_pattern_list\", entries, true), or a sequential list (simultaneous false) that starts on the next frame."])
+	assert_signal_emit_count(sp, "pattern_list_finished", 0, "a refused list never reports finished")
+	assert_eq(sp.get_volleys_fired(), 1, "only the outer shot")

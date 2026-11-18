@@ -996,7 +996,7 @@ func test_a_nested_shot_names_the_laser_signals() -> void:
 	var sp := _spawner(_laser(0.5), 1)
 	sp.laser_fired.connect(func(_l, _n) -> void: sp.shoot_once(), CONNECT_ONE_SHOT)
 	assert_true(sp.shoot_once(), "the outer shot fires")
-	expect_error_sequence(["LaserSpawner2D::shoot_once: re-entrant call from inside a spawner signal handler is not allowed (laser_fired, volley_skipped). Use call_deferred(\"shoot_once\") instead."])
+	expect_error_sequence(["LaserSpawner2D::shoot_once: re-entrant call from inside a spawner signal handler is not allowed (laser_fired, volley_skipped, shooting_stopped, shooting_finished). Use call_deferred(\"shoot_once\") instead."])
 	factory.clear_active_lasers(false)
 
 

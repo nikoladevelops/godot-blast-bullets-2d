@@ -25,27 +25,27 @@ struct SpawnerSpin2D {
 	double frequency_hz = 0.5;
 	bool random_start_phase = false;
 
-	// Runtime state: the angle shots use (degrees) and the oscillation clock.
+	// Runtime state: the angle shots use (degrees) and the oscillation phase
+	// (a fraction of one swing, [0, 1)). A phase, not a time: a frequency
+	// change keeps the swing where it is (a time wrapped by the new period
+	// jumped), and a frequency of 0 holds it.
 	double angle_deg = 0.0;
-	double time_sec = 0.0;
+	double phase = 0.0;
 
 	// Advances the angle by delta seconds of the spawner's clock.
 	void advance(double delta) {
 		if (mode == OSCILLATE) {
-			// Wrap the phase clock modulo the oscillation period: an unbounded
-			// float clock loses sin() precision after ~12h of spinning (visible
-			// stutter). Period = 1/frequency; non-positive frequency holds still.
-			if (frequency_hz > 0.0 && Math::is_finite(frequency_hz)) {
-				const double period = 1.0 / frequency_hz;
-				time_sec = Math::fposmod(time_sec + delta, period);
-			} else {
-				time_sec += delta;
+			const double step = frequency_hz * delta;
+			if (Math::is_finite(step)) {
+				// Wrapped to one swing: an unbounded clock loses sin()
+				// precision after hours of spinning.
+				phase = Math::fposmod(phase + step, 1.0);
 			}
-			const double angle = amplitude_deg * Math::sin(Math::TAU * frequency_hz * time_sec);
-			if (Math::is_finite(angle) && Math::is_finite(time_sec)) {
+			const double angle = amplitude_deg * Math::sin(Math::TAU * phase);
+			if (Math::is_finite(angle) && Math::is_finite(phase)) {
 				angle_deg = angle;
 			} else {
-				time_sec = 0.0; // an overflowed clock restarts (never a NaN angle for good)
+				phase = 0.0; // an overflowed phase restarts (never a NaN angle for good)
 			}
 		} else {
 			// Any finite time_scale is accepted: a step that overflows holds the
@@ -60,18 +60,15 @@ struct SpawnerSpin2D {
 	// Back to the start: angle and clock 0.
 	void reset() {
 		angle_deg = 0.0;
-		time_sec = 0.0;
+		phase = 0.0;
 	}
 
 	// Starts at a point of the turn: `unit` in [0, 1) of a full turn
-	// (Continuous) or of the oscillation period (Oscillate; a frequency of 0
-	// keeps the start).
+	// (Continuous) or of the oscillation period (Oscillate).
 	void start_at_phase(double unit) {
 		if (mode == OSCILLATE) {
-			if (frequency_hz > 0.0 && Math::is_finite(frequency_hz)) {
-				time_sec = unit / frequency_hz; // a point inside the period
-				angle_deg = amplitude_deg * Math::sin(Math::TAU * frequency_hz * time_sec);
-			}
+			phase = Math::fposmod(unit, 1.0); // a point inside the swing
+			angle_deg = amplitude_deg * Math::sin(Math::TAU * phase);
 			return;
 		}
 		angle_deg = 360.0 * unit;

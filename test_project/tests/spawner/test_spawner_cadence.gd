@@ -747,3 +747,19 @@ func test_shots_fired_during_a_pause_take_a_full_first_step() -> void:
 	assert_gt(fired_in_pause, 2, "shots during the pause")
 	assert_true(steps.all(func(s): return absf(s - 5.0) < 0.01), "every bullet moves 300 / 60 px on the first tick after the pause: %s" % [steps])
 	factory.free_active_bullets()
+
+
+## The nesting error names every signal a shot emits while it runs, the
+## spent-budget and cap transitions included (shooting_finished was refused
+## there but missing from the text).
+func test_the_nesting_error_names_the_cap_signals() -> void:
+	var sp := _spawner()
+	sp.max_volleys = 1
+	sp.shooting_finished.connect(func() -> void: sp.shoot_once(), CONNECT_ONE_SHOT)
+	sp.set_shooting_enabled(true)
+	for i in 30:
+		await idle(1)
+		if sp.get_volleys_fired() >= 1:
+			break
+	expect_error_sequence(["BulletSpawner2D::shoot_once: re-entrant call from inside a spawner signal handler is not allowed (pre_shoot, homing_targets_resolved, volley_homing_configured, volley_fired, volley_skipped, shooting_stopped, shooting_finished). Use call_deferred(\"shoot_once\") instead."])
+	sp.set_shooting_enabled(false)
