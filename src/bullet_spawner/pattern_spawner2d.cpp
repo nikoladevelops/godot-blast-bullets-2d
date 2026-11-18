@@ -794,6 +794,9 @@ PackedStringArray PatternSpawner2D::_get_configuration_warnings() const {
 			out.push_back("sound_listener_source is Global Positions but sound_listener_global_positions is empty: sounds measure from Godot's listener.");
 		}
 	}
+	if (clash_enabled && clash.is_null()) {
+		out.push_back(String("clash_enabled is on but clash is empty: no ") + shot_noun() + " of this spawner clashes. Assign a BulletClash2D.");
+	}
 	return out;
 }
 

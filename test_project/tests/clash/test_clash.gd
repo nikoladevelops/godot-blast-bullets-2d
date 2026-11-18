@@ -625,3 +625,22 @@ func test_a_reset_or_a_wake_restores_the_durability() -> void:
 	v.disable_bullet(0)
 	v.enable_bullet(0)
 	assert_eq(v.bullet_get_clash_count(0), 0, "a wake starts a fresh count")
+
+
+## clash_enabled on with an empty clash slot clashes nothing: the editor
+## warning names it (like split, graze and sound), on both spawner types.
+func test_an_empty_clash_slot_is_a_setup_warning() -> void:
+	var bullets := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	var lasers := LaserSpawner2D.new()
+	lasers.shooting_enabled = false
+	add(lasers)
+	var texts := {
+		bullets: "clash_enabled is on but clash is empty: no bullet of this spawner clashes. Assign a BulletClash2D.",
+		lasers: "clash_enabled is on but clash is empty: no laser of this spawner clashes. Assign a BulletClash2D.",
+	}
+	for sp in [bullets, lasers]:
+		assert_false(Array(sp.get_setup_warnings()).has(texts[sp]), "off: nothing to warn about")
+		sp.clash_enabled = true
+		assert_true(Array(sp.get_setup_warnings()).has(texts[sp]), "%s: on with an empty slot warns" % sp.get_class())
+		sp.clash = BulletClash2D.new()
+		assert_false(Array(sp.get_setup_warnings()).has(texts[sp]), "a resource ends it")
