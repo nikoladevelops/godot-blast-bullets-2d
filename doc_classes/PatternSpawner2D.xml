@@ -34,7 +34,7 @@
 		<method name="collect_spawn_transforms" qualifiers="const">
 			<return type="Transform2D[]" />
 			<description>
-				Returns one global transform per bullet for the current [member BulletSpawner2D.pattern_source]. Empty [member BulletSpawner2D.transforms_generator] means this node. Children mode with no markers falls back to the generator itself. Aimed mode with no target returns an empty array. Corridor mode with no target falls back to [member BulletSpawner2D.helper_corridor_aim_direction] so the wall still draws. Every helper pattern returns exactly [member BulletSpawner2D.helper_bullets_amount] transforms (gaps and fills included), minus any [member BulletSpawner2D.helper_skip_indices].
+				Returns one global transform per bullet for the current [member BulletSpawner2D.pattern_source]. Empty [member BulletSpawner2D.transforms_generator] means this node. Children mode with no markers falls back to the generator itself. Aimed mode with no target returns an empty array. Corridor mode with no target falls back to [member BulletSpawner2D.helper_corridor_aim_direction] so the wall still draws. Every helper pattern returns exactly [member BulletSpawner2D.helper_bullets_amount] transforms (gaps and fills included), minus any [member BulletSpawner2D.helper_skip_indices]. These are the pattern's poses: a shot then adds [member BulletSpawner2D.spawn_position_offset] (the preview draws it) and the placement randomization, so add the offset yourself when you place something (a muzzle flash) where the bullets appear.
 			</description>
 		</method>
 		<method name="debug_check_layer_coincidence" qualifiers="const">
