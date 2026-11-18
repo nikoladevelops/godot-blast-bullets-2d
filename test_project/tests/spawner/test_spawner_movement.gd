@@ -620,3 +620,37 @@ func test_a_mapping_change_mid_play_is_a_jump() -> void:
 	assert_lt(sp.get_movement_velocity().length(), before.length() * 2.0, "no spike on the jump frame")
 	await idle(1)
 	assert_almost_eq(sp.get_movement_velocity().x, 500.0, 25.0, "then the new speed (300 px / 0.6 s)")
+
+
+## Every pose jump restarts the engine interpolation history, not only a LOOP
+## wrap, a seek and teleport: the play snap onto a far path, a new path mid
+## play, a new time->progress mapping mid play and stop(true) back to the play
+## origin (Relative To Start) were drawn as one frame of travel across the
+## gap. A placement that does not move the node restarts nothing.
+func test_every_pose_jump_restarts_interpolation() -> void:
+	var resets := func(s: BulletSpawner2D) -> int: return int(s.debug_get_movement_state()["interpolation_resets"])
+	var far := _line_path(Vector2(500, 0), Vector2(800, 0))
+	var sp := make_spawner()
+	sp.movement_duration_sec = 2.0
+	sp.set_movement_path_node(far)
+	await idle(2)
+	assert_eq(resets.call(sp), 0, "nothing played yet")
+	sp.movement_enabled = true # autostart snaps from (0, 0) onto the path start
+	assert_almost_eq(sp.global_position.x, 500.0, 0.01, "snapped onto the path")
+	assert_eq(resets.call(sp), 1, "the play snap is a jump")
+	await idle(10)
+	assert_eq(resets.call(sp), 1, "travel restarts nothing")
+	sp.set_movement_path_node(_line_path(Vector2(-500, 300), Vector2(-200, 300)))
+	await idle(1)
+	assert_eq(resets.call(sp), 2, "a new path mid play is a jump")
+	sp.movement_duration_sec = 0.5 # the mapping moves the pose
+	await idle(1)
+	assert_eq(resets.call(sp), 3, "a new mapping mid play is a jump")
+	sp.movement_space = BulletSpawner2D.MOVEMENT_SPACE_RELATIVE_TO_START
+	await idle(1)
+	var after_space: int = resets.call(sp)
+	await idle(5)
+	sp.movement_stop(true) # back to the play origin
+	assert_eq(resets.call(sp), after_space + 1, "stop(true) back to the origin is a jump")
+	sp.movement_stop(true)
+	assert_eq(resets.call(sp), after_space + 1, "a stop that does not move restarts nothing")

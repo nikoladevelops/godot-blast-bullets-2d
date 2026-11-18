@@ -310,8 +310,17 @@ bool PatternSpawner2D::apply_movement_pose(double delta, bool keep_velocity, boo
 		return false;
 	}
 	const Vector2 before = movement.has_last_position ? movement.last_pose : get_global_position();
+	const Vector2 drawn_before = get_global_position();
 	set_global_position(target);
 	movement.last_pose = target;
+	// A pose jump (a placement: play, stop(true), seek; or a new path, space or
+	// mapping mid play) that moved the node restarts the engine interpolation
+	// history, or a windowed run draws one frame of travel across the gap.
+	// The LOOP wrap (keep_velocity) and teleport restart it themselves.
+	if ((movement.jumped || (!(delta > 0.0) && !keep_velocity)) && drawn_before.distance_squared_to(target) > (real_t)1e-8) {
+		reset_physics_interpolation();
+		++movement.interpolation_resets;
+	}
 	if (movement.rotate_with_path) {
 		// Face the direction of travel: the baked tangent points along
 		// increasing distance, so a backward leg turns around.
@@ -566,11 +575,9 @@ void PatternSpawner2D::movement_seek(double ratio) {
 	movement.progress = movement.leg_forward ? eased : 1.0 - eased;
 	movement.has_last_position = false;
 	if (is_inside_tree() && !Engine::get_singleton()->is_editor_hint()) {
-		apply_movement_pose(0.0, false, false);
 		// A seek is a pose jump like a teleport (the velocity is zeroed): the
-		// engine must not draw the node sliding from its old spot.
-		reset_physics_interpolation();
-		++movement.interpolation_resets;
+		// placement restarts the engine interpolation history when it moves.
+		apply_movement_pose(0.0, false, false);
 	}
 }
 
