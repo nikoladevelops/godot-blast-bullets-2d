@@ -47,13 +47,13 @@
 		<method name="get_live_laser_count" qualifiers="const">
 			<return type="int" />
 			<description>
-				Returns how many of its lasers fire now.
+				Returns how many of its lasers have not ended: charging or firing (a fading laser has ended and no longer counts, like for [member max_live_lasers]). [method BulletFactory2D.get_active_laser_count] also counts fading ones.
 			</description>
 		</method>
 		<method name="get_live_lasers" qualifiers="const">
 			<return type="Array" />
 			<description>
-				Returns every [LaserVolley2D] this spawner fired that still fires.
+				Returns every [LaserVolley2D] this spawner fired that has not ended: charging or firing, never fading out (see [method get_live_laser_count]).
 			</description>
 		</method>
 		<method name="resolve_laser_targets" qualifiers="const">

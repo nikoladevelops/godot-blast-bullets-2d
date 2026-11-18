@@ -632,13 +632,13 @@
 		<method name="get_active_laser_count" qualifiers="const">
 			<return type="int" />
 			<description>
-				Returns how many lasers fire now.
+				Returns how many lasers are alive now: charging, firing or fading out (a fading beam still draws and a teleport still carries it). [method LaserSpawner2D.get_live_laser_count] counts only those that have not ended (a fading laser is ended). Wait for this to reach 0 when a wave or scene must end with nothing on screen.
 			</description>
 		</method>
 		<method name="get_active_lasers" qualifiers="const">
 			<return type="Array" />
 			<description>
-				Returns every firing [LaserVolley2D].
+				Returns every [LaserVolley2D] alive now: charging, firing or fading out (see [method get_active_laser_count]).
 			</description>
 		</method>
 		<method name="get_active_volleys" qualifiers="const">
@@ -738,7 +738,7 @@
 			<return type="LaserVolley2D[]" />
 			<param index="0" name="spawner" type="Variant" />
 			<description>
-				The firing lasers [param spawner] fired (a [LaserSpawner2D], read by id), or with [code]null[/code] the ones this factory fired itself ([method spawn_laser], orphans handed to the factory), in factory order. A freed or wrong object lists nothing with one error.
+				The lasers alive now (charging, firing or fading out) that [param spawner] fired (a [LaserSpawner2D], read by id), or with [code]null[/code] the ones this factory fired itself ([method spawn_laser], orphans handed to the factory), in factory order. A freed or wrong object lists nothing with one error.
 			</description>
 		</method>
 		<method name="get_nearest_bullet" qualifiers="const">
@@ -999,6 +999,7 @@
 		</member>
 		<member name="is_factory_processing_bullets" type="bool" setter="set_is_factory_processing_bullets" getter="get_is_factory_processing_bullets" default="true">
 			Use this if you want to pause processing of bullets - being able to stop bullets in place. Always use this instead of [code]set_process[/code]/[code]set_physics_process[/code]. While paused nothing is drained. Overlaps that START during the pause are parked per volley (no cap: one record per bullet, target and kind, deduplicated, cancelled when the overlap ends before resume) and replayed exactly once on resume. Overlaps counted before the pause are never re-reported, and nothing piles up into a resume hitch.
+			Spawners keep firing while the bullets are paused: their new bullets wait frozen at the muzzle with the others and every one of them moves on resume (a "time stop"). To stop the spawners too, set [member time_scale] to 0 (spawners firing into this factory run on it) or pause the tree ([member SceneTree.paused]) for a pause menu.
 			Warning (shared factories): pausing stops EVERY spawner's bullets at once - there is no per-spawner pause.
 		</member>
 		<member name="physics_interpolation" type="int" setter="set_physics_interpolation" getter="get_physics_interpolation" enum="BulletFactory2D.PhysicsInterpolation" default="2">
