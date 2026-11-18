@@ -8,7 +8,7 @@
 		The animation follows the same rules as bullets ([member BulletVolleyData2D.animation]): name resolution, speed (a trail at speed 0 shows its first frame; a one-shot plays one pass of its animation, so speed 0 leaves it no playable time and it is refused with one error), durations, and [AtlasTexture] frames drawn as their region.
 		Upload [member sprite_frames] per layer (a layer with null frames is inert). Use [BulletAttachment2D] scenes instead when you need particles or scripted nodes; use layers for plain sprites.
 		One texture per layer is shared by all its instances (the performance bargain), so per-bullet different textures are not supported — vary instances with [member random_start_frame], [member randomize_rotation], [member random_scale_min]/[member random_scale_max] and [member trigger_chance] instead. Tint with [member self_modulate], or over life with [member color_ramp].
-		Bakes are snapshots: editing a layer's frames mid-life does not refresh live volleys or factory bakes — call [method BulletVolley2D.set_effect_layers] (or [method BulletVolley2D.play_effect_animation] for trails) to apply edits.
+		Bakes are snapshots: editing a layer's frames mid-life does not refresh live volleys or factory bakes — call [method BulletVolley2D.set_effect_layers] (or [method BulletVolley2D.play_effect_animation] for trails) to apply edits. An edit inside the [SpriteFrames] resource itself (a frame added or removed) is not seen by the layer's cached bake: assign a new resource to [member sprite_frames] (for example [code]layer.sprite_frames = frames.duplicate()[/code]; the same resource again changes nothing) before applying.
 	</description>
 	<tutorials>
 	</tutorials>
