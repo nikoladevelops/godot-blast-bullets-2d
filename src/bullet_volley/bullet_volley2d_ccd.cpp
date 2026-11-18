@@ -27,6 +27,7 @@ namespace {
 constexpr int CCD_MAX_RESULTS = 32;
 constexpr int CCD_MAX_SAMPLES = 64;
 constexpr int CCD_REFINE_STEPS = 6;
+constexpr int CCD_MAX_NARROW_STEPS = 32; // halvings of a very long path before sampling it
 } // namespace
 
 // The targets (instance ids, never 0: other bullet volleys' areas carry no
@@ -119,14 +120,34 @@ void BulletVolley2D::continuous_collision_pass() {
 		if (crossed.empty()) {
 			continue;
 		}
-		// The first point of the path that touches one: samples a radius
+		// A path longer than CCD_MAX_SAMPLES radii is first narrowed by
+		// bisection with prefix boxes (a clear prefix touches none of them),
+		// so the samples below stay a radius apart however fast it flies.
+		real_t span_lo = 0.0;
+		real_t span_hi = 1.0;
+		for (int k = 0; k < CCD_MAX_NARROW_STEPS && (span_hi - span_lo) * len > r * (real_t)CCD_MAX_SAMPLES; ++k) {
+			const real_t mid = (span_lo + span_hi) * (real_t)0.5;
+			const Vector2 a = from + motion * span_lo;
+			const Vector2 b = from + motion * mid;
+			ccd_box->set_size(Vector2((b - a).length(), r * (real_t)2.0));
+			ccd_query->set_shape(ccd_box);
+			ccd_query->set_transform(Transform2D(motion.angle(), (a + b) * (real_t)0.5));
+			ccd_collect2d(space, ccd_query, at_start); // scratch: at_start is not read again
+			const bool hit = std::any_of(at_start.begin(), at_start.end(), [&](uint64_t id) { return std::find(crossed.begin(), crossed.end(), id) != crossed.end(); });
+			if (hit) {
+				span_hi = mid;
+			} else {
+				span_lo = mid;
+			}
+		}
+		// The first point of the span that touches one: samples a radius
 		// apart (a target the box touches lies within reach of one), then
 		// refined between the last clear sample and the first touching one.
-		const int samples = (int)Math::clamp(Math::ceil((double)(len / r)), 1.0, (double)CCD_MAX_SAMPLES);
-		real_t clear = 0.0;
+		const int samples = (int)Math::clamp(Math::ceil((double)((span_hi - span_lo) * len / r)), 1.0, (double)CCD_MAX_SAMPLES);
+		real_t clear = span_lo;
 		real_t touching = -1.0;
 		for (int s = 1; s <= samples; ++s) {
-			const real_t t = (real_t)s / (real_t)samples;
+			const real_t t = span_lo + (span_hi - span_lo) * ((real_t)s / (real_t)samples);
 			if (ccd_overlaps(space, from + motion * t, r, crossed, nullptr)) {
 				touching = t;
 				break;

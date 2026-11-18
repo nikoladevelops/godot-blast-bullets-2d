@@ -179,3 +179,26 @@ func test_an_offset_hitbox_is_swept_where_it_flies(offset: Vector2 = use_paramet
 		await physics(1)
 	assert_eq(hits.size(), 1, "the hitbox hit the target its path crossed")
 	assert_false(v.is_volley_active(), "the hit took it")
+
+
+## However fast: a bullet flying hundreds of its radii per tick still stops on
+## a thin target (the first-touch search sampled at most 64 points, so a
+## target between two samples was skipped past ~256 radii per tick).
+func test_a_hyperspeed_bullet_still_stops_on_a_thin_target(per_tick: float = use_parameters([300.0, 2000.0, 40000.0])) -> void:
+	var step := per_tick * 4.0 # px per tick for a 4 px radius
+	var target_x := step / 64.0 * 31.5 # between two of the old 64 samples
+	var thin := make_area(Vector2(target_x, 0), Vector2(8, 200))
+	await idle(2)
+	var hits := _hits_on(thin)
+	var d := H.make_volley_data(1, step * 60.0, 5.0)
+	d.transforms = [Transform2D(0.0, Vector2.ZERO)]
+	d.collision_shape = H.make_circle_shape(4.0)
+	d.set_collision_mask_from_array([3])
+	d.continuous_collision = true
+	for sp in d.all_bullet_speed_data:
+		(sp as BulletSpeedData2D).max_speed = 1e9
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	for i in 4:
+		await physics(1)
+	assert_eq(hits.size(), 1, "%d radii per tick: the target is hit" % per_tick)
+	assert_false(v.is_volley_active(), "the hit took it")
