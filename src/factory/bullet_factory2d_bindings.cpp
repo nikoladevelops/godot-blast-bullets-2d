@@ -369,7 +369,7 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("stop_sounds"), &BulletFactory2D::stop_sounds);
 	ClassDB::bind_method(D_METHOD("get_sound_max_voices"), &BulletFactory2D::get_sound_max_voices);
 	ClassDB::bind_method(D_METHOD("set_sound_max_voices", "value"), &BulletFactory2D::set_sound_max_voices);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "sound_max_voices", PROPERTY_HINT_RANGE, "1,256,1,or_greater"), "set_sound_max_voices", "get_sound_max_voices");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "sound_max_voices", PROPERTY_HINT_RANGE, "1,256,1"), "set_sound_max_voices", "get_sound_max_voices");
 
 	// Bullet world: speed of time, play-field bounds, area clears.
 	ADD_GROUP("Time", "time_");

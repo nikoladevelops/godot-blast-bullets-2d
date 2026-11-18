@@ -228,3 +228,36 @@ func test_random_data_generators_reject_counts_above_the_limit() -> void:
 	expect_error_sequence(["BulletRotationData2D.generate_random_data: amount_to_generate must be <= %d." % limit])
 	assert_true(BulletWobbleData2D.generate_random_data(limit + 1, 10.0, 40.0, 1.0, 4.0).is_empty(), "wobble generator")
 	expect_error_sequence(["BulletWobbleData2D.generate_random_data: amount_to_generate must be <= %d." % limit])
+
+
+## An inspector range hint never advertises what its setter refuses: a value
+## past an `or_greater` (`or_less`) end is accepted. max_voices and priority
+## offered or_greater / or_less while their setters capped at 32 / +-16 (a
+## drag past the end printed an error and kept the old value).
+func test_every_open_range_hint_accepts_a_value_past_its_end() -> void:
+	var problems := []
+	for cls in CLASSES + ["BulletSpawner2D", "LaserSpawner2D", "BulletFactory2D"]:
+		var obj: Object = ClassDB.instantiate(cls)
+		for p in obj.get_property_list():
+			if p["hint"] != PROPERTY_HINT_RANGE or not (p["usage"] & PROPERTY_USAGE_EDITOR) or not (p["type"] in [TYPE_INT, TYPE_FLOAT]):
+				continue
+			var parts := str(p["hint_string"]).split(",")
+			if parts.size() < 2:
+				continue
+			for side in ["or_greater", "or_less"]:
+				if not (side in parts):
+					continue
+				var end := float(parts[1]) if side == "or_greater" else float(parts[0])
+				var value := end + maxf(absf(end), 1.0) * (1.0 if side == "or_greater" else -1.0)
+				var written: Variant = int(value) if p["type"] == TYPE_INT else value
+				var before := get_errors().size()
+				obj.set(p["name"], written)
+				var errs := get_errors()
+				for i in range(before, errs.size()):
+					problems.append("%s.%s = %s (%s): %s" % [cls, p["name"], written, side, errs[i].code])
+					errs[i].handled = true
+				if errs.size() == before and not is_equal_approx(float(obj.get(p["name"])), float(written)):
+					problems.append("%s.%s = %s (%s): read back %s" % [cls, p["name"], written, side, obj.get(p["name"])])
+		if obj is Node:
+			obj.free()
+	assert_eq("\n".join(problems), "", "every open range end accepts a value past it")

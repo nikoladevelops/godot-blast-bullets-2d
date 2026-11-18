@@ -132,7 +132,7 @@
 
 	ClassDB::bind_method(D_METHOD("get_max_voices"), &SOUND_DATA_CLASS::get_max_voices);
 	ClassDB::bind_method(D_METHOD("set_max_voices", "value"), &SOUND_DATA_CLASS::set_max_voices);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "max_voices", PROPERTY_HINT_RANGE, "1,32,1,or_greater"), "set_max_voices", "get_max_voices");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "max_voices", PROPERTY_HINT_RANGE, "1,32,1"), "set_max_voices", "get_max_voices");
 
 	ClassDB::bind_method(D_METHOD("get_when_limit_reached"), &SOUND_DATA_CLASS::get_when_limit_reached);
 	ClassDB::bind_method(D_METHOD("set_when_limit_reached", "value"), &SOUND_DATA_CLASS::set_when_limit_reached);
@@ -144,7 +144,7 @@
 
 	ClassDB::bind_method(D_METHOD("get_priority"), &SOUND_DATA_CLASS::get_priority);
 	ClassDB::bind_method(D_METHOD("set_priority", "value"), &SOUND_DATA_CLASS::set_priority);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "priority", PROPERTY_HINT_RANGE, "-16,16,1,or_greater,or_less"), "set_priority", "get_priority");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "priority", PROPERTY_HINT_RANGE, "-16,16,1"), "set_priority", "get_priority");
 
 	ClassDB::bind_method(D_METHOD("get_max_duration_sec"), &SOUND_DATA_CLASS::get_max_duration_sec);
 	ClassDB::bind_method(D_METHOD("set_max_duration_sec", "value"), &SOUND_DATA_CLASS::set_max_duration_sec);
