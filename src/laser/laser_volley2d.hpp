@@ -348,6 +348,7 @@ public:
 	// Extra real seconds for this life's first tick (BulletFactory2D::
 	// first_tick_lead: the shot's timing); 0 afterwards.
 	double first_tick_lead = 0.0;
+	double first_tick_lead_factor = 1.0; // the time factor the lead passed under (at the shot)
 	uint64_t first_tick_due_frame = 0;
 
 protected:

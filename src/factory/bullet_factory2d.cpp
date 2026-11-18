@@ -111,17 +111,16 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 		}
 		volley->sweep_tick_stamp = sweep_counter;
 		const double time_factor = volley_time_factor(*volley);
-		double first_delta = delta;
+		double volley_delta = capped_volley_delta(delta, time_factor);
 		if (volley->first_tick_lead != 0.0) {
 			// Its first tick: from when its shot was due (first_tick_lead),
 			// only in the frame the lead was measured for (a pause between
 			// the shot and this tick makes it a plain step like every bullet).
 			if (Engine::get_singleton()->get_physics_frames() == volley->first_tick_due_frame) {
-				first_delta = Math::max(0.0, delta + volley->first_tick_lead);
+				volley_delta = first_tick_delta(delta, volley->first_tick_lead, volley->first_tick_lead_factor, time_factor);
 			}
 			volley->first_tick_lead = 0.0;
 		}
-		const double volley_delta = capped_volley_delta(first_delta, time_factor);
 		volley->set_real_tick_delta(delta);
 		// Flag the volley for its whole tick: handlers fired from inside
 		// (collision drain, attachment callbacks) may spawn, and the pool must

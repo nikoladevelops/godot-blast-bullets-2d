@@ -1331,6 +1331,7 @@ replayed once on resume.
 | Round Robin keeps its spread through retarget passes: a volley keeps its target while it is still a candidate, else takes the next in the rotation | `spawner/test_spawner_homing_selection` |
 | A bounce off a multi-shape target in shape mode handles the contact once (one bounce, one counted hit when consumed); `helper_bullets_amount` refuses 0 (`shooting_enabled` off fires nothing); `max_neighbors` reads nearby cells first, not strictly nearest | documented |
 | Long sessions keep motion exact: the orbit angle stays within one turn (an unwrapped float32 angle stopped a slow orbiter dead past ~66000 rad), the wobble phase is reduced to one cycle in double (2 deg off after 11 hours) | `volley/test_volley_orbiting`, `volley/test_volley_curves_wobble` |
+| A stream stays speed x interval apart across a time-scale change (a hit-stop starting or ending): the part of a first tick that passed before the change runs at the old factor (bullets and laser bolts; it stacked two shots at 0.01 s) | `spawner/test_spawner_cadence`, `laser/test_laser_spawner` |
 | `continuous_collision` sweeps the hitbox (instance origin + the rotated `collision_shape_offset`), so a shifted hitbox stops on the targets and walls it crosses | `volley/test_volley_continuous_collision` |
 | A hit target queued for deletion, or inside a node queued for deletion (the enemy root of a hurtbox), is gone like a freed one (`hit_target_gone2d`: no hit, no bounce, no pickup collect, never a CCD stop, no laser contact or hit later in the same tick): `queue_free()` in a hit handler never credits a second kill | `volley/test_volley_hit_contract`, `volley/test_volley_continuous_collision`, `laser/test_laser_pierce` |
 
@@ -2272,7 +2273,10 @@ A flying bullet fires a template spawner's whole pattern (any
   `EmitRequest2D::overshoot_sec`, emitter shots also posed back along the
   bullet's velocity) and what it fired gets `first_tick_lead` added to its
   FIRST tick: in a physics frame before the sweep `overshoot - step`, after
-  it `overshoot`, in an idle frame `overshoot - fraction * step`. Streams
+  it `overshoot`, in an idle frame `overshoot - fraction * step`. A positive
+  lead passed under the time factor in force at the shot
+  (`first_tick_lead_factor`, `BulletFactory2D::first_tick_delta`): a
+  time-scale change before the first tick (a hit-stop) keeps the spacing. Streams
   sit exactly speed x interval apart at any interval (they were 10/10/15 px
   at 0.04 s, 300 px/s). Manual and script spawns get no lead (deterministic
   for code that steps the factory). Measure stream spacing at an idle point

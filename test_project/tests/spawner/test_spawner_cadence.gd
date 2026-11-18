@@ -547,12 +547,14 @@ func test_physics_streams_are_evenly_spaced() -> void:
 ## at any interval (not only whole multiples of the tick), in both process
 ## modes, for plain auto fire, bursts and pattern lists alike, and several
 ## shots due inside one tick never stack.
-func _stream_gaps(sp: BulletSpawner2D, frames: int, start := Callable()) -> Array:
+func _stream_gaps(sp: BulletSpawner2D, frames: int, start := Callable(), each_frame := Callable()) -> Array:
 	var volleys: Array = []
 	sp.volley_fired.connect(func(v, _n) -> void: volleys.append(v))
 	if start.is_valid():
 		start.call()
 	for i in frames:
+		if each_frame.is_valid():
+			each_frame.call(i)
 		await physics(1)
 	# Measured when every volley has had its first tick (a shot fired after
 	# this frame's sweep moves on the next one), all at the same moment.
@@ -563,6 +565,30 @@ func _stream_gaps(sp: BulletSpawner2D, frames: int, start := Callable()) -> Arra
 	for k in range(1, volleys.size()):
 		gaps.append(snappedf((volleys[k - 1] as BulletVolley2D).get_bullet_transform(0).origin.x - (volleys[k] as BulletVolley2D).get_bullet_transform(0).origin.x, 0.01))
 	return gaps
+
+
+## A time-scale change (a hit-stop starting or ending, a slow-motion write)
+## keeps a stream exactly speed x interval apart: the part of a shot's first
+## tick that passed before the change flies at the old scale (scaling it by
+## the new one stacked two shots on one spot at 0.01 s).
+func test_streams_stay_evenly_spaced_across_a_time_scale_change(mode: int = use_parameters([BulletSpawner2D.PROCESS_PHYSICS, BulletSpawner2D.PROCESS_IDLE])) -> void:
+	for change in ["write", "hit_stop"]:
+		var sp := make_spawner(H.make_volley_data(1, 300.0, 60.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
+		sp.process_callback = (mode as BulletSpawner2D.SpawnerProcessCallback)
+		sp.shoot_interval_sec = 0.01
+		var gaps: Array = await _stream_gaps(sp, 14, sp.set_shooting_enabled.bind(true), func(i: int) -> void:
+			if change == "write" and i == 4:
+				factory.time_scale = 0.25
+			if change == "write" and i == 8:
+				factory.time_scale = 1.0
+			if change == "hit_stop" and i == 4:
+				factory.hit_stop(0.1, 0.25))
+		assert_gte(gaps.size(), 10, "a stream")
+		assert_true(gaps.all(func(g): return absf(g - 3.0) < 0.05), "mode %d, %s: every gap 3 px: %s" % [mode, change, gaps])
+		factory.time_scale = 1.0
+		factory.cancel_hit_stop()
+		await idle(1)
+		factory.free_active_bullets()
 
 
 func test_streams_are_evenly_spaced_at_any_interval(mode: int = use_parameters([BulletSpawner2D.PROCESS_PHYSICS, BulletSpawner2D.PROCESS_IDLE])) -> void:

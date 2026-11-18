@@ -1161,3 +1161,33 @@ func test_identically_seeded_collects_stay_identical_across_explain() -> void:
 	var info: Dictionary = sp.debug_get_pattern_cache_info()
 	assert_gte(int(info["hits"]), 1, "the second collect was served from the bake")
 	expect_no_errors()
+
+
+## A bolt stream keeps its spacing across a time-scale change (a hit-stop
+## starting), like a bullet stream: the head of each bolt sits speed x
+## interval behind the one before.
+func test_a_bolt_stream_stays_evenly_spaced_across_a_time_scale_change() -> void:
+	var d := H.make_laser(0.0, 0.0, 60.0, 0.0, 4.0)
+	d.type = LaserData2D.LASER_BOLT
+	d.speed = 300.0
+	d.ignore_despawn_bounds = true
+	var sp := _spawner(d, 1)
+	sp.pattern_source = LaserSpawner2D.PATTERN_FROM_SELF
+	sp.shoot_interval_sec = 0.01
+	var lasers: Array = []
+	sp.laser_fired.connect(func(l: LaserVolley2D, _n: int) -> void: lasers.append(l))
+	sp.set_shooting_enabled(true)
+	for i in 14:
+		if i == 4:
+			factory.time_scale = 0.25
+		if i == 8:
+			factory.time_scale = 1.0
+		await physics(1)
+	sp.set_shooting_enabled(false)
+	await idle(2)
+	var gaps: Array = []
+	for k in range(1, lasers.size()):
+		gaps.append(snappedf((lasers[k - 1] as LaserVolley2D).get_beam_end(0).x - (lasers[k] as LaserVolley2D).get_beam_end(0).x, 0.01))
+	assert_gte(gaps.size(), 10, "a stream")
+	assert_true(gaps.all(func(g): return absf(g - 3.0) < 0.05), "every gap 3 px: %s" % [gaps])
+	factory.clear_active_lasers()

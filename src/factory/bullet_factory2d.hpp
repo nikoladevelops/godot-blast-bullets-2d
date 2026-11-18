@@ -230,6 +230,18 @@ public:
 		const double scaled = delta * time_factor;
 		return scaled < MAX_VOLLEY_TICK_DELTA ? scaled : MAX_VOLLEY_TICK_DELTA;
 	}
+	// A first tick's delta: the tick plus its shot's lead (first_tick_lead).
+	// A positive lead (the shot was due before this tick) passed under the
+	// factor in force when the shot fired (`lead_factor`), the tick under
+	// `time_factor`: a time-scale change in between (a hit-stop) keeps the
+	// stream spacing. A negative lead is part of this tick.
+	static double first_tick_delta(double delta, double lead, double lead_factor, double time_factor) {
+		if (lead > 0.0 && lead_factor >= 0.0 && lead_factor != time_factor) {
+			const double sum = capped_volley_delta(delta, time_factor) + capped_volley_delta(lead, lead_factor);
+			return sum < MAX_VOLLEY_TICK_DELTA ? sum : MAX_VOLLEY_TICK_DELTA;
+		}
+		return capped_volley_delta(Math::max(0.0, delta + lead), time_factor);
+	}
 	void set_time_scale(double value);
 	// A moment of slow motion (bullet_factory2d_world.cpp): the bullet world
 	// (and every spawner on it) runs at `scale` for `duration_sec` of real

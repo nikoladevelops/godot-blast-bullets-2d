@@ -632,6 +632,7 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	}
 	// It moves from when the shot was due (exact spacing of timed shots).
 	laser->first_tick_lead = shot_first_tick_lead(*factory);
+	laser->first_tick_lead_factor = factory->laser_time_factor(*laser);
 	laser->first_tick_due_frame = factory->first_tick_due_frame();
 	// Graze, sound and targets before the first signal (no user code).
 	if (graze_enabled && !graze_zones.is_empty()) {
