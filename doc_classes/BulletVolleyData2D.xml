@@ -150,7 +150,7 @@
 			Starting hit count for each bullet. Entry [code]i[/code] belongs to bullet [code]i[/code]; bullets without an entry start at 0. Leave empty to start every bullet fresh. Values are clamped into range (negatives become 0, values at or above [member bullet_max_collision_count] become max - 1, exactly one hit remaining, when the max is above 0).
 		</member>
 		<member name="collision_dedup_by_object" type="bool" setter="set_collision_dedup_by_object" getter="get_collision_dedup_by_object" default="true">
-			When on (default), a bullet reports each target object at most once per physics step, even when the target has several shapes. Off delivers one hit per shape pair (a 3-shape body counts three hits). Seeds [member BulletVolley2D.collision_dedup_by_object] on every spawn.
+			When on (default), a bullet reports each target object at most once per physics step, even when the target has several shapes. Off delivers one hit per shape pair (a 3-shape body counts three hits). A bullet that bounces off a multi-shape target handles that contact once: the bounce takes the target's other shape pairs of the same tick with it (one physical contact, one bounce, and one counted hit when [member bounce_hit_consumed] is on). Seeds [member BulletVolley2D.collision_dedup_by_object] on every spawn.
 		</member>
 		<member name="collision_layer" type="int" setter="set_collision_layer" getter="get_collision_layer" default="1">
 			The bitmask for the collision layer.

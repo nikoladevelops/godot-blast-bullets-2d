@@ -45,7 +45,7 @@
 			<param index="1" name="bullet_index_start" type="int" default="0" />
 			<param index="2" name="bullet_index_end_inclusive" type="int" default="-1" />
 			<description>
-				Pushes one homing target per bullet: array element i goes to bullet (start + i), pushed to the back of its per-bullet deque. The array size must match the range size, and every element must be a Node2D or Vector2, otherwise nothing is pushed. Useful for scatter-to-enemies spreads.
+				Pushes one homing target per bullet: array element i goes to bullet (start + i), pushed to the back of its per-bullet deque. The array size must match the range size, and every element must be a Node2D or Vector2, otherwise nothing is pushed. Useful for scatter-to-enemies spreads. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_clear_curves_data">
@@ -335,7 +335,7 @@
 			<description>
 				This is a helper that allows you to push a single homing target(Node2D or Vector2 global position) to the back of the deque for all bullets in the range (per-bullet deques only).
 
-				If you want to push back a target to the shared deque, use [method shared_homing_deque_push_back_global_position_target], [method shared_homing_deque_push_back_node2d_target] or [method shared_homing_deque_push_back_mouse_position_target] instead.
+				If you want to push back a target to the shared deque, use [method shared_homing_deque_push_back_global_position_target], [method shared_homing_deque_push_back_node2d_target] or [method shared_homing_deque_push_back_mouse_position_target] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_push_back_homing_targets_array">
@@ -346,7 +346,7 @@
 			<description>
 				Pushes an array of homing targets (mix of Node2D and Vector2) to the back of the deque for all bullets in the range (per-bullet deques only).
 
-				If you want to push back targets to the shared deque, use [method shared_homing_deque_push_back_homing_targets_array] instead.
+				If you want to push back targets to the shared deque, use [method shared_homing_deque_push_back_homing_targets_array] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_push_back_mouse_position_target">
@@ -356,7 +356,7 @@
 			<description>
 				Pushes the current mouse global position as a homing target to the back of the deque for all bullets in the range (per-bullet deques only).
 
-				If you want to push back a mouse position target to the shared deque, use [method shared_homing_deque_push_back_mouse_position_target] instead.
+				If you want to push back a mouse position target to the shared deque, use [method shared_homing_deque_push_back_mouse_position_target] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_push_front_homing_target">
@@ -369,7 +369,7 @@
 
 				Warning: Pushing to the front changes the current target being followed immediately.
 
-				If you want to push front a target to the shared deque, use [method shared_homing_deque_push_front_global_position_target], [method shared_homing_deque_push_front_node2d_target] or [method shared_homing_deque_push_front_mouse_position_target] instead.
+				If you want to push front a target to the shared deque, use [method shared_homing_deque_push_front_global_position_target], [method shared_homing_deque_push_front_node2d_target] or [method shared_homing_deque_push_front_mouse_position_target] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_push_front_homing_targets_array">
@@ -382,7 +382,7 @@
 
 				Warning: Pushing to the front changes the current target being followed immediately.
 
-				If you want to push front targets to the shared deque, use [method shared_homing_deque_push_front_homing_targets_array] instead.
+				If you want to push front targets to the shared deque, use [method shared_homing_deque_push_front_homing_targets_array] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_push_front_mouse_position_target">
@@ -394,7 +394,7 @@
 
 				Warning: Pushing to the front changes the current target being followed immediately.
 
-				If you want to push front a mouse position target to the shared deque, use [method shared_homing_deque_push_front_mouse_position_target] instead.
+				If you want to push front a mouse position target to the shared deque, use [method shared_homing_deque_push_front_mouse_position_target] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_remove_movement_pattern">
@@ -410,7 +410,7 @@
 			<param index="0" name="bullet_index_start" type="int" default="0" />
 			<param index="1" name="bullet_index_end_inclusive" type="int" default="-1" />
 			<description>
-				Each homing target gets cleared and replaced with the Mouse as the target for all bullets in the range (per-bullet deques only). Locked orbit rings follow the lock policy ([method bullet_set_orbiting_lock_policy]); explicit clears still always unlock unless the policy is StayLocked.
+				Each homing target gets cleared and replaced with the Mouse as the target for all bullets in the range (per-bullet deques only). Locked orbit rings follow the lock policy ([method bullet_set_orbiting_lock_policy]); explicit clears still always unlock unless the policy is StayLocked. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_replace_homing_targets_with_new_target">
@@ -421,7 +421,7 @@
 			<description>
 				Clears then pushes a single homing target to the back for all bullets in the range (per-bullet deques only). Locked orbit rings are kept or re-acquired per the lock policy instead of always dropping: same target keeps angle and center, a different target re-locks.
 
-				If you want to clear then push a single target to the shared deque, use [method shared_homing_deque_replace_homing_targets_with_new_target] instead.
+				If you want to clear then push a single target to the shared deque, use [method shared_homing_deque_replace_homing_targets_with_new_target] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_replace_homing_targets_with_new_target_array">
@@ -432,7 +432,7 @@
 			<description>
 				Clears then pushes an array of homing targets to the back for all bullets in the range (per-bullet deques only). Locked orbit rings are kept or re-acquired per the lock policy ([method bullet_set_orbiting_lock_policy]).
 
-				If you want to clear then push an array of targets to the shared deque, use [method shared_homing_deque_replace_homing_targets_with_new_target_array] instead.
+				If you want to clear then push an array of targets to the shared deque, use [method shared_homing_deque_replace_homing_targets_with_new_target_array] instead. Disabled bullets in the range (frozen or dead) are skipped: bulk commands steer the live bullets; a frozen bullet takes its own per-bullet call, queued for its wake.
 			</description>
 		</method>
 		<method name="all_bullets_reset_state">
@@ -972,7 +972,7 @@
 			<return type="Vector2" />
 			<param index="0" name="bullet_index" type="int" />
 			<description>
-				Returns the current ring center for the specified bullet: the locked center when locked, otherwise the live front-target position.
+				Returns the current ring center for the specified bullet: the center the ring circles now. A locked FollowTarget ring follows its target (the target's current position); Anchored and FollowDeadzone rings, and a frozen bullet, report their stored center; an unlocked bullet reports the live front-target position.
 			</description>
 		</method>
 		<method name="bullet_get_orbiting_direction">
@@ -1280,7 +1280,7 @@
 			<param index="0" name="bullet_index" type="int" />
 			<param index="1" name="new_center" type="Vector2" />
 			<description>
-				Re-pins the locked ring center for the specified bullet without unlocking. Rejected when orbiting is disabled or the bullet never locked.
+				Re-pins the locked ring center for the specified bullet without unlocking. Rejected when orbiting is disabled or the bullet never locked. A FollowTarget ring circles its target every tick, so the new center has no effect while it follows (one warning says so): set the follow mode to Anchored to pin a center.
 			</description>
 		</method>
 		<method name="bullet_set_orbiting_direction">
@@ -1304,7 +1304,7 @@
 			<param index="0" name="bullet_index" type="int" />
 			<param index="1" name="new_follow_mode" type="int" enum="BulletVolley2D.OrbitingFollowMode" />
 			<description>
-				Sets how the locked ring follows a moving target for the specified bullet: FollowTarget tracks 1:1, FollowDeadzone pins the center inside the deadzone, Anchored freezes the ring where it locked.
+				Sets how the locked ring follows a moving target for the specified bullet: FollowTarget tracks 1:1, FollowDeadzone pins the center inside the deadzone, Anchored freezes the ring. A change keeps a locked ring where it circles now (a moved FollowTarget ring switched to Anchored stays around the target's current spot).
 			</description>
 		</method>
 		<method name="bullet_set_orbiting_lock_policy">

@@ -184,7 +184,7 @@
 			Node the aimed cone points at (also steers the Corridor wall when one is assigned). No target means no bullets in Aimed mode; Corridor falls back to helper_corridor_aim_direction.
 		</member>
 		<member name="helper_bullets_amount" type="int" setter="set_helper_bullets_amount" getter="get_helper_bullets_amount" default="10">
-			Bullet count for helper patterns: every generated pattern draws exactly this many bullets, each on its own spot (Fill Inside, Corridor and Ellipse Wall included). Limited to 1 to [method BulletPatterns2D.get_max_bullets_per_pattern] (default 20000, a project setting): one volley fans out to transforms, instance buffers and physics shapes, so an unlimited value would freeze on a typo. Children, Self and Custom take their count from the markers or the array instead.
+			Bullet count for helper patterns (0 is refused: a spawner that should fire nothing turns [member shooting_enabled] off): every generated pattern draws exactly this many bullets, each on its own spot (Fill Inside, Corridor and Ellipse Wall included). Limited to 1 to [method BulletPatterns2D.get_max_bullets_per_pattern] (default 20000, a project setting): one volley fans out to transforms, instance buffers and physics shapes, so an unlimited value would freeze on a typo. Children, Self and Custom take their count from the markers or the array instead.
 		</member>
 		<member name="helper_circle_face_outward" type="bool" setter="set_helper_circle_face_outward" getter="get_helper_circle_face_outward" default="true">
 			Circle bullets face outward (away from the generator); off faces inward (toward it).
@@ -943,7 +943,7 @@
 			How many legs Loop and Ping Pong run (0 = forever). Ping Pong counts each direction, so 2 = there and back. Ignored in Once mode.
 		</member>
 		<member name="movement_path" type="NodePath" setter="set_movement_path" getter="get_movement_path" default="NodePath(&quot;&quot;)">
-			The [Path2D] to follow. It must be in the tree with a non-empty curve; otherwise the spawner stays where it is and a warning prints once.
+			The [Path2D] to follow. It must be in the tree with a non-empty curve; otherwise the spawner stays where it is and a warning prints once. Moving the Path2D or editing its curve while the spawner plays is travel (the spawner moves with it and hands that motion to its shots); a new path, [member movement_space] or timing is a jump. For a jump after an edit, call [method movement_seek] with [method get_movement_progress] or [method teleport].
 		</member>
 		<member name="movement_progress_curve" type="Curve" setter="set_movement_progress_curve" getter="get_movement_progress_curve">
 			Optional [Curve] mapping leg time (x, 0..1) to path progress (y). Overrides [member movement_transition] and [member movement_ease]. Progress outside 0..1 is clamped to the path ends; non-finite samples fall back to linear.
@@ -1114,7 +1114,7 @@
 			Rotates each volley around the generator at runtime. Editor preview stays still.
 		</member>
 		<member name="spin_frequency_hz" type="float" setter="set_spin_frequency_hz" getter="get_spin_frequency_hz" default="0.5">
-			Swings per second in oscillate mode.
+			Swings per second in oscillate mode. A change keeps the swing where it is (the phase carries over); 0 holds it at its current angle.
 		</member>
 		<member name="spin_mode" type="int" setter="set_spin_mode" getter="get_spin_mode" enum="PatternSpawner2D.SpinMode" default="0">
 			0 rotates forever, 1 swings back and forth (see amplitude and frequency).
