@@ -128,6 +128,21 @@ bool validate_spawn_data(const Ref<BulletVolleyData2D> &spawn_data, const char *
 	return true;
 }
 
+// A @tool script calling a spawn or pool method in the editor: the factory
+// never starts there (no physics space, no sweep). One warning per factory
+// says so (a tool calls every frame), never the runtime "not in the scene
+// tree" text, which names the wrong cause.
+bool BulletFactory2D::refused_in_editor(const char *caller_name) {
+	if (!Engine::get_singleton()->is_editor_hint()) {
+		return false;
+	}
+	if (!editor_refusal_warned) {
+		editor_refusal_warned = true;
+		UtilityFunctions::push_warning(String(caller_name) + ": BulletFactory2D does not run in the editor (it starts when the game runs), so nothing was spawned. Call it from the running project.");
+	}
+	return true;
+}
+
 bool BulletFactory2D::validate_spawn_request(const char *caller_name, const Ref<BulletVolleyData2D> &spawn_data, const Vector2 &inherited_velocity_offset, int override_count) {
 	if (is_factory_busy) {
 		SpawnReport2D::error("Error when trying to spawn bullets. BulletFactory2D is currently busy. Ignoring the request");
@@ -144,6 +159,9 @@ bool BulletFactory2D::validate_spawn_request(const char *caller_name, const Ref<
 		SpawnReport2D::capture = held_capture;
 	}
 	if (!is_ready) {
+		if (refused_in_editor(caller_name)) {
+			return false;
+		}
 		SpawnReport2D::error(String(caller_name) + ": BulletFactory2D is not in the scene tree yet. Add it first, then spawn.");
 		return false;
 	}
@@ -384,6 +402,9 @@ void BulletFactory2D::populate_bullets_pool(const Ref<VolleyPoolKey2D> &key, con
 	}
 
 	if (!is_ready) {
+		if (refused_in_editor("populate_bullets_pool")) {
+			return;
+		}
 		UtilityFunctions::push_error("populate_bullets_pool: BulletFactory2D is not in the scene tree yet. Add it first, then populate.");
 		return;
 	}

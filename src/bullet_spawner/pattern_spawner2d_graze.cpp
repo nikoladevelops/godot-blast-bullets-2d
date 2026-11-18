@@ -374,6 +374,7 @@ void PatternSpawner2D::graze_preview_draw() {
 	RenderingServer *rs = RenderingServer::get_singleton();
 	rs->canvas_item_clear(graze_preview_item);
 	++graze_preview_draw_count;
+	graze_preview_rings_drawn = 0;
 	PackedVector2Array points;
 	for (const GrazePreviewCircle2D &c : graze_preview_circles) {
 		if (!c.center.is_finite() || !Math::is_finite(c.radius) || c.radius <= 0.0) {
@@ -385,10 +386,19 @@ void PatternSpawner2D::graze_preview_draw() {
 		// The points CanvasItem::draw_arc(center, radius, 0, TAU, segments)
 		// lays out: `segments` points, the last one closing the ring.
 		points.resize(segments);
+		bool finite = true;
 		for (int k = 0; k < segments; ++k) {
 			const real_t theta = ((real_t)k / ((real_t)segments - 1.0f)) * (real_t)Math::TAU;
-			points.set(k, c.center + Vector2(Math::cos(theta), Math::sin(theta)) * c.radius);
+			const Vector2 point = c.center + Vector2(Math::cos(theta), Math::sin(theta)) * c.radius;
+			finite = finite && point.is_finite();
+			points.set(k, point);
 		}
+		// A finite center and radius whose sum leaves float32: never hand
+		// non-finite points to the canvas (the editor's renderer crashes).
+		if (!finite) {
+			continue;
+		}
+		++graze_preview_rings_drawn;
 		rs->canvas_item_add_polyline(graze_preview_item, points, PackedColorArray({ c.color }), graze_preview_drawn_width, false);
 	}
 }
@@ -479,6 +489,7 @@ Dictionary PatternSpawner2D::debug_get_graze_preview_stats() const {
 	d["visible"] = alive && graze_preview_shown;
 	d["circles"] = alive ? (int64_t)graze_preview_circles.size() : (int64_t)0;
 	d["draws"] = graze_preview_draw_count;
+	d["rings_drawn"] = alive ? (int64_t)graze_preview_rings_drawn : (int64_t)0; // rings handed to the canvas by the last draw
 	d["z_index"] = alive ? Variant(graze_preview_applied_z) : Variant(); // what the item was given
 	d["z_as_relative"] = alive ? Variant(graze_preview_applied_z_relative) : Variant();
 	return d;

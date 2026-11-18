@@ -1068,6 +1068,7 @@ private:
 	// node: core/canvas_draw_item2d.hpp) and the snapshot it draws.
 	CanvasDrawItem2D despawn_preview_item;
 	Rect2 despawn_preview_rect;
+	bool despawn_preview_drawn = false;
 	Color despawn_preview_color;
 	// The collision debugger's laser overlay: a canvas item and its boxes.
 	CanvasDrawItem2D laser_debug_item;
@@ -1392,6 +1393,8 @@ private:
 	// already reported) when the caller must abort. override_count >= 0 marks
 	// a native span caller whose transforms were validated already.
 	bool validate_spawn_request(const char *caller_name, const Ref<BulletVolleyData2D> &spawn_data, const Vector2 &inherited_velocity_offset, int override_count = -1);
+	bool refused_in_editor(const char *caller_name);
+	bool editor_refusal_warned = false; // one editor-refusal warning per factory
 
 	// VOLLEYS (every spawned BulletVolley2D, active or pooled)
 	//

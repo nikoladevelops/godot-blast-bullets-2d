@@ -122,3 +122,21 @@ func test_preview_does_not_change_despawn_behavior() -> void:
 	await idle(1)
 	factory.debug_advance_time(0.1)
 	assert_eq(factory.get_active_bullet_count(), 0, "bounds cull whether or not the preview is shown")
+
+
+## A rect whose end leaves float32 (finite position + finite size past
+## FLT_MAX, accepted by the setter) is never handed to the canvas: its
+## corners are not finite (the editor's renderer crashes on them).
+func test_a_rect_whose_corners_overflow_draws_nothing() -> void:
+	factory.despawn_bounds_preview_during_runtime = true
+	factory.despawn_bounds_enabled = true
+	factory.despawn_bounds_rect = Rect2(10, 20, 300, 400)
+	await idle(2)
+	assert_true(bool(_info()["drawn"]), "a normal rect draws")
+	factory.despawn_bounds_rect = Rect2(3.0e38, 0, 3.0e38, 10)
+	await idle(2)
+	assert_eq(_info()["rect"], Rect2(3.0e38, 0, 3.0e38, 10), "the layer holds the rect")
+	assert_false(bool(_info()["drawn"]), "but never draws it")
+	factory.despawn_bounds_rect = Rect2(10, 20, 300, 400)
+	await idle(2)
+	assert_true(bool(_info()["drawn"]), "drawn again")

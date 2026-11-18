@@ -143,10 +143,11 @@ void BulletFactory2D::refresh_despawn_bounds_preview() {
 	despawn_preview_rect = despawn_bounds_rect;
 	despawn_preview_color = despawn_bounds_color;
 	despawn_preview_item.begin_draw();
+	despawn_preview_drawn = false;
 	if (despawn_preview_rect.size.x <= 0.0 || despawn_preview_rect.size.y <= 0.0) {
 		return;
 	}
-	canvas_draw_rect2d(despawn_preview_item.item, despawn_preview_rect, despawn_preview_color, true, -1.0);
+	despawn_preview_drawn = canvas_draw_rect2d(despawn_preview_item.item, despawn_preview_rect, despawn_preview_color, true, -1.0);
 	// The outline reads on any background: clearly stronger than the fill.
 	Color outline = despawn_preview_color;
 	outline.a = CLAMP(despawn_preview_color.a * 3.2f, 0.6f, 1.0f);
@@ -230,6 +231,7 @@ Dictionary BulletFactory2D::debug_get_despawn_bounds_preview() const {
 	d["rect"] = alive ? despawn_preview_rect : Rect2();
 	d["color"] = alive ? despawn_preview_color : Color();
 	d["draws"] = despawn_preview_item.draws;
+	d["drawn"] = alive && despawn_preview_drawn; // the last redraw handed the rect to the canvas (finite corners)
 	d["z_index"] = alive ? despawn_preview_item.z_index : 0;
 	return d;
 }

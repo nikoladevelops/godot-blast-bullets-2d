@@ -85,10 +85,15 @@ struct CanvasDrawItem2D {
 
 // Exactly what CanvasItem::draw_rect(rect, color, filled, width) records
 // (non-antialiased): a filled rect; an outline as a closed 5-point polyline,
-// or a grown rect when the width reaches a side.
-inline void canvas_draw_rect2d(const godot::RID &item, const godot::Rect2 &p_rect, const godot::Color &color, bool filled, real_t width) {
+// or a grown rect when the width reaches a side. A rect whose corners leave
+// float32 (a finite position plus a finite size past FLT_MAX) draws nothing
+// and returns false: non-finite points crash the editor's renderer.
+inline bool canvas_draw_rect2d(const godot::RID &item, const godot::Rect2 &p_rect, const godot::Color &color, bool filled, real_t width) {
 	godot::RenderingServer *rs = godot::RenderingServer::get_singleton();
 	const godot::Rect2 rect = p_rect.abs();
+	if (!rect.position.is_finite() || !(rect.position + rect.size).is_finite() || !(rect.grow((real_t)0.5 * width).get_end()).is_finite()) {
+		return false;
+	}
 	if (filled) {
 		rs->canvas_item_add_rect(item, rect, color, false);
 	} else if (width >= rect.size.width || width >= rect.size.height) {
@@ -103,6 +108,7 @@ inline void canvas_draw_rect2d(const godot::RID &item, const godot::Rect2 &p_rec
 		points.set(4, rect.position);
 		rs->canvas_item_add_polyline(item, points, godot::PackedColorArray({ color }), width, false);
 	}
+	return true;
 }
 
 } // namespace BlastBullets2D

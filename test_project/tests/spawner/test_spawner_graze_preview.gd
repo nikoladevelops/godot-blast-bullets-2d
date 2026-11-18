@@ -207,3 +207,22 @@ func test_a_hidden_spawner_shows_no_rings() -> void:
 	sp.visible = true
 	await idle(2)
 	assert_true(sp.debug_get_graze_preview_stats()["visible"], "shown again: the rings show")
+
+
+## A ring whose points leave float32 (a finite far target plus a finite huge
+## radius) is never handed to the canvas: non-finite points crash the editor's
+## rendering server (the pattern preview drops them for that reason) and the
+## engine warned every frame. The ring is still listed; it draws nothing.
+func test_a_ring_whose_points_overflow_draws_nothing() -> void:
+	var far := make_graze_target(Vector2(3.0e38, 0.0))
+	var zone := H.make_graze_zone([40.0])
+	var sp := _preview_spawner([zone])
+	await idle(2)
+	assert_eq(sp.debug_get_graze_preview_stats()["rings_drawn"], 1, "a far target with a normal radius draws")
+	zone.ring_1_radius = 3.0e38 # finite, accepted: the points overflow
+	await idle(2)
+	assert_eq(sp.debug_get_graze_preview_stats()["circles"], 1, "the ring is listed")
+	assert_eq(sp.debug_get_graze_preview_stats()["rings_drawn"], 0, "but never drawn")
+	far.position = Vector2(100, 0)
+	await idle(2)
+	assert_eq(sp.debug_get_graze_preview_stats()["rings_drawn"], 1, "drawn again once its points are finite")

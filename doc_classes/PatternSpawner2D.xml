@@ -74,7 +74,7 @@
 		<method name="debug_get_graze_preview_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				Graze preview instrumentation: active, visible, circles, draws (how many times the layer redrew).
+				Graze preview instrumentation: active, visible, circles, draws (how many times the layer redrew), rings_drawn (the rings the last redraw handed to the canvas: a ring whose points leave float32, a far target with a huge radius, is listed but never drawn), z_index and z_as_relative.
 			</description>
 		</method>
 		<method name="debug_get_layer_rings" qualifiers="const">

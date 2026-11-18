@@ -1473,6 +1473,7 @@ protected:
 	float graze_preview_drawn_width = 1.5f;
 	bool graze_preview_shown = false;
 	int graze_preview_draw_count = 0;
+	int graze_preview_rings_drawn = 0; // rings the last draw handed to the canvas (finite points only)
 	int graze_preview_applied_z = 0;
 	bool graze_preview_applied_z_relative = true;
 	void graze_preview_free_item();

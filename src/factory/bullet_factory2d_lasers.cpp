@@ -74,6 +74,9 @@ LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, c
 		SpawnReport2D::capture = held_capture;
 	}
 	if (!is_ready || is_tearing_down || !is_inside_tree()) {
+		if (!is_ready && refused_in_editor(caller)) {
+			return nullptr;
+		}
 		SpawnReport2D::error(String(caller) + ": BulletFactory2D is not in the scene tree (or is being freed). Ignoring the request.");
 		return nullptr;
 	}
@@ -176,6 +179,9 @@ int BulletFactory2D::populate_lasers_pool(int beam_count, int amount) {
 		ensure_factory_initialized();
 	}
 	if (!is_ready || is_tearing_down || !is_inside_tree()) {
+		if (!is_ready && refused_in_editor("populate_lasers_pool")) {
+			return 0;
+		}
 		UtilityFunctions::push_error("populate_lasers_pool: BulletFactory2D is not in the scene tree (or is being freed). Ignoring the request.");
 		return 0;
 	}
