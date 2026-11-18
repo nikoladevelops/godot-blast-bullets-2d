@@ -36,7 +36,12 @@ inline bool pattern_split_frame_scale2d(int source, const godot::Transform2D &fr
 		return false;
 	}
 	const Vector2 origin = frame.columns[2];
-	const real_t rotation = (real_t)Math::atan2(c0.y, c0.x);
+	// A mirrored frame is read as a mirrored x axis (scale.x = -1, how a 2D
+	// game turns a node to face left): its rotation comes from the y axis, so
+	// a pattern that keeps its facing in the world (rain, line, wave...) is
+	// mirrored left-right, not flipped upside down. Patterns that turn with
+	// the frame get the same result either way (map * rotation = frame).
+	const real_t rotation = det > (real_t)0.0 ? (real_t)Math::atan2(c0.y, c0.x) : (real_t)Math::atan2(c1.y, c1.x) - (real_t)(Math::PI * 0.5);
 	const Transform2D basis(c0, c1, Vector2());
 	Transform2D map = basis * Transform2D(-rotation, Vector2());
 	map.columns[2] = Vector2();

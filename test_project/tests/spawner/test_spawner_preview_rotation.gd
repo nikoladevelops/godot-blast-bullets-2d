@@ -283,3 +283,38 @@ func test_aimed_shots_hit_through_a_non_uniform_or_mirrored_generator(sc: Vector
 	var out: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_AIMED, 1, gen.global_transform, {"aim_position": target.global_position})
 	var g: Transform2D = out[0]
 	assert_almost_eq(angle_difference((target.global_position - g.origin).angle(), g.x.angle()), 0.0, 0.001, "%s: generate() faces it too" % sc)
+
+
+## A generator mirrored with scale.x = -1 (a turret turned to face left)
+## mirrors every pattern left-right, also the ones that keep their facing in
+## the world (rain, line, wave, waterfall, lattice, cross...): each slot is the
+## mirror image of the unmirrored one (those used to come out upside down,
+## rain falling up).
+func test_a_left_facing_generator_mirrors_every_pattern_left_right() -> void:
+	var problems: Array = []
+	for source in range(BulletSpawner2D.PATTERN_FROM_LAST):
+		if source in [BulletSpawner2D.PATTERN_FROM_CHILDREN, BulletSpawner2D.PATTERN_FROM_SELF, BulletSpawner2D.PATTERN_FROM_HELPER_PATH2D, BulletSpawner2D.PATTERN_FROM_HELPER_AIMED, BulletSpawner2D.PATTERN_FROM_HELPER_CUSTOM]:
+			continue
+		var holder := Node2D.new()
+		holder.position = Vector2(300, 200)
+		add(holder)
+		var sp := make_spawner(null, source, 7)
+		sp.reparent(holder, false)
+		sp.position = Vector2.ZERO
+		for knob in sp.get_property_list():
+			if String(knob.name).ends_with("_seed") and String(knob.name).begins_with("helper_"):
+				sp.set(knob.name, 7) # deterministic jitter
+		var plain: Array = sp.collect_spawn_transforms()
+		holder.scale = Vector2(-1, 1)
+		var mirrored: Array = sp.collect_spawn_transforms()
+		if plain.size() != mirrored.size():
+			problems.append("%d: %d vs %d slots" % [source, plain.size(), mirrored.size()])
+		for i in mini(plain.size(), mirrored.size()):
+			var a: Transform2D = plain[i]
+			var b: Transform2D = mirrored[i]
+			var want := Vector2(600.0 - a.origin.x, a.origin.y)
+			if b.origin.distance_to(want) > 0.05 or absf(angle_difference(b.x.angle(), PI - a.x.angle())) > 0.001:
+				problems.append("%d slot %d: %s facing %.1f, want %s facing %.1f" % [source, i, b.origin, rad_to_deg(b.x.angle()), want, rad_to_deg(PI - a.x.angle())])
+				break
+		holder.free()
+	assert_eq("\n".join(problems), "", "every pattern mirrors left-right")
