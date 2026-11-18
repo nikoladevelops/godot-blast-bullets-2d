@@ -20,6 +20,11 @@ namespace {
 struct SettingInfo2D {
 	Variant::Type type = Variant::NIL;
 	String class_hint; // PROPERTY_HINT_RESOURCE_TYPE / NODE_TYPE list for objects
+	// A typed Array of an engine type (Array[Transform2D]): every element
+	// must be one (Godot's own conversion refuses it with an opaque error
+	// and the setter never runs). NIL = untyped, or a Resource array (its
+	// setter reports a wrong entry itself).
+	Variant::Type element_type = Variant::NIL;
 	bool found = false;
 };
 
@@ -35,6 +40,17 @@ void collect_setting_properties(const StringName &cls, TypedArray<Dictionary> &r
 bool value_fits(const SettingInfo2D &info, const Variant &value, String &r_got) {
 	const Variant::Type got = value.get_type();
 	r_got = Variant::get_type_name(got);
+	if (got == Variant::ARRAY && info.type == Variant::ARRAY && info.element_type != Variant::NIL) {
+		const Array items = value;
+		for (int i = 0; i < items.size(); ++i) {
+			const Variant::Type item = items[i].get_type();
+			if (item != info.element_type && !(info.element_type == Variant::FLOAT && item == Variant::INT)) {
+				r_got = String("an Array holding ") + Variant::get_type_name(item) + " at index " + String::num_int64(i);
+				return false;
+			}
+		}
+		return true;
+	}
 	if (info.type == Variant::NIL || got == info.type) {
 		if (got != Variant::OBJECT || info.class_hint.is_empty()) {
 			return true;
@@ -82,6 +98,9 @@ bool value_fits(const SettingInfo2D &info, const Variant &value, String &r_got) 
 String expected_name(const SettingInfo2D &info) {
 	if (info.type == Variant::OBJECT && !info.class_hint.is_empty()) {
 		return info.class_hint.replace(",", " or ");
+	}
+	if (info.type == Variant::ARRAY && info.element_type != Variant::NIL) {
+		return String("Array[") + Variant::get_type_name(info.element_type) + "]";
 	}
 	return Variant::get_type_name(info.type);
 }
@@ -136,6 +155,15 @@ int PatternSpawner2D::apply_settings(const Dictionary &p_settings, bool restore_
 				const int hint = (int)p.get("hint", 0);
 				if (info.type == Variant::OBJECT && (hint == PROPERTY_HINT_RESOURCE_TYPE || hint == PROPERTY_HINT_NODE_TYPE)) {
 					info.class_hint = p.get("hint_string", String());
+				}
+				if (info.type == Variant::ARRAY && hint == PROPERTY_HINT_ARRAY_TYPE) {
+					const String element = p.get("hint_string", String());
+					for (int t = Variant::BOOL; t < Variant::VARIANT_MAX; ++t) {
+						if (t != Variant::OBJECT && element == Variant::get_type_name((Variant::Type)t)) {
+							info.element_type = (Variant::Type)t;
+							break;
+						}
+					}
 				}
 				break;
 			}

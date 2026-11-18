@@ -132,3 +132,16 @@ func test_the_callers_dictionary_is_read_once() -> void:
 	assert_eq(sp.apply_settings(settings), 2, "both applied")
 	assert_eq(sp.helper_bullets_amount, 9, "the second value was read before the handler emptied the Dictionary")
 	sp.set_shooting_enabled(false)
+
+
+## An engine-typed Array setting (Array[Transform2D]) checks its elements: a
+## wrong one is refused with the plugin's own text and not counted (Godot's
+## conversion failed with an opaque error, the setter never ran, and the call
+## still counted it as applied). Ints are accepted where floats are typed.
+func test_a_typed_array_setting_checks_its_elements() -> void:
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_CUSTOM, 2)
+	assert_eq(sp.apply_settings({"helper_custom_transforms": [Transform2D(), 1]}), 0, "refused")
+	expect_error_sequence(["BulletSpawner2D.apply_settings: setting 'helper_custom_transforms' expects Array[Transform2D], got an Array holding int at index 1, ignoring it."])
+	assert_eq(sp.helper_custom_transforms.size(), 0, "nothing written")
+	assert_eq(sp.apply_settings({"helper_custom_transforms": [Transform2D(0.0, Vector2(5, 0))]}), 1, "a right one applies")
+	assert_eq(sp.helper_custom_transforms.size(), 1, "written")
