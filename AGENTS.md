@@ -96,7 +96,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 269 files / 2981 tests, ~45 s, leak-checked
+python3 tools/run_tests.py                                       # 271 files / 3030 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -1175,7 +1175,7 @@ replayed once on resume.
 | Every spawn-data and volley property sits in a group; names and titles unique | `test_volley_data_inspector` |
 | Hits/bounces/lifetime/homing fire live; the kill is decided after the handler | `test_volley_hit_contract`, `test_volley_lifetime_contract`, `test_volley_signal_timing`, `test_volley_bounce_signals` |
 | A consumed bounce's hit path reports the pose the physics server tested (never the bounce's escape nudge); hit and bounce counters saturate at INT32_MAX with max 0 | `test_volley_hit_contract`, `test_volley_bounce` |
-| Movement LOOP wraps, seeks and teleports restart engine interpolation; PING_PONG turns continuously | `test_spawner_movement` |
+| Every movement pose jump restarts engine interpolation (LOOP wraps, seeks, teleports, the play snap, `movement_stop(true)`, a new path / space / mapping mid play: `apply_movement_pose` does it when the node moved); PING_PONG turns continuously | `test_spawner_movement` |
 | A paused factory's transform setters move the attachment node at once (its interpolation pass never runs) | `test_mix_teleport` |
 | Preview tracks refuse the lattice/waterfall products the dispatch refuses and never sweep arms x amount | `test_spawner_preview_track_coincidence` |
 | A volley's own visibility_changed handlers are guarded on drain/enable/wake (a release-path free is refused, finished with queue_free); freeing the volley from a CHILD's signal is Godot's own boundary | `test_volley_freeze_contract` (the child case is documented, never tested) |
@@ -1275,7 +1275,7 @@ replayed once on resume.
 | Every "volleys this spawner owns" query (live legs, census, `max_live_bullets`, carry, list, clear, pickups) walks every factory it may have fired into (`owner_factories2d`), like the laser spawner | `spawner/test_spawner_live_volleys` |
 | Live aim / speed / velocity calls count only volleys the write reached (a curve that owns every bullet refuses) | `spawner/test_spawner_live_volleys` |
 | A bake is never re-posed where a fresh generation would clamp to the +-400000 world box, nor is a clamped bake | `spawner/test_spawner_pattern_bake` |
-| The preview reports nothing the shot does not: legal zero knobs draw no track silently (`PatternTrackQuietScope2D`), a NaN generator draws nothing; a rebuild inside a `shoot_from` / emitter shot draws at the generator | `spawner/test_spawner_preview_track_coincidence`, `spawner/test_spawner_preview_pose` |
+| The preview reports nothing the shot does not: legal zero knobs draw no track silently (`PatternTrackQuietScope2D`), a generator refusing a legal knob state draws no preview silently (`PatternQuietScope2D` around the preview's generation only: every generator report goes through `pattern_push_error` / `pattern_push_warning`; the shot reports it), a NaN generator draws nothing; a rebuild inside a `shoot_from` / emitter shot draws at the generator | `spawner/test_spawner_preview_track_coincidence`, `spawner/test_spawner_preview_pose` |
 | Layers on Ring / Ellipse / Circle resample the dense ideal curve (never the slot polygon); Fill Inside coarsens a grid past ~1M cells before picking its n cells | `spawner/test_spawner_preview_coincidence`, `factory/test_factory_helper_edges` |
 | A pattern preset over the live `max_bullets_per_pattern` is refused whole | `spawner/test_spawner_presets` |
 | Every plugin Color property refuses a non-finite color and keeps the old value | `integration/test_accessor_contract` (ClassDB sweep) |
@@ -1311,6 +1311,17 @@ replayed once on resume.
 | A timed shot's first-tick lead applies only in the physics frame it was measured for (`first_tick_due_frame`): a shot fired while the bullet world is paused takes a plain full first step after it (a stale lead once left such bullets a step off) | `spawner/test_spawner_cadence`, `integration/test_gameplay_soak` (SOAK_SEED=777) |
 | `continuous_collision` (spawn data, off by default): a bullet that moved farther than its radius and crossed a target it did not touch at its old pose is placed at the first touching point (`bullet_volley2d_ccd.cpp`, no user code); the next physics step reports it through the normal pipeline. Off, a 100 px/tick bullet skips an 8 px target (pinned as the documented limit); slow bullets move bit-identically; other volleys never stop it | `volley/test_volley_continuous_collision` |
 | A one-value effect `random_scale` pair applies its value (only (1, 1) is off); `face_heading` off holds with homing that does not steer through the rotation; the laser preset menu repaints when a knob leaves the preset | `volley/test_volley_fx_layers`, `volley/test_volley_flock_mixing`, `laser/test_laser_data_contract` |
+| A paused overlap belongs to its bullet's life: a woken life's pairs replace what an older life parked (a mid-drain record of the old life is dropped, never merged into: `PausedOverlaps2D::restart_for_life`) | `volley/test_volley_pause_overlaps` |
+| `enable_volley` (manual reseed) refuses the data and poses `spawn_volley` refuses, with the spawn texts ("Error in enable_volley: ..."), and changes nothing | `factory/test_factory_api_surface` |
+| Every loop that runs attachment user code stops at a new life (`volley_generation`): a drain + same-key respawn inside a callback never receives the outer call's attachments | `integration/test_callback_free_matrix` |
+| Every homing arming path REPLACES the queues (Distribute deals per bullet with `bullet_replace_homing_targets_with_new_target`, like the retarget pass) | `spawner/test_spawner_live_volleys` |
+| `LaserData2D.reflections` is read live by every laser type (heads count `bounces_used`) | `laser/test_laser_bolt_and_curvy` |
+| Every open range hint (`or_greater` / `or_less`) accepts a value past its end: a hint never advertises what its setter refuses (ClassDB sweep over the data resources, both spawners and the factory) | `data/test_data_setter_contract` |
+| No plugin canvas draw hands non-finite points to the renderer (it crashes the editor's): graze rings and rects (`canvas_draw_rect2d` returns false) whose finite inputs overflow float32 draw nothing; readouts `rings_drawn` / `drawn` | `spawner/test_spawner_graze_preview`, `factory/test_factory_despawn_preview` |
+| A spawn or pool call from a `@tool` script in the editor refuses with ONE warning per factory naming the editor (`refused_in_editor`), never the runtime "not in the scene tree" error | `tests/editor_smoke/editor_api_probe.gd` (`run_editor_smoke.py`) |
+| `clash_enabled` with an empty `clash` is a setup warning (both spawners) | `clash/test_clash` |
+| `apply_settings` checks the elements of an engine-typed Array setting (Array[Transform2D]): a wrong one is refused with the plugin's text and not counted | `spawner/test_spawner_apply_settings` |
+| The outline inspectors (`debug_describe_outline`, `debug_outline_quotas`) answer at their limits through an exact grid lookup (`OutlineLookup2D`: same corner and nearest-edge answers, ties to the lowest index) | `patterns/test_patterns_bullet_limit` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`
@@ -2473,6 +2484,20 @@ the nudged pose (documented), a locked FollowTarget orbit switching to
 Anchored, a zero-length Lock On beam, `is_texture_rotation_permanent`
 hitboxes of split children, Fill Inside with a large `fill_margin` costing
 seconds, a timer split refused by `split_max_pending`; pattern layouts: equal custom layer scales stacking rings, `helper_ring_random_rotation` ignored by Fill Inside, `helper_outline_layer_twist` invisible in Even Per Layer (each changes saved geometry).
+From the November 18 scans (open on purpose): the `shoot_once` re-entrancy
+error text not naming `shooting_finished` (the doc and the code reject it
+there), `spawn_pattern_list(entries, true)` from a spawner handler refused
+entry by entry, `movement_reverse` with a non-monotonic ease (BACK / ELASTIC
+jump), `BulletFlock2D.max_neighbors` "nearest first" vs the own-cell-first
+scan, in-place `Curve2D` edits of a movement path read as travel, an
+Oscillate frequency change re-phasing the swing, shape mode's consumed bounce
+dropping the other same-target shape hits, bulk per-bullet homing pushes
+skipping frozen bullets, `bullet_get_orbiting_center` reporting the lock-time
+point under FollowTarget, Round Robin's spread across volleys reset by a
+retarget pass, `helper_bullets_amount` refusing 0 while generators accept it;
+latent (not reproduced): `fire_pattern_list_override` touching `this` after a
+setter's resource drop, an attachment re-set from `on_bullet_disable` filed
+in the new scene's pool bucket.
 
 ## 32. The showcase (asset kit, examples, games, launcher)
 
