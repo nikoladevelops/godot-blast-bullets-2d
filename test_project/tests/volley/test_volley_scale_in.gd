@@ -217,3 +217,26 @@ func test_a_bullet_converted_while_growing_becomes_a_full_size_pickup() -> void:
 	var pickups: Array = factory.get_active_volleys().filter(func(x: BulletVolley2D) -> bool: return x != v and not x.is_pooled())
 	assert_eq(pickups.size(), 1, "one pickup volley")
 	assert_almost_eq(pickups[0].get_bullet_transform(0).x.length(), 1.0, 0.0001, "the pickup is full size, not 40 % of it")
+
+
+## With physics interpolation the growth glides like the motion: a frame
+## drawn between two ticks shows the size between them (the size jumped
+## once per tick while the position glided).
+func test_the_growth_is_interpolated_between_ticks() -> void:
+	factory.physics_interpolation = BulletFactory2D.INTERPOLATION_ON
+	var d := H.make_volley_data(1, 600.0, 5.0)
+	d.scale_in_sec = 0.5
+	d.scale_in_from = 0.2
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await idle(3)
+	var before: float = v.get_bullet_transform(0).get_scale().x
+	await idle(1)
+	var after: float = v.get_bullet_transform(0).get_scale().x
+	assert_gt(after, before + 0.01, "it grew this tick")
+	var drawn := func(f: float) -> float:
+		v.debug_run_interpolation_pass(f)
+		var buf: PackedFloat32Array = v.multimesh.buffer
+		return Vector2(buf[0], buf[1]).length()
+	assert_almost_eq(drawn.call(0.0), before, 0.001, "fraction 0: the size before the tick")
+	assert_almost_eq(drawn.call(0.5), (before + after) * 0.5, 0.001, "half way: half grown")
+	assert_almost_eq(drawn.call(1.0), after, 0.001, "fraction 1: the size after it")

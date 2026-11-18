@@ -55,11 +55,6 @@ void BulletVolley2D::tick(double delta) {
 	if (follow_detector != nullptr) {
 		homing_follow_pick(delta);
 	}
-	// 1c. Scale-in window: every bullet grows by this tick's step before it
-	// moves (the placement below carries the new size to shape and buffer).
-	if (scale_in_active) {
-		step_scale_in(delta);
-	}
 	// 2. Integration (no user code runs inside; homing reaches and grazes
 	// are queued).
 	const bool ccd = continuous_collision && area_space.is_valid();
@@ -266,6 +261,13 @@ void BulletVolley2D::move_bullets(double delta) {
 	const bool is_using_physics_interpolation = bullet_factory != nullptr && bullet_factory->use_physics_interpolation;
 	if (is_using_physics_interpolation) {
 		update_all_previous_transforms_for_interpolation();
+	}
+	// Scale-in window: every bullet grows by this tick's step before it moves
+	// (the placement below carries the new size to shape and buffer), after
+	// the interpolation snapshot so a frame between ticks draws the growth
+	// gliding like the motion.
+	if (scale_in_active) {
+		step_scale_in(delta);
 	}
 
 	// Everything the loop reads but never changes, computed once.
