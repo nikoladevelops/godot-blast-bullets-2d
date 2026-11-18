@@ -11,6 +11,23 @@ func _ready() -> void:
 	weapon.homing_target_path = weapon.get_path_to(self)
 
 
+var _ring_refresh_queued := false
+
+
+## One new ring per frame, however many tier changes the frame saw (a buy-max
+## loop upgrades twice): clearing now and shooting later stacked one ring per
+## change. The old ring goes and the new one is fired together, deferred (a
+## tier change may come from a hit handler, where shoot_once is refused).
 func on_tier_changed() -> void:
+	if _ring_refresh_queued:
+		return
+	_ring_refresh_queued = true
+	_refresh_ring.call_deferred()
+
+
+func _refresh_ring() -> void:
+	_ring_refresh_queued = false
+	if is_queued_for_deletion() or not is_inside_tree():
+		return # sold in the same frame: no shield for a tower that is going
 	weapon.clear_active_bullets(false) # the old ring goes, silently
-	weapon.shoot_once.call_deferred() # the new one: more orbs per tier
+	weapon.shoot_once() # the new one: more orbs per tier

@@ -209,3 +209,29 @@ func test_a_kill_keeps_the_build_menu_buttons() -> void:
 	assert_eq(game._menu_row.get_children(), before, "the same buttons")
 	assert_false(before[0].disabled, "now affordable")
 	await _end(game)
+
+
+## The Halo fires one shield per tier change: two upgrades in one frame (a
+## buy-max loop) leave ONE ring at the new tier (each change cleared now and
+## shot later, stacking a ring per change), and a Halo upgraded and sold in
+## one frame fires nothing for the tower that is going.
+func test_a_halo_keeps_one_shield_however_fast_it_changes() -> void:
+	var game := await _play()
+	var game_factory: BulletFactory2D = game.get_node("BulletFactory2D")
+	game.gold = 100000
+	game.build(0, "halo")
+	await idle(8)
+	assert_true(game.upgrade(0) and game.upgrade(0), "two upgrades in one frame")
+	await idle(8)
+	assert_eq(game.towers[0].tier, 3, "tier 3")
+	assert_eq(game_factory.debug_get_active_volleys_amount(), 1, "one shield")
+	assert_eq(game_factory.get_active_bullet_count(), 8, "of the tier-3 size")
+	game.build(3, "halo")
+	await idle(8)
+	game.upgrade(3)
+	game.sell(3)
+	await idle(8)
+	expect_warning_sequence([])
+	assert_eq(game_factory.debug_get_active_volleys_amount(), 1, "the sold Halo left no shield behind")
+	expect_no_errors()
+	await _end(game)
