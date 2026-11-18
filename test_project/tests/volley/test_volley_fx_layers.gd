@@ -1069,6 +1069,64 @@ func test_volley_fades_in_out_ramp_infinite_reuse() -> void:
 ## fade_base_modulate is the base the fade/ramp multiplies. With no fade and
 ## no ramp the tick early-returns, so the setter applies it at once (the
 ## documented path); with a ramp the next tick multiplies the new base.
+## Switching a fade or the tint ramp off on a flying volley brings back its
+## base color (a cancelled fade froze the last tint: alpha 0.1 forever, or an
+## invisible volley that still hits).
+func test_switching_a_fade_or_ramp_off_restores_the_base_color(which: String = use_parameters(["ramp", "fade_in", "fade_out"])) -> void:
+	var d := H.make_volley_data(1, 0.0, 1.0)
+	if which == "fade_in":
+		d.fade_in_sec = 1.0
+	if which == "fade_out":
+		d.fade_out_sec = 0.9
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	if which == "ramp":
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0, 1, 0, 0.5))
+		ramp.set_color(1, Color(0, 1, 0, 0.5))
+		v.set_modulate_ramp(ramp)
+	step_factory(48) # 0.8 s: tinted, faded in a little, or fading out
+	assert_ne(v.self_modulate, Color.WHITE, "%s: tinted while on" % which)
+	match which:
+		"ramp": v.set_modulate_ramp(null)
+		"fade_in": v.set_fade_in_sec(0.0)
+		"fade_out": v.set_fade_out_sec(0.0)
+	step_factory(1)
+	assert_eq(v.self_modulate, Color.WHITE, "%s off: the base color is back" % which)
+
+
+## A trail whose color ramp (or fade) is switched off goes back to plain
+## white instances (the last ramp tint stayed: a transparent ramp removed
+## live left the trail invisible, also for the next life of the volley).
+func test_switching_a_trail_ramp_off_restores_white_instances(which: String = use_parameters(["ramp", "fade"])) -> void:
+	var layer := H.make_effect_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 1)
+	if which == "ramp":
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(1, 1, 1, 0))
+		ramp.set_color(1, Color(1, 1, 1, 0))
+		layer.color_ramp = ramp
+	else:
+		layer.fade_in_sec = 10.0
+	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 100.0, [layer], false))
+	step_factory(3)
+	assert_lt(_fx_trail_tint(v).a, 0.5, "%s: tinted while on" % which)
+	if which == "ramp":
+		layer.color_ramp = null
+	else:
+		layer.fade_in_sec = 0.0
+	step_factory(1)
+	assert_eq(_fx_trail_tint(v), Color(1, 1, 1, 1), "%s off: white again" % which)
+
+
+## fade_base_modulate refuses a non-finite color like every plugin color.
+func test_fade_base_modulate_refuses_a_non_finite_color() -> void:
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 10.0))
+	v.set_fade_base_modulate(Color(0.2, 0.3, 0.4, 1.0))
+	v.set_fade_base_modulate(Color(0.2, 0.3, 0.4, NAN))
+	expect_error_sequence(["BulletVolley2D: fade_base_modulate must be finite, keeping the old value."])
+	assert_eq(v.get_fade_base_modulate(), Color(0.2, 0.3, 0.4, 1.0), "kept")
+	assert_eq(v.self_modulate, Color(0.2, 0.3, 0.4, 1.0), "never drawn")
+
+
 func test_fade_base_modulate_applies_immediately_without_fade() -> void:
 	var v: BulletVolley2D = factory.spawn_volley(_fx_data(Vector2.ZERO, 0.0, [], false))
 	var want := Color(0.5, 0.25, 0.125, 1.0)

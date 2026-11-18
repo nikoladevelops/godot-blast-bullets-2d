@@ -189,6 +189,10 @@ Color BulletVolley2D::get_fade_base_modulate() const {
 }
 
 void BulletVolley2D::set_fade_base_modulate(const Color &value) {
+	if (!color_is_finite2d(value)) {
+		UtilityFunctions::push_error("BulletVolley2D: fade_base_modulate must be finite, keeping the old value.");
+		return;
+	}
 	fade_base_modulate = value;
 	// No fade/ramp configured: the tick early-returns and would never apply
 	// the new base, so write it now (this setter is the documented path).
@@ -240,6 +244,13 @@ void BulletVolley2D::snapshot_appearance_from_data(const BulletVolleyData2D &dat
 
 void BulletVolley2D::tick_volley_fade() {
 	if (fade_in_sec <= 0.0 && fade_out_sec <= 0.0 && fade_modulate_ramp.is_null()) {
+		// Nothing tints any more: a fade or ramp switched off on a flying
+		// volley gives back the base color once (its last tint stayed for the
+		// rest of the life). A script's own self_modulate writes still stick.
+		if (fade_applied != fade_base_modulate) {
+			set_self_modulate(fade_base_modulate);
+			fade_applied = fade_base_modulate;
+		}
 		return;
 	}
 	if (!Math::is_finite(curves_elapsed_time)) {

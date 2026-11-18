@@ -866,6 +866,10 @@ public:
 		std::vector<Transform2D> bullet_trail_transf;
 		// Last written per-bullet tint (same readback caveat as above).
 		std::vector<Color> bullet_trail_tint;
+		// A ramp or fade wrote instance colors: when both are gone (a live
+		// edit) or the volley starts a new life, whiten_trail_tints() puts
+		// every shard back to white once.
+		bool tinted = false;
 
 		// Cached shard MultiMesh (falls back to the shard when the cache is
 		// short). Raw pointer on purpose: returning a Ref by value costs a
@@ -914,6 +918,7 @@ public:
 	// Hides every live trail instance and rewinds per-bullet trail state,
 	// keeping the shard nodes (pooled-reuse fast path).
 	void fx_soft_reset_trail_layers();
+	_NO_INLINE_ void whiten_trail_tints(FXTrailBake &bake);
 
 	// Hot trail write for one bullet: picks the frame from the volley clock
 	// plus the bullet's random phase, composes the follow transform, moves

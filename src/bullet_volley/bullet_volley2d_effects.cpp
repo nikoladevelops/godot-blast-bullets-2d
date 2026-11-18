@@ -130,9 +130,28 @@ bool BulletVolley2D::fx_layers_match_seeded(const TypedArray<EffectLayerData2D> 
 	return true;
 }
 
+void BulletVolley2D::whiten_trail_tints(FXTrailBake &bake) {
+	const Color white(1, 1, 1, 1);
+	for (size_t s = 0; s < bake.shards.size(); ++s) {
+		MultiMesh *mm = bake.shards[s] != nullptr ? bake.shard_multimesh((int)s) : nullptr;
+		if (mm == nullptr) {
+			continue;
+		}
+		const int count = mm->get_instance_count();
+		for (int i = 0; i < count; ++i) {
+			mm->set_instance_color(i, white);
+		}
+	}
+	bake.bullet_trail_tint.assign(bake.bullet_trail_tint.size(), white);
+	bake.tinted = false;
+}
+
 void BulletVolley2D::fx_soft_reset_trail_layers() {
 	// Shards are canvas items: hiding them runs no user code.
 	for (FXTrailBake &bake : fx_trail_bakes) {
+		if (bake.tinted) {
+			whiten_trail_tints(bake); // a new life starts from plain instances (the shards are reused)
+		}
 		for (int i = 0; i < (int)bake.bullet_shard.size(); ++i) {
 			const int shard_index = bake.bullet_shard[i];
 			if (shard_index >= 0 && shard_index < (int)bake.shards.size() && bake.shards[shard_index] != nullptr) {

@@ -373,6 +373,9 @@ _ALWAYS_INLINE_ void BulletVolley2D::write_trail_from_global(int bullet_index, c
 			if (bullet_index < (int)bake.bullet_trail_tint.size()) {
 				bake.bullet_trail_tint[bullet_index] = tint;
 			}
+			bake.tinted = true;
+		} else if (bake.tinted) {
+			whiten_trail_tints(bake); // the ramp and fade were switched off: plain instances again
 		}
 		if (frame >= (int)bake.shard_visible.size() || !bake.shard_visible[frame]) {
 			if (frame < (int)bake.shard_visible.size()) {
