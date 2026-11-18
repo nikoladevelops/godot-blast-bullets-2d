@@ -1305,6 +1305,23 @@ protected:
 	// preview track around the origin. False (no map) for a rigid frame:
 	// unscaled spawners stay bit-identical.
 	bool split_node_scale(const Transform2D &frame, Transform2D &r_unscaled, Transform2D &r_map) const;
+	// The node-scale map of the running generation: aimed and corridor aims
+	// are moved into the unscaled frame with it (pattern_unmap_point2d).
+	struct AimUnmap2D {
+		bool active = false;
+		Transform2D map;
+	};
+	mutable AimUnmap2D aim_unmap;
+	struct AimUnmapScope2D {
+		AimUnmap2D &slot;
+		const AimUnmap2D saved;
+		AimUnmapScope2D(AimUnmap2D &p_slot, bool p_active, const Transform2D &p_map) :
+				slot(p_slot), saved(p_slot) {
+			slot.active = p_active;
+			slot.map = p_map;
+		}
+		~AimUnmapScope2D() { slot = saved; }
+	};
 	void collect_spawn_transforms_native(bool quiet, std::vector<Transform2D> &r_out, bool suppress_spin = false) const;
 	// Reused buffers (no per-shot allocation once warm).
 	mutable std::vector<Transform2D> collect_scratch;

@@ -181,6 +181,9 @@ PatternSlots2D PatternSpawner2D::generate_raw_pattern(Node2D *base, const Transf
 			if (Node2D *target = get_helper_aimed_target()) {
 				in.has_aim_target = true;
 				in.aim_position = predict_target_pos(target);
+				if (aim_unmap.active) {
+					in.aim_position = pattern_unmap_point2d(in.aim_position, marker.get_origin(), aim_unmap.map); // faces it after the node scale
+				}
 			}
 			break;
 		case PATTERN_FROM_HELPER_CORRIDOR:
@@ -188,6 +191,9 @@ PatternSlots2D PatternSpawner2D::generate_raw_pattern(Node2D *base, const Transf
 			// here): prefer the live target, fall back to the static aim
 			// direction (preview still shows the wall outside the tree).
 			in.corridor_aim = resolve_corridor_aim(helper_corridor_aim_direction, marker.get_origin());
+			if (aim_unmap.active) {
+				in.corridor_aim = pattern_unmap_direction2d(in.corridor_aim, aim_unmap.map);
+			}
 			break;
 		case PATTERN_FROM_HELPER_PATH2D:
 			path_pts = sample_path2d_polyline(quiet || shot_reports_muted);
@@ -453,7 +459,12 @@ void PatternSpawner2D::collect_spawn_transforms_native(bool quiet, std::vector<T
 	const bool mirrored_shot = cadence.burst_alternate_mirror && cadence.burst_mirror_next && !suppress_spin;
 	const real_t mirror_sign = mirrored_shot ? (real_t)-1.0 : (real_t)1.0;
 	std::vector<Transform2D> raw;
-	resolve_raw_pattern(base, marker, mirror_sign, quiet, raw);
+	{
+		// Aims are mapped into the unscaled frame for this generation only
+		// (restored after: user code inside may run a nested collect).
+		const AimUnmapScope2D aim_scope(aim_unmap, node_scaled, node_map);
+		resolve_raw_pattern(base, marker, mirror_sign, quiet, raw);
+	}
 	if (node_scaled) {
 		pattern_apply_frame_map2d(raw, base_origin, node_map);
 	}

@@ -48,6 +48,19 @@ inline bool pattern_split_frame_scale2d(int source, const godot::Transform2D &fr
 	return true;
 }
 
+// A world aim point (or direction) moved into the unscaled frame the
+// generators see: the inverse of the map around `origin`. After the map, an
+// aimed slot then faces the real point exactly (the map turned it away under
+// a non-uniform, skewed or mirrored frame). Unchanged when not invertible.
+inline godot::Vector2 pattern_unmap_point2d(const godot::Vector2 &point, const godot::Vector2 &origin, const godot::Transform2D &map) {
+	const godot::Vector2 q = origin + map.affine_inverse().basis_xform(point - origin);
+	return q.is_finite() ? q : point;
+}
+inline godot::Vector2 pattern_unmap_direction2d(const godot::Vector2 &direction, const godot::Transform2D &map) {
+	const godot::Vector2 q = map.affine_inverse().basis_xform(direction);
+	return (q.is_finite() && q.length_squared() > (real_t)0.0) ? q.normalized() : direction;
+}
+
 // Maps raw slots generated in the unscaled frame: positions around `origin`,
 // and each slot's basis (bullet size and facing follow the frame).
 inline void pattern_apply_frame_map2d(std::vector<godot::Transform2D> &slots, const godot::Vector2 &origin, const godot::Transform2D &map) {

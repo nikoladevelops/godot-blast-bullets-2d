@@ -271,10 +271,13 @@ TypedArray<Transform2D> BulletPatterns2D::generate(int shape, int amount, const 
 		UtilityFunctions::push_error(String(kGenerateOwner) + ": the Path2D shape needs params.path_points (at least 2 marker-local points), nothing generated.");
 		return TypedArray<Transform2D>();
 	}
+	if (frame_scaled && in.has_aim_target) {
+		in.aim_position = pattern_unmap_point2d(in.aim_position, unscaled_marker.get_origin(), frame_map); // faces it after the map
+	}
 	if (shape == PATTERN_SHAPE_CORRIDOR) {
 		// A spawner aims the corridor at its live target when it has one,
 		// else along helper_corridor_aim_direction.
-		in.corridor_aim = knobs.helper_corridor_aim_direction;
+		in.corridor_aim = frame_scaled ? pattern_unmap_direction2d(knobs.helper_corridor_aim_direction, frame_map) : knobs.helper_corridor_aim_direction;
 		if (in.has_aim_target) {
 			const Vector2 to_target = in.aim_position - marker_transform.get_origin();
 			if (to_target.is_finite() && to_target.length_squared() > 0.0) {

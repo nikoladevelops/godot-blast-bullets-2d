@@ -249,3 +249,37 @@ func test_circle_and_ellipse_reuse_their_bake_on_a_turning_aim() -> void:
 		info = sp.debug_get_pattern_cache_info()
 		assert_eq(int(info["hits"]) - hits0, 5, "source %d: every turned shot is served from the bake" % source)
 		sp.free()
+
+
+## An aimed pattern under a scaled, squashed or mirrored generator still flies
+## at its target, and the preview track points where the shot flies (the node
+## scale map turned the aim away: up to 28 deg off under a plain (0.5, 2)).
+## BulletPatterns2D.generate takes the same path.
+func test_aimed_shots_hit_through_a_non_uniform_or_mirrored_generator(sc: Vector2 = use_parameters([Vector2(1, 1), Vector2(2.0, 0.5), Vector2(0.5, 2.0), Vector2(-1.5, 2.0)])) -> void:
+	var holder := Node2D.new()
+	holder.position = Vector2(200, 200)
+	add(holder)
+	var gen := Node2D.new()
+	holder.add_child(gen)
+	var target := Node2D.new()
+	target.position = Vector2(500, 260)
+	add(target)
+	var sp := make_spawner(H.make_volley_data(1, 200.0, 3.0), BulletSpawner2D.PATTERN_FROM_HELPER_AIMED, 1)
+	sp.set_transforms_generator(gen)
+	sp.set_helper_aimed_target(target)
+	sp.helper_aimed_spread = 0.0
+	sp.helper_aimed_centered = true
+	holder.scale = sc
+	await idle(2)
+	var t: Transform2D = sp.collect_spawn_transforms()[0]
+	var want := (target.global_position - t.origin).angle()
+	assert_almost_eq(angle_difference(want, t.x.angle()), 0.0, 0.001, "%s: the slot faces the target" % sc)
+	sp.shoot_once()
+	var v: BulletVolley2D = factory.get_active_volleys()[0]
+	var p0 := v.get_bullet_transform(0).origin
+	factory.debug_advance_time(1.0 / 60.0)
+	var flown := (v.get_bullet_transform(0).origin - p0).angle()
+	assert_almost_eq(angle_difference((target.global_position - p0).angle(), flown), 0.0, 0.001, "%s: flies at the target" % sc)
+	var out: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_AIMED, 1, gen.global_transform, {"aim_position": target.global_position})
+	var g: Transform2D = out[0]
+	assert_almost_eq(angle_difference((target.global_position - g.origin).angle(), g.x.angle()), 0.0, 0.001, "%s: generate() faces it too" % sc)

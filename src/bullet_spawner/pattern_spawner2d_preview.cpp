@@ -7,6 +7,7 @@
 #include "core/owned_node2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
+#include "patterns/pattern_frame_scale2d.hpp"
 
 using namespace godot;
 
@@ -992,9 +993,15 @@ void PatternSpawner2D::rebuild_preview_body() {
 				if (Node2D *target = get_helper_aimed_target()) {
 					track_in.has_aim_target = true;
 					track_in.aim_position = predict_target_pos(target);
+					if (track_node_scaled) {
+						track_in.aim_position = pattern_unmap_point2d(track_in.aim_position, track_origin, track_node_map); // the shot's aim
+					}
 				}
 			} else if (pattern_source == PATTERN_FROM_HELPER_CORRIDOR) {
 				track_in.corridor_aim = resolve_corridor_aim(helper_corridor_aim_direction, track_origin);
+				if (track_node_scaled) {
+					track_in.corridor_aim = pattern_unmap_direction2d(track_in.corridor_aim, track_node_map);
+				}
 			}
 			struct PreviewTrackSink final : PatternTrackSink2D {
 				std::function<void(const Dictionary &, bool)> dict_fn;
