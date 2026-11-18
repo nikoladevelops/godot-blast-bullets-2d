@@ -139,3 +139,20 @@ func test_a_homing_bullet_with_a_texture_rotation_reaches_its_target() -> void:
 		assert_true(reached, "texture rotation %.2f: reached within 3 s" % offset)
 		factory.free_active_bullets()
 		await idle(1)
+
+
+## is_texture_rotation_permanent with rotate_only_textures off: the hitbox
+## turns with the drawn texture (the docs: "the collision shapes will also
+## rotate along with the bullet's texture"), at spawn and after every tick
+## (it was the spawn rotation, then snapped to 0 deg on the first tick).
+func test_a_permanent_texture_rotation_keeps_the_hitbox_on_the_texture() -> void:
+	var d := H.make_volley_data(1, 100.0, 5.0)
+	d.rotate_only_textures = false
+	d.is_texture_rotation_permanent = true
+	d.texture_rotation_radians = 0.7
+	d.transforms = [Transform2D(0.785398, Vector2(100, 100))]
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	assert_almost_eq(v.get_bullet_transform(0).get_rotation(), 0.7, 0.0001, "drawn at the texture rotation")
+	assert_almost_eq(v.debug_get_bullet_shape_transform(0).get_rotation(), 0.7, 0.0001, "the hitbox at spawn")
+	step_factory(2)
+	assert_almost_eq(v.debug_get_bullet_shape_transform(0).get_rotation(), 0.7, 0.0001, "the hitbox after two ticks")

@@ -515,7 +515,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::sync_shape_transform_from_instance(int bull
 	const Vector2 &instance_origin = all_cached_instance_origin[bullet_index];
 	if (!rotate_only_textures) {
 		shape_transf = instance_transf;
-		if (cache_texture_rotation_radians != 0.0) {
+		if (cache_texture_rotation_radians != 0.0 && !cache_texture_rotation_permanent) {
 			shape_transf = shape_transf.rotated_local(-cache_texture_rotation_radians);
 		}
 	}

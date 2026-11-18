@@ -416,7 +416,7 @@ void BulletVolley2D::move_bullets(double delta) {
 			t.core_limit = MIN(t.core_limit, (int)size);
 		}
 
-		t.strip_texture_rotation = cache_texture_rotation_radians != 0.0;
+		t.strip_texture_rotation = cache_texture_rotation_radians != 0.0 && !cache_texture_rotation_permanent;
 		t.strip_cos = t.strip_texture_rotation ? (real_t)Math::cos(-cache_texture_rotation_radians) : (real_t)1.0;
 		t.strip_sin = t.strip_texture_rotation ? (real_t)Math::sin(-cache_texture_rotation_radians) : (real_t)0.0;
 		t.has_shape_offset = cache_collision_shape_offset != Vector2(0, 0);

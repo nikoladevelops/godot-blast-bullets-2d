@@ -1101,6 +1101,10 @@ public:
 	// This is the texture size of the bullets
 	Vector2 texture_size = Vector2(0, 0);
 	real_t cache_texture_rotation_radians = 0.0;
+	// is_texture_rotation_permanent: the drawn rotation IS the texture
+	// rotation (no logical rotation to strip), so a turning hitbox
+	// (rotate_only_textures off) turns with the texture.
+	bool cache_texture_rotation_permanent = false;
 	Vector2 cache_collision_shape_offset = Vector2(0, 0);
 
 	// BULLET SPEED RELATED

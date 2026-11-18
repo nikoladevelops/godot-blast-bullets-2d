@@ -65,6 +65,7 @@ void BulletVolley2D::set_up_bullet_instances(const BulletVolleyData2D &data) {
 	}
 
 	cache_texture_rotation_radians = data.texture_rotation_radians;
+	cache_texture_rotation_permanent = data.is_texture_rotation_permanent;
 
 	// One node inverse for the whole setup loop (generate_texture_transform
 	// converts every bullet to multimesh-local space).
@@ -100,7 +101,13 @@ void BulletVolley2D::set_up_bullet_instances(const BulletVolleyData2D &data) {
 		}
 
 		// Generates a collision shape transform for a particular bullet and attaches it to the area
-		Transform2D shape_transf = generate_collision_shape_transform_for_area(curr_data_transf, data.collision_shape_offset, i);
+		// (A permanent texture rotation with a turning hitbox: the hitbox sits on
+		// the drawn texture from the start, like after every tick.)
+		Transform2D shape_source = curr_data_transf;
+		if (data.is_texture_rotation_permanent && !data.rotate_only_textures) {
+			shape_source.set_rotation(cache_texture_rotation_radians);
+		}
+		Transform2D shape_transf = generate_collision_shape_transform_for_area(shape_source, data.collision_shape_offset, i);
 
 		// Generates texture transform with correct rotation and sets it to the correct bullet on the multimesh
 		const Transform2D &texture_transf = generate_texture_transform(curr_data_transf, data.is_texture_rotation_permanent, cache_texture_rotation_radians);
