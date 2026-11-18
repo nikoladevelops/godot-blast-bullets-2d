@@ -232,3 +232,15 @@ func test_bullets_and_other_plugin_nodes_are_never_laser_targets() -> void:
 		names.append(str(t.name))
 	assert_eq(names, ["A", "B", "C"], "and only they are pierced")
 	assert_true(v.is_bullet_status_enabled(0), "the bullets are untouched")
+
+
+## A target a hit handler queue_frees in the middle of a tick (a bomb killing
+## B while A is hit) is gone for the rest of the tick, like at the next
+## gather and like for bullets: B gets no start and no hit.
+func test_a_target_queued_for_deletion_mid_tick_is_not_hit() -> void:
+	factory.laser_hit.connect(func(t: Object, _l: LaserVolley2D, _i: int, _p: Vector2) -> void:
+		if t == a and is_instance_valid(b):
+			b.queue_free())
+	_fire(H.make_laser(0.0, 0.0, 0.0, 0.0))
+	_step(1)
+	assert_eq(_kinds(), ["start:A", "hit:A", "start:C", "hit:C"], "B was queued before its turn")

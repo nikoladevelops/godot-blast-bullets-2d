@@ -258,6 +258,45 @@ func test_handler_freeing_the_target_drops_its_remaining_records() -> void:
 	expect_no_errors()
 
 
+## queue_free() is how a game kills an enemy: a target queued for deletion
+## is gone for the bullets like a freed one (and like it is for lasers,
+## homing and graze). The other bullet of the same frame neither hits nor
+## bounces off it and keeps flying (it hit the corpse before: a second kill
+## credited to the same enemy, and a bullet wasted on it).
+func test_handler_queue_freeing_the_target_drops_its_remaining_records(bounce: bool = use_parameters([false, true])) -> void:
+	var target := CharacterBody2D.new()
+	target.name = "Target"
+	target.position = Vector2(100, 0)
+	target.collision_layer = 4
+	var col := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(10, 400)
+	col.shape = box
+	target.add_child(col)
+	add_child(target) # queue_freed by the handler, never autofreed
+	await physics()
+	var d := _hit_data([0.0, 40.0], 2)
+	var bounces: Array = []
+	if bounce:
+		d.bounce_mask = 4
+		d.bounce_max_count = 3
+		factory.bounce_body_entered.connect(func(body: Object, volley: BulletVolley2D, idx: int) -> void:
+			bounces.append(idx)
+			_record(body, volley, idx, "bounce"))
+	on_hit = func(_volley, _idx, body: Object):
+		if is_instance_valid(target) and body == target:
+			target.queue_free()
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await _wait_hits(1)
+	assert_eq(hits.size(), 1, "the second same-frame record against the queued target is dropped")
+	var survivor: int = 1 - int(hits[0]["index"])
+	assert_eq(v.get_bullet_collision_count(survivor), 0, "no hit counted on the corpse")
+	assert_eq(v.bullet_get_bounce_count(survivor), 0, "no bounce off the corpse")
+	assert_eq(bounces.size(), 1 if bounce else 0, "one bounce at most")
+	assert_true(v.is_bullet_status_enabled(survivor), "the other bullet keeps flying")
+	expect_no_errors()
+
+
 func test_max_one_reports_exactly_one_hit() -> void:
 	var v: BulletVolley2D = factory.spawn_volley(_hit_data([0.0], 1))
 	await _wait_hits(1)

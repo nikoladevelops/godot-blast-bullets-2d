@@ -29,14 +29,20 @@ constexpr int CCD_REFINE_STEPS = 6;
 } // namespace
 
 // The targets (instance ids, never 0: other bullet volleys' areas carry no
-// instance) the query shape touches; with `among`, only those in it.
+// instance) the query shape touches; with `among`, only those in it. A
+// target queued for deletion is gone (the drain drops its hits too), so it
+// never stops a bullet.
 static void ccd_collect2d(PhysicsDirectSpaceState2D *space, const Ref<PhysicsShapeQueryParameters2D> &query, std::vector<uint64_t> &r_ids) {
 	r_ids.clear();
 	const TypedArray<Dictionary> hits = space->intersect_shape(query, CCD_MAX_RESULTS);
 	for (int64_t k = 0; k < hits.size(); ++k) {
 		const Dictionary hit = hits[k];
 		const uint64_t id = (uint64_t)(int64_t)hit.get("collider_id", 0);
-		if (id != 0 && std::find(r_ids.begin(), r_ids.end(), id) == r_ids.end()) {
+		const Object *target = id != 0 ? ObjectDB::get_instance(ObjectID(id)) : nullptr;
+		if (target == nullptr || target->is_queued_for_deletion()) {
+			continue;
+		}
+		if (std::find(r_ids.begin(), r_ids.end(), id) == r_ids.end()) {
 			r_ids.push_back(id);
 		}
 	}

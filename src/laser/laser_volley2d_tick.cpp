@@ -786,7 +786,9 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 		}
 		Object *target = ObjectDB::get_instance(ObjectID(c.id));
 		Object *emitter = resolve_emitter();
-		if (target == nullptr || emitter == nullptr) {
+		// A target an earlier handler of this tick queued for deletion is
+		// gone, like at the gather (and like it is for bullets).
+		if (target == nullptr || emitter == nullptr || target->is_queued_for_deletion()) {
 			beams[beam_index].contacts[k].next_hit = next_hit;
 			continue;
 		}
@@ -816,7 +818,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 			}
 			target = ObjectDB::get_instance(ObjectID(c.id));
 			emitter = resolve_emitter();
-			if (target == nullptr || emitter == nullptr) {
+			if (target == nullptr || emitter == nullptr || target->is_queued_for_deletion()) {
 				continue;
 			}
 		}

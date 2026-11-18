@@ -137,3 +137,23 @@ func test_the_switch_follows_the_data_per_life_and_the_volley_setter() -> void:
 	v.clear_all_bullets()
 	var again := _shot(FAST, true)
 	assert_true(again.get_continuous_collision(), "a new life reads its data again")
+
+
+## A target queued for deletion (queue_free(): a kill earlier in the frame)
+## never stops a fast bullet: the drain drops its hits, so the sweep must
+## not place the bullet on the corpse either.
+func test_a_target_queued_for_deletion_never_stops_a_fast_bullet() -> void:
+	var thin := make_area(Vector2(150, 0), Vector2(8, 200))
+	await idle(2)
+	var hits := _hits_on(thin)
+	var v := _shot(FAST, true)
+	var before := 0.0
+	for i in 10: # inside the frame whose tick crosses x = 150
+		await physics(1)
+		before = v.get_bullet_transform(0).origin.x
+		if before >= 100.0:
+			break
+	thin.queue_free()
+	await physics(1)
+	assert_almost_eq(v.get_bullet_transform(0).origin.x - before, 100.0, 0.5, "a full step past the corpse")
+	assert_eq(hits.size(), 0, "no hit on it")
