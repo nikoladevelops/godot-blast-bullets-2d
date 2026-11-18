@@ -219,3 +219,27 @@ func test_explain_does_not_deny_steering_when_a_movement_pattern_steers() -> voi
 	await idle(1)
 	var explain := "\n".join(s.debug_explain_features())
 	assert_false(explain.contains("cannot steer"), "a movement pattern steers, so the deny line must not appear")
+
+
+## Round Robin spreads across volleys, and a retarget pass keeps the spread:
+## each flying volley keeps its target while it is still a candidate (the
+## pass re-aimed every volley onto the cursor's one target), and a volley
+## whose target is gone takes the next one in the rotation.
+func test_a_retarget_pass_keeps_the_round_robin_spread() -> void:
+	var sp := _spawner(BulletSpawner2D.HOMING_SELECT_ROUND_ROBIN, 1)
+	for i in 3:
+		assert_true(sp.shoot_once(), "shot %d" % i)
+	var fronts := func() -> Array:
+		var out: Array = []
+		for v in sp.get_live_volleys():
+			out.append(v.shared_homing_deque_get_current_homing_target())
+		return out
+	assert_eq(fronts.call(), [foes[0], foes[1], foes[2]], "one target per shot")
+	sp.retarget_live_volleys()
+	sp.retarget_live_volleys()
+	assert_eq(fronts.call(), [foes[0], foes[1], foes[2]], "the passes keep the spread")
+	foes[1].remove_from_group(&"foes")
+	sp.retarget_live_volleys()
+	var after: Array = fronts.call()
+	assert_eq([after[0], after[2]], [foes[0], foes[2]], "the others keep theirs")
+	assert_true(after[1] != foes[1] and after[1] in foes, "the orphaned volley took another candidate")

@@ -1083,9 +1083,9 @@ int BulletSpawner2D::retarget_live_volleys() {
 	const bool use_mouse = homing_target_source == HOMING_SOURCE_MOUSE;
 	// RANDOM rolls, ROUND_ROBIN rotates, and DISTRIBUTE deals per volley at
 	// spawn time; a single shared array would hand every volley an identical
-	// queue, so those modes re-resolve inside the loop. Round-robin peeks
-	// without consuming the cursor: flying volleys keep stable targets while
-	// new volleys rotate.
+	// queue, so those modes re-resolve inside the loop. Round Robin spreads
+	// across volleys: a flying volley keeps its target while it is still a
+	// candidate, and one whose target is gone takes the next in the rotation.
 	const bool per_volley_resolve = !use_mouse && (homing_target_selection == HOMING_SELECT_RANDOM || homing_target_selection == HOMING_SELECT_ROUND_ROBIN || homing_target_selection == HOMING_SELECT_DISTRIBUTE);
 	Array shared_targets;
 	if (!use_mouse && !per_volley_resolve) {
@@ -1137,6 +1137,7 @@ int BulletSpawner2D::retarget_live_volleys() {
 			continue;
 		}
 		Array volley_targets = shared_targets;
+		bool keep_queue = false;
 		if (per_volley_resolve) {
 			// The resolve below runs AFTER the volley was validated above: a
 			// handler could adopt/free this volley mid-loop. Capture
@@ -1151,6 +1152,17 @@ int BulletSpawner2D::retarget_live_volleys() {
 			if (volley_targets.is_empty()) {
 				stop_orbits_when_off(volley);
 				continue;
+			}
+			if (homing_target_selection == HOMING_SELECT_ROUND_ROBIN) {
+				if (round_robin_front_still_candidate(volley)) {
+					keep_queue = true; // its slot of the spread stays
+				} else {
+					volley_targets = resolve_homing_targets(true, true); // the next in the rotation
+					volley = VolleyTracker2D::resolve_live((int64_t)volley_id, self_id);
+					if (volley == nullptr) {
+						continue;
+					}
+				}
 			}
 		}
 		// Skip partially-disabled volleys for the queue rewrite below: the
@@ -1175,7 +1187,9 @@ int BulletSpawner2D::retarget_live_volleys() {
 		// reached distance, auto-pop, or orbit settings mid-fight would only
 		// ever affect future volleys.
 		apply_steering_to_volley(volley);
-		if (homing_mode == HOMING_SHARED) {
+		if (keep_queue) {
+			// Nothing to rewrite.
+		} else if (homing_mode == HOMING_SHARED) {
 			if (use_mouse) {
 				volley->shared_homing_deque_clear_homing_targets();
 				volley->shared_homing_deque_push_back_mouse_position_target();
@@ -1213,6 +1227,34 @@ int BulletSpawner2D::retarget_live_volleys() {
 		++done;
 	}
 	return done;
+}
+
+// Whether a Round Robin volley's front target is still in this pass's
+// candidate pool (the scratch the last resolve filled, range-culled). Per
+// bullet volleys share one queue content: the first live bullet answers.
+bool BulletSpawner2D::round_robin_front_still_candidate(BulletVolley2D *volley) const {
+	Variant front;
+	if (homing_mode == HOMING_SHARED) {
+		front = volley->shared_homing_deque_get_current_homing_target();
+	} else {
+		const int bullet_count = volley->get_amount_bullets();
+		for (int b = 0; b < bullet_count; ++b) {
+			if (volley->is_bullet_status_enabled(b)) {
+				front = volley->bullet_get_current_homing_target(b);
+				break;
+			}
+		}
+	}
+	const Node2D *node = live_object2d<Node2D>(front);
+	if (node == nullptr) {
+		return false;
+	}
+	for (int i = 0; i < homing_candidates_scratch.size(); ++i) {
+		if (live_object2d<Node2D>(homing_candidates_scratch[i]) == node) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void BulletSpawner2D::apply_steering_to_volley(BulletVolley2D *volley) const {

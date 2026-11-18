@@ -698,6 +698,7 @@ protected:
 	// fan) onto a volley. Shared by volley setup and retarget passes so
 	// runtime tuning reaches flying volleys instead of only new ones.
 	void apply_steering_to_volley(BulletVolley2D *volley) const;
+	bool round_robin_front_still_candidate(BulletVolley2D *volley) const;
 
 	// Enables or refreshes orbiting on a volley: bullets whose orbit is
 	// not yet enabled get enabled, the rest get radius/direction/texture
