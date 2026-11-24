@@ -347,3 +347,17 @@ func test_a_streams_array_written_back_after_an_in_place_edit_still_counts() -> 
 	live.append(H.make_sound_stream()) # edit the very same Array in place
 	s.set_streams(live)                # hand the same Array back
 	assert_signal_emit_count(s, "changed", 1, "an Array write always counts")
+
+
+## preview_at refuses a non-finite volume offset or position with one plugin
+## error (a NaN reached the voice and Godot printed its own error).
+func test_preview_at_refuses_non_finite_input(cls: String = use_parameters(["BulletSoundData2D", "LaserSoundData2D"])) -> void:
+	var data: Resource = ClassDB.instantiate(cls)
+	data.preview_at(Vector2(10, 10), NAN, true)
+	expect_error_sequence([cls + ".preview_at: volume_offset_db and global_position must be finite, nothing plays."])
+	data.preview_at(Vector2(INF, 0), 0.0, true)
+	expect_error_sequence([cls + ".preview_at: volume_offset_db and global_position must be finite, nothing plays."])
+	data.preview_at(Vector2(INF, 0), 0.0, false) # the position is not used: nothing to refuse
+	expect_no_errors()
+	expect_warning_sequence([cls + ": streams is empty, the sound plays nothing."]) # it reached the mixer
+	await idle(2)

@@ -28,7 +28,7 @@
 			<param index="1" name="volume_offset_db" type="float" />
 			<param index="2" name="use_position" type="bool" />
 			<description>
-				Editor tool: same as [method preview], at a global pose with a volume offset and positioning honored (the spawner's preview path). Each call plays the next stream of a Sequence or Shuffle list, and an unknown [member bus] is named in a warning. Allowed at runtime too, but it bypasses the factory mixer: no [member min_interval_sec], [member max_voices], priority, distance, camera or occlusion rules apply, and its player lives under the scene root.
+				Editor tool: same as [method preview], at a global pose with a volume offset and positioning honored (the spawner's preview path). Each call plays the next stream of a Sequence or Shuffle list, and an unknown [member bus] is named in a warning. Allowed at runtime too, but it bypasses the factory mixer: no [member min_interval_sec], [member max_voices], priority, distance, camera or occlusion rules apply, and its player lives under the scene root. A non-finite [param volume_offset_db], or a non-finite [param global_position] while [param use_position] is on, is refused with an error and nothing plays.
 			</description>
 		</method>
 	</methods>

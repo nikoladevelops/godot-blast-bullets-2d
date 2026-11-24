@@ -668,6 +668,10 @@ void SOUND_DATA_CLASS::preview() {
 }
 
 void SOUND_DATA_CLASS::preview_at(const Vector2 &global_position, float volume_offset_db, bool use_position) {
+	if (!Math::is_finite(volume_offset_db) || (use_position && !global_position.is_finite())) {
+		UtilityFunctions::push_error(SOUND_DATA_NAME ".preview_at: volume_offset_db and global_position must be finite, nothing plays.");
+		return;
+	}
 	SoundMixer2D::preview_play(this, global_position, volume_offset_db, use_position);
 }
 
