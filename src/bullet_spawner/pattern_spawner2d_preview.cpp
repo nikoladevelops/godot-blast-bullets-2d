@@ -838,10 +838,15 @@ void PatternSpawner2D::rebuild_preview_body() {
 		if (!p.is_finite())
 			continue;
 		dots.push_back(p);
-		// Holder-local facing: strip the holder rotation so moving/rotating
-		// the spawner does not skew the arrow. The tail starts outside the
-		// dot (radius + gap); _draw() builds the shaft + head from there.
-		const Vector2 dir = Vector2(1.0, 0.0).rotated(t.get_rotation() - holder_rotation);
+		// Holder-local facing: the arrow is drawn under the holder's whole
+		// transform, so the shot's world flight direction goes through its
+		// inverse basis (a rotation alone drew mirrored or non-uniformly
+		// scaled spawners' arrows off course, backwards when mirrored). The
+		// tail starts outside the dot (radius + gap); _draw() builds the
+		// shaft + head from there.
+		Vector2 dir = to_local.basis_xform(Vector2(1.0, 0.0).rotated(t.get_rotation()));
+		const real_t dir_len = dir.length();
+		dir = dir_len > (real_t)0.0 && Math::is_finite(dir_len) ? dir / dir_len : Vector2(1.0, 0.0).rotated(t.get_rotation() - holder_rotation);
 		tails.push_back(p + dir * (dot_radius + arrow_gap));
 		dirs.push_back(dir);
 	}

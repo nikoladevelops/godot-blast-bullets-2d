@@ -318,3 +318,42 @@ func test_a_left_facing_generator_mirrors_every_pattern_left_right() -> void:
 				break
 		holder.free()
 	assert_eq("\n".join(problems), "", "every pattern mirrors left-right")
+
+
+## The facing arrows (and a laser spawner's preview beams, built from the
+## same directions) point where each shot flies under any generator scale:
+## mirrored and non-uniform too. They undid only the holder's rotation, so a
+## mirrored spawner drew every arrow backwards (dots were already exact).
+func test_preview_arrows_follow_the_flight_under_any_scale(cls: String = use_parameters(["BulletSpawner2D", "LaserSpawner2D"])) -> void:
+	var sp: PatternSpawner2D = ClassDB.instantiate(cls)
+	sp.set_shooting_enabled(false)
+	if sp is BulletSpawner2D:
+		sp.spawn_data = H.make_volley_data(1, 0.0, 60.0)
+	else:
+		sp.laser_data = H.make_laser(0.0, 0.0, 5.0, 0.0)
+	sp.pattern_source = PatternSpawner2D.PATTERN_FROM_HELPER_RING
+	sp.helper_bullets_amount = 8
+	sp.helper_ring_radius = 150.0
+	sp.helper_ring_face_outward = true
+	sp.helper_ring_facing_offset_deg = 30.0 # not radial: a mirror shows
+	sp.show_pattern_preview = true
+	sp.show_preview_during_runtime = true
+	sp.position = Vector2(400, 300)
+	sp.rotation = 0.4
+	add(sp)
+	await idle(6)
+	var report := []
+	for scale_v: Vector2 in [Vector2(1, 1), Vector2(2, 0.5), Vector2(-1, 1), Vector2(1, -1), Vector2(-1.5, -0.75)]:
+		sp.scale = scale_v
+		await idle(5)
+		var arrows_drawn := preview_drawn_transform(sp, 1)
+		var dirs: PackedVector2Array = sp.debug_get_preview_arrows()["dirs"]
+		var shots: Array = sp.collect_spawn_transforms()
+		var worst := 0.0
+		for i in shots.size():
+			var drawn: Vector2 = arrows_drawn.basis_xform(dirs[i]).normalized()
+			var flight := Vector2.from_angle((shots[i] as Transform2D).get_rotation())
+			worst = maxf(worst, absf(rad_to_deg(drawn.angle_to(flight))))
+		if worst > 0.01:
+			report.append("%s: %.2f deg" % [scale_v, worst])
+	assert_eq(", ".join(report), "", "every drawn arrow points along its shot's flight")
