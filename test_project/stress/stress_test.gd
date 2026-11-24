@@ -121,6 +121,7 @@ func set_overdrive(on: bool) -> void:
 
 
 func _rebuild() -> void:
+	_spawners.assign(_spawners.filter(func(s) -> bool: return is_instance_valid(s) and not s.is_queued_for_deletion())) # one deleted from the remote tree
 	while _spawners.size() > spawner_count:
 		_spawners.pop_back().queue_free() # its bullets fly on (orphaned volleys go to the factory)
 	while _spawners.size() < spawner_count:
