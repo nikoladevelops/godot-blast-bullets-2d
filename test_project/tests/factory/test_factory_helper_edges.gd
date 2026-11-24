@@ -86,6 +86,12 @@ func test_nan_inf_rejected_loud() -> void:
 	expect_error_sequence(["helper_generate_transforms_line: direction must not be zero, the line axis is undefined."])
 	assert_true(BulletPatterns2D.helper_generate_transforms_wave(8, m, 100.0, 10.0, 2.0, Vector2(NAN, 0)).is_empty(), "wave NaN dir rejected")
 	expect_error_sequence(["helper_generate_transforms_wave: direction must be finite and non-zero."])
+	# Non-finite edge points: the one plugin error, never Godot's "cannot be normalized" first.
+	var bad_edge := PackedVector2Array([Vector2(0, 0), Vector2(INF, 0), Vector2(NAN, 0), Vector2(10, 0)])
+	assert_true(BulletPatterns2D.helper_compute_edge_normals(bad_edge, false, false).is_empty(), "edge normals NaN rejected")
+	expect_error_sequence(["helper_compute_edge_normals: edge_points must be finite."])
+	assert_true(BulletPatterns2D.helper_generate_transforms_edge_from_points(4, m, bad_edge, false, false, 0.0, 1.0, 0.0, 0).is_empty(), "edge generator NaN rejected")
+	expect_error_sequence(["helper_generate_transforms_edge_from_points: edge_points must be finite."])
 
 
 func test_huge_finite_inputs_clamp() -> void:

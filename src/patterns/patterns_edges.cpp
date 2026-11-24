@@ -15,6 +15,13 @@ bool compute_edge_normals_quiet(const PackedVector2Array &edge_points, bool clos
 	if (n <= 0) {
 		return false;
 	}
+	// Non-finite points first: normalizing them prints Godot's own error per
+	// point before the caller's one plugin error.
+	for (int i = 0; i < n; ++i) {
+		if (!edge_points[i].is_finite()) {
+			return false;
+		}
+	}
 	r_normals.resize(n);
 	if (n == 1) {
 		Vector2 solo(0, -1);
