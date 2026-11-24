@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/variant_enum_cast2d.hpp"
+#include <atomic>
 #include <godot_cpp/classes/resource.hpp>
 
 namespace BlastBullets2D {
@@ -25,7 +26,7 @@ public:
 
 	// Bumped by every accepted edit of ANY emitter resource: an armed
 	// volley whose gate is closed re-checks its bullets after an edit.
-	static inline uint64_t rules_epoch = 0;
+	static inline std::atomic<uint64_t> rules_epoch{ 0 }; // bumped by setters, also on loader threads
 
 	double interval_sec = 0.5;
 	double start_delay_sec = 0.0;

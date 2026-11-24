@@ -8,7 +8,7 @@
 using namespace godot;
 namespace BlastBullets2D {
 
-uint64_t BulletSplitStage2D::rules_epoch = 0;
+std::atomic<uint64_t> BulletSplitStage2D::rules_epoch{ 0 };
 
 void BulletSplitStage2D::store_flag(bool &field, bool value) {
 	if (field == value) {

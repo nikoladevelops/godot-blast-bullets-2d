@@ -2,6 +2,7 @@
 
 #include "core/variant_enum_cast2d.hpp"
 #include "data/bullet_volley_data2d.hpp"
+#include <atomic>
 #include <godot_cpp/classes/resource.hpp>
 
 namespace BlastBullets2D {
@@ -25,7 +26,7 @@ public:
 	// Bumped by every accepted edit of any stage or chain: a volley that
 	// found no split timer remembers the epoch and skips the lookup until
 	// something changed (BulletVolley2D::split_check_timer).
-	static uint64_t rules_epoch;
+	static std::atomic<uint64_t> rules_epoch; // bumped by setters, also on loader threads
 
 public:
 	// SERIALIZED ids: never renumber.

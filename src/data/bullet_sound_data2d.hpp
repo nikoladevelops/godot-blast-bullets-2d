@@ -2,6 +2,7 @@
 
 #include "core/variant_enum_cast2d.hpp"
 #include "data/sound_mix2d.hpp"
+#include <atomic>
 #include <godot_cpp/classes/audio_stream.hpp>
 #include <godot_cpp/classes/audio_stream_player2d.hpp>
 #include <godot_cpp/classes/resource.hpp>
@@ -27,7 +28,7 @@ public:
 	// Bumped whenever an accepted edit changes `enabled` or `trigger`: armed
 	// volleys compare it once per tick/event and recompute their trigger mask,
 	// so those edits reach volleys already in flight.
-	static uint64_t mask_epoch;
+	static std::atomic<uint64_t> mask_epoch; // bumped by setters, also on loader threads
 
 	// SERIALIZED ids (BulletSoundData2D.trigger): never renumber.
 	enum SoundTrigger : int {

@@ -20,7 +20,7 @@ namespace BlastBullets2D {
 // looping stream never finishes at ~1e8x speed.
 static constexpr double SOUND_PITCH_CEILING = 1000.0;
 
-uint64_t LaserSoundData2D::mask_epoch = 0;
+std::atomic<uint64_t> LaserSoundData2D::mask_epoch{ 0 };
 
 LaserSoundData2D::LaserSoundTrigger LaserSoundData2D::get_trigger() const { return static_cast<LaserSoundTrigger>(trigger); }
 void LaserSoundData2D::set_trigger(LaserSoundTrigger value) {

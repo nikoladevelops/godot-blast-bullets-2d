@@ -24,7 +24,7 @@ namespace BlastBullets2D {
 // not reach it. About 10 octaves; far beyond any audible use.
 static constexpr double SOUND_PITCH_CEILING = 1000.0;
 
-uint64_t BulletSoundData2D::mask_epoch = 0;
+std::atomic<uint64_t> BulletSoundData2D::mask_epoch{ 0 };
 
 BulletSoundData2D::SoundTrigger BulletSoundData2D::get_trigger() const { return static_cast<SoundTrigger>(trigger); }
 void BulletSoundData2D::set_trigger(SoundTrigger value) {

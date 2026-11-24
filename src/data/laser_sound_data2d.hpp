@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/variant_enum_cast2d.hpp"
+#include <atomic>
 // The shared mix enums are typed for scripts there (BulletSoundData2D.StreamMode, ...).
 #include "data/bullet_sound_data2d.hpp"
 #include "data/sound_mix2d.hpp"
@@ -23,7 +24,7 @@ class LaserSoundData2D : public Resource, public SoundMix2D {
 
 public:
 	// Bumped whenever an accepted edit changes `enabled` or `trigger`.
-	static uint64_t mask_epoch;
+	static std::atomic<uint64_t> mask_epoch; // bumped by setters, also on loader threads
 
 	// SERIALIZED ids (LaserSoundData2D.trigger): never renumber.
 	enum LaserSoundTrigger : int {

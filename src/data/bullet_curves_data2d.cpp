@@ -13,10 +13,6 @@ Ref<Curve> BulletCurvesData2D::get_movement_speed_curve() const {
 }
 
 void BulletCurvesData2D::set_movement_speed_curve(const Ref<Curve> &curve) {
-	if (curve.is_valid()) {
-		curve->bake();
-	}
-
 	if (!assign_if_changed2d(movement_speed_curve, curve)) {
 		return;
 	}
@@ -27,10 +23,6 @@ Ref<Curve> BulletCurvesData2D::get_rotation_speed_curve() const {
 	return rotation_speed_curve;
 }
 void BulletCurvesData2D::set_rotation_speed_curve(const Ref<Curve> &curve) {
-	if (curve.is_valid()) {
-		curve->bake();
-	}
-
 	if (!assign_if_changed2d(rotation_speed_curve, curve)) {
 		return;
 	}
@@ -41,10 +33,6 @@ Ref<Curve> BulletCurvesData2D::get_x_direction_curve() const {
 	return x_direction_curve;
 }
 void BulletCurvesData2D::set_x_direction_curve(const Ref<Curve> &curve) {
-	if (curve.is_valid()) {
-		curve->bake();
-	}
-
 	if (!assign_if_changed2d(x_direction_curve, curve)) {
 		return;
 	}
@@ -140,10 +128,6 @@ Ref<Curve> BulletCurvesData2D::get_y_direction_curve() const {
 	return y_direction_curve;
 }
 void BulletCurvesData2D::set_y_direction_curve(const Ref<Curve> &curve) {
-	if (curve.is_valid()) {
-		curve->bake();
-	}
-
 	if (!assign_if_changed2d(y_direction_curve, curve)) {
 		return;
 	}
@@ -192,10 +176,6 @@ Ref<Curve> BulletCurvesData2D::get_gravity_strength_curve() const {
 	return gravity_strength_curve;
 }
 void BulletCurvesData2D::set_gravity_strength_curve(const Ref<Curve> &curve) {
-	if (curve.is_valid()) {
-		curve->bake();
-	}
-
 	if (!assign_if_changed2d(gravity_strength_curve, curve)) {
 		return;
 	}
