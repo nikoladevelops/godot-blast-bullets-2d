@@ -158,6 +158,11 @@ func _ramp(delta: float) -> void:
 			set_load(spawner_count * 2, bullets_per_shot)
 		else:
 			set_load(spawner_count, bullets_per_shot * 2)
+	elif _ramp_best == 0:
+		# Already at the ceiling (or already dropping) when the ramp started:
+		# nothing held yet to go back to, so keep this load and say so.
+		ramping = false
+		hud.announce("RAMP STOPS AT %s BULLETS" % _thousands(expected_bullets()), Color(0.4, 1.0, 0.7), 2.0)
 	else:
 		ramping = false
 		if spawner_count > 16 or bullets_per_shot <= 8:

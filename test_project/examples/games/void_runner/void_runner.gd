@@ -110,7 +110,8 @@ func on_step(step: Array) -> void:
 
 
 ## `count` ships of a type along a path, `gap` px apart. The last one is a
-## carrier: it glows amber and drops a power-up.
+## carrier: it glows amber and drops a power-up. Keep gap * (count - 1) shorter
+## than the path: ships further back wait at its start until their turn.
 func spawn_formation(type: String, path_name: String, count: int, gap: float, speed: float) -> Array:
 	var ships := []
 	for i in count:

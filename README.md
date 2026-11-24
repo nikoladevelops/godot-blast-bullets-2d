@@ -60,7 +60,7 @@ Every clip and screenshot below is **Arcane Barrage**, a complete bullet-hell ga
 
 ## Learn from the examples
 
-Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, fifteen feature examples, a stress test and the test lab. <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts, <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, fifteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
 ### Three small games ([`test_project/examples/games/`](test_project/examples/games))
 

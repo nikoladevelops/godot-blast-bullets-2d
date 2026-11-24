@@ -63,6 +63,7 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true # keyboard / gamepad focus scrolls the card into view
 	column.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -84,7 +85,7 @@ func _ready() -> void:
 			grid.add_theme_constant_override(&"v_separation", 10)
 			list.add_child(grid)
 		grid.add_child(_card(entry[1], entry[2], entry[3], section == "GAMES"))
-	_info = _label("Click a card to play it.      Esc  back to this menu      R  restart      F2  live inspector", 14, 0.6)
+	_info = _label("Click a card to play it.      In a scene:  Esc  back to this menu      R  restart      F2  live inspector", 14, 0.6)
 	column.add_child(_info)
 	if not buttons.is_empty():
 		buttons[0].grab_focus.call_deferred()
