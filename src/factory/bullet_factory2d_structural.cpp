@@ -3,6 +3,7 @@
 // keeps all_volleys, volley_set and volley_pool in sync.
 
 #include "core/emit_on2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
 using namespace godot;
@@ -712,9 +713,9 @@ void BulletFactory2D::queue_structural_call(std::function<void()> call) {
 	}
 	SceneTree *tree = is_inside_tree() ? get_tree() : nullptr;
 	if (tree != nullptr) {
-		tree->connect("process_frame", callable_mp(this, &BulletFactory2D::_flush_structural_calls), CONNECT_ONE_SHOT);
+		tree->connect("process_frame", callable_mp_safe(this, &BulletFactory2D::_flush_structural_calls), CONNECT_ONE_SHOT);
 	} else {
-		callable_mp(this, &BulletFactory2D::_flush_structural_calls).call_deferred();
+		callable_mp_safe(this, &BulletFactory2D::_flush_structural_calls).call_deferred();
 	}
 	structural_flush_connected = true;
 }

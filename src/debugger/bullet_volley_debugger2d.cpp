@@ -2,6 +2,7 @@
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "godot_cpp/core/memory.hpp"
@@ -119,14 +120,14 @@ bool BulletVolleyDebugger2D::enable() {
 
 	// Add a function that runs whenever a new child gets added to the container to debug / when the child_entered_tree signal gets emitted
 	{
-		Callable cb = callable_mp(this, &BulletVolleyDebugger2D::generate_debug_multimesh);
+		Callable cb = callable_mp_safe(this, &BulletVolleyDebugger2D::generate_debug_multimesh);
 		if (!container->is_connected("child_entered_tree", cb)) {
 			container->connect("child_entered_tree", cb);
 		}
 		// Track exits too: a multimesh freed/reparented by the user while debugging
 		// must drop its entry here, otherwise the raw provider pointer dangles and
 		// _physics_process dereferences freed memory every tick.
-		Callable cb_exit = callable_mp(this, &BulletVolleyDebugger2D::remove_debug_multimesh_for_node);
+		Callable cb_exit = callable_mp_safe(this, &BulletVolleyDebugger2D::remove_debug_multimesh_for_node);
 		if (!container->is_connected("child_exiting_tree", cb_exit)) {
 			container->connect("child_exiting_tree", cb_exit);
 		}
@@ -143,11 +144,11 @@ void BulletVolleyDebugger2D::disable() {
 
 	// Disconnect the enter/exit handlers (a freed container took them along)
 	if (Node *container = container_to_debug.get()) {
-		Callable cb = callable_mp(this, &BulletVolleyDebugger2D::generate_debug_multimesh);
+		Callable cb = callable_mp_safe(this, &BulletVolleyDebugger2D::generate_debug_multimesh);
 		if (container->is_connected("child_entered_tree", cb)) {
 			container->disconnect("child_entered_tree", cb);
 		}
-		Callable cb_exit = callable_mp(this, &BulletVolleyDebugger2D::remove_debug_multimesh_for_node);
+		Callable cb_exit = callable_mp_safe(this, &BulletVolleyDebugger2D::remove_debug_multimesh_for_node);
 		if (container->is_connected("child_exiting_tree", cb_exit)) {
 			container->disconnect("child_exiting_tree", cb_exit);
 		}

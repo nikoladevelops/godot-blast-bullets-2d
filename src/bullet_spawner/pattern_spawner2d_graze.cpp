@@ -7,6 +7,7 @@
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/graze_targets2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include <cmath>
@@ -296,7 +297,7 @@ int PatternSpawner2D::refresh_graze_targets() {
 }
 
 void PatternSpawner2D::connect_graze_zones(bool connect) {
-	const Callable on_changed = callable_mp(this, &PatternSpawner2D::_on_graze_zone_changed);
+	const Callable on_changed = callable_mp_safe(this, &PatternSpawner2D::_on_graze_zone_changed);
 	const StringName changed("changed");
 	for (int i = 0; i < graze_zones.size(); ++i) {
 		Ref<GrazeZone2D> zone = graze_zones[i];

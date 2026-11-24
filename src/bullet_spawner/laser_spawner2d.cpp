@@ -5,6 +5,7 @@
 // base's (PatternSpawner2D).
 
 #include "bullet_spawner/laser_spawner2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
@@ -26,7 +27,7 @@ void LaserSpawner2D::connect_laser_data(bool connect) {
 	if (laser_data.is_null()) {
 		return;
 	}
-	const Callable on_changed = callable_mp(this, &LaserSpawner2D::_on_laser_data_changed);
+	const Callable on_changed = callable_mp_safe(this, &LaserSpawner2D::_on_laser_data_changed);
 	const StringName changed("changed");
 	const bool connected = laser_data->is_connected(changed, on_changed);
 	if (connect && !connected) {

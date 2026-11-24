@@ -7,6 +7,7 @@
 #include "core/emit_on2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/physics_flush2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/structural_gate2d.hpp"
 #include "core/user_code_scope2d.hpp"
@@ -409,8 +410,8 @@ void BulletVolley2D::set_up_area(const int collision_layer, const int collision_
 		// that turns monitorable after it joined.
 		physics_server->area_set_monitorable(area, monitorable);
 	}
-	physics_server->area_set_area_monitor_callback(area, callable_mp(this, &BulletVolley2D::area_entered_func));
-	physics_server->area_set_monitor_callback(area, callable_mp(this, &BulletVolley2D::body_entered_func));
+	physics_server->area_set_area_monitor_callback(area, callable_mp_safe(this, &BulletVolley2D::area_entered_func));
+	physics_server->area_set_monitor_callback(area, callable_mp_safe(this, &BulletVolley2D::body_entered_func));
 	if (area_space != space_to_use) {
 		// Joins the space once its shapes are posed (attach_area_to_space,
 		// end of set_up_bullet_instances): never as a cluster of identity shapes.

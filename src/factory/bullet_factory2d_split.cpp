@@ -10,6 +10,7 @@
 #include "bullet_spawner/bullet_spawner2d.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
@@ -213,7 +214,7 @@ Ref<BulletVolleyData2D> BulletFactory2D::split_child_template(const Ref<BulletVo
 	copy->all_bullet_gravity = TypedArray<Vector2>();
 	copy->bullet_colors = PackedColorArray(); // the children wear their parent bullet's color (SplitRequest2D::color)
 	copy->all_bullet_life_times = PackedFloat64Array();
-	const Callable on_changed = callable_mp(this, &BulletFactory2D::split_source_changed).bind(id);
+	const Callable on_changed = callable_mp_safe(this, &BulletFactory2D::split_source_changed).bind(id);
 	if (!source->is_connected("changed", on_changed)) {
 		source->connect("changed", on_changed);
 	}

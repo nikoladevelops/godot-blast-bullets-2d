@@ -1,4 +1,5 @@
 #include "data/laser_data2d.hpp"
+#include "core/safe_callable2d.hpp"
 
 #include "core/transform_math2d.hpp"
 
@@ -301,7 +302,7 @@ void LaserData2D::set_look(LookSlot slot, const Ref<LaserSpriteLook2D> &value) {
 	}
 	// One look may sit in several slots (or several lasers): its `changed`
 	// connects once and stays while any slot holds it.
-	const Callable on_changed = callable_mp(this, &LaserData2D::_on_look_changed);
+	const Callable on_changed = callable_mp_safe(this, &LaserData2D::_on_look_changed);
 	const StringName changed("changed");
 	const Ref<LaserSpriteLook2D> old = field;
 	field = value;

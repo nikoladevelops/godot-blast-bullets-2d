@@ -5,6 +5,7 @@
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "patterns/pattern_frame_scale2d.hpp"
@@ -283,7 +284,7 @@ void PatternSpawner2D::queue_preview_redraw() {
 		return;
 	}
 	preview.redraw_queued = true;
-	callable_mp(this, &PatternSpawner2D::_flush_preview_redraw).call_deferred();
+	callable_mp_safe(this, &PatternSpawner2D::_flush_preview_redraw).call_deferred();
 }
 
 void PatternSpawner2D::_flush_preview_redraw() {
@@ -690,7 +691,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && !preview.rebuild_in_progress && !preview.sync_rebuild) {
 		if (!preview.rebuild_queued) {
 			preview.rebuild_queued = true;
-			callable_mp(this, &PatternSpawner2D::_do_queued_preview_rebuild).call_deferred();
+			callable_mp_safe(this, &PatternSpawner2D::_do_queued_preview_rebuild).call_deferred();
 		}
 		return;
 	}

@@ -9,6 +9,7 @@
 #include "bullet_spawner/spawner_live_helpers2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/spawn_report2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
@@ -73,7 +74,7 @@ void BulletSpawner2D::set_spawn_data(const Ref<BulletVolleyData2D> &new_data) {
 		return;
 	}
 	on_config_changed();
-	const Callable on_changed = callable_mp(this, &BulletSpawner2D::_on_spawn_data_changed);
+	const Callable on_changed = callable_mp_safe(this, &BulletSpawner2D::_on_spawn_data_changed);
 	if (spawn_data.is_valid() && spawn_data->is_connected("changed", on_changed)) {
 		spawn_data->disconnect("changed", on_changed);
 	}

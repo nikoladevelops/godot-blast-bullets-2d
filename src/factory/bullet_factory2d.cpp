@@ -5,6 +5,7 @@
 
 #include "bullet_spawner/bullet_spawner2d.hpp"
 #include "core/physics_flush2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
@@ -238,7 +239,7 @@ void BulletFactory2D::queue_physics_sync(BulletVolley2D *volley) {
 	physics_sync_queue.push_back(entry);
 	if (!physics_sync_call_queued) {
 		physics_sync_call_queued = true;
-		callable_mp(this, &BulletFactory2D::flush_physics_sync).call_deferred();
+		callable_mp_safe(this, &BulletFactory2D::flush_physics_sync).call_deferred();
 	}
 }
 
@@ -301,7 +302,7 @@ void BulletFactory2D::_notification(int p_what) {
 		// The physics flush runs before the SceneTree's physics_frame
 		// (core/physics_flush2d.hpp): runtime only, the editor has no flush.
 		if (!Engine::get_singleton()->is_editor_hint()) {
-			const Callable on_frame = callable_mp(this, &BulletFactory2D::on_scene_physics_frame);
+			const Callable on_frame = callable_mp_safe(this, &BulletFactory2D::on_scene_physics_frame);
 			if (!get_tree()->is_connected("physics_frame", on_frame)) {
 				get_tree()->connect("physics_frame", on_frame);
 			}
@@ -318,7 +319,7 @@ void BulletFactory2D::_notification(int p_what) {
 	if (p_what == NOTIFICATION_EXIT_TREE) {
 		free_world_draw_items(); // a re-entry may land on another canvas
 		factories_in_tree.erase(std::remove(factories_in_tree.begin(), factories_in_tree.end(), this), factories_in_tree.end());
-		const Callable on_frame = callable_mp(this, &BulletFactory2D::on_scene_physics_frame);
+		const Callable on_frame = callable_mp_safe(this, &BulletFactory2D::on_scene_physics_frame);
 		if (get_tree()->is_connected("physics_frame", on_frame)) {
 			get_tree()->disconnect("physics_frame", on_frame);
 		}

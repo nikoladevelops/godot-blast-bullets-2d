@@ -1,4 +1,5 @@
 #include "data/bullet_split_data2d.hpp"
+#include "core/safe_callable2d.hpp"
 
 #include "core/assign_if_changed2d.hpp"
 #include <godot_cpp/core/class_db.hpp>
@@ -22,7 +23,7 @@ void BulletSplitData2D::set_stages(const TypedArray<BulletSplitStage2D> &value) 
 }
 
 void BulletSplitData2D::connect_stages(bool connect) {
-	const Callable on_changed = callable_mp(this, &BulletSplitData2D::_on_stage_changed);
+	const Callable on_changed = callable_mp_safe(this, &BulletSplitData2D::_on_stage_changed);
 	const StringName changed("changed");
 	for (int64_t i = 0; i < stages.size(); ++i) {
 		BulletSplitStage2D *stage = Object::cast_to<BulletSplitStage2D>((Object *)stages[i]);

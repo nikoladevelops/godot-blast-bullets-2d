@@ -2,6 +2,7 @@
 // knobs and the debug_* introspection used by the test suites.
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
@@ -127,15 +128,15 @@ void BulletFactory2D::register_monitors() {
 		return;
 	}
 	const Callable callables[] = {
-		callable_mp(this, &BulletFactory2D::_monitor_active_bullets),
-		callable_mp(this, &BulletFactory2D::_monitor_active_volleys),
-		callable_mp(this, &BulletFactory2D::_monitor_pooled_volleys),
-		callable_mp(this, &BulletFactory2D::_monitor_parked_volleys),
-		callable_mp(this, &BulletFactory2D::_monitor_physics_tick_ms),
-		callable_mp(this, &BulletFactory2D::_monitor_peak_physics_tick_ms),
-		callable_mp(this, &BulletFactory2D::_monitor_render_ms),
-		callable_mp(this, &BulletFactory2D::_monitor_active_effects),
-		callable_mp(this, &BulletFactory2D::_monitor_active_attachments),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_active_bullets),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_active_volleys),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_pooled_volleys),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_parked_volleys),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_physics_tick_ms),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_peak_physics_tick_ms),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_render_ms),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_active_effects),
+		callable_mp_safe(this, &BulletFactory2D::_monitor_active_attachments),
 	};
 	static_assert(sizeof(callables) / sizeof(callables[0]) == sizeof(kBlastMonitorIds) / sizeof(kBlastMonitorIds[0]), "one callable per monitor id");
 	for (int i = 0; i < (int)(sizeof(kBlastMonitorIds) / sizeof(kBlastMonitorIds[0])); ++i) {

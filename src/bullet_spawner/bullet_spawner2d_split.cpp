@@ -5,6 +5,7 @@
 // sweep (BulletFactory2D::flush_splits).
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
 using namespace godot;
@@ -59,7 +60,7 @@ void BulletSpawner2D::connect_split_data(bool connect) {
 	if (split_data.is_null()) {
 		return;
 	}
-	const Callable on_changed = callable_mp(this, &BulletSpawner2D::_on_split_data_changed);
+	const Callable on_changed = callable_mp_safe(this, &BulletSpawner2D::_on_split_data_changed);
 	const StringName changed("changed");
 	const bool connected = split_data->is_connected(changed, on_changed);
 	if (connect && !connected) {
