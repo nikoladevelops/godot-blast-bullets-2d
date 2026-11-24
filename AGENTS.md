@@ -1371,6 +1371,16 @@ replayed once on resume.
   an lvalue (the copy assignment destroys first), or `clear()` in place;
   `Array`, `String` and the packed arrays swap and are fine. It leaked every
   resource `restore_settings` put back (`spawner/test_spawner_apply_settings`).
+- Never `callable_mp(this, ...)`: use `callable_mp_safe` (`core/safe_callable2d.hpp`) for every
+  connection, `call_deferred`, monitor and physics callback. godot-cpp's callable_mp reads the
+  instance id through its raw pointer in `is_valid()`, and a signal emission snapshots its slots
+  first: a game handler that frees the plugin object earlier in the same emission (a SceneTree
+  frame signal, a shared resource's `changed`) made Godot call into freed memory (ASan; pinned by
+  `integration/test_stale_plugin_callables.gd`, run it under ASan after touching a connection).
+- Shipped manifests say `reloadable = false` (`export_plugin.py` and the release workflow force
+  it): with hot reload on, an editor's first launch of a fresh project copy hot-reloaded the
+  extension and corrupted the heap (5 of 20 launches aborted; 0 of 20 with it off). Hot reload
+  is a local opt-in for C++ iteration (`toggle_reloadable.py`), never a release setting.
 - Never bind a typed Node/Object pointer parameter: godot-cpp converts the
   argument through the object's raw pointer before the plugin runs, so a
   freed node a script still holds is read after free (it crashed in
