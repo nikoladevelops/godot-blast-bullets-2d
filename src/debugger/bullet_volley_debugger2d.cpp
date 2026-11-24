@@ -28,6 +28,17 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
+BulletVolleyDebugger2D::~BulletVolleyDebugger2D() {
+	// Only the server items: the container's connections went with this
+	// object, and nothing here runs user code.
+	if (RenderingServer::get_singleton() == nullptr) {
+		return;
+	}
+	for (DebugMesh2D &mesh : debugger_multimeshes) {
+		free_debug_mesh(mesh);
+	}
+}
+
 void BulletVolleyDebugger2D::configure(Node *new_container_to_debug, const String &new_debugger_name, const Color &new_debugger_color) {
 	// Re-configuring while enabled would leave the old container's signals
 	// connected, so shut down first instead of leaking stale callbacks.

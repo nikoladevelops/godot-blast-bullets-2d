@@ -27,6 +27,10 @@ class BulletVolleyDebugger2D : public Node {
 	GDCLASS(BulletVolleyDebugger2D, Node)
 
 public:
+	// Frees the canvas items still drawn: a debugger freed while it draws
+	// (by a script, or with its factory at a scene change) must not leak them.
+	~BulletVolleyDebugger2D();
+
 	// Handles movement of the debug multimeshes
 	virtual void _physics_process(double delta) override;
 

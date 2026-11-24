@@ -140,6 +140,29 @@ func test_the_debugger_draws_without_child_nodes() -> void:
 	assert_eq("\n".join(problems), "", "the debugger keeps working")
 
 
+## A debugger that goes while it draws (a script frees it, or its factory
+## goes with a scene change while the overlay is on) takes its canvas items
+## along: the runner's exit check fails the file on any leaked RID.
+func test_a_freed_drawing_debugger_leaks_no_canvas_item() -> void:
+	for i in 3:
+		factory.spawn_volley(H.make_volley_data(3, 0.0, 20.0))
+	factory.is_debugger_enabled = true
+	await physics(2)
+	assert_eq(factory.debug_get_debugger_meshes().size(), 3, "one drawn mesh per volley")
+	factory.get_node("BulletVolleysDebugger").free()
+	await idle(2)
+	var other := BulletFactory2D.new()
+	add(other)
+	await idle(1)
+	for i in 4:
+		other.spawn_volley(H.make_volley_data(3, 0.0, 20.0))
+	other.is_debugger_enabled = true
+	await physics(2)
+	assert_eq(other.debug_get_debugger_meshes().size(), 4, "the second factory draws too")
+	other.free() # a scene change with the overlay on
+	await idle(2)
+
+
 ## A SceneTree.node_added handler that queue-frees the factory while the
 ## factory adds one of its own nodes (a laser, a pre-pooled attachment, the
 ## first sound voice/container) must be survived: the operation finishes on
