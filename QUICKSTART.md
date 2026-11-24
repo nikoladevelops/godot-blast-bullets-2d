@@ -126,8 +126,8 @@ $Boss.emitter_enabled = true                             # timing: $Boss.emitter
 - **Structural calls** (`reset`, `free_*`, `populate_*`) are refused inside the plugin's callbacks (signal handlers, attachment and timer callbacks) and Godot's physics query flush: use `call_deferred(...)` or the `*_deferred` versions there. Anywhere else they run at once.
 - `free()` inside a plugin callback acts like `queue_free()` (gone at the end of the frame). A pooled volley can be handed out again later, so do not keep a stale reference to an expired one.
 - A spawner that is not ready, has no factory or no spawn data skips its shot and says why in `volley_skipped`. Check the editor warnings on the node (`get_setup_warnings()`).
-- Not supported: Y-sort, polygon collision shapes, bullet-to-bullet collision, save/load of live bullets.
+- Not supported: Y-sort, polygon collision shapes, save/load of live bullets. Bullets never collide with bullets through physics: bullets that cancel or bounce off each other (and off laser beams) use the **Clash** group (`clash_enabled` + a `BulletClash2D`), inside one factory.
 
 ## Where next
 
-[README.md](README.md) for the full feature list and installation, the in-editor class docs for every property, and `test_project/` for a runnable benchmark scene.
+[README.md](README.md) for the full feature list and installation, the in-editor class docs for every property, and `test_project/` (press F5): a launcher with three small games, sixteen examples (one feature each, every input listed on screen), a stress test and the test lab. F2 in any of them opens the live inspector.

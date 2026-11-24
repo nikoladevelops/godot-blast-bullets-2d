@@ -60,7 +60,7 @@ Every clip and screenshot below is **Arcane Barrage**, a complete bullet-hell ga
 
 ## Learn from the examples
 
-Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, fifteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, sixteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
 ### Three small games ([`test_project/examples/games/`](test_project/examples/games))
 
@@ -69,7 +69,7 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 | <img src="showcase/screenshots/neon_bastion.jpg" alt="Neon Bastion, a tower defense" width="250"/> | <img src="showcase/screenshots/starfall.jpg" alt="Starfall, a bullet hell" width="250"/> | <img src="showcase/screenshots/void_runner.jpg" alt="Void Runner, a shmup" width="250"/> |
 | **Neon Bastion**, a tower defense. Five towers, each one spawner set up in the inspector: aimed bolts, homing missiles that split into shards, a tracking laser that pierces, shells that burst into rings, a shield of orbiting orbs. Ten waves, build / upgrade / sell. | **Starfall**, a bullet hell. Three stages and three bosses described as data (a boss attack is a Dictionary of spawner properties): emitter bullets, a homing flock, sweeping lasers. Graze for score; a bomb turns every bullet into gems. | **Void Runner**, a shmup. Formations fly along curves, carriers drop power-ups that upgrade the player's weapon spawners, a mid-boss and a final boss. |
 
-The games share a little code worth stealing: one hit handler on the factory for every bullet, a data-driven boss, a stage timeline, hit-stop through `BulletFactory2D.time_scale`, a pause menu (pausing the tree pauses the bullet world with it).
+The games share a little code worth stealing: one hit handler on the factory for every bullet, a data-driven boss, a stage timeline, hit-stop through `BulletFactory2D.hit_stop`, a pause menu (pausing the tree pauses the bullet world with it).
 
 ### Sixteen examples ([`test_project/examples/`](test_project/examples))
 
@@ -678,7 +678,7 @@ Not covered yet: the recipe restores position, velocity and lifetime only, so ho
 ## Rules worth knowing
 
 - **Inside the plugin's callbacks** (signal handlers, attachment and timer callbacks, a resource being released) and inside Godot's physics query flush, structural calls (`reset()`, `free_*()`, `populate_*()`, `set_collision_shape_runtime()`) are refused with one error: run them with `call_deferred(...)` or their `*_deferred` versions (for example `factory.reset_deferred()`). Everywhere else they run at once, a physics frame included. Editing bullets, spawning and clearing work anywhere.
-- **`free()` inside a plugin callback acts like `queue_free()`**: the volley, laser, spawner or factory stays valid until the end of the frame, then it is gone (Godot's own advice for freeing during a signal). Better, let the pool handle volleys. A volley returned to the pool is a stale handle: do not keep using a reference after its bullets are gone.
+- **`free()` inside a plugin callback acts like `queue_free()`**: the volley, laser, spawner or factory stays valid until the end of the frame, then it is gone (Godot's own advice for freeing during a signal). Better, let the pool handle volleys. A volley returned to the pool is a stale handle: do not keep using a reference after its bullets are gone (its writes are refused, and nodes you parented to it are freed with that life). For visuals that ride bullets, use attachments.
 - **Duplicate shared resources before editing them from code** (`data.duplicate()`), or every spawner using them changes.
 - **Your scripts may use `_ready()`, `_process()` and `_physics_process()`** on the factory and spawners: the plugin does its work through notifications, so both run.
 - **Collision signals arrive during the physics step** and the bullet is alive in the handler. Whether it dies is decided afterwards: lower its hit count in the handler (`volley.set_bullet_collision_count(bullet_index, 0)`) and it survives.
@@ -764,7 +764,7 @@ You only need this to change the C++ code.
 
 - **Easiest:** fork the repository and run the **Build GDExtension Cross Platform Plugin** workflow in the GitHub Actions tab: it builds every platform and packages the zip ([godot-plus-plus template](https://github.com/nikoladevelops/godot-plus-plus)).
 - **Locally:** `python3 setup.py` opens a menu for the Godot path, builds, icons and docs. For scripts and CI: `GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py`.
-- **Tests:** `python3 tools/run_tests.py` runs every suite headless (about 30 s); `python3 tools/run_release_tests.py` runs them against the release build. Every push runs both, plus format, portability and editor checks, in the [Tests workflow](.github/workflows/tests.yml). [AGENTS.md](AGENTS.md) describes how the code base is organized and how changes are proven.
+- **Tests:** `python3 tools/run_tests.py` runs every suite headless (about a minute); `python3 tools/run_release_tests.py` runs them against the release build. Every push runs both, plus format, portability and editor checks, in the [Tests workflow](.github/workflows/tests.yml). [AGENTS.md](AGENTS.md) describes how the code base is organized and how changes are proven.
 - **The test project imports on one thread** (`editor/import/use_multiple_threads = false` in `test_project/project.godot`): Godot 4.7's threaded first import of a freshly cloned project sometimes crashes the editor (a race inside Godot that also happens without this plugin; reopening works). Your own projects keep Godot's default.
 
 ## Support
