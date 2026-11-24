@@ -58,10 +58,16 @@ inline bool pattern_split_frame_scale2d(int source, const godot::Transform2D &fr
 // aimed slot then faces the real point exactly (the map turned it away under
 // a non-uniform, skewed or mirrored frame). Unchanged when not invertible.
 inline godot::Vector2 pattern_unmap_point2d(const godot::Vector2 &point, const godot::Vector2 &origin, const godot::Transform2D &map) {
+	if (map.determinant() == (real_t)0.0) {
+		return point; // singular in float32 (an extreme stretch): affine_inverse() would print an engine error
+	}
 	const godot::Vector2 q = origin + map.affine_inverse().basis_xform(point - origin);
 	return q.is_finite() ? q : point;
 }
 inline godot::Vector2 pattern_unmap_direction2d(const godot::Vector2 &direction, const godot::Transform2D &map) {
+	if (map.determinant() == (real_t)0.0) {
+		return direction;
+	}
 	const godot::Vector2 q = map.affine_inverse().basis_xform(direction);
 	return (q.is_finite() && q.length_squared() > (real_t)0.0) ? q.normalized() : direction;
 }

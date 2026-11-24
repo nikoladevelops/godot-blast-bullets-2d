@@ -357,3 +357,24 @@ func test_preview_arrows_follow_the_flight_under_any_scale(cls: String = use_par
 		if worst > 0.01:
 			report.append("%s: %.2f deg" % [scale_v, worst])
 	assert_eq(", ".join(report), "", "every drawn arrow points along its shot's flight")
+
+
+## An extremely stretched generator (every finite scale is legal) whose frame
+## map is singular in float32: the Aimed and Corridor aims stay as they are,
+## never an engine "det == 0" error per rebuild and per shot.
+func test_a_numerically_singular_generator_aims_without_engine_errors(source: int = use_parameters([BulletSpawner2D.PATTERN_FROM_HELPER_AIMED, BulletSpawner2D.PATTERN_FROM_HELPER_CORRIDOR])) -> void:
+	var gen: Node2D = add(Node2D.new())
+	gen.position = Vector2(100, 300)
+	gen.scale = Vector2(0.00001, 10000.0)
+	gen.rotation = 0.001
+	var target: Node2D = add(Node2D.new())
+	target.position = Vector2(500, 300)
+	var sp := make_preview_spawner(source, 12)
+	sp.set_transforms_generator(gen)
+	if source == BulletSpawner2D.PATTERN_FROM_HELPER_AIMED:
+		sp.helper_aimed_target = sp.get_path_to(target)
+	await idle(4)
+	gen.rotation = 0.5
+	await idle(4)
+	sp.collect_spawn_transforms()
+	expect_no_errors()
