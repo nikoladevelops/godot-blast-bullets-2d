@@ -419,6 +419,19 @@ void BulletVolley2D::set_up_area(const int collision_layer, const int collision_
 	}
 }
 
+void BulletVolley2D::move_area_to_space(const RID &space) {
+	if (physics_server == nullptr || !area.is_valid() || !space.is_valid()) {
+		return;
+	}
+	if (pending_area_space.is_valid()) {
+		pending_area_space = space; // joins the new space once posed
+	}
+	if (area_space.is_valid() && area_space != space) {
+		physics_server->area_set_space(area, space);
+		area_space = space;
+	}
+}
+
 void BulletVolley2D::attach_area_to_space() {
 	if (!pending_area_space.is_valid() || physics_server == nullptr || !area.is_valid()) {
 		return;

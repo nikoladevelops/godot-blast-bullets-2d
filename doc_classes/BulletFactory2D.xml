@@ -911,7 +911,7 @@
 			<return type="void" />
 			<param index="0" name="new_physics_space" type="RID" />
 			<description>
-				Sets the world physics space that the bullets interact in. Set it before spawning: it applies to subsequently spawned bullets, already spawned areas stay in their space. Invalid RIDs are rejected with an error.
+				Sets the world physics space that the bullets interact in. Set it before spawning: it applies to subsequently spawned bullets, already spawned areas stay in their space. Invalid RIDs are rejected with an error. Without a call here the factory uses its World2D's space and follows the factory into another world (a SubViewport): the bullets already flying move with it, like an [Area2D]'s. A space set here is kept through such moves.
 			</description>
 		</method>
 		<method name="spawn_laser">

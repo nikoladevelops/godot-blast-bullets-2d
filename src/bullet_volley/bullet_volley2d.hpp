@@ -1223,6 +1223,9 @@ public:
 	RID area_space;
 	RID pending_area_space;
 
+	// The factory moved into another world: the area joins its space (no user code).
+	void move_area_to_space(const RID &space);
+
 	// Saves whether the bullets can detect bodies or not
 	bool monitorable = false;
 	// Continuous collision (bullet_volley2d_ccd.cpp): a bullet that moved

@@ -669,6 +669,12 @@ public:
 
 	// The physics space where the bullet multimeshes are interacting with the world
 	RID physics_space;
+	// The space came from the factory's World2D (not set_physics_space): a
+	// factory moved into another world follows it, and every volley's area
+	// moves at the next sweep start (outside the physics query flush).
+	bool physics_space_from_world = false;
+	bool physics_space_moved = false;
+	void follow_world_physics_space();
 	RID get_physics_space() const;
 	void set_physics_space(RID new_space_rid);
 

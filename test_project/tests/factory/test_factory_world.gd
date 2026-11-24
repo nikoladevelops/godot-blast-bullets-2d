@@ -720,3 +720,52 @@ func test_a_clear_announces_exactly_the_bullets_it_took(path: String = use_param
 	assert_eq(announced, left, "%s: the announcement names exactly the bullets that left" % path)
 	factory.debug_set_bullet_event_log_enabled(false)
 	AttachmentFreeVolleyProbe2D.volley = null
+
+
+## A factory moved into another World2D (a SubViewport) collides in the world
+## it is in now: its new bullets, and the ones already flying (their areas
+## move with it, like an Area2D node's). It kept the space of the world it
+## was ready in, so its bullets hit the old world's walls.
+func test_a_factory_moved_to_another_world_collides_there() -> void:
+	var vp := SubViewport.new()
+	vp.world_2d = World2D.new()
+	add(vp)
+	await idle(2)
+	var mk_wall := func(parent: Node, wall_name: String) -> StaticBody2D:
+		var w := StaticBody2D.new()
+		w.name = wall_name
+		w.position = Vector2(100, 0)
+		w.collision_layer = 4
+		var col := CollisionShape2D.new()
+		col.shape = RectangleShape2D.new()
+		col.shape.size = Vector2(20, 400)
+		w.add_child(col)
+		parent.add_child(w)
+		return w
+	var old_wall: StaticBody2D = mk_wall.call(self, "OldWorldWall")
+	var new_wall: StaticBody2D = mk_wall.call(vp, "NewWorldWall")
+	await physics(2)
+	var hits := []
+	factory.body_entered.connect(func(body: Node, _v: BulletVolley2D, _i: int) -> void: hits.append(body.name))
+	var d := H.make_volley_data(1, 300.0, 5.0)
+	d.monitorable = true
+	d.set_collision_mask_from_array([3])
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.transforms = [Transform2D(0.0, Vector2(-200, 0))]
+	var flying := factory.spawn_volley(d) # flying before the move
+	await physics(1)
+	factory.get_parent().remove_child(factory)
+	vp.add_child(factory)
+	await idle(1)
+	d.transforms = [Transform2D(0.0, Vector2(0, 0))]
+	factory.spawn_volley(d) # spawned after the move
+	for i in 60:
+		await physics(1)
+	assert_true(is_instance_valid(flying), "the flying volley lives on")
+	assert_false(hits.has(&"OldWorldWall"), "nothing hits the old world's wall: %s" % [hits])
+	assert_eq(hits.count(&"NewWorldWall"), 2, "both bullets hit the new world's wall: %s" % [hits])
+	factory.get_parent().remove_child(factory)
+	add(factory)
+	await idle(1)
+	old_wall.queue_free()
+	new_wall.queue_free()

@@ -299,6 +299,7 @@ void BulletFactory2D::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_ENTER_TREE) {
 		factories_in_tree.push_back(this);
+		follow_world_physics_space(); // a move into another World2D (after ready)
 		// The physics flush runs before the SceneTree's physics_frame
 		// (core/physics_flush2d.hpp): runtime only, the editor has no flush.
 		if (!Engine::get_singleton()->is_editor_hint()) {
@@ -449,6 +450,7 @@ void BulletFactory2D::native_ready() {
 			return;
 		}
 		physics_space = world->get_space();
+		physics_space_from_world = true;
 	}
 
 	all_volleys.reserve(2048);
@@ -662,6 +664,16 @@ void BulletFactory2D::native_physics_process(double delta) {
 	// none of the sweep's own writes is ever deferred (core/physics_flush2d.hpp).
 	PhysicsFlush2D::note_scene_physics_frame();
 	flush_physics_sync();
+	if (physics_space_moved) {
+		// The factory entered another world: every area (flying, parked,
+		// pooled) moves with it, like an Area2D node's. No user code.
+		physics_space_moved = false;
+		for (BulletVolley2D *volley : all_volleys) {
+			if (volley != nullptr) {
+				volley->move_area_to_space(physics_space);
+			}
+		}
+	}
 	resolve_physics_interpolation();
 	advance_hit_stop(delta); // real time: the countdown never slows itself
 	struct SweepScope {
@@ -806,6 +818,19 @@ void BulletFactory2D::set_physics_space(RID new_space_rid) {
 		return;
 	}
 	physics_space = new_space_rid;
+	physics_space_from_world = false; // the developer's space: kept through tree moves
+}
+
+void BulletFactory2D::follow_world_physics_space() {
+	if (!physics_space_from_world || !is_inside_tree()) {
+		return;
+	}
+	const Ref<World2D> world = get_world_2d();
+	if (world.is_null() || !world->get_space().is_valid() || world->get_space() == physics_space) {
+		return;
+	}
+	physics_space = world->get_space();
+	physics_space_moved = true;
 }
 
 void BulletFactory2D::teleport_shift_all_bullets(const Vector2 &shift_amount) {
