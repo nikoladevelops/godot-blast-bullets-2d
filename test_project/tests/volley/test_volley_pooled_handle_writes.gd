@@ -204,3 +204,24 @@ func test_a_timer_on_a_pooled_handle_is_refused() -> void:
 	for k in 12:
 		await physics(1)
 	assert_eq(_calls, [], "nothing ran while pooled")
+
+
+## The fade and ramp setters refuse a pooled handle like every mutator: the
+## ramp was kept by the pool (a life's resource) and the base modulate wrote
+## the pooled node.
+func test_fade_setters_refuse_a_pooled_handle() -> void:
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 30.0))
+	v.clear_all_bullets()
+	assert_eq(v.debug_get_life_state(), "pooled", "pooled")
+	var g := Gradient.new()
+	var g_ref: WeakRef = weakref(g)
+	v.set_modulate_ramp(g)
+	v.set_fade_base_modulate(Color(1, 0, 0, 1))
+	v.set_fade_in_sec(0.5)
+	v.set_fade_out_sec(0.5)
+	v.set_override_frame_color(true)
+	expect_errors_containing("this handle is stale", 5)
+	g = null
+	assert_null(g_ref.get_ref(), "the pool keeps no gradient")
+	assert_eq(v.debug_check_invariants(), "", "the pooled volley holds nothing of a life")
+	assert_eq(v.self_modulate, Color(1, 1, 1, 1), "the pooled node stays neutral")

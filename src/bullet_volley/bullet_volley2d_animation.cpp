@@ -182,6 +182,9 @@ double BulletVolley2D::get_fade_in_sec() const {
 }
 
 void BulletVolley2D::set_fade_in_sec(double value) {
+	if (reject_pooled_handle("set_fade_in_sec")) {
+		return;
+	}
 	if (!Math::is_finite(value) || value < 0.0) {
 		UtilityFunctions::push_error("BulletVolley2D: fade_in_sec must be finite and >= 0, keeping the old value.");
 		return;
@@ -194,6 +197,9 @@ double BulletVolley2D::get_fade_out_sec() const {
 }
 
 void BulletVolley2D::set_fade_out_sec(double value) {
+	if (reject_pooled_handle("set_fade_out_sec")) {
+		return;
+	}
 	if (!Math::is_finite(value) || value < 0.0) {
 		UtilityFunctions::push_error("BulletVolley2D: fade_out_sec must be finite and >= 0, keeping the old value.");
 		return;
@@ -206,6 +212,9 @@ Ref<Gradient> BulletVolley2D::get_modulate_ramp() const {
 }
 
 void BulletVolley2D::set_modulate_ramp(const Ref<Gradient> &value) {
+	if (reject_pooled_handle("set_modulate_ramp")) {
+		return;
+	}
 	fade_modulate_ramp = value;
 }
 
@@ -214,6 +223,9 @@ Color BulletVolley2D::get_fade_base_modulate() const {
 }
 
 void BulletVolley2D::set_fade_base_modulate(const Color &value) {
+	if (reject_pooled_handle("set_fade_base_modulate")) {
+		return;
+	}
 	if (!color_is_finite2d(value)) {
 		UtilityFunctions::push_error("BulletVolley2D: fade_base_modulate must be finite, keeping the old value.");
 		return;
@@ -236,6 +248,9 @@ bool BulletVolley2D::get_override_frame_color() const {
 }
 
 void BulletVolley2D::set_override_frame_color(bool value) {
+	if (reject_pooled_handle("set_override_frame_color")) {
+		return;
+	}
 	if (anim_override_frame_color == value) {
 		return;
 	}
