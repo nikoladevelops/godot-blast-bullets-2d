@@ -39,12 +39,23 @@ inline void run_user_code2d(F &&fn) {
 	fn();
 }
 
+// The object `self_id` was read from still exists. Godot never resolves an
+// id again once its object is freed (the id carries a validator, also when a
+// new object reuses the slot: probed over 2000 free/alloc rounds), so for an
+// id taken from a live object this answers ObjectDB::get_instance(id) == it
+// without godot-cpp's instance binding lookup (an engine mutex per call: about
+// 130 instructions plus the lock, per volley several times per tick).
+inline bool object_id_alive2d(uint64_t self_id) {
+	return ::godot::gdextension_interface::object_get_instance_from_id(self_id) != nullptr;
+}
+
 // After user code: `self` was deleted, or freed inside the scope (refused and
 // queued), or queue_freed. Either way the running operation stops touching
-// it, exactly where a deletion used to stop it. The ObjectDB lookup comes
-// first: a deleted `self` is never dereferenced.
+// it, exactly where a deletion used to stop it. The id lookup comes first: a
+// deleted `self` is never dereferenced. `self_id` must be `self`'s own id,
+// read while it was alive (every caller passes its captured self id).
 inline bool user_code_freed2d(const godot::Node *self, uint64_t self_id) {
-	return godot::ObjectDB::get_instance(godot::ObjectID(self_id)) != static_cast<const godot::Object *>(self) || self->is_queued_for_deletion();
+	return !object_id_alive2d(self_id) || self->is_queued_for_deletion();
 }
 
 } // namespace BlastBullets2D

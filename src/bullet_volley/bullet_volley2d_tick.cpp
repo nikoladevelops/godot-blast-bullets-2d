@@ -14,10 +14,8 @@ using namespace godot;
 namespace BlastBullets2D {
 
 bool BulletVolley2D::tick_may_continue(uint64_t self_id) const {
-	if (user_code_freed2d(this, self_id)) {
-		return false;
-	}
-	if (is_queued_for_deletion() || !factory_alive()) {
+	// user_code_freed2d already refuses a volley queued for deletion.
+	if (user_code_freed2d(this, self_id) || !factory_alive()) {
 		return false;
 	}
 	return bullet_factory == nullptr || !bullet_factory->is_bullet_processing_paused();

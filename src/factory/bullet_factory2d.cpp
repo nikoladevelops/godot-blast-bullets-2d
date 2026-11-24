@@ -80,7 +80,12 @@ double BulletFactory2D::volley_time_factor(const BulletVolley2D &volley) const {
 	double factor = time_scale * volley.own_time_scale;
 	const uint64_t scale_owner = volley.owner_spawner_id != 0 ? volley.owner_spawner_id : volley.pickup_time_scale_owner_id;
 	if (scale_owner != 0) {
-		const PatternSpawner2D *spawner = Object::cast_to<PatternSpawner2D>(ObjectDB::get_instance(ObjectID(scale_owner)));
+		// Both ids only ever hold a spawner's own instance id (spawn_volley
+		// validates it, adopt and the shot write get_instance_id(), pickups copy
+		// their sources'), and Godot never resolves an id to another object, so
+		// a resolved id IS that spawner: a static_cast (a dynamic_cast per volley
+		// per tick was ~300 instructions, 1.6% of emitter_storm).
+		const PatternSpawner2D *spawner = static_cast<const PatternSpawner2D *>(ObjectDB::get_instance(ObjectID(scale_owner)));
 		if (spawner != nullptr) {
 			factor *= spawner->get_fired_time_factor();
 		}
