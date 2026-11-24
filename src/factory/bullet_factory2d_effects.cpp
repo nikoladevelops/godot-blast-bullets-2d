@@ -234,13 +234,21 @@ void BulletFactory2D::fx_unregister_volley(uint64_t volley_id) {
 }
 
 void BulletFactory2D::fx_unregister_volley_bake(uint64_t volley_id, int layer_index) {
+	// The bakes hold their layers: moved out first (the erase then drops
+	// nothing mid-move), dropped from a local under the guard (a script
+	// layer's PREDELETE freeing this factory is refused, then queued).
+	std::vector<FXOneShotBake> dropped;
 	for (size_t i = 0; i < fx_bakes.size();) {
 		if (fx_bakes[i].volley_id == volley_id && (layer_index < 0 || fx_bakes[i].layer_index == layer_index)) {
 			fx_erase_bake(fx_bakes[i]);
+			dropped.push_back(std::move(fx_bakes[i]));
 			fx_bakes.erase(fx_bakes.begin() + i);
 		} else {
 			++i;
 		}
+	}
+	if (!dropped.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { dropped.clear(); });
 	}
 }
 

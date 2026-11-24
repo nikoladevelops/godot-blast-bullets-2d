@@ -231,6 +231,9 @@ void BulletVolley2D::fx_reseed_from_data(const TypedArray<EffectLayerData2D> &la
 		if (user_code_freed2d(this, self_id)) {
 			return; // the factory's old bake Refs dropped a script layer's last Ref
 		}
+		if (factory_gone()) {
+			return; // that drop freed (queued) the factory: no new bakes on it
+		}
 		// Registering a bake runs no user code (its shards are canvas
 		// items); the guard stays for the layer Refs the loop copies.
 		guarded_user_call2d(this, emit_guard, [&]() {

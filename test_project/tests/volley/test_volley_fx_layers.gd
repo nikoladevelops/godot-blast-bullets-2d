@@ -1734,7 +1734,7 @@ func test_a_oneshot_effect_layer_predelede_freeing_the_volley_mid_setter_is_surv
 	check_factory_after = false
 	v.set_effect_layers([])
 	assert_gt(FreeVolleyOnPredeleteEffectLayer2D.fired, 0, "the last Ref dropped inside the setter")
-	assert_false(is_instance_valid(v), "the PREDELETE handler freed the volley")
+	assert_true(freed_or_going(v), "the PREDELETE handler freed the volley (queued inside the guarded drop: the runtime model)")
 	await idle(1)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
 	assert_not_null(quick_volley(2), "the factory still spawns")
@@ -1821,3 +1821,35 @@ func test_a_fixed_random_scale_pair_applies_its_value() -> void:
 		assert_almost_eq(found, float(pair[2]), 0.0001, "pair %s" % [pair])
 		factory.clear_sprite_effects()
 		await idle(1)
+
+
+## A scripted effect layer whose PREDELETE frees the factory, dropped when a
+## volley replaces its layers: the factory's one-shot bake list drops it from
+## a local after the erase, under its guard (it was dropped in the middle of
+## the vector's erase: double free), and the volley stops using the factory.
+func test_replaced_layers_freeing_the_factory_are_survived(release_free: bool = use_parameters([false, true])) -> void:
+	var s := GDScript.new()
+	s.source_code = "extends EffectLayerData2D\nvar target_id := 0\nvar release := false\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and target_id != 0 and is_instance_id_valid(target_id):\n\t\tif release:\n\t\t\tBulletFactory2D.debug_free_like_release(instance_from_id(target_id))\n\t\telse:\n\t\t\tinstance_from_id(target_id).free()\n"
+	assert_eq(s.reload(), OK, "the hostile layer script compiles")
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(2)
+	var v: BulletVolley2D = f.spawn_volley(H.make_volley_data(2, 0.0, 30.0))
+	await idle(1)
+	var layers: Array[EffectLayerData2D] = []
+	for trigger in [EffectLayerData2D.EFFECT_ON_HIT, EffectLayerData2D.EFFECT_ON_BOUNCE, EffectLayerData2D.EFFECT_ON_SPLIT]:
+		var layer: EffectLayerData2D = s.new() if trigger == EffectLayerData2D.EFFECT_ON_HIT else EffectLayerData2D.new()
+		layer.enabled = true
+		layer.trigger = trigger
+		layer.sprite_frames = H.make_effect_frames(2, 1.0)
+		layers.append(layer)
+	v.set_effect_layers(layers)
+	await idle(1)
+	layers[0].set("target_id", f.get_instance_id())
+	layers[0].set("release", release_free)
+	layers = []
+	await idle(1)
+	var empty: Array[EffectLayerData2D] = []
+	v.set_effect_layers(empty)
+	await idle(2)
+	assert_false(is_instance_valid(f), "the dropped layer freed the factory, survived")
