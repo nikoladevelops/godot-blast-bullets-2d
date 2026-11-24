@@ -5,6 +5,7 @@
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/emit_guard2d.hpp"
+#include "core/user_code_scope2d.hpp"
 #include "patterns/pattern_frame_scale2d.hpp"
 #include "patterns/pattern_pose2d.hpp"
 #include "patterns/patterns_internal.hpp"
@@ -312,7 +313,8 @@ PatternStateSnapshot2D PatternSpawner2D::snapshot_pattern_state() const {
 	return out;
 }
 
-void PatternSpawner2D::restore_pattern_state(const PatternStateSnapshot2D &saved, const PatternStateSnapshot2D &applied) {
+bool PatternSpawner2D::restore_pattern_state(const PatternStateSnapshot2D &saved, const PatternStateSnapshot2D &applied) {
+	const uint64_t self_id = get_instance_id();
 	begin_pattern_batch();
 	// A knob goes back when the entry changed it and it still differs (a
 	// handler that set it back already did the job).
@@ -331,10 +333,18 @@ void PatternSpawner2D::restore_pattern_state(const PatternStateSnapshot2D &saved
 		const StringName name = keys[i];
 		const Variant before = saved.others[name];
 		if (applied.others[name] != before && get(name) != before) {
-			set(name, before);
+			// The setter drops what a shot handler put there: its last Ref
+			// may run a script that frees this spawner. Inside the user-code
+			// scope that free is queued, and a queued spawner is gone from
+			// here on (the twin of apply_settings / restore_settings).
+			run_user_code2d([&]() { set(name, before); });
+			if (user_code_freed2d(this, self_id)) {
+				return false;
+			}
 		}
 	}
 	end_pattern_batch();
+	return true;
 }
 
 void PatternSpawner2D::reset_pattern_knobs_to_defaults() {

@@ -1967,7 +1967,11 @@ void PatternSpawner2D::fire_pattern_list_entry() {
 	const Variant entry = cadence.pattern_list_entries[cadence.pattern_list_cursor];
 	++cadence.pattern_list_cursor;
 	const uint32_t serial = cadence.pattern_list_serial;
+	const uint64_t self_id = get_instance_id();
 	fire_pattern_list_override(entry);
+	if (user_code_freed2d(this, self_id)) {
+		return; // gone (queued) inside the shot or its restore: no more of the list
+	}
 	if (serial != cadence.pattern_list_serial) {
 		return; // a handler stopped this list or started another one
 	}
@@ -1998,7 +2002,9 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 		const double applied_spin_phase = spin.phase;
 		const PatternStateSnapshot2D applied = snapshot_pattern_state();
 		fired = shoot_once();
-		restore_pattern_state(saved, applied);
+		if (!restore_pattern_state(saved, applied)) {
+			return fired; // the restore's dropped Resource freed this spawner
+		}
 		// Only what the entry changed goes back (a handler's own edit sticks).
 		if (applied_angle != saved_angle && spin.angle_deg == applied_angle) {
 			spin.angle_deg = saved_angle;

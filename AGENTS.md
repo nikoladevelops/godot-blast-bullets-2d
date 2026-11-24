@@ -2516,8 +2516,7 @@ budget, a fresh separating overlap still reflecting into a wall (the
 the nudged pose (documented), a zero-length Lock On beam, `is_texture_rotation_permanent`
 hitboxes of split children, Fill Inside with a large `fill_margin` costing
 seconds, a timer split refused by `split_max_pending`; pattern layouts: equal custom layer scales stacking rings, `helper_ring_random_rotation` ignored by Fill Inside, `helper_outline_layer_twist` invisible in Even Per Layer (each changes saved geometry).
-From the November 18 scans, latent (not reproduced): `fire_pattern_list_override`
-touching `this` after a setter's resource drop, an attachment re-set from
+From the November 18 scans, latent (not reproduced): an attachment re-set from
 `on_bullet_disable` filed in the new scene's pool bucket. Decided by the user's
 "good developer experience for 2D shooters" rule (2026-11-18, now §14 rows):
 the nesting text, simultaneous lists in handlers, reversing eased legs, the

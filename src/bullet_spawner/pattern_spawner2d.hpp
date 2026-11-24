@@ -1401,7 +1401,8 @@ protected:
 	// entry or a preset can touch (Bullet Patterns, Spin, spawn_data) and
 	// restore the ones the entry changed (saved vs applied) that still differ.
 	PatternStateSnapshot2D snapshot_pattern_state() const;
-	void restore_pattern_state(const PatternStateSnapshot2D &saved, const PatternStateSnapshot2D &applied);
+	// False when a dropped Resource's script freed this spawner (stop touching it).
+	bool restore_pattern_state(const PatternStateSnapshot2D &saved, const PatternStateSnapshot2D &applied);
 	// Clean presets: Bullet Patterns knobs (except the Transform subgroup
 	// and node/array wiring) and Spin back to their class defaults.
 	void reset_pattern_knobs_to_defaults();

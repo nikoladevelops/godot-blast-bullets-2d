@@ -337,3 +337,36 @@ func test_a_simultaneous_list_inside_a_shot_handler_is_refused_once() -> void:
 	expect_error_sequence(["BulletSpawner2D::spawn_pattern_list: a simultaneous list fires now, which a spawner signal handler can't do (pre_shoot, homing_targets_resolved, volley_homing_configured, volley_fired, volley_skipped, shooting_stopped, shooting_finished). Use call_deferred(\"spawn_pattern_list\", entries, true), or a sequential list (simultaneous false) that starts on the next frame."])
 	assert_signal_emit_count(sp, "pattern_list_finished", 0, "a refused list never reports finished")
 	assert_eq(sp.get_volleys_fired(), 1, "only the outer shot")
+
+
+## Restoring an override drops what a shot handler put in its place: when
+## that is the last reference of a script resource whose PREDELETE frees the
+## spawner, the restore stops there (it went on with the freed spawner:
+## heap-use-after-free). Both shoot_once_with and a pattern-list entry.
+func _spawner_freed_by_restore(via_list: bool) -> void:
+	var script := GDScript.new()
+	script.source_code = "extends BulletVolleyData2D\nvar victim: Node\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and is_instance_valid(victim):\n\t\tvictim.free()\n"
+	assert_eq(script.reload(), OK, "the hostile data script compiles")
+	var entry_data := H.make_volley_data(2, 0.0, 30.0)
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	var finished := [0]
+	sp.pattern_list_finished.connect(func() -> void: finished[0] += 1)
+	sp.volley_fired.connect(func(_v: BulletVolley2D, _n: int) -> void:
+		var hostile = script.new()
+		hostile.victim = sp
+		sp.spawn_data = hostile, CONNECT_ONE_SHOT)
+	if via_list:
+		sp.spawn_pattern_list([{"spawn_data": entry_data}], false, 0.0)
+	else:
+		assert_true(sp.shoot_once_with({"spawn_data": entry_data}), "the override fired")
+	await idle(2)
+	assert_false(is_instance_valid(sp), "the restore's dropped resource freed the spawner")
+	assert_eq(finished[0], 0, "a spawner gone mid-list reports no finished list")
+
+
+func test_a_restore_that_frees_the_spawner_ends_the_override() -> void:
+	await _spawner_freed_by_restore(false)
+
+
+func test_a_restore_that_frees_the_spawner_ends_the_list() -> void:
+	await _spawner_freed_by_restore(true)
