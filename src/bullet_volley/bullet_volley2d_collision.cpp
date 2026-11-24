@@ -481,7 +481,13 @@ void BulletVolley2D::release_volley_shape() {
 		return;
 	}
 	if (area.is_valid()) {
-		physics_server->area_clear_shapes(area);
+		// From the end, never area_clear_shapes: Godot's clear removes shape 0
+		// again and again, and every removal shifts and rescans the shapes after
+		// it (O(n^2): a 20000-bullet volley took ~300 ms to free). Removing the
+		// last shape touches nothing else; the end state is the same.
+		for (int i = physics_server->area_get_shape_count(area) - 1; i >= 0; --i) {
+			physics_server->area_remove_shape(area, i);
+		}
 	}
 	area_shape_count = 0;
 	if (volley_shape.is_valid()) {
