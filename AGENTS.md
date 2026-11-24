@@ -1378,9 +1378,9 @@ replayed once on resume.
   frame signal, a shared resource's `changed`) made Godot call into freed memory (ASan; pinned by
   `integration/test_stale_plugin_callables.gd`, run it under ASan after touching a connection).
 - Shipped manifests say `reloadable = false` (`export_plugin.py` and the release workflow force
-  it): with hot reload on, an editor's first launch of a fresh project copy hot-reloaded the
-  extension and corrupted the heap (5 of 20 launches aborted; 0 of 20 with it off). Hot reload
-  is a local opt-in for C++ iteration (`toggle_reloadable.py`), never a release setting.
+  it): with hot reload on, an editor's first launch of a fresh project copy aborted in 5 of 20
+  launches (with it off 4-7 of 30-40: the rest is Godot's threaded-import race, §31.2). Hot
+  reload is a local opt-in for C++ iteration (`toggle_reloadable.py`), never a release setting.
 - Never bind a typed Node/Object pointer parameter: godot-cpp converts the
   argument through the object's raw pointer before the plugin runs, so a
   freed node a script still holds is read after free (it crashed in
