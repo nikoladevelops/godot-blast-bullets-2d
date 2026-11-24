@@ -31,6 +31,9 @@ inline void strip_user_decorations2d(Node2D *node) {
 // removed now (the next owner never draws them) and freed at the frame's
 // end. Removing runs tree signals: callers hold the user-code scope.
 inline void free_user_children2d(Node2D *node) {
+	if (node->get_child_count(true) == 0) {
+		return; // the common release: no array built
+	}
 	const TypedArray<Node> children = node->get_children(true);
 	for (int c = 0; c < children.size(); ++c) {
 		Node *child = Object::cast_to<Node>(children[c].operator Object *());
