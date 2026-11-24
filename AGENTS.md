@@ -2399,6 +2399,7 @@ worth something only when it is REPRODUCED.
 | Godot's shape queries (`intersect_shape` with `collide_with_areas`) find an Area2D whether it is `monitorable` or not | probed 2026-11-13 |
 | `Resource.duplicate(false)` SHARES Array properties with the source (`is_same(a.arr, copy.arr)`: clearing the copy's array empties the source's; Packed arrays are copy-on-write and safe) | probed 2026-11-14 |
 | `Performance.OBJECT_RESOURCE_COUNT` counts only CACHED (path-loaded) resources: a Resource made at runtime shows up in `OBJECT_COUNT` only | probed 2026-11-14 |
+| A project's FIRST editor import (no `.godot/`: a fresh clone) sometimes aborts the editor ("double free or corruption", or a crash at exit): Godot's `ClassDB::class_get_default_property_value` fills an unlocked cache from the threaded import workers (WAV imports saving resources). Without this plugin 2 of 40 fresh launches crashed; with it 4-7 of 30-40 (the late extension load adds a script reload); with `editor/import/use_multiple_threads=false` 0 of 50. `test_project/project.godot` imports single-threaded for that reason | probed 2026-11-24 (core dumps symbolized with Godot's debuginfod build) |
 | `instance_from_id(-1)` / `is_instance_id_valid(-1)` print Godot's own `slot >= slot_max` error: a garbage id passed to a plugin call prints it too | probed 2026-11-13 |
 
 When your claim is "Godot does X", run Godot's OWN API through

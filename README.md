@@ -765,6 +765,7 @@ You only need this to change the C++ code.
 - **Easiest:** fork the repository and run the **Build GDExtension Cross Platform Plugin** workflow in the GitHub Actions tab: it builds every platform and packages the zip ([godot-plus-plus template](https://github.com/nikoladevelops/godot-plus-plus)).
 - **Locally:** `python3 setup.py` opens a menu for the Godot path, builds, icons and docs. For scripts and CI: `GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py`.
 - **Tests:** `python3 tools/run_tests.py` runs every suite headless (about 30 s); `python3 tools/run_release_tests.py` runs them against the release build. Every push runs both, plus format, portability and editor checks, in the [Tests workflow](.github/workflows/tests.yml). [AGENTS.md](AGENTS.md) describes how the code base is organized and how changes are proven.
+- **The test project imports on one thread** (`editor/import/use_multiple_threads = false` in `test_project/project.godot`): Godot 4.7's threaded first import of a freshly cloned project sometimes crashes the editor (a race inside Godot that also happens without this plugin; reopening works). Your own projects keep Godot's default.
 
 ## Support
 
