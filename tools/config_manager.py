@@ -17,7 +17,7 @@ class _PluginConfig:
             "ltoMode": "none",
             "selectedBuildProfile": "build_profile.json",
             "extensionApiPath": "godot-cpp/gdextension/extension_api.json",
-            "reloadable": True,
+            "reloadable": False,
             "editorTargetMode": "debug",
             "debugSymbols": "no"
         }
@@ -99,7 +99,7 @@ class _PluginConfig:
 
     def getReloadable(self) -> bool:
         self.reload()
-        return self.data.get("reloadable", True)
+        return self.data.get("reloadable", False)
 
     def setReloadable(self, is_reloadable: bool) -> None:
         self.data["reloadable"] = is_reloadable

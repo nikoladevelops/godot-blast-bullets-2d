@@ -2,6 +2,7 @@ import shutil
 import sys
 
 from config_manager import config
+from gdextension_file_helper import set_reloadable
 from paths import ICONS_SOURCE_DIR, PROJECT_ROOT, get_gdextension_file_path
 from scons_helpers import clear_screen
 
@@ -49,6 +50,10 @@ def package_plugin_release() -> None:
     if root_gdextension_path.exists():
         print(f"Copying manifest file: {root_gdextension_path.name}")
         shutil.copy(root_gdextension_path, plugin_target_dir / root_gdextension_path.name)
+        # A shipped plugin never hot-reloads: a GDExtension hot reload at an
+        # editor's first launch of a fresh project corrupted the heap (5 of
+        # 20 launches aborted). Hot reload stays a local opt-in (toggle_reloadable.py).
+        set_reloadable(False, plugin_target_dir / root_gdextension_path.name)
     else:
         print(f"Error: Master .gdextension file not found at {root_gdextension_path}", file=sys.stderr)
         sys.exit(1)

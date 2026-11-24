@@ -334,6 +334,8 @@ jobs:
 
           # Force .gdextension manifest entries to release mode right before copying
           python3 -c "from tools.gdextension_file_helper import force_editor_target_to_release; force_editor_target_to_release()"
+          # A shipped plugin never hot-reloads (an editor's first launch hot-reloaded it and corrupted the heap)
+          python3 -c "from tools.gdextension_file_helper import set_reloadable; set_reloadable(False)"
 
           # Copy .gdextension manifest if it exists
           if [ -f "${{ env.PLUGIN_NAME }}.gdextension" ]; then
