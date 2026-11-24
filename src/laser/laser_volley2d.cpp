@@ -327,6 +327,7 @@ void LaserVolley2D::release_life() {
 		// What a script added to the node: the next owner gets a neutral laser.
 		strip_user_decorations2d(this);
 		restore_node_baseline2d(this); // a script _get runs here
+		free_user_children2d(this); // tree signals of the removed children: user code (checked below)
 	});
 	if (user_code_freed2d(this, release_self_id)) {
 		return; // a dropped Ref's PREDELETE freed/queued this laser

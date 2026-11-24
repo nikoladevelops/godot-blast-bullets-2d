@@ -26,6 +26,22 @@ inline void strip_user_decorations2d(Node2D *node) {
 	}
 }
 
+// Child nodes: a volley or a laser owns none, so every child is a previous
+// owner's (a light, a marker a script parented). They go with that life:
+// removed now (the next owner never draws them) and freed at the frame's
+// end. Removing runs tree signals: callers hold the user-code scope.
+inline void free_user_children2d(Node2D *node) {
+	const TypedArray<Node> children = node->get_children(true);
+	for (int c = 0; c < children.size(); ++c) {
+		Node *child = Object::cast_to<Node>(children[c].operator Object *());
+		if (child == nullptr || child->get_parent() != node) {
+			continue; // a tree handler of an earlier child moved or freed it
+		}
+		node->remove_child(child);
+		child->queue_free();
+	}
+}
+
 // Node/CanvasItem/Node2D settings the plugin never seeds: a previous owner's
 // change (moved node, top_level, filtering, sorting, process mode...) must
 // not leak into the next life. Each setter runs only when the value actually

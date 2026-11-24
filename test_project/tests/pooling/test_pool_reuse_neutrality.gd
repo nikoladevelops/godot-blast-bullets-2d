@@ -775,3 +775,28 @@ func test_a_reused_volley_is_live_inside_its_visibility_handlers() -> void:
 	assert_eq(seen, {"count": 3, "indexes": [0, 1, 2], "active": true, "cleared": 3}, "live inside the handler")
 	assert_eq(v.get_active_bullet_count(), 0, "the handler's clear stuck")
 	assert_true(v.is_pooled(), "and pooled the volley again")
+
+
+## A node a script parented to a volley or a laser belongs to that life: the
+## pool frees it, so the next owner gets a node without children (it drew on
+## someone else's bullets before).
+func test_a_pooled_volley_and_laser_drop_script_added_children() -> void:
+	handle_events(factory)
+	var d := H.make_volley_data(2, 0.0, 0.1)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	var marker := Node2D.new()
+	v.add_child(marker)
+	var laser: LaserVolley2D = factory.spawn_laser(H.make_laser(0.0, 0.0, 0.1, 0.0, 50.0), [Transform2D()])
+	var glow := Node2D.new()
+	laser.add_child(glow)
+	for i in 40:
+		await physics(1)
+		if v.is_pooled() and laser.is_pooled():
+			break
+	assert_true(v.is_pooled() and laser.is_pooled(), "both lives ended")
+	await idle(2)
+	assert_false(is_instance_valid(marker), "the volley's script-added child is gone")
+	assert_false(is_instance_valid(glow), "the laser's script-added child is gone")
+	var again: BulletVolley2D = factory.spawn_volley(d)
+	assert_eq(again, v, "the pooled volley is reused")
+	assert_eq(again.get_child_count(true), 0, "and starts without children")

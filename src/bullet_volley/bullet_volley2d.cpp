@@ -366,6 +366,10 @@ void BulletVolley2D::release_life() {
 		if (user_code_freed2d(this, self_id)) {
 			return; // the script _get freed this volley
 		}
+		free_user_children2d(this); // tree signals of the removed children: user code
+		if (user_code_freed2d(this, self_id)) {
+			return; // a removed child's handler freed this volley
+		}
 		life_released = true;
 	});
 }

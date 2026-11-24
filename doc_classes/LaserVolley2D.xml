@@ -340,7 +340,7 @@
 			<return type="void" />
 			<param index="0" name="value" type="Variant" />
 			<description>
-				Stores any value with this laser (damage, team, an owner dictionary...) for signal handlers to read. The pool drops it when the laser finishes, together with metadata and groups a script added; a finished laser refuses it (a stale handle).
+				Stores any value with this laser (damage, team, an owner dictionary...) for signal handlers to read. The pool drops it when the laser finishes, together with metadata, groups and child nodes a script added (child nodes are freed); a finished laser refuses it (a stale handle).
 			</description>
 		</method>
 		<method name="set_targets">
