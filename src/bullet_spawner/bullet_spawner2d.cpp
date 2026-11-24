@@ -240,8 +240,23 @@ ShotRefusal2D BulletSpawner2D::shot_prepare() {
 	// the shot never reaches bullets already flying. The copy is cached until
 	// an in-place edit (_on_spawn_data_changed) or a swap (set_spawn_data):
 	// duplicating cost ~30 us per shot after every edit.
+	// Replacing a held Ref may drop the last one of a scripted resource whose
+	// PREDELETE frees this spawner: the drop runs as user code (queued), and
+	// a spawner gone that way fires nothing.
+	const uint64_t self_id = get_instance_id();
+	auto replace = [&](Ref<BulletVolleyData2D> &slot, const Ref<BulletVolleyData2D> &value) -> bool {
+		Ref<BulletVolleyData2D> old = slot;
+		slot = value;
+		if (old.is_null() || old == value) {
+			return true;
+		}
+		run_user_code2d([&]() { old.unref(); });
+		return !user_code_freed2d(this, self_id);
+	};
 	if (!split_enabled || split_data.is_null()) {
-		shot_volley_data = spawn_data;
+		if (!replace(shot_volley_data, spawn_data)) {
+			return ShotRefusal2D::refuse(String(), StringName("dropped"), false);
+		}
 		return ShotRefusal2D();
 	}
 	Ref<BulletVolleyData2D> volley_data;
@@ -253,10 +268,14 @@ ShotRefusal2D BulletSpawner2D::shot_prepare() {
 		if (volley_data.is_null()) {
 			return ShotRefusal2D::refuse("BulletSpawner2D::shoot_once: could not duplicate spawn_data.", StringName("no_spawn_data"), true);
 		}
-		cached_volley_template = volley_data;
+		if (!replace(cached_volley_template, volley_data)) {
+			return ShotRefusal2D::refuse(String(), StringName("dropped"), false);
+		}
 		cached_spawn_data_id = spawn_id;
 	}
-	shot_volley_data = volley_data;
+	if (!replace(shot_volley_data, volley_data)) {
+		return ShotRefusal2D::refuse(String(), StringName("dropped"), false);
+	}
 	return ShotRefusal2D();
 }
 

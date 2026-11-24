@@ -370,3 +370,95 @@ func test_a_restore_that_frees_the_spawner_ends_the_override() -> void:
 
 func test_a_restore_that_frees_the_spawner_ends_the_list() -> void:
 	await _spawner_freed_by_restore(true)
+
+
+## A data resource whose PREDELETE frees `victim` (a hostile script: every
+## Resource drop of the pattern-list machinery runs it as user code, so the
+## free is queued and the spawner stops cleanly).
+func _hostile(base: String, victim: Node) -> Resource:
+	var script := GDScript.new()
+	script.source_code = "extends %s\nvar victim: Node\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and is_instance_valid(victim):\n\t\tvictim.free()\n" % base
+	assert_eq(script.reload(), OK, "the hostile script compiles")
+	var r: Resource = script.new()
+	r.victim = victim
+	if "texture_size" in r:
+		r.texture_size = Vector2(8, 8) # drawable: no art warning
+	return r
+
+
+func _gone(sp: Variant) -> void:
+	assert_true(freed_or_going(sp), "the dropped resource freed the spawner")
+	await idle(2)
+	assert_false(is_instance_valid(sp), "gone at the end of the frame")
+	expect_no_errors()
+
+
+func test_a_new_list_dropping_the_old_entries_ends_cleanly() -> void:
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.spawn_pattern_list([{"spawn_data": _hostile("BulletVolleyData2D", sp)}], false, 10.0) # stored only
+	check_factory_after = false
+	sp.spawn_pattern_list([{"helper_bullets_amount": 3}], false, 10.0)
+	await _gone(sp)
+
+
+func test_a_simultaneous_list_dropping_the_old_entries_ends_cleanly() -> void:
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.spawn_pattern_list([{"spawn_data": _hostile("BulletVolleyData2D", sp)}], false, 10.0)
+	check_factory_after = false
+	sp.spawn_pattern_list([{"helper_bullets_amount": 3}], true)
+	await _gone(sp)
+
+
+func test_stopping_a_list_that_drops_its_entries_ends_cleanly() -> void:
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.spawn_pattern_list([{"spawn_data": _hostile("BulletVolleyData2D", sp)}], false, 10.0)
+	check_factory_after = false
+	sp.stop_pattern_list()
+	await _gone(sp)
+
+
+func test_the_override_snapshots_dropping_the_data_end_the_list() -> void:
+	var original := H.make_volley_data(2, 0.0, 30.0)
+	var sp := make_spawner(original, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	original = null
+	var hostile := _hostile("BulletVolleyData2D", sp)
+	hostile.transforms = sp.spawn_data.transforms
+	sp.spawn_data = hostile
+	hostile = null
+	# Splitting on: the shot keeps a copy, so once the handler swaps the data
+	# the hostile original lives only in the override's snapshots.
+	var stage := BulletSplitStage2D.new()
+	stage.count = 2
+	var chain := BulletSplitData2D.new()
+	chain.stages = [stage]
+	sp.split_data = chain
+	sp.split_enabled = true
+	var plain := H.make_volley_data(2, 0.0, 30.0)
+	sp.volley_fired.connect(func(_v: BulletVolley2D, _n: int) -> void: sp.spawn_data = plain, CONNECT_ONE_SHOT)
+	check_factory_after = false
+	sp.spawn_pattern_list([{"helper_bullets_amount": 3}], false, 0.0)
+	await idle(6)
+	await _gone(sp)
+
+
+func test_the_next_shot_dropping_the_last_shot_data_ends_cleanly() -> void:
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.spawn_pattern_list([{"spawn_data": _hostile("BulletVolleyData2D", sp)}], false, 0.0)
+	check_factory_after = false
+	await idle(6)
+	assert_true(is_instance_valid(sp) and not sp.is_queued_for_deletion(), "the spawner survived the list")
+	sp.shoot_once() # replaces the last shot's data: the hostile one's last Ref
+	await _gone(sp)
+
+
+func test_a_laser_override_restore_that_frees_the_spawner_ends_it() -> void:
+	var sp := LaserSpawner2D.new()
+	sp.shooting_enabled = false
+	sp.laser_data = H.make_laser(0.0, 0.0, 1.0, 0.0, 40.0)
+	add(sp)
+	handle_events(sp)
+	var entry_data := H.make_laser(0.0, 0.0, 1.0, 0.0, 40.0)
+	sp.laser_fired.connect(func(_l: LaserVolley2D, _n: int) -> void: sp.laser_data = _hostile("LaserData2D", sp), CONNECT_ONE_SHOT)
+	check_factory_after = false
+	sp.shoot_once_with({"laser_data": entry_data})
+	await _gone(sp)

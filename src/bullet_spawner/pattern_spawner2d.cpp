@@ -1833,15 +1833,21 @@ int PatternSpawner2D::spawn_pattern_list(const Array &entries, bool simultaneous
 		// skips with an error, never aborts. It walks its own copy: a list a
 		// handler starts meanwhile runs on its own.
 		cadence.pattern_list_active = false;
-		cadence.pattern_list_entries.clear();
 		cadence.pattern_list_cursor = 0;
 		cadence.pattern_list_time_left = 0.0;
+		if (!drop_pattern_list_entries(Array())) {
+			return 0; // the old entries' last Ref freed this spawner
+		}
 		const Array list = entries.duplicate();
 		const uint32_t stop_serial = cadence.pattern_list_stop_serial;
+		const uint64_t self_id = get_instance_id();
 		int fired = 0;
 		for (int i = 0; i < list.size(); ++i) {
 			if (fire_pattern_list_override(list[i])) {
 				++fired;
+			}
+			if (user_code_freed2d(this, self_id)) {
+				return fired; // gone (queued) inside the shot or its restore
 			}
 			if (cadence.pattern_list_stop_serial != stop_serial) {
 				return fired; // a handler stopped the list: nothing more, never finished
@@ -1850,7 +1856,9 @@ int PatternSpawner2D::spawn_pattern_list(const Array &entries, bool simultaneous
 		emit_on2d(this, "pattern_list_finished");
 		return fired;
 	}
-	cadence.pattern_list_entries = entries.duplicate();
+	if (!drop_pattern_list_entries(entries.duplicate())) {
+		return 0; // the old entries' last Ref freed this spawner
+	}
 	cadence.pattern_list_interval_sec = interval_sec;
 	cadence.pattern_list_cursor = 0;
 	cadence.pattern_list_time_left = 0.0;
@@ -1863,10 +1871,22 @@ void PatternSpawner2D::stop_pattern_list() {
 	++cadence.pattern_list_serial;
 	++cadence.pattern_list_stop_serial;
 	cadence.pattern_list_active = false;
-	cadence.pattern_list_entries.clear();
 	cadence.pattern_list_cursor = 0;
 	cadence.pattern_list_time_left = 0.0;
+	if (!drop_pattern_list_entries(Array())) {
+		return; // the entries' last Ref freed this spawner
+	}
 	refresh_process_state();
+}
+
+// Stores `entries` as the list and drops the old one as user code (an entry's
+// last Ref may run a script that frees this spawner). False when it did.
+bool PatternSpawner2D::drop_pattern_list_entries(const Array &entries) {
+	const uint64_t self_id = get_instance_id();
+	Array old = cadence.pattern_list_entries;
+	cadence.pattern_list_entries = entries;
+	run_user_code2d([&]() { old.clear(); });
+	return !user_code_freed2d(this, self_id);
 }
 
 bool PatternSpawner2D::is_pattern_list_active() const {
@@ -1991,8 +2011,20 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 	// next normal shot rebakes from the spawner's own configuration.
 	// Only what the entry changed goes back: a shot handler's own edits to
 	// other knobs stick.
+	const uint64_t self_id = get_instance_id();
 	begin_pattern_batch();
-	const PatternStateSnapshot2D saved = snapshot_pattern_state();
+	PatternStateSnapshot2D saved = snapshot_pattern_state();
+	PatternStateSnapshot2D applied;
+	// The snapshots hold Refs to the data the shot replaced (a handler may
+	// have swapped it): their last Ref may run a script that frees this
+	// spawner, so they drop as user code, on every way out.
+	auto drop_snapshots = [&]() -> bool {
+		run_user_code2d([&]() {
+			saved.others.clear();
+			applied.others.clear();
+		});
+		return !user_code_freed2d(this, self_id);
+	};
 	// The spin angle is state a preset entry resets: it comes back too.
 	const double saved_angle = spin.angle_deg;
 	const double saved_spin_phase = spin.phase;
@@ -2000,9 +2032,10 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 	if (apply_pattern_list_entry(entry, caller)) {
 		const double applied_angle = spin.angle_deg;
 		const double applied_spin_phase = spin.phase;
-		const PatternStateSnapshot2D applied = snapshot_pattern_state();
+		applied = snapshot_pattern_state();
 		fired = shoot_once();
 		if (!restore_pattern_state(saved, applied)) {
+			drop_snapshots();
 			return fired; // the restore's dropped Resource freed this spawner
 		}
 		// Only what the entry changed goes back (a handler's own edit sticks).
@@ -2014,6 +2047,7 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 		}
 	}
 	end_pattern_batch();
+	drop_snapshots();
 	return fired;
 }
 

@@ -1403,6 +1403,7 @@ protected:
 	PatternStateSnapshot2D snapshot_pattern_state() const;
 	// False when a dropped Resource's script freed this spawner (stop touching it).
 	bool restore_pattern_state(const PatternStateSnapshot2D &saved, const PatternStateSnapshot2D &applied);
+	bool drop_pattern_list_entries(const Array &entries);
 	// Clean presets: Bullet Patterns knobs (except the Transform subgroup
 	// and node/array wiring) and Spin back to their class defaults.
 	void reset_pattern_knobs_to_defaults();
