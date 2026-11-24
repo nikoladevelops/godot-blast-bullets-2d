@@ -1187,6 +1187,9 @@ int BulletSpawner2D::retarget_live_volleys() {
 		// reached distance, auto-pop, or orbit settings mid-fight would only
 		// ever affect future volleys.
 		apply_steering_to_volley(volley);
+		// The rewrite below decides each orbiting bullet's lock by its policy:
+		// a policy written since the last pass must rule this one.
+		sync_orbit_lock_policy(volley);
 		if (keep_queue) {
 			// Nothing to rewrite.
 		} else if (homing_mode == HOMING_SHARED) {
@@ -1288,6 +1291,20 @@ void BulletSpawner2D::apply_steering_to_volley(BulletVolley2D *volley) const {
 	}
 }
 
+// Orbiting bullets take the current lock policy before a queue rewrite
+// consults it (apply_orbiting_to_volley afterwards sets the rest).
+void BulletSpawner2D::sync_orbit_lock_policy(BulletVolley2D *volley) const {
+	if (!orbiting_enabled) {
+		return;
+	}
+	const int bullet_count = volley->get_amount_bullets();
+	for (int i = 0; i < bullet_count; ++i) {
+		if (volley->is_bullet_status_enabled(i) && volley->bullet_is_orbiting_enabled(i)) {
+			volley->bullet_set_orbiting_lock_policy(i, orbiting_lock_policy);
+		}
+	}
+}
+
 void BulletSpawner2D::apply_orbiting_to_volley(BulletVolley2D *volley) const {
 	// No direction is skipped: DontMove = escort (fixed ring slot, follows the
 	// target without circling), armed through the same engine path below.
@@ -1362,6 +1379,7 @@ void BulletSpawner2D::apply_volley_homing_and_orbiting(BulletVolley2D *bullets, 
 	Array resolved_targets;
 	if (homing_enabled) {
 		apply_steering_to_volley(bullets);
+		sync_orbit_lock_policy(bullets); // a live re-arm: the rewrite reads the policy
 		// The volley instance is freshly spawned/enabled, so both deques are
 		// empty: replace (clear + push) keeps that invariant explicit and
 		// stays correct even if the pool ever changes.

@@ -200,6 +200,34 @@ func test_a_retarget_onto_the_same_target_never_stalls_an_orbit(policy: int = us
 	assert_true(v.bullet_is_orbiting_locked(0), "circling after the retarget")
 
 
+## A lock policy written on a live weapon (a level-up upgrade) rules the very
+## next retarget pass: the pass re-applies orbit tuning, and its own lock
+## decision must already use the new policy (it used the old one, so a ring
+## switched to StayLocked was unlocked once more, and one switched to
+## RelockAlways stayed locked through a whole pass).
+func test_a_live_lock_policy_change_rules_the_next_retarget_pass() -> void:
+	var o: Array = _orbiter(BulletVolley2D.RelockAlways)
+	var s: BulletSpawner2D = o[0]
+	var v: BulletVolley2D = o[1]
+	var locked := func() -> int:
+		var n := 0
+		for i in v.get_amount_bullets():
+			if v.bullet_is_orbiting_locked(i):
+				n += 1
+		return n
+	for f in 120:
+		await physics(1)
+	assert_eq(locked.call(), 4, "the ring circles")
+	s.orbiting_lock_policy = BulletVolley2D.StayLocked
+	assert_eq(s.retarget_live_volleys(), 1, "the pass reached the volley")
+	assert_eq(locked.call(), 4, "StayLocked: the first pass after the switch keeps every lock")
+	s.orbiting_lock_policy = BulletVolley2D.RelockAlways
+	assert_eq(s.retarget_live_volleys(), 1, "the pass reached the volley")
+	assert_eq(locked.call(), 0, "RelockAlways: the first pass after the switch drops every lock")
+	await physics(2)
+	assert_eq(locked.call(), 4, "and the ring re-acquires its radius")
+
+
 func test_the_lock_tick_moves_a_full_step() -> void:
 	# Arriving at the ring: the tick that locks moves the bullet as far as
 	# any other tick (onto the ring, then along it), never only the last

@@ -705,6 +705,7 @@ protected:
 	// updated in place (re-enabling would warn and keep stale values).
 	// Skipped entirely for DontMove.
 	void apply_orbiting_to_volley(BulletVolley2D *volley) const;
+	void sync_orbit_lock_policy(BulletVolley2D *volley) const;
 	// Applies the homing + orbiting configuration to a freshly spawned
 	// (or pool-reused) volley: steering props, resolved targets (pushed
 	// before orbiting so rings can lock immediately), orbiting, signal
