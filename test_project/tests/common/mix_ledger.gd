@@ -273,6 +273,12 @@ func _check_report(label: String, trigger: int, sound: bool, volley: int, life: 
 		return
 	var deaths: Dictionary = _DEATH_SOUND if sound else _DEATH_EFFECT
 	if deaths.has(trigger):
+		# A death and a wake in one frame (clear, then enable_bullet): the
+		# death belongs to the interval that closed then, not the re-opened one.
+		for other in _intervals.get(_key(volley, bullet), []):
+			if int(other[2]) == life and int(other[0]) <= frame and int(other[1]) == frame and (deaths[trigger] as Array).has(other[4]):
+				iv = other
+				break
 		if int(iv[1]) != frame or not (deaths[trigger] as Array).has(iv[4]):
 			_problem("%s for bullet %d of volley %d, which left by '%s' at frame %d" % [label, bullet, volley, iv[4], int(iv[1])])
 		var k := "%s:%d:%d:%d:%s" % [_key(volley, bullet), life, int(iv[0]), trigger, "s" if sound else "e"]
