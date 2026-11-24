@@ -36,6 +36,7 @@
 #include "data/effect_layer_data2d.hpp"
 #include "data/laser_data2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
+#include "factory/clash_pair_set2d.hpp"
 #include "factory/emit_queue2d.hpp"
 #include "factory/flock_solver2d.hpp"
 #include "factory/graze_detector2d.hpp"
@@ -1211,10 +1212,13 @@ private:
 	std::vector<ClashEntry2D> clash_entries;
 	std::vector<ClashCell2D> clash_order;
 	std::unordered_map<int64_t, std::pair<int, int>> clash_cells;
+	// Fresh contacts only (the signals and Destroy read nothing else), in
+	// the order the pass found them; a Bounce bullet's deepest contact of the
+	// pass (self = -1: none) is kept per entry instead of every contact.
 	std::vector<ClashContact2D> clash_contacts;
-	std::vector<int> clash_bounce_pick;
-	std::unordered_set<uint64_t> clash_previous_pairs;
-	std::unordered_set<uint64_t> clash_current_pairs;
+	std::vector<ClashContact2D> clash_bounce_best;
+	ClashPairSet2D clash_previous_pairs;
+	ClashPairSet2D clash_current_pairs;
 	ClashStats2D clash_stats;
 	Ref<BulletFlock2D> default_flock; // get_default_flock (made on first use)
 	// Splitting: the recorded splits (swapped out by each flush, so splits

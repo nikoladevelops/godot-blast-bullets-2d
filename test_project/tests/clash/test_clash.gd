@@ -419,6 +419,24 @@ func test_an_unhandled_spawner_clash_falls_through_to_the_factory() -> void:
 # ---- Clash-aware bombs and shields (clash_bullets_in_circle / _rect).
 
 ## A still bullet at `pos` armed with `rules` (8 px radius).
+## Bounce pushes every pass while a pair keeps overlapping, not only when it
+## starts: a bullet squeezed between two others is pushed off the deepest one,
+## then (the same contacts, no longer fresh) off the other.
+func test_bounce_keeps_pushing_while_an_overlap_lasts() -> void:
+	var wall := BulletClash2D.new()
+	wall.response = BulletClash2D.CLASH_REPORT
+	var squeezed := BulletClash2D.new() # Bounce, reacts to layer 1 like the walls
+	handle_events(factory)
+	_still(Vector2(-10, 0), wall) # 6 px deep
+	_still(Vector2(13, 0), wall) # 3 px deep
+	var a := _still(Vector2(0, 0), squeezed)
+	_ticks(1)
+	var x1 := _x(a)
+	assert_gt(x1, 1.0, "the first pass pushes it off the deeper left bullet")
+	_ticks(1)
+	assert_lt(_x(a), x1 - 1.0, "the next pass pushes it back off the right one it now overlaps deeper")
+
+
 func _still(pos: Vector2, rules: BulletClash2D, speed := 0.0) -> BulletVolley2D:
 	var d := H.make_volley_data(1, speed, 30.0)
 	d.transforms = [Transform2D(0.0, pos)]

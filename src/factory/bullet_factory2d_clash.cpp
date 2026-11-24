@@ -182,6 +182,23 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 
 	clash_contacts.clear();
 	clash_current_pairs.clear();
+	clash_bounce_best.assign(clash_entries.size(), ClashContact2D{ -1 });
+	int contacts_found = 0;
+	// Every contact of the pass, in order: fresh ones are kept for the
+	// signals and Destroy; a Bounce bullet keeps its deepest (the first of
+	// equal depths), what a pick over the full list chose.
+	auto add_contact = [&](const ClashContact2D &c) {
+		++contacts_found;
+		if (clash_entries[c.self].rules.response == BulletClash2D::CLASH_BOUNCE) {
+			ClashContact2D &best = clash_bounce_best[c.self];
+			if (best.self < 0 || best.push < c.push) {
+				best = c;
+			}
+		}
+		if (c.fresh) {
+			clash_contacts.push_back(c);
+		}
+	};
 	// ---- Bullet against bullet: every occupied cell against itself and its
 	// four forward neighbours (every pair once, no per-pair dedup needed).
 	auto test_pair = [&](int i, int j) {
@@ -209,13 +226,13 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		uint64_t pair = clash_mix(clash_mix(clash_mix(clash_mix(0, lo.volley_id), (uint64_t)lo.life), (uint64_t)lo.bullet), hi.volley_id);
 		pair = clash_mix(clash_mix(pair, (uint64_t)hi.life), (uint64_t)hi.bullet);
 		clash_current_pairs.insert(pair);
-		const bool fresh = clash_previous_pairs.count(pair) == 0;
+		const bool fresh = !clash_previous_pairs.contains(pair);
 		const real_t overlap = reach - dist;
 		if (a_reacts) {
-			clash_contacts.push_back(ClashContact2D{ i, j, nullptr, 0, -1, n, overlap * (real_t)0.5, b.position + n * b.radius, fresh });
+			add_contact(ClashContact2D{ i, j, nullptr, 0, -1, n, overlap * (real_t)0.5, b.position + n * b.radius, fresh });
 		}
 		if (b_reacts) {
-			clash_contacts.push_back(ClashContact2D{ j, i, nullptr, 0, -1, -n, overlap * (real_t)0.5, a.position - n * a.radius, fresh });
+			add_contact(ClashContact2D{ j, i, nullptr, 0, -1, -n, overlap * (real_t)0.5, a.position - n * a.radius, fresh });
 		}
 	};
 	// Inside a cell the entries of one volley are contiguous (gathered volley
@@ -340,12 +357,11 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 					}
 					uint64_t pair = clash_mix(clash_mix(clash_mix(clash_mix(0, b.volley_id), (uint64_t)b.life), (uint64_t)b.bullet), laser_id);
 					pair = clash_mix(clash_mix(pair, (uint64_t)laser_life), (uint64_t)beam + 0x51ED270B27ULL);
-					if (clash_current_pairs.count(pair) != 0) {
+					if (!clash_current_pairs.insert(pair)) {
 						return; // already touching another segment of this beam
 					}
-					clash_current_pairs.insert(pair);
-					const bool fresh = clash_previous_pairs.count(pair) == 0;
-					clash_contacts.push_back(ClashContact2D{ j, -1, laser, laser_id, beam, n, reach - dist, c, fresh });
+					const bool fresh = !clash_previous_pairs.contains(pair);
+					add_contact(ClashContact2D{ j, -1, laser, laser_id, beam, n, reach - dist, c, fresh });
 				};
 				if (cells > (double)clash_entries.size()) {
 					for (int j = 0; j < (int)clash_entries.size(); ++j) {
@@ -367,28 +383,16 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		}
 	}
 	clash_previous_pairs.swap(clash_current_pairs);
-	clash_stats.contacts = (int)clash_contacts.size();
+	clash_stats.contacts = contacts_found;
 
 	// ---- Bounces first (no user code): one per bullet per pass, the deepest
 	// contact; a pair that keeps overlapping keeps being pushed apart.
-	clash_bounce_pick.assign(clash_entries.size(), -1);
-	for (int c = 0; c < (int)clash_contacts.size(); ++c) {
-		const ClashContact2D &k = clash_contacts[c];
-		if (clash_entries[k.self].rules.response != BulletClash2D::CLASH_BOUNCE) {
-			continue;
-		}
-		int &pick = clash_bounce_pick[k.self];
-		if (pick < 0 || clash_contacts[pick].push < k.push) {
-			pick = c;
-		}
-	}
 	for (int i = 0; i < (int)clash_entries.size(); ++i) {
-		const int c = clash_bounce_pick[i];
-		if (c < 0) {
+		const ClashContact2D &k = clash_bounce_best[i];
+		if (k.self < 0) {
 			continue;
 		}
 		const ClashEntry2D &e = clash_entries[i];
-		const ClashContact2D &k = clash_contacts[c];
 		// A beam is solid: the bullet takes the whole overlap (and a margin).
 		const real_t push = k.laser != nullptr ? k.push + (real_t)1.0 : k.push + (real_t)0.5;
 		if (e.volley->clash_bounce(e.bullet, k.normal, e.rules.bounce_strength, push)) {
