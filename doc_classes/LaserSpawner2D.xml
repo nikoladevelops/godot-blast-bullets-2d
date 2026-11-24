@@ -114,7 +114,7 @@
 			The clash rules ([BulletClash2D]) of the beams this spawner fires: bullets whose [member BulletClash2D.clash_mask] holds its [member BulletClash2D.clash_layer] bounce off the beams or are cut by them. Shared with the lasers already in flight.
 		</member>
 		<member name="clash_enabled" type="bool" setter="set_clash_enabled" getter="get_clash_enabled" default="false">
-			Clash group master switch: every laser fired while it is on is a clash body for bullets (see [BulletClash2D]; beams never react themselves). Off by default. The switch reaches lasers in flight; [method apply_to_live_lasers] with LIVE_CLASH arms lasers fired while it was off.
+			Clash group master switch: every laser fired while it is on is a clash body for bullets (see [BulletClash2D]; beams never react themselves). Off by default. The switch reaches lasers in flight; [method apply_to_live_lasers] with LIVE_CLASH arms lasers fired while it was off. With [member clash] empty the first shot warns once.
 		</member>
 		<member name="graze_children_parent_path" type="NodePath" setter="set_graze_children_parent_path" getter="get_graze_children_parent_path" default="NodePath(&quot;&quot;)">
 			Node Children source: the node whose [Node2D] children are the graze targets (e.g. an "Enemies" container). Resolved from this spawner; never this spawner or anything under it (a parent inside this spawner finds nothing), a [BulletFactory2D] or anything inside one. After the spawner is freed its volleys keep using the node this path pointed to.
@@ -123,7 +123,7 @@
 			Node Children source: also every [Node2D] below the children (depth-first, tree order), walking through plain [Node]s.
 		</member>
 		<member name="graze_enabled" type="bool" setter="set_graze_enabled" getter="get_graze_enabled" default="false">
-			Master switch: every laser this spawner fires is armed with [member graze_zones]. Changes apply to the next shots; lasers already firing keep their zones until [method apply_to_live_lasers] with [code]LIVE_GRAZE[/code] applies the current settings to them.
+			Master switch: every laser this spawner fires is armed with [member graze_zones]. Changes apply to the next shots; lasers already firing keep their zones until [method apply_to_live_lasers] with [code]LIVE_GRAZE[/code] applies the current settings to them. With [member graze_zones] empty the first shot warns once (a spawner built in code has no editor warning icon).
 		</member>
 		<member name="graze_filter_group" type="StringName" setter="set_graze_filter_group" getter="get_graze_filter_group" default="&amp;&quot;&quot;">
 			Allow-list for every node [member graze_target_source]: only nodes also in this group are graze targets. Empty = everything the source finds. The point sources (Mouse, Global Positions) have no nodes and ignore it.

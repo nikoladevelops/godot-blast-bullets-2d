@@ -884,6 +884,7 @@ bool PatternSpawner2D::shoot_once() {
 	if (randomization_active()) {
 		randomize_shot_transforms(shot_transforms);
 	}
+	warn_half_configured_once();
 	const int fired_before = cadence.volleys_fired;
 	const ShotResult2D result = fire_shot(shot_transforms);
 	if (result.refusal.refused) {
@@ -925,6 +926,45 @@ bool PatternSpawner2D::shoot_once() {
 	shoot_error_latch = 0;
 	clear_shoot_once_latch();
 	return true;
+}
+
+void PatternSpawner2D::append_half_configured(uint32_t &r_bits, std::vector<String> &r_texts) const {
+	if (graze_enabled) {
+		bool any_zone = false;
+		for (int i = 0; i < graze_zones.size() && !any_zone; ++i) {
+			any_zone = live_object2d<GrazeZone2D>(graze_zones[i]) != nullptr;
+		}
+		if (!any_zone) {
+			r_bits |= 1u << 0;
+			r_texts.push_back(String("graze_enabled is on but graze_zones is empty: no ") + shot_noun() + " of this spawner can be grazed. Add a GrazeZone2D.");
+		}
+	}
+	if (clash_enabled && clash.is_null()) {
+		r_bits |= 1u << 1;
+		r_texts.push_back(String("clash_enabled is on but clash is empty: no ") + shot_noun() + " of this spawner clashes. Assign a BulletClash2D.");
+	}
+}
+
+void PatternSpawner2D::warn_half_configured_once() {
+	uint32_t bits = 0;
+	std::vector<String> texts;
+	append_half_configured(bits, texts);
+	const uint32_t fresh = bits & ~warned_half_configured;
+	warned_half_configured = bits;
+	if (fresh == 0) {
+		return;
+	}
+	// Texts come in bit order: warn the ones that just appeared.
+	int text = 0;
+	for (int bit = 0; bit < 32 && text < (int)texts.size(); ++bit) {
+		if ((bits & (1u << bit)) == 0) {
+			continue;
+		}
+		if (fresh & (1u << bit)) {
+			UtilityFunctions::push_warning(String(get_class()) + ": " + texts[text]);
+		}
+		++text;
+	}
 }
 
 ShotResult2D PatternSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {

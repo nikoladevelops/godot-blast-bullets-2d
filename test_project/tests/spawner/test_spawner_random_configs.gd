@@ -20,6 +20,11 @@ const KNOWN := [
 	"bounce_mask has bits outside collision_mask",
 	"after that spawner was freed",
 	"movement_path is not a Path2D",
+	"is on but split_data is empty", # a feature switched on with nothing to run: warned once at the shot
+	"split_data has no stages",
+	"is on but emitter_spawner_path is empty",
+	"is on but clash is empty",
+	"is on but graze_zones is empty",
 ]
 const SKIP := ["shooting_enabled", "editor_description", "process_mode", "process_priority",
 	"process_physics_priority", "process_thread_group", "physics_interpolation_mode",

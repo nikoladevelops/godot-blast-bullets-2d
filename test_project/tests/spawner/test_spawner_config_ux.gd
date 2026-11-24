@@ -477,3 +477,68 @@ func test_an_armed_split_predelede_freeing_the_spawner_mid_setter_is_survived() 
 	await idle(1)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "nothing dangles")
 	assert_not_null(quick_volley(2), "the factory still spawns")
+
+
+## A feature switched on with nothing to run (a spawner built in code has no
+## editor warning triangle) warns once at the shot, per misconfiguration:
+## later shots stay quiet, a fix then the same mistake again warns again.
+const _HALF_CONFIGURED := [
+	["BulletSpawner2D", "graze", "graze_enabled is on but graze_zones is empty: no bullet of this spawner can be grazed. Add a GrazeZone2D."],
+	["LaserSpawner2D", "graze", "graze_enabled is on but graze_zones is empty: no laser of this spawner can be grazed. Add a GrazeZone2D."],
+	["BulletSpawner2D", "clash", "clash_enabled is on but clash is empty: no bullet of this spawner clashes. Assign a BulletClash2D."],
+	["LaserSpawner2D", "clash", "clash_enabled is on but clash is empty: no laser of this spawner clashes. Assign a BulletClash2D."],
+	["BulletSpawner2D", "split", "split_enabled is on but split_data is empty: nothing splits. Assign a BulletSplitData2D."],
+	["BulletSpawner2D", "split_stages", "split_data has no stages: nothing splits. Add a BulletSplitStage2D per generation."],
+	["BulletSpawner2D", "emitter", "emitter_enabled is on but emitter_spawner_path is empty: the bullets have no pattern to fire. Point it at a BulletSpawner2D (or LaserSpawner2D) with its shooting off."],
+]
+
+
+func _half_configure(sp: PatternSpawner2D, feature: String, broken: bool) -> void:
+	match feature:
+		"graze":
+			sp.graze_node_group = &"half_targets"
+			sp.graze_zones = [] if broken else [H.make_graze_zone()]
+			sp.graze_enabled = true
+		"clash":
+			sp.clash = null if broken else BulletClash2D.new()
+			sp.clash_enabled = true
+		"split":
+			var full := BulletSplitData2D.new()
+			full.stages = [BulletSplitStage2D.new()]
+			sp.split_data = null if broken else full
+			sp.split_enabled = true
+		"split_stages":
+			var data := BulletSplitData2D.new()
+			if not broken:
+				data.stages = [BulletSplitStage2D.new()]
+			sp.split_data = data
+			sp.split_enabled = true
+		"emitter":
+			sp.emitter_spawner_path = NodePath() if broken else sp.get_path_to(sp.get_meta(&"tpl"))
+			sp.emitter_enabled = true
+
+
+func test_a_half_configured_feature_warns_once_at_the_shot(row: Array = use_parameters(_HALF_CONFIGURED)) -> void:
+	var sp: PatternSpawner2D = ClassDB.instantiate(row[0])
+	sp.set_shooting_enabled(false)
+	if sp is BulletSpawner2D:
+		sp.spawn_data = H.make_volley_data(1, 0.0, 30.0)
+	else:
+		sp.laser_data = H.make_laser(0.0, 0.0, 5.0, 0.0)
+	sp.helper_bullets_amount = 1
+	add(sp)
+	handle_events(sp)
+	var tpl := make_spawner(H.make_volley_data(1, 0.0, 1.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	sp.set_meta(&"tpl", tpl)
+	_half_configure(sp, row[1], true)
+	assert_true(sp.shoot_once(), "a half-configured feature never blocks the shot")
+	expect_warning_sequence([row[0] + ": " + row[2]])
+	assert_true(sp.shoot_once(), "fires again")
+	expect_warning_sequence([]) # the same mistake: said once
+	_half_configure(sp, row[1], false)
+	assert_true(sp.shoot_once(), "fixed")
+	expect_warning_sequence([])
+	_half_configure(sp, row[1], true)
+	assert_true(sp.shoot_once(), "broken again")
+	expect_warning_sequence([row[0] + ": " + row[2]])
+	await idle(2)

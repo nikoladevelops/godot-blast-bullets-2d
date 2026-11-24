@@ -553,6 +553,21 @@ void BulletSpawner2D::append_payload_warnings(PackedStringArray &out) const {
 	}
 }
 
+void BulletSpawner2D::append_half_configured(uint32_t &r_bits, std::vector<String> &r_texts) const {
+	PatternSpawner2D::append_half_configured(r_bits, r_texts);
+	if (split_enabled && split_data.is_null()) {
+		r_bits |= 1u << 2;
+		r_texts.push_back("split_enabled is on but split_data is empty: nothing splits. Assign a BulletSplitData2D.");
+	} else if (split_enabled && split_data->stages.is_empty()) {
+		r_bits |= 1u << 3;
+		r_texts.push_back("split_data has no stages: nothing splits. Add a BulletSplitStage2D per generation.");
+	}
+	if (emitter_enabled && emitter_spawner_path.is_empty()) {
+		r_bits |= 1u << 4;
+		r_texts.push_back("emitter_enabled is on but emitter_spawner_path is empty: the bullets have no pattern to fire. Point it at a BulletSpawner2D (or LaserSpawner2D) with its shooting off.");
+	}
+}
+
 void BulletSpawner2D::append_setup_warnings(PackedStringArray &out) const {
 	if (orbiting_enabled && !homing_enabled) {
 		out.push_back("orbiting_enabled needs homing_enabled (orbiting locks onto a homing target).");

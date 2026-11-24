@@ -589,6 +589,7 @@ public:
 		return event == SPAWNER_SOUND_TELEGRAPH ? BulletSoundData2D::SOUND_ON_TELEGRAPH : BulletSoundData2D::SOUND_ON_SHOT;
 	}
 	const char *shot_noun() const override { return "bullet"; }
+	void append_half_configured(uint32_t &r_bits, std::vector<String> &r_texts) const override;
 	bool apply_payload_override(const Variant &value) override;
 	Dictionary debug_get_pattern_cache_info() const override;
 

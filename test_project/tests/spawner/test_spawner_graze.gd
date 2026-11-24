@@ -104,8 +104,10 @@ func test_nothing_arms_while_graze_is_off_or_has_no_zone() -> void:
 	sp.graze_node_group = &"graze_targets"
 	sp.graze_zones = []
 	assert_false(_shoot(sp).is_graze_armed(), "no zones")
+	expect_warning_sequence(["BulletSpawner2D: graze_enabled is on but graze_zones is empty: no bullet of this spawner can be grazed. Add a GrazeZone2D."]) # once, at the shot: a spawner built in code has no editor warning
 	sp.graze_zones = [null, null]
 	assert_false(_shoot(sp).is_graze_armed(), "only empty slots")
+	expect_warning_sequence([]) # the same misconfiguration: said once
 
 
 func test_events_bubble_spawner_then_factory_exactly_once_each() -> void:

@@ -261,13 +261,13 @@
 			The clash rules ([BulletClash2D]) of what this spawner fires. Shared with everything it already fired: a new resource reaches bullets and beams in flight.
 		</member>
 		<member name="clash_enabled" type="bool" setter="set_clash_enabled" getter="get_clash_enabled" default="false">
-			Clash group master switch: every volley fired while it is on clashes by [member clash] with other armed bullets and laser beams (see [BulletClash2D]). Off by default: clashes cost nothing then. Turning it off stops clashes for what is in flight, on resumes them; [method apply_to_live_volleys] with LIVE_CLASH arms what was fired while it was off.
+			Clash group master switch: every volley fired while it is on clashes by [member clash] with other armed bullets and laser beams (see [BulletClash2D]). Off by default: clashes cost nothing then. Turning it off stops clashes for what is in flight, on resumes them; [method apply_to_live_volleys] with LIVE_CLASH arms what was fired while it was off. With [member clash] empty the first shot warns once.
 		</member>
 		<member name="emitter" type="BulletEmitterData2D" setter="set_emitter" getter="get_emitter">
 			The timing of the emitter bullets (see [BulletEmitterData2D]). Empty uses a default timing ([method get_effective_emitter]). Edits reach bullets in flight.
 		</member>
 		<member name="emitter_enabled" type="bool" setter="set_emitter_enabled" getter="get_emitter_enabled" default="false">
-			Emitter bullets: every volley fired while this is on fires the pattern of the spawner at [member emitter_spawner_path] from each flying bullet, timed by [member emitter]. The template fires its whole setup and emits its own signals ([signal volley_fired] on the template). Turning it off stops bullets in flight, on resumes them; bullets fired while it was off never emit unless re-armed with [method apply_to_live_volleys] ([constant PatternSpawner2D.LIVE_EMITTER]). Orphaned bullets keep firing through the template (the Clear and Remove [member orphaned_volleys] policies drop their queued shots). A template chain that leads back to this spawner is refused with one error.
+			Emitter bullets: every volley fired while this is on fires the pattern of the spawner at [member emitter_spawner_path] from each flying bullet, timed by [member emitter]. The template fires its whole setup and emits its own signals ([signal volley_fired] on the template). Turning it off stops bullets in flight, on resumes them; bullets fired while it was off never emit unless re-armed with [method apply_to_live_volleys] ([constant PatternSpawner2D.LIVE_EMITTER]). Orphaned bullets keep firing through the template (the Clear and Remove [member orphaned_volleys] policies drop their queued shots). A template chain that leads back to this spawner is refused with one error. With [member emitter_spawner_path] empty the first shot warns once.
 		</member>
 		<member name="emitter_spawner_path" type="NodePath" setter="set_emitter_spawner_path" getter="get_emitter_spawner_path" default="NodePath(&quot;&quot;)">
 			The template spawner (a [BulletSpawner2D] or [LaserSpawner2D], normally with its shooting off) whose pattern the bullets fire. Another emitter spawner works too (emitters of emitters); a chain back to this spawner does not. A new template reaches bullets in flight.
@@ -290,7 +290,7 @@
 			Node Children source: also every [Node2D] below the children (depth-first, tree order), walking through plain [Node]s.
 		</member>
 		<member name="graze_enabled" type="bool" setter="set_graze_enabled" getter="get_graze_enabled" default="false">
-			Master switch: every volley this spawner fires is armed with [member graze_zones]. Changes apply to the next shots; volleys already flying keep their zones until [method apply_to_live_volleys] with [code]LIVE_GRAZE[/code] applies the current settings to them.
+			Master switch: every volley this spawner fires is armed with [member graze_zones]. Changes apply to the next shots; volleys already flying keep their zones until [method apply_to_live_volleys] with [code]LIVE_GRAZE[/code] applies the current settings to them. With [member graze_zones] empty the first shot warns once (a spawner built in code has no editor warning icon).
 		</member>
 		<member name="graze_filter_group" type="StringName" setter="set_graze_filter_group" getter="get_graze_filter_group" default="&amp;&quot;&quot;">
 			Allow-list for every node [member graze_target_source]: only nodes also in this group are graze targets. Empty = everything the source finds. The point sources (Mouse, Global Positions) have no nodes and ignore it.
@@ -1412,7 +1412,7 @@
 			The split chain fired volleys carry: [member BulletSplitData2D.stages][code][d][/code] decides how generation [code]d[/code] splits. Edits reach bullets already in flight. Children copy this spawner's spawn data (or the stage's [member BulletSplitStage2D.child_data]) and stay owned by this spawner.
 		</member>
 		<member name="split_enabled" type="bool" setter="set_split_enabled" getter="get_split_enabled" default="false">
-			Turns splitting on for volleys fired from now on. Turning it off stops splitting for bullets already in flight (on again resumes them); bullets fired while it was off never split. Orphaned volleys keep the last settings.
+			Turns splitting on for volleys fired from now on. Turning it off stops splitting for bullets already in flight (on again resumes them); bullets fired while it was off never split. Orphaned volleys keep the last settings. With [member split_data] empty (or without stages) the first shot warns once.
 		</member>
 		<member name="telegraph_enabled" type="bool" setter="set_telegraph_enabled" getter="get_telegraph_enabled" default="false">
 			Warn before firing: emits volley_telegraphed with the current aim, then fires after telegraph_sec (or a random time up to [member telegraph_max_sec]; with both at 0 nothing warns). Transforms re-collect at fire time. The aim snapshot runs the aimed target's [code]get_velocity[/code]: a script there that resets the wave, ends the burst or turns telegraphs off cancels the warning it interrupted. A burst whose first-shot warning cannot start (the muzzle outside the despawn bounds) retries a burst interval later, warning first again.

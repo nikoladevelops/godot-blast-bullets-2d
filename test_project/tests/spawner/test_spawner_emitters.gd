@@ -767,6 +767,7 @@ func test_live_emitter_counts_only_real_changes() -> void:
 	var got: Array = []
 	sp.volley_fired.connect(func(v: BulletVolley2D, _n: int) -> void: got.append(v))
 	sp.shoot_once()
+	expect_warning_sequence(["BulletSpawner2D: emitter_enabled is on but emitter_spawner_path is empty: the bullets have no pattern to fire. Point it at a BulletSpawner2D (or LaserSpawner2D) with its shooting off."])
 	var timing := BulletEmitterData2D.new()
 	timing.interval_sec = 10.0
 	assert_true(got[0].emitter_set(timing, tpl), "a script arms it")

@@ -1186,6 +1186,13 @@ public:
 	virtual SoundMix2D *sound_entry_of(const Variant &entry) const = 0;
 	virtual int spawner_sound_trigger(SpawnerSoundEvent2D event) const = 0;
 	virtual const char *shot_noun() const = 0;
+	// Features switched on with nothing to run (a spawner built in code has
+	// no editor warning triangle): one bit and text each. A shot warns once
+	// per misconfiguration (warned_half_configured; fixed then broken again
+	// warns again).
+	virtual void append_half_configured(uint32_t &r_bits, std::vector<String> &r_texts) const;
+	void warn_half_configured_once();
+	uint32_t warned_half_configured = 0;
 
 protected:
 	static void _bind_methods();
