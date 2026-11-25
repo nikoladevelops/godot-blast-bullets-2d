@@ -66,6 +66,7 @@ LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, c
 		SpawnReport2D::error(String(caller) + ": BulletFactory2D is currently busy. Ignoring the request.");
 		return nullptr;
 	}
+	follow_world_physics_space(); // a new World2D since the last sweep: query the live space
 	if (!is_ready) {
 		// The native start may run user code (tree signals): never captured.
 		String *held_capture = SpawnReport2D::capture;

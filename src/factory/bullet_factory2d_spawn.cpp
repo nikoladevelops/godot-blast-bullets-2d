@@ -230,6 +230,9 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	const PoolKey key{ bullet_count, shape_type, spawn_data->wants_bullet_colors() || colors_ptr != nullptr };
 	// A script may have freed the volley container (or the others).
 	heal_owned_children();
+	// A SubViewport may have been given a new World2D since the last sweep:
+	// never hand the new area the freed space of the old one.
+	follow_world_physics_space();
 	if (volley_container.get() == nullptr) {
 		UtilityFunctions::push_error("spawn_volley: BulletFactory2D has no volley container (not ready or being freed). Ignoring the request.");
 		return nullptr;

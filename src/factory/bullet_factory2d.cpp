@@ -669,9 +669,12 @@ void BulletFactory2D::native_physics_process(double delta) {
 	// none of the sweep's own writes is ever deferred (core/physics_flush2d.hpp).
 	PhysicsFlush2D::note_scene_physics_frame();
 	flush_physics_sync();
+	// Its viewport may have been given a new World2D (the factory did not
+	// move, so no ENTER_TREE told it): one lookup per sweep.
+	follow_world_physics_space();
 	if (physics_space_moved) {
-		// The factory entered another world: every area (flying, parked,
-		// pooled) moves with it, like an Area2D node's. No user code.
+		// The factory entered another world (or its world was replaced):
+		// every area (flying, parked, pooled) moves with it. No user code.
 		physics_space_moved = false;
 		for (BulletVolley2D *volley : all_volleys) {
 			if (volley != nullptr) {

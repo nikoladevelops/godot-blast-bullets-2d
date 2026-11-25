@@ -769,3 +769,52 @@ func test_a_factory_moved_to_another_world_collides_there() -> void:
 	await idle(1)
 	old_wall.queue_free()
 	new_wall.queue_free()
+
+
+## The factory stays where it is but its SubViewport gets a NEW World2D (a
+## level reset that swaps the world): the factory follows it like a move.
+## Bullets spawned right after the swap and the ones already flying collide
+## in the new world; no spawn hands the server the old world's freed space
+## (it printed Godot's "Parameter "space" is null." per spawn).
+func test_a_factory_whose_viewport_gets_a_new_world_follows_it() -> void:
+	var vp := SubViewport.new()
+	add(vp)
+	await idle(2)
+	var fac := BulletFactory2D.new()
+	vp.add_child(fac)
+	await idle(2)
+	var hits := []
+	fac.body_entered.connect(func(body: Node, _v: BulletVolley2D, _i: int) -> void: hits.append(body.name))
+	var d := H.make_volley_data(1, 300.0, 5.0)
+	d.monitorable = true
+	d.set_collision_mask_from_array([3])
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.transforms = [Transform2D(0.0, Vector2(-200, 0))]
+	var flying := fac.spawn_volley(d) # flying before the swap
+	await physics(1)
+	vp.world_2d = World2D.new() # the old world (and its space) is freed
+	d.transforms = [Transform2D(0.0, Vector2(0, 0))]
+	assert_not_null(fac.spawn_volley(d), "a spawn right after the swap") # before any sweep
+	expect_no_errors()
+	var ld := LaserData2D.new()
+	var lt: Array[Transform2D] = [Transform2D(0.0, Vector2(0, 40))]
+	assert_not_null(fac.spawn_laser(ld, lt), "a laser right after the swap")
+	expect_no_errors()
+	assert_eq(fac.get_physics_space(), vp.world_2d.get_space(), "the factory uses the new world's space")
+	var w := StaticBody2D.new()
+	w.name = "NewWorldWall"
+	w.position = Vector2(100, 0)
+	w.collision_layer = 4
+	var col := CollisionShape2D.new()
+	col.shape = RectangleShape2D.new()
+	col.shape.size = Vector2(20, 400)
+	w.add_child(col)
+	vp.add_child(w)
+	for i in 60:
+		await physics(1)
+	assert_true(is_instance_valid(flying), "the flying volley lives on")
+	assert_eq(hits.count(&"NewWorldWall"), 2, "both bullets hit the new world's wall: %s" % [hits])
+	expect_no_errors()
+	handle_events(fac)
+	fac.queue_free()
+	await idle(2)
