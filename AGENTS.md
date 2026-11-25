@@ -1509,8 +1509,11 @@ replayed once on resume.
   `tree_exiting` handler freeing another child of the same parent): Godot
   refuses the removal (`data.blocked > 0`) and keeps a dangling child even
   for plain Node2Ds (probed, November 2026). The plugin's own loops still
-  check every entry by id (`free_all_lasers`, `remove_and_delete2d`), so it
-  never adds a use-after-free of its own.
+  check every entry by id (`free_all_lasers`, `remove_and_delete2d`,
+  `free_user_children2d` at pool time: it read a later child through its
+  `get_children()` Variant and crashed first), so it never adds a
+  use-after-free of its own (Godot itself still crashes later on its dangling
+  child, so no suite does this).
 - A 2D `NOTIFICATION_TRANSFORM_CHANGED` is DEFERRED (probed: 0 calls inside
   `set_global_transform`, 1 a frame later): attachment transform writes in
   the tick run no user code.

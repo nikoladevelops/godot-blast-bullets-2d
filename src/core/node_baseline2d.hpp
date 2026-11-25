@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "core/cached_string_names2d.hpp"
 
 #include <godot_cpp/classes/canvas_item.hpp>
@@ -34,9 +36,18 @@ inline void free_user_children2d(Node2D *node) {
 	if (node->get_child_count(true) == 0) {
 		return; // the common release: no array built
 	}
-	const TypedArray<Node> children = node->get_children(true);
-	for (int c = 0; c < children.size(); ++c) {
-		Node *child = Object::cast_to<Node>(children[c].operator Object *());
+	// Ids first, each resolved through ObjectDB: removing a child runs its
+	// tree handlers (user code) that may free a later one, and the Variant
+	// of a freed node must never be read (godot-cpp's Object conversion
+	// dereferences it).
+	const int count = node->get_child_count(true);
+	std::vector<uint64_t> ids;
+	ids.reserve((size_t)count);
+	for (int c = 0; c < count; ++c) {
+		ids.push_back(node->get_child(c, true)->get_instance_id());
+	}
+	for (const uint64_t id : ids) {
+		Node *child = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(id)));
 		if (child == nullptr || child->get_parent() != node) {
 			continue; // a tree handler of an earlier child moved or freed it
 		}
