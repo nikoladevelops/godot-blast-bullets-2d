@@ -182,3 +182,22 @@ func test_emitter_colored_lifetime_shots_retain_nothing() -> void:
 	var grown: int = await _steady(func(): sp.shoot_once(), 30, 200, true)
 	assert_gt(children[0], 100, "the bullets really emitted (%d)" % children[0])
 	assert_eq(grown, 0, "200 warm emitter / colored / per-bullet-lifetime shots: zero retained objects")
+
+
+## Pattern-list entries and shoot_once_with snapshot the spawner's pattern
+## state: warm override shots keep the plugin's static memory flat (each one
+## leaked a Dictionary, and whatever it held, through a move-assignment the
+## pinned godot-cpp never destroys: ~140 bytes per shot, forever).
+func test_override_shots_keep_memory_flat() -> void:
+	handle_events(factory)
+	var sp := make_spawner(H.make_volley_data(2, 100.0, 0.05), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	var per_call: Array = []
+	for round in 3: # two warm-up rounds: pools and allocator caches settle
+		var m0 := Performance.get_monitor(Performance.MEMORY_STATIC)
+		for i in 5000:
+			sp.shoot_once_with({"helper_bullets_amount": 3})
+			if i % 500 == 0:
+				await idle(1)
+		await idle(10)
+		per_call.append((Performance.get_monitor(Performance.MEMORY_STATIC) - m0) / 5000.0)
+	assert_lt(per_call[2], 32.0, "5000 warm override shots retain no memory (bytes per shot by round: %s)" % [per_call])

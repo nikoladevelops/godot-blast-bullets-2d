@@ -2013,7 +2013,8 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 	// other knobs stick.
 	const uint64_t self_id = get_instance_id();
 	begin_pattern_batch();
-	PatternStateSnapshot2D saved = snapshot_pattern_state();
+	PatternStateSnapshot2D saved;
+	snapshot_pattern_state(saved);
 	PatternStateSnapshot2D applied;
 	// The snapshots hold Refs to the data the shot replaced (a handler may
 	// have swapped it): their last Ref may run a script that frees this
@@ -2032,7 +2033,7 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 	if (apply_pattern_list_entry(entry, caller)) {
 		const double applied_angle = spin.angle_deg;
 		const double applied_spin_phase = spin.phase;
-		applied = snapshot_pattern_state();
+		snapshot_pattern_state(applied);
 		fired = shoot_once();
 		if (!restore_pattern_state(saved, applied)) {
 			drop_snapshots();

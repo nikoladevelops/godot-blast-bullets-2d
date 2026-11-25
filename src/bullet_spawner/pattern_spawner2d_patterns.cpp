@@ -304,13 +304,16 @@ static const std::vector<StringName> &pattern_state_property_names(const StringN
 	return cache.emplace(key, std::move(names)).first->second;
 }
 
-PatternStateSnapshot2D PatternSpawner2D::snapshot_pattern_state() const {
-	PatternStateSnapshot2D out;
+// Fills `out` in place: a snapshot is never move-assigned (the pinned
+// godot-cpp builds a moved Dictionary over the old one without destroying
+// it: every pattern-list entry and shoot_once_with leaked one, and with it
+// whatever it held).
+void PatternSpawner2D::snapshot_pattern_state(PatternStateSnapshot2D &out) const {
 	out.knobs = *this;
+	out.others.clear();
 	for (const StringName &name : pattern_state_property_names(get_class(), String(payload_key()), false, false)) {
 		out.others[name] = get(name);
 	}
-	return out;
 }
 
 bool PatternSpawner2D::restore_pattern_state(const PatternStateSnapshot2D &saved, const PatternStateSnapshot2D &applied) {

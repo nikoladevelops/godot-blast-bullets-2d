@@ -49,9 +49,14 @@ using namespace godot;
 // (empty = none), the volley_skipped reason and whether that signal fires.
 // What a pattern-list entry can change: the table knobs as a native copy,
 // the rest (hand-written pattern properties, spin_*, the payload) by name.
+// Filled in place (snapshot_pattern_state), never copied or assigned: the
+// pinned godot-cpp leaks the old value of a move-assigned Dictionary.
 struct PatternStateSnapshot2D {
 	PatternKnobs2D knobs;
 	Dictionary others;
+	PatternStateSnapshot2D() = default;
+	PatternStateSnapshot2D(const PatternStateSnapshot2D &) = delete;
+	PatternStateSnapshot2D &operator=(const PatternStateSnapshot2D &) = delete;
 };
 
 struct ShotRefusal2D {
@@ -1400,7 +1405,7 @@ protected:
 	// Pattern-list entries are temporary overrides: snapshot every knob an
 	// entry or a preset can touch (Bullet Patterns, Spin, spawn_data) and
 	// restore the ones the entry changed (saved vs applied) that still differ.
-	PatternStateSnapshot2D snapshot_pattern_state() const;
+	void snapshot_pattern_state(PatternStateSnapshot2D &out) const;
 	// False when a dropped Resource's script freed this spawner (stop touching it).
 	bool restore_pattern_state(const PatternStateSnapshot2D &saved, const PatternStateSnapshot2D &applied);
 	bool drop_pattern_list_entries(const Array &entries);
