@@ -96,7 +96,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 273 files / 3089 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 273 files / 3094 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -1340,6 +1340,10 @@ replayed once on resume.
 | A stream stays speed x interval apart across a time-scale change (a hit-stop starting or ending): the part of a first tick that passed before the change runs at the old factor (bullets and laser bolts; it stacked two shots at 0.01 s) | `spawner/test_spawner_cadence`, `laser/test_laser_spawner` |
 | `continuous_collision` sweeps the hitbox (instance origin + the rotated `collision_shape_offset`), so a shifted hitbox stops on the targets and walls it crosses; a path longer than 64 radii is narrowed by prefix-box bisection before sampling (any speed stops on a thin target) | `volley/test_volley_continuous_collision` |
 | A hit target queued for deletion, or inside a node queued for deletion (the enemy root of a hurtbox), is gone like a freed one (`hit_target_gone2d`: no hit, no bounce, no pickup collect, never a CCD stop, no laser contact or hit later in the same tick): `queue_free()` in a hit handler never credits a second kill | `volley/test_volley_hit_contract`, `volley/test_volley_continuous_collision`, `laser/test_laser_pierce` |
+| A bounce reads the hit target's properties (a script `_get`: user code): a getter that froze, cleared or pooled the bullet leaves nothing to bounce (no reflection, no bounce signal or count); a new chaos seed (7199) found it | `integration/test_target_script_free_matrix` |
+| A handler that pauses the factory mid-drain parks only records of bullets still alive in the same life (a clear in the same handler pooled the volley with parked records) | `volley/test_volley_pause_overlaps` |
+| A split child that user code inside its spawn (`node_added`, attachment callbacks) detached or handed to another spawner is not aimed or tracked by the old owner (it falls back to the parent's homing) | `spawner/test_spawner_split` |
+| A factory follows a World2D swapped under it (a SubViewport given a new `world_2d`): checked once per sweep and at every bullet / laser spawn, so no spawn hands the server the freed space and flying volleys move along | `factory/test_factory_world` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`
