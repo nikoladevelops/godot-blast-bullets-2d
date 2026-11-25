@@ -66,7 +66,7 @@ func test_product_and_count_caps() -> void:
 	sp.helper_flower_petals = 0
 	expect_error_sequence(["BulletSpawner2D: helper_flower_petals must be >= 1, keeping the old value."])
 	sp.free()
-	assert_lt(Time.get_ticks_msec() - t0, 2000, "no freeze")
+	assert_lt(float(Time.get_ticks_msec() - t0), time_budget_ms(2000.0), "no freeze")
 	# Fill Inside at the limit: the silhouette sort was O(n^2) in atan2 calls
 	# (17 points per petal: 20000 petals ran past a 10-minute timeout).
 	t0 = Time.get_ticks_msec()

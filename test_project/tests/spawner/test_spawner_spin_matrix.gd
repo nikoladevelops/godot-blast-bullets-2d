@@ -127,7 +127,7 @@ func test_10k_spin_collect_budget() -> void:
 		assert_eq(tf.size(), 10000, "10k spiral collects with spin on")
 		await idle(1)
 	print("BENCH worst 10k spin collect usec=", worst)
-	assert_lt(worst, 25000, "10k spin collect stays in the millisecond class")
+	assert_lt(float(worst), time_budget_ms(25.0) * 1000.0, "10k spin collect stays in the millisecond class")
 
 
 func test_set_spin_angle_turns_the_next_shot_spin_on_or_off() -> void:

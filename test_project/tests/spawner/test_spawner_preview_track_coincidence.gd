@@ -296,7 +296,7 @@ func test_extreme_grid_dimensions_never_freeze_the_preview() -> void:
 		var started := Time.get_ticks_msec()
 		var m: Dictionary = await _measure(row[0], 24, false, 0.0, row[1])
 		assert_true((m["track"] as PackedVector2Array).is_empty(), "%s: a refused product draws nothing" % row[1])
-		assert_lt(Time.get_ticks_msec() - started, 3000, "%s: the rebuild stays instant" % row[1])
+		assert_lt(float(Time.get_ticks_msec() - started), time_budget_ms(3000.0), "%s: the rebuild stays instant" % row[1])
 
 
 ## arms near INT_MAX (the knob allows it): the sampler must stay O(amount),
@@ -304,7 +304,7 @@ func test_extreme_grid_dimensions_never_freeze_the_preview() -> void:
 func test_an_extreme_spiral_arm_count_never_freezes_the_preview() -> void:
 	var started := Time.get_ticks_msec()
 	var m: Dictionary = await _measure(BulletSpawner2D.PATTERN_FROM_HELPER_MULTISPIRAL, 24, false, 0.0, {"helper_multispiral_arms": 2147483647})
-	assert_lt(Time.get_ticks_msec() - started, 3000, "the rebuild stays instant")
+	assert_lt(float(Time.get_ticks_msec() - started), time_budget_ms(3000.0), "the rebuild stays instant")
 	assert_false((m["runs"] as Array).is_empty(), "the track exists")
 	assert_lte(float(m["worst"]), TOL, "every dot on the track")
 

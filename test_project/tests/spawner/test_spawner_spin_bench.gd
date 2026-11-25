@@ -29,8 +29,8 @@ func test_collect_heart_spin_off_vs_on() -> void:
 		assert_eq(tf2.size(), N, "heart collects 1500 with spin")
 	var on_ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 10.0
 	print("BENCH heart1500 collect: off=%.3fms on=%.3fms" % [off_ms, on_ms])
-	assert_lt(off_ms, 100.0, "no-spin collect budget")
-	assert_lt(on_ms, 100.0, "spin collect budget")
+	assert_lt(off_ms, time_budget_ms(100.0), "no-spin collect budget")
+	assert_lt(on_ms, time_budget_ms(100.0), "spin collect budget")
 
 
 func test_shoot_tick_heart_spin_off_vs_on() -> void:
@@ -115,5 +115,5 @@ func test_first_spawn_cold_vs_warm_pool() -> void:
 	print("BENCH heart1500 cold=%.3fms warm=%.3fms" % [cold_ms, warm_ms])
 	# Catastrophe guards only (debug build, shared CI cores); the real
 	# tracking lives in tools/run_benchmarks.py.
-	assert_lt(cold_ms, 2000.0, "cold spawn budget")
-	assert_lt(warm_ms, 2000.0, "warm spawn budget")
+	assert_lt(cold_ms, time_budget_ms(2000.0), "cold spawn budget")
+	assert_lt(warm_ms, time_budget_ms(2000.0), "warm spawn budget")
