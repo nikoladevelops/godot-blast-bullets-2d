@@ -96,7 +96,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 273 files / 3094 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 273 files / 3096 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -1343,6 +1343,7 @@ replayed once on resume.
 | A bounce reads the hit target's properties (a script `_get`: user code): a getter that froze, cleared or pooled the bullet leaves nothing to bounce (no reflection, no bounce signal or count); a new chaos seed (7199) found it | `integration/test_target_script_free_matrix` |
 | A handler that pauses the factory mid-drain parks only records of bullets still alive in the same life (a clear in the same handler pooled the volley with parked records) | `volley/test_volley_pause_overlaps` |
 | A split child that user code inside its spawn (`node_added`, attachment callbacks) detached or handed to another spawner is not aimed or tracked by the old owner (it falls back to the parent's homing) | `spawner/test_spawner_split` |
+| The owner spawner's homing-reach forward skips a bullet the volley's own reached handler took out | `volley/test_volley_signal_timing` |
 | A factory follows a World2D swapped under it (a SubViewport given a new `world_2d`): checked once per sweep and at every bullet / laser spawn, so no spawn hands the server the freed space and flying volleys move along | `factory/test_factory_world` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
@@ -1368,13 +1369,16 @@ replayed once on resume.
   inside braces, and build non-ASCII text with `String::utf8(...)`
   (godot-cpp's `String(const char *)` reads Latin-1: "px/s²" showed as
   "px/sÂ²"). `tools/check_portability.py` checks all of it on Linux.
-- Never move-assign into a `Dictionary` that holds data (`d = Dictionary();`,
+- Never move-assign into a `Dictionary`, even an empty one (`d = Dictionary();`,
   `d = make_dict();`): the pinned godot-cpp (10.0.0-rc2, `binding_generator.py`
   `needs_copy_instead_of_move`) builds the new value over the old one WITHOUT
   destroying it, so the old contents (and every object in them) leak. Copy from
   an lvalue (the copy assignment destroys first), or `clear()` in place;
   `Array`, `String` and the packed arrays swap and are fine. It leaked every
   resource `restore_settings` put back (`spawner/test_spawner_apply_settings`).
+  A default-constructed (empty) Dictionary leaks too: a struct holding one is filled in place, never assigned
+  (`PatternStateSnapshot2D`: one leak per `shoot_once_with` shot, pinned by
+  `integration/test_steady_state_memory`).
 - Never `callable_mp(this, ...)`: use `callable_mp_safe` (`core/safe_callable2d.hpp`) for every
   connection, `call_deferred`, monitor and physics callback. godot-cpp's callable_mp reads the
   instance id through its raw pointer in `is_valid()`, and a signal emission snapshots its slots
