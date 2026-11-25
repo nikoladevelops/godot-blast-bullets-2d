@@ -372,3 +372,44 @@ func test_object_mode_a_woken_bullet_hits_every_target_it_sits_in() -> void:
 	await physics(8)
 	assert_eq(hits, 3, "1 before + both targets of the woken life")
 	assert_eq(holders.size(), 2)
+
+
+## A handler that pauses the factory AND takes bullets out (clears the
+## volley, which pools it, or clears one bullet) leaves nothing to replay for
+## them: only records of bullets still alive in the same life are parked. A
+## pooled volley never holds parked records (debug_assert_no_dangling).
+func test_a_pausing_handler_that_takes_bullets_out_parks_nothing_for_them(p: Array = use_parameters([["clear_volley", 0], ["clear_volley", 1], ["clear_bullet", 0]])) -> void:
+	var how: String = p[0]
+	var d := _data()
+	d.transforms = [Transform2D(0.0, Vector2(-300, 0)), Transform2D(0.0, Vector2(-300, 40)), Transform2D(0.0, Vector2(-300, 80))]
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await physics(2)
+	var done := [false]
+	factory.body_entered.connect(func(_b, vol, i) -> void:
+		if done[0]:
+			return
+		done[0] = true
+		if how == "clear_volley":
+			if p[1] == 0:
+				_pause()
+				vol.clear_all_bullets()
+			else:
+				vol.clear_all_bullets()
+				_pause()
+		else:
+			_pause()
+			for k in vol.get_amount_bullets(): # every bullet but the one hit
+				if k != i:
+					vol.clear_bullet(k))
+	for k in 3:
+		v.teleport_bullet(k, Vector2(0, 5 * k))
+	await physics(3)
+	assert_eq(hits, 1, "the first record drained, then the handler paused")
+	if how == "clear_volley":
+		assert_true(v.is_pooled(), "the cleared volley is pooled")
+	assert_eq(v.debug_get_paused_overlaps().size(), 0, "no record waits for a bullet that left")
+	var books: Dictionary = factory.debug_assert_no_dangling()
+	assert_true(books["ok"], str(books["error"]))
+	_resume()
+	await physics(3)
+	assert_eq(hits, 1, "nothing replays for bullets that left")

@@ -827,6 +827,11 @@ void BulletVolley2D::park_collision_record(const BulletCollisionData2D &record) 
 	if (record.bullet_index < 0 || record.bullet_index >= amount_bullets) {
 		return;
 	}
+	// The pausing handler may also have taken bullets out (a clear pools the
+	// whole volley): a bullet that left, or a new life, has nothing to replay.
+	if (!all_bullets_enabled_set.contains(record.bullet_index) || collision_epoch_for_bullet(record.bullet_index) != record.queue_bullet_epoch) {
+		return;
+	}
 	paused_overlaps.add_record(record.bullet_index, record.collided_instance_id, (int)record.collision_type, record.queue_bullet_epoch, record.queue_target_velocity, record.queue_target_velocity_valid, record.queue_target_position, record.queue_target_position_valid, record.queue_physics_frame);
 }
 
