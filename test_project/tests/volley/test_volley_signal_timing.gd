@@ -123,6 +123,34 @@ func test_spawner_forwards_reached_live_without_connecting_to_the_volley() -> vo
 	assert_eq(got, [[true, true]], "spawner forwards the reach live, bullet alive")
 
 
+
+## The volley's own reached handler runs first; one that takes the bullet out
+## (disable, clear) ends the event: the owner spawner's forward never names a
+## bullet that is gone (it did, with the bullet already disabled).
+func test_the_spawner_forward_skips_a_bullet_the_volley_handler_took_out(how: String = use_parameters(["disable", "clear"])) -> void:
+	var got: Array = []
+	var sp := make_spawner(_homing_data(2), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.helper_ring_radius = 0.0 # two bullets on the muzzle, both within reach
+	sp.set_homing_enabled(true)
+	sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_GLOBAL_POSITION)
+	sp.set_homing_global_position(Vector2(5, 0))
+	sp.volley_bullet_homing_target_reached.connect(func(volley: BulletVolley2D, idx: int, _t, _p): got.append([idx, volley.is_bullet_status_enabled(idx)]))
+	watch_signals(sp)
+	assert_true(sp.shoot_once(), "fired")
+	var vol: BulletVolley2D = get_signal_parameters(sp, "volley_fired", 0)[0]
+	vol.bullet_homing_target_reached.connect(func(v: BulletVolley2D, idx: int, _t, _p) -> void:
+		if idx == 0:
+			if how == "disable":
+				v.disable_bullet(0)
+			else:
+				v.clear_bullet(0))
+	for i in 10:
+		await physics()
+		if not got.is_empty():
+			break
+	await physics(2)
+	assert_eq(got, [[1, true]], "only the bullet still alive is forwarded")
+
 func test_a_reused_volley_drops_listeners_of_its_previous_life() -> void:
 	var v: BulletVolley2D = factory.spawn_volley(_homing_data(1))
 	v.bullet_homing_target_reached.connect(_on_reached)

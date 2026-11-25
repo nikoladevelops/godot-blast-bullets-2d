@@ -871,6 +871,11 @@ bool BulletVolley2D::dispatch_homing_events() {
 		if (!survived_user_code(self_id)) {
 			return false;
 		}
+		// The volley's own handler took the bullet out (disabled, cleared,
+		// pooled the volley): the reach ended with it, nothing is forwarded.
+		if (!all_bullets_enabled_set.contains(ev.bullet_index) || collision_epoch_for_bullet(ev.bullet_index) != ev.epoch) {
+			continue;
+		}
 		// Owner spawner forward: a direct emit on the owner (no per-volley
 		// connection to maintain across pool reuse and adoption).
 		if (owner_spawner_id != 0) {
