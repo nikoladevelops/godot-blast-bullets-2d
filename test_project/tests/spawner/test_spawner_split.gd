@@ -314,6 +314,35 @@ func test_a_child_detached_while_spawning_is_not_aimed_by_the_old_owner() -> voi
 		var c: BulletVolley2D = detached[0]
 		assert_null(c.get_owner_spawner(), "it stays detached")
 
+## The shot's own spawn runs user code (SceneTree.node_added for a fresh
+## volley, attachment callbacks): a handler there may clear the new volley,
+## which pools it. The factory hands the shot no volley (volley_skipped
+## "factory_refused", no error): nothing is armed on a pooled volley.
+func test_a_volley_cleared_while_spawning_is_not_armed() -> void:
+	var sp := _split_spawner(_chain(2), 2)
+	var zone := GrazeZone2D.new()
+	sp.graze_zones = [zone]
+	sp.graze_node_group = &"nobody"
+	sp.flock_enabled = true
+	watch_signals(sp)
+	factory.free_bullets_pool() # a fresh volley: node_added runs
+	var cleared: Array = []
+	var on_added := func(n: Node) -> void:
+		if n is BulletVolley2D and cleared.is_empty():
+			cleared.append(n)
+			(n as BulletVolley2D).clear_all_bullets()
+	get_tree().node_added.connect(on_added)
+	sp.shoot_once()
+	get_tree().node_added.disconnect(on_added)
+	assert_eq(cleared.size(), 1, "the handler cleared the new volley")
+	if cleared.size() == 1:
+		assert_true((cleared[0] as BulletVolley2D).is_pooled(), "the cleared volley is pooled")
+	assert_signal_emit_count(sp, "volley_fired", 0, "the shot is dropped")
+	assert_signal_emitted_with_parameters(sp, "volley_skipped", [&"factory_refused"])
+	expect_no_errors()
+	var books: Dictionary = factory.debug_assert_no_dangling()
+	assert_true(books["ok"], str(books["error"]))
+
 func test_orphan_policies_reach_the_children() -> void:
 	# Hand To Factory: children of an orphan are factory volleys, reported on the factory.
 	var sp := _split_spawner(_chain(2), 1, 0.05)
