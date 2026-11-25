@@ -106,6 +106,12 @@ bool BulletSpawner2D::split_configure_child_homing(BulletVolley2D *child) {
 	if (child == nullptr || !homing_enabled) {
 		return false;
 	}
+	// The child's spawn ran user code (attachment callbacks, node_added): a
+	// handler may have detached it or handed it to another spawner. Only the
+	// owner aims it; a child that left falls back to its parent's homing.
+	if (child->owner_spawner_id != get_instance_id()) {
+		return false;
+	}
 	apply_volley_homing_and_orbiting(child);
 	return true;
 }

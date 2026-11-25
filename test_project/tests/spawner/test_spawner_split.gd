@@ -286,6 +286,34 @@ func test_keep_homing_lets_the_spawner_aim_the_children() -> void:
 	assert_null((spawner_splits[0][2] as BulletVolley2D).shared_homing_deque_get_current_homing_target(), "keep_homing off: no target")
 
 
+## Spawning a child runs user code (SceneTree.node_added for a fresh volley,
+## attachment callbacks): a handler there may detach the child or hand it to
+## another spawner. The old owner then never aims or tracks it (it used to,
+## with an internal "not owned by this spawner" error per child).
+func test_a_child_detached_while_spawning_is_not_aimed_by_the_old_owner() -> void:
+	var target := Node2D.new()
+	target.position = Vector2(300, 0)
+	add(target)
+	target.add_to_group(&"split_targets")
+	var sp := _split_spawner(_chain(2), 1)
+	sp.set_homing_enabled(true)
+	sp.homing_node_group = &"split_targets"
+	_fire(sp)
+	factory.free_bullets_pool() # the children are fresh volleys: node_added runs
+	var detached: Array = []
+	var on_added := func(n: Node) -> void:
+		if n is BulletVolley2D and (n as BulletVolley2D).get_owner_spawner() == sp:
+			(n as BulletVolley2D).detach_from_spawner()
+			detached.append(n)
+	get_tree().node_added.connect(on_added)
+	step_factory(1)
+	get_tree().node_added.disconnect(on_added)
+	expect_no_errors()
+	assert_eq(detached.size(), 1, "the child volley was detached while it spawned")
+	if detached.size() == 1:
+		var c: BulletVolley2D = detached[0]
+		assert_null(c.get_owner_spawner(), "it stays detached")
+
 func test_orphan_policies_reach_the_children() -> void:
 	# Hand To Factory: children of an orphan are factory volleys, reported on the factory.
 	var sp := _split_spawner(_chain(2), 1, 0.05)
