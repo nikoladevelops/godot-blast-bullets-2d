@@ -477,6 +477,7 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	// free the target, this volley or the factory. Every read looks the
 	// target up again; a dead volley touches nothing (BOUNCE_VOLLEY_GONE).
 	const uint64_t self_id = get_instance_id();
+	const uint64_t bullet_epoch = collision_epoch_for_bullet(bullet_index);
 	bool volley_gone = false;
 	auto read_target = [&](const StringName &name) -> Variant {
 		note_user_code();
@@ -488,6 +489,11 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 			return Variant();
 		}
 		hit_target = ObjectDB::get_instance(entered_instance_id);
+		// The getter froze, cleared or pooled the bullet (a new life has a new
+		// epoch): nothing is left to bounce. The caller drops the record.
+		if (!all_bullets_enabled_set.contains(bullet_index) || collision_epoch_for_bullet(bullet_index) != bullet_epoch) {
+			hit_target = nullptr;
+		}
 		return v;
 	};
 	// Bounce eligibility reads the TARGET's layer (Area2D/PhysicsBody2D both
@@ -498,7 +504,7 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 		return BOUNCE_VOLLEY_GONE;
 	}
 	if (hit_target == nullptr) {
-		return 0; // freed by its own getter: nothing to bounce off
+		return 0; // freed by its own getter, or the bullet left: nothing to bounce off
 	}
 	if (layer_v.get_type() == Variant::INT) {
 		target_layer = (int)layer_v;
@@ -610,7 +616,7 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 				return BOUNCE_VOLLEY_GONE;
 			}
 			if (hit_target == nullptr) {
-				return 0; // freed by its own getter: nothing to bounce off
+				return 0; // freed by its own getter, or the bullet left: nothing to bounce off
 			}
 			if (v.get_type() == Variant::VECTOR2) {
 				target_v = (Vector2)v;

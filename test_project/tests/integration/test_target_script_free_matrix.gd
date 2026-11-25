@@ -151,6 +151,60 @@ func test_a_hit_target_getter_that_frees(p: Array = use_parameters(_target_cases
 		assert_true(books["ok"], str(books["error"]))
 
 
+## [target kind, property, nth read, how the getter takes the bullet out]: the
+## reads the BOUNCE makes at drain time (the layer, and the velocity fallback
+## when the queue-time read found none).
+func _bounce_read_cases() -> Array:
+	var out: Array = []
+	for r in [["area", &"collision_layer", 1], ["body", &"collision_layer", 1], ["area", &"linear_velocity", 2]]:
+		for how in ["freeze", "clear_bullet", "clear_volley"]:
+			out.append([r[0], r[1], r[2], how])
+	return out
+
+
+## A bounce reads the target's properties (user code) before it reflects: a
+## getter that froze, cleared or pooled the bullet leaves nothing to bounce.
+## No bounce signal names it, nothing is counted, the heading stays.
+func test_a_bounce_read_that_takes_the_bullet_out_bounces_nothing(p: Array = use_parameters(_bounce_read_cases())) -> void:
+	handle_events(factory)
+	var how: String = p[3]
+	var target := _hostile_target(p[0], p[1], p[2])
+	var volley: BulletVolley2D = factory.spawn_volley(_bounce_data(1))
+	var heading: Vector2 = volley.get_bullet_direction(0)
+	var fired: Array = []
+	var bounces_after: Array = []
+	var on_bounce := func(_t, v, i) -> void:
+		if not fired.is_empty():
+			bounces_after.append([v.get_instance_id(), i, v.is_pooled(), v.is_bullet_status_enabled(i)])
+	factory.bounce_area_entered.connect(on_bounce)
+	factory.bounce_body_entered.connect(on_bounce)
+	target.action = func() -> void:
+		fired.append(true)
+		match how:
+			"freeze":
+				volley.disable_bullet(0)
+			"clear_bullet":
+				volley.clear_bullet(0)
+			"clear_volley":
+				volley.clear_all_bullets()
+	for k in 30:
+		if not fired.is_empty():
+			break
+		await physics(1)
+	assert_false(fired.is_empty(), "the hostile read ran")
+	await idle(2)
+	assert_eq(bounces_after, [], "a bullet the getter took out bounces nothing")
+	if how == "clear_volley":
+		assert_true(volley.is_pooled(), "the cleared volley is back in the pool")
+	elif how == "freeze":
+		assert_false(volley.is_bullet_status_enabled(0), "the frozen bullet stays out")
+		assert_eq(volley.bullet_get_bounce_count(0), 0, "no bounce counted on the frozen bullet")
+		assert_almost_eq(volley.get_bullet_direction(0), heading, Vector2(1e-4, 1e-4), "the frozen bullet keeps its heading")
+	expect_no_errors()
+	var books: Dictionary = factory.debug_assert_no_dangling()
+	assert_true(books["ok"], str(books["error"]))
+
+
 ## A game's own Area2D (a player hurtbox) reports the bullet inside the
 ## physics server's query flush; its handler frees the factory or the volley.
 func test_a_game_area_handler_inside_the_flush_frees(p: Array = use_parameters([["factory", "free"], ["factory", "release"], ["volley", "free"], ["volley", "release"]])) -> void:
