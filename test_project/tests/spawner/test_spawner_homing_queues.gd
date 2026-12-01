@@ -312,3 +312,78 @@ func test_retarget_keeps_same_targets_still_follows_a_new_target(mode: int = use
 	assert_eq(sp.retarget_live_volleys(), 1, "the pass reached the volley")
 	var front = v.shared_homing_deque_get_current_homing_target() if mode == BulletSpawner2D.HOMING_SHARED else v.bullet_get_current_homing_target(0)
 	assert_eq(front, Vector2(0, 300), "the new target replaced the old one")
+
+
+## Hostile churn with homing_retarget_keeps_same_targets on (and flipped by
+## handlers): a pass every tick while targets are freed, queued for deletion
+## and added, and reached handlers free volleys, clear bullets, flip the
+## switch and retarget from inside the signal. Every mode x selection; up to
+## 300 queued targets. Nothing errors, nothing goes non-finite.
+func test_retarget_keeps_same_targets_survives_churn(p = use_parameters([
+		[BulletSpawner2D.HOMING_SHARED, BulletSpawner2D.HOMING_SELECT_NEAREST, 1],
+		[BulletSpawner2D.HOMING_SHARED, BulletSpawner2D.HOMING_SELECT_FIRST, 300],
+		[BulletSpawner2D.HOMING_SHARED, BulletSpawner2D.HOMING_SELECT_RANDOM, 3],
+		[BulletSpawner2D.HOMING_SHARED, BulletSpawner2D.HOMING_SELECT_ROUND_ROBIN, 1],
+		[BulletSpawner2D.HOMING_PER_BULLET, BulletSpawner2D.HOMING_SELECT_NEAREST, 300],
+		[BulletSpawner2D.HOMING_PER_BULLET, BulletSpawner2D.HOMING_SELECT_RANDOM, 2],
+		[BulletSpawner2D.HOMING_PER_BULLET, BulletSpawner2D.HOMING_SELECT_ROUND_ROBIN, 1],
+		[BulletSpawner2D.HOMING_PER_BULLET, BulletSpawner2D.HOMING_SELECT_DISTRIBUTE, 8]])) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var group := &"churn_targets"
+	var targets: Array = []
+	for k in 40:
+		var t := Node2D.new()
+		t.position = Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40))
+		t.add_to_group(group)
+		add(t)
+		targets.append(t)
+	var sp := make_spawner(H.make_volley_data(12, 200.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 12)
+	sp.helper_ring_radius = 20.0
+	sp.set_homing_enabled(true)
+	sp.homing_distance_before_reached = 30.0
+	sp.homing_mode = p[0]
+	sp.homing_target_selection = p[1]
+	sp.homing_max_targets = p[2]
+	sp.homing_random_seed = 7
+	sp.homing_warn_when_no_target = false
+	sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_NODE_GROUP)
+	sp.homing_node_group = group
+	sp.homing_retarget_interval_sec = 1.0 / 60.0
+	sp.homing_retarget_phase = 1.0 / 60.0
+	sp.homing_retarget_keeps_same_targets = true
+	sp.homing_auto_pop_after_target_reached = true
+	var reached := [0]
+	sp.volley_bullet_homing_target_reached.connect(func(v: BulletVolley2D, idx: int, _t, _p) -> void:
+		reached[0] += 1
+		var act: int = reached[0] % 5
+		if act == 0:
+			v.queue_free()
+		elif act == 1:
+			v.clear_bullet(idx)
+		elif act == 2:
+			sp.homing_retarget_keeps_same_targets = not sp.homing_retarget_keeps_same_targets
+		elif act == 3:
+			sp.retarget_live_volleys())
+	for frame in 120:
+		if frame % 6 == 0:
+			sp.shoot_once()
+		var alive: Array = targets.filter(func(t): return is_instance_valid(t) and not t.is_queued_for_deletion())
+		if alive.size() > 2:
+			var victim: Node2D = alive[rng.randi() % alive.size()]
+			if rng.randf() < 0.5:
+				victim.free()
+			else:
+				victim.queue_free()
+		if rng.randf() < 0.6:
+			var t := Node2D.new()
+			t.position = Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60))
+			t.add_to_group(group)
+			add(t)
+			targets.append(t)
+		await physics()
+	await idle(2)
+	assert_gt(reached[0], 0, "bullets reached targets during the churn")
+	for v in sp.get_live_volleys():
+		assert_true(_finite(v), "finite poses")
+	expect_no_errors()

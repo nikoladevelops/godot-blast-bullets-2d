@@ -349,6 +349,7 @@ func _add_spawner() -> void:
 		sp.homing_enabled = true
 		sp.homing_target_source = BulletSpawner2D.HOMING_SOURCE_NODE_GROUP
 		sp.homing_node_group = TARGET_GROUP
+		sp.homing_retarget_keeps_same_targets = n % 2 == 0 # no extra roll: seeds replay unchanged
 	if rng.randf() < 0.4:
 		sp.flock_enabled = true
 		sp.flock = flock
@@ -795,6 +796,7 @@ func _operate() -> void:
 				sp.homing_enabled = true
 				sp.orbiting_radius = rng.randf_range(20.0, 120.0)
 				sp.orbiting_enabled = not sp.orbiting_enabled
+				sp.homing_retarget_keeps_same_targets = not sp.homing_retarget_keeps_same_targets
 		23:
 			var sp = _live_spawner()
 			if sp != null:
