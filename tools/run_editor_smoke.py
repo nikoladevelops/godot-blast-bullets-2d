@@ -55,6 +55,25 @@ def copy_project(dest):
         skip.update(n for n in names if os.path.isfile(os.path.join(directory, n, ".gdignore")))
         return skip & set(names)
     shutil.copytree(PROJECT, dest, ignore=ignore, symlinks=True)
+    disable_gut_editor_plugin(dest)
+
+
+GUT_PLUGIN = '"res://addons/gut/plugin.cfg"'
+
+
+def disable_gut_editor_plugin(project):
+    """The copy's editor runs without GUT's editor plugin: the smoke never uses
+    it, and on every fresh copy it asks the GitHub API for GUT updates, so a
+    rate-limited (CI) or offline machine failed the smoke with its error."""
+    path = os.path.join(project, "project.godot")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    entry = GUT_PLUGIN if GUT_PLUGIN + "," not in text else GUT_PLUGIN + ","
+    if text.count(entry) != 1:
+        raise SystemExit(f"editor smoke: expected the GUT plugin once in {path}")
+    text = text.replace(entry, "").replace(", )", ")")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def run_editor(godot, project, scene, flagged, frames, log_file):
