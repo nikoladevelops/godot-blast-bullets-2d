@@ -92,7 +92,7 @@ jobs:
       target_types: ${{ steps.set-matrix.outputs.target_types }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Read plugin name from config.json
         id: get-name
@@ -112,7 +112,7 @@ jobs:
       actions: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Clear all caches
         if: ${{ github.event.inputs.clear_all_cache == 'true' }}
         run: |
@@ -153,7 +153,7 @@ jobs:
     runs-on: ${{ matrix.target.os }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: true
 
@@ -185,7 +185,7 @@ jobs:
 
       - name: Setup Python (Windows)
         if: ${{ matrix.target.platform == 'windows' }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.x'
 
@@ -291,7 +291,7 @@ jobs:
         run: Remove-Item bin/* -Include *.exp,*.lib,*.pdb -Force
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.set-build-name.outputs.build_name }}
           path: ${{ github.workspace }}/bin
@@ -304,12 +304,12 @@ jobs:
       PLUGIN_NAME: ${{ needs.init-config.outputs.plugin_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: true
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           path: artifacts
 
@@ -363,7 +363,7 @@ jobs:
           zip -r "${{ env.PLUGIN_NAME }}.zip" addons
 
       - name: Upload final artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: "finished_unzip_me"
           path: "${{ env.PLUGIN_NAME }}.zip"

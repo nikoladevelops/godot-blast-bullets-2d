@@ -73,7 +73,8 @@ is not an explanation; skipping a step is.
     lifetimes or user-callback paths changed, + `run_release_tests.py` before a release
     or after inlining / LTO-sensitive changes), then report with Big-O and a ratings table (§19).
     CI (`.github/workflows/tests.yml`) runs lint, format, portability, the self-test,
-    the suites on the debug AND release library and the editor smoke on every push;
+    the suites on the debug AND release library, the editor smoke and an MSVC
+    build of the library (`windows-2025`) on every push;
     sanitizers and fuzz soaks weekly.
 11. **Your own red test proves your intent, not the contract.** Red-then-green
     shows the code does what YOU decided. Before you decide, name where the

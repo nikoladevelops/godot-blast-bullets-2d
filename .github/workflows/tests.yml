@@ -3,7 +3,8 @@ name: Tests
 # Every push and pull request: lint, format, portability, the full suite with
 # its leak gate, the harness self-test and the editor smoke run on the debug
 # library, and the full suite again on the release (LTO) library an exported
-# game ships. Weekly (or on demand): the sanitizer runs and the fuzz soaks.
+# game ships, and an MSVC (Windows) build of the library. Weekly (or on
+# demand): the sanitizer runs and the fuzz soaks.
 
 on:
   push:
@@ -32,8 +33,8 @@ jobs:
     name: Lint and format
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install "clang-format==${CLANG_FORMAT_VERSION}"
@@ -51,15 +52,15 @@ jobs:
       matrix:
         build: [debug, release]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install scons
       - name: Restore the SCons cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .scons-cache
           key: scons-${{ matrix.build }}-${{ hashFiles('godot-cpp/**/*.hpp', 'src/**') }}
@@ -111,13 +112,41 @@ jobs:
         run: bash tools/showcase/check.sh
       - name: Upload the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: test-results-${{ matrix.build }}
           path: |
             test_project/test_results/summary.json
             test_project/test_results/**/*.xml
           if-no-files-found: ignore
+
+  msvc:
+    # The suites run on Linux only; MSVC refuses what GCC accepts (empty
+    # __VA_ARGS__, missing std includes, narrowing, Latin-1 literals). This
+    # compiles the library with MSVC on every push (SCons finds the compiler).
+    name: MSVC build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install scons
+      - name: Restore the SCons cache
+        uses: actions/cache@v5
+        with:
+          path: .scons-cache
+          key: scons-msvc-${{ hashFiles('godot-cpp/**/*.hpp', 'src/**') }}
+          restore-keys: scons-msvc-
+      - name: Build the debug library with MSVC
+        env:
+          SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+        run: python -m SCons target=template_debug platform=windows arch=x86_64 precision=single use_mingw=no
 
   deep:
     name: Deep (${{ matrix.run }})
@@ -129,10 +158,10 @@ jobs:
       matrix:
         run: [address, undefined, soak]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install scons
