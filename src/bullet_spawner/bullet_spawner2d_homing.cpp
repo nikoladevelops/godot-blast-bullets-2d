@@ -490,6 +490,14 @@ void BulletSpawner2D::set_homing_retarget_previous_volleys(bool value) {
 	homing_retarget_previous_volleys = value;
 }
 
+bool BulletSpawner2D::get_homing_retarget_keeps_same_targets() const {
+	return homing_retarget_keeps_same_targets;
+}
+
+void BulletSpawner2D::set_homing_retarget_keeps_same_targets(bool value) {
+	homing_retarget_keeps_same_targets = value;
+}
+
 bool BulletSpawner2D::get_orbiting_enabled() const {
 	return orbiting_enabled;
 }
@@ -1190,6 +1198,9 @@ int BulletSpawner2D::retarget_live_volleys() {
 		// The rewrite below decides each orbiting bullet's lock by its policy:
 		// a policy written since the last pass must rule this one.
 		sync_orbit_lock_policy(volley);
+		if (!keep_queue && homing_retarget_keeps_same_targets) {
+			keep_queue = volley_holds_retarget_targets(volley, volley_targets, use_mouse);
+		}
 		if (keep_queue) {
 			// Nothing to rewrite.
 		} else if (homing_mode == HOMING_SHARED) {
@@ -1230,6 +1241,41 @@ int BulletSpawner2D::retarget_live_volleys() {
 		++done;
 	}
 	return done;
+}
+
+// Whether the queues a retarget pass would write are already in place
+// (homing_retarget_keeps_same_targets): the shared queue, or every enabled
+// bullet's own queue (Distribute: the bullet's dealt target). No user code
+// runs here (targets are read by id).
+bool BulletSpawner2D::volley_holds_retarget_targets(BulletVolley2D *volley, const Array &targets, bool use_mouse) const {
+	if (homing_mode == HOMING_SHARED) {
+		return use_mouse ? volley->homing_queue_holds_only_mouse(-1) : volley->homing_queue_holds_exactly(-1, targets);
+	}
+	const bool distribute = !use_mouse && homing_target_selection == HOMING_SELECT_DISTRIBUTE;
+	if (distribute && targets.is_empty()) {
+		return false;
+	}
+	Array dealt;
+	const int bullet_count = volley->get_amount_bullets();
+	for (int b = 0; b < bullet_count; ++b) {
+		if (!volley->is_bullet_status_enabled(b)) {
+			continue;
+		}
+		bool same = false;
+		if (use_mouse) {
+			same = volley->homing_queue_holds_only_mouse(b);
+		} else if (distribute) {
+			dealt.clear();
+			dealt.push_back(targets[b % targets.size()]);
+			same = volley->homing_queue_holds_exactly(b, dealt);
+		} else {
+			same = volley->homing_queue_holds_exactly(b, targets);
+		}
+		if (!same) {
+			return false;
+		}
+	}
+	return true;
 }
 
 // Whether a Round Robin volley's front target is still in this pass's

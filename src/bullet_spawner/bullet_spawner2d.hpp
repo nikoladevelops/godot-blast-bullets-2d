@@ -205,6 +205,12 @@ public:
 	// (or nothing). Useful for "latest shot follows the player, old
 	// shots go dumb" patterns.
 	bool homing_retarget_previous_volleys = true;
+	// When true, a retarget pass leaves a queue that already holds exactly
+	// the targets the pass picked (same nodes or positions, same order)
+	// untouched, so bullets that reached them do not report the reach
+	// again. Off (default): every pass replaces the queues (a fresh
+	// "go to this target", reach reported again).
+	bool homing_retarget_keeps_same_targets = false;
 
 	// ORBITING (EASY API)
 	//
@@ -297,6 +303,8 @@ public:
 	void set_homing_retarget_interval_sec(double value);
 	bool get_homing_retarget_previous_volleys() const;
 	void set_homing_retarget_previous_volleys(bool value);
+	bool get_homing_retarget_keeps_same_targets() const;
+	void set_homing_retarget_keeps_same_targets(bool value);
 
 	bool get_orbiting_enabled() const;
 	void set_orbiting_enabled(bool value);
@@ -700,6 +708,7 @@ protected:
 	// runtime tuning reaches flying volleys instead of only new ones.
 	void apply_steering_to_volley(BulletVolley2D *volley) const;
 	bool round_robin_front_still_candidate(BulletVolley2D *volley) const;
+	bool volley_holds_retarget_targets(BulletVolley2D *volley, const Array &targets, bool use_mouse) const;
 
 	// Enables or refreshes orbiting on a volley: bullets whose orbit is
 	// not yet enabled get enabled, the rest get radius/direction/texture

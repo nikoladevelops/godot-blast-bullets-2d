@@ -37,6 +37,7 @@ You can call `BulletFactory2D.spawn_volley()` yourself, but for a bullet hell **
 | Warn the player first | `telegraph_enabled` and `telegraph_sec`; react to `volley_telegraphed` |
 | Chain attacks | `spawn_pattern_list(...)`; the `pattern_list_finished` signal tells you when to pick the next one |
 | Aim at the player | `pattern_source` = Aimed, or enable `homing_enabled` with `homing_target_source` = Node Group and `homing_node_group` = your player group |
+| React when a homing bullet arrives | Connect `volley_bullet_homing_target_reached`; it repeats after every retarget pass (`homing_retarget_mode`) while a bullet sits on its target: turn on `homing_retarget_keeps_same_targets` to hear it once per target |
 | Hurt the player | Connect the spawner's `area_entered` / `body_entered` signals (see below) |
 | Swarm the player (boids) | `flock_enabled` (Flocking group) plus `homing_enabled`: an empty `flock` flies the default rules, keeping bullets apart while they chase, for any sprite size. To tune, assign a `BulletFlock2D` and pick a preset (Swarm, Fly Together, Keep Distance, Tight Group) |
 | Find out why a feature does nothing | `print("\n".join($BulletSpawner2D.debug_explain_features()))`: one sentence per steering group (targets found now, turn rates, how homing, orbit and the flock mix) plus the setup warnings |

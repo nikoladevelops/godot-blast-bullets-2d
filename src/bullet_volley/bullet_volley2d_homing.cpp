@@ -928,4 +928,41 @@ bool BulletVolley2D::dispatch_homing_events() {
 	return true;
 }
 
+bool BulletVolley2D::homing_queue_holds_exactly(int bullet_index, const Array &targets) const {
+	const HomingTargetDeque *deque = nullptr;
+	if (bullet_index < 0) {
+		deque = &shared_homing_deque;
+	} else if (bullet_index < (int)all_bullet_homing_targets.size()) {
+		deque = &all_bullet_homing_targets[bullet_index];
+	}
+	if (deque == nullptr || deque->get_homing_targets_amount() != targets.size()) {
+		return false;
+	}
+	for (int k = 0; k < targets.size(); ++k) {
+		const HomingTarget &held = deque->target_at(k);
+		const Variant &wanted = targets[k];
+		if (wanted.get_type() == Variant::VECTOR2) {
+			if (held.type != GlobalPositionTarget || held.global_position_target != (Vector2)wanted) {
+				return false;
+			}
+			continue;
+		}
+		const Node2D *node = live_object2d<Node2D>(wanted);
+		if (node == nullptr || held.type != Node2DTarget || held.node2d_target_data.cached_valid_instance_id != node->get_instance_id()) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool BulletVolley2D::homing_queue_holds_only_mouse(int bullet_index) const {
+	const HomingTargetDeque *deque = nullptr;
+	if (bullet_index < 0) {
+		deque = &shared_homing_deque;
+	} else if (bullet_index < (int)all_bullet_homing_targets.size()) {
+		deque = &all_bullet_homing_targets[bullet_index];
+	}
+	return deque != nullptr && deque->get_homing_targets_amount() == 1 && deque->front().type == MousePositionTarget;
+}
+
 } // namespace BlastBullets2D

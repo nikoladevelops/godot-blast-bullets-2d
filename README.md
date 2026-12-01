@@ -265,6 +265,8 @@ spawner.home_live_volleys_to(player)   # re-aim bullets already flying
 spawner.orbiting_enabled = true        # circle the target instead of hitting it...
 spawner.orbiting_radius = 120.0        # ...on a 120 px ring (orbiting_direction: left, right, random or escort)
 ```
+Retargeting (`homing_retarget_mode`, On Interval by default) re-resolves the targets every `homing_retarget_interval_sec`, so flying bullets follow new members of the group. Each pass hands the bullets their targets again, which counts as a new target: a bullet sitting on its target reports `volley_bullet_homing_target_reached` again after every pass. Turn on `homing_retarget_keeps_same_targets` to report each reach once (a pass that picks other targets still re-aims).
+
 Orbiting uses the same targets as homing. `print("\n".join(spawner.debug_explain_features()))` explains in plain sentences what homing, orbiting and flocking will do with the current settings.
 </details>
 

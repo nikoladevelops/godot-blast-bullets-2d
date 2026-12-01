@@ -80,7 +80,7 @@ void BulletSpawner2D::_validate_property(PropertyInfo &p_property) const {
 					show = homing_mode == HOMING_PER_BULLET;
 				} else if (property_name == "homing_smoothing_start" || property_name == "homing_smoothing_step") {
 					show = homing_mode == HOMING_PER_BULLET && homing_per_bullet_smoothing_enabled;
-				} else if (property_name == "homing_retarget_interval_sec" || property_name == "homing_retarget_previous_volleys") {
+				} else if (property_name == "homing_retarget_interval_sec" || property_name == "homing_retarget_previous_volleys" || property_name == "homing_retarget_keeps_same_targets") {
 					show = homing_retarget_mode == HOMING_RETARGET_ON_INTERVAL;
 				} else if (property_name == "homing_delay_sec" || property_name == "homing_duration_sec" || property_name == "homing_lose_range_px" || property_name == "homing_fire_arc_deg") {
 					show = true;
@@ -344,6 +344,9 @@ void BulletSpawner2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_homing_retarget_previous_volleys"), &BulletSpawner2D::get_homing_retarget_previous_volleys);
 	ClassDB::bind_method(D_METHOD("set_homing_retarget_previous_volleys", "value"), &BulletSpawner2D::set_homing_retarget_previous_volleys);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "homing_retarget_previous_volleys"), "set_homing_retarget_previous_volleys", "get_homing_retarget_previous_volleys");
+	ClassDB::bind_method(D_METHOD("get_homing_retarget_keeps_same_targets"), &BulletSpawner2D::get_homing_retarget_keeps_same_targets);
+	ClassDB::bind_method(D_METHOD("set_homing_retarget_keeps_same_targets", "value"), &BulletSpawner2D::set_homing_retarget_keeps_same_targets);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "homing_retarget_keeps_same_targets"), "set_homing_retarget_keeps_same_targets", "get_homing_retarget_keeps_same_targets");
 	ClassDB::bind_method(D_METHOD("get_homing_delay_sec"), &BulletSpawner2D::get_homing_delay_sec);
 	ClassDB::bind_method(D_METHOD("set_homing_delay_sec", "value"), &BulletSpawner2D::set_homing_delay_sec);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "homing_delay_sec"), "set_homing_delay_sec", "get_homing_delay_sec");

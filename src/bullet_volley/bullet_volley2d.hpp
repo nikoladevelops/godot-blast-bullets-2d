@@ -2390,6 +2390,14 @@ public:
 	// has no stable address).
 	_ALWAYS_INLINE_ uint64_t orbit_target_identity(const HomingTargetDeque &deque) const;
 
+	// C++ only (the spawner's homing_retarget_keeps_same_targets): whether a
+	// homing queue (bullet_index -1 = the shared queue) holds exactly these
+	// targets in order (a Node2D by id, a Vector2 by value), or exactly one
+	// mouse target. An invalid index answers false. Reads targets by id: no
+	// user code.
+	bool homing_queue_holds_exactly(int bullet_index, const Array &targets) const;
+	bool homing_queue_holds_only_mouse(int bullet_index) const;
+
 	// Locked bullet's live deque (per-bullet wins, same precedence as the
 	// tick): the center getter needs the unlocked fallback without
 	// duplicating it. A bullet with its own non-empty deque reports that

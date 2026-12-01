@@ -96,7 +96,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 273 files / 3097 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 273 files / 3099 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -415,8 +415,8 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
 - A spawner's first homing retarget pass is staggered by its instance id
   (`fposmod(id * 0.137, interval)`), and ids differ between machines: a test
   that counts reach events or depends on the queue for a few frames sets
-  `homing_retarget_phase` (a re-pushed position is a new front, reported
-  again). One passed locally and failed in CI (`test_volley_signal_timing`).
+  `homing_retarget_phase` (every pass re-pushes the targets and a bullet on
+  one reports the reach again, unless `homing_retarget_keeps_same_targets`). One passed locally and failed in CI (`test_volley_signal_timing`).
 - The mouse is drivable headless: `mouse_to(pos)` (BlastTest) feeds motion
   events so `factory.get_global_mouse_position()` reads `pos` (the window's
   stretch transform is measured, never assumed; a Camera2D is honored).
@@ -1333,6 +1333,7 @@ replayed once on resume.
 | An Oscillate spin stores its phase (a fraction of the swing): a frequency change keeps the angle, 0 holds it | `spawner/test_spawner_spin_matrix` |
 | Bulk `all_bullets_*` homing pushes / replaces / assigns skip disabled bullets (frozen or dead); a frozen bullet takes its own per-bullet call | documented (probed: all ten methods) |
 | A locked FollowTarget ring reports its target's live position (`orbit_reported_center`); a follow-mode change anchors a locked ring where it circles now; a center write on a live FollowTarget ring warns (it has no effect) | `volley/test_volley_orbiting`, `volley/test_volley_api_coverage` |
+| A retarget pass replaces the queues, so a bullet on its target reports the reach again after every pass (default, every source and mode); `homing_retarget_keeps_same_targets` leaves a queue holding exactly the picked targets alone (reach once), a different pick still replaces | `spawner/test_spawner_homing_queues` |
 | Round Robin keeps its spread through retarget passes: a volley keeps its target while it is still a candidate, else takes the next in the rotation | `spawner/test_spawner_homing_selection` |
 | A bounce off a multi-shape target in shape mode handles the contact once (one bounce, one counted hit when consumed); `helper_bullets_amount` refuses 0 (`shooting_enabled` off fires nothing); `max_neighbors` reads nearby cells first, not strictly nearest | documented |
 | Long sessions keep motion exact: the orbit angle stays within one turn (an unwrapped float32 angle stopped a slow orbiter dead past ~66000 rad), the wobble phase is reduced to one cycle in double (2 deg off after 11 hours) | `volley/test_volley_orbiting`, `volley/test_volley_curves_wobble` |

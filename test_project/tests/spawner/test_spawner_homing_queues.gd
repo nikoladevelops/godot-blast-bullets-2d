@@ -230,3 +230,85 @@ func test_handler_freeing_the_target_is_safe() -> void:
 	assert_true(_finite(v), "bullets stay finite")
 	assert_true(sp.shoot_once(), "later shots: plain volley, no crash")
 	expect_warning_sequence(["BulletSpawner2D::resolve_homing_targets: homing_target_path does not point at a live Node2D, volley flies without homing."], "the freed target is named once")
+
+
+## Reach reports of a two-bullet volley sitting on its targets while retarget
+## passes run every 0.1 s (from 0.05 s): 30 frames hold five passes.
+func _reach_reports_under_retargets(source: String, mode: int, keep: bool) -> int:
+	var near := Node2D.new()
+	near.position = Vector2(5, 0)
+	near.add_to_group(&"keep_targets")
+	add(near)
+	var d := H.make_volley_data(2, 0.0, 30.0)
+	d.transforms = [Transform2D(), Transform2D()]
+	d.homing_distance_before_reached = 400.0 # every target is within reach
+	var sp := make_spawner(d, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	sp.helper_ring_radius = 0.0
+	sp.set_homing_enabled(true)
+	sp.homing_mode = mode
+	match source:
+		"position":
+			sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_GLOBAL_POSITION)
+			sp.set_homing_global_position(Vector2(5, 0))
+		"group", "distribute":
+			sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_NODE_GROUP)
+			sp.homing_node_group = &"keep_targets"
+			if source == "distribute":
+				var second := Node2D.new()
+				second.position = Vector2(0, 5)
+				second.add_to_group(&"keep_targets")
+				add(second)
+				sp.homing_target_selection = BulletSpawner2D.HOMING_SELECT_DISTRIBUTE
+				sp.homing_max_targets = 2 # one target per bullet
+		"path":
+			sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_NODE_PATH)
+			sp.homing_target_path = sp.get_path_to(near)
+		"mouse":
+			sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_MOUSE)
+			mouse_to(Vector2(5, 0))
+	sp.homing_retarget_phase = 0.05
+	sp.homing_retarget_interval_sec = 0.1
+	sp.homing_retarget_keeps_same_targets = keep
+	var got: Array = []
+	sp.volley_bullet_homing_target_reached.connect(func(_v, idx: int, _t, _p): got.append(idx))
+	assert_true(sp.shoot_once(), "fired")
+	await idle(30)
+	return got.size()
+
+
+## Off (the default): every retarget pass is a fresh "go to this target", so
+## a bullet sitting on it reports the reach again. On: a queue that already
+## holds exactly what the pass picked is left alone (one report per bullet),
+## for every source and both homing modes.
+func test_retarget_keeps_same_targets_reports_the_reach_once(p = use_parameters([
+		["position", BulletSpawner2D.HOMING_SHARED], ["position", BulletSpawner2D.HOMING_PER_BULLET],
+		["group", BulletSpawner2D.HOMING_SHARED], ["group", BulletSpawner2D.HOMING_PER_BULLET],
+		["path", BulletSpawner2D.HOMING_SHARED], ["path", BulletSpawner2D.HOMING_PER_BULLET],
+		["mouse", BulletSpawner2D.HOMING_SHARED], ["mouse", BulletSpawner2D.HOMING_PER_BULLET],
+		["distribute", BulletSpawner2D.HOMING_PER_BULLET]])) -> void:
+	var fresh := BulletSpawner2D.new()
+	var default_value: bool = fresh.homing_retarget_keeps_same_targets
+	fresh.free()
+	assert_false(default_value, "off by default")
+	var off: int = await _reach_reports_under_retargets(p[0], p[1], false)
+	assert_gt(off, 2, "%s mode %d: off re-reports after every pass" % [p[0], p[1]])
+	factory.clear_active_bullets()
+	await idle(2)
+	var on: int = await _reach_reports_under_retargets(p[0], p[1], true)
+	assert_eq(on, 2, "%s mode %d: on reports once per bullet" % [p[0], p[1]])
+
+
+## On: a pass that picks another target still replaces the queue.
+func test_retarget_keeps_same_targets_still_follows_a_new_target(mode: int = use_parameters([BulletSpawner2D.HOMING_SHARED, BulletSpawner2D.HOMING_PER_BULLET])) -> void:
+	var sp := _spawner(2, 0.0)
+	sp.homing_mode = mode
+	sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_GLOBAL_POSITION)
+	sp.set_homing_global_position(Vector2(300, 0))
+	sp.homing_retarget_keeps_same_targets = true
+	assert_true(sp.shoot_once(), "fired")
+	var v: BulletVolley2D = get_signal_parameters(sp, "volley_fired", 0)[0]
+	await idle(1)
+	sp.set_homing_global_position(Vector2(0, 300))
+	assert_eq(sp.retarget_live_volleys(), 1, "the pass reached the volley")
+	var front = v.shared_homing_deque_get_current_homing_target() if mode == BulletSpawner2D.HOMING_SHARED else v.bullet_get_current_homing_target(0)
+	assert_eq(front, Vector2(0, 300), "the new target replaced the old one")

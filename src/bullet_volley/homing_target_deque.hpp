@@ -51,6 +51,7 @@ public:
 	int size() const noexcept { return count; }
 	T &front() { return buf[head]; }
 	const T &front() const { return buf[head]; }
+	const T &at(int k) const { return buf[wrap(head + k)]; } // k in [0, size())
 	T &back() { return buf[wrap(head + count - 1)]; }
 	void emplace_back(const T &value) {
 		grow_if_full();
@@ -121,6 +122,11 @@ public:
 
 	const HomingTarget &front() const {
 		return homing_targets.front();
+	}
+
+	// The k-th queued target, front first (k in [0, get_homing_targets_amount())).
+	const HomingTarget &target_at(int k) const {
+		return homing_targets.at(k);
 	}
 
 	bool empty() const noexcept {
