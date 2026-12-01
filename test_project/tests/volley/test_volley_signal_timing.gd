@@ -134,6 +134,9 @@ func test_the_spawner_forward_skips_a_bullet_the_volley_handler_took_out(how: St
 	sp.set_homing_enabled(true)
 	sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_GLOBAL_POSITION)
 	sp.set_homing_global_position(Vector2(5, 0))
+	# No retarget pass inside the window: its first pass is staggered by the
+	# instance id, and a re-pushed position is a new front (reported again).
+	sp.homing_retarget_phase = 10.0
 	sp.volley_bullet_homing_target_reached.connect(func(volley: BulletVolley2D, idx: int, _t, _p): got.append([idx, volley.is_bullet_status_enabled(idx)]))
 	watch_signals(sp)
 	assert_true(sp.shoot_once(), "fired")

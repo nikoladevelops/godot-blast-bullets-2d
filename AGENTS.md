@@ -96,7 +96,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 273 files / 3096 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 273 files / 3097 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -412,6 +412,11 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
 - NEVER `free()` nodes you `watch_signals()` on: freeing several watched
   nodes hangs GUT at the end of the test (plain Node2Ds too; the runner's
   per-file timeout then reports a CRASH). Let autofree take them.
+- A spawner's first homing retarget pass is staggered by its instance id
+  (`fposmod(id * 0.137, interval)`), and ids differ between machines: a test
+  that counts reach events or depends on the queue for a few frames sets
+  `homing_retarget_phase` (a re-pushed position is a new front, reported
+  again). One passed locally and failed in CI (`test_volley_signal_timing`).
 - The mouse is drivable headless: `mouse_to(pos)` (BlastTest) feeds motion
   events so `factory.get_global_mouse_position()` reads `pos` (the window's
   stretch transform is measured, never assumed; a Camera2D is honored).
