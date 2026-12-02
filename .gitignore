@@ -33,6 +33,8 @@ compile_commands.json
 
 # Ignore inner license files (could be added when testing full_plugin_compilation zip)
 test_project/**/LICENSE*
+# ...but GUT's MIT license ships with GUT (its notice must stay with the code).
+!test_project/addons/gut/LICENSE.md
 
 # Binaries
 *.o
@@ -77,6 +79,10 @@ test_project/**/LICENSE*
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+# The Godot the editor debuggers start (python3 tools/link_godot.py): a personal path.
+.godot-bin/
 
 # macOS Finder
 .DS_Store
@@ -175,3 +181,6 @@ nbdist/
 *.orig
 *.old
 *.log
+
+# Claude Code: personal settings stay local; .claude/skills/ is shared
+.claude/settings.local.json

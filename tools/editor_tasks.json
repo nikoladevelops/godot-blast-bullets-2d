@@ -1,0 +1,124 @@
+{
+  "debug_build": "Build: Debug With Debug Symbols (for debugging)",
+  "tasks": [
+    {
+      "label": "Build: Debug",
+      "command": [
+        "setup.py",
+        "build-debug"
+      ],
+      "build": true,
+      "detail": "The debug library the Godot editor and the tests load."
+    },
+    {
+      "label": "Build: Debug With Debug Symbols (for debugging)",
+      "command": [
+        "setup.py",
+        "build-debug"
+      ],
+      "build": true,
+      "env": {
+        "GODOTPP_DEBUG_SYMBOLS": "yes"
+      },
+      "detail": "A debug build a debugger can step through (this build only)."
+    },
+    {
+      "label": "Build: Release",
+      "command": [
+        "setup.py",
+        "build-release"
+      ],
+      "build": true,
+      "detail": "The optimized library a game ships."
+    },
+    {
+      "label": "Godot: Open Editor",
+      "command": [
+        "tools/run_godot.py",
+        "--editor"
+      ],
+      "detail": "test_project in the Godot editor."
+    },
+    {
+      "label": "Godot: Run Game",
+      "command": [
+        "tools/run_godot.py"
+      ],
+      "detail": "test_project's main scene (the showcase launcher)."
+    },
+    {
+      "label": "Test: All Suites",
+      "command": [
+        "tools/run_tests.py"
+      ],
+      "detail": "Every GUT suite, headless, leak-checked."
+    },
+    {
+      "label": "Test: Changed Only",
+      "command": [
+        "tools/run_tests.py",
+        "--changed-only"
+      ],
+      "detail": "Suites plausibly affected by uncommitted changes."
+    },
+    {
+      "label": "Test: Harness Self-Test",
+      "command": [
+        "tools/run_tests.py",
+        "--self-test"
+      ],
+      "detail": "Proves the harness still catches failures and leaks."
+    },
+    {
+      "label": "Test: Editor Smoke",
+      "command": [
+        "tools/run_editor_smoke.py"
+      ],
+      "detail": "The @tool probes in a headless editor."
+    },
+    {
+      "label": "Test: Release Library",
+      "command": [
+        "tools/run_release_tests.py"
+      ],
+      "detail": "The suites against the release (LTO) library."
+    },
+    {
+      "label": "Check: Format",
+      "command": [
+        "tools/format_code.py",
+        "--check"
+      ],
+      "detail": "clang-format check of src/."
+    },
+    {
+      "label": "Check: Portability",
+      "command": [
+        "tools/check_portability.py"
+      ],
+      "detail": "What only MSVC / Clang reject."
+    },
+    {
+      "label": "Benchmarks: Gate",
+      "command": [
+        "tools/run_benchmarks.py",
+        "--gate"
+      ],
+      "detail": "Every scenario against log/baseline.json."
+    },
+    {
+      "label": "Docs: Regenerate Class Reference",
+      "command": [
+        "tools/generate_xml_docs.py"
+      ],
+      "detail": "Regenerate doc_classes/ (AGENTS.md section 17)."
+    },
+    {
+      "label": "Setup: Link Godot For Debuggers",
+      "command": [
+        "tools/link_godot.py"
+      ],
+      "detail": "Creates .godot-bin/ from the selected Godot."
+    }
+  ]
+}

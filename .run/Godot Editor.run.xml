@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Godot Editor" type="RunNativeExe" factoryName="Native Executable" folderName="Godot">
+    <option name="EXE_PATH" value="$PROJECT_DIR$/.godot-bin/godot.exe" />
+    <option name="PROGRAM_PARAMETERS" value='--path "$PROJECT_DIR$/test_project" --editor' />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/test_project" />
+    <option name="PASS_PARENT_ENVS" value="1" />
+    <option name="ENV_FILE_PATHS" value="" />
+    <option name="REDIRECT_INPUT_PATH" value="" />
+    <option name="MIXED_MODE_DEBUG" value="0" />
+    <method v="2">
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="Build: Debug With Debug Symbols (for debugging)" run_configuration_type="ShConfigurationType" />
+    </method>
+  </configuration>
+</component>

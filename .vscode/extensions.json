@@ -2,6 +2,9 @@
     "recommendations": [
         "llvm-vs-code-extensions.vscode-clangd",
         "ms-python.python",
-        "amiralizadeh9480.cpp-helper"
+        "amiralizadeh9480.cpp-helper",
+        "ms-vscode.cpptools",
+        "vadimcn.vscode-lldb",
+        "geequlim.godot-tools"
     ]
 }

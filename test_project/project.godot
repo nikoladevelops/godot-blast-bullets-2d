@@ -23,9 +23,9 @@ window/stretch/aspect="expand"
 
 [editor]
 
-import/use_multiple_threads=false
 movie_writer/movie_file="C:/Users/Admin/Desktop/2025/yt/test.avi"
 movie_writer/disable_vsync=true
+import/use_multiple_threads=false
 movie_writer/mjpeg_quality=1.0
 
 [editor_plugins]

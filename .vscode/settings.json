@@ -78,6 +78,9 @@
     "compile_commands.json": true,
     "methods.py":true,
 },
+  // clangd gives IntelliSense; the Microsoft C/C++ extension stays only for its
+  // debuggers (cppdbg / cppvsdbg in launch.json), with its IntelliSense off.
+  "C_Cpp.intelliSenseEngine": "disabled",
   "files.eol": "\n",
   "files.insertFinalNewline": true
 }

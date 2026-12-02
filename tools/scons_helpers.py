@@ -57,7 +57,12 @@ def run_scons_build(target: BuildTarget) -> None:
     and streams output in real-time.
     """
     godot_version = config.getGodotVersion()
-    debug_symbols = config.getDebugSymbols()
+    # GODOTPP_DEBUG_SYMBOLS=yes|no overrides tools/config.json for one build (the
+    # editors' "Build: Debug With Debug Symbols" button), without changing the config.
+    debug_symbols = os.environ.get("GODOTPP_DEBUG_SYMBOLS", "").strip().lower() or config.getDebugSymbols()
+    if debug_symbols not in ("yes", "no"):
+        print(f"GODOTPP_DEBUG_SYMBOLS must be yes or no, got {debug_symbols!r}", file=sys.stderr)
+        sys.exit(1)
 
     # Only apply LTO for template_release builds.
     # Debug builds MUST use lto=none for fast compilation and debugging.

@@ -42,6 +42,8 @@ jobs:
         run: python3 tools/lint_tests.py
       - name: Format check
         run: python3 tools/format_code.py --check
+      - name: Editor buttons up to date (VS Code, Zed, Rider)
+        run: python3 tools/editor_configs.py --check
 
   suites:
     name: Suites (${{ matrix.build }})

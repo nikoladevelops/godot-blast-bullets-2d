@@ -50,7 +50,9 @@ is not an explanation; skipping a step is.
 ## 0. Golden rules
 
 1. **Never guess.** Read the code (`rg -n`), probe the engine, run the test.
-   Cite `file:line` for every claim you make.
+   Cite `file:line` for every claim you make. Never invent a godot-cpp name:
+   `python3 tools/api_lookup.py <Class> --filter <text>` (or `--search <text>`)
+   answers from the 4.5 API this plugin builds against, with godot-cpp's types.
 2. **Failing test first.** A bug fix starts with a test that fails for the
    right reason; a fix you never saw red is not proven.
 3. **Never weaken a test** to make it pass. Fix the code, or ask the user
@@ -110,7 +112,19 @@ python3 tools/format_code.py [--check] [files or dirs]           # clang-format 
 python3 tools/check_portability.py                               # what only MSVC / Clang reject (pedantic, narrowing, std includes, non-ASCII literals)
 python3 tools/run_benchmarks.py [--scenario <name>] [--gate]     # performance (§15)
 GODOTPP_NONINTERACTIVE=1 python3 tools/generate_xml_docs.py      # regenerate doc_classes (§17)
+python3 tools/api_lookup.py Area2D --filter monitor               # the real Godot API (4.5 target), godot-cpp types + #include
+python3 tools/editor_configs.py [--check]                          # rewrite the VS Code / Zed / Rider buttons from tools/editor_tasks.json
+python3 tools/run_godot.py [--editor]                              # run the showcase / open the editor (prints the pid for a debugger)
+python3 tools/link_godot.py                                        # .godot-bin/ = the selected Godot, for the editor debuggers
 ```
+
+Editor buttons (generated, never edit by hand: CI checks them): VS Code
+Ctrl+Shift+B picks "Build: Debug" / "Build: Debug With Debug Symbols (for
+debugging)" / "Build: Release", F5 debugs "Godot Editor" / "Godot Game" (built
+with symbols first); Zed Alt+Shift+T (tasks) and F4 (debugger); Rider's run
+configurations (Run, or Debug on "Godot Editor" / "Godot Game"). The symbols
+build sets `GODOTPP_DEBUG_SYMBOLS=yes` for that build only (tools/config.json is
+untouched); the next plain debug build recompiles without them.
 
 ## 2. The work loop (this is how the expert works)
 
@@ -338,7 +352,7 @@ python3 tools/run_tests.py --suite volley    # substring/glob filter (repeatable
 python3 tools/run_tests.py --changed-only    # files plausibly affected by uncommitted changes
 python3 tools/run_tests.py --fail-fast       # stop scheduling after the first red file
 python3 tools/run_tests.py --list            # discover without running
-python3 tools/run_tests.py --self-test       # canaries must report FAIL + LEAK + strict mismatch
+python3 tools/run_tests.py --self-test       # canaries must report PASS (the harness can go green) + FAIL + LEAK + strict mismatch
 python3 tools/run_tests.py --no-leaks        # faster, NOT green (skips the leak gate)
 python3 tools/run_tests.py --report          # + test_project/test_results/summary.json (slowest first)
 python3 tools/run_tests.py --full            # every failure message unclipped (all failing parameters)
@@ -460,6 +474,24 @@ Sections:
 Unseeded randomness is detected (each call runs twice) and recorded by size
 only. `save` refuses a stale build. `diff a b` exits 1 on any difference and
 prints the first entries per section (`--limit N`).
+
+### 7.5 Other Godot versions (the 4.5+ matrix)
+
+The plugin targets the 4.5 API (`compatibility_minimum = "4.5"`): one build
+runs on every later version. To run the suites on another official build, use
+a throwaway git worktree (an older or newer editor rewrites `project.godot`,
+`.import` and `.uid` files on import): `git worktree add --detach <dir> HEAD`,
+copy `test_project/addons/blastbullets2d/` (minus untracked junk) into it,
+swap `test_project/addons/gut/` for the GUT release of that Godot (§31.2:
+9.6.1 for 4.6, 9.5.0 for 4.5 with an `is_push_warning()` shim), drop
+`.godot/`, `--import` once, then `GODOT_BIN=<binary> python3 tools/run_tests.py`
+(+ `--self-test`, `run_editor_smoke.py`, `run_release_tests.py --no-build`).
+Official binaries: `gh release download <tag> -R godotengine/godot-builds`.
+Last run (2026-12-01): 4.6.3, 4.7.2, 4.8-rc1 all green (273 files / 3100
+tests, self-test, editor smoke, release library); 4.5.2 green except the two
+files GUT 9.5 itself fails (§31.2). Version-dependent engine facts are tested
+against the running engine's own answer (`AtlasTexture.get_size()`,
+`Engine.get_version_info().hex`), never a hard-coded rule of one version.
 
 ## 8. Writing tests
 
@@ -1242,7 +1274,7 @@ replayed once on resume.
 | A telegraph refused at the bounds retries a burst interval later (warning first); get_velocity user code that cancels the wave, burst or telegraph wins; telegraph_sec 0 with a max still warns; auto chains end at a cap or budget set mid-chain | `spawner/test_spawner_burst_telegraph`, `factory/test_factory_despawn_triggers` |
 | Movement velocity is measured over the time each step took (endpoint frames, Loop wraps); a new path or space is a jump | `spawner/test_spawner_movement` |
 | Every system that plays SpriteFrames (bullets, `play_sprite_animation`, pickups, trails, one-shots, `spawn_layer_effect`, the laser body and its five LaserSpriteLook2D slots) picks, times and draws a frame by the same rules; an AtlasTexture frame draws its region (margin box, zero region = whole atlas, nested, compressed), never its sheet | `integration/test_sprite_frames_contract` |
-| An AtlasTexture rect is TRUNCATED per component like Godot (`Rect2 -> Rect2i`): a fractional region/margin bakes the size `get_size()` draws (never a round()ed box), a region axis under 1 px is the atlas's whole axis, and a region past the sheet is CLIPPED to it (fully outside reads transparent) - never "unreadable", which fell back to drawing the WHOLE sheet across the quad | `integration/test_sprite_frames_contract` |
+| An AtlasTexture rect is TRUNCATED per component like Godot (`Rect2 -> Rect2i`): a fractional region/margin bakes the size `get_size()` draws (never a round()ed box), a region axis under 1 px is the atlas's whole axis, and a region past the sheet is CLIPPED to it (fully outside reads transparent) - never "unreadable", which fell back to drawing the WHOLE sheet across the quad The box SIZE is Godot's own `get_width()` / `get_height()`: its rule changed between versions (4.5 truncates region + margin as one sum, 4.6+ each part; 4.5 sizes a sub-pixel axis 0 px), so a re-derived rule stretched frames on 4.5 | `integration/test_sprite_frames_contract` |
 | `override_frame_color` toggled live keeps the animation's frame, time, paused and finished state | `volley/test_volley_fx_layers` |
 | A rejected range applies NOTHING, also through a nested all_bullets_* call (callers return on `!ensure_indexes_match_amount_bullets_range`: the emptied (0, -1) reads as the whole volley); every range method names its args `bullet_index_start` / `bullet_index_end_inclusive` | `volley/test_volley_range_contract` (state-checked sweep) |
 | Gravity setters and state resets report the velocity without the dropped fall speed at once | `volley/test_volley_velocity_composition` |
@@ -1734,6 +1766,9 @@ project's `.so`). For quick numeric comparisons load two
 
 ## 18. tools/ catalog
 
+- Editor and agent helpers (shared with the Godot++ template): `editor_configs.py`
+  (+ `editor_tasks.json`: this repo's button list), `api_lookup.py`, `run_godot.py`,
+  `link_godot.py`.
 - `setup.py`: interactive menu (Godot paths/versions, project folder,
   rename, icons, docs, builds, profiles, LTO, export zip, tutorials).
 - Build: `compile_debug_build.py` / `compile_release_build.py` (both write
@@ -2419,6 +2454,10 @@ worth something only when it is REPRODUCED.
 | `Performance.OBJECT_RESOURCE_COUNT` counts only CACHED (path-loaded) resources: a Resource made at runtime shows up in `OBJECT_COUNT` only | probed 2026-11-14 |
 | A project's FIRST editor import (no `.godot/`: a fresh clone) sometimes aborts the editor ("double free or corruption", or a crash at exit): Godot's `ClassDB::class_get_default_property_value` fills an unlocked cache from the threaded import workers (WAV imports saving resources). Without this plugin 2 of 40 fresh launches crashed; with it 4-7 of 30-40 (the late extension load adds a script reload); with `editor/import/use_multiple_threads=false` 0 of 50. `test_project/project.godot` imports single-threaded for that reason | probed 2026-11-24 (core dumps symbolized with Godot's debuginfod build) |
 | The first `godot --headless --import` of a project that has never loaded a GDExtension (a fresh user project with only the addon) aborts at SHUTDOWN, after the import finished: `Main::cleanup` flushes the deferred `EditorHelp::_gen_extensions_docs` after the doc data was freed (`DocTools::generate`, null `DocData`). 8 of 8 with this plugin, 4 of 4 with godot-cpp's own `test/` extension, 0 without an extension; the next import exits 0; `test_project` (it enables editor plugins) is not affected. Documented under Install in README.md | probed 2026-11-25 (core symbolized with Godot's debuginfod build) |
+| AtlasTexture size with a fractional margin: 4.5 truncates region + margin as ONE sum (region 3.6x2.4 + margin 1.6x1.8 = 5x4), 4.6+ truncates each part (4x3); 4.5 sizes a sub-pixel region axis 0 px (its own `get_image()` errors), 4.6+ uses the whole atlas axis | probed on 4.5.2 / 4.6.3 / 4.7.2 / 4.8-rc1 (2026-12-01): the bake asks `get_width()` |
+| Godot 4.5 / 4.6 never release an instance shader parameter value of a canvas item before the item is freed (`set_instance_shader_parameter(name, null)` and `RenderingServer.canvas_item_set_instance_shader_parameter` keep the Ref; plain Node2D too); 4.7 releases it | probed 2026-12-01; `pooling/test_pool_reuse_neutrality` asserts the release from 4.7 |
+| Godot 4.8 ships the macOS editor per architecture (`macos.arm64` / `macos.x86_64`), no universal zip; 4.8 adds new texture import options (`.import` files gain `compress/high_quality_mode`, `mipmaps/preserve_alpha_test_coverage` on the first 4.8 import) | godot-builds 4.8-rc1 assets, worktree import 2026-12-01 |
+| GUT must match the Godot version: the vendored 9.7.1 needs 4.7+ (it references 4.6+/4.7 classes: every file is a SCRIPT error on 4.5 / 4.6); 9.6.1 runs on 4.6; 9.5.0 on 4.5 lacks `is_push_warning` (BlastTest needs it) and handles `assert_push_error` / `inst_to_dict` differently (`test_spawner_preset_burst`, `test_volley_crash_proof` fail with 9.5 on Godot 4.7 as well) | §7.5 |
 | `instance_from_id(-1)` / `is_instance_id_valid(-1)` print Godot's own `slot >= slot_max` error: a garbage id passed to a plugin call prints it too | probed 2026-11-13 |
 
 When your claim is "Godot does X", run Godot's OWN API through
