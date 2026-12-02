@@ -99,8 +99,16 @@ Ref<Image> FrameImageReader2D::read_atlas(const Ref<Texture2D> &tex, int depth) 
 	}
 	// The box Godot sizes it at (AtlasTexture::get_width / get_height): a zero
 	// region axis is the atlas's whole one, WITHOUT the margin's size.
-	const double box_w = whole_x ? rw : rw + mw;
-	const double box_h = whole_y ? rh : rh + mh;
+	// This check bounds the rect before Godot is asked; the size itself is
+	// Godot's answer: its rule for a fractional margin changed between
+	// versions (4.5 truncates region + margin as one sum, 4.6+ each part:
+	// 5x4 vs 4x3 for region 3.6x2.4, margin 1.6x1.8), so a recomputed rule
+	// matched one engine only and stretched the frame on the other.
+	if (!(Math::abs(whole_x ? rw : rw + mw) <= side) || !(Math::abs(whole_y ? rh : rh + mh) <= side)) {
+		return Ref<Image>();
+	}
+	const double box_w = (double)atlas->get_width();
+	const double box_h = (double)atlas->get_height();
 	if (!(box_w >= 1.0) || !(box_h >= 1.0) || !(box_w <= side) || !(box_h <= side)) {
 		return Ref<Image>();
 	}

@@ -376,6 +376,14 @@ def self_test(godot, timeout):
     expect_no_errors) failing on a mismatch, and an unclaimed push_warning
     (also one raised by bullets still flying when the test ends)."""
     ok = True
+    # The pass canary MUST be green: a GUT that fails to load (a Godot version
+    # it does not support) turns every canary red, which looked like "detection
+    # works" (it did on Godot 4.5 with GUT 9.7).
+    green = run_file(godot, "tests_meta/test_pass_canary.gd", timeout, True)
+    if green["status"] != "PASS":
+        print(f"SELF-TEST BROKEN: the pass canary reported {green['status']} (the harness cannot report green: "
+              f"{(green['script_errors'] or green['details'] or ['see --verbose'])[0]})")
+        ok = False
     strict = run_file(godot, "tests_meta/test_strict_helpers_canary.gd", timeout, True)
     if strict["status"] != "FAIL" or strict["failures"] != strict["tests"] or strict["tests"] < 5:
         print(f"SELF-TEST BROKEN: strict-helper canary reported {strict['status']} "
@@ -389,7 +397,7 @@ def self_test(godot, timeout):
     if leak["status"] != "LEAK" or not leak["leaks"]:
         print(f"SELF-TEST BROKEN: leak canary reported {leak['status']}")
         ok = False
-    print("SELF-TEST OK: failures, strict-helper mismatches and leaks are detected" if ok else "SELF-TEST FAILED")
+    print("SELF-TEST OK: green runs, failures, strict-helper mismatches and leaks are detected" if ok else "SELF-TEST FAILED")
     return 0 if ok else 1
 
 

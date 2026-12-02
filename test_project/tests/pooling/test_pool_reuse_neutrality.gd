@@ -322,8 +322,14 @@ func test_a_pooled_volley_drops_shader_parameters_after_the_material_was_cleared
 	factory.clear_active_bullets()
 	await idle(1)
 	assert_true(v.is_pooled(), "pooled")
-	assert_null(ref.get_ref(), "the pool released the shader parameter value")
+	assert_null(v.get_instance_shader_parameter("tex"), "the pool cleared the parameter")
 	assert_eq(v.debug_check_invariants(), "", "a pooled volley passes every invariant")
+	# Godot 4.5 / 4.6 keep every value a canvas item was ever given until the
+	# item is freed (also after set_instance_shader_parameter(name, null) and
+	# RenderingServer.canvas_item_set_instance_shader_parameter: probed with a
+	# plain Node2D); 4.7 releases it. Nothing a plugin can call frees it there.
+	if Engine.get_version_info().hex >= 0x040700:
+		assert_null(ref.get_ref(), "the pool released the shader parameter value")
 
 
 # ---- Runtime-only knobs and node decorations (property sweep) ----

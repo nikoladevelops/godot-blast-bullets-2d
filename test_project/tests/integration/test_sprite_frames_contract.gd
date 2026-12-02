@@ -505,10 +505,16 @@ func test_a_fractional_atlas_rect_reads_as_godot_draws_it() -> void:
 			if not read.get_image().get_pixel(x, y).is_equal_approx(want):
 				misses.append("%d,%d: %s %s" % [x, y, read.get_image().get_pixel(x, y), want])
 	assert_eq(misses, [], "the region pixels at the margin offset, the rest transparent")
-	# A sub-pixel region axis is the whole atlas axis in Godot (a 0.4 px
-	# region still reads all 8 columns), not an unreadable frame.
+	# A sub-pixel region axis is the whole atlas axis in Godot 4.6+ (a 0.4 px
+	# region still reads all 8 columns), not an unreadable frame. Godot 4.5
+	# sizes it 0 px wide (get_size().x == 0; its own get_image() errors): it
+	# draws nothing, and the bake agrees (probed on 4.5.2 / 4.6.3 / 4.7.2 / 4.8-rc1).
 	var sliver := _atlas(sheet, Rect2(0, 0, 0.4, 4.0))
 	var rows := factory.debug_read_frame(sliver)
+	if sliver.get_size().x < 1.0:
+		assert_null(rows, "Godot draws this region 0 px wide: nothing to bake")
+		expect_no_errors()
+		return
 	assert_not_null(rows, "a sub-pixel region axis is readable")
 	assert_eq(rows.get_size(), sliver.get_size(), "Godot draws the whole atlas width")
 	assert_eq(rows.get_image().get_size(), Vector2i(8, 4), "all 8 columns, 4 rows")
