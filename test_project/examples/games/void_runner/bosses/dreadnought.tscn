@@ -1,0 +1,302 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/common/shooter/boss.gd" id="1_lh4n4"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_sovereign.tres" id="2_lagfr"]
+[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3_bafh4"]
+[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="4_x2tun"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/boss_phase.gd" id="5_elhub"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_violet.tres" id="6_xesj5"]
+[ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="7_7hann"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_sbtdt"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_rice_white.tres" id="9_gcya0"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_big_violet.tres" id="10_26dkk"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_magenta.tres" id="11_seasj"]
+[ext_resource type="LaserData2D" path="res://examples/games/common/shooter/boss_laser.tres" id="12_wicve"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_charge.tres" id="13_kn5jc"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="14_0ymls"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_hum.tres" id="15_pa88d"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_red.tres" id="16_bd4w5"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_needle_cyan.tres" id="17_hc1eg"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_at47k"]
+radius = 60.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_f7o7f"]
+radius = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_8w14w"]
+speed = 180.0
+max_speed = 180.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_rwf5m"]
+sprite_frames = ExtResource("6_xesj5")
+texture_size = Vector2(40, 40)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_8w14w")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_f7o7f")
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_dui6h"]
+radius = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_587sm"]
+speed = 160.0
+max_speed = 160.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_737f2"]
+sprite_frames = ExtResource("9_gcya0")
+texture_size = Vector2(42, 42)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_587sm")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_dui6h")
+
+[sub_resource type="Gradient" id="Gradient_wr1l6"]
+colors = PackedColorArray(0.5, 0.8, 1, 1, 0.8, 0.4, 1, 1)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_fojl8"]
+radius = 12.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1s3vs"]
+speed = 100.0
+max_speed = 100.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_ve0a8"]
+sprite_frames = ExtResource("10_26dkk")
+texture_size = Vector2(70, 70)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_1s3vs")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_fojl8")
+
+[sub_resource type="BulletEmitterData2D" id="BulletEmitterData2D_yivfj"]
+start_delay_sec = 0.4
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_lfx4f"]
+radius = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_ugdxs"]
+speed = 230.0
+max_speed = 230.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_xnfd8"]
+sprite_frames = ExtResource("11_seasj")
+texture_size = Vector2(40, 40)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_ugdxs")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_lfx4f")
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_jovw5"]
+radius = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_bbgas"]
+speed = 220.0
+max_speed = 220.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_bvytg"]
+sprite_frames = ExtResource("16_bd4w5")
+texture_size = Vector2(40, 40)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_bbgas")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_jovw5")
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_5o23v"]
+radius = 4.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_4if4r"]
+speed = 220.0
+max_speed = 220.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_0e33l"]
+sprite_frames = ExtResource("17_hc1eg")
+texture_size = Vector2(40, 40)
+max_life_time = 2.4
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_4if4r")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_5o23v")
+
+[node name="Dreadnought" type="Node2D" unique_id=40328041]
+script = ExtResource("1_lh4n4")
+boss_name = "DREADNOUGHT"
+bar_color = Color(0.7, 0.45, 1, 1)
+score = 20000
+explosion_size = 2
+
+[node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=548661938]
+scale = Vector2(0.38, 0.38)
+sprite_frames = ExtResource("2_lagfr")
+autoplay = "default"
+
+[node name="Health" type="Node" parent="." unique_id=1223274831]
+script = ExtResource("3_bafh4")
+max_health = 1000
+
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1646658581 node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("4_x2tun")
+health = NodePath("../Health")
+flash_target = NodePath("../Sprite")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1507451864]
+shape = SubResource("CircleShape2D_at47k")
+
+[node name="Phases" type="Node2D" parent="." unique_id=1312316294]
+
+[node name="Opening" type="Node2D" parent="Phases" unique_id=1486297441]
+script = ExtResource("5_elhub")
+title = "DREADNOUGHT"
+color = Color(0.7, 0.5, 1, 1)
+
+[node name="MultiSpiral" type="BulletSpawner2D" parent="Phases/Opening" unique_id=1620995729]
+spawn_data = SubResource("BulletVolleyData2D_rwf5m")
+pattern_source = 13
+helper_bullets_amount = 3
+shooting_enabled = false
+shoot_interval_sec = 0.11
+spin_enabled = true
+spin_speed_deg_per_sec = 110.0
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("8_sbtdt")])
+
+[node name="Wave" type="BulletSpawner2D" parent="Phases/Opening" unique_id=2053851851]
+spawn_data = SubResource("BulletVolleyData2D_737f2")
+pattern_source = 17
+helper_bullets_amount = 22
+helper_wave_width = 900.0
+helper_wave_amplitude = 40.0
+helper_wave_waves = 3.0
+helper_wave_direction = Vector2(0, 1)
+shooting_enabled = false
+shoot_interval_sec = 0.8
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_wr1l6")
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("8_sbtdt")])
+
+[node name="Broadside" type="Node2D" parent="Phases" unique_id=223835877]
+script = ExtResource("5_elhub")
+title = "BROADSIDE"
+color = Color(1, 0.4, 0.9, 1)
+starts_below = 0.6
+sway_speed = 0.8
+
+[node name="FanCarriers" type="BulletSpawner2D" parent="Phases/Broadside" unique_id=963507566]
+spawn_data = SubResource("BulletVolleyData2D_ve0a8")
+pattern_source = 4
+helper_bullets_amount = 5
+helper_fan_spread = 2.0
+helper_fan_direction_angle = 1.5707963267948966
+shooting_enabled = false
+shoot_interval_sec = 1.8
+emitter_enabled = true
+emitter = SubResource("BulletEmitterData2D_yivfj")
+emitter_spawner_path = NodePath("../../../Templates/NeedleRing")
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("8_sbtdt")])
+
+[node name="AimedAndLaser" type="Node2D" parent="Phases/Broadside" unique_id=52840691]
+
+[node name="Gun" type="BulletSpawner2D" parent="Phases/Broadside/AimedAndLaser" unique_id=1413825817]
+spawn_data = SubResource("BulletVolleyData2D_xnfd8")
+pattern_source = 7
+helper_bullets_amount = 7
+helper_aimed_spread = 1.0
+shooting_enabled = false
+shoot_interval_sec = 0.9
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("8_sbtdt")])
+
+[node name="Laser" type="LaserSpawner2D" parent="Phases/Broadside/AimedAndLaser" unique_id=722337609]
+laser_data = ExtResource("12_wicve")
+pattern_source = 4
+helper_bullets_amount = 3
+helper_fan_spread = 1.5
+helper_fan_direction_angle = 1.5707963267948966
+shooting_enabled = false
+shoot_interval_sec = 2.8
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[LaserSoundData2D]([ExtResource("13_kn5jc"), ExtResource("14_0ymls"), ExtResource("15_pa88d")])
+
+[node name="Meltdown" type="Node2D" parent="Phases" unique_id=1253973527]
+script = ExtResource("5_elhub")
+title = "MELTDOWN"
+color = Color(1, 0.25, 0.2, 1)
+starts_below = 0.25
+attack_sec = 4.0
+sway_speed = 1.2
+rage = true
+
+[node name="CounterSpiralAndLaser" type="Node2D" parent="Phases/Meltdown" unique_id=2109262936]
+
+[node name="Gun" type="BulletSpawner2D" parent="Phases/Meltdown/CounterSpiralAndLaser" unique_id=1279075713]
+spawn_data = SubResource("BulletVolleyData2D_bvytg")
+pattern_source = 21
+helper_bullets_amount = 8
+helper_counter_spiral_arms = 4
+shooting_enabled = false
+shoot_interval_sec = 0.1
+spin_enabled = true
+spin_speed_deg_per_sec = 120.0
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("8_sbtdt")])
+
+[node name="Laser" type="LaserSpawner2D" parent="Phases/Meltdown/CounterSpiralAndLaser" unique_id=1040606054]
+laser_data = ExtResource("12_wicve")
+pattern_source = 4
+helper_bullets_amount = 3
+helper_fan_spread = 1.2
+helper_fan_direction_angle = 1.5707963267948966
+shooting_enabled = false
+shoot_interval_sec = 2.4
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[LaserSoundData2D]([ExtResource("13_kn5jc"), ExtResource("14_0ymls"), ExtResource("15_pa88d")])
+
+[node name="Templates" type="Node2D" parent="." unique_id=1222713255]
+
+[node name="NeedleRing" type="BulletSpawner2D" parent="Templates" unique_id=1062013226]
+spawn_data = SubResource("BulletVolleyData2D_0e33l")
+pattern_source = 3
+helper_bullets_amount = 6
+helper_ring_radius = 8.0
+shooting_enabled = false
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_7hann")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("8_sbtdt")])

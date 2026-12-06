@@ -10,11 +10,16 @@
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/card.tscn" id="card_scene"]
 [ext_resource type="PackedScene" path="res://examples/games/common/ui/pause_menu.tscn" id="pause_scene"]
+[ext_resource type="PackedScene" path="res://examples/games/starfall/level.tscn" id="level_scene"]
+[ext_resource type="BulletPickupData2D" path="res://examples/games/common/shooter/gem.tres" id="gem"]
 
 [node name="Starfall" type="Node2D"]
 script = ExtResource("e1")
 title = "Starfall"
 save_name = "starfall"
+controls = "WASD  move      Shift  focus      Space  fire      1-4  weapon      B  bomb      P  pause"
+gem = ExtResource("gem")
+win_text = "Three bosses down."
 
 [node name="SpaceBackground" parent="." instance=ExtResource("e2")]
 
@@ -28,6 +33,9 @@ save_name = "starfall"
 position = Vector2(576, 560)
 
 [node name="Enemies" type="Node2D" parent="."]
+
+[node name="Level" parent="." node_paths=PackedStringArray("enemy_parent") instance=ExtResource("level_scene")]
+enemy_parent = NodePath("../Enemies")
 
 [node name="LiveInspector" parent="." instance=ExtResource("e7")]
 

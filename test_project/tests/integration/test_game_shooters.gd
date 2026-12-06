@@ -1,6 +1,6 @@
 extends BlastTest
-## The two shooters (examples/games/starfall, void_runner) play: the stage
-## timeline brings enemies, one factory handler deals every hit, a dying
+## The two shooters (examples/games/starfall, void_runner) play: the level
+## scene brings the enemy scenes, one factory handler deals every hit, a dying
 ## enemy's bullets and a bomb's bullets become gems that are collected, near
 ## misses graze, every boss runs all its phases and every attack of them
 ## without an error or a warning (emitter bullets, flocks and lasers
@@ -9,6 +9,9 @@ extends BlastTest
 
 const STARFALL := "res://examples/games/starfall/starfall.tscn"
 const RUNNER := "res://examples/games/void_runner/void_runner.tscn"
+const FIGHTER := preload("res://examples/games/common/shooter/enemies/fighter.tscn")
+const STARFALL_BOSSES := ["warden", "hive", "sovereign"]
+const RUNNER_BOSSES := ["gatekeeper", "dreadnought"]
 
 
 func _play(path: String) -> Node:
@@ -35,7 +38,7 @@ func _texts(root: Node) -> String:
 	return " | ".join(texts)
 
 
-func test_the_title_card_waits_then_the_timeline_brings_enemies(path: String = use_parameters([STARFALL, RUNNER])) -> void:
+func test_the_title_card_waits_then_the_level_brings_enemies(path: String = use_parameters([STARFALL, RUNNER])) -> void:
 	var game := await _play(path)
 	await physics(120)
 	assert_false(game.playing, "nothing starts before the player does")
@@ -46,7 +49,7 @@ func test_the_title_card_waits_then_the_timeline_brings_enemies(path: String = u
 		await physics(1)
 		if game.enemies.get_child_count() > 0:
 			break
-	assert_gt(game.enemies.get_child_count(), 0, "the timeline spawns the first enemies")
+	assert_gt(game.enemies.get_child_count(), 0, "the level spawns the first enemies")
 	await _end(game)
 
 
@@ -54,8 +57,8 @@ func test_shooting_an_enemy_scores_and_turns_its_bullets_into_gems() -> void:
 	var game := await _play(STARFALL)
 	var game_factory: BulletFactory2D = game.get_node("BulletFactory2D")
 	game.begin()
-	game.run_timeline([]) # this test brings its own enemy
-	var enemy: Node2D = game.spawn_enemy("fighter", Vector2(576, -60), Vector2(576, 200), 30.0)
+	game.level.stop() # this test brings its own enemy
+	var enemy: Node2D = game.spawn_enemy(FIGHTER, Vector2(576, -60), Vector2(576, 200), 30.0)
 	for i in 240: # it arrives and opens fire
 		game.player.make_invulnerable(1.0)
 		await physics(1)
@@ -85,8 +88,8 @@ func test_shooting_an_enemy_scores_and_turns_its_bullets_into_gems() -> void:
 func test_grazing_scores_and_a_hit_costs_a_life() -> void:
 	var game := await _play(STARFALL)
 	game.begin()
-	game.run_timeline([])
-	game.spawn_enemy("fighter", Vector2(576, -60), Vector2(576, 200), 60.0)
+	game.level.stop()
+	game.spawn_enemy(FIGHTER, Vector2(576, -60), Vector2(576, 200), 60.0)
 	game.player.global_position = Vector2(576, 330)
 	var lives: int = game.lives
 	for i in 900:
@@ -103,8 +106,8 @@ func test_the_bomb_turns_bullets_into_gems_until_none_are_left() -> void:
 	var game := await _play(STARFALL)
 	var game_factory: BulletFactory2D = game.get_node("BulletFactory2D")
 	game.begin()
-	game.run_timeline([])
-	game.spawn_enemy("fighter", Vector2(576, -60), Vector2(576, 160), 60.0)
+	game.level.stop()
+	game.spawn_enemy(FIGHTER, Vector2(576, -60), Vector2(576, 160), 60.0)
 	for i in 300:
 		game.player.make_invulnerable(1.0)
 		await physics(1)
@@ -125,67 +128,90 @@ func test_the_bomb_turns_bullets_into_gems_until_none_are_left() -> void:
 
 ## Every phase and every attack of a boss runs for a while without an error
 ## or a warning; the boss dies when its health is gone.
-func _fight(game: Node, definition: Dictionary) -> void:
+func _fight(game: Node, boss_scene: String) -> void:
 	game.begin()
-	game.run_timeline([])
-	var boss: Node2D = game.spawn_boss(definition)
+	game.level.stop()
+	var boss: Node2D = game.spawn_enemy(load(boss_scene), Vector2(576, -170), Vector2(576, 150), 0.0)
+	var name: String = boss.boss_name
 	var seen := []
-	boss.phase_started.connect(func(index: int, _title: String, _color: Color) -> void: seen.append(index))
+	boss.phase_started.connect(func(phase: Node) -> void: seen.append(phase))
 	for i in 200:
 		await physics(1)
-		if boss.phase == 0:
+		if boss.phase != null:
 			break
-	assert_eq(boss.phase, 0, "%s arrives and opens with phase one" % definition.name)
-	for phase in definition.phases.size():
-		if phase > 0:
-			boss.take_damage(boss.health - int(boss.max_health * definition.phases[phase].below) + 1)
-		assert_eq(boss.phase, phase, "%s is in phase %d" % [definition.name, phase + 1])
-		for attack in definition.phases[phase].attacks.size():
-			boss._attack = attack
-			boss._apply_attack()
+	assert_eq(boss.phase, boss.phases[0], "%s arrives and opens with its first phase" % name)
+	for phase: Node in boss.phases:
+		if phase != boss.phases[0]:
+			boss.health.take_damage(boss.health.health - int(boss.health.max_health * phase.starts_below) + 1)
+		assert_eq(boss.phase, phase, "%s is in phase %s" % [name, phase.name])
+		for attack in phase.get_child_count():
+			phase.play_attack(attack)
 			for i in 200:
 				game.player.make_invulnerable(1.0)
 				await physics(1)
-			assert_gt((game.get_node("BulletFactory2D") as BulletFactory2D).get_active_bullet_count(), 0, "%s phase %d attack %d fires" % [definition.name, phase + 1, attack + 1])
+			assert_gt((game.get_node("BulletFactory2D") as BulletFactory2D).get_active_bullet_count(), 0, "%s %s attack %s fires" % [name, phase.name, phase.get_child(attack).name])
+	assert_eq(seen, boss.phases, "%s announced every phase once, in order" % name)
 	expect_no_errors()
 	expect_warning_sequence([])
-	boss.take_damage(1000000)
-	assert_false(boss.alive, "%s is defeated" % definition.name)
+	var score: int = game.score
+	boss.health.take_damage(1000000)
+	assert_gte(game.score - score, boss.score, "%s is defeated and scores" % name)
 	for i in 120:
 		game.player.make_invulnerable(1.0)
 		await physics(1)
-	assert_false(is_instance_valid(game.boss), "and gone")
+	assert_false(is_instance_valid(boss), "and gone")
+	assert_null(game.boss, "the game let it go")
 	assert_eq((game.get_node("BulletFactory2D") as BulletFactory2D).get_nearest_bullet(Vector2.ZERO, 1.0e6, game.PLAYER_LAYER), {}, "its bullets became gems")
 	assert_eq((game.get_node("BulletFactory2D") as BulletFactory2D).get_active_laser_count(), 0, "its beams ended")
 
 
-func test_every_starfall_boss_runs_all_its_attacks(which: String = use_parameters(["WARDEN", "HIVE", "SOVEREIGN"])) -> void:
+func test_every_starfall_boss_runs_all_its_attacks(which: String = use_parameters(STARFALL_BOSSES)) -> void:
 	var game := await _play(STARFALL)
-	await _fight(game, game.get(which))
+	await _fight(game, "res://examples/games/starfall/bosses/%s.tscn" % which)
 	await _end(game)
 
 
-func test_every_void_runner_boss_runs_all_its_attacks(which: String = use_parameters(["GATEKEEPER", "DREADNOUGHT"])) -> void:
+func test_every_void_runner_boss_runs_all_its_attacks(which: String = use_parameters(RUNNER_BOSSES)) -> void:
 	var game := await _play(RUNNER)
-	await _fight(game, game.get(which))
+	await _fight(game, "res://examples/games/void_runner/bosses/%s.tscn" % which)
+	await _end(game)
+
+
+## Every spawn of a level names an enemy scene, stages hold waves, and the
+## level brings every boss of its game.
+func test_the_levels_are_complete(path: String = use_parameters([STARFALL, RUNNER])) -> void:
+	var game := await _play(path)
+	var bosses := []
+	assert_gt(game.level.get_child_count(), 0, "stages")
+	for stage: Node in game.level.get_children():
+		assert_gt(stage.get_child_count(), 0, "%s has waves" % stage.name)
+		for wave: Node in stage.get_children():
+			assert_gt(wave.get_child_count(), 0, "%s/%s brings enemies" % [stage.name, wave.name])
+			for spawn: Node in wave.get_children():
+				assert_not_null(spawn.enemy, "%s names its enemy scene" % spawn.name)
+				if spawn.enemy != null and spawn.enemy.resource_path.contains("/bosses/"):
+					bosses.append(spawn.enemy.resource_path.get_file().get_basename())
+					assert_false(spawn.scale_with_stage, "a boss keeps its health")
+	assert_eq(bosses, STARFALL_BOSSES if path == STARFALL else RUNNER_BOSSES, "every boss, in order")
 	await _end(game)
 
 
 func test_the_last_step_wins_and_losing_every_life_ends_the_game() -> void:
 	var game := await _play(STARFALL)
 	game.begin()
-	game.run_timeline([[0.1, "clear"], [0.1, "win", "done"]])
+	game.level.stop()
+	game.level.finished.emit()
 	for i in 120:
 		await physics(1)
 		if game.over:
 			break
-	assert_true(game.over, "the win step ends the game")
+	assert_true(game.over, "the end of the level ends the game")
 	assert_string_contains(_texts(game), "VICTORY", "with the victory card")
 	assert_gte(game.score, game.lives * 5000, "lives and bombs left pay a bonus")
 	await _end(game)
 	game = await _play(STARFALL)
 	game.begin()
-	game.run_timeline([])
+	game.level.stop()
 	game.lives = 1
 	game.player_hit()
 	assert_true(game.over, "the last life ends the game")
@@ -199,21 +225,25 @@ func test_the_last_step_wins_and_losing_every_life_ends_the_game() -> void:
 func test_formations_follow_their_path_and_carriers_drop_power_ups() -> void:
 	var game := await _play(RUNNER)
 	game.begin()
-	game.run_timeline([])
-	var ships: Array = game.spawn_formation("drone", "sweep_right", 4, 70.0, 230.0)
+	game.level.stop()
+	var formation: Path2D = game.level.find_children("*", "Path2D", true, false)[0]
+	formation.count = 4
+	var ships: Array[Node2D] = formation.spawn(game.enemies)
+	for ship in ships:
+		game.add_enemy(ship)
 	assert_eq(ships.size(), 4, "four ships")
 	assert_true(ships[3].carrier, "the last one carries the power-up")
-	var curve: Curve2D = game._curves["sweep_right"]
+	var curve: Curve2D = formation.curve
 	for i in 90:
 		game.player.make_invulnerable(1.0)
 		await physics(1)
 	for ship: Node2D in ships:
-		var offset := curve.get_closest_offset(ship.global_position)
-		assert_lt(ship.global_position.distance_to(curve.sample_baked(offset)), 1.0, "every ship is on the path")
-	assert_gt(curve.get_closest_offset(ships[0].global_position), curve.get_closest_offset(ships[3].global_position), "in file, the leader ahead")
+		var at := formation.to_local(ship.global_position)
+		assert_lt(at.distance_to(curve.sample_baked(curve.get_closest_offset(at))), 1.0, "every ship is on the path")
+	assert_gt(curve.get_closest_offset(formation.to_local(ships[0].global_position)), curve.get_closest_offset(formation.to_local(ships[3].global_position)), "in file, the leader ahead")
 	var carrier: Node2D = ships[3]
 	game.player.global_position = carrier.global_position + Vector2(0, 30) # right under it: the drop falls onto the ship
-	carrier.take_damage(1000)
+	carrier.health.take_damage(1000)
 	assert_eq(game.power, 1, "power 1 before the pickup")
 	for i in 120:
 		game.player.make_invulnerable(1.0)
@@ -227,7 +257,7 @@ func test_formations_follow_their_path_and_carriers_drop_power_ups() -> void:
 func test_power_levels_change_the_weapon_spawners() -> void:
 	var game := await _play(RUNNER)
 	game.begin()
-	game.run_timeline([])
+	game.level.stop()
 	var rapid: BulletSpawner2D = game.player.weapons[0]
 	assert_eq(rapid.helper_bullets_amount, 2, "level 1: two bolts")
 	for i in 4:
@@ -255,7 +285,7 @@ func test_a_full_stage_start_runs_clean(path: String = use_parameters([STARFALL,
 	var game := await _play(path)
 	game.begin()
 	Input.action_press(&"player_shoot")
-	for i in 1500: # 25 seconds of the real timeline, the ship sweeping under it
+	for i in 1500: # 25 seconds of the real level, the ship sweeping under it
 		game.player.make_invulnerable(1.0)
 		game.player.global_position = Vector2(576 + 380 * sin(i * 0.02), 540)
 		await physics(1)
@@ -269,7 +299,7 @@ func test_a_full_stage_start_runs_clean(path: String = use_parameters([STARFALL,
 func test_gems_earn_extra_lives() -> void:
 	var game := await _play(STARFALL)
 	game.begin()
-	game.run_timeline([])
+	game.level.stop()
 	var lives: int = game.lives
 	game.gems = game.gems_per_extra_life - 1
 	game._on_gem_collected(game.player, Vector2.ZERO, null, 0, 1)

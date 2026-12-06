@@ -1,0 +1,15 @@
+[gd_resource type="BulletPickupData2D" format=3]
+
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/gem.tres" id="1_42qid"]
+[ext_resource type="Texture2D" path="res://shared/art/pickups/gem.png" id="2_amagk"]
+
+[resource]
+texture = ExtResource("2_amagk")
+texture_size = Vector2(26, 26)
+scatter_speed_min = 60.0
+scatter_speed_max = 200.0
+magnet_acceleration = 2600.0
+magnet_max_speed = 1400.0
+collect_radius = 30.0
+value = 1
+collect_sound = ExtResource("1_42qid")

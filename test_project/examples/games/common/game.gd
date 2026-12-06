@@ -16,6 +16,8 @@ const DEFEAT := preload("res://shared/kit/sounds/defeat.tres")
 
 ## Where the best score is kept (user://<save_name>.cfg). Empty = not saved.
 @export var save_name := ""
+## The keys shown top right (empty: the examples' default).
+@export var controls := ""
 
 var playing := false
 var over := false
@@ -29,6 +31,8 @@ var best := 0
 func _ready() -> void:
 	super()
 	hud.set_tip("") # a game explains itself on its title card
+	if controls != "":
+		hud.set_hint(controls)
 	best = _load_best()
 	title_card.extra = "Best  %d" % best if save_name != "" else ""
 	if player != null:

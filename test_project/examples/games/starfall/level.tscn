@@ -1,0 +1,308 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/common/shooter/level.gd" id="1_7otqe"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/stage.gd" id="2_0mlje"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/wave.gd" id="3_ptn48"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/enemy_spawn.gd" id="4_jddmi"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/drone.tscn" id="5_vs6ot"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/fighter.tscn" id="6_0x4w4"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/bomber.tscn" id="7_3onmo"]
+[ext_resource type="PackedScene" path="res://examples/games/starfall/bosses/warden.tscn" id="8_4x5ng"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/lancer.tscn" id="9_7cmw4"]
+[ext_resource type="PackedScene" path="res://examples/games/starfall/bosses/hive.tscn" id="10_u8bgx"]
+[ext_resource type="PackedScene" path="res://examples/games/starfall/bosses/sovereign.tscn" id="11_okfep"]
+
+[node name="Level" type="Node2D" unique_id=1615559346]
+script = ExtResource("1_7otqe")
+
+[node name="Stage1" type="Node2D" parent="." unique_id=226486006]
+script = ExtResource("2_0mlje")
+delay_sec = 0.5
+
+[node name="Wave1" type="Node2D" parent="Stage1" unique_id=860208883]
+script = ExtResource("3_ptn48")
+
+[node name="Drone" type="Marker2D" parent="Stage1/Wave1" unique_id=1050079642]
+position = Vector2(260, 140)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(200, -60)
+
+[node name="Drone2" type="Marker2D" parent="Stage1/Wave1" unique_id=1307627632]
+position = Vector2(890, 140)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(950, -60)
+delay_sec = 0.3
+
+[node name="Drone3" type="Marker2D" parent="Stage1/Wave1" unique_id=1059109786]
+position = Vector2(440, 200)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(400, -60)
+delay_sec = 2.5
+
+[node name="Drone4" type="Marker2D" parent="Stage1/Wave1" unique_id=2114879758]
+position = Vector2(710, 200)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(750, -60)
+delay_sec = 0.3
+
+[node name="Fighter" type="Marker2D" parent="Stage1/Wave1" unique_id=650097401]
+position = Vector2(576, 150)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+stay_sec = 7.0
+delay_sec = 3.0
+
+[node name="Drone5" type="Marker2D" parent="Stage1/Wave1" unique_id=908929981]
+position = Vector2(180, 110)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(150, -60)
+stay_sec = 5.0
+delay_sec = 2.0
+
+[node name="Drone6" type="Marker2D" parent="Stage1/Wave1" unique_id=1454382684]
+position = Vector2(970, 110)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(1000, -60)
+stay_sec = 5.0
+delay_sec = 0.2
+
+[node name="Wave2" type="Node2D" parent="Stage1" unique_id=1509787703]
+script = ExtResource("3_ptn48")
+wait_until_clear = true
+delay_sec = 1.0
+
+[node name="Fighter" type="Marker2D" parent="Stage1/Wave2" unique_id=1393674656]
+position = Vector2(340, 140)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+from = Vector2(300, -60)
+stay_sec = 7.0
+
+[node name="Fighter2" type="Marker2D" parent="Stage1/Wave2" unique_id=1240605172]
+position = Vector2(810, 140)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+from = Vector2(850, -60)
+stay_sec = 7.0
+delay_sec = 0.4
+
+[node name="Bomber" type="Marker2D" parent="Stage1/Wave2" unique_id=811967250]
+position = Vector2(576, 110)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("7_3onmo")
+stay_sec = 8.0
+delay_sec = 2.0
+
+[node name="Boss" type="Node2D" parent="Stage1" unique_id=1865852329]
+script = ExtResource("3_ptn48")
+wait_until_clear = true
+delay_sec = 1.5
+
+[node name="Warden" type="Marker2D" parent="Stage1/Boss" unique_id=1799003175]
+position = Vector2(576, 150)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("8_4x5ng")
+from = Vector2(576, -170)
+scale_with_stage = false
+
+[node name="Stage2" type="Node2D" parent="." unique_id=977511173]
+script = ExtResource("2_0mlje")
+title = "STAGE 2"
+enemy_health_scale = 1.35
+
+[node name="Wave1" type="Node2D" parent="Stage2" unique_id=1962287662]
+script = ExtResource("3_ptn48")
+
+[node name="Lancer" type="Marker2D" parent="Stage2/Wave1" unique_id=2007333691]
+position = Vector2(250, 120)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("9_7cmw4")
+from = Vector2(250, -60)
+
+[node name="Lancer2" type="Marker2D" parent="Stage2/Wave1" unique_id=1158801311]
+position = Vector2(900, 120)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("9_7cmw4")
+from = Vector2(900, -60)
+delay_sec = 0.3
+
+[node name="Drone" type="Marker2D" parent="Stage2/Wave1" unique_id=638129307]
+position = Vector2(460, 210)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(420, -60)
+delay_sec = 1.5
+
+[node name="Drone2" type="Marker2D" parent="Stage2/Wave1" unique_id=1567750700]
+position = Vector2(576, 240)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+delay_sec = 0.2
+
+[node name="Drone3" type="Marker2D" parent="Stage2/Wave1" unique_id=1812506241]
+position = Vector2(690, 210)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(730, -60)
+delay_sec = 0.2
+
+[node name="Bomber" type="Marker2D" parent="Stage2/Wave1" unique_id=761729096]
+position = Vector2(360, 120)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("7_3onmo")
+from = Vector2(330, -60)
+stay_sec = 8.0
+delay_sec = 3.0
+
+[node name="Bomber2" type="Marker2D" parent="Stage2/Wave1" unique_id=847575700]
+position = Vector2(790, 120)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("7_3onmo")
+from = Vector2(820, -60)
+stay_sec = 8.0
+delay_sec = 0.5
+
+[node name="Wave2" type="Node2D" parent="Stage2" unique_id=1152047787]
+script = ExtResource("3_ptn48")
+wait_until_clear = true
+delay_sec = 1.0
+
+[node name="Fighter" type="Marker2D" parent="Stage2/Wave2" unique_id=1783750366]
+position = Vector2(230, 130)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+from = Vector2(200, -60)
+stay_sec = 7.0
+
+[node name="Fighter2" type="Marker2D" parent="Stage2/Wave2" unique_id=1862757023]
+position = Vector2(576, 100)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+stay_sec = 7.0
+delay_sec = 0.3
+
+[node name="Fighter3" type="Marker2D" parent="Stage2/Wave2" unique_id=1093002369]
+position = Vector2(920, 130)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+from = Vector2(950, -60)
+stay_sec = 7.0
+delay_sec = 0.3
+
+[node name="Lancer" type="Marker2D" parent="Stage2/Wave2" unique_id=2145245116]
+position = Vector2(400, 220)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("9_7cmw4")
+from = Vector2(400, -60)
+delay_sec = 2.0
+
+[node name="Lancer2" type="Marker2D" parent="Stage2/Wave2" unique_id=28525702]
+position = Vector2(750, 220)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("9_7cmw4")
+from = Vector2(750, -60)
+delay_sec = 0.3
+
+[node name="Boss" type="Node2D" parent="Stage2" unique_id=1565107170]
+script = ExtResource("3_ptn48")
+wait_until_clear = true
+delay_sec = 1.5
+
+[node name="Hive" type="Marker2D" parent="Stage2/Boss" unique_id=2147065017]
+position = Vector2(576, 150)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("10_u8bgx")
+from = Vector2(576, -170)
+scale_with_stage = false
+
+[node name="Stage3" type="Node2D" parent="." unique_id=1848104148]
+script = ExtResource("2_0mlje")
+title = "STAGE 3"
+enemy_health_scale = 1.7
+
+[node name="Wave1" type="Node2D" parent="Stage3" unique_id=816457341]
+script = ExtResource("3_ptn48")
+
+[node name="Bomber" type="Marker2D" parent="Stage3/Wave1" unique_id=444390517]
+position = Vector2(576, 110)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("7_3onmo")
+stay_sec = 9.0
+
+[node name="Lancer" type="Marker2D" parent="Stage3/Wave1" unique_id=243614124]
+position = Vector2(220, 160)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("9_7cmw4")
+from = Vector2(200, -60)
+stay_sec = 7.0
+delay_sec = 0.8
+
+[node name="Lancer2" type="Marker2D" parent="Stage3/Wave1" unique_id=1249035592]
+position = Vector2(930, 160)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("9_7cmw4")
+from = Vector2(950, -60)
+stay_sec = 7.0
+delay_sec = 0.2
+
+[node name="Fighter" type="Marker2D" parent="Stage3/Wave1" unique_id=1058132461]
+position = Vector2(380, 220)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+from = Vector2(350, -60)
+stay_sec = 7.0
+delay_sec = 2.0
+
+[node name="Fighter2" type="Marker2D" parent="Stage3/Wave1" unique_id=1739937035]
+position = Vector2(770, 220)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("6_0x4w4")
+from = Vector2(800, -60)
+stay_sec = 7.0
+delay_sec = 0.2
+
+[node name="Drone" type="Marker2D" parent="Stage3/Wave1" unique_id=94172241]
+position = Vector2(170, 100)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(150, -60)
+delay_sec = 2.5
+
+[node name="Drone2" type="Marker2D" parent="Stage3/Wave1" unique_id=847295964]
+position = Vector2(310, 130)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(290, -60)
+delay_sec = 0.15
+
+[node name="Drone3" type="Marker2D" parent="Stage3/Wave1" unique_id=1586362128]
+position = Vector2(840, 130)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(860, -60)
+delay_sec = 0.15
+
+[node name="Drone4" type="Marker2D" parent="Stage3/Wave1" unique_id=480926062]
+position = Vector2(980, 100)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("5_vs6ot")
+from = Vector2(1000, -60)
+delay_sec = 0.15
+
+[node name="Boss" type="Node2D" parent="Stage3" unique_id=44771163]
+script = ExtResource("3_ptn48")
+wait_until_clear = true
+delay_sec = 1.5
+
+[node name="Sovereign" type="Marker2D" parent="Stage3/Boss" unique_id=1917501965]
+position = Vector2(576, 150)
+script = ExtResource("4_jddmi")
+enemy = ExtResource("11_okfep")
+from = Vector2(576, -170)
+scale_with_stage = false

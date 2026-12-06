@@ -10,13 +10,19 @@
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/card.tscn" id="card_scene"]
 [ext_resource type="PackedScene" path="res://examples/games/common/ui/pause_menu.tscn" id="pause_scene"]
+[ext_resource type="PackedScene" path="res://examples/games/void_runner/level.tscn" id="level_scene"]
+[ext_resource type="BulletPickupData2D" path="res://examples/games/common/shooter/gem.tres" id="gem"]
 
 [node name="VoidRunner" type="Node2D"]
 script = ExtResource("e1")
 title = "Void Runner"
 save_name = "void_runner"
+controls = "WASD  move      Shift  focus      Space  fire      B  bomb      P  pause"
+gem = ExtResource("gem")
+win_text = "The lane is clear."
 
 [node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+drift = Vector2(0, -70)
 
 [node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
 
@@ -28,6 +34,9 @@ save_name = "void_runner"
 position = Vector2(576, 560)
 
 [node name="Enemies" type="Node2D" parent="."]
+
+[node name="Level" parent="." node_paths=PackedStringArray("enemy_parent") instance=ExtResource("level_scene")]
+enemy_parent = NodePath("../Enemies")
 
 [node name="LiveInspector" parent="." instance=ExtResource("e7")]
 

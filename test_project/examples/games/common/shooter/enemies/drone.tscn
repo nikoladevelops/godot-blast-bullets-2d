@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/common/shooter/enemy.gd" id="1_y5eue"]
+[ext_resource type="BulletPickupData2D" path="res://examples/games/common/shooter/gem.tres" id="2_q7krc"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/enemy_drone.tres" id="3_7e2s0"]
+[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="4_pdrxe"]
+[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="5_q023o"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_amber.tres" id="6_ja2y8"]
+[ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="7_1br2e"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_3g77o"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_ubke5"]
+radius = 20.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_fkjbh"]
+radius = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_wwier"]
+speed = 190.0
+max_speed = 190.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_p868i"]
+sprite_frames = ExtResource("6_ja2y8")
+texture_size = Vector2(40, 40)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_wwier")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_fkjbh")
+
+[node name="Drone" type="Node2D" unique_id=160846560]
+script = ExtResource("1_y5eue")
+explosion_size = 0
+gem = ExtResource("2_q7krc")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1490062121]
+scale = Vector2(0.22, 0.22)
+sprite_frames = ExtResource("3_7e2s0")
+autoplay = "default"
+
+[node name="Health" type="Node" parent="." unique_id=1058441755]
+script = ExtResource("4_pdrxe")
+max_health = 6
+
+[node name="Hurtbox" type="Area2D" parent="." unique_id=877365672 node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("5_q023o")
+health = NodePath("../Health")
+flash_target = NodePath("../Sprite")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=2022608000]
+shape = SubResource("CircleShape2D_ubke5")
+
+[node name="Gun" type="BulletSpawner2D" parent="." unique_id=389664863]
+spawn_data = SubResource("BulletVolleyData2D_p868i")
+pattern_source = 7
+helper_bullets_amount = 3
+helper_aimed_spread = 0.5
+shooting_enabled = false
+shoot_interval_sec = 1.3
+shoot_initial_delay_sec = 0.6
+graze_enabled = true
+graze_zones = Array[GrazeZone2D]([ExtResource("7_1br2e")])
+graze_node_group = &"player"
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("8_3g77o")])

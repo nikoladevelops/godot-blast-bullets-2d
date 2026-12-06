@@ -1,0 +1,31 @@
+[gd_resource type="LaserData2D" format=3]
+
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_beam.tres" id="1_ohu5j"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_charge.tres" id="2_4agmj"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_orb.tres" id="3_3n6cq"]
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_1vlis"]
+frames = ExtResource("2_4agmj")
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_jvkxt"]
+frames = ExtResource("3_3n6cq")
+scale = Vector2(0.6, 0.6)
+
+[resource]
+length = 900.0
+width = 16.0
+charge_sec = 0.9
+grow_sec = 0.12
+active_sec = 1.8
+fade_sec = 0.3
+warning_color = Color(1, 0.3, 0.4, 0.8)
+sweep_speed_degrees = 34.0
+sweep_arc_degrees = 70.0
+collision_mask = 2
+hit_interval_sec = 0.4
+modulate = Color(1.7, 0.45, 0.6, 1)
+body_frames = ExtResource("1_ohu5j")
+body_mode = 1
+body_scroll_speed = 700.0
+charge_look = SubResource("LaserSpriteLook2D_1vlis")
+muzzle_look = SubResource("LaserSpriteLook2D_jvkxt")

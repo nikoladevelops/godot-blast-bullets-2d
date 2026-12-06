@@ -1,0 +1,228 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/common/shooter/level.gd" id="1_fvypf"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/stage.gd" id="2_57jyj"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/wave.gd" id="3_32ys5"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/formation.gd" id="4_hb3qn"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/drone.tscn" id="5_dgq8v"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/fighter.tscn" id="6_84cpi"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/enemy_spawn.gd" id="7_njf6i"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/bomber.tscn" id="8_nua84"]
+[ext_resource type="PackedScene" path="res://examples/games/common/shooter/enemies/lancer.tscn" id="9_wg1pq"]
+[ext_resource type="PackedScene" path="res://examples/games/void_runner/bosses/gatekeeper.tscn" id="10_6nn8h"]
+[ext_resource type="PackedScene" path="res://examples/games/void_runner/bosses/dreadnought.tscn" id="11_02myp"]
+
+[sub_resource type="Curve2D" id="Curve2D_2odng"]
+_data = {
+"points": PackedVector2Array(-90, -25, 90, 25, -60, 80, -190, -15, 190, 15, 300, 180, -230, -30, 230, 30, 700, 140, -130, -40, 130, 40, 1220, 300)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_nvna3"]
+_data = {
+"points": PackedVector2Array(90, -25, -90, 25, 1210, 80, 190, -15, -190, 15, 850, 180, 230, -30, -230, 30, 450, 140, 130, -40, -130, 40, -70, 300)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_bw81o"]
+_data = {
+"points": PackedVector2Array(-10, -80, 10, 80, 200, -60, -70, -97.5, 70, 97.5, 240, 260, -70, 82.5, 70, -82.5, 480, 330, -10, 100, 10, -100, 520, -70)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_sdiim"]
+_data = {
+"points": PackedVector2Array(10, -80, -10, 80, 950, -60, 70, -97.5, -70, 97.5, 910, 260, 70, 82.5, -70, -82.5, 670, 330, 10, 100, -10, -100, 630, -70)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_vlyel"]
+_data = {
+"points": PackedVector2Array(-115, 20, 115, -20, -60, 200, -205, -15, 205, 15, 400, 120, -44, -65, 44, 65, 760, 260, 92.5, 0, -92.5, 0, 576, 380, -43.5, 65, 43.5, -65, 390, 260, -207.5, 15, 207.5, -15, 750, 120, -117.5, -20, 117.5, 20, 1220, 200)
+}
+point_count = 7
+
+[sub_resource type="Curve2D" id="Curve2D_t458i"]
+_data = {
+"points": PackedVector2Array(-90, -25, 90, 25, -60, 80, -190, -15, 190, 15, 300, 180, -230, -30, 230, 30, 700, 140, -130, -40, 130, 40, 1220, 300)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_xyc6y"]
+_data = {
+"points": PackedVector2Array(90, -25, -90, 25, 1210, 80, 190, -15, -190, 15, 850, 180, 230, -30, -230, 30, 450, 140, 130, -40, -130, 40, -70, 300)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_ygos0"]
+_data = {
+"points": PackedVector2Array(-10, -80, 10, 80, 200, -60, -70, -97.5, 70, 97.5, 240, 260, -70, 82.5, 70, -82.5, 480, 330, -10, 100, 10, -100, 520, -70)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_ws0o5"]
+_data = {
+"points": PackedVector2Array(10, -80, -10, 80, 950, -60, 70, -97.5, -70, 97.5, 910, 260, 70, 82.5, -70, -82.5, 670, 330, 10, 100, -10, -100, 630, -70)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_g6b5t"]
+_data = {
+"points": PackedVector2Array(-115, 20, 115, -20, -60, 200, -205, -15, 205, 15, 400, 120, -44, -65, 44, 65, 760, 260, 92.5, 0, -92.5, 0, 576, 380, -43.5, 65, 43.5, -65, 390, 260, -207.5, 15, 207.5, -15, 750, 120, -117.5, -20, 117.5, 20, 1220, 200)
+}
+point_count = 7
+
+[sub_resource type="Curve2D" id="Curve2D_itt0y"]
+_data = {
+"points": PackedVector2Array(-90, -25, 90, 25, -60, 80, -190, -15, 190, 15, 300, 180, -230, -30, 230, 30, 700, 140, -130, -40, 130, 40, 1220, 300)
+}
+point_count = 4
+
+[node name="Level" type="Node2D" unique_id=814674927]
+script = ExtResource("1_fvypf")
+
+[node name="Stage1" type="Node2D" parent="." unique_id=382492376]
+script = ExtResource("2_57jyj")
+title = "SECTOR 1"
+delay_sec = 1.5
+
+[node name="Wave1" type="Node2D" parent="Stage1" unique_id=783597981]
+script = ExtResource("3_32ys5")
+
+[node name="DronesSweepRight" type="Path2D" parent="Stage1/Wave1" unique_id=249061401]
+curve = SubResource("Curve2D_2odng")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("5_dgq8v")
+
+[node name="DronesSweepLeft" type="Path2D" parent="Stage1/Wave1" unique_id=37519178]
+curve = SubResource("Curve2D_nvna3")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("5_dgq8v")
+delay_sec = 3.5
+
+[node name="FightersDiveLeft" type="Path2D" parent="Stage1/Wave1" unique_id=9064761]
+curve = SubResource("Curve2D_bw81o")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("6_84cpi")
+count = 3
+gap_px = 110.0
+speed = 200.0
+delay_sec = 3.5
+
+[node name="FightersDiveRight" type="Path2D" parent="Stage1/Wave1" unique_id=207352420]
+curve = SubResource("Curve2D_sdiim")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("6_84cpi")
+count = 3
+gap_px = 110.0
+speed = 200.0
+delay_sec = 1.0
+
+[node name="DronesLoop" type="Path2D" parent="Stage1/Wave1" unique_id=1260966269]
+curve = SubResource("Curve2D_vlyel")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("5_dgq8v")
+count = 7
+speed = 250.0
+delay_sec = 4.0
+
+[node name="Bomber" type="Marker2D" parent="Stage1/Wave1" unique_id=1931177104]
+position = Vector2(576, 120)
+script = ExtResource("7_njf6i")
+enemy = ExtResource("8_nua84")
+stay_sec = 7.0
+delay_sec = 5.0
+
+[node name="LancersSweepRight" type="Path2D" parent="Stage1/Wave1" unique_id=1520650899]
+curve = SubResource("Curve2D_t458i")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("9_wg1pq")
+count = 3
+gap_px = 120.0
+speed = 210.0
+delay_sec = 1.0
+
+[node name="Boss" type="Node2D" parent="Stage1" unique_id=416652964]
+script = ExtResource("3_32ys5")
+wait_until_clear = true
+delay_sec = 1.0
+
+[node name="Gatekeeper" type="Marker2D" parent="Stage1/Boss" unique_id=1103748269]
+position = Vector2(576, 150)
+script = ExtResource("7_njf6i")
+enemy = ExtResource("10_6nn8h")
+from = Vector2(576, -170)
+scale_with_stage = false
+
+[node name="Stage2" type="Node2D" parent="." unique_id=1447666585]
+script = ExtResource("2_57jyj")
+title = "SECTOR 2"
+
+[node name="Wave1" type="Node2D" parent="Stage2" unique_id=255196785]
+script = ExtResource("3_32ys5")
+
+[node name="FightersSweepLeft" type="Path2D" parent="Stage2/Wave1" unique_id=341869858]
+curve = SubResource("Curve2D_xyc6y")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("6_84cpi")
+count = 4
+gap_px = 100.0
+speed = 220.0
+
+[node name="DronesDiveLeft" type="Path2D" parent="Stage2/Wave1" unique_id=1490720347]
+curve = SubResource("Curve2D_ygos0")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("5_dgq8v")
+gap_px = 60.0
+speed = 260.0
+delay_sec = 1.5
+
+[node name="DronesDiveRight" type="Path2D" parent="Stage2/Wave1" unique_id=523584466]
+curve = SubResource("Curve2D_ws0o5")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("5_dgq8v")
+gap_px = 60.0
+speed = 260.0
+delay_sec = 1.5
+
+[node name="Bomber" type="Marker2D" parent="Stage2/Wave1" unique_id=489592453]
+position = Vector2(360, 120)
+script = ExtResource("7_njf6i")
+enemy = ExtResource("8_nua84")
+from = Vector2(330, -60)
+stay_sec = 7.0
+delay_sec = 3.5
+
+[node name="Bomber2" type="Marker2D" parent="Stage2/Wave1" unique_id=714018950]
+position = Vector2(790, 120)
+script = ExtResource("7_njf6i")
+enemy = ExtResource("8_nua84")
+from = Vector2(820, -60)
+stay_sec = 7.0
+delay_sec = 0.4
+
+[node name="LancersLoop" type="Path2D" parent="Stage2/Wave1" unique_id=559618218]
+curve = SubResource("Curve2D_g6b5t")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("9_wg1pq")
+gap_px = 110.0
+delay_sec = 2.0
+
+[node name="FightersSweepRight" type="Path2D" parent="Stage2/Wave1" unique_id=1384509001]
+curve = SubResource("Curve2D_itt0y")
+script = ExtResource("4_hb3qn")
+enemy = ExtResource("6_84cpi")
+gap_px = 90.0
+delay_sec = 5.0
+
+[node name="Boss" type="Node2D" parent="Stage2" unique_id=1208153941]
+script = ExtResource("3_32ys5")
+wait_until_clear = true
+delay_sec = 1.0
+
+[node name="Dreadnought" type="Marker2D" parent="Stage2/Boss" unique_id=1513577717]
+position = Vector2(576, 150)
+script = ExtResource("7_njf6i")
+enemy = ExtResource("11_02myp")
+from = Vector2(576, -170)
+scale_with_stage = false

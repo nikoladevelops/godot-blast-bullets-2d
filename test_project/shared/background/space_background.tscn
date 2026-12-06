@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" path="res://shared/art/background/stars.png" id="4_stars"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_space"]
+resource_local_to_scene = true
 shader = ExtResource("2_shader")
 shader_parameter/nebula = ExtResource("3_nebula")
 shader_parameter/stars = ExtResource("4_stars")

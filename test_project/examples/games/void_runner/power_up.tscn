@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/void_runner/power_up.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://shared/art/pickups/power.png" id="2_power"]
+
+[node name="PowerUp" type="Sprite2D"]
+z_index = 5
+scale = Vector2(0.2, 0.2)
+texture = ExtResource("2_power")
+script = ExtResource("1_script")
