@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="GrazeZone2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
 	<brief_description>
-		Graze configuration: which nodes can graze bullets, and the rings around them.
+		Graze (near miss) rings: how close a bullet must pass a target to count as a graze. The spawner decides who the targets are.
 	</brief_description>
 	<description>
 		A graze zone says HOW a graze is measured: up to [constant MAX_RINGS] concentric rings around each graze target. WHO the targets are is not part of the zone: the spawner that fires it decides ([member BulletSpawner2D.graze_target_source]: a group, a path, a name or a parent's children), or the group passed to [method BulletVolley2D.graze_set_zones]. So one zone resource works for any target, and every zone of a volley rings the same targets. A bullet grazes ring k when its motion during one physics tick comes within ring_&lt;k+1&gt;_radius of a target's global position (plus its own collision bounding radius when [member count_bullet_size] is on). The test is swept, so fast bullets never skip a ring.

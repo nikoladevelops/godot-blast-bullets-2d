@@ -110,3 +110,16 @@ func test_every_documented_entry_has_a_description() -> void:
 					empty.append("%s: %s" % [f, entry])
 				entry = ""
 	assert_eq(empty, [], "entries without a description")
+
+
+## A link written as [Class.member] (without its kind) is not a link: the
+## editor's help shows the brackets as text. Every one names its kind
+## ([member Class.x], [method Class.x], ...); a bare [Class] stays a class link.
+func test_no_link_misses_its_kind() -> void:
+	var re := RegEx.create_from_string("\\[([A-Z][A-Za-z0-9]*)\\.([A-Za-z_][A-Za-z0-9_]*)\\]")
+	var bad := []
+	for f in _doc_files():
+		for m in re.search_all(FileAccess.get_file_as_string(doc_dir.path_join(f))):
+			if ClassDB.class_exists(m.get_string(1)) or m.get_string(1) in _builtin_type_names():
+				bad.append("%s: %s" % [f, m.get_string(0)])
+	assert_eq(bad, [], "write [member Class.x] / [method Class.x] / [signal Class.x] / [constant Class.x]")

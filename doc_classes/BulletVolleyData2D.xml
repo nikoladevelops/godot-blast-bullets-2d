@@ -80,7 +80,7 @@
 			Repeat flag for each bullet's own pattern. Entry [code]i[/code] belongs to bullet [code]i[/code]; bullets without an entry use [member shared_movement_pattern_repeat]. Has its own [member tile_all_bullet_movement_pattern_repeats] checkbox.
 		</member>
 		<member name="all_bullet_rotation_data" type="BulletRotationData2D[]" setter="set_all_bullet_rotation_data" getter="get_all_bullet_rotation_data" default="[]">
-			Spin for each bullet. Entry [code]i[/code] rotates bullet [code]i[/code] only — give one entry per bullet (same size as [member transforms]), or leave empty for no rotation. Bullets without a valid entry read zero spin (or the [BulletVolleyData2D.shared_bullet_rotation_data] fallback). Invalid means: null entry, or NaN/Inf rotation values (that bullet reads zeros, its siblings are untouched). Example: entries [2.0, null] → bullet 0 spins at 2.0, bullet 1 holds still.
+			Spin for each bullet. Entry [code]i[/code] rotates bullet [code]i[/code] only — give one entry per bullet (same size as [member transforms]), or leave empty for no rotation. Bullets without a valid entry read zero spin (or the [member BulletVolleyData2D.shared_bullet_rotation_data] fallback). Invalid means: null entry, or NaN/Inf rotation values (that bullet reads zeros, its siblings are untouched). Example: entries [2.0, null] → bullet 0 spins at 2.0, bullet 1 holds still.
 			    	Note: [BulletRotationData2D] has a helper static method that you can use to generate random rotation data - [method BulletRotationData2D.generate_random_data].
 		</member>
 		<member name="all_bullet_speed_data" type="BulletSpeedData2D[]" setter="set_all_bullet_speed_data" getter="get_all_bullet_speed_data" default="[]">
