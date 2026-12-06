@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="BulletVolleyData2D" path="res://stress/stress_bullets.tres" id="1"]
+
+[node name="RingSpawner" type="BulletSpawner2D"]
+spawn_data = ExtResource("1")
+pattern_source = 3
+helper_bullets_amount = 64
+helper_ring_radius = 20.0
+shoot_interval_sec = 0.5
+spin_enabled = true
+spin_speed_deg_per_sec = 40.0
+bullet_color_mode = 1
+bullet_color_shift_per_shot = 0.07

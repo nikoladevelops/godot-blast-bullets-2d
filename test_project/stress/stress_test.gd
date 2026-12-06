@@ -2,7 +2,9 @@ extends "res://examples/common/example.gd"
 ## The stress test: how many bullets does this machine carry at a steady frame
 ## rate? Spawners sit on a ring and fire rings inward and outward; your ship's
 ## gun has an overdrive that fires walls of bullets. Everything is plain
-## plugin use: BulletSpawner2D nodes made in code, one hit handler.
+## plugin use: one spawner scene (ring_spawner.tscn, all of it set in the
+## inspector) instanced as often as the load asks, one bullet data resource
+## shared by all of them (stress_bullets.tres: one pool), one hit handler.
 ##
 ##   Up / Down      more / fewer spawners (1 to 48)
 ##   Right / Left   more / fewer bullets per shot (x2, 8 to 4096)
@@ -18,6 +20,9 @@ extends "res://examples/common/example.gd"
 ## Performance: live bullets, volleys, the factory's physics tick in
 ## milliseconds, pool hits and misses, FPS.
 
+const RING_SPAWNER := preload("res://stress/ring_spawner.tscn")
+## The overdrive: three knobs of the player's first gun, set with one call.
+const OVERDRIVE := {"helper_bullets_amount": 96, "helper_fan_spread": 2.6, "shoot_interval_sec": 0.05}
 const FLOOR_FPS := 55.0
 const SPAWNER_RING := 250.0
 
@@ -29,11 +34,9 @@ var targets_on := true
 var hits := 0
 var peak_bullets := 0
 var _spawners: Array[BulletSpawner2D] = []
-var _data: BulletVolleyData2D
 var _ramp_wait := 0.0
 var _ramp_best := 0
 var _readout_in := 0.0
-var _rapid_defaults := {}
 @onready var _targets: Node2D = $Targets
 @onready var _ring: Node2D = $Spawners
 
@@ -41,11 +44,7 @@ var _rapid_defaults := {}
 func _ready() -> void:
 	super()
 	hud.set_hint("Up/Down spawners   Left/Right bullets per shot   G ramp   O overdrive   H targets   C collision shapes   I interpolation   V vsync")
-	_data = _make_data()
 	factory.area_entered.connect(_on_bullet_hit)
-	var rapid: BulletSpawner2D = player.weapons[0]
-	for property: String in ["helper_bullets_amount", "helper_fan_spread", "shoot_interval_sec"]:
-		_rapid_defaults[property] = rapid.get(property)
 	_rebuild()
 	_show()
 
@@ -105,19 +104,19 @@ func set_load(spawners: int, per_shot: int) -> void:
 ## Bullets in the air once the load has settled: every spawner fires
 ## bullets_per_shot twice a second and a bullet lives 4 seconds.
 func expected_bullets() -> int:
-	return roundi(spawner_count * bullets_per_shot / 0.5 * _data.max_life_time)
+	var spawner: BulletSpawner2D = _spawners[0]
+	return roundi(spawner_count * bullets_per_shot / spawner.shoot_interval_sec * spawner.spawn_data.max_life_time)
 
 
 func set_overdrive(on: bool) -> void:
+	if on == overdrive:
+		return
 	overdrive = on
 	var rapid: BulletSpawner2D = player.weapons[0]
 	if on:
-		rapid.helper_bullets_amount = 96
-		rapid.helper_fan_spread = 2.6
-		rapid.shoot_interval_sec = 0.05
+		rapid.apply_settings(OVERDRIVE) # remembers the values it replaces
 	else:
-		for property: String in _rapid_defaults:
-			rapid.set(property, _rapid_defaults[property])
+		rapid.restore_settings() # and puts them back
 
 
 func _rebuild() -> void:
@@ -125,16 +124,10 @@ func _rebuild() -> void:
 	while _spawners.size() > spawner_count:
 		_spawners.pop_back().queue_free() # its bullets fly on (orphaned volleys go to the factory)
 	while _spawners.size() < spawner_count:
-		var spawner := BulletSpawner2D.new()
-		spawner.spawn_data = _data
-		spawner.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_RING
-		spawner.helper_ring_radius = 20.0
-		spawner.shoot_interval_sec = 0.5
-		spawner.shoot_initial_delay_sec = 0.5 * (_spawners.size() % 8) / 8.0 # staggered: their volleys never all join the physics space in one tick
-		spawner.spin_enabled = true
-		spawner.spin_speed_deg_per_sec = 40.0 if _spawners.size() % 2 == 0 else -40.0
-		spawner.bullet_color_mode = BulletSpawner2D.COLOR_MODE_GRADIENT_ACROSS_PATTERN
-		spawner.bullet_color_shift_per_shot = 0.07
+		var spawner: BulletSpawner2D = RING_SPAWNER.instantiate()
+		spawner.shoot_initial_delay_sec = spawner.shoot_interval_sec * (_spawners.size() % 8) / 8.0 # staggered: their volleys never all join the physics space in one tick
+		if _spawners.size() % 2 == 1:
+			spawner.spin_speed_deg_per_sec = -spawner.spin_speed_deg_per_sec # every other one turns the other way
 		_ring.add_child(spawner)
 		_spawners.append(spawner)
 	for i in _spawners.size():
@@ -203,21 +196,3 @@ func _thousands(value: int) -> String:
 		text = text.left(text.length() - 3)
 	return text + out
 
-
-## One spawn data for every spawner: one pool, the cheapest path. White orbs
-## tinted per bullet by each spawner's Bullet Colors group.
-func _make_data() -> BulletVolleyData2D:
-	var data := BulletVolleyData2D.new()
-	data.texture = preload("res://shared/art/bullets/orb_white.png")
-	data.texture_size = Vector2(26, 26)
-	data.max_life_time = 4.0
-	data.collision_layer = 0
-	data.collision_mask = PLAYER_LAYER | ENEMY_LAYER
-	var shape := CircleShape2D.new()
-	shape.radius = 4.0
-	data.collision_shape = shape
-	var motion := BulletSpeedData2D.new()
-	motion.speed = 150.0
-	motion.max_speed = 150.0
-	data.shared_bullet_speed_data = motion
-	return data
