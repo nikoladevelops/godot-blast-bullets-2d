@@ -23,4 +23,4 @@ python3 tools/run_benchmarks.py --update-baseline  # accept this run as the new 
 
 Adding a scenario: copy one in `scenarios/`, keep it deterministic (use
 `rng`, seeded), keep per-frame scenario work cheap, describe it in
-`describe()`. The interactive human benchmark lives in `benchmark_scene/`.
+`describe()`. The interactive human benchmark lives in `test_lab/`.

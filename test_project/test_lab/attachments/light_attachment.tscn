@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://331neay58a3r"]
+
+[ext_resource type="Script" uid="uid://cbte70d3pv4s6" path="res://test_lab/attachments/light_attachment.gd" id="1_cqoog"]
+[ext_resource type="Texture2D" path="res://shared/art/light/light.png" id="2_qbtnj"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_qbtnj"]
+blend_mode = 1
+
+[node name="LightAttachment" type="BulletAttachment2D" unique_id=1895725798]
+z_index = 3
+script = ExtResource("1_cqoog")
+
+[node name="LightTexture" type="Sprite2D" parent="." unique_id=1625330662]
+material = SubResource("CanvasItemMaterial_qbtnj")
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("2_qbtnj")

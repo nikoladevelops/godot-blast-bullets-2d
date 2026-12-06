@@ -21,7 +21,7 @@ trap 'rm -f "$project/override.cfg"' EXIT
 		printf 'gdscript/warnings/%s=2\n' "$w"
 	done
 } > override.cfg
-files=$(find examples launcher shared benchmark_scene stress -name '*.gd' | sort | sed 's#^#res://#')
+files=$(find examples launcher shared test_lab stress -name '*.gd' | sort | sed 's#^#res://#')
 count=$(timeout 300 "${GODOT_BIN:-godot}" --headless --path . --script "$here/load_scripts.gd" -- $files 2>&1 \
 	| awk '/Parse Error:/ { msg = $0; sub(/.*Parse Error: /, "", msg); getline; loc = $0; sub(/.*reload \(/, "", loc); sub(/\).*/, "", loc); print loc ": " msg }' \
 	| sort -u | tee /dev/stderr | wc -l)

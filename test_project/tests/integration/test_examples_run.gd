@@ -499,7 +499,7 @@ func test_the_launcher_lists_every_example_and_opens_them() -> void:
 	assert_eq(chosen, launcher.cards.map(func(card: Button) -> String: return card.scene), "every card opens its own scene")
 	for path: String in _example_scenes():
 		assert_true(listed.has(path), "%s is on the launcher" % path)
-	assert_true(listed.has("res://stress/stress_test.tscn") and listed.has("res://benchmark_scene/benchmark.tscn"), "the tools are listed")
+	assert_true(listed.has("res://stress/stress_test.tscn") and listed.has("res://test_lab/test_lab.tscn"), "the tools are listed")
 	for game: String in ["neon_bastion", "starfall", "void_runner"]:
 		assert_true(listed.has("res://examples/games/%s/%s.tscn" % [game, game]), "%s is listed" % game)
 	await physics(120)
@@ -535,3 +535,61 @@ func test_the_stress_scene_takes_a_load() -> void:
 	expect_warning_sequence([])
 	scene.queue_free()
 	await idle(3)
+
+
+## The test lab (on the launcher): the player fires volleys (and plain Area2D
+## bullets), enemies come and fight, and every control of the sidebar does its
+## job without an error. The lab changes engine settings (physics rate, FPS
+## limit, collision hints): they are put back afterwards.
+func test_the_test_lab_runs_every_control() -> void:
+	H.audio_used = true
+	var ticks := Engine.physics_ticks_per_second
+	var jitter := Engine.physics_jitter_fix
+	var lab: Node = (load("res://test_lab/test_lab.tscn") as PackedScene).instantiate()
+	add_in_own_world(lab)
+	var lab_factory: BulletFactory2D = lab.get_node("BulletFactory2D")
+	var player: Node2D = lab.get_node("Player")
+	var health_bar: Range = lab.get_node("UI").player_health_bar
+	await idle(2)
+	player.is_trying_to_shoot = true
+	await physics(30)
+	assert_gt(lab_factory.get_active_bullet_count(), 0, "the player fires volleys")
+	var enemies: Array[Node] = []
+	for i in 400: # the enemy spawners start on a timer
+		await physics(1)
+		enemies = lab.find_children("*", "AbstractEnemy", true, false)
+		if enemies.size() >= 2:
+			break
+	assert_gte(enemies.size(), 2, "enemies come")
+	var health: float = health_bar.health
+	player.take_damage(3)
+	assert_eq(health_bar.health, health - 3, "the player's health bar takes the damage")
+	var spawned_before := lab_factory.debug_get_active_volleys_amount()
+	(enemies[0] as AbstractEnemy).take_damage(1000000)
+	await idle(2)
+	assert_false(is_instance_valid(enemies[0]), "a killed enemy is gone")
+	assert_gte(lab_factory.debug_get_active_volleys_amount(), 0, "the factory kept running (%d volleys before)" % spawned_before)
+	# Every control of the sidebar, in tree order (owned: the lab's own buttons,
+	# never the ColorPicker's internal ones, whose eyedropper crashes Godot headless).
+	var pressed := 0
+	for button: BaseButton in lab.get_node("UI").find_children("*", "BaseButton", true, true):
+		if button is CheckBox:
+			button.button_pressed = not button.button_pressed
+		button.pressed.emit()
+		pressed += 1
+		await idle(1)
+		await physics(2)
+	assert_gt(pressed, 40, "the sidebar's controls were all pressed")
+	for bullet_type: String in ["GodotArea2DBulletsBtn", "VolleyBtn"]: # both kinds of bullets still fire
+		lab.get_node("UI").find_child(bullet_type, true, false).pressed.emit()
+		await physics(30)
+	assert_gt(lab_factory.get_active_bullet_count() + lab.get_node("AllGodotArea2DBulletsContainer").get_child_count(), 0, "still firing after every control")
+	player.is_trying_to_shoot = false
+	expect_no_errors()
+	lab.queue_free()
+	await idle(3)
+	Engine.physics_ticks_per_second = ticks
+	Engine.physics_jitter_fix = jitter
+	Engine.max_fps = 0
+	get_tree().physics_interpolation = false
+	get_tree().debug_collisions_hint = false

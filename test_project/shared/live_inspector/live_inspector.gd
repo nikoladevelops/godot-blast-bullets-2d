@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ UI skeleton
 func _build_ui() -> void:
-	var theme_res: Theme = load("res://shared/ui/test_lab_theme.tres")
+	var theme_res: Theme = load("res://shared/live_inspector/inspector_theme.tres")
 	_toggle = Button.new()
 	_toggle.text = "Inspector (F2)"
 	_toggle.theme = theme_res

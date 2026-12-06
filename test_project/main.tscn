@@ -341,7 +341,7 @@ size_flags_horizontal = 3
 script = ExtResource("8_dg77c")
 title = "Test lab"
 about = "Every feature live: counts, collision, pools, physics rates."
-scene = "res://benchmark_scene/benchmark.tscn"
+scene = "res://test_lab/test_lab.tscn"
 
 [node name="Info" type="Label" parent="Menu/Margin/Column" unique_id=453935081]
 modulate = Color(1, 1, 1, 0.6)
