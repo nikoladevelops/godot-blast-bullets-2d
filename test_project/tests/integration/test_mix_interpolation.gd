@@ -164,3 +164,52 @@ func test_the_pass_draws_between_the_last_two_poses() -> void:
 	for f in [0.0, 0.5, 1.0]:
 		v.debug_run_interpolation_pass(f)
 		assert_almost_eq(_drawn(v, 0).origin, prev.lerp(cur, f), Vector2(0.01, 0.01), "fraction %s" % f)
+
+
+## A bullet circling its target turns its sprite with its place on the ring,
+## so the drawn facing glides between ticks like the drawn position: the
+## pass at fraction 0 draws the facing of the previous tick, never this
+## tick's (it stepped once per physics tick on a 144 Hz screen). Homing with
+## no smoothing (the default) snaps the facing of a bullet still flying at
+## its target; a bullet locked on the ring is past that. Every facing mode,
+## snapping and smoothed homing.
+func test_an_orbiting_bullet_turns_smoothly_between_ticks(p = use_parameters([[0, 0.0], [1, 0.0], [2, 0.0], [3, 0.0], [0, 6.0], [2, 6.0]])) -> void:
+	var facing: int = p[0]
+	factory.physics_interpolation = BulletFactory2D.INTERPOLATION_ON
+	var target := Node2D.new()
+	target.position = Vector2(200, 0)
+	target.add_to_group(&"orbit_center")
+	add(target)
+	var sp := make_spawner(H.make_volley_data(4, 240.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	sp.helper_ring_radius = 10.0
+	sp.set_homing_enabled(true)
+	sp.set_homing_target_source(BulletSpawner2D.HOMING_SOURCE_NODE_GROUP)
+	sp.set_homing_node_group(&"orbit_center")
+	sp.homing_take_control_of_texture_rotation = true
+	sp.homing_smoothing = p[1] # 0 = snap: homing must leave a locked ring's facing to the orbit
+	sp.orbiting_enabled = true
+	sp.orbiting_radius = 60.0
+	sp.orbiting_texture_rotation = facing
+	watch_signals(sp)
+	assert_true(sp.shoot_once(), "fired")
+	var v: BulletVolley2D = get_signal_parameters(sp, "volley_fired", 0)[0]
+	var last := {}
+	var checked := 0
+	var problems: Array = []
+	for f in 90:
+		await idle(1)
+		for i in v.get_amount_bullets():
+			var cur := v.get_bullet_transform(i)
+			var locked: bool = v.debug_get_orbiting_info(i)["locked"]
+			if locked and last.has(i):
+				v.debug_run_interpolation_pass(0.0)
+				var drawn := _drawn(v, i)
+				var was: Transform2D = last[i]
+				if absf(angle_difference(drawn.get_rotation(), was.get_rotation())) > 0.001:
+					problems.append("tick %d bullet %d: drawn facing %.4f at fraction 0, the previous tick's was %.4f (this tick's %.4f)" % [f, i, drawn.get_rotation(), was.get_rotation(), cur.get_rotation()])
+				checked += 1
+			last[i] = cur if locked else null
+			if not locked:
+				last.erase(i)
+	assert_gt(checked, 100, "the bullets circled for a while")
+	assert_eq("\n".join(problems.slice(0, 6)), "", "%d of %d drawn frames kept this tick's facing" % [problems.size(), checked])

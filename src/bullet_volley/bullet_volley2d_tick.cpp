@@ -1697,8 +1697,16 @@ _ALWAYS_INLINE_ void BulletVolley2D::update_homing(HomingTargetDeque &homing_deq
 				rotate_to_target(bullet_index, current_direction, (real_t)Math::TAU); // full turn, interpolation kept
 			}
 		}
-		// Rotate toward target with smoothing
-		rotate_to_target(bullet_index, aim, max_turn);
+		// Rotate toward target with smoothing. A snap (no turn budget) syncs
+		// the interpolation history: the bullet flies this whole tick along
+		// its new heading, so it is drawn facing it. A bullet locked on an
+		// orbit ring does not fly at its target: its facing turns with its
+		// place on the ring and must glide between ticks like its position.
+		if (max_turn <= 0.0 && bullet_index < (int)all_orbiting_status.size() && bullet_index < (int)all_orbiting_data.size() && all_orbiting_status[bullet_index] && all_orbiting_data[bullet_index].is_locked_orbiting) {
+			rotate_to_target_preserve_interpolation(bullet_index, aim);
+		} else {
+			rotate_to_target(bullet_index, aim, max_turn);
+		}
 
 		// Logical direction strips the texture rotation used for rendering
 		// (rotate_to_target aims the visual forward; movement must not
@@ -1711,7 +1719,9 @@ _ALWAYS_INLINE_ void BulletVolley2D::rotate_to_target_preserve_interpolation(int
 	if (bullet_index < 0 || bullet_index >= (int)all_cached_instance_transforms.size() || bullet_index >= (int)all_previous_instance_transf.size()) {
 		return;
 	}
-	const Transform2D prev = all_cached_instance_transforms[bullet_index];
+	// The history as the tick began (a turn earlier in this tick, homing's
+	// included, must not leak into it).
+	const Transform2D prev = all_previous_instance_transf[bullet_index];
 	rotate_to_target(bullet_index, diff, 0.0, require_homing_flag);
 	all_previous_instance_transf[bullet_index] = prev;
 }
