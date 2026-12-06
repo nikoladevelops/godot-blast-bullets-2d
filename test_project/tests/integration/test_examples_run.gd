@@ -332,29 +332,34 @@ func test_the_gem_example_turns_bullets_into_gems_you_collect() -> void:
 
 func test_the_boss_fight_runs_its_phases_to_victory() -> void:
 	var scene := await _play("res://examples/09_shmup_boss.tscn")
-	var boss: BulletSpawner2D = scene.get_node("Boss")
+	var boss: Node2D = scene.get_node("Boss")
 	var player: Area2D = scene.get_node("Player")
-	await idle(3)
-	assert_eq(scene.phase, 0, "phase 1 first")
-	var first_colors: PackedColorArray = boss.bullet_color_gradient.colors
-	var first_pattern := boss.pattern_source
-	await physics(260) # past the phase's switch time
-	assert_ne(boss.pattern_source, first_pattern, "patterns switch within a phase")
+	for i in 200: # it flies in, then opens
+		await physics(1)
+		if boss.arrived:
+			break
+	assert_eq(boss.phase, boss.phases[0], "phase 1 first")
+	var first_attack: int = boss.phase.attack
+	await physics(int(boss.phase.attack_sec * 60) + 20) # past the phase's switch time
+	assert_ne(boss.phase.attack, first_attack, "attacks switch within a phase")
 	_fire(true)
+	var colors: Array = boss.phases.map(func(phase: Node) -> PackedColorArray: return phase.get_child(0).bullet_color_gradient.colors)
+	assert_ne(colors[0], colors[1], "each phase has its own bullet colors")
+	assert_ne(colors[1], colors[2], "the rage too")
+	assert_gt(boss.phases[2].sway_speed, boss.phases[0].sway_speed, "the rage strafes faster")
 	var phases_seen := [0]
 	for fraction: float in [0.66, 0.33, 0.0]: # just above each threshold: a few hits cross it
-		scene.boss_hp = int(scene.BOSS_MAX_HP * fraction) + 4
+		boss.health.health = int(boss.health.max_health * fraction) + 4
 		for i in 600:
 			player.global_position = Vector2(boss.global_position.x, 560)
 			player._invulnerable_until = 1.0e9 # this test is about the boss
 			await physics(1)
-			if scene.phase != phases_seen[-1] or scene.over:
+			if scene.over or boss.phases.find(boss.phase) != phases_seen[-1]:
 				break
-		phases_seen.append(scene.phase)
+		if not scene.over:
+			phases_seen.append(boss.phases.find(boss.phase))
 	_fire(false)
-	assert_eq(phases_seen, [0, 1, 2, 2], "phase 2 at 66 %, rage at 33 %")
-	assert_ne(boss.bullet_color_gradient.colors, first_colors, "each phase has its own bullet colors")
-	assert_almost_eq(boss.movement_speed, 280.0, 0.01, "the rage strafes faster")
+	assert_eq(phases_seen, [0, 1, 2], "phase 2 at 66 %, rage at 33 %")
 	assert_true(scene.over, "the boss went down")
 	await physics(30)
 	assert_string_contains(_texts(scene.hud), "BOSS DEFEATED", "the victory screen")
@@ -368,7 +373,7 @@ func test_the_boss_fight_shows_the_death_screen() -> void:
 	var player: Area2D = scene.get_node("Player")
 	await idle(3)
 	scene.player_hp = 1
-	for i in 600:
+	for i in 900:
 		player.global_position = Vector2(scene.get_node("Boss").global_position.x, 260) # right under the boss's fire
 		await physics(1)
 		if scene.over:
@@ -423,13 +428,17 @@ func test_bullets_bounce_off_the_walls() -> void:
 
 func test_the_pattern_gallery_shows_every_pattern_cleanly() -> void:
 	var scene := await _play("res://examples/13_pattern_gallery.tscn")
-	var spawner: BulletSpawner2D = scene.get_node("Spawner")
 	scene.touring = false
-	for i in scene.PATTERNS.size():
+	var sources := {}
+	for i in scene.patterns.size():
 		scene.show_pattern(i)
-		assert_eq(spawner.pattern_source, scene.PATTERNS[i][1], "%s is selected" % scene.PATTERNS[i][0])
-		assert_eq(spawner.collect_spawn_transforms().size(), scene.PATTERNS[i][2], "%s draws its bullet count" % scene.PATTERNS[i][0])
+		var spawner: BulletSpawner2D = scene.patterns[i]
+		var shown: Array = scene.patterns.filter(func(node: Node) -> bool: return node.visible or node.shooting_enabled)
+		assert_eq(shown, [spawner], "only %s shows and fires" % spawner.name)
+		assert_eq(spawner.collect_spawn_transforms().size(), spawner.helper_bullets_amount, "%s draws its bullet count" % spawner.name)
+		sources[spawner.pattern_source] = true
 		await physics(4)
+	assert_eq(sources.size(), scene.patterns.size(), "every spawner shows another pattern")
 	expect_no_errors()
 	scene.queue_free()
 	await idle(2)

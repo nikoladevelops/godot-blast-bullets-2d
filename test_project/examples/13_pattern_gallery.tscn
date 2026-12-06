@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://shared/background/space_background.gd" id="3_d7vc0"]
+[ext_resource type="Script" path="res://examples/common/shake_camera.gd" id="6_wauq7"]
+[ext_resource type="Script" path="res://shared/live_inspector/live_inspector.gd" id="9_j1apv"]
+[ext_resource type="Script" path="res://examples/common/ui/hud.gd" id="11_rgpeb"]
 [ext_resource type="Script" path="res://examples/13_pattern_gallery.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
@@ -8,52 +12,454 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e6"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
-[sub_resource type="Gradient" id="Gradient_1"]
-offsets = PackedFloat32Array(0, 0.33, 0.66, 1)
-colors = PackedColorArray(0.21, 0.91, 1, 1, 0.6, 0.42, 1, 1, 1, 0.24, 0.6, 1, 1, 0.63, 0.18, 1)
+[sub_resource type="Environment" id="Environment_glow"]
+background_mode = 3
+glow_enabled = true
+glow_levels/1 = 0.6
+glow_levels/2 = 1.0
+glow_levels/3 = 0.9
+glow_levels/4 = 0.5
+glow_levels/5 = 0.25
+glow_intensity = 0.75
+glow_bloom = 0.05
+glow_hdr_threshold = 0.95
+glow_hdr_scale = 1.6
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.12
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3"]
+radius = 6.0
 
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_2"]
 speed = 90.0
 max_speed = 90.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_3"]
-radius = 6.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_4"]
 sprite_frames = ExtResource("e5")
 texture_size = Vector2(34, 34)
 max_life_time = 2.4
 scale_in_sec = 0.15
+fade_out_sec = 0.5
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_2")
 collision_layer = 0
 collision_mask = 0
 collision_shape = SubResource("CircleShape2D_3")
-fade_out_sec = 0.5
 
-[node name="PatternGallery" type="Node2D"]
+[sub_resource type="Gradient" id="Gradient_1"]
+offsets = PackedFloat32Array(0, 0.33, 0.66, 1)
+colors = PackedColorArray(0.21, 0.91, 1, 1, 0.6, 0.42, 1, 1, 1, 0.24, 0.6, 1, 1, 0.63, 0.18, 1)
+
+[node name="PatternGallery" type="Node2D" unique_id=2122041102]
 script = ExtResource("e1")
 title = "13  Pattern gallery"
 tip = "Every pattern is one dropdown: pattern_source, plus a few knobs of its own. The dots are the spawner's own preview (Preview group), shown at runtime here."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" type="CanvasLayer" parent="." unique_id=1244949004 instance=ExtResource("e2")]
+layer = -100
+script = ExtResource("3_d7vc0")
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1674371478 instance=ExtResource("e3")]
+environment = SubResource("Environment_glow")
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" type="Camera2D" parent="." unique_id=1875838507 instance=ExtResource("e4")]
+anchor_mode = 0
+process_callback = 0
+script = ExtResource("6_wauq7")
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=829401852]
 
-[node name="Spawner" type="BulletSpawner2D" parent="."]
+[node name="Patterns" type="Node2D" parent="." unique_id=1145526434]
 position = Vector2(576, 320)
+
+[node name="Ring" type="BulletSpawner2D" parent="Patterns" unique_id=879824212]
 spawn_data = SubResource("BulletVolleyData2D_4")
 pattern_source = 3
 helper_bullets_amount = 24
+helper_ring_radius = 60.0
+shooting_enabled = false
 shoot_interval_sec = 0.65
 bullet_color_mode = 1
 bullet_color_gradient = SubResource("Gradient_1")
 show_preview_during_runtime = true
 preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
 
-[node name="LiveInspector" parent="." instance=ExtResource("e6")]
+[node name="Fan" type="BulletSpawner2D" parent="Patterns" unique_id=52110000]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 4
+helper_bullets_amount = 9
+helper_fan_spread = 1.6
+helper_fan_direction_angle = 1.5707963267948966
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="Spiral" type="BulletSpawner2D" parent="Patterns" unique_id=334894615]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 5
+helper_bullets_amount = 30
+helper_spiral_start_radius = 20.0
+helper_spiral_radius_step = 5.0
+helper_spiral_angle_step = 0.45
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="MultiSpiral" type="BulletSpawner2D" parent="Patterns" unique_id=580457233]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 13
+helper_bullets_amount = 40
+helper_multispiral_arms = 4
+helper_multispiral_radius_step = 7.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Flower" type="BulletSpawner2D" parent="Patterns" unique_id=805756042]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 8
+helper_bullets_amount = 60
+helper_flower_radius = 120.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Rose" type="BulletSpawner2D" parent="Patterns" unique_id=1811077730]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 20
+helper_bullets_amount = 70
+helper_rose_petals = 5
+helper_rose_radius = 130.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Star" type="BulletSpawner2D" parent="Patterns" unique_id=1944770783]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 15
+helper_bullets_amount = 50
+helper_star_outer_radius = 130.0
+helper_star_inner_radius = 55.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Heart" type="BulletSpawner2D" parent="Patterns" unique_id=1968869208]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 16
+helper_bullets_amount = 44
+helper_heart_size = 110.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Polygon" type="BulletSpawner2D" parent="Patterns" unique_id=628102148]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 28
+helper_bullets_amount = 36
+helper_polygon_radius = 110.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Square" type="BulletSpawner2D" parent="Patterns" unique_id=1804619978]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 27
+helper_bullets_amount = 40
+helper_square_size = 190.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Triangle" type="BulletSpawner2D" parent="Patterns" unique_id=1172542359]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 30
+helper_bullets_amount = 36
+helper_triangle_size_a = 220.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Diamond" type="BulletSpawner2D" parent="Patterns" unique_id=1317262253]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 32
+helper_bullets_amount = 36
+helper_diamond_diagonal_x = 180.0
+helper_diamond_diagonal_y = 260.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Ellipse" type="BulletSpawner2D" parent="Patterns" unique_id=172475305]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 9
+helper_bullets_amount = 40
+helper_ellipse_radius_x = 160.0
+helper_ellipse_radius_y = 80.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Lissajous" type="BulletSpawner2D" parent="Patterns" unique_id=430817235]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 23
+helper_bullets_amount = 80
+helper_lissajous_size_x = 150.0
+helper_lissajous_size_y = 110.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Cross" type="BulletSpawner2D" parent="Patterns" unique_id=845199645]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 14
+helper_bullets_amount = 32
+helper_cross_arm_length = 130.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Lattice" type="BulletSpawner2D" parent="Patterns" unique_id=373271671]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 19
+helper_bullets_amount = 48
+helper_lattice_rows = 6
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Wave" type="BulletSpawner2D" parent="Patterns" unique_id=1000491187]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 17
+helper_bullets_amount = 30
+helper_wave_width = 420.0
+helper_wave_amplitude = 50.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Scatter" type="BulletSpawner2D" parent="Patterns" unique_id=1138847731]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 11
+helper_bullets_amount = 40
+helper_scatter_burst_radius = 110.0
+helper_scatter_seed = 7
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Grid" type="BulletSpawner2D" parent="Patterns" unique_id=1680169099]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 2
+helper_bullets_amount = 30
+helper_grid_rows_per_column = 5
+helper_grid_column_offset = 30.0
+helper_grid_row_offset = 30.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Line" type="BulletSpawner2D" parent="Patterns" unique_id=1619263871]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 6
+helper_bullets_amount = 16
+helper_line_spacing = 24.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Rain" type="BulletSpawner2D" parent="Patterns" unique_id=2137183638]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 10
+helper_bullets_amount = 30
+helper_rain_band_width = 500.0
+helper_rain_seed = 3
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Waterfall" type="BulletSpawner2D" parent="Patterns" unique_id=1396766521]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 18
+helper_bullets_amount = 40
+helper_waterfall_columns = 10
+helper_waterfall_rows = 4
+helper_waterfall_seed = 5
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="CounterSpiral" type="BulletSpawner2D" parent="Patterns" unique_id=1794163792]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 21
+helper_bullets_amount = 48
+helper_counter_spiral_arms = 4
+helper_counter_spiral_radius_step = 6.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Corridor" type="BulletSpawner2D" parent="Patterns" unique_id=1701287640]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 22
+helper_bullets_amount = 30
+helper_corridor_width = 500.0
+helper_corridor_gap_width = 120.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="StarPolygon" type="BulletSpawner2D" parent="Patterns" unique_id=1220457178]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 12
+helper_bullets_amount = 50
+helper_star_polygon_vertices = 7
+helper_star_polygon_radius = 130.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Circle" type="BulletSpawner2D" parent="Patterns" unique_id=2104644239]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 25
+helper_bullets_amount = 32
+helper_circle_radius = 110.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Rectangle" type="BulletSpawner2D" parent="Patterns" unique_id=667248713]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 26
+helper_bullets_amount = 40
+helper_rectangle_size = Vector2(260, 140)
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="Trapezoid" type="BulletSpawner2D" parent="Patterns" unique_id=1753331417]
+spawn_data = SubResource("BulletVolleyData2D_4")
+pattern_source = 31
+helper_bullets_amount = 36
+helper_trapezoid_base_top = 120.0
+helper_trapezoid_base_bottom = 240.0
+helper_trapezoid_height = 140.0
+shooting_enabled = false
+shoot_interval_sec = 0.65
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_1")
+show_preview_during_runtime = true
+preview_dot_color = Color(1, 1, 1, 0.35)
+visible = false
+
+[node name="LiveInspector" type="CanvasLayer" parent="." unique_id=891253151 instance=ExtResource("e6")]
+script = ExtResource("9_j1apv")
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=354776252 instance=ExtResource("hud_scene")]
+layer = 10
+script = ExtResource("11_rgpeb")

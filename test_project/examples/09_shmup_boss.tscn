@@ -5,48 +5,14 @@
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
-[ext_resource type="Script" path="res://examples/common/bullet_damage.gd" id="e6"]
-[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="e7"]
-[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
-[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_sovereign.tres" id="e9"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
-
-[sub_resource type="Curve2D" id="Curve2D_1"]
-_data = {
-"points": PackedVector2Array(0, 0, 0, 0, 240, 150, 0, 0, 0, 0, 912, 150)
-}
-point_count = 2
-
-[sub_resource type="Resource" id="Resource_2"]
-script = ExtResource("e6")
-amount = 1
-
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_3"]
-speed = 175.0
-max_speed = 175.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_4"]
-radius = 6.0
-
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5"]
-sprite_frames = ExtResource("e7")
-texture_size = Vector2(40, 40)
-max_life_time = 6.0
-scale_in_sec = 0.15
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_3")
-collision_layer = 0
-collision_mask = 2
-collision_shape = SubResource("CircleShape2D_4")
-shared_bullets_custom_data = SubResource("Resource_2")
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_6"]
-radius = 60.0
+[ext_resource type="PackedScene" path="res://examples/actors/rage_boss.tscn" id="boss"]
 
 [node name="ShmupBoss" type="Node2D"]
 script = ExtResource("e1")
 title = "09  Shmup boss"
-tip = "Beat the boss: three phases, then it rages. Patterns switch as it strafes; every phase has its own bullet colors."
+tip = "Beat the boss: three phases, then it rages. Patterns switch as it sways; every phase has its own bullet colors. Open actors/rage_boss.tscn to see how it is built."
 
 [node name="SpaceBackground" parent="." instance=ExtResource("e2")]
 
@@ -59,38 +25,7 @@ tip = "Beat the boss: three phases, then it rages. Patterns switch as it strafes
 [node name="Player" parent="." instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="StrafePath" type="Path2D" parent="."]
-curve = SubResource("Curve2D_1")
-
-[node name="Boss" type="BulletSpawner2D" parent="."]
-position = Vector2(240, 150)
-spawn_data = SubResource("BulletVolleyData2D_5")
-pattern_source = 3
-helper_bullets_amount = 18
-helper_ring_radius = 40.0
-shoot_interval_sec = 0.55
-spin_enabled = true
-spin_speed_deg_per_sec = 70.0
-movement_enabled = true
-movement_path = NodePath("../StrafePath")
-movement_timing = 1
-movement_speed = 150.0
-movement_loop_mode = 2
-movement_endpoint_pause_sec = 0.4
-sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e8")])
-
-[node name="Ship" type="AnimatedSprite2D" parent="Boss"]
-scale = Vector2(0.36, 0.36)
-sprite_frames = ExtResource("e9")
-autoplay = "default"
-
-[node name="Hurtbox" type="Area2D" parent="Boss"]
-collision_layer = 4
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox"]
-shape = SubResource("CircleShape2D_6")
+[node name="Boss" parent="." instance=ExtResource("boss")]
 
 [node name="LiveInspector" parent="." instance=ExtResource("e10")]
 

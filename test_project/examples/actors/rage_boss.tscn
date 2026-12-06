@@ -1,0 +1,200 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/common/shooter/boss.gd" id="1_865yd"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_sovereign.tres" id="2_hnenh"]
+[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3_afa63"]
+[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="4_hui2j"]
+[ext_resource type="Script" path="res://examples/games/common/shooter/boss_phase.gd" id="5_j3q4c"]
+[ext_resource type="Script" path="res://examples/common/bullet_damage.gd" id="6_be4io"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="7_r65jx"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_fid3y"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_6"]
+radius = 60.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_4"]
+radius = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_3"]
+speed = 175.0
+max_speed = 175.0
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("6_be4io")
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5"]
+sprite_frames = ExtResource("7_r65jx")
+texture_size = Vector2(40, 40)
+max_life_time = 6.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_3")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_4")
+shared_bullets_custom_data = SubResource("Resource_2")
+
+[sub_resource type="Gradient" id="Gradient_vrrod"]
+colors = PackedColorArray(0.3, 0.9, 1, 1, 0.55, 0.55, 1, 1)
+
+[sub_resource type="Gradient" id="Gradient_qv2os"]
+colors = PackedColorArray(1, 0.4, 0.9, 1, 1, 0.85, 0.3, 1)
+
+[sub_resource type="Gradient" id="Gradient_e6ru3"]
+colors = PackedColorArray(1, 0.25, 0.15, 1, 1, 0.75, 0.2, 1)
+
+[node name="RageBoss" type="Node2D" unique_id=2118319177]
+script = ExtResource("1_865yd")
+boss_name = "SOVEREIGN"
+bar_color = Color(0.7, 0.45, 1, 1)
+score = 5200
+explosion_size = 2
+
+[node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=925387371]
+scale = Vector2(0.36, 0.36)
+sprite_frames = ExtResource("2_hnenh")
+autoplay = "default"
+
+[node name="Health" type="Node" parent="." unique_id=447958702]
+script = ExtResource("3_afa63")
+max_health = 520
+
+[node name="Hurtbox" type="Area2D" parent="." unique_id=104648280 node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("4_hui2j")
+health = NodePath("../Health")
+flash_target = NodePath("../Sprite")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=1069809194]
+shape = SubResource("CircleShape2D_6")
+
+[node name="Phases" type="Node2D" parent="." unique_id=534711338]
+
+[node name="Opening" type="Node2D" parent="Phases" unique_id=582489925]
+script = ExtResource("5_j3q4c")
+title = "PHASE 1"
+color = Color(0.3, 0.9, 1, 1)
+attack_sec = 4.0
+
+[node name="Ring" type="BulletSpawner2D" parent="Phases/Opening" unique_id=1961949211]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 3
+helper_bullets_amount = 18
+helper_ring_radius = 40.0
+shooting_enabled = false
+shoot_interval_sec = 0.55
+spin_enabled = true
+spin_speed_deg_per_sec = 70.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_vrrod")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
+
+[node name="Spiral" type="BulletSpawner2D" parent="Phases/Opening" unique_id=182276142]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 5
+helper_bullets_amount = 6
+shooting_enabled = false
+shoot_interval_sec = 0.12
+spin_enabled = true
+spin_speed_deg_per_sec = 150.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_vrrod")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
+
+[node name="PhaseTwo" type="Node2D" parent="Phases" unique_id=1978663306]
+script = ExtResource("5_j3q4c")
+title = "PHASE 2"
+color = Color(1, 0.4, 0.9, 1)
+starts_below = 0.66
+attack_sec = 3.2
+sway_speed = 0.9
+
+[node name="Flower" type="BulletSpawner2D" parent="Phases/PhaseTwo" unique_id=1501125668]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 8
+helper_bullets_amount = 30
+helper_flower_petals = 5
+shooting_enabled = false
+shoot_interval_sec = 0.7
+spin_enabled = true
+spin_speed_deg_per_sec = 40.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_qv2os")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
+
+[node name="AimedBursts" type="BulletSpawner2D" parent="Phases/PhaseTwo" unique_id=1580714727]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 7
+helper_bullets_amount = 5
+shooting_enabled = false
+shoot_interval_sec = 0.8
+burst_enabled = true
+burst_interval_sec = 0.09
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_qv2os")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
+
+[node name="Spiral" type="BulletSpawner2D" parent="Phases/PhaseTwo" unique_id=1382634940]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 5
+helper_bullets_amount = 6
+shooting_enabled = false
+shoot_interval_sec = 0.12
+spin_enabled = true
+spin_speed_deg_per_sec = 150.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_qv2os")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
+
+[node name="Rage" type="Node2D" parent="Phases" unique_id=2141988741]
+script = ExtResource("5_j3q4c")
+title = "RAGE!"
+color = Color(1, 0.25, 0.15, 1)
+starts_below = 0.33
+attack_sec = 2.2
+sway_speed = 1.3
+rage = true
+
+[node name="MultiSpiral" type="BulletSpawner2D" parent="Phases/Rage" unique_id=943606832]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 13
+shooting_enabled = false
+shoot_interval_sec = 0.07
+spin_enabled = true
+spin_speed_deg_per_sec = 190.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_e6ru3")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
+
+[node name="AimedBursts" type="BulletSpawner2D" parent="Phases/Rage" unique_id=2087429508]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 7
+helper_bullets_amount = 7
+shooting_enabled = false
+shoot_interval_sec = 0.6
+burst_enabled = true
+burst_interval_sec = 0.09
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_e6ru3")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
+
+[node name="Ring" type="BulletSpawner2D" parent="Phases/Rage" unique_id=749720646]
+spawn_data = SubResource("BulletVolleyData2D_5")
+pattern_source = 3
+helper_bullets_amount = 26
+helper_ring_radius = 40.0
+shooting_enabled = false
+shoot_interval_sec = 0.35
+spin_enabled = true
+spin_speed_deg_per_sec = 70.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("Gradient_e6ru3")
+sound_enabled = true
+sound_effects = [ExtResource("8_fid3y")]
