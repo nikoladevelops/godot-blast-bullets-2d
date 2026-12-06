@@ -148,6 +148,9 @@ corner_radius_bottom_left = 5
 [resource]
 default_font = ExtResource("1_kvf8b")
 default_font_size = 16
+HUDLabel/base_type = &"Label"
+HUDLabel/colors/font_outline_color = Color(0, 0, 0, 0.75)
+HUDLabel/constants/outline_size = 4
 Button/colors/font_color = Color(0.86, 0.93, 1, 1)
 Button/colors/font_disabled_color = Color(0.5, 0.55, 0.65, 0.6)
 Button/colors/font_hover_color = Color(1, 1, 1, 1)

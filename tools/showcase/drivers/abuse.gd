@@ -31,9 +31,9 @@ func step(tree: SceneTree, scene: Node, frame: int) -> void:
 			tree.change_scene_to_file("res://examples/games/neon_bastion/neon_bastion.tscn")
 		if _stage == 4 and is_instance_valid(scene.boss) and scene.boss.phase >= 0:
 			_stage = 5
-			scene._pause.set_paused(true)
+			scene.pause_menu.set_paused(true)
 			print("ABUSE leave while paused")
-			scene._pause.leave()
+			scene.pause_menu.leave()
 	elif name == "neon_bastion.tscn":
 		if not scene.playing and not scene.over:
 			scene.begin()

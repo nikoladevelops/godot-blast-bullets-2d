@@ -255,7 +255,7 @@ func _pad_at(at: Vector2) -> int:
 
 func _build_menu() -> void:
 	_menu = PanelContainer.new()
-	_menu.theme = HUD.THEME
+	_menu.theme = preload("res://shared/kit/ui/neon_theme.tres")
 	_menu.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN

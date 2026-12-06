@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
 [ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_base.png" id="e6"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1"]
 radius = 30.0
@@ -93,3 +94,5 @@ scale = Vector2(0.3, 0.3)
 texture = ExtResource("e6")
 
 [node name="LiveInspector" parent="." instance=ExtResource("e7")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]

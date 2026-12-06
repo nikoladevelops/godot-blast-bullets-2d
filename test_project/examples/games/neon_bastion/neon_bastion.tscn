@@ -7,6 +7,9 @@
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e5"]
 [ext_resource type="Texture2D" path="res://shared/art/background/grid.png" id="e6"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/card.tscn" id="card_scene"]
+[ext_resource type="PackedScene" path="res://examples/games/common/ui/pause_menu.tscn" id="pause_scene"]
 
 [sub_resource type="Curve2D" id="Curve2D_1"]
 _data = {
@@ -17,9 +20,6 @@ point_count = 8
 [node name="NeonBastion" type="Node2D"]
 script = ExtResource("e1")
 title = "Neon Bastion"
-how_to_play = "Creeps follow the road to your core. Click a pad to build a tower,
-click a tower to upgrade or sell it. Ten waves; the last one brings a titan."
-music = ExtResource("e2")
 save_name = "neon_bastion"
 
 [node name="SpaceBackground" parent="." instance=ExtResource("e3")]
@@ -80,3 +80,20 @@ position = Vector2(1040, 590)
 [node name="BulletFactory2D" type="BulletFactory2D" parent="."]
 
 [node name="LiveInspector" parent="." instance=ExtResource("e7")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+
+[node name="TitleCard" parent="HUD" instance=ExtResource("card_scene")]
+title = "NEON BASTION"
+body = "Creeps follow the road to your core. Click a pad to build a tower,
+click a tower to upgrade or sell it. Ten waves; the last one brings a titan."
+extra = "Best  0"
+keys = "Space or click  start"
+
+[node name="PauseMenu" parent="." node_paths=PackedStringArray("game") instance=ExtResource("pause_scene")]
+game = NodePath("..")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+stream = ExtResource("e2")
+volume_db = -15.0

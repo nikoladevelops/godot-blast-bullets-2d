@@ -7,13 +7,13 @@
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
 [ext_resource type="AudioStream" path="res://shared/sound/music/runner.ogg" id="e6"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/card.tscn" id="card_scene"]
+[ext_resource type="PackedScene" path="res://examples/games/common/ui/pause_menu.tscn" id="pause_scene"]
 
 [node name="VoidRunner" type="Node2D"]
 script = ExtResource("e1")
 title = "Void Runner"
-how_to_play = "Formations sweep in along their paths. Shoot the amber carriers:
-they drop power-ups that upgrade your guns. A warden waits halfway, a sovereign at the end."
-music = ExtResource("e6")
 save_name = "void_runner"
 
 [node name="SpaceBackground" parent="." instance=ExtResource("e2")]
@@ -30,3 +30,20 @@ position = Vector2(576, 560)
 [node name="Enemies" type="Node2D" parent="."]
 
 [node name="LiveInspector" parent="." instance=ExtResource("e7")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+
+[node name="TitleCard" parent="HUD" instance=ExtResource("card_scene")]
+title = "VOID RUNNER"
+body = "Formations sweep in along their paths. Shoot the amber carriers:
+they drop power-ups that upgrade your guns. A warden waits halfway, a sovereign at the end."
+extra = "Best  0"
+keys = "Space or click  start"
+
+[node name="PauseMenu" parent="." node_paths=PackedStringArray("game") instance=ExtResource("pause_scene")]
+game = NodePath("..")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+stream = ExtResource("e6")
+volume_db = -15.0

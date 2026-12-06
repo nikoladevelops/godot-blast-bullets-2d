@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/ui/weapon_slot.gd" id="1_slot"]
+[ext_resource type="Script" path="res://examples/common/ui/weapon_icon.gd" id="2_icon"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_normal"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.035, 0.05, 0.11, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.25, 0.3, 0.42, 0.7)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_selected"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.07, 0.2, 0.3, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.21, 0.91, 1, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0.21, 0.91, 1, 0.45)
+shadow_size = 8
+
+[node name="WeaponSlot" type="PanelContainer"]
+custom_minimum_size = Vector2(96, 62)
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_normal")
+script = ExtResource("1_slot")
+normal_style = SubResource("StyleBoxFlat_normal")
+selected_style = SubResource("StyleBoxFlat_selected")
+
+[node name="Lines" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Icon" type="Control" parent="Lines"]
+custom_minimum_size = Vector2(84, 30)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("2_icon")
+
+[node name="Name" type="Label" parent="Lines"]
+layout_mode = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 13
+text = "1  Rapid"
+horizontal_alignment = 1

@@ -1,0 +1,105 @@
+extends CanvasLayer
+## The HUD of the examples and the games. The layout is in hud.tscn: open it
+## to move things around. The scenes talk to it through a few calls:
+##   set_counter("score", "Score", 120)        a line under the title
+##   set_bar("boss", "WARDEN", hp, max, color) a bar at the top centre
+##   announce("PHASE 2")                       a big banner for a moment
+##   show_end_screen("VICTORY", "...", color)  the end card
+
+const COUNTER := preload("res://examples/common/ui/hud_counter.tscn")
+const BAR := preload("res://examples/common/ui/hud_bar.tscn")
+const BANNER := preload("res://examples/common/ui/banner.tscn")
+const WEAPON_SLOT := preload("res://examples/common/ui/weapon_slot.tscn")
+
+var _counters := {}
+var _bars := {}
+@onready var _title: Label = $Root/TopLeft/Title
+@onready var _counter_list: VBoxContainer = $Root/TopLeft/Counters
+@onready var _bar_list: VBoxContainer = $Root/Bars
+@onready var _hint: Label = $Root/Hint
+@onready var _tip_panel: PanelContainer = $Root/TipPanel
+@onready var _tip: Label = $Root/TipPanel/Tip
+@onready var _weapon_bar: HBoxContainer = $Root/WeaponBar
+@onready var _banners: Control = $Root/Banners
+@onready var _end_screen: Control = $Root/EndScreen
+
+
+func set_title(text: String) -> void:
+	_title.text = text
+
+
+## The scene's explanation, in a panel at the bottom left (hidden when empty).
+func set_tip(text: String) -> void:
+	_tip.text = text
+	_tip_panel.visible = text != ""
+
+
+## The controls, top right.
+func set_hint(text: String) -> void:
+	_hint.text = text
+
+
+## One slot per weapon (key 1 = names[0]).
+func set_weapons(names: Array) -> void:
+	for slot in _weapon_bar.get_children():
+		slot.queue_free()
+	for i in names.size():
+		var slot := WEAPON_SLOT.instantiate()
+		_weapon_bar.add_child(slot)
+		slot.setup(i, names[i])
+
+
+## Lights slot `index`, dims the others.
+func select_weapon(index: int) -> void:
+	var slots := weapon_slots()
+	for i in slots.size():
+		slots[i].set_selected(i == index)
+
+
+func weapon_slots() -> Array[Node]:
+	var slots: Array[Node] = []
+	for slot in _weapon_bar.get_children():
+		if not slot.is_queued_for_deletion(): # set_weapons() frees the old ones at the end of the frame
+			slots.append(slot)
+	return slots
+
+
+## A bar at the top centre, created on first use (`key` names it).
+func set_bar(key: String, label: String, value: float, max_value: float, color: Color) -> void:
+	if not _bars.has(key):
+		var bar := BAR.instantiate()
+		_bar_list.add_child(bar)
+		bar.setup(label, color)
+		_bars[key] = bar
+	_bars[key].set_value(value, max_value)
+
+
+func remove_bar(key: String) -> void:
+	if _bars.has(key):
+		_bars[key].queue_free()
+		_bars.erase(key)
+
+
+## A counter under the title ("Score  120"), created on first use.
+func set_counter(key: String, label: String, value: Variant) -> void:
+	if not _counters.has(key):
+		var counter := COUNTER.instantiate()
+		_counter_list.add_child(counter)
+		_counters[key] = counter
+	_counters[key].show_value(label, value)
+
+
+## A big centred banner for a moment ("PHASE 2", "WAVE 3").
+func announce(text: String, color := Color.WHITE, hold_sec := 1.0) -> void:
+	var banner := BANNER.instantiate()
+	_banners.add_child(banner)
+	banner.play(text, color, hold_sec)
+
+
+## The end card: a title, a line under it and what the keys do.
+func show_end_screen(title: String, subtitle: String, color: Color, keys := "R  play again        Esc  menu") -> void:
+	_end_screen.present(title, subtitle, keys, "", Color(color.r * 1.6, color.g * 1.6, color.b * 1.6), 0.6)
+
+
+func hide_end_screen() -> void:
+	_end_screen.hide()

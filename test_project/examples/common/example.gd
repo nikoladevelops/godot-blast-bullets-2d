@@ -1,12 +1,12 @@
 extends Node2D
-## What every example shares: the HUD (title, tip, weapon bar), the keys
-## (R restarts, Esc returns to the launcher) and handy references. An example
-## script extends this and adds only its own lesson.
+## What every example shares: the keys (R restarts, Esc returns to the
+## launcher), the HUD's title, tip and weapon bar, and handy references. An
+## example script extends this and adds only its own lesson.
 ##
-## The scene needs a BulletFactory2D child; a Player (examples/common/player.tscn)
-## is optional.
+## The scene needs a BulletFactory2D child and a HUD (examples/common/ui/hud.tscn);
+## a Player (examples/common/player.tscn) is optional.
 
-const HUD := preload("res://examples/common/hud.gd")
+const HUD := preload("res://examples/common/ui/hud.gd")
 const FX := preload("res://examples/common/fx.gd")
 const Juice := preload("res://examples/common/juice.gd")
 const LAUNCHER := "res://main.tscn"
@@ -17,9 +17,9 @@ const ENEMY_LAYER := 4
 @export var title := ""
 @export_multiline var tip := ""
 
-var hud: HUD
 var _interpolation_before := false
 @onready var factory: BulletFactory2D = $BulletFactory2D
+@onready var hud: HUD = $HUD
 @onready var player: Area2D = get_node_or_null("Player")
 
 
@@ -31,8 +31,6 @@ func _ready() -> void:
 	# the examples switch it here so the rest of the project is untouched.
 	_interpolation_before = get_tree().physics_interpolation
 	get_tree().physics_interpolation = true
-	hud = HUD.new()
-	add_child(hud)
 	hud.set_title(title)
 	hud.set_tip(tip)
 	if player != null:

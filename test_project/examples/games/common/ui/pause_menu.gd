@@ -1,18 +1,15 @@
-extends Node
+extends CanvasLayer
 ## The games' pause menu. It keeps running while the tree is paused
-## (process_mode ALWAYS): P or Esc pauses and resumes, Esc while paused
-## returns to the launcher, R restarts. Pausing the tree stops the factory
-## too: bullets, lasers, timers and sounds hold exactly where they are.
+## (process_mode Always): P or Esc pauses and resumes, Esc while paused returns
+## to the launcher, R restarts. Pausing the tree stops the factory too:
+## bullets, lasers, timers and sounds hold exactly where they are.
 
 const LAUNCHER := "res://main.tscn"
 
-var game: Node
-var _card: Control
+## The game it pauses (its `playing` says whether there is anything to pause).
+@export var game: Node
 
-
-func _init() -> void:
-	name = "Pause"
-	process_mode = Node.PROCESS_MODE_ALWAYS
+@onready var _card: Control = $Card
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -41,10 +38,7 @@ func set_paused(on: bool) -> void:
 	if on and not game.playing:
 		return
 	get_tree().paused = on
-	if is_instance_valid(_card):
-		_card.queue_free()
-	if on:
-		_card = game._make_card("PAUSED", "", "P  resume        R  restart        Esc  menu")
+	_card.visible = on
 
 
 func leave() -> void:

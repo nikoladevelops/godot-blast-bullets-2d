@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/ui/hud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://shared/kit/ui/neon_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/card.tscn" id="3_card"]
+
+[node name="HUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="TopLeft" type="VBoxContainer" parent="Root"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 12.0
+offset_right = 218.0
+offset_bottom = 52.0
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Root/TopLeft"]
+modulate = Color(1.5, 1.5, 1.5, 1)
+layout_mode = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 22
+
+[node name="Counters" type="VBoxContainer" parent="Root/TopLeft"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Bars" type="VBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 12.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Hint" type="Label" parent="Root"]
+modulate = Color(1, 1, 1, 0.6)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_top = 14.0
+offset_right = -18.0
+grow_horizontal = 0
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+
+[node name="TipPanel" type="PanelContainer" parent="Root"]
+visible = false
+custom_minimum_size = Vector2(330, 0)
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_bottom = -16.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Tip" type="Label" parent="Root/TipPanel"]
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="WeaponBar" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_bottom = -14.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Banners" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EndScreen" parent="Root" instance=ExtResource("3_card")]
+visible = false
+layout_mode = 1
+color = Color(0.02, 0.03, 0.07, 0.72)

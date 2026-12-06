@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/ui/hud_counter.gd" id="1_counter"]
+
+[node name="HudCounter" type="Label"]
+mouse_filter = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 18
+script = ExtResource("1_counter")

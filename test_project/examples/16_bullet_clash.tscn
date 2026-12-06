@@ -15,6 +15,7 @@
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e13"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="e14"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e15"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_1"]
 frames = ExtResource("e9")
@@ -140,3 +141,5 @@ clash_enabled = true
 clash = SubResource("BulletClash2D_beam")
 
 [node name="LiveInspector" parent="." instance=ExtResource("e15")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]

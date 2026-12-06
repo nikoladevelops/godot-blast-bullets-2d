@@ -156,13 +156,13 @@ func test_pausing_freezes_bullets_and_creeps() -> void:
 	var creep := _dummy(game, 0)
 	creep.speed = 40.0
 	await physics(60)
-	game._pause.set_paused(true)
+	game.pause_menu.set_paused(true)
 	var progress: float = creep.progress
 	var health: int = creep.health
 	await physics(30)
 	assert_eq(creep.progress, progress, "a paused creep stands still")
 	assert_eq(creep.health, health, "and takes no damage")
-	game._pause.set_paused(false)
+	game.pause_menu.set_paused(false)
 	await physics(30)
 	assert_gt(creep.progress, progress, "resumed: it walks on")
 	assert_false(game.get_tree().paused, "the tree runs again")

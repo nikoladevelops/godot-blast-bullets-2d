@@ -9,6 +9,7 @@
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e7"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_warden.tres" id="e8"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
 speed = 170.0
@@ -71,3 +72,5 @@ collision_mask = 0
 shape = SubResource("CircleShape2D_4")
 
 [node name="LiveInspector" parent="." instance=ExtResource("e9")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]

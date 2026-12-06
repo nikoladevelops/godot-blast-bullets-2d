@@ -179,8 +179,8 @@ Habits that matter:
 - When a benchmark regresses, diagnose before reverting: the cause is often
   a per-bullet store/allocation or a mutable context the compiler must
   reload (§15.3).
-- Keep the user's hand-edited files out of your commits
-  (`test_project/benchmark_scene/benchmark.tscn`).
+- Keep unrelated local changes out of your commits (the benchmark logs
+  under `test_project/benchmarks/log/`).
 
 ### 2.1 The fix protocol (mandatory evidence for every fix)
 
@@ -323,8 +323,8 @@ formatted (rows are aligned by hand). Formatting-only commits go into
   essays, no test counts, no file lists.
 - Commit only when the user asks (or the approved plan says so); one commit
   per green step. Push only when asked; never force-push without approval.
-- Stage files explicitly; never stage unrelated user changes (e.g. the
-  hand-edited `test_project/benchmark_scene/benchmark.tscn`). New test files
+- Stage files explicitly; never stage unrelated changes (e.g. the local
+  benchmark logs under `test_project/benchmarks/log/`). New test files
   come with their `.uid` (run a headless `--import` if it is missing).
 
 ```sh
@@ -337,9 +337,6 @@ git commit -m "Fix flower bullet count" -m "FAN splits the amount over petals."
 - `SConstruct` (use `tools/*.py` / `setup.py`).
 - `test_project/addons/gut/` (vendored GUT).
 - Personal paths in `tools/config.json`.
-- Scenes the user edits by hand (`test_project/benchmark_scene/benchmark.tscn`).
-  Its UI (`benchmark_ui.tscn`, `ui.gd`, the themes in `shared/ui/`) may be
-  restyled; keep every control and its wiring.
 - The structure of generated `doc_classes/*.xml` (description text only; §17).
 
 ## 7. Test harness

@@ -288,13 +288,13 @@ func test_the_pause_menu_takes_only_its_own_keys() -> void:
 	var key := InputEventKey.new()
 	key.pressed = true
 	key.physical_keycode = KEY_R
-	game._pause._unhandled_key_input(key)
+	game.pause_menu._unhandled_key_input(key)
 	assert_false(viewport.is_input_handled(), "R while playing is left to the game (restart)")
 	assert_false(game.get_tree().paused, "and nothing pauses")
 	key.physical_keycode = KEY_P
-	game._pause._unhandled_key_input(key)
+	game.pause_menu._unhandled_key_input(key)
 	assert_true(game.get_tree().paused, "P pauses")
-	game._pause._unhandled_key_input(key)
+	game.pause_menu._unhandled_key_input(key)
 	assert_false(game.get_tree().paused, "P again resumes")
 	await _end(game)
 

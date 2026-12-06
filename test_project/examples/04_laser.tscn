@@ -15,6 +15,7 @@
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_hum.tres" id="e13"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_impact.tres" id="e14"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e15"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_1"]
 frames = ExtResource("e9")
@@ -89,3 +90,5 @@ sound_enabled = true
 sound_effects = Array[LaserSoundData2D]([ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14")])
 
 [node name="LiveInspector" parent="." instance=ExtResource("e15")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]

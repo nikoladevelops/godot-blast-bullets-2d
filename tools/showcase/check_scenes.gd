@@ -52,7 +52,7 @@ func _check(path: String) -> int:
 		elif not skip and line.contains(" = ") and not line.begins_with(" ") and not line.begins_with("\t") and not line.begins_with('"') and not line.begins_with("}"):
 			var full := line.get_slice(" = ", 0)
 			var key := full.get_slice("/", 0)
-			var ok: bool = (key in node) if node != null else (known.has(full) or known.has(key))
+			var ok: bool = (full in node or key in node) if node != null else (known.has(full) or known.has(key))
 			if not ok:
 				print("%s: unknown property '%s' in %s" % [path, key, where])
 				bad += 1

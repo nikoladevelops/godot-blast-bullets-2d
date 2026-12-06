@@ -97,7 +97,7 @@ func test_the_player_moves_switches_weapons_and_fires() -> void:
 		_key([KEY_1, KEY_2, KEY_3, KEY_4][slot], false)
 		assert_eq(player.weapon, slot, "key %d selects weapon %d" % [slot + 1, slot + 1])
 		for i in 4:
-			assert_eq(scene.hud._slots[i].get_child(0).get_child(0).active, i == slot, "HUD slot %d lit only when selected (picked %d)" % [i, slot])
+			assert_eq(scene.hud.weapon_slots()[i].is_selected(), i == slot, "HUD slot %d lit only when selected (picked %d)" % [i, slot])
 	_key(KEY_2, true)
 	await idle(1)
 	_key(KEY_2, false)

@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/ui/banner.gd" id="1_banner"]
+
+[node name="Banner" type="Label"]
+anchors_preset = 10
+anchor_top = 0.36
+anchor_right = 1.0
+anchor_bottom = 0.36
+grow_horizontal = 2
+mouse_filter = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 46
+text = "WAVE 1"
+horizontal_alignment = 1
+script = ExtResource("1_banner")

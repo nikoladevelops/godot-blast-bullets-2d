@@ -14,6 +14,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_ring_cyan.tres" id="e12"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e13"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e14"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(1000, 8)
@@ -166,3 +167,5 @@ sound_enabled = true
 sound_effects = Array[BulletSoundData2D]([ExtResource("e13"), SubResource("BulletSoundData2D_6")])
 
 [node name="LiveInspector" parent="." instance=ExtResource("e14")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]

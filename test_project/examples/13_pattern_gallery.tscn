@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="e5"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e6"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="Gradient" id="Gradient_1"]
 offsets = PackedFloat32Array(0, 0.33, 0.66, 1)
@@ -54,3 +55,5 @@ show_preview_during_runtime = true
 preview_dot_color = Color(1, 1, 1, 0.35)
 
 [node name="LiveInspector" parent="." instance=ExtResource("e6")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]

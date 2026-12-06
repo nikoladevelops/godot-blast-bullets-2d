@@ -10,6 +10,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_rice_magenta.tres" id="e8"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_star_white.tres" id="e9"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e10"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="Curve" id="Curve_1"]
 _limits = [0.0, 420.0, 0.0, 1.0]
@@ -146,3 +147,5 @@ bullet_color_mode = 1
 bullet_color_gradient = SubResource("Gradient_10")
 
 [node name="LiveInspector" parent="." instance=ExtResource("e10")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]

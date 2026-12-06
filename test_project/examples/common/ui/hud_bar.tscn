@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/ui/hud_bar.gd" id="1_bar"]
+
+[node name="HudBar" type="VBoxContainer"]
+mouse_filter = 2
+theme_override_constants/separation = 1
+script = ExtResource("1_bar")
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 13
+text = "BOSS"
+horizontal_alignment = 1
+
+[node name="Bar" type="ProgressBar" parent="."]
+custom_minimum_size = Vector2(440, 12)
+layout_mode = 2
+mouse_filter = 2
+value = 100.0
+show_percentage = false

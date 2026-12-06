@@ -37,6 +37,8 @@ func _on_physics() -> void:
 			Input.parse_input_event(ev)
 			if k == "Space":
 				Input.action_press(&"player_shoot")
+	elif _n > 20 and "Space" in _hold and not Input.is_action_pressed(&"player_shoot"):
+		Input.action_press(&"player_shoot") # Godot releases held input when the window loses focus
 	if _driver != null and current_scene != null:
 		_driver.step(self, current_scene, _n)
 	if _n in _frames:

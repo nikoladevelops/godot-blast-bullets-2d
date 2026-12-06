@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" path="res://shared/art/bullets/orb_magenta.png" id="e7"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
 speed = 170.0
@@ -59,3 +60,5 @@ sound_enabled = true
 sound_effects = Array[BulletSoundData2D]([ExtResource("e8")])
 
 [node name="LiveInspector" parent="." instance=ExtResource("e9")]
+
+[node name="HUD" parent="." instance=ExtResource("hud_scene")]
