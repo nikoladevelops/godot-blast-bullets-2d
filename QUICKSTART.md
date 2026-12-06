@@ -4,7 +4,7 @@ Goal: a boss that fires a spiral at your player, with hits, graze and a bullet b
 
 ## The one idea: use `BulletSpawner2D`
 
-You can call `BulletFactory2D.spawn_volley()` yourself, but for a bullet hell **start with `BulletSpawner2D`**. It already does the things you would otherwise rebuild: 31 ready-made patterns (ring, fan, spiral, flower, rose, rain, walls with gaps...), a live preview in the editor, fire rate, bursts, telegraphs, spin, homing, graze, sound, moving along a `Path2D`, and the bake cache that makes repeated shots cheap. Reach for the factory directly only for one-off effects and scripted shots.
+You can call `BulletFactory2D.spawn_volley()` yourself, but for a bullet hell **start with `BulletSpawner2D`**. It already does the things you would otherwise rebuild: 33 ready-made patterns (ring, fan, spiral, flower, rose, rain, walls with gaps...), a live preview in the editor, fire rate, bursts, telegraphs, spin, homing, graze, sound, moving along a `Path2D`, and the bake cache that makes repeated shots cheap. Reach for the factory directly only for one-off effects and scripted shots.
 
 | Node / resource | Job |
 |---|---|
@@ -17,12 +17,12 @@ You can call `BulletFactory2D.spawn_volley()` yourself, but for a bullet hell **
 1. Add a `BulletFactory2D` to your level.
 2. Add a `BulletSpawner2D` under your boss. It fires into the factory of its scene by itself (set **Bullet Factory Path** only when a level has several factories).
 3. Create a `BulletVolleyData2D` in **Spawn Data** and fill in:
-   - `sprite_frames` (your bullet art) and `texture_size`
+   - `texture` (your bullet image, drawn facing right) or `sprite_frames` for an animated bullet; `texture_size` only when the drawn size should differ from the image
    - `collision_shape` (circle, rectangle or capsule), `collision_layer`, `collision_mask`
    - `shared_bullet_speed_data` → a `BulletSpeedData2D` (`speed`, `max_speed`, optional `acceleration`)
    - `max_life_time`
    Leave `transforms` alone: the spawner's pattern provides the positions.
-4. In **Bullet Patterns** pick a `pattern_source` (for example Spiral) and set `helper_bullets_amount`. The preview shows exactly where bullets will start.
+4. In **Patterns** pick a `pattern_source` (for example Spiral) and set `helper_bullets_amount`. The preview shows exactly where bullets will start.
 5. In **Shooting** turn on `shooting_enabled` and set `shoot_interval_sec`. Press play.
 
 > Per-bullet speed arrays need exactly one entry per bullet. Because a spawner's count can change with the pattern, use the **shared** fields (`shared_bullet_speed_data`, `shared_bullets_custom_data`) unless you really want bullet 3 to differ from bullet 4.

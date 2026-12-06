@@ -1574,7 +1574,7 @@ replayed once on resume.
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 40 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 43 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -1787,7 +1787,10 @@ project's `.so`). For quick numeric comparisons load two
   outside String::utf8: the Windows-only failures, caught on Linux),
   `test_inventory.py` (save/diff every test name with its assert count:
   proves a suite merge or helper move lost nothing; §8.8),
-  `format_code.py`, `run_benchmarks.py`, `run_editor_smoke.py` (headless
+  `format_code.py`, `run_benchmarks.py`, `compare_nodes_vs_plugin.gd` (the
+  README's node-per-bullet comparison: `godot --headless --fixed-fps 60 --path
+  test_project --script ../tools/compare_nodes_vs_plugin.gd -- <nodes|plugin> <n>`;
+  keep the README table in step when it changes), `run_editor_smoke.py` (headless
   editor + @tool probes in `test_project/tests/editor_smoke/`, run on a
   throwaway COPY of the project; probes act only with `--blast-editor-smoke`),
   `run_sanitizer_tests.py` (ASan / UBSan objects from compile_commands.json
