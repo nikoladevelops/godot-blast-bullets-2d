@@ -487,14 +487,21 @@ func test_the_launcher_lists_every_example_and_opens_them() -> void:
 	add_in_own_world(launcher)
 	await idle(2)
 	var listed := {}
-	for button: Button in launcher.buttons:
-		var scene: String = button.get_meta(&"scene")
-		listed[scene] = true
-		assert_true(ResourceLoader.exists(scene), "%s exists" % scene)
+	var chosen := []
+	for card: Button in launcher.cards:
+		assert_true(card.visible, "%s is shown" % card.title)
+		assert_true(ResourceLoader.exists(card.scene), "the card %s points at a scene" % card.title)
+		assert_eq(card.get_node("%Title").text, card.title, "%s shows its title" % card.title)
+		listed[card.scene] = true
+		card.chosen.disconnect(launcher.open) # the test stays on the launcher
+		card.chosen.connect(func(scene: String) -> void: chosen.append(scene))
+		card.pressed.emit()
+	assert_eq(chosen, launcher.cards.map(func(card: Button) -> String: return card.scene), "every card opens its own scene")
 	for path: String in _example_scenes():
 		assert_true(listed.has(path), "%s is on the launcher" % path)
-	for entry: Array in launcher.ENTRIES:
-		assert_true(ResourceLoader.exists(entry[2]), "the launcher entry %s points at a scene" % entry[1])
+	assert_true(listed.has("res://stress/stress_test.tscn") and listed.has("res://benchmark_scene/benchmark.tscn"), "the tools are listed")
+	for game: String in ["neon_bastion", "starfall", "void_runner"]:
+		assert_true(listed.has("res://examples/games/%s/%s.tscn" % [game, game]), "%s is listed" % game)
 	await physics(120)
 	assert_gt((launcher.get_node("BulletFactory2D") as BulletFactory2D).get_active_bullet_count(), 0, "the backdrop pattern plays")
 	launcher.queue_free()
