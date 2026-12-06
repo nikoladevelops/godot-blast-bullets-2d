@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" path="res://shared/art/towers/mortar_1.png" id="e1"]
 [ext_resource type="Texture2D" path="res://shared/art/towers/mortar_2.png" id="e2"]
 [ext_resource type="Texture2D" path="res://shared/art/towers/mortar_3.png" id="e3"]
-[ext_resource type="Script" path="res://examples/games/neon_bastion/tower.gd" id="e4"]
+[ext_resource type="Script" path="res://examples/games/neon_bastion/towers/tower.gd" id="e4"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_needle_green.tres" id="e5"]
 [ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/explosion_small.tres" id="e6"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_big_green.tres" id="e7"]
@@ -75,6 +75,7 @@ texture = ExtResource("e1")
 z_index = 2
 
 [node name="Weapon" type="BulletSpawner2D" parent="."]
+orphaned_volleys = 2
 spawn_data = SubResource("BulletVolleyData2D_8")
 pattern_source = 4
 helper_bullets_amount = 1

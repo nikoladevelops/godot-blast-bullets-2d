@@ -1,6 +1,7 @@
 extends Node2D
 ## One tower. Its Weapon child is a BulletSpawner2D or a LaserSpawner2D set up
-## in the inspector (open any scene in towers/); this script only
+## in the inspector (open any scene in towers/: a bullet weapon's Orphaned
+## Volleys is Clear, so a sold tower takes its bullets along); this script only
 ## - turns the head and the weapon toward the nearest creep in range,
 ## - lets the weapon fire while there is one (shooting_enabled),
 ## - applies the damage: the weapon's hits arrive on the weapon's own signals,
@@ -34,7 +35,6 @@ func _ready() -> void:
 	spent = cost
 	if weapon is BulletSpawner2D:
 		weapon.area_entered.connect(_on_bullet_hit) # this tower's bullets, split children included
-		weapon.orphaned_volleys = BulletSpawner2D.ORPHANED_VOLLEYS_CLEAR # sold: its bullets go with it
 	else:
 		weapon.laser_hit.connect(_on_laser_hit)
 	_apply_tier()
@@ -102,5 +102,5 @@ func _on_laser_hit(hit: Object, _laser: LaserVolley2D, _beam_index: int, _at: Ve
 
 
 func _hurt(hit: Object) -> void:
-	if hit is Area2D and hit.is_in_group(&"creep"):
-		hit.get_parent().take_damage(damage[tier - 1])
+	if hit is HurtboxComponent:
+		hit.hit(damage[tier - 1])

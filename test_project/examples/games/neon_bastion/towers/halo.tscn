@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" path="res://shared/art/towers/swarm_1.png" id="e1"]
 [ext_resource type="Texture2D" path="res://shared/art/towers/swarm_2.png" id="e2"]
 [ext_resource type="Texture2D" path="res://shared/art/towers/swarm_3.png" id="e3"]
-[ext_resource type="Script" path="res://examples/games/neon_bastion/halo.gd" id="e4"]
+[ext_resource type="Script" path="res://examples/games/neon_bastion/towers/halo.gd" id="e4"]
 [ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark_magenta.tres" id="e5"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="e6"]
 
@@ -45,6 +45,7 @@ texture = ExtResource("e1")
 z_index = 2
 
 [node name="Weapon" type="BulletSpawner2D" parent="."]
+orphaned_volleys = 2
 spawn_data = SubResource("BulletVolleyData2D_3")
 pattern_source = 3
 helper_bullets_amount = 4

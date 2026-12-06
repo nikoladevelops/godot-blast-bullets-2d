@@ -1,4 +1,4 @@
-extends "res://examples/games/neon_bastion/tower.gd"
+extends "res://examples/games/neon_bastion/towers/tower.gd"
 ## The Halo tower: a ring of orbs circling the tower. The Weapon's Homing
 ## group targets the tower itself and its Orbiting group keeps the bullets on
 ## a ring around that target. The orbs never die on a hit

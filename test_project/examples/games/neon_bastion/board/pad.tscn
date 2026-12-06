@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/games/neon_bastion/board/pad.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/pad.png" id="2_pad"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/pad_selected.png" id="3_selected"]
+
+[node name="Pad" type="Sprite2D"]
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("2_pad")
+script = ExtResource("1_script")
+normal_texture = ExtResource("2_pad")
+selected_texture = ExtResource("3_selected")

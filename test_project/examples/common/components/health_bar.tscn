@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/common/components/health_bar.gd" id="1_script"]
+
+[node name="HealthBar" type="Node2D"]
+z_index = 5
+script = ExtResource("1_script")
+
+[node name="Fill" type="ColorRect" parent="."]
+offset_left = -14.0
+offset_right = 14.0
+offset_bottom = 3.0
+mouse_filter = 2
+color = Color(0.4, 1.6, 0.7, 1)

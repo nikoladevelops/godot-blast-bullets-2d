@@ -13,6 +13,6 @@ func step(_tree: SceneTree, scene: Node, frame: int) -> void:
 		scene.start_wave()
 	elif frame == 420:
 		scene.wave = 4
-		scene._wave_running = false
+		scene.wave_running = false
 		scene.start_wave()
 		scene.select(3)
