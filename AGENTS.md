@@ -2586,20 +2586,25 @@ and `helper_bullets_amount` refusing 0.
 
 ## 32. The showcase (asset kit, examples, games, launcher)
 
-`test_project/main.tscn` is the launcher (`launcher/launcher.gd`: one card per
-entry of `ENTRIES`; a missing scene is skipped). Esc in an example, a game or
-the test lab returns to it. `stress/stress_test.tscn` is the stress scene (load
-ramp, overdrive gun, live `get_frame_stats()`, collision shapes, interpolation
-and VSync toggles). Before committing showcase scripts run
+`test_project/main.tscn` is the launcher: every entry is a
+`launcher/launcher_card.tscn` instance (title, line, scene) in a section grid;
+a card whose scene is missing hides. Esc in an example, a game or the test lab
+returns to it. `stress/stress_test.tscn` is the stress scene (instances of
+`stress/ring_spawner.tscn` sharing `stress_bullets.tres`, load ramp, overdrive
+gun, live `get_frame_stats()`, collision shapes, interpolation and VSync
+toggles). The showcase is written like a regular Godot project: an enemy,
+boss, creep, tower, level or UI piece is a scene set up in the inspector, and
+scripts only hold behavior (composition over code-built nodes). Before committing showcase scripts run
 `tools/showcase/gdscript_warnings.sh` (Godot shows GDScript warnings only in
 the editor: the script turns them into errors through a temporary
 `override.cfg`); it must print `0 GDScript warning(s)`.
 
 | Piece | Where | Notes |
 |---|---|---|
-| Assets | `shared/kit/{frames,effects,sounds,ui}`, `shared/{art,background,effects,sound}/` | finished art, sounds, music and the shared resources (SpriteFrames, effect layers, sound entries, the UI theme); edit them in the editor. Read a windowed screenshot before keeping a look change |
-| Examples | `examples/NN_*.tscn` + `examples/common/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 16 examples (`16_bullet_clash`: shots and a beam cancel orbs). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
-| Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose), `shooter.gd` (one hit handler, lives, bombs, graze, gems, a stage timeline), `boss.gd` (phases and attacks as Dictionaries of spawner properties, defaults restored between attacks), `enemy.gd`, `arsenal.gd` (`configure()` errors on an unknown property name). Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
+| Assets | `shared/kit/{frames,effects,sounds,ui,fonts}`, `shared/{art,background,sound,live_inspector}/` | finished art, sounds, music and the shared resources (SpriteFrames, effect layers, sound entries, the UI theme); edit them in the editor. Read a windowed screenshot before keeping a look change |
+| Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 16 examples (`16_bullet_clash`: shots and a beam cancel orbs). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
+| Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose); `games/common/shooter/`: `shooter_game.gd` (one hit handler, lives, bombs, graze, gems), `enemy.gd` (fly / follow / die, aimed guns find the player), `boss.gd` + `boss_phase.gd` (each child of `Phases` is a phase, each child of a phase one attack: a spawner or a node of spawners), `level.gd` / `stage.gd` / `wave.gd` / `enemy_spawn.gd` / `formation.gd` (a level is a node tree; a stage starts when the previous one is clear), enemy scenes under `enemies/`, bosses under `<game>/bosses/`. Neon Bastion: `creeps/`, `towers/`, `board/` (pads, road, range ring), `waves/` (wave and creep-group nodes), `ui/build_menu.tscn`. Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
+| Test lab | `test_lab/` | `test_lab.tscn` (sidebar UI `benchmark_ui.tscn`, player, enemy spawners, attachments, effects, data): nodes get the factory, player and spawners as exported references, enemies are handed them by their spawner, attachments follow the Z Index control through the `lab_attachments` group. No global registry. `test_examples_run` presses every sidebar control |
 
 Facts learned building it:
 - HDR 2D is on (`rendering/viewport/hdr_2d`): a modulate above 1 blooms in

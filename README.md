@@ -143,9 +143,9 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 | | | |
 |---|---|---|
 | <img src="showcase/screenshots/neon_bastion.jpg" alt="Neon Bastion, a tower defense" width="250"/> | <img src="showcase/screenshots/starfall.jpg" alt="Starfall, a bullet hell" width="250"/> | <img src="showcase/screenshots/void_runner.jpg" alt="Void Runner, a shmup" width="250"/> |
-| **Neon Bastion**, a tower defense. Five towers, each one spawner set up in the inspector: aimed bolts, homing missiles that split into shards, a tracking laser that pierces, shells that burst into rings, a shield of orbiting orbs. Ten waves, build / upgrade / sell. | **Starfall**, a bullet hell. Three stages and three bosses described as data (a boss attack is a Dictionary of spawner properties): emitter bullets, a homing flock, sweeping lasers. Graze for score; a bomb turns every bullet into gems. | **Void Runner**, a shmup. Formations fly along curves, carriers drop power-ups that upgrade the player's weapon spawners, a mid-boss and a final boss. |
+| **Neon Bastion**, a tower defense. Five towers, each one spawner set up in the inspector: aimed bolts, homing missiles that split into shards, a tracking laser that pierces, shells that burst into rings, a shield of orbiting orbs. Ten waves, build / upgrade / sell. | **Starfall**, a bullet hell. Three stages and three bosses: emitter bullets, a homing flock, sweeping lasers. Graze for score; a bomb turns every bullet into gems. | **Void Runner**, a shmup. Formations fly along curves, carriers drop power-ups that upgrade the player's weapon spawners, a mid-boss and a final boss. |
 
-The games share a little code worth stealing: one hit handler on the factory for every bullet, a data-driven boss, a stage timeline, hit-stop through `BulletFactory2D.hit_stop`, a pause menu (pausing the tree pauses the bullet world with it).
+The games are built the way a Godot game usually is: every enemy, boss, creep, tower, level and piece of UI is a scene of its own, set up in the inspector. A boss scene holds its phases as nodes and each attack as a spawner node; a level is a tree of stages, waves and spawn points; health and hurtboxes are small reusable components. One hit handler on the factory serves every bullet, hit-stop goes through `BulletFactory2D.hit_stop`, and pausing the tree pauses the bullet world with it.
 
 ### Sixteen examples ([`test_project/examples/`](test_project/examples))
 
@@ -161,11 +161,11 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `06_boss_phases` | a boss that changes its attack at half health: phases are properties changed at the right moment |
 | `07_player_gun` | a complete small fight: hold-to-fire weapons, ONE hit handler on the factory with damage from custom data, a boss strafing along a `Path2D`, a bomb that clears only the boss's bullets |
 | `08_gem_pickups` | a bomb (B) that turns every bullet that can hit you into gems: they burst out, a magnet pulls them in, each one chimes and counts |
-| `09_shmup_boss` | a three-phase boss with a rage, patterns that switch, per-phase bullet colors, health bars, victory and death screens |
+| `09_shmup_boss` | a three-phase boss with a rage (a scene of its own: phases and attacks are nodes), patterns that switch, per-phase bullet colors, health bars, victory and death screens |
 | `10_emitter_bullets` | bullets that shoot: carriers firing another spawner's pattern on a timer |
 | `11_flocking_swarm` | a homing swarm that behaves like a flock (F switches flocking off and on) |
 | `12_bounce_and_sound` | ricochets off walls, with sparks and mixed sound on every bounce |
-| `13_pattern_gallery` | every shape pattern, one after another, with the spawner's own preview |
+| `13_pattern_gallery` | every shape pattern, one spawner node each, shown one after another with the spawner's own preview |
 | `14_curves_and_wobble` | motion from resources alone: a speed curve, wobble, acceleration and spin, per-bullet colors |
 | `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
 | `16_bullet_clash` | bullets against bullets and beams (`BulletClash2D`): your shots and a sweeping laser cancel enemy orbs |
