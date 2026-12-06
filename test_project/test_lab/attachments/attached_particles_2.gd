@@ -2,14 +2,11 @@ extends BulletAttachment2D
 
 @onready var GPUParticles = $GPUParticles2D
 
-func _ready()->void:
-	BENCHMARK_GLOBALS.UI.bullets_selected_z_index_changed.connect(_on_bullets_selected_z_index_changed)
+# The lab's Z Index control reaches every attachment through this group.
+func _ready() -> void:
+	add_to_group(&"lab_attachments")
 
-func _exit_tree()->void:
-	if is_instance_valid(BENCHMARK_GLOBALS.UI):
-		BENCHMARK_GLOBALS.UI.bullets_selected_z_index_changed.disconnect(_on_bullets_selected_z_index_changed)
-
-func _on_bullets_selected_z_index_changed(new_z_index: int) -> void:
+func set_bullet_z_index(new_z_index: int) -> void:
 	z_index = new_z_index
 
 func on_bullet_spawn() -> void:

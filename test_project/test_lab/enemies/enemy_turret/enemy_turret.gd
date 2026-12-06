@@ -31,7 +31,7 @@ func _ready() -> void:
 	bullets_data.sprite_frames = $BulletAnimatedSprite.sprite_frames
 	
 	bullets_data.texture_size = Vector2(142,142)
-	bullets_data.effect_layers = [BENCHMARK_GLOBALS.ENEMY_HIT_SPARK, BENCHMARK_GLOBALS.ENEMY_KILL_SPARK]
+	bullets_data.effect_layers = HIT_SPARKS
 	# The plasma rocket's body (the art faces right): about 120 x 30 px at this texture size
 	var hitbox := RectangleShape2D.new()
 	hitbox.size = Vector2(110, 26)
@@ -56,7 +56,7 @@ func _ready() -> void:
 	
 func _physics_process(_delta: float) -> void:
 	if can_look_at:
-		turret_gun.look_at(BENCHMARK_GLOBALS.PLAYER.global_position) # the gun art points along +X
+		turret_gun.look_at(target.global_position) # the gun art points along +X
 		
 	if can_shoot:
 		shoot()
@@ -68,10 +68,10 @@ func shoot()->void:
 	# Create a new transform with the same rotation and position, but scale of 1. This is because I've scaled the marker by x amount of times since it's a child of the TurretGun that is scaled (it scales all children) and I want to reverse that so that only the texture_size is taken into account
 	var transf = Transform2D(original_transform.get_rotation(), original_transform.origin)
 	bullets_data.transforms = [AbstractEnemy.ahead_of_muzzle(transf, bullets_data)]
-	var bullets_multi:BulletVolley2D = BENCHMARK_GLOBALS.FACTORY.spawn_volley(bullets_data)
+	var bullets_multi:BulletVolley2D = factory.spawn_volley(bullets_data)
 	if bullets_multi == null:
 		return # refused (the error says why): nothing to attach to
-	bullets_multi.all_bullets_set_attachment(BENCHMARK_GLOBALS.ATTACHMENT_SCENES[1], Vector2(-30, 0))
+	bullets_multi.all_bullets_set_attachment(BULLET_ATTACHMENT, Vector2(-30, 0))
 
 func _on_shoot_timer_timeout() -> void:
 	can_shoot=true

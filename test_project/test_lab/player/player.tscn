@@ -30,6 +30,10 @@
 [ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_07.png" id="art_moving_07"]
 [ext_resource type="Texture2D" path="res://shared/art/player_ship/moving_08.png" id="art_moving_08"]
 
+[ext_resource type="PackedScene" path="res://test_lab/attachments/attached_particles.tscn" id="att_1"]
+[ext_resource type="PackedScene" path="res://test_lab/attachments/attached_particles2.tscn" id="att_2"]
+[ext_resource type="PackedScene" path="res://test_lab/attachments/light_attachment.tscn" id="att_3"]
+
 [sub_resource type="SpriteFrames" id="SpriteFrames_qt42x"]
 animations = [{
 "frames": [{
@@ -139,6 +143,7 @@ script = ExtResource("1_kd16u")
 
 [node name="PlayerDataNode" type="Node" parent="." unique_id=1286344902]
 script = ExtResource("2_314d0")
+attachment_scenes = Array[PackedScene]([null, ExtResource("att_1"), ExtResource("att_2"), ExtResource("att_3")])
 
 [node name="BulletsAnimatedSprite" type="AnimatedSprite2D" parent="PlayerDataNode" unique_id=1742962089]
 visible = false

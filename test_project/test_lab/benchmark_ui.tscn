@@ -398,10 +398,6 @@ offset_right = 220.0
 script = ExtResource("8_44pmw")
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/1"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/5"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/15"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/30"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/60"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/100"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/200"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/500"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/1000")]
 
-[node name="UpdateDebugDataTimer" type="Timer" parent="Helpers" unique_id=1430951984]
-wait_time = 0.5
-autostart = true
-
 [node name="SelectAmountAttachmentsBtnView" type="Control" parent="Helpers" unique_id=10346908 node_paths=PackedStringArray("all_btns")]
 visible = false
 anchors_preset = 0

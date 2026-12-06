@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dpk5aw81fio42"]
 
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="neon_env"]
-[ext_resource type="Script" uid="uid://bt7w5vkn7u1xt" path="res://test_lab/benchmark.gd" id="1_cfubd"]
+[ext_resource type="Script" uid="uid://bt7w5vkn7u1xt" path="res://test_lab/lab.gd" id="1_cfubd"]
 [ext_resource type="Texture2D" uid="uid://4gdgni3y4km7" path="res://icon.svg" id="3_1inld"]
 [ext_resource type="PackedScene" uid="uid://bv1i7q8bxfe2c" path="res://test_lab/player/player.tscn" id="3_hsp4v"]
 [ext_resource type="Texture2D" uid="uid://hyg3pm8cmfij" path="res://extremely_important_never_delete_or_it_will_explode.jpg" id="3_rfik0"]
@@ -612,20 +612,29 @@ theme_override_font_sizes/font_size = 45
 text = "https://github.com/nikoladevelops/godot-blast-bullets-2d"
 horizontal_alignment = 1
 
-[node name="Player" parent="." unique_id=830744143 instance=ExtResource("3_hsp4v")]
+[node name="Player" parent="." unique_id=830744143 node_paths=PackedStringArray("factory", "area2d_bullets_container") instance=ExtResource("3_hsp4v")]
 position = Vector2(436, 158)
+factory = NodePath("../BulletFactory2D")
+area2d_bullets_container = NodePath("../AllGodotArea2DBulletsContainer")
 
 [node name="EnemySpawnersContainer" type="Node" parent="." unique_id=1978341970]
 
-[node name="EnemyShipSpawner" parent="EnemySpawnersContainer" unique_id=963326216 instance=ExtResource("6_fj0yo")]
+[node name="EnemyShipSpawner" parent="EnemySpawnersContainer" unique_id=963326216 node_paths=PackedStringArray("factory", "target") instance=ExtResource("6_fj0yo")]
+factory = NodePath("../../BulletFactory2D")
+target = NodePath("../../Player")
 position = Vector2(1743, -326)
 enemy_scn = ExtResource("8_yyku6")
 
-[node name="EnemyTurretSpawner" parent="EnemySpawnersContainer" unique_id=1744478564 instance=ExtResource("6_fj0yo")]
+[node name="EnemyTurretSpawner" parent="EnemySpawnersContainer" unique_id=1744478564 node_paths=PackedStringArray("factory", "target") instance=ExtResource("6_fj0yo")]
+factory = NodePath("../../BulletFactory2D")
+target = NodePath("../../Player")
 position = Vector2(1743, -1425)
 enemy_scn = ExtResource("7_n3lca")
 
-[node name="UI" parent="." unique_id=202004826 instance=ExtResource("4_wr2si")]
+[node name="UI" parent="." unique_id=202004826 node_paths=PackedStringArray("factory", "player", "enemy_spawners") instance=ExtResource("4_wr2si")]
+factory = NodePath("../BulletFactory2D")
+player = NodePath("../Player")
+enemy_spawners = [NodePath("../EnemySpawnersContainer/EnemyShipSpawner"), NodePath("../EnemySpawnersContainer/EnemyTurretSpawner")]
 
 [node name="LiveInspector" parent="." instance=ExtResource("live_inspector")]
 

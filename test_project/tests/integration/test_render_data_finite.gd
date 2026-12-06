@@ -11,6 +11,10 @@ extends BlastTest
 ## after every step (render_data_problems).
 
 const SANE := 1.0e6
+# The test lab's player bullet effects (test_lab/player/player_data_node.gd).
+const HIT_SPARK := preload("res://test_lab/effects/player_hit_spark_effect.tres")
+const KILL_SPARK := preload("res://test_lab/effects/player_kill_spark_effect.tres")
+const MUZZLE_FLASH := preload("res://test_lab/effects/muzzle_flash_effect.tres")
 
 
 ## The test lab's reflecting Lock On laser, saved as a fixture: a test never
@@ -27,7 +31,7 @@ func test_the_demo_setups_hand_the_gpu_sane_data() -> void:
 	var d := H.make_volley_data(8, 600.0, 3.0)
 	d.collision_mask = 4
 	d.monitorable = true
-	d.effect_layers = [BENCHMARK_GLOBALS.PLAYER_HIT_SPARK, BENCHMARK_GLOBALS.PLAYER_KILL_SPARK, BENCHMARK_GLOBALS.MUZZLE_FLASH]
+	d.effect_layers = [HIT_SPARK, KILL_SPARK, MUZZLE_FLASH]
 	var problems: Array = []
 	for shot in 6:
 		factory.spawn_volley(d)
@@ -50,7 +54,7 @@ func test_hostile_input_never_reaches_the_gpu_as_nan_or_inf() -> void:
 	handle_events(factory)
 	factory.is_debugger_enabled = true
 	var d := H.make_volley_data(6, 1.0e30, 3.0)
-	d.effect_layers = [BENCHMARK_GLOBALS.PLAYER_KILL_SPARK]
+	d.effect_layers = [KILL_SPARK]
 	var circle := CircleShape2D.new()
 	circle.radius = 1.0e6
 	d.collision_shape = circle

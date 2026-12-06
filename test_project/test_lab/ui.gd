@@ -1,6 +1,11 @@
 class_name BenchmarkUI
 extends CanvasLayer
 
+# What the controls act on (set in the test lab scene)
+@export var factory:BulletFactory2D
+@export var player:Player
+@export var enemy_spawners:Array[EnemySpawner] = []
+
 # The default health that the player begins with
 @export var default_player_health:float
 # The player health bar
@@ -116,40 +121,51 @@ var is_tracking_fps:bool = false;
 # Keeps track of the lowest ever recorded fps
 var lowest_fps:int = 100000000
 
+# The player's bullet settings (its PlayerDataNode)
+var player_data:PlayerData
+
 func _ready() -> void:
+	player_data = player.player_data_node
 	player_health_bar.set_up(default_player_health);
 	player_health_bar.health = default_player_health
+	player.damaged.connect(player_health_bar.take_damage)
+	
+	# The debugger controls start where the factory is
+	change_debugger_btn_color(factory.debugger_color)
+	debugger_color_picker.color = factory.debugger_color
+	enable_debugger_checkbox.button_pressed = factory.is_debugger_enabled
 	
 	bullets_selected_z_index_changed.connect(func(new_z_index):
-		BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_bullets_z_index(new_z_index)
+		player_data.set_bullets_z_index(new_z_index)
+		get_tree().call_group(&"lab_attachments", &"set_bullet_z_index", new_z_index)
 	)
 	
 	switch_bullet_texture_btn.switch_btn_pressed.connect(func(_option:String, option_index:int):
-		BENCHMARK_GLOBALS.PLAYER_DATA_NODE.switch_bullet_texture(option_index)
+		player_data.switch_bullet_texture(option_index)
 	)
 	
 	switch_attachment_scene_btn.switch_btn_pressed.connect(func(_option:String, option_index:int):
-		BENCHMARK_GLOBALS.PLAYER_DATA_NODE.switch_attachment_scn(option_index)
+		player_data.switch_attachment_scn(option_index)
 	)
 	
 	generate_speed_btn.switch_btn_pressed.connect(func(_option:String, option_index:int):
-		BENCHMARK_GLOBALS.PLAYER_DATA_NODE.generate_bullet_speed_data(option_index)
+		player_data.generate_bullet_speed_data(option_index)
 	)
 	
 	generate_rotation_btn.switch_btn_pressed.connect(func(_option:String, option_index:int):
-		BENCHMARK_GLOBALS.PLAYER_DATA_NODE.generate_bullet_rotation_data(option_index)
+		player_data.generate_bullet_rotation_data(option_index)
 	)
 	
 	disable_or_enable_factory_btn.switch_btn_pressed.connect(func(_option:String, option_index:int):
 		match option_index:
 			0:
-				BENCHMARK_GLOBALS.FACTORY.is_factory_processing_bullets = true
+				factory.is_factory_processing_bullets = true
 			1:
-				BENCHMARK_GLOBALS.FACTORY.is_factory_processing_bullets = false
+				factory.is_factory_processing_bullets = false
 	)
 	
 	switch_material_btn.switch_btn_pressed.connect(func(_option:String, option_index:int):
-		BENCHMARK_GLOBALS.PLAYER_DATA_NODE.switch_material(option_index)
+		player_data.switch_material(option_index)
 	)
 	
 
@@ -175,7 +191,7 @@ func _on_track_fps_button_pressed()->void:
 	lowest_fps=100000000
 
 func _on_enable_debugger_check_box_pressed() -> void:
-	BENCHMARK_GLOBALS.FACTORY.is_debugger_enabled = enable_debugger_checkbox.button_pressed
+	factory.is_debugger_enabled = enable_debugger_checkbox.button_pressed
 
 func _on_close_current_color_picker_btn_pressed() -> void:
 	set_color_picker_visible(last_selected_color_picker, false)
@@ -211,24 +227,24 @@ func change_debugger_btn_color(color:Color)->void:
 
 func _on_debugger_color_picker_color_changed(color: Color) -> void:
 	change_debugger_btn_color(color)
-	BENCHMARK_GLOBALS.FACTORY.debugger_color = color
+	factory.debugger_color = color
 
 func _on_enable_monitorable_check_box_pressed() -> void:
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_monitorable_enabled(enable_monitorable_checkbox.button_pressed)
+	player_data.set_monitorable_enabled(enable_monitorable_checkbox.button_pressed)
 
 func _on_is_texture_rotation_permanent_check_box_pressed() -> void:
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_bullet_is_texture_rotation_permanent(is_texture_rotation_permanent_checkbox.button_pressed)
+	player_data.set_bullet_is_texture_rotation_permanent(is_texture_rotation_permanent_checkbox.button_pressed)
 
 func _on_fill_up_player_health_btn_pressed() -> void:
-	BENCHMARK_GLOBALS.PLAYER_HEALTH_BAR.health = BENCHMARK_GLOBALS.PLAYER_HEALTH_BAR.max_value
+	player_health_bar.health = player_health_bar.max_value
 	
 func _on_select_amount_bullets_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
 	var new_bullets_amount:int = new_selected_btn.text.to_int()
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_new_bullets_spawn_amount(new_bullets_amount)
+	player_data.set_new_bullets_spawn_amount(new_bullets_amount)
 
 func _on_select_fire_timer_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
 	var new_fire_timer_wait_time:float = new_selected_btn.text.to_float()
-	BENCHMARK_GLOBALS.PLAYER.change_fire_timer_cooldown(new_fire_timer_wait_time)
+	player.change_fire_timer_cooldown(new_fire_timer_wait_time)
 
 ## Freeing object pool logic
 
@@ -241,12 +257,12 @@ static func _effective_shape_type(shape: Shape2D) -> int:
 
 func _on_free_volley_pool_btn_pressed() -> void:
 	var amount_bullets:int = select_amount_bullets_view.get_selected_btn.text.to_int()
-	var shape_type:int = _effective_shape_type(BENCHMARK_GLOBALS.PLAYER_DATA_NODE.volley_data.collision_shape)
+	var shape_type:int = _effective_shape_type(player_data.volley_data.collision_shape)
 
-	BENCHMARK_GLOBALS.FACTORY.free_bullets_pool(VolleyPoolKey2D.make(amount_bullets, shape_type))
+	factory.free_bullets_pool(VolleyPoolKey2D.make(amount_bullets, shape_type))
 
 func _on_free_all_bullet_pools_btn_pressed() -> void:
-	BENCHMARK_GLOBALS.FACTORY.free_bullets_pool()
+	factory.free_bullets_pool()
 
 ##
 
@@ -256,7 +272,6 @@ func _on_populate_volley_pool_btn_pressed() -> void:
 	var amount_multi_meshes:int = select_amount_multi_meshes_view.get_selected_btn.text.to_int()
 	# Warm the bucket the player's next shot uses (the selected bullet amount),
 	# not the size of the last shot the data happened to carry.
-	var player_data:PlayerData = BENCHMARK_GLOBALS.PLAYER_DATA_NODE
 	var data:BulletVolleyData2D = player_data.volley_data.duplicate()
 	var transforms:Array[Transform2D] = []
 	transforms.resize(player_data.bullets_amount)
@@ -264,12 +279,12 @@ func _on_populate_volley_pool_btn_pressed() -> void:
 	data.transforms = transforms
 	var pool_key:VolleyPoolKey2D = VolleyPoolKey2D.make(player_data.bullets_amount, _effective_shape_type(data.collision_shape))
 
-	BENCHMARK_GLOBALS.FACTORY.populate_bullets_pool(pool_key, data, amount_multi_meshes)
+	factory.populate_bullets_pool(pool_key, data, amount_multi_meshes)
 	
 
 func _on_select_bullet_damage_view_new_btn_selected(new_selected_btn: Button) -> void:
 	var new_damage:int = new_selected_btn.text.to_int()
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_new_damage_value(new_damage)
+	player_data.set_new_damage_value(new_damage)
 
 
 func _on_select_bullet_collision_view_new_btn_selected(new_selected_btn: Button) -> void:
@@ -300,22 +315,22 @@ func _on_select_bullet_collision_view_new_btn_selected(new_selected_btn: Button)
 			
 			new_enemy_bullets_collision_mask = [1, 2, 3]
 
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_bullet_collision_mask(new_player_bullets_collision_mask)
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_monitorable_enabled(new_player_bullets_monitorable)
+	player_data.set_bullet_collision_mask(new_player_bullets_collision_mask)
+	player_data.set_monitorable_enabled(new_player_bullets_monitorable)
 	enable_monitorable_checkbox.button_pressed = new_player_bullets_monitorable # UI should express the change as well
 	
-	for spawner in BENCHMARK_GLOBALS.ALL_ENEMY_SPAWNERS:
+	for spawner in enemy_spawners:
 		spawner.set_enemy_default_bullet_collision_mask(new_enemy_bullets_collision_mask)
 
 
 func _on_select_bullet_type_view_new_btn_selected(new_selected_btn: Button) -> void:
 	match new_selected_btn:
 		volley_btn:
-			BENCHMARK_GLOBALS.BULLET_TYPE_TO_SPAWN = BENCHMARK_GLOBALS.BulletType.BulletVolley
+			player_data.bullet_type = PlayerData.BulletType.BULLET_VOLLEY
 			
 			set_blast_bullets2d_ui_settings_visible(last_visible_ui_setting_view)
 		godot_area2d_bullets_btn:
-			BENCHMARK_GLOBALS.BULLET_TYPE_TO_SPAWN = BENCHMARK_GLOBALS.BulletType.GodotArea2D
+			player_data.bullet_type = PlayerData.BulletType.GODOT_AREA2D
 			
 			set_blast_bullets2d_ui_settings_visible(null)
 
@@ -356,7 +371,7 @@ func _on_select_collision_shape_size_view_new_btn_selected(new_selected_btn: But
 	
 	var new_vec_size:Vector2 = Vector2(split_str[0].to_int(), split_str[1].to_int())
 	
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_collision_shape_size(new_vec_size)
+	player_data.set_collision_shape_size(new_vec_size)
 
 
 func _on_select_collision_shape_offset_view_new_btn_selected(new_selected_btn: Button) -> void:
@@ -364,7 +379,7 @@ func _on_select_collision_shape_offset_view_new_btn_selected(new_selected_btn: B
 	
 	var new_vec_offset:Vector2 = Vector2(split_str[0].to_int(), split_str[1].to_int())
 	
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_collision_shape_offset(new_vec_offset)
+	player_data.set_collision_shape_offset(new_vec_offset)
 
 
 func _on_select_bullet_attachment_offset_view_new_btn_selected(new_selected_btn: Button) -> void:
@@ -372,13 +387,13 @@ func _on_select_bullet_attachment_offset_view_new_btn_selected(new_selected_btn:
 	
 	var new_vec_offset:Vector2 = Vector2(split_str[0].to_int(), split_str[1].to_int())
 	
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_bullet_attachment_offset(new_vec_offset)
+	player_data.set_bullet_attachment_offset(new_vec_offset)
 
 
 func _on_select_texture_rotation_view_new_btn_selected(new_selected_btn: Button) -> void:
 	var degrees:int = new_selected_btn.text.to_int()
 	
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_bullet_texture_rotation(degrees)
+	player_data.set_bullet_texture_rotation(degrees)
 	
 	
 
@@ -388,35 +403,35 @@ func _on_select_bullet_lifetime_view_new_btn_selected(new_selected_btn: Button) 
 	if new_selected_btn.text != "Infinite":
 		new_life_time = new_selected_btn.text.to_float()
 
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_bullet_lifetime(new_life_time)
+	player_data.set_bullet_lifetime(new_life_time)
 
 
 func _on_reset_factory_btn_pressed() -> void:
-	BENCHMARK_GLOBALS.FACTORY.reset()
+	factory.reset()
 
 func _on_free_active_bullets_btn_pressed() -> void:
-	BENCHMARK_GLOBALS.FACTORY.free_active_bullets()
+	factory.free_active_bullets()
 	
 	# Also free all Godot Area2D bullets
-	for child in BENCHMARK_GLOBALS.ALL_GODOT_AREA2D_BULLETS_CONTAINER.get_children():
+	for child in player.area2d_bullets_container.get_children():
 		child.queue_free()
 
 func _on_free_specific_attachment_pool_btn_pressed() -> void:
 	var attachment_index:int = switch_bullet_attachment_id_btn.current_selected_option_index+1 # because index 1 is the first attachment and index 2 is the second attachment but ordering of the options starts from 0 so all indexes are behind with -1
-	BENCHMARK_GLOBALS.FACTORY.free_attachments_pool_for_scene(BENCHMARK_GLOBALS.ATTACHMENT_SCENES[attachment_index])
+	factory.free_attachments_pool_for_scene(player_data.attachment_scenes[attachment_index])
 
 func _on_free_all_attachment_pools_btn_pressed() -> void:
-	BENCHMARK_GLOBALS.FACTORY.free_attachments_pool()
+	factory.free_attachments_pool()
 
 func _on_populate_attachments_pool_btn_pressed() -> void:
 	var attachment_index:int = switch_bullet_attachment_id_btn.current_selected_option_index+1 # because index 1 is the first attachment and index 2 is the second attachment but ordering of the options starts from 0 so all indexes are behind with -1
 	var amount_attachments_to_pool:int = select_amount_attachments_btn_view.get_selected_btn.text.to_int()
 
-	BENCHMARK_GLOBALS.FACTORY.populate_attachments_pool(BENCHMARK_GLOBALS.ATTACHMENT_SCENES[attachment_index], amount_attachments_to_pool)
+	factory.populate_attachments_pool(player_data.attachment_scenes[attachment_index], amount_attachments_to_pool)
 	
 
 func _on_rotate_physics_shapes_check_box_pressed() -> void:
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_rotate_physics_shapes(rotate_physics_shapes_checkbox.button_pressed)
+	player_data.set_rotate_physics_shapes(rotate_physics_shapes_checkbox.button_pressed)
 
 
 func _on_select_texture_size_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
@@ -424,7 +439,7 @@ func _on_select_texture_size_btn_view_new_btn_selected(new_selected_btn: Button)
 	
 	var new_vec_texture_size:Vector2 = Vector2(split_str[0].to_int(), split_str[1].to_int())
 	
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_new_texture_size(new_vec_texture_size)
+	player_data.set_new_texture_size(new_vec_texture_size)
 
 
 func _on_select_z_index_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
@@ -434,7 +449,7 @@ func _on_select_z_index_btn_view_new_btn_selected(new_selected_btn: Button) -> v
 
 func _on_adjust_direction_based_on_rotation_check_box_pressed() -> void:
 	var should_adjust_direction:bool = adjust_direction_based_on_rotation_checkbox.button_pressed
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_adjust_direction_based_on_rotation(should_adjust_direction)
+	player_data.set_adjust_direction_based_on_rotation(should_adjust_direction)
 
 
 func _on_change_settings_ui_select_btn_view_new_btn_selected(_new_selected_btn: Button) -> void:
@@ -473,11 +488,11 @@ func _on_physics_interpolation_check_box_pressed() -> void:
 	if physics_interpolation_check_box.button_pressed:
 		get_tree().physics_interpolation = true # This is the engine's own implementation
 		Engine.physics_jitter_fix = 0
-		BENCHMARK_GLOBALS.FACTORY.physics_interpolation = BulletFactory2D.INTERPOLATION_ON # This is for the bullets
+		factory.physics_interpolation = BulletFactory2D.INTERPOLATION_ON # This is for the bullets
 	else:
 		get_tree().physics_interpolation = false
 		Engine.physics_jitter_fix = 0.5
-		BENCHMARK_GLOBALS.FACTORY.physics_interpolation = BulletFactory2D.INTERPOLATION_OFF
+		factory.physics_interpolation = BulletFactory2D.INTERPOLATION_OFF
 
 
 func _on_v_sync_check_box_pressed() -> void:
@@ -489,7 +504,7 @@ func _on_v_sync_check_box_pressed() -> void:
 
 func _on_select_rows_per_column_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
 	var new_rows_per_column:int = new_selected_btn.text.to_int()
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_grid_rows_per_column(new_rows_per_column)
+	player_data.set_grid_rows_per_column(new_rows_per_column)
 
 
 func _on_select_grid_alignment_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
@@ -502,31 +517,31 @@ func _on_select_grid_alignment_btn_view_new_btn_selected(new_selected_btn: Butto
 		"BottomLeft":
 			new_alignment = BulletPatterns2D.Alignment.BOTTOM_LEFT
 			
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_grid_alignment(new_alignment)
+	player_data.set_grid_alignment(new_alignment)
 
 
 func _on_select_column_offset_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
 	var new_col_offset:float = new_selected_btn.text.to_float()
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_grid_column_offset(new_col_offset)
+	player_data.set_grid_column_offset(new_col_offset)
 
 
 func _on_select_row_offset_btn_view_new_btn_selected(new_selected_btn: Button) -> void:
 	var new_row_offset:float = new_selected_btn.text.to_float()
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_grid_row_offset(new_row_offset)
+	player_data.set_grid_row_offset(new_row_offset)
 
 
 func _on_rotate_grid_with_marker_check_box_pressed() -> void:
 	var new_rotate_grid_with_marker:bool = rotate_grid_with_marker_check_box.button_pressed
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_rotate_grid_with_marker(new_rotate_grid_with_marker)
+	player_data.set_rotate_grid_with_marker(new_rotate_grid_with_marker)
 
 
 func _on_random_local_rotation_check_box_pressed() -> void:
 	var should_use_random_local_rotation:bool = random_local_rotation_check_box.button_pressed
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_grid_random_local_rotation(should_use_random_local_rotation)
+	player_data.set_grid_random_local_rotation(should_use_random_local_rotation)
 
 func _on_stop_rotation_when_max_reached_check_box_pressed() -> void:
 	var should_stop_rotation_when_max_reached:bool = stop_rotation_when_max_reached_checkbox.button_pressed
-	BENCHMARK_GLOBALS.PLAYER_DATA_NODE.set_stop_rotation_when_max_reached(should_stop_rotation_when_max_reached)
+	player_data.set_stop_rotation_when_max_reached(should_stop_rotation_when_max_reached)
 
 
 func _on_select_limit_fps_btn_view_new_btn_selected(new_selected_btn: Button) -> void:

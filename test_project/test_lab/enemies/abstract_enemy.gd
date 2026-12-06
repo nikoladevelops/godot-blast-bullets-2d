@@ -10,6 +10,17 @@ var health_bar:HealthBarComponent
 # Emitted when the enemy gets destroyed (health becomes 0)
 signal died
 
+# What every lab enemy's bullets look like when they hit, and how an enemy blows up.
+const HIT_SPARKS:Array[EffectLayerData2D] = [preload("res://test_lab/effects/enemy_hit_spark_effect.tres"), preload("res://test_lab/effects/enemy_kill_spark_effect.tres")]
+const BULLET_ATTACHMENT:PackedScene = preload("res://test_lab/attachments/attached_particles.tscn")
+const EXPLOSION_EFFECT:EffectLayerData2D = preload("res://test_lab/effects/explosion_effect.tres")
+const EXPLOSION_SOUND:BulletSoundData2D = preload("res://test_lab/effects/explosion_sound.tres")
+
+# Handed in by the EnemySpawner before the enemy enters the tree: the factory its
+# bullets come from and the node it hunts (the player).
+var factory:BulletFactory2D
+var target:Node2D
+
 # Where a bullet fired from `muzzle` spawns: its whole hitbox ahead of the muzzle (the art faces +X),
 # so it never starts overlapping the enemy that fired it. Enemy bullets also hit enemies (collision
 # layer 3), and a bullet spawned inside its own shooter would hit it at once and die on the spot.
@@ -23,7 +34,9 @@ static func ahead_of_muzzle(muzzle:Transform2D, data:BulletVolleyData2D, clearan
 
 # Called whenever the enemy needs to be freed from the scene
 func die()->void:
-	BENCHMARK_GLOBALS.explode_at(global_position)
+	if is_instance_valid(factory) and factory.is_inside_tree():
+		factory.spawn_layer_effect(EXPLOSION_EFFECT, Transform2D(0.0, global_position))
+		factory.play_sound(EXPLOSION_SOUND, global_position)
 	emit_signal("died")
 	queue_free()
 

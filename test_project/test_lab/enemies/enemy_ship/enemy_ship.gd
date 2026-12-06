@@ -69,7 +69,7 @@ func _ready() -> void:
 	circle_shape.radius = follow_radius
 	
 	if follow_target == null:
-		follow_target = BENCHMARK_GLOBALS.PLAYER
+		follow_target = target
 	
 	calculate_new_direction()
 	
@@ -99,7 +99,7 @@ func _ready() -> void:
 	bullets_data.collision_layer = BulletVolleyData2D.calculate_bitmask([4])
 	bullets_data.collision_mask = BulletVolleyData2D.calculate_bitmask(default_bullet_collision_mask)
 	bullets_data.monitorable=true # Monitorable allows for these bullets to be detected by other areas
-	bullets_data.effect_layers = [BENCHMARK_GLOBALS.ENEMY_HIT_SPARK, BENCHMARK_GLOBALS.ENEMY_KILL_SPARK]
+	bullets_data.effect_layers = HIT_SPARKS
 
 func _physics_process(delta: float) -> void:
 	calculate_new_direction()
@@ -114,10 +114,9 @@ func shoot()->void:
 	if can_shoot:
 		bullets_data.transforms = get_marker_transforms()
 		bullets_data.all_bullet_speed_data = get_speed_data()
-		var bullets_multi:BulletVolley2D = BENCHMARK_GLOBALS.FACTORY.spawn_volley(bullets_data)
+		var bullets_multi:BulletVolley2D = factory.spawn_volley(bullets_data)
 		if bullets_multi != null: # null when refused (the error says why)
-			var scene:PackedScene = BENCHMARK_GLOBALS.ATTACHMENT_SCENES[1]
-			bullets_multi.all_bullets_set_attachment(scene, Vector2(-30, 0))
+			bullets_multi.all_bullets_set_attachment(BULLET_ATTACHMENT, Vector2(-30, 0))
 		
 		can_shoot=false
 		shoot_timer.start()

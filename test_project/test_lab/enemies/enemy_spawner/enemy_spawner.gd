@@ -14,6 +14,10 @@ extends Node2D
 # The rect that defines the area in which enemies are being spawned at random positions
 @onready var spawner_area_rect:ColorRect = $SpawnerAreaRect
 
+# What every enemy is given: the factory it fires into and the node it hunts
+@export var factory:BulletFactory2D
+@export var target:Node2D
+
 # The amount of enemies that are currently alive
 var current_enemies_amount:int = 0
 
@@ -45,6 +49,8 @@ func spawn_enemy()->void:
 	current_enemies_amount+=1
 	enemy_instance.died.connect(func(): current_enemies_amount-=1)
 	
+	enemy_instance.factory = factory
+	enemy_instance.target = target
 	enemy_instance.default_bullet_collision_mask = default_collision_mask_for_enemy_bullets_being_spawned # sets the default collision mask for the bullets that the enemy is spawned with
 	enemy_container.add_child(enemy_instance)
 

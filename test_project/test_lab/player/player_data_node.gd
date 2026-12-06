@@ -1,6 +1,18 @@
 class_name PlayerData # using classes makes it possible for these functions to be recognized by Godot instantly, allowing you to use auto complete when typing without any problem
 extends Node
 
+# What the player fires: the plugin's bullets, or plain Area2D nodes to compare with
+enum BulletType { BULLET_VOLLEY, GODOT_AREA2D }
+
+# Where the bullets go: the factory for volleys, a plain node for the Area2D bullets (see set_up)
+var factory:BulletFactory2D
+var area2d_bullets_container:Node
+# The attachment scenes the lab's attachment switch picks from (0 = none)
+@export var attachment_scenes:Array[PackedScene] = []
+
+# The bullet type spawned when the player shoots (the lab's bullet type buttons set it)
+var bullet_type:BulletType = BulletType.BULLET_VOLLEY
+
 # The scene for the godot area2D bullets
 @onready var godot_area2d_bullet_scn:PackedScene = preload("res://test_lab/area_2d_bullet.tscn")
 
@@ -75,8 +87,10 @@ var random_local_rotation:bool = false
 ##
 
 # Sets up everything so that the PlayerDataNode can be used, basically acts like an additional constructor that has to be called
-func set_up(new_bullet_marker:Marker2D) -> void:
+func set_up(new_bullet_marker:Marker2D, new_factory:BulletFactory2D, new_area2d_bullets_container:Node) -> void:
 	bullet_marker = new_bullet_marker
+	factory = new_factory
+	area2d_bullets_container = new_area2d_bullets_container
 	bullets_amount = 1 # By default spawning a single bullet at the exact bullet_marker position
 	
 	# Set up default speed data that will be used when setting up the bullets
@@ -123,7 +137,7 @@ func set_up_volley_data()->BulletVolleyData2D:
 	data.shared_bullets_custom_data = damage_data
 	#data.is_life_time_over_signal_enabled = true # If you want to track when the life time is over and receive a signal inside BulletFactory2D
 	data.shared_bullet_attachment_offset = selected_attachment_offset
-	data.effect_layers = [BENCHMARK_GLOBALS.PLAYER_HIT_SPARK, BENCHMARK_GLOBALS.PLAYER_KILL_SPARK, BENCHMARK_GLOBALS.MUZZLE_FLASH]
+	data.effect_layers = [preload("res://test_lab/effects/player_hit_spark_effect.tres"), preload("res://test_lab/effects/player_kill_spark_effect.tres"), preload("res://test_lab/effects/muzzle_flash_effect.tres")]
 	return data
 
 # Determines which type of bullets to be spawned
@@ -140,10 +154,10 @@ func spawn_bullets(player_rotation:float)->void:
 	##
 			
 	
-	match BENCHMARK_GLOBALS.BULLET_TYPE_TO_SPAWN:
-		BENCHMARK_GLOBALS.BulletType.BulletVolley:
+	match bullet_type:
+		BulletType.BULLET_VOLLEY:
 			spawn_volley_bullets()
-		BENCHMARK_GLOBALS.BulletType.GodotArea2D:
+		BulletType.GODOT_AREA2D:
 			spawn_godot_area2d_bullets(player_rotation)
 
 # Spawns BulletVolley bullets
@@ -153,7 +167,7 @@ func spawn_volley_bullets()->void:
 	else:
 		volley_data.transforms = BulletPatterns2D.helper_generate_transforms_grid(bullets_amount, bullet_marker.get_global_transform(), rows_per_column, grid_alignment, col_offset, row_offset, rotate_grid_with_marker, random_local_rotation)
 	
-	var volley:BulletVolley2D = BENCHMARK_GLOBALS.FACTORY.spawn_volley(volley_data)
+	var volley:BulletVolley2D = factory.spawn_volley(volley_data)
 	if volley == null:
 		return # refused (the error says why)
 	
@@ -186,7 +200,7 @@ func spawn_godot_area2d_bullets(player_rotation:float)->void:
 		area2d_bullet.damage = damage_data.base_damage
 		area2d_bullet.direction = bullet_direction
 		area2d_bullet.scale = bullet_scale
-		BENCHMARK_GLOBALS.ALL_GODOT_AREA2D_BULLETS_CONTAINER.add_child(area2d_bullet)
+		area2d_bullets_container.add_child(area2d_bullet)
 
 # Whether monitorable should be enabled for the bullets
 func set_monitorable_enabled(enable:bool)->void:
@@ -302,7 +316,7 @@ func set_bullet_lifetime(new_lifetime:float)->void:
 func switch_attachment_scn(option_index:int)->void:
 	selected_attachment_id = option_index
 	
-	var scene:PackedScene = BENCHMARK_GLOBALS.ATTACHMENT_SCENES[selected_attachment_id]
+	var scene:PackedScene = attachment_scenes[selected_attachment_id]
 	
 	volley_data.shared_bullet_attachment = scene
 	

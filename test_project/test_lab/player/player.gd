@@ -1,6 +1,13 @@
 class_name Player
 extends CharacterBody2D
 
+# Emitted when a bullet hurts the player (the lab's health bar listens)
+signal damaged(dmg_amount:int)
+
+# Where its bullets go (set in the scene that holds the player)
+@export var factory:BulletFactory2D
+@export var area2d_bullets_container:Node
+
 # Player movement speed
 @export var movement_speed = 520
 
@@ -35,7 +42,7 @@ var max_zoom_value:float = 10
 var min_zoom_value:float = 0.005
 
 func _ready() -> void:
-	player_data_node.set_up(bullet_marker)
+	player_data_node.set_up(bullet_marker, factory, area2d_bullets_container)
 
 # A simple function that determines the direction vector
 func get_direction()->Vector2:
@@ -86,7 +93,7 @@ func _physics_process(_delta: float) -> void:
 
 # When the player needs to be damaged this function should be called
 func take_damage(dmg_amount:int)->void:
-	BENCHMARK_GLOBALS.PLAYER_HEALTH_BAR.take_damage(dmg_amount)
+	damaged.emit(dmg_amount)
 
 # Executed when the fire timer times out. Used as something like a cooldown so that bullets don't get spammed every single frame when the function gets called
 func _on_fire_timer_timeout()->void:
