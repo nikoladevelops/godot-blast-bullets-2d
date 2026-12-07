@@ -37,17 +37,32 @@ RES_PATH = re.compile(r'res://([^"\'\s)\]]+)')
 FIXED_TIME = (2020, 1, 1, 0, 0, 0)  # same bytes for the same inputs
 
 
-def default_project_dir() -> Path:
-    """The configured project when it lies inside this repository, else test_project/."""
+def project_candidates(root: Path = ROOT) -> list[Path]:
+    """Godot projects inside the repository: the configured one, test_project/, then any
+    top-level folder holding a project.godot (a renamed test project)."""
+    found: list[Path] = []
     try:
         from tools.paths import get_godot_project_dir
 
         configured = get_godot_project_dir().resolve()
-        if (configured / "project.godot").is_file() and configured.is_relative_to(ROOT):
-            return configured
-    except Exception as e:  # noqa: BLE001 - a broken config still exports the default project
-        print(f"Note: the configured project folder is unusable ({e}); exporting test_project/.", file=sys.stderr)
-    return ROOT / "test_project"
+        if configured.is_relative_to(root.resolve()):
+            found.append(configured)
+    except Exception as e:  # noqa: BLE001 - a broken config still finds the repository's project
+        print(f"Note: the configured project folder is unusable ({e}).", file=sys.stderr)
+    found.append(root / "test_project")
+    skip = {"godot-cpp", "releases", "addons", "bin"}
+    found += sorted(d for d in root.iterdir() if d.is_dir() and not d.name.startswith(".") and d.name not in skip)
+    out: list[Path] = []
+    for d in found:
+        d = d.resolve()
+        if (d / "project.godot").is_file() and d not in out:
+            out.append(d)
+    return out
+
+
+def default_project_dir() -> Path | None:
+    candidates = project_candidates()
+    return candidates[0] if candidates else None
 
 
 def read_excludes(path: Path = EXCLUDE_FILE) -> list[str]:
@@ -194,7 +209,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", type=Path, help="zip path (default: releases/<plugin>_test_project.zip)")
     ap.add_argument("--project", type=Path, help="Godot project folder (default: the repository's test project)")
     args = ap.parse_args(argv)
-    project = (args.project or default_project_dir()).resolve()
+    found = args.project or default_project_dir()
+    if found is None:
+        print("No Godot project (a folder with project.godot) in this repository: pass --project.", file=sys.stderr)
+        return 1
+    project = found.resolve()
+    print(f"Test project: {project}")
     source = args.addon
     if source is None:
         from tools.config_manager import config

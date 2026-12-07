@@ -6,12 +6,13 @@ from tools.config_manager import config
 from tools.gdextension_file_helper import (
     sync_gdextension_to_target_project,
 )
-from tools.paths import DOCS_SOURCE_DIR
+from tools.paths import DOCS_SOURCE_DIR, get_plugin_dir
 from tools.scons_build_helpers import (
     check_manifest_matches_godot_version,
     find_sources,
     get_library_filename,
     get_target_install_dir,
+    install_target_project,
     running_in_ci,
     setup_build_environment,
     verify_godot_cpp_submodule,
@@ -115,11 +116,18 @@ else:
     install_source = library
 
 # Final Target Installation (Skipped on CI runners since we package from root bin/)
-if not is_being_ran_in_ci_github_actions_workflow:
+target_project = None if is_being_ran_in_ci_github_actions_workflow else install_target_project()
+if not is_being_ran_in_ci_github_actions_workflow and target_project is None:
+    print(
+        f"Not installing into the Godot project: no project.godot in {get_plugin_dir().parent.parent}. "
+        "The library is in bin/; set the project folder with setup.py (Godot Project Folder)."
+    )
+if target_project is not None:
     install_dir = get_target_install_dir(env)
     # Install copies a .framework / .xcframework folder too (after it is built, again on change).
     copy = env.Install(str(install_dir), source=install_source)
     Default([library, copy])
 else:
-    print("Skipping target project installation (CI/Runner environment detected).")
+    if is_being_ran_in_ci_github_actions_workflow:
+        print("Skipping target project installation (CI/Runner environment detected).")
     Default([library])

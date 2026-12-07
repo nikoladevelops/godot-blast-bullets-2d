@@ -193,12 +193,32 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "Emscripten $v"
 
-      - name: Setup godot-cpp (Non-Windows)
-        if: ${{ matrix.target.platform != 'windows' }}
-        uses: ./godot-cpp/.github/actions/setup-godot-cpp
+      # The build dependencies of godot-cpp's setup action, at versions that run on
+      # Node 24 (its composite action pins Node 20 ones: deprecation warnings).
+      - name: Setup Python (for SCons)
+        uses: actions/setup-python@v6
         with:
-          platform: ${{ matrix.target.platform }}
-          em-version: ${{ steps.emver.outputs.version || '4.0.10' }}
+          python-version: '3.x'
+
+      - name: Setup Android NDK
+        if: ${{ matrix.target.platform == 'android' }}
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28b
+          link-to-sdk: true
+
+      - name: Setup Emscripten
+        if: ${{ matrix.target.platform == 'web' }}
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: ${{ steps.emver.outputs.version }}
+          no-cache: true
+
+      - name: Setup SCons
+        shell: bash
+        run: |
+          python -m pip install scons==4.4.0
+          scons --version
 
       - name: Check the active Emscripten version
         if: ${{ matrix.target.platform == 'web' }}
@@ -208,17 +228,26 @@ jobs:
           echo "emcc $have, wanted ${{ steps.emver.outputs.version }}"
           [ "$have" = "${{ steps.emver.outputs.version }}" ]
 
+      # The MSVC developer environment (what msvc-dev-cmd does, without its Node 20
+      # runtime): vcvarsall for the target arch, every variable it changed exported.
       - name: Setup MSVC Environment (Windows)
         if: ${{ matrix.target.platform == 'windows' }}
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: ${{ matrix.target.arch == 'x86_32' && 'x86' || (matrix.target.arch == 'arm64' && 'arm64' || 'x64') }}
-
-      - name: Setup Python (Windows)
-        if: ${{ matrix.target.platform == 'windows' }}
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.x'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { Write-Error "Visual Studio with the C++ tools was not found"; exit 1 }
+          $arch = @{ x86_64 = 'x64'; x86_32 = 'x64_x86'; arm64 = 'x64_arm64' }['${{ matrix.target.arch }}']
+          $before = @{}
+          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+          $lines = cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch >nul && set"
+          if ($LASTEXITCODE -ne 0) { Write-Error "vcvarsall $arch failed"; exit 1 }
+          foreach ($line in $lines) {
+            if ($line -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -ne $Matches[2]) {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+          Write-Host "MSVC environment: $arch from $vs"
 
       - name: Set SCONS_CACHE
         if: ${{ github.event.inputs.use_cache == 'true' }}
@@ -227,10 +256,13 @@ jobs:
 
       - name: Restore .scons_cache
         if: ${{ github.event.inputs.use_cache == 'true' }}
-        uses: ./godot-cpp/.github/actions/godot-cache-restore
+        uses: actions/cache/restore@v5
         with:
-          scons-cache: ${{ github.workspace }}/.scons-cache/${{ steps.set-build-name.outputs.cache_name }}
-          cache-name: ${{ steps.set-build-name.outputs.cache_name }}
+          path: ${{ github.workspace }}/.scons-cache/${{ steps.set-build-name.outputs.cache_name }}
+          key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-
+            ${{ steps.set-build-name.outputs.cache_name }}-
 
       - name: Inspect Active Compiler Toolchain
         shell: bash
@@ -313,10 +345,10 @@ jobs:
 
       - name: Save .scons_cache
         if: ${{ github.event.inputs.use_cache == 'true' }}
-        uses: ./godot-cpp/.github/actions/godot-cache-save
+        uses: actions/cache/save@v5
         with:
-          scons-cache: ${{ github.workspace }}/.scons-cache/${{ steps.set-build-name.outputs.cache_name }}
-          cache-name: ${{ steps.set-build-name.outputs.cache_name }}
+          path: ${{ github.workspace }}/.scons-cache/${{ steps.set-build-name.outputs.cache_name }}
+          key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
 
       - name: Windows - Delete compilation files
         if: ${{ matrix.target.platform == 'windows' }}

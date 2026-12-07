@@ -183,6 +183,14 @@ def get_library_filename(env: Any, libname: str, precision: str) -> str:
     return f"{env.subst('$SHLIBPREFIX')}{libname}{suffix}{env.subst('$SHLIBSUFFIX')}"
 
 
+def install_target_project() -> Path | None:
+    """The Godot project the build installs into, or None when the configured folder holds no
+    project.godot (renamed, moved, never created, or a path from another machine): the build
+    then stays in bin/ instead of creating a stray <folder>/addons/<plugin>/ tree."""
+    project_dir = get_plugin_dir().parent.parent
+    return project_dir if (project_dir / "project.godot").is_file() else None
+
+
 def get_target_install_dir(env: Any) -> Path:
     """Resolves and ensures the active target project's installation directory exists."""
     install_dir = get_plugin_dir() / "bin" / str(env["platform"])
