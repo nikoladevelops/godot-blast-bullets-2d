@@ -144,6 +144,9 @@ def build_apple_framework(env, libname: str, lib_filename: str, precision: str, 
                 f"rm -f bin/{platform}/{lib_filename}"
             ]
         )
+        # Never from the SCons cache: a cache hit restores the target without running
+        # the action, so the temp library stayed in bin/ and shipped in the zip.
+        env.NoCache(library)
         env.Depends(library, plist_file)
         return library, framework_dir
 
@@ -181,4 +184,7 @@ def build_apple_framework(env, libname: str, lib_filename: str, precision: str, 
                 f"rm -f bin/{platform}/{lib_filename}"
             ]
         )
+        # Never from the SCons cache: a cache hit restores the target without running
+        # the action, so the temp library stayed in bin/ and shipped in the zip.
+        env.NoCache(temp_framework, library)
         return library, f"bin/{platform}/{framework_name}"
