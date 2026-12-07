@@ -154,6 +154,10 @@ def macho_slices(b: bytes) -> list[dict[str, str]]:
                 plat, minos = struct.unpack_from("<II", b, off + 8)
                 info["platform"] = {1: "macos", 2: "ios", 7: "ios-simulator"}.get(plat, str(plat))
                 info["minos"] = f"{minos >> 16}.{(minos >> 8) & 255}"
+            elif cmd in (0x24, 0x25):  # LC_VERSION_MIN_MACOSX / _IPHONEOS: targets below macOS 10.14 / iOS 12
+                minos = struct.unpack_from("<I", b, off + 8)[0]
+                info["platform"] = "macos" if cmd == 0x24 else "ios"
+                info["minos"] = f"{minos >> 16}.{(minos >> 8) & 255}"
             off += size
         slices.append(info)
     return slices
