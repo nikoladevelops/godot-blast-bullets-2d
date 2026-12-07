@@ -53,7 +53,7 @@ def package_plugin_release() -> None:
         # A shipped plugin never hot-reloads: a GDExtension hot reload at an
         # editor's first launch of a fresh project corrupted the heap (5 of
         # 20 launches aborted). Hot reload stays a local opt-in (toggle_reloadable.py).
-        set_reloadable(False, plugin_target_dir / root_gdextension_path.name)
+        set_reloadable(False, plugin_target_dir / root_gdextension_path.name, sync=False)
     else:
         print(f"Error: Master .gdextension file not found at {root_gdextension_path}", file=sys.stderr)
         sys.exit(1)

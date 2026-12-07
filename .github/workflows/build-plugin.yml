@@ -170,12 +170,32 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y gcc-multilib g++-multilib
 
+      # Web: the extension is a side module of Godot's web build, so it is built with
+      # the Emscripten of Godot's official web export templates for the Godot version
+      # in tools/config.json (tools/emscripten_versions.py, the table local builds use).
+      - name: Emscripten version for the target Godot
+        id: emver
+        if: ${{ matrix.target.platform == 'web' }}
+        shell: bash
+        run: |
+          v=$(python3 tools/emscripten_versions.py)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Emscripten $v"
+
       - name: Setup godot-cpp (Non-Windows)
         if: ${{ matrix.target.platform != 'windows' }}
         uses: ./godot-cpp/.github/actions/setup-godot-cpp
         with:
           platform: ${{ matrix.target.platform }}
-          em-version: 3.1.62
+          em-version: ${{ steps.emver.outputs.version || '4.0.10' }}
+
+      - name: Check the active Emscripten version
+        if: ${{ matrix.target.platform == 'web' }}
+        shell: bash
+        run: |
+          have=$(emcc --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+          echo "emcc $have, wanted ${{ steps.emver.outputs.version }}"
+          [ "$have" = "${{ steps.emver.outputs.version }}" ]
 
       - name: Setup MSVC Environment (Windows)
         if: ${{ matrix.target.platform == 'windows' }}
@@ -256,6 +276,8 @@ jobs:
           $sconsCmd = "scons target=${{ matrix.target-type }} platform=windows arch=${{ matrix.target.arch }} precision=single$ltoFlag"
           Write-Host "Running: $sconsCmd"
           Invoke-Expression $sconsCmd
+          # Invoke-Expression does not fail the step on its own: propagate scons' exit code.
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build GDExtension (Non-Windows)
         if: ${{ matrix.target.platform != 'windows' }}
@@ -288,7 +310,7 @@ jobs:
       - name: Windows - Delete compilation files
         if: ${{ matrix.target.platform == 'windows' }}
         shell: pwsh
-        run: Remove-Item bin/* -Include *.exp,*.lib,*.pdb -Force
+        run: Get-ChildItem bin -Recurse -Include *.exp,*.lib,*.pdb -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v6
@@ -314,16 +336,36 @@ jobs:
           path: artifacts
 
       - name: Organize release package structure
+        env:
+          CI: "true"
         run: |
+          set -euo pipefail
+
+          # Validate plugin name early: the paths below interpolate it.
+          case "${{ env.PLUGIN_NAME }}" in
+            ''|*[!a-z0-9_]*|[0-9]*)
+              echo "ERROR: PLUGIN_NAME '${{ env.PLUGIN_NAME }}' is not lowercase alnum+underscore." >&2
+              exit 1
+              ;;
+          esac
+
           STAGING_DIR="addons/${{ env.PLUGIN_NAME }}"
+          rm -rf addons
           mkdir -p "$STAGING_DIR/bin"
 
+          # Each artifact holds the build's bin/ folder: <artifact>/<platform>/...
+          # (or <artifact>/bin/<platform>/... depending on the upload-artifact version).
           for platform_dir in artifacts/*; do
             [ -d "$platform_dir" ] || continue
-            for p in $(find "$platform_dir" -mindepth 1 -maxdepth 1 -type d); do
+            if [ -d "$platform_dir/bin" ]; then
+              src_root="$platform_dir/bin"
+            else
+              src_root="$platform_dir"
+            fi
+            find "$src_root" -mindepth 1 -maxdepth 1 -type d -print0 | while IFS= read -r -d '' p; do
               platform_name=$(basename "$p")
               mkdir -p "$STAGING_DIR/bin/$platform_name"
-              cp -R "$p/"* "$STAGING_DIR/bin/$platform_name/" || true
+              cp -a "$p/." "$STAGING_DIR/bin/$platform_name/"
             done
           done
 
@@ -332,35 +374,40 @@ jobs:
             cp -R "icons" "$STAGING_DIR/icons"
           fi
 
-          # Force .gdextension manifest entries to release mode right before copying
-          python3 -c "from tools.gdextension_file_helper import force_editor_target_to_release; force_editor_target_to_release()"
-          # A shipped plugin never hot-reloads (an editor's first launch hot-reloaded it and corrupted the heap)
-          python3 -c "from tools.gdextension_file_helper import set_reloadable; set_reloadable(False)"
+          # Release-only manifest: editor (.debug) entries point at the release builds,
+          # and a shipped plugin never hot-reloads (an editor's first launch hot-reloaded
+          # it and corrupted the heap). sync=False: a runner has no target project.
+          python3 -c "from tools.gdextension_file_helper import force_editor_target_to_release, set_reloadable; force_editor_target_to_release(); set_reloadable(False, sync=False)"
 
-          # Copy .gdextension manifest if it exists
+          # Copy .gdextension manifest (fail: a zip without it is useless).
           if [ -f "${{ env.PLUGIN_NAME }}.gdextension" ]; then
             cp "${{ env.PLUGIN_NAME }}.gdextension" "$STAGING_DIR/${{ env.PLUGIN_NAME }}.gdextension"
+          else
+            echo "ERROR: manifest ${{ env.PLUGIN_NAME }}.gdextension not found." >&2
+            exit 1
           fi
 
-          # Safely copy any README variant if it exists
-          find . -maxdepth 1 -iname "readme*" -type f | head -n 1 | while read -r readme_file; do
-            if [ -n "$readme_file" ] && [ -f "$readme_file" ]; then
-              cp "$readme_file" "$STAGING_DIR/"
-              echo "Included README: $readme_file"
-            fi
-          done
+          # Copy the first README / LICENSE variant if one exists
+          readme_file=$(find . -maxdepth 1 -iname "readme*" -type f | sort | head -n 1)
+          if [ -n "$readme_file" ]; then
+            cp "$readme_file" "$STAGING_DIR/"
+            echo "Included README: $readme_file"
+          fi
+          license_file=$(find . -maxdepth 1 -iname "license*" -type f | sort | head -n 1)
+          if [ -n "$license_file" ]; then
+            cp "$license_file" "$STAGING_DIR/"
+            echo "Included LICENSE: $license_file"
+          fi
 
-          # Safely copy any LICENSE variant if it exists
-          find . -maxdepth 1 -iname "license*" -type f | head -n 1 | while read -r license_file; do
-            if [ -n "$license_file" ] && [ -f "$license_file" ]; then
-              cp "$license_file" "$STAGING_DIR/"
-              echo "Included LICENSE: $license_file"
-            fi
-          done
+      - name: Check release package
+        run: |
+          find addons -print | sort
+          python3 tools/check_release_package.py "addons/${{ env.PLUGIN_NAME }}"
 
       - name: Create zip archive
         run: |
           zip -r "${{ env.PLUGIN_NAME }}.zip" addons
+          unzip -l "${{ env.PLUGIN_NAME }}.zip"
 
       - name: Upload final artifact
         uses: actions/upload-artifact@v6

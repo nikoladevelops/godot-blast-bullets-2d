@@ -1,5 +1,7 @@
 import filecmp
+import os
 import re
+import sys
 from pathlib import Path
 
 from paths import get_gdextension_file_path, get_plugin_dir
@@ -15,8 +17,23 @@ def sync_gdextension_to_target_project() -> None:
     if not source_path.exists():
         return
 
+    # A CI runner has no target project: config.json holds a developer's machine
+    # path there, and creating it failed the release job (Permission denied).
+    if os.environ.get("CI"):
+        print("Skipping target project synchronization (CI/Runner environment detected).")
+        return
+
     plugin_dir = get_plugin_dir()
-    plugin_dir.mkdir(parents=True, exist_ok=True)
+    project_dir = plugin_dir.parent.parent
+    if not project_dir.is_dir():
+        print(f"Warning: target Godot project not found at {project_dir}, skipping manifest sync.", file=sys.stderr)
+        return
+
+    try:
+        plugin_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print(f"Warning: could not create plugin dir {plugin_dir}: {e}", file=sys.stderr)
+        return
 
     dest_path = plugin_dir / source_path.name
     import_file_path = Path(f"{dest_path}.import")
@@ -114,7 +131,7 @@ def force_editor_target_to_release(file_path: Path | None = None) -> None:
     set_editor_target_mode("release", file_path=file_path, sync=False)
 
 
-def set_reloadable(reloadable: bool, file_path: Path | None = None) -> None:
+def set_reloadable(reloadable: bool, file_path: Path | None = None, sync: bool = True) -> None:
     """
     Updates or inserts the `reloadable` key under [configuration]
     in the .gdextension manifest using strict lowercase booleans (reloadable = true / false).
@@ -142,7 +159,8 @@ def set_reloadable(reloadable: bool, file_path: Path | None = None) -> None:
             updated_content = f'[configuration]\nreloadable = {value_str}\n\n' + content
 
     target_path.write_text(updated_content, encoding="utf-8")
-    sync_gdextension_to_target_project()
+    if sync:
+        sync_gdextension_to_target_project()
 
 
 def get_target_gdextension_path(custom_path: Path | None = None) -> Path:

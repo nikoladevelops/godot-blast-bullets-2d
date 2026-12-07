@@ -101,6 +101,7 @@ is not an explanation; skipping a step is.
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
 python3 tools/run_tests.py                                       # 273 files / 3107 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
+python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
 python3 tools/probe.py -c 'probe("x", AtlasTexture.new().get_size())'  # ask the engine / the built plugin (§2.2); hangs still show progress
@@ -1768,6 +1769,13 @@ project's `.so`). For quick numeric comparisons load two
   `link_godot.py`.
 - `setup.py`: interactive menu (Godot paths/versions, project folder,
   rename, icons, docs, builds, profiles, LTO, export zip, tutorials).
+- Web: `emscripten_versions.py` (THE table: the Emscripten of Godot's official web export
+  templates per Godot version, from godotengine/build-containers `Dockerfile.web`: 4.5 4.0.10,
+  4.6/4.7 4.0.20, 4.8 6.0.12; NOT godot's `web_builds.yml` EM_VERSION, which is its CI;
+  `build-plugin.yml` reads it too), `compile_web_build.py` (refuses a mismatched emcc). The
+  build uses the row of `config.json`'s Godot (4.5: the minimum): measured 2026-12-07, the
+  4.0.10 release `.wasm` (threads on and off) loads and fires in headless Firefox under the
+  official 4.7.2 (Emscripten 4.0.20) and 4.8-rc2 (6.0.12) web templates.
 - Build: `compile_debug_build.py` / `compile_release_build.py` (both write
   the build stamp on success) / `clean_build.py` / `select_build_profile.py`
   / `edit_build_profile.py` / `change_lto_mode.py` / `toggle_editor_target.py`
@@ -1807,7 +1815,11 @@ project's `.so`). For quick numeric comparisons load two
 - Plugin: `renaming.py`, `update_icons.py` (copies `icons/*.svg`, named exactly like the class,
   into the addon and writes the `[icons]` block of the .gdextension; it clears only those icons'
   import cache: re-import the project afterwards), `export_plugin.py`,
-  `generate_xml_docs.py`, `gdextension_file_helper.py`, `apple_helpers.py`,
+  `check_release_package.py` (the release workflow runs it on `addons/<name>` before zipping:
+  every manifest path present, `reloadable = false`, no `template_debug`, no build leftovers),
+  `generate_xml_docs.py`, `gdextension_file_helper.py` (its target-project sync never runs on a
+  CI runner (`CI` set) and never creates a missing project: `tools/config.json` holds a
+  developer's machine path), `apple_helpers.py`,
   `git_helpers.py`, `scons_helpers.py` + `scons_build_helpers.py`,
   `tutorials.py`.
 
