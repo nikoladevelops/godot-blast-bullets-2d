@@ -217,7 +217,7 @@ jobs:
       - name: Setup SCons
         shell: bash
         run: |
-          python -m pip install scons==4.4.0
+          python -m pip install --upgrade scons
           scons --version
 
       - name: Check the active Emscripten version
