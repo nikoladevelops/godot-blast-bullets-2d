@@ -593,3 +593,33 @@ func test_the_test_lab_runs_every_control() -> void:
 	Engine.max_fps = 0
 	get_tree().physics_interpolation = false
 	get_tree().debug_collisions_hint = false
+
+
+## The lab's enemy ship and turret fire their inspector-set bullet data
+## (ship_bullets.tres / turret_bullets.tres) through spawn_volley: each enemy
+## fires its own copy, so a mask change reaches one enemy and never the file.
+func test_the_lab_enemies_fire_their_bullet_data() -> void:
+	var lab_factory := factory
+	var target := Node2D.new()
+	add(target)
+	var shipfile: BulletVolleyData2D = load("res://test_lab/enemies/enemy_ship/ship_bullets.tres")
+	for path: String in ["res://test_lab/enemies/enemy_ship/enemy_ship.tscn", "res://test_lab/enemies/enemy_turret/enemy_turret.tscn"]:
+		var enemy: AbstractEnemy = (load(path) as PackedScene).instantiate()
+		enemy.factory = lab_factory
+		enemy.target = target
+		enemy.position = Vector2(300, 300)
+		add(enemy)
+		await idle(1)
+		var data: BulletVolleyData2D = enemy.get("bullets_data")
+		assert_not_null(data, "%s has its bullet data" % path)
+		assert_not_null(data.sprite_frames, "%s: the bullets have art" % path)
+		assert_true(data.shared_bullets_custom_data is DamageData, "%s: the bullets carry damage" % path)
+		assert_eq(data.collision_mask, BulletVolleyData2D.calculate_bitmask([1, 3]), "%s: the spawner's default mask" % path)
+		var volleys_before := lab_factory.debug_get_active_volleys_amount()
+		enemy.call("shoot")
+		assert_eq(lab_factory.debug_get_active_volleys_amount(), volleys_before + 1, "%s fires one volley" % path)
+		enemy.set_bullet_collision_mask([1])
+		assert_eq(data.collision_mask, 1, "%s: the mask changes on the enemy" % path)
+	assert_eq(shipfile.collision_mask, BulletVolleyData2D.calculate_bitmask([1, 3]), "the shared file keeps its mask")
+	await idle(2)
+

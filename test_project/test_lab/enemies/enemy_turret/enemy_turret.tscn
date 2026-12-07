@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_base.png" id="1_me7l0"]
 [ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_gun.png" id="2_wqeu6"]
 [ext_resource type="PackedScene" uid="uid://d17ruamw4uuqo" path="res://test_lab/components/health_bar_component/health_bar_component.tscn" id="4_1br1k"]
-[ext_resource type="SpriteFrames" uid="uid://dm6fv2ulo5qm6" path="res://test_lab/enemies/enemy_bullet_sprite_frames.tres" id="5_6vbbr"]
+[ext_resource type="BulletVolleyData2D" path="res://test_lab/enemies/enemy_turret/turret_bullets.tres" id="5_6vbbr"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hvh1d"]
 radius = 399.212
@@ -20,6 +20,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("1_3gihl")
+bullets_data = ExtResource("5_6vbbr")
 
 [node name="TurretBase" type="Sprite2D" parent="." unique_id=72497411]
 scale = Vector2(0.75, 0.75)
@@ -59,10 +60,6 @@ collision_mask = 0
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" unique_id=2071477083]
 position = Vector2(0, -3)
 shape = SubResource("CircleShape2D_mpoao")
-
-[node name="BulletAnimatedSprite" type="AnimatedSprite2D" parent="." unique_id=470460003]
-visible = false
-sprite_frames = ExtResource("5_6vbbr")
 
 [connection signal="body_entered" from="DetectArea2D" to="." method="_on_detect_area_2d_body_entered"]
 [connection signal="body_exited" from="DetectArea2D" to="." method="_on_detect_area_2d_body_exited"]

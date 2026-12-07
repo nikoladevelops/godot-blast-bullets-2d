@@ -37,8 +37,8 @@ extends AbstractEnemy
 @onready var right_marker:Marker2D = $AnimatedSprite2D/RightMarker2D
 @onready var center_marker:Marker2D = $AnimatedSprite2D/CenterMarker2D
 
-# The bullet data used to spawn bullets from
-var bullets_data:BulletVolleyData2D
+# The bullet data used to spawn bullets from (ship_bullets.tres: look, hitbox, speed, damage, sparks)
+@export var bullets_data:BulletVolleyData2D
 
 # Whether the ship should shoot two bullets at a time or not
 var is_shooting_two_at_a_time:bool
@@ -73,33 +73,9 @@ func _ready() -> void:
 	
 	calculate_new_direction()
 	
-	# Set up bullets data
-	bullets_data = BulletVolleyData2D.new()
-	
-	bullets_data.sprite_frames = $BulletAnimatedSprite.sprite_frames
-	
-	bullets_data.texture_size = Vector2(100,100)
-	# The plasma rocket's body (the art faces right) at this texture size
-	var hitbox := RectangleShape2D.new()
-	hitbox.size = Vector2(78, 18)
-	bullets_data.collision_shape = hitbox
-	
-	bullets_data.max_life_time = 5
-	
-	var sp_data:BulletSpeedData2D = BulletSpeedData2D.new()
-	sp_data.speed = 200
-	sp_data.max_speed = 300
-	sp_data.acceleration = 5
-	
-	var dmg_data:DamageData = DamageData.new()
-	dmg_data.base_damage = 1
-	
-	bullets_data.shared_bullets_custom_data = dmg_data
-	
-	bullets_data.collision_layer = BulletVolleyData2D.calculate_bitmask([4])
+	# Every ship fires its own copy of the inspector-set data: the lab changes the mask per enemy
+	bullets_data = bullets_data.duplicate()
 	bullets_data.collision_mask = BulletVolleyData2D.calculate_bitmask(default_bullet_collision_mask)
-	bullets_data.monitorable=true # Monitorable allows for these bullets to be detected by other areas
-	bullets_data.effect_layers = HIT_SPARKS
 
 func _physics_process(delta: float) -> void:
 	calculate_new_direction()
@@ -113,7 +89,6 @@ func _physics_process(delta: float) -> void:
 func shoot()->void:
 	if can_shoot:
 		bullets_data.transforms = get_marker_transforms()
-		bullets_data.all_bullet_speed_data = get_speed_data()
 		var bullets_multi:BulletVolley2D = factory.spawn_volley(bullets_data)
 		if bullets_multi != null: # null when refused (the error says why)
 			bullets_multi.all_bullets_set_attachment(BULLET_ATTACHMENT, Vector2(-30, 0))
@@ -154,17 +129,6 @@ func get_marker_transforms()->Array[Transform2D]:
 	
 	var center_transf = Transform2D(center_marker.global_transform.get_rotation(), center_marker.global_transform.origin)
 	return [AbstractEnemy.ahead_of_muzzle(center_transf, bullets_data)]
-
-func get_speed_data()->Array[BulletSpeedData2D]:
-	var sp_data:BulletSpeedData2D = BulletSpeedData2D.new()
-	sp_data.speed = 200
-	sp_data.max_speed = 300
-	sp_data.acceleration = 5
-	
-	if is_shooting_two_at_a_time:
-		return [sp_data,sp_data]
-	else:
-		return [sp_data]
 
 # When the player enters the detection radius
 func _on_follow_target_radius_area_2d_body_entered(body: Node2D) -> void:

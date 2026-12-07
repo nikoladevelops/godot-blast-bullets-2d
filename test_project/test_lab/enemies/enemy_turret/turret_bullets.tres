@@ -1,0 +1,30 @@
+[gd_resource type="BulletVolleyData2D" format=3]
+
+[ext_resource type="EffectLayerData2D" path="res://test_lab/effects/enemy_hit_spark_effect.tres" id="1_n5dbw"]
+[ext_resource type="EffectLayerData2D" path="res://test_lab/effects/enemy_kill_spark_effect.tres" id="2_jkps4"]
+[ext_resource type="Script" path="res://test_lab/data/DamageData.gd" id="3_108el"]
+[ext_resource type="SpriteFrames" path="res://test_lab/enemies/enemy_bullet_sprite_frames.tres" id="4_i5ol3"]
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1dtg6"]
+speed = 200.0
+max_speed = 3000.0
+acceleration = 1500.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jokyc"]
+size = Vector2(110, 26)
+
+[sub_resource type="Resource" id="Resource_6kbgb"]
+script = ExtResource("3_108el")
+base_damage = 7
+
+[resource]
+sprite_frames = ExtResource("4_i5ol3")
+texture_size = Vector2(142, 142)
+all_bullet_speed_data = Array[BulletSpeedData2D]([SubResource("BulletSpeedData2D_1dtg6")])
+tile_all_bullet_speed_data = true
+collision_layer = 8
+collision_mask = 5
+collision_shape = SubResource("RectangleShape2D_jokyc")
+monitorable = true
+shared_bullets_custom_data = SubResource("Resource_6kbgb")
+effect_layers = Array[EffectLayerData2D]([ExtResource("1_n5dbw"), ExtResource("2_jkps4")])

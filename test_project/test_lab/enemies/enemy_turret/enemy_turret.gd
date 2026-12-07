@@ -17,43 +17,18 @@ var can_shoot:bool
 # Whether the turret can rotate and look at the player / track him
 var can_look_at:bool
 
-# The bullets data of the enemy
-var bullets_data:BulletVolleyData2D
+# The bullets data of the enemy (turret_bullets.tres: look, hitbox, speed, damage, sparks)
+@export var bullets_data:BulletVolleyData2D
 
 func _ready() -> void:
 	health_bar = get_node("HealthBar")
 	health_bar.set_up(max_health)
 	health_bar.visible = false # Set it by default to be invisible
-	
-	
-	bullets_data = BulletVolleyData2D.new()
 
-	bullets_data.sprite_frames = $BulletAnimatedSprite.sprite_frames
-	
-	bullets_data.texture_size = Vector2(142,142)
-	bullets_data.effect_layers = HIT_SPARKS
-	# The plasma rocket's body (the art faces right): about 120 x 30 px at this texture size
-	var hitbox := RectangleShape2D.new()
-	hitbox.size = Vector2(110, 26)
-	bullets_data.collision_shape = hitbox
-	bullets_data.max_life_time = 2
-	
-	var sp_data:BulletSpeedData2D = BulletSpeedData2D.new()
-	sp_data.speed = 200
-	sp_data.max_speed = 3000
-	sp_data.acceleration = 1500
-	
-	bullets_data.all_bullet_speed_data = [sp_data]
-	
-	var dmg_data:DamageData = DamageData.new()
-	dmg_data.base_damage = 7
-	
-	bullets_data.shared_bullets_custom_data = dmg_data
-	
-	bullets_data.collision_layer = BulletVolleyData2D.calculate_bitmask([4])
+	# Every turret fires its own copy of the inspector-set data: the lab changes the mask per enemy
+	bullets_data = bullets_data.duplicate()
 	bullets_data.collision_mask = BulletVolleyData2D.calculate_bitmask(default_bullet_collision_mask)
-	bullets_data.monitorable=true # Monitorable allows for these bullets to be detected by other areas
-	
+
 func _physics_process(_delta: float) -> void:
 	if can_look_at:
 		turret_gun.look_at(target.global_position) # the gun art points along +X

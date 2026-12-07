@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://vmu7hbo17mwy" path="res://test_lab/enemies/enemy_ship/enemy_ship.gd" id="1_vp35s"]
 [ext_resource type="PackedScene" uid="uid://d17ruamw4uuqo" path="res://test_lab/components/health_bar_component/health_bar_component.tscn" id="2_eiqo5"]
-[ext_resource type="SpriteFrames" uid="uid://dm6fv2ulo5qm6" path="res://test_lab/enemies/enemy_bullet_sprite_frames.tres" id="8_5vb7x"]
+[ext_resource type="BulletVolleyData2D" path="res://test_lab/enemies/enemy_ship/ship_bullets.tres" id="8_5vb7x"]
 [ext_resource type="Texture2D" path="res://shared/art/enemy_ship/idle_01.png" id="art_idle_01"]
 [ext_resource type="Texture2D" path="res://shared/art/enemy_ship/idle_02.png" id="art_idle_02"]
 [ext_resource type="Texture2D" path="res://shared/art/enemy_ship/idle_03.png" id="art_idle_03"]
@@ -92,6 +92,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("1_vp35s")
+bullets_data = ExtResource("8_5vb7x")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=202931782]
 visible = false
@@ -132,10 +133,6 @@ rotation = -1.5708
 
 [node name="ShootTimer" type="Timer" parent="." unique_id=2123705527]
 one_shot = true
-
-[node name="BulletAnimatedSprite" type="AnimatedSprite2D" parent="." unique_id=1682853447 groups=["enemy"]]
-visible = false
-sprite_frames = ExtResource("8_5vb7x")
 
 [connection signal="body_entered" from="FollowTargetRadiusArea2D" to="." method="_on_follow_target_radius_area_2d_body_entered"]
 [connection signal="body_exited" from="FollowTargetRadiusArea2D" to="." method="_on_follow_target_radius_area_2d_body_exited"]
