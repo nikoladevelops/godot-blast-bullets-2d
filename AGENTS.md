@@ -1817,9 +1817,8 @@ project's `.so`). For quick numeric comparisons load two
   import cache: re-import the project afterwards), `export_plugin.py`,
   `check_release_package.py` (the release workflow runs it on `addons/<name>` before zipping:
   every manifest path present, `reloadable = false`, no `template_debug`, no build leftovers),
-  `generate_xml_docs.py`, `gdextension_file_helper.py` (its target-project sync never runs on a
-  CI runner (`CI` set) and never creates a missing project: `tools/config.json` holds a
-  developer's machine path), `apple_helpers.py`,
+  `generate_xml_docs.py`, `gdextension_file_helper.py` (its target-project sync never creates a
+  missing project: `tools/config.json` holds a developer's machine path, which a CI runner lacks), `apple_helpers.py`,
   `git_helpers.py`, `scons_helpers.py` + `scons_build_helpers.py`,
   `tutorials.py`.
 

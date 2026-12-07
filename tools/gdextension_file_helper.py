@@ -1,5 +1,4 @@
 import filecmp
-import os
 import re
 import sys
 from pathlib import Path
@@ -17,14 +16,10 @@ def sync_gdextension_to_target_project() -> None:
     if not source_path.exists():
         return
 
-    # A CI runner has no target project: config.json holds a developer's machine
-    # path there, and creating it failed the release job (Permission denied).
-    if os.environ.get("CI"):
-        print("Skipping target project synchronization (CI/Runner environment detected).")
-        return
-
     plugin_dir = get_plugin_dir()
     project_dir = plugin_dir.parent.parent
+    # Never create the project itself: config.json holds a developer's machine path
+    # (a CI runner has none of it: creating it failed the release job).
     if not project_dir.is_dir():
         print(f"Warning: target Godot project not found at {project_dir}, skipping manifest sync.", file=sys.stderr)
         return
