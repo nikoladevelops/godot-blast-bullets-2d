@@ -115,16 +115,11 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
       - name: Clear all caches
-        if: ${{ github.event.inputs.clear_all_cache == 'true' }}
-        run: |
-          echo "About to clear all caches"
-          gh cache delete --all --succeed-on-no-caches
-          echo "Clear completed"
+        if: ${{ inputs.clear_all_cache }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh cache delete --all --succeed-on-no-caches -R "$GITHUB_REPOSITORY"
 
   build:
     needs: [init-config, clear-cache]
@@ -137,14 +132,14 @@ jobs:
             { platform: linux, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
             { platform: linux, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
             { platform: linux, arch: arm64, os: ubuntu-22.04-arm, lto_input: "${{ github.event.inputs.lto_linux }}" },
-            { platform: windows, arch: x86_32, os: windows-latest, lto_input: "${{ github.event.inputs.lto_windows }}" },
-            { platform: windows, arch: x86_64, os: windows-latest, lto_input: "${{ github.event.inputs.lto_windows }}" },
-            { platform: windows, arch: arm64, os: windows-latest, lto_input: "${{ github.event.inputs.lto_windows }}" },
-            { platform: macos, arch: universal, os: macos-latest, lto_input: "${{ github.event.inputs.lto_macos }}" },
+            { platform: windows, arch: x86_32, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows }}" },
+            { platform: windows, arch: x86_64, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows }}" },
+            { platform: windows, arch: arm64, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows }}" },
+            { platform: macos, arch: universal, os: macos-15, lto_input: "${{ github.event.inputs.lto_macos }}" },
             { platform: android, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android }}" },
             { platform: android, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android }}" },
             { platform: android, arch: arm64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android }}" },
-            { platform: ios, arch: arm64, os: macos-latest, lto_input: "${{ github.event.inputs.lto_ios }}" },
+            { platform: ios, arch: arm64, os: macos-15, lto_input: "${{ github.event.inputs.lto_ios }}" },
             { platform: web, arch: wasm32, os: ubuntu-22.04, threads: "no", lto_input: "${{ github.event.inputs.lto_web }}" },
             { platform: web, arch: wasm32, os: ubuntu-22.04, threads: "yes", lto_input: "${{ github.event.inputs.lto_web_threads }}" }
           ]
@@ -155,6 +150,9 @@ jobs:
       CI: "true"
 
     runs-on: ${{ matrix.target.os }}
+    permissions:
+      contents: read
+      actions: write # keep one SCons cache per target and branch
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -220,14 +218,6 @@ jobs:
           python -m pip install --upgrade scons
           scons --version
 
-      - name: Check the active Emscripten version
-        if: ${{ matrix.target.platform == 'web' }}
-        shell: bash
-        run: |
-          have=$(emcc --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
-          echo "emcc $have, wanted ${{ steps.emver.outputs.version }}"
-          [ "$have" = "${{ steps.emver.outputs.version }}" ]
-
       # The MSVC developer environment (what msvc-dev-cmd does, without its Node 20
       # runtime): vcvarsall for the target arch, every variable it changed exported.
       - name: Setup MSVC Environment (Windows)
@@ -249,111 +239,61 @@ jobs:
           }
           Write-Host "MSVC environment: $arch from $vs"
 
-      - name: Set SCONS_CACHE
-        if: ${{ github.event.inputs.use_cache == 'true' }}
-        shell: bash
-        run: echo "SCONS_CACHE=${{ github.workspace }}/.scons-cache/${{ steps.set-build-name.outputs.cache_name }}" >> $GITHUB_ENV
-
-      - name: Restore .scons_cache
-        if: ${{ github.event.inputs.use_cache == 'true' }}
+      # The SCons cache (use_cache): restored from the newest cache of this target on this
+      # branch (else the default branch), saved after a green build only when something
+      # changed, then older caches of the target and branch are deleted. tools/ci_build.py
+      # prunes the cache to the files the build used, so it never grows past one build.
+      - name: Restore the SCons cache
+        id: cache
+        if: ${{ inputs.use_cache }}
         uses: actions/cache/restore@v5
         with:
-          path: ${{ github.workspace }}/.scons-cache/${{ steps.set-build-name.outputs.cache_name }}
+          path: .scons-cache/${{ steps.set-build-name.outputs.cache_name }}
           key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
             ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-
             ${{ steps.set-build-name.outputs.cache_name }}-
 
-      - name: Inspect Active Compiler Toolchain
-        shell: bash
-        run: |
-          echo "=================================================="
-          echo "Platform: ${{ matrix.target.platform }}"
-          echo "Architecture: ${{ matrix.target.arch }}"
-          echo "Operating System Runner: ${{ matrix.target.os }}"
-          if [ "${{ matrix.target.platform }}" = "windows" ]; then
-            echo "Compiler Info:"
-            cl.exe 2>&1 || true
-            which cl.exe || true
-          elif [ "${{ matrix.target.platform }}" = "linux" ] || [ "${{ matrix.target.platform }}" = "android" ]; then
-            echo "GCC Version:"
-            gcc --version || true
-            echo "G++ Version:"
-            g++ --version || true
-          elif [ "${{ matrix.target.platform }}" = "macos" ] || [ "${{ matrix.target.platform }}" = "ios" ]; then
-            echo "Clang Version:"
-            clang --version || true
-          elif [ "${{ matrix.target.platform }}" = "web" ]; then
-            echo "Emscripten Version:"
-            emcc --version || true
-          fi
-          echo "=================================================="
+      # Prints a summary (progress, warnings, and on failure the error lines); the whole
+      # output goes to build.log, uploaded below when the build fails.
+      - name: Build
+        env:
+          SCONS_CACHE: ${{ inputs.use_cache && format('{0}/.scons-cache/{1}', github.workspace, steps.set-build-name.outputs.cache_name) || '' }}
+        run: python tools/ci_build.py build --platform=${{ matrix.target.platform }} --arch=${{ matrix.target.arch }} --target=${{ matrix.target-type }} --lto=${{ matrix.target.lto_input }} --threads=${{ matrix.target.threads }} --emscripten=${{ steps.emver.outputs.version }} --log=build.log
 
-      - name: Build GDExtension (Windows MSVC)
-        if: ${{ matrix.target.platform == 'windows' }}
-        shell: pwsh
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install scons
+      - name: Upload the build log
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-log-${{ steps.set-build-name.outputs.build_name }}
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
-          # Add Python Scripts directory to PATH so 'scons' is available as a command
-          $pythonScriptsPath = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
-          Write-Host "Adding Python Scripts to PATH: $pythonScriptsPath"
-          $env:PATH = "$env:PATH;$pythonScriptsPath"
-
-          # Verify scons is accessible
-          scons --version
-
-          if ($env:SCONS_CACHE) {
-              $env:SCONS_CACHE = [System.IO.Path]::GetFullPath($env:SCONS_CACHE)
-              if (!(Test-Path $env:SCONS_CACHE)) {
-                  New-Item -ItemType Directory -Force -Path $env:SCONS_CACHE | Out-Null
-              }
-          }
-
-          $ltoFlag = ""
-          if ("${{ matrix.target.lto_input }}" -ne "none") {
-              $ltoFlag = " lto=${{ matrix.target.lto_input }}"
-          }
-
-          $sconsCmd = "scons target=${{ matrix.target-type }} platform=windows arch=${{ matrix.target.arch }} precision=single$ltoFlag"
-          Write-Host "Running: $sconsCmd"
-          Invoke-Expression $sconsCmd
-          # Invoke-Expression does not fail the step on its own: propagate scons' exit code.
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Build GDExtension (Non-Windows)
-        if: ${{ matrix.target.platform != 'windows' }}
-        shell: bash
-        run: |
-          THREADS_FLAG=""
-          if [ "${{ matrix.target.platform }}" = "web" ]; then
-            THREADS_FLAG=" threads=${{ matrix.target.threads }}"
-          fi
-
-          LTO_FLAG=""
-          if [ "${{ matrix.target.lto_input }}" != "none" ]; then
-            LTO_FLAG=" lto=${{ matrix.target.lto_input }}"
-          fi
-
-          scons target=${{ matrix.target-type }} \
-                platform=${{ matrix.target.platform }} \
-                arch=${{ matrix.target.arch }} \
-                precision=single \
-                $THREADS_FLAG \
-                $LTO_FLAG
-
-      - name: Save .scons_cache
-        if: ${{ github.event.inputs.use_cache == 'true' }}
+      - name: Save the SCons cache
+        id: save-cache
+        if: ${{ inputs.use_cache && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
-          path: ${{ github.workspace }}/.scons-cache/${{ steps.set-build-name.outputs.cache_name }}
+          path: .scons-cache/${{ steps.set-build-name.outputs.cache_name }}
           key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
 
-      - name: Windows - Delete compilation files
-        if: ${{ matrix.target.platform == 'windows' }}
-        shell: pwsh
-        run: Get-ChildItem bin -Recurse -Include *.exp,*.lib,*.pdb -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+      - name: Delete older SCons caches of this target
+        if: ${{ inputs.use_cache && steps.save-cache.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.set-build-name.outputs.cache_name }}
+          KEY: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
+        run: |
+          # Only once the new cache is really stored (a failed upload keeps the old ones).
+          if [ -z "$(gh cache list -R "$GITHUB_REPOSITORY" --key "$KEY" --json key --jq '.[].key')" ]; then
+            echo "The new cache is not listed (yet): keeping the older ones."; exit 0
+          fi
+          gh cache list -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$NAME-" --limit 100 --json id,key \
+            --jq ".[] | select(.key != \"$KEY\") | .id" | while read -r id; do
+            gh cache delete -R "$GITHUB_REPOSITORY" "$id" && echo "Deleted the older cache $id"
+          done
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v6
@@ -383,21 +323,12 @@ jobs:
           CI: "true"
         run: |
           set -euo pipefail
-
-          # Validate plugin name early: the paths below interpolate it.
-          case "${{ env.PLUGIN_NAME }}" in
-            ''|*[!a-z0-9_]*|[0-9]*)
-              echo "ERROR: PLUGIN_NAME '${{ env.PLUGIN_NAME }}' is not lowercase alnum+underscore." >&2
-              exit 1
-              ;;
-          esac
-
           STAGING_DIR="addons/${{ env.PLUGIN_NAME }}"
           rm -rf addons
           mkdir -p "$STAGING_DIR/bin"
 
-          # Each artifact holds the build's bin/ folder: <artifact>/<platform>/...
-          # (or <artifact>/bin/<platform>/... depending on the upload-artifact version).
+          # upload-artifact stores directory uploads as <artifact>/bin/<plat>;
+          # accept that layout first, fall back to <artifact>/<plat>.
           for platform_dir in artifacts/*; do
             [ -d "$platform_dir" ] || continue
             if [ -d "$platform_dir/bin" ]; then
@@ -412,14 +343,24 @@ jobs:
             done
           done
 
+          # Validate plugin name early: paths below interpolate it unsanitized,
+          # while the manifest helper sanitizes (fallback plugin_name). A mismatch
+          # would silently ship a zip without its .gdextension manifest.
+          case "${{ env.PLUGIN_NAME }}" in
+            ''|*[!a-z0-9_]*|[0-9]*)
+              echo "ERROR: PLUGIN_NAME '${{ env.PLUGIN_NAME }}' is not lowercase alnum+underscore." >&2
+              exit 1
+              ;;
+          esac
+
           # Copy icons folder if it exists
           if [ -d "icons" ]; then
             cp -R "icons" "$STAGING_DIR/icons"
           fi
 
           # Release-only manifest: editor (.debug) entries point at the release builds,
-          # and a shipped plugin never hot-reloads (an editor's first launch hot-reloaded
-          # it and corrupted the heap). sync=False: a runner has no target project.
+          # and a shipped plugin never hot-reloads (a hot reload at an editor's first
+          # launch corrupted the heap). sync=False: a runner has no target project.
           python3 -c "from tools.gdextension_file_helper import force_editor_target_to_release, set_reloadable; force_editor_target_to_release(); set_reloadable(False, sync=False)"
 
           # Copy .gdextension manifest (fail: a zip without it is useless).
@@ -430,17 +371,21 @@ jobs:
             exit 1
           fi
 
-          # Copy the first README / LICENSE variant if one exists
-          readme_file=$(find . -maxdepth 1 -iname "readme*" -type f | sort | head -n 1)
-          if [ -n "$readme_file" ]; then
-            cp "$readme_file" "$STAGING_DIR/"
-            echo "Included README: $readme_file"
-          fi
-          license_file=$(find . -maxdepth 1 -iname "license*" -type f | sort | head -n 1)
-          if [ -n "$license_file" ]; then
-            cp "$license_file" "$STAGING_DIR/"
-            echo "Included LICENSE: $license_file"
-          fi
+          # Safely copy any README variant if it exists
+          find . -maxdepth 1 -iname "readme*" -type f | head -n 1 | while read -r readme_file; do
+            if [ -n "$readme_file" ] && [ -f "$readme_file" ]; then
+              cp "$readme_file" "$STAGING_DIR/"
+              echo "Included README: $readme_file"
+            fi
+          done
+
+          # Safely copy any LICENSE variant if it exists
+          find . -maxdepth 1 -iname "license*" -type f | head -n 1 | while read -r license_file; do
+            if [ -n "$license_file" ] && [ -f "$license_file" ]; then
+              cp "$license_file" "$STAGING_DIR/"
+              echo "Included LICENSE: $license_file"
+            fi
+          done
 
       - name: Check release package
         run: |
@@ -463,14 +408,14 @@ jobs:
       # anyone can unzip it, open it in Godot and try the plugin (tools/export_test_project.py;
       # developer-only folders are listed in tools/test_project_zip_exclude.txt).
       - name: Export test project zip
-        if: ${{ github.event.inputs.export_test_project != 'false' }}
+        if: ${{ inputs.export_test_project }}
         run: |
           set -euo pipefail
           python3 tools/export_test_project.py --addon "addons/${{ env.PLUGIN_NAME }}" --out "${{ env.PLUGIN_NAME }}_test_project.zip"
           unzip -l "${{ env.PLUGIN_NAME }}_test_project.zip" | tail -n 1
 
       - name: Upload test project artifact
-        if: ${{ github.event.inputs.export_test_project != 'false' }}
+        if: ${{ inputs.export_test_project }}
         uses: actions/upload-artifact@v6
         with:
           name: "test_project_unzip_me"

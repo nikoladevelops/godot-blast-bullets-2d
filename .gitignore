@@ -184,3 +184,6 @@ nbdist/
 
 # Claude Code: personal settings stay local; .claude/skills/ is shared
 .claude/settings.local.json
+
+# CI: the SCons cache folder and its usage list (tools/ci_build.py)
+.scons-cache*
