@@ -182,6 +182,8 @@ Requires **Godot 4.5 or newer**. Verified with the full test suite (3100 tests, 
 
 There is no plugin to enable: it is a GDExtension and loads by itself.
 
+To try it first, download `blastbullets2d_test_project.zip` from the same release, extract it and open `test_project/project.godot` in Godot: the plugin is already inside, with the examples, games and test lab.
+
 **Exporting from a script or CI?** With Godot 4.7, the very first `godot --headless --import` of a project that has never loaded the extension can end with an abort (exit code 134) *after* the import has finished. This is a Godot bug that every GDExtension triggers (Godot generates the extension's class docs from a deferred call that runs after its documentation data was freed at shutdown). The import is complete, so run it a second time: from then on it exits with 0.
 
 ## Your first boss in 5 minutes (no code)

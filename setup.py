@@ -42,6 +42,7 @@ SUBMENUS = {
         "items": [
             ("Hot Reloading Options", "toggle_reloadable.py"),
             ("Export Local Plugin Zip Release (Ready For Godot Asset Store)", "export_plugin.py"),
+            ("Export The Test Project Zip (Needs The Plugin Zip From The Option Above)", "export_test_project.py"),
             ("Tutorials And Help With Godot C++", "tutorials.py"),
         ],
     },
@@ -199,6 +200,8 @@ CLI_COMMANDS = {
     "build-debug": "compile_debug_build.py",
     "build-release": "compile_release_build.py",
     "build-web": "compile_web_build.py",
+    "export": "export_plugin.py",
+    "export-test-project": "export_test_project.py",
 }
 
 

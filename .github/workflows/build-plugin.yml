@@ -78,6 +78,10 @@ on:
         required: false
         type: boolean
         default: true
+      export_test_project:
+        description: "Also export the test project zip (the project with every built binary in addons/, ready to open)."
+        type: boolean
+        default: true
       clear_all_cache:
         description: "Clear All Cache: Clear all GitHub Actions caches before building."
         required: false
@@ -421,4 +425,22 @@ jobs:
         with:
           name: "finished_unzip_me"
           path: "${{ env.PLUGIN_NAME }}.zip"
+          retention-days: 1
+
+      # The test project with the checked addon above in addons/<plugin>, README and LICENSE:
+      # anyone can unzip it, open it in Godot and try the plugin (tools/export_test_project.py;
+      # developer-only folders are listed in tools/test_project_zip_exclude.txt).
+      - name: Export test project zip
+        if: ${{ github.event.inputs.export_test_project != 'false' }}
+        run: |
+          set -euo pipefail
+          python3 tools/export_test_project.py --addon "addons/${{ env.PLUGIN_NAME }}" --out "${{ env.PLUGIN_NAME }}_test_project.zip"
+          unzip -l "${{ env.PLUGIN_NAME }}_test_project.zip" | tail -n 1
+
+      - name: Upload test project artifact
+        if: ${{ github.event.inputs.export_test_project != 'false' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: "test_project_unzip_me"
+          path: "${{ env.PLUGIN_NAME }}_test_project.zip"
           retention-days: 1

@@ -1,0 +1,15 @@
+# Paths of the test project that stay out of the test project zip
+# (tools/export_test_project.py). One project-relative path per line; a trailing /
+# names a folder. The project's own addons/<plugin>/ is always replaced by the
+# packaged addon. Keep what a user needs to try the plugin; drop developer tooling.
+
+# Automated test suites and the GUT addon they run on
+tests/
+tests_meta/
+addons/gut/
+.gutconfig.json
+
+# Benchmarks, behavior snapshots and local results (tools/run_benchmarks.py, api_snapshot.py)
+benchmarks/
+snapshot/
+test_results/

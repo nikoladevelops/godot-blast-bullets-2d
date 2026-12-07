@@ -102,6 +102,7 @@ GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 
 python3 tools/run_tests.py                                       # 273 files / 3107 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
+python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
 python3 tools/probe.py -c 'probe("x", AtlasTexture.new().get_size())'  # ask the engine / the built plugin (§2.2); hangs still show progress
@@ -1828,6 +1829,17 @@ project's `.so`). For quick numeric comparisons load two
   missing project: `tools/config.json` holds a developer's machine path, which a CI runner lacks), `apple_helpers.py`,
   `git_helpers.py`, `scons_helpers.py` + `scons_build_helpers.py`,
   `tutorials.py`.
+- Shared with the Godot++ template, byte for byte (fix both): `SConstruct`,
+  `scons_build_helpers.py`, `apple_helpers.py`, `check_release_package.py`,
+  `export_test_project.py` (the test project zip: git-tracked files minus
+  `tools/test_project_zip_exclude.txt` (suites, GUT, benchmarks, snapshots), the packaged addon in
+  `addons/blastbullets2d/`, README + LICENSE; excluded editor plugins leave `project.godot`; a
+  `res://` reference to a missing file fails the export; CI artifact `test_project_unzip_me`).
+  `threads` defaults to `yes` like godot-cpp (until 2026-12-07 it was `no`: every desktop build
+  compiled godot-cpp without `THREADS_ENABLED`, its `Mutex` a no-op; snapshot IDENTICAL after the
+  switch, the plugin itself takes no locks). SConstruct refuses a config.json `godotVersion` that
+  disagrees with the manifest's `compatibility_minimum`. Apple framework assembly is `NoCache`: a
+  cache hit skipped deleting the temp `.dylib`, which then shipped (caught by the package check).
 
 ## 19. Final report template
 
