@@ -117,10 +117,13 @@ if __name__ == "__main__":
     print("(macOS and iOS targets will still require an Apple host or CI/CD workflow).\n")
     print("With the right setup, local packaging becomes a powerful workflow shortcut.")
     print("-" * 50 + "\n")
-    choice = input("Press Enter to package release, or type 'q' to quit: ").strip().lower()
+    # `python setup.py export` passes --yes (scripts, CI); without a terminal there is nobody to ask.
+    unattended = "--yes" in sys.argv or not sys.stdin.isatty()
+    choice = "" if unattended else input("Press Enter to package release, or type 'q' to quit: ").strip().lower()
     if choice == 'q':
         print("Quitting...")
         sys.exit(0)
 
     package_plugin_release()
-    input("\nPress Enter to continue...")
+    if not unattended:
+        input("\nPress Enter to continue...")

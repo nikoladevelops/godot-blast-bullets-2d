@@ -210,7 +210,9 @@ def run_cli(args) -> int:
     if command not in CLI_COMMANDS:
         print(f"Unknown command '{command}'. Commands: {', '.join(CLI_COMMANDS)} (no command = the menu).")
         return 2
-    return run_tool_script(CLI_COMMANDS[command])
+    # `export` never stops at its "press Enter" prompts from the command line.
+    extra = ["--yes"] if command == "export" else []
+    return run_tool_script(CLI_COMMANDS[command], [*extra, *args[1:]])
 
 
 if __name__ == "__main__":

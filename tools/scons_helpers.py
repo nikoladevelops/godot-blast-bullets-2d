@@ -21,10 +21,10 @@ def pause(message: str = "\nPress Enter to continue...") -> None:
         input(message)
 
 
-def run_tool_script(script_filename):
-    """Run a script from the tools folder and handle errors/output."""
+def run_tool_script(script_filename, args=()):
+    """Run a script from the tools folder (with optional arguments) and handle errors/output."""
     script_path = TOOLS_DIR / script_filename
-    result = subprocess.run([sys.executable, script_path], check=False)
+    result = subprocess.run([sys.executable, script_path, *args], check=False)
 
     if result.returncode != 0:
         print(result.stderr or "An error occurred.")
