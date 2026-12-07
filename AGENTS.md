@@ -1834,7 +1834,9 @@ project's `.so`). For quick numeric comparisons load two
   `scons_build_helpers.py`, `apple_helpers.py`, `check_release_package.py`, `ci_build.py` (CI
   builds: a summary instead of every compile line, the error lines and the full log artifact on
   failure, the SCons cache pruned to the files the build used, one cache per target and branch;
-  `.github/workflows/build-plugin.yml` differs from the template's only in its Emscripten lookup),
+  `.github/workflows/build-plugin.yml` differs from the template's only in its Emscripten lookup;
+  `.github/workflows/retry-unstarted-jobs.yml` re-runs a run whose every failed job GitHub never
+  started ("not acquired by Runner", no free macOS runner), twice at most, never a real failure),
   `export_test_project.py` (the test project zip: git-tracked files minus
   `tools/test_project_zip_exclude.txt` (suites, GUT, benchmarks, snapshots), the packaged addon in
   `addons/blastbullets2d/`, README + LICENSE; excluded editor plugins leave `project.godot`; a
