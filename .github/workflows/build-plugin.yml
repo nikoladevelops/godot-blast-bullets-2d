@@ -170,14 +170,14 @@ jobs:
       - name: Install multilib support
         if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'x86_32' }}
         run: |
-          sudo apt-get update && sudo apt-get install -y gcc-multilib g++-multilib
+          sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends gcc-multilib g++-multilib
 
       # Linux arm32: a real 32-bit ARM (armhf) cross compiler. godot-cpp adds no
       # arm32 flags for Linux, so a native arm64 compiler built an arm64 library.
       - name: Install ARM32 cross compiler
         if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'arm32' }}
         run: |
-          sudo apt-get update && sudo apt-get install -y g++-arm-linux-gnueabihf
+          sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends g++-arm-linux-gnueabihf
 
       # Web: the extension is a side module of Godot's web build, so it is built with
       # the Emscripten of Godot's official web export templates for the Godot version
