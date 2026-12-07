@@ -623,3 +623,72 @@ func test_the_lab_enemies_fire_their_bullet_data() -> void:
 	assert_eq(shipfile.collision_mask, BulletVolleyData2D.calculate_bitmask([1, 3]), "the shared file keeps its mask")
 	await idle(2)
 
+
+## The live inspector (an instanced scene in several examples): F2 opens it,
+## the picker lists the scene's plugin nodes, a nested resource opens and Back
+## returns, the search filters, Rescan keeps the selection.
+func test_the_live_inspector_opens_browses_and_filters() -> void:
+	var scene := await _play("res://examples/04_laser.tscn")
+	var inspector: LiveInspector = scene.find_children("*", "LiveInspector", true, false)[0]
+	var panel: Control = inspector.get_node("%Panel")
+	assert_false(panel.visible, "closed at start")
+	_key(KEY_F2, true)
+	_key(KEY_F2, false)
+	await idle(1)
+	assert_true(panel.visible, "F2 opens it")
+	var picker: OptionButton = inspector.get_node("%Picker")
+	assert_gt(picker.item_count, 1, "the factory and the spawners are listed")
+	var list: Control = inspector.get_node("%List")
+	assert_gt(list.get_child_count(), 0, "the first target's groups are shown")
+	var crumbs: Label = inspector.get_node("%Crumbs")
+	var first_crumb := crumbs.text
+	for i in picker.item_count: # open a spawner, then one of its resources
+		if picker.get_item_text(i).contains("LaserSpawner2D"): # the enemy lancer (the player's guns are BulletSpawner2D)
+			picker.select(i)
+			picker.item_selected.emit(i)
+			break
+	assert_string_contains(crumbs.text, "Spawner2D", "a spawner is open")
+	var opened := false
+	for b: Button in list.find_children("*", "Button", true, false):
+		if b.text.ends_with("  >"):
+			b.pressed.emit()
+			opened = true
+			break
+	assert_true(opened, "a nested resource can be opened")
+	assert_string_contains(crumbs.text, " / ", "the breadcrumb names the nested resource")
+	(inspector.get_node("%Back") as Button).pressed.emit()
+	assert_false(crumbs.text.contains(" / "), "Back returns to the spawner")
+	var search: LineEdit = inspector.get_node("%Search")
+	var rows_before := _visible_rows(list)
+	search.text = "helper_bullets_amount"
+	search.text_changed.emit(search.text)
+	var rows_found := _visible_rows(list)
+	assert_between(rows_found, 1, rows_before - 1, "the search keeps the matching row (and the Actions group)")
+	search.text = ""
+	search.text_changed.emit(search.text)
+	var selected := picker.selected
+	(inspector.find_child("Rescan", true, false) as Button).pressed.emit()
+	assert_eq(picker.selected, selected, "Rescan keeps the selection")
+	var shown_spawner: Node = null
+	for n: Node in scene.find_children("*", "PatternSpawner2D", true, false):
+		if crumbs.text.begins_with(String(n.name)):
+			shown_spawner = n
+	assert_not_null(shown_spawner, "the open spawner is found")
+	shown_spawner.queue_free() # an enemy dies while the inspector shows its gun
+	for i in 30:
+		await idle(1)
+	assert_eq(inspector.call("_current"), null, "a freed target reads as nothing")
+	(inspector.get_node("Toggle") as Button).pressed.emit()
+	assert_false(panel.visible, "the button closes it")
+	assert_ne(first_crumb, "", "the first target was named")
+	expect_no_errors()
+	scene.queue_free()
+	await idle(2)
+
+
+func _visible_rows(list: Control) -> int:
+	var shown := 0
+	for c: Control in list.find_children("*", "HBoxContainer", true, false):
+		if c.is_visible_in_tree():
+			shown += 1
+	return shown

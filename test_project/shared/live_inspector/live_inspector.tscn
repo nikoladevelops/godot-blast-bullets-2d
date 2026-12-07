@@ -1,6 +1,111 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://shared/live_inspector/live_inspector.gd" id="1_insp"]
+[ext_resource type="Theme" path="res://shared/live_inspector/inspector_theme.tres" id="2_theme"]
 
 [node name="LiveInspector" type="CanvasLayer"]
+layer = 50
 script = ExtResource("1_insp")
+
+[node name="Toggle" type="Button" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -190.0
+offset_top = 82.0
+offset_right = -12.0
+offset_bottom = 112.0
+grow_horizontal = 0
+focus_mode = 0
+theme = ExtResource("2_theme")
+text = "Inspector (F2)"
+
+[node name="Panel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -430.0
+offset_top = 118.0
+grow_horizontal = 0
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Rows" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Live Inspector"
+
+[node name="Hint" type="Label" parent="Panel/Rows"]
+modulate = Color(1, 1, 1, 0.6)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Every plugin property, live. Refused values keep the old one."
+
+[node name="PickRow" type="HBoxContainer" parent="Panel/Rows"]
+layout_mode = 2
+
+[node name="Picker" type="OptionButton" parent="Panel/Rows/PickRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+clip_text = true
+
+[node name="Rescan" type="Button" parent="Panel/Rows/PickRow"]
+layout_mode = 2
+focus_mode = 0
+text = "Rescan"
+
+[node name="Nav" type="HBoxContainer" parent="Panel/Rows"]
+layout_mode = 2
+
+[node name="Back" type="Button" parent="Panel/Rows/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "< Back"
+
+[node name="Crumbs" type="Label" parent="Panel/Rows/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+clip_text = true
+
+[node name="Search" type="LineEdit" parent="Panel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search properties..."
+clear_button_enabled = true
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Panel/Rows/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Status" type="Label" parent="Panel/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+
+[connection signal="pressed" from="Toggle" to="." method="_on_toggle_pressed"]
+[connection signal="item_selected" from="Panel/Rows/PickRow/Picker" to="." method="_open_target"]
+[connection signal="pressed" from="Panel/Rows/PickRow/Rescan" to="." method="_on_rescan_pressed"]
+[connection signal="pressed" from="Panel/Rows/Nav/Back" to="." method="_go_back"]
+[connection signal="text_changed" from="Panel/Rows/Search" to="." method="_on_search_text_changed"]

@@ -99,7 +99,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 273 files / 3100 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 273 files / 3107 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/run_tests.py --suite <substring> --full            # one area, every failure message unclipped
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
@@ -2604,7 +2604,7 @@ the editor: the script turns them into errors through a temporary
 | Assets | `shared/kit/{frames,effects,sounds,ui,fonts}`, `shared/{art,background,sound,live_inspector}/` | finished art, sounds, music and the shared resources (SpriteFrames, effect layers, sound entries, the UI theme); edit them in the editor. Read a windowed screenshot before keeping a look change |
 | Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 16 examples (`16_bullet_clash`: shots and a beam cancel orbs). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
 | Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose); `games/common/shooter/`: `shooter_game.gd` (one hit handler, lives, bombs, graze, gems), `enemy.gd` (fly / follow / die, aimed guns find the player), `boss.gd` + `boss_phase.gd` (each child of `Phases` is a phase, each child of a phase one attack: a spawner or a node of spawners), `level.gd` / `stage.gd` / `wave.gd` / `enemy_spawn.gd` / `formation.gd` (a level is a node tree; a stage starts when the previous one is clear), enemy scenes under `enemies/`, bosses under `<game>/bosses/`. Neon Bastion: `creeps/`, `towers/`, `board/` (pads, road, range ring), `waves/` (wave and creep-group nodes), `ui/build_menu.tscn`. Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
-| Test lab | `test_lab/` | `test_lab.tscn` (sidebar UI `benchmark_ui.tscn`, player, enemy spawners, attachments, effects, data): nodes get the factory, player and spawners as exported references, enemies are handed them by their spawner, attachments follow the Z Index control through the `lab_attachments` group. No global registry. `test_examples_run` presses every sidebar control |
+| Test lab | `test_lab/` | `test_lab.tscn` (sidebar UI `benchmark_ui.tscn`, player, enemy spawners, attachments, effects, data): nodes get the factory, player and spawners as exported references, enemies are handed them by their spawner, attachments follow the Z Index control through the `lab_attachments` group. No global registry. The enemy ship and turret show the code path (`spawn_volley`) with inspector-set data (`ship_bullets.tres`, `turret_bullets.tres`, duplicated per enemy: the lab edits the mask). `test_examples_run` presses every sidebar control |
 
 Facts learned building it:
 - HDR 2D is on (`rendering/viewport/hdr_2d`): a modulate above 1 blooms in
@@ -2618,6 +2618,12 @@ Facts learned building it:
   be sold sets `orphaned_volleys` to Clear.
 - A homing target path may name a node whose spawner is its child (the Halo
   tower orbits the tower itself: Homing Node Path + Orbiting).
+- GDScript: a typed read of a freed object (`var o: Object = arr.back()`) is a script error,
+  every frame: read it untyped and test `is_instance_valid` (the live inspector spammed it when
+  the spawner it showed died). The inspector's panel is `live_inspector.tscn`; only the property
+  rows are built in code (from `get_property_list()`). A gameplay marathon (every launcher scene,
+  random input, deaths through `die()`, scene swaps inside hit handlers) found it; freeing nodes a
+  game script holds (a boss's phase node) is a harness mistake, not a bug.
 - GDScript: `const S := BulletSpawner2D` is not a constant expression, a
   script function named `_set` clashes with `Object._set`, a Control has no
   `global_rotation` (a top-level Node2D holds a level health bar).

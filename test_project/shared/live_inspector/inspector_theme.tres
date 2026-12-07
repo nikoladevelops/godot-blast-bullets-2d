@@ -1,6 +1,7 @@
 [gd_resource type="Theme" format=3]
 
 [ext_resource type="FontFile" path="res://shared/kit/fonts/Exo2.ttf" id="1_cihap"]
+[ext_resource type="Texture2D" path="res://shared/live_inspector/checkbox_unchecked.svg" id="2_unchk"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x0gbu"]
 content_margin_left = 8.0
@@ -176,6 +177,7 @@ CheckBox/colors/font_color = Color(0.78431374, 0.83137256, 0.9254902, 1)
 CheckBox/colors/font_hover_color = Color(1, 1, 1, 1)
 CheckBox/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
 CheckBox/colors/font_pressed_color = Color(1, 1, 1, 1)
+CheckBox/icons/unchecked = ExtResource("2_unchk")
 CheckBox/styles/disabled = SubResource("StyleBoxFlat_rds0a")
 CheckBox/styles/focus = SubResource("StyleBoxEmpty_70ysa")
 CheckBox/styles/hover = SubResource("StyleBoxFlat_r4gif")

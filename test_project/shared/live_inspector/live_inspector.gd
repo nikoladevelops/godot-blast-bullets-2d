@@ -14,7 +14,6 @@ extends CanvasLayer
 var targets: Array = []
 var _manual_targets: Array = []
 
-const PANEL_WIDTH := 430.0
 const REFRESH_SEC := 0.25
 ## Base classes whose properties stay hidden (Node, CanvasItem, ... are not the plugin's API).
 const ENGINE_CATEGORIES := ["Node", "CanvasItem", "Node2D", "Resource", "RefCounted", "Object", "CanvasLayer", "Area2D", "CollisionObject2D"]
@@ -27,20 +26,13 @@ var _open_groups: Dictionary = {} # remembered per class: "Class/Group" -> bool
 var _refresh_left := REFRESH_SEC
 var _signature := ""
 
-var _panel: PanelContainer
-var _picker: OptionButton
-var _crumbs: Label
-var _back: Button
-var _search: LineEdit
-var _list: VBoxContainer
-var _status: Label
-var _toggle: Button
-
-
-func _ready() -> void:
-	layer = 50
-	_build_ui()
-	_panel.visible = false
+@onready var _panel: PanelContainer = %Panel
+@onready var _picker: OptionButton = %Picker
+@onready var _crumbs: Label = %Crumbs
+@onready var _back: Button = %Back
+@onready var _search: LineEdit = %Search
+@onready var _list: VBoxContainer = %List
+@onready var _status: Label = %Status
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -113,94 +105,18 @@ func _process(delta: float) -> void:
 		_pull(obj, r)
 
 
-# ------------------------------------------------------------------ UI skeleton
-func _build_ui() -> void:
-	var theme_res: Theme = load("res://shared/live_inspector/inspector_theme.tres")
-	_toggle = Button.new()
-	_toggle.text = "Inspector (F2)"
-	_toggle.theme = theme_res
-	_toggle.anchor_left = 1.0
-	_toggle.anchor_right = 1.0
-	_toggle.offset_left = -190.0
-	_toggle.offset_right = -12.0
-	_toggle.offset_top = 82.0
-	_toggle.offset_bottom = 112.0
-	_toggle.focus_mode = Control.FOCUS_NONE
-	_toggle.pressed.connect(func(): _set_open(not _panel.visible))
-	add_child(_toggle)
+# ------------------------------------------------------------------ UI (live_inspector.tscn)
+func _on_toggle_pressed() -> void:
+	_set_open(not _panel.visible)
 
-	_panel = PanelContainer.new()
-	_panel.theme = theme_res
-	_panel.anchor_left = 1.0
-	_panel.anchor_right = 1.0
-	_panel.anchor_bottom = 1.0
-	_panel.offset_left = -PANEL_WIDTH
-	_panel.offset_top = 118.0
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override(&"separation", 6)
-	_panel.add_child(v)
 
-	var title := Label.new()
-	title.text = "Live Inspector"
-	title.add_theme_font_size_override(&"font_size", 18)
-	v.add_child(title)
-	var hint := Label.new()
-	hint.text = "Every plugin property, live. Refused values keep the old one."
-	hint.add_theme_font_size_override(&"font_size", 11)
-	hint.modulate = Color(1, 1, 1, 0.6)
-	v.add_child(hint)
+func _on_rescan_pressed() -> void:
+	_discover()
+	_open_target(maxi(_picker.selected, 0))
 
-	var pick_row := HBoxContainer.new()
-	_picker = OptionButton.new()
-	_picker.focus_mode = Control.FOCUS_NONE
-	_picker.clip_text = true
-	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_picker.item_selected.connect(_open_target)
-	pick_row.add_child(_picker)
-	var rescan := Button.new()
-	rescan.text = "Rescan"
-	rescan.focus_mode = Control.FOCUS_NONE
-	rescan.pressed.connect(func():
-		_discover()
-		_open_target(maxi(_picker.selected, 0)))
-	pick_row.add_child(rescan)
-	v.add_child(pick_row)
 
-	var nav := HBoxContainer.new()
-	_back = Button.new()
-	_back.text = "< Back"
-	_back.focus_mode = Control.FOCUS_NONE
-	_back.pressed.connect(_go_back)
-	nav.add_child(_back)
-	_crumbs = Label.new()
-	_crumbs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_crumbs.clip_text = true
-	_crumbs.add_theme_font_size_override(&"font_size", 12)
-	nav.add_child(_crumbs)
-	v.add_child(nav)
-
-	_search = LineEdit.new()
-	_search.placeholder_text = "Search properties..."
-	_search.clear_button_enabled = true
-	_search.text_changed.connect(func(_t): _apply_filter())
-	v.add_child(_search)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(scroll)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override(&"separation", 2)
-	scroll.add_child(_list)
-
-	_status = Label.new()
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_font_size_override(&"font_size", 12)
-	_status.custom_minimum_size.y = 34
-	v.add_child(_status)
+func _on_search_text_changed(_text: String) -> void:
+	_apply_filter()
 
 
 func _set_open(open: bool) -> void:
@@ -214,7 +130,7 @@ func _set_open(open: bool) -> void:
 func _current() -> Object:
 	if _stack.is_empty():
 		return null
-	var obj: Object = _stack.back()
+	var obj = _stack.back() # untyped: a typed read of a freed object (a dead boss's spawner) is a script error
 	return obj if is_instance_valid(obj) else null
 
 
