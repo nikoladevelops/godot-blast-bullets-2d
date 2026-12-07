@@ -1408,9 +1408,10 @@ replayed once on resume.
   (godot-cpp's `String(const char *)` reads Latin-1: "px/s²" showed as
   "px/sÂ²"). `tools/check_portability.py` checks all of it on Linux.
 - Never move-assign into a `Dictionary`, even an empty one (`d = Dictionary();`,
-  `d = make_dict();`): the pinned godot-cpp (10.0.0-rc2, `binding_generator.py`
-  `needs_copy_instead_of_move`) builds the new value over the old one WITHOUT
-  destroying it, so the old contents (and every object in them) leak. Copy from
+  `d = make_dict();`): godot-cpp before 507ed9d (10.0.0-rc2, `binding_generator.py`
+  `needs_copy_instead_of_move`) built the new value over the old one WITHOUT
+  destroying it, so the old contents (and every object in them) leaked. The pinned
+  godot-cpp (507ed9d, PR #2055) swaps; the rule stays so the code never depends on it. Copy from
   an lvalue (the copy assignment destroys first), or `clear()` in place;
   `Array`, `String` and the packed arrays swap and are fine. It leaked every
   resource `restore_settings` put back (`spawner/test_spawner_apply_settings`).
