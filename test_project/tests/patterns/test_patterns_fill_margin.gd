@@ -11,8 +11,9 @@ const FILL_INSIDE := 2 # BulletPatterns2D.OUTLINE_FILL_INSIDE
 const CIRCLE := 25
 const ROSE := 20
 const FLOWER := 8
-## Generous wall-time bound: the bug took 10-23 s, the fix takes milliseconds.
-const FAST_MS := 1500
+## Generous wall-time bound: the bug took 10-23 s; the fix answers a sliver in ~0.4 s
+## (debug build, alone) and took 1.5 s once under the full 16-job suite.
+const FAST_MS := 3000
 const NO_ROOM := "fill inside found no room for bullets (fill_margin too large for the shape?)."
 
 
