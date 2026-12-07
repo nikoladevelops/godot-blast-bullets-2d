@@ -95,7 +95,10 @@ def project_files(project: Path) -> list[str]:
 
 
 def strip_excluded_editor_plugins(text: str, shipped: set[str]) -> str:
-    """Drop enabled editor plugins whose plugin.cfg is not in the zip."""
+    """Drop enabled editor plugins whose plugin.cfg is not in the zip (keeps the file's line endings:
+    a Windows checkout has CRLF)."""
+    if "\r\n" in text:
+        return strip_excluded_editor_plugins(text.replace("\r\n", "\n"), shipped).replace("\n", "\r\n")
 
     def fix(m: re.Match[str]) -> str:
         entries = re.findall(r'"([^"]*)"', m.group(1))
