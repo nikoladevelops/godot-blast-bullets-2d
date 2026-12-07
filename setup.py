@@ -28,6 +28,7 @@ SUBMENUS = {
         "items": [
             ("Compile Plugin Debug Build", "compile_debug_build.py"),
             ("Compile Plugin Release Build", "compile_release_build.py"),
+            ("Compile Plugin Web Builds (Checks The Emscripten Version)", "compile_web_build.py"),
             ("Select Build Profile", "select_build_profile.py"),
             ("Edit Build Profile", "edit_build_profile.py"),
             ("Change LTO Mode For Release Builds", "change_lto_mode.py"),
@@ -197,6 +198,7 @@ def main():
 CLI_COMMANDS = {
     "build-debug": "compile_debug_build.py",
     "build-release": "compile_release_build.py",
+    "build-web": "compile_web_build.py",
 }
 
 
