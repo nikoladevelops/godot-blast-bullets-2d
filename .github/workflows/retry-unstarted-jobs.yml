@@ -1,0 +1,46 @@
+name: Retry jobs GitHub could not start
+
+# GitHub sometimes has no free machine for a job (mostly macOS) and gives up on it:
+# "The job was not acquired by Runner of type hosted even after multiple attempts".
+# Nothing was built or tested, so the run is red for no reason of yours. This workflow
+# re-runs such jobs, at most twice per run, and only when EVERY failed job of the run
+# is one GitHub never started: a job that ran and failed is never retried.
+
+on:
+  workflow_run:
+    workflows: ["Build GDExtension Cross Platform Plugin", "Tests"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The run to check (its id from the run's URL)"
+        required: true
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Re-run the jobs GitHub never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: |
+          set -euo pipefail
+          attempt=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .run_attempt)
+          if [ "$attempt" -ge 3 ]; then echo "Run $RUN_ID is on attempt $attempt: not retrying again."; exit 0; fi
+          failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .id')
+          if [ -z "$failed" ]; then echo "No failed job in run $RUN_ID."; exit 0; fi
+          for id in $failed; do
+            if ! gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q "was not acquired by Runner"; then
+              echo "Job $id ran and failed: a real failure, nothing is retried."; exit 0
+            fi
+          done
+          echo "Every failed job of run $RUN_ID was never started by GitHub: re-running them."
+          gh run rerun "$RUN_ID" --failed -R "$REPO"
