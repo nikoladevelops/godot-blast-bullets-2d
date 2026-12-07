@@ -1,3 +1,4 @@
+# Builds the GDExtension (scons target=template_debug|template_release). Run: scons target=template_debug
 import os
 
 from tools.apple_helpers import apple_min_versions, build_apple_framework
@@ -7,14 +8,16 @@ from tools.gdextension_file_helper import (
 )
 from tools.paths import DOCS_SOURCE_DIR
 from tools.scons_build_helpers import (
+    check_manifest_matches_godot_version,
     find_sources,
     get_library_filename,
     get_target_install_dir,
+    running_in_ci,
     setup_build_environment,
     verify_godot_cpp_submodule,
 )
 
-is_being_ran_in_ci_github_actions_workflow = bool(os.environ.get("CI"))
+is_being_ran_in_ci_github_actions_workflow = running_in_ci()
 
 # Synchronize the master .gdextension manifest to active project target (skipped on CI runners)
 if not is_being_ran_in_ci_github_actions_workflow:
@@ -25,6 +28,10 @@ else:
 # Base Configuration Setup
 libname = config.getPluginName()
 godot_version = config.getGodotVersion()
+
+# config.json's Godot version decides the API, the Apple minimums and (through the
+# version menu) the manifest's compatibility_minimum: refuse a hand edit that split them.
+check_manifest_matches_godot_version(godot_version)
 
 # Automatically inject config.json Godot Target version into SCons arguments so godot-cpp picks it up natively
 # (for CI runners that call "scons" without providing the actual target Godot API version)
@@ -49,7 +56,8 @@ opts.Add('include_dirs', 'List of include directories', 'src')
 opts.Add('doc_output_dir', 'Directory for documentation output', 'gen')
 opts.Add('precision', 'Floating precision (single/double)', 'single')
 opts.Add('bundle_id_prefix', 'Bundle identifier prefix', 'com.gdextension')
-opts.Add(EnumVariable('threads', 'Enable threads for web', 'no', allowed_values=('yes', 'no', 'true', 'false')))
+# 'yes' matches the godot-cpp threads default. Pass threads=no only for non-threaded Web (CI does).
+opts.Add(EnumVariable('threads', 'Enable threading support (use threads=no for Web non-threaded)', 'yes', allowed_values=('yes', 'no', 'true', 'false')))
 
 setup_build_environment(env, opts)
 Help(opts.GenerateHelpText(env))
@@ -68,13 +76,25 @@ doc_output_dir = env['doc_output_dir']
 precision = env.get('precision', 'single')
 bundle_id_prefix = env.get('bundle_id_prefix', 'com.gdextension')
 
+# Post-SConscript safety net (godot-cpp defaults macos/ios to universal already,
+# so this is normally a no-op): keep filenames consistent if env drifted.
+if env.get('platform') == 'macos' and env.get('arch') != 'universal':
+    print("Forcing arch=universal for macOS framework build (was %r)." % (env.get('arch'),))
+    env['arch'] = 'universal'
+if env.get('platform') == 'ios' and not env.get('arch'):
+    print("Defaulting arch=arm64 for iOS xcframework build.")
+    env['arch'] = 'arm64'
+
 env.Append(CPPPATH=include_dirs)
 sources = find_sources(source_dirs, source_exts)
 
 # Bind Documentation Generation (in both template_debug and template_release builds)
 try:
     doc_output_file = os.path.join(doc_output_dir, 'doc_data.gen.cpp')
-    xml_files = Glob(str(DOCS_SOURCE_DIR / "*.xml"))
+    # Relative glob is the reliable SCons pattern; absolute fallback covers external runs.
+    xml_files = Glob("doc_classes/*.xml")
+    if not xml_files:
+        xml_files = Glob(str(DOCS_SOURCE_DIR / "*.xml"))
     if xml_files:
         doc_data = env.GodotCPPDocData(doc_output_file, source=xml_files)
         sources.append(doc_data)
@@ -97,6 +117,7 @@ else:
 # Final Target Installation (Skipped on CI runners since we package from root bin/)
 if not is_being_ran_in_ci_github_actions_workflow:
     install_dir = get_target_install_dir(env)
+    # Install copies a .framework / .xcframework folder too (after it is built, again on change).
     copy = env.Install(str(install_dir), source=install_source)
     Default([library, copy])
 else:
