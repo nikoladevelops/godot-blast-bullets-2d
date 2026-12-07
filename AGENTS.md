@@ -1816,7 +1816,14 @@ project's `.so`). For quick numeric comparisons load two
   into the addon and writes the `[icons]` block of the .gdextension; it clears only those icons'
   import cache: re-import the project afterwards), `export_plugin.py`,
   `check_release_package.py` (the release workflow runs it on `addons/<name>` before zipping:
-  every manifest path present, `reloadable = false`, no `template_debug`, no build leftovers),
+  every manifest path present, `reloadable = false`, no `template_debug`, no build leftovers, and
+  every binary READ: architecture = its name, 64-bit Android 16 KB pages, macOS universal, Apple
+  `@rpath` install names, macOS / iOS minimums of the manifest's Godot, iOS `MinimumOSVersion`,
+  web side modules). Facts it caught (2026-12-07): the Linux arm32 build was arm64 (godot-cpp adds
+  no arm32 flags: `scons_build_helpers.py` now cross compiles with `arm-linux-gnueabihf-`), the
+  macOS build needed macOS 26 (the runner's SDK: `apple_helpers.py` `APPLE_MIN_FOR_GODOT` sets
+  `macos_deployment_target` / `ios_min_version` from config.json's Godot), the iOS framework kept a
+  relative install name (Godot's iOS export embeds a `.framework` as is, so dyld could not find it),
   `generate_xml_docs.py`, `gdextension_file_helper.py` (its target-project sync never creates a
   missing project: `tools/config.json` holds a developer's machine path, which a CI runner lacks), `apple_helpers.py`,
   `git_helpers.py`, `scons_helpers.py` + `scons_build_helpers.py`,

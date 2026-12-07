@@ -131,7 +131,7 @@ jobs:
           [
             { platform: linux, arch: x86_32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
             { platform: linux, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
-            { platform: linux, arch: arm32, os: ubuntu-22.04-arm, lto_input: "${{ github.event.inputs.lto_linux }}" },
+            { platform: linux, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
             { platform: linux, arch: arm64, os: ubuntu-22.04-arm, lto_input: "${{ github.event.inputs.lto_linux }}" },
             { platform: windows, arch: x86_32, os: windows-latest, lto_input: "${{ github.event.inputs.lto_windows }}" },
             { platform: windows, arch: x86_64, os: windows-latest, lto_input: "${{ github.event.inputs.lto_windows }}" },
@@ -169,6 +169,13 @@ jobs:
         if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'x86_32' }}
         run: |
           sudo apt-get update && sudo apt-get install -y gcc-multilib g++-multilib
+
+      # Linux arm32: a real 32-bit ARM (armhf) cross compiler. godot-cpp adds no
+      # arm32 flags for Linux, so a native arm64 compiler built an arm64 library.
+      - name: Install ARM32 cross compiler
+        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'arm32' }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y g++-arm-linux-gnueabihf
 
       # Web: the extension is a side module of Godot's web build, so it is built with
       # the Emscripten of Godot's official web export templates for the Godot version

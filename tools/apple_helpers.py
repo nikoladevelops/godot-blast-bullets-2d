@@ -1,4 +1,36 @@
-def generate_info_plist(libname: str, platform: str, target: str, precision: str, bundle_id_prefix: str) -> str:
+import re
+
+# The oldest macOS / iOS each Godot version runs on (godotengine/godot
+# platform/macos/detect.py and platform/ios/detect.py at each release tag):
+# (macOS, iOS). macOS lists the x86_64 minimum: a universal build passes it to
+# both slices and the linker raises the arm64 slice to 11.0 by itself. Without
+# a target the build takes the SDK version of the build machine (macos-latest:
+# 26.0), and Godot refuses the library on every older macOS. Add a row when a
+# new Godot ships.
+APPLE_MIN_FOR_GODOT: dict[str, tuple[str, str]] = {
+    "4.5": ("10.13", "12.0"),
+    "4.6": ("10.13", "14.0"),
+    "4.7": ("10.13", "14.0"),
+    "4.8": ("11.0", "15.0"),
+}
+
+
+def apple_min_versions(godot_version: str) -> tuple[str, str]:
+    """(macOS, iOS) minimum for Godot `major.minor`; a newer Godot takes the newest row."""
+    m = re.match(r"(\d+)\.(\d+)", godot_version or "")
+    key = f"{m.group(1)}.{m.group(2)}" if m else ""
+    if key in APPLE_MIN_FOR_GODOT:
+        return APPLE_MIN_FOR_GODOT[key]
+    return APPLE_MIN_FOR_GODOT[max(APPLE_MIN_FOR_GODOT, key=lambda v: tuple(map(int, v.split("."))))]
+
+
+def framework_install_name(framework_binary: str) -> str:
+    """The install name of an embedded framework: what an app links against and
+    dyld resolves at launch (Godot's iOS export embeds a .framework as is)."""
+    return f"@rpath/{framework_binary}.framework/{framework_binary}"
+
+
+def generate_info_plist(libname: str, platform: str, target: str, precision: str, bundle_id_prefix: str, min_version: str = "") -> str:
     """Generates the Info.plist content XML string for macOS frameworks or iOS xcframeworks."""
     if not target:
         raise ValueError("The build target (template_debug/template_release) must be specified.")
@@ -30,7 +62,7 @@ def generate_info_plist(libname: str, platform: str, target: str, precision: str
     <key>CFBundleVersion</key>
     <string>1.0.0</string>
     <key>LSMinimumSystemVersion</key>
-    <string>10.12</string>
+    <string>{min_version or APPLE_MIN_FOR_GODOT["4.5"][0]}</string>
 </dict>
 </plist>"""
     else:  # ios
@@ -56,8 +88,8 @@ def generate_info_plist(libname: str, platform: str, target: str, precision: str
     </array>
     <key>CFBundleVersion</key>
     <string>1.0.0</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>12.0</string>
+    <key>MinimumOSVersion</key>
+    <string>{min_version or APPLE_MIN_FOR_GODOT["4.5"][1]}</string>
 </dict>
 </plist>"""
 
@@ -78,7 +110,13 @@ def build_apple_framework(env, libname: str, lib_filename: str, precision: str, 
         raise ValueError("The build target parameter is required.")
 
     platform = env['platform']
-    temp_lib = env.SharedLibrary(f"bin/{platform}/{lib_filename}", source=sources)
+    framework_binary = f"lib{libname}.{platform}.{build_target}.{precision}"
+    temp_lib = env.SharedLibrary(
+        f"bin/{platform}/{lib_filename}",
+        source=sources,
+        LINKFLAGS=env["LINKFLAGS"] + [f"-Wl,-install_name,{framework_install_name(framework_binary)}"],
+    )
+    min_version = env["macos_deployment_target"] if platform == "macos" else env["ios_min_version"]
 
     if platform == 'macos':
         if env.get('arch') != 'universal':
@@ -94,7 +132,7 @@ def build_apple_framework(env, libname: str, lib_filename: str, precision: str, 
             plist_file,
             [],
             lambda target, source, env: write_info_plist(
-                target, source, env, generate_info_plist(libname, 'macos', build_target, precision, bundle_id_prefix)
+                target, source, env, generate_info_plist(libname, 'macos', build_target, precision, bundle_id_prefix, min_version)
             )
         )
         library = env.Command(
@@ -122,7 +160,7 @@ def build_apple_framework(env, libname: str, lib_filename: str, precision: str, 
             plist_file,
             [],
             lambda target, source, env: write_info_plist(
-                target, source, env, generate_info_plist(libname, 'ios', build_target, precision, bundle_id_prefix)
+                target, source, env, generate_info_plist(libname, 'ios', build_target, precision, bundle_id_prefix, min_version)
             )
         )
         temp_framework = env.Command(

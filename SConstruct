@@ -1,6 +1,6 @@
 import os
 
-from tools.apple_helpers import build_apple_framework
+from tools.apple_helpers import apple_min_versions, build_apple_framework
 from tools.config_manager import config
 from tools.gdextension_file_helper import (
     sync_gdextension_to_target_project,
@@ -31,6 +31,11 @@ godot_version = config.getGodotVersion()
 if "api_version" not in ARGUMENTS and godot_version:
     print(f"Selected Godot API version: {godot_version}")
     ARGUMENTS["api_version"] = godot_version
+
+# The oldest macOS / iOS the target Godot runs on (never the build machine's SDK)
+macos_min, ios_min = apple_min_versions(godot_version)
+ARGUMENTS.setdefault("macos_deployment_target", macos_min)
+ARGUMENTS.setdefault("ios_min_version", ios_min)
 
 env = Environment(tools=["default"], PLATFORM="")
 

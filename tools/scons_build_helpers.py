@@ -1,5 +1,5 @@
-import sys
 import os
+import sys
 from pathlib import Path
 
 from paths import get_plugin_dir
@@ -40,7 +40,38 @@ def setup_build_environment(env, opts) -> None:
         print("No selected build profile\n")
 
     opts.Update(env)
+    _use_linux_arm32_cross_compiler(env)
     _hide_static_libstdcpp_symbols(env)
+
+
+def _use_linux_arm32_cross_compiler(env) -> None:
+    """Linux arm32 needs a 32-bit ARM compiler. godot-cpp adds no arm32 flags for
+    Linux, so the host compiler of an arm64 machine silently built an arm64
+    library named arm32 (32-bit ARM Godot cannot load it). Uses
+    `<prefix>gcc` / `<prefix>g++` (LINUX_ARM32_CROSS_PREFIX, default
+    arm-linux-gnueabihf-: Debian/Ubuntu `g++-arm-linux-gnueabihf`), unless the
+    build machine itself is 32-bit ARM."""
+    import platform as host
+    import shutil
+
+    from SCons.Script import ARGUMENTS
+
+    if ARGUMENTS.get("platform", ARGUMENTS.get("p", "")) != "linux" or ARGUMENTS.get("arch", "") != "arm32":
+        return
+    if host.machine().lower() in ("armv7l", "armv7", "armv8l", "armhf", "arm"):
+        return  # a 32-bit ARM machine builds natively
+    prefix = os.environ.get("LINUX_ARM32_CROSS_PREFIX", "arm-linux-gnueabihf-")
+    if shutil.which(f"{prefix}g++") is None:
+        raise SystemExit(
+            f"Linux arm32 builds need a 32-bit ARM cross compiler: {prefix}g++ was not found.\n"
+            "Debian/Ubuntu: sudo apt-get install g++-arm-linux-gnueabihf "
+            "(or set LINUX_ARM32_CROSS_PREFIX to your toolchain's prefix)."
+        )
+    env["CC"] = f"{prefix}gcc"
+    env["CXX"] = f"{prefix}g++"
+    env["AR"] = f"{prefix}ar"
+    env["RANLIB"] = f"{prefix}ranlib"
+    print(f"Linux arm32: cross compiling with {prefix}g++")
 
 
 def _hide_static_libstdcpp_symbols(env) -> None:
