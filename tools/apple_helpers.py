@@ -54,6 +54,19 @@ def framework_install_name(framework_binary: str) -> str:
     return f"@rpath/{framework_binary}.framework/{framework_binary}"
 
 
+def apple_bundle_identifier(prefix: str, libname: str) -> str:
+    """`prefix.libname` with every character Apple refuses in a bundle identifier (anything
+    but A-Z, a-z, 0-9, "-" and ".") turned into "-", the rule Godot's own exports use.
+    Xcode rejects an app whose framework says `com.gdextension.plugin_name` (the underscore)."""
+    return re.sub(r"[^A-Za-z0-9.-]", "-", f"{prefix}.{libname}")
+
+
+def framework_plist_path(platform: str) -> str:
+    """Where a framework's Info.plist goes: `Resources/Info.plist` in a macOS framework (the
+    only place Godot's macOS export reads it), next to the binary in an iOS one."""
+    return "Resources/Info.plist" if platform == "macos" else "Info.plist"
+
+
 def generate_info_plist(
     libname: str, platform: str, target: str, precision: str, bundle_id_prefix: str, min_version: str = ""
 ) -> str:
@@ -62,7 +75,7 @@ def generate_info_plist(
         raise ValueError("The build target (template_debug/template_release) must be specified.")
 
     framework_name = _plist_escape(f"lib{libname}.{platform}.{target}.{precision}")
-    bundle_id = _plist_escape(f"{bundle_id_prefix}.{libname}")
+    bundle_id = _plist_escape(apple_bundle_identifier(bundle_id_prefix, libname))
 
     if platform == "macos":
         supported_platform = "MacOSX"
@@ -223,7 +236,7 @@ def build_apple_framework(
         framework_name = f"lib{libname}.macos.{build_target}.{precision}.framework"
         framework_binary = f"lib{libname}.macos.{build_target}.{precision}"
         framework_dir = f"bin/{platform}/{framework_name}"
-        plist_file = f"{framework_dir}/Info.plist"
+        plist_file = f"{framework_dir}/{framework_plist_path('macos')}"
 
         plist_content = generate_info_plist(libname, "macos", build_target, precision, bundle_id_prefix, min_version)
         plist_target = env.Command(
@@ -249,7 +262,7 @@ def build_apple_framework(
         framework_binary = f"lib{libname}.ios.{build_target}.{precision}"
         framework_name = f"lib{libname}.ios.{build_target}.{precision}.xcframework"
         temp_fw_dir = f"bin/{platform}/{temp_fw_name}"
-        plist_file = f"{temp_fw_dir}/Info.plist"
+        plist_file = f"{temp_fw_dir}/{framework_plist_path('ios')}"
 
         plist_content = generate_info_plist(libname, "ios", build_target, precision, bundle_id_prefix, min_version)
         plist_target = env.Command(

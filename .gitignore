@@ -32,7 +32,7 @@ compile_commands.json
 /gen/
 
 # Ignore inner license files (could be added when testing full_plugin_compilation zip)
-test_project/**/LICENSE*
+test_project/addons/**/LICENSE*
 # ...but GUT's MIT license ships with GUT (its notice must stay with the code).
 !test_project/addons/gut/LICENSE.md
 

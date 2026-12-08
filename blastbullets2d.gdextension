@@ -44,6 +44,8 @@ android.release.arm64 = "./bin/android/libblastbullets2d.android.template_releas
 
 android.debug.arm32 = "./bin/android/libblastbullets2d.android.template_debug.arm32.single.so"
 android.release.arm32 = "./bin/android/libblastbullets2d.android.template_release.arm32.single.so"
+android.debug.x86_32 = "./bin/android/libblastbullets2d.android.template_debug.x86_32.single.so"
+android.release.x86_32 = "./bin/android/libblastbullets2d.android.template_release.x86_32.single.so"
 
 
 web.debug.threads.wasm32 = "./bin/web/libblastbullets2d.web.template_debug.wasm32.threads.single.wasm"
@@ -51,14 +53,6 @@ web.release.threads.wasm32 = "./bin/web/libblastbullets2d.web.template_release.w
 
 web.debug.wasm32 = "./bin/web/libblastbullets2d.web.template_debug.wasm32.single.wasm"
 web.release.wasm32 = "./bin/web/libblastbullets2d.web.template_release.wasm32.single.wasm"
-
-[dependencies]
-ios.debug = {
-  "./bin/ios/libblastbullets2d.ios.template_debug.single.xcframework": ""
-}
-ios.release = {
-  "./bin/ios/libblastbullets2d.ios.template_release.single.xcframework": ""
-}
 
 [icons]
 BulletFactory2D = "./icons/BulletFactory2D.svg"

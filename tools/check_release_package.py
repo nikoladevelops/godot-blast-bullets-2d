@@ -12,6 +12,9 @@ the name (an "arm32" Linux build once was arm64), 64-bit Android libraries use
 compatibility_minimum Godot runs on (a build once required the CI machine's macOS
 26), iOS frameworks state MinimumOSVersion, web libraries are side modules.
 Exit 0 = ready to zip, 1 = broken package (every problem is listed).
+Files a plugin made from the template should not ship as they are (the template's
+README or Unlicense, a license that still names "Your Name") are reported as
+warnings: they never fail the check.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from tools.apple_helpers import apple_min_versions
+from tools.apple_helpers import apple_min_versions, framework_plist_path
 
 ELF_MACHINES = {3: "x86_32", 62: "x86_64", 40: "arm32", 183: "arm64", 243: "rv64"}
 PE_MACHINES = {0x14C: "x86_32", 0x8664: "x86_64", 0xAA64: "arm64"}
@@ -49,6 +52,94 @@ def manifest_paths(text: str) -> list[tuple[str, str]]:
                 if entry not in found:  # .debug and .release name the same build
                     found.append(entry)
     return found
+
+
+def manifest_warnings(manifest: Path) -> list[str]:
+    """[dependencies] paths that are also [libraries] paths. Godot exports every library and
+    then every dependency again (gdextension_export_plugin.h, 4.3 to 4.7): an iOS app got the
+    framework twice ("Skipping duplicate build file"). Templates before 2026-12 listed it."""
+    try:
+        entries = manifest_paths(manifest.read_text(encoding="utf-8"))
+    except OSError:
+        return []
+    libraries = {path for section, path in entries if section == "libraries"}
+    return [
+        f"{manifest.name}: [dependencies] lists the plugin's own library {path} (Godot exports it from "
+        "[libraries] already, so the iOS app gets it twice): remove that entry"
+        for section, path in entries
+        if section == "dependencies" and path in libraries
+    ]
+
+
+def unnamed_binaries(addon_dir: Path) -> list[str]:
+    """Built libraries under bin/ that no manifest path names: Godot never loads them. A
+    workflow from a newer template builds a platform an older manifest does not list yet."""
+    manifests = sorted(addon_dir.glob("*.gdextension"))
+    bin_dir = addon_dir / "bin"
+    if len(manifests) != 1 or not bin_dir.is_dir():
+        return []
+    named = {
+        (addon_dir / rel[2:]).resolve()
+        for _, rel in manifest_paths(manifests[0].read_text(encoding="utf-8"))
+        if rel.startswith("./")
+    }
+    notes: list[str] = []
+    for path in sorted(bin_dir.rglob("*")):
+        inside_bundle = any(p.suffix in (".framework", ".xcframework") for p in path.relative_to(bin_dir).parents)
+        is_library = path.suffix in (".framework", ".xcframework") or (
+            path.is_file() and path.suffix in (".so", ".dll", ".dylib", ".wasm")
+        )
+        if inside_bundle or not is_library:
+            continue
+        resolved = path.resolve()
+        if resolved in named or any(n in resolved.parents for n in named):
+            continue
+        rel = path.relative_to(addon_dir).as_posix()
+        platform = path.relative_to(bin_dir).parts[0]
+        arch = arch_in_name(path.name)
+        key = f"{platform}.release" + (".threads" if ".threads." in path.name else "")
+        if arch and platform not in ("macos", "ios"):
+            key += f".{arch}"
+        notes.append(f'{rel} is built but the manifest never names it, so Godot never loads it: add {key} = "./{rel}"')
+    return notes
+
+
+# (file name prefix, text only the template's copy holds, what to do)
+TEMPLATE_LEFTOVERS = (
+    ("readme", "Godot++: C++ GDExtension Template", "is still the Godot++ template's README: write your plugin's own"),
+    (
+        "license",
+        "This is free and unencumbered software released into the public domain",
+        "is still the Godot++ template's license (the Unlicense): replace it with your plugin's license",
+    ),
+    ("license", "Your Name", 'still says "Your Name": put your name (or your team\'s) in it'),
+)
+
+
+def template_leftovers(folder: Path) -> list[str]:
+    """README / LICENSE files in `folder` that are still the template's own text."""
+    notes: list[str] = []
+    for path in sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []:
+        for prefix, marker, advice in TEMPLATE_LEFTOVERS:
+            if path.name.lower().startswith(prefix):
+                try:
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                if marker in text:
+                    notes.append(f"{path.name} {advice}")
+    return notes
+
+
+def print_warnings(notes: list[str], where: str) -> None:
+    """One line per note; a GitHub Actions annotation on CI (shown on the run's summary)."""
+    import os
+
+    for note in notes:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::warning title=Release package::{where}: {note}")
+        else:
+            print(f"warning: {where}: {note}")
 
 
 def check(addon_dir: Path) -> list[str]:
@@ -183,13 +274,20 @@ def check_apple(rel: str, path: Path, platform: str, min_version: str, problems:
             problems.append(
                 f"{rel} ({s['arch']}): install name {s.get('id')!r}, expected @rpath/<name>.framework/<name>"
             )
-    plist_path = path.parent / "Info.plist"
+    where = framework_plist_path(platform)
+    plist_path = path.parent / where
     if not plist_path.is_file():
-        problems.append(f"{rel}: no Info.plist next to the framework binary")
+        problems.append(f"{rel}: no {where} in the framework (Godot's {platform} export reads it there)")
         return
     plist = plistlib.loads(plist_path.read_bytes())
     if plist.get("CFBundleExecutable") != path.name:
         problems.append(f"{rel}: Info.plist CFBundleExecutable is {plist.get('CFBundleExecutable')!r}")
+    bundle_id = str(plist.get("CFBundleIdentifier", ""))
+    if not re.fullmatch(r"[A-Za-z0-9.-]+", bundle_id):
+        problems.append(
+            f"{rel}: Info.plist CFBundleIdentifier {bundle_id!r} holds characters Apple refuses "
+            "(only A-Z a-z 0-9 - .): Xcode rejects the app"
+        )
     key = "LSMinimumSystemVersion" if platform == "macos" else "MinimumOSVersion"
     if plist.get(key) != min_version:
         problems.append(f"{rel}: Info.plist {key} is {plist.get(key)!r}, expected {min_version!r}")
@@ -242,6 +340,10 @@ def main(argv: list[str]) -> int:
             print(f"  - {problem}", file=sys.stderr)
         return 1
     print(f"Release package {addon_dir} is complete: every manifest path exists.")
+    notes = template_leftovers(addon_dir) + unnamed_binaries(addon_dir)
+    for manifest in sorted(addon_dir.glob("*.gdextension")):
+        notes += manifest_warnings(manifest)
+    print_warnings(notes, str(addon_dir))
     return 0
 
 

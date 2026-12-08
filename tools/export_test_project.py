@@ -186,6 +186,13 @@ def build(addon: Path, out: Path, project: Path, excludes: list[str]) -> list[st
             z.writestr(info, files[rel])
     tmp.replace(out)
     print(f"Wrote {out} ({len(files)} files, {out.stat().st_size // 1024} KiB): {project.name}/ with {own_addon}")
+    from tools.check_release_package import print_warnings, template_leftovers
+
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel, data in files.items():
+            if "/" not in rel and rel.lower().startswith(("readme", "license")):
+                (Path(tmp) / rel).write_bytes(data)
+        print_warnings(template_leftovers(Path(tmp)), f"{out.name} ({project.name}/)")
     return []
 
 

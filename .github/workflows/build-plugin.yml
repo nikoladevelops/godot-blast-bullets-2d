@@ -1,6 +1,12 @@
 name: Build GDExtension Cross Platform Plugin
 
+# Builds the plugin for every platform, checks the package and uploads the plugin zip
+# (finished_unzip_me) and the test project zip (test_project_unzip_me). With a release
+# tag (the release_tag input, or pushing a tag that starts with "v") it also attaches
+# both zips to a GitHub release of that tag: nothing to download and re-upload by hand.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       lto_linux:
@@ -87,6 +93,16 @@ on:
         required: false
         type: boolean
         default: false
+      release_tag:
+        description: "Release tag (e.g. v1.0.0). Attach both zips to the GitHub release of this tag, created at this commit when it does not exist. Empty: no release."
+        required: false
+        type: string
+        default: ""
+      release_draft:
+        description: "Release as a draft: it waits on the Releases page for you to publish it. Off: published at once."
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   init-config:
@@ -96,7 +112,7 @@ jobs:
       target_types: ${{ steps.set-matrix.outputs.target_types }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Read plugin name from config.json
         id: get-name
@@ -128,20 +144,21 @@ jobs:
       matrix:
         target:
           [
-            { platform: linux, arch: x86_32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
-            { platform: linux, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
-            { platform: linux, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux }}" },
-            { platform: linux, arch: arm64, os: ubuntu-22.04-arm, lto_input: "${{ github.event.inputs.lto_linux }}" },
-            { platform: windows, arch: x86_32, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows }}" },
-            { platform: windows, arch: x86_64, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows }}" },
-            { platform: windows, arch: arm64, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows }}" },
-            { platform: macos, arch: universal, os: macos-15, lto_input: "${{ github.event.inputs.lto_macos }}" },
-            { platform: android, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android }}" },
-            { platform: android, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android }}" },
-            { platform: android, arch: arm64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android }}" },
-            { platform: ios, arch: arm64, os: macos-15, lto_input: "${{ github.event.inputs.lto_ios }}" },
-            { platform: web, arch: wasm32, os: ubuntu-22.04, threads: "no", lto_input: "${{ github.event.inputs.lto_web }}" },
-            { platform: web, arch: wasm32, os: ubuntu-22.04, threads: "yes", lto_input: "${{ github.event.inputs.lto_web_threads }}" }
+            { platform: linux, arch: x86_32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
+            { platform: linux, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
+            { platform: linux, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
+            { platform: linux, arch: arm64, os: ubuntu-22.04-arm, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
+            { platform: windows, arch: x86_32, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows || 'auto' }}" },
+            { platform: windows, arch: x86_64, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows || 'auto' }}" },
+            { platform: windows, arch: arm64, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows || 'auto' }}" },
+            { platform: macos, arch: universal, os: macos-15, lto_input: "${{ github.event.inputs.lto_macos || 'auto' }}" },
+            { platform: android, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
+            { platform: android, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
+            { platform: android, arch: arm64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
+            { platform: android, arch: x86_32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
+            { platform: ios, arch: arm64, os: macos-15, lto_input: "${{ github.event.inputs.lto_ios || 'auto' }}" },
+            { platform: web, arch: wasm32, os: ubuntu-22.04, threads: "no", lto_input: "${{ github.event.inputs.lto_web || 'auto' }}" },
+            { platform: web, arch: wasm32, os: ubuntu-22.04, threads: "yes", lto_input: "${{ github.event.inputs.lto_web_threads || 'none' }}" }
           ]
         target-type: ${{ fromJson(needs.init-config.outputs.target_types) }}
 
@@ -155,7 +172,7 @@ jobs:
       actions: write # keep one SCons cache per target and branch
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -194,7 +211,7 @@ jobs:
       # The build dependencies of godot-cpp's setup action, at versions that run on
       # Node 24 (its composite action pins Node 20 ones: deprecation warnings).
       - name: Setup Python (for SCons)
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 
@@ -245,8 +262,8 @@ jobs:
       # prunes the cache to the files the build used, so it never grows past one build.
       - name: Restore the SCons cache
         id: cache
-        if: ${{ inputs.use_cache }}
-        uses: actions/cache/restore@v5
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_cache }}
+        uses: actions/cache/restore@v6
         with:
           path: .scons-cache/${{ steps.set-build-name.outputs.cache_name }}
           key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
@@ -258,12 +275,12 @@ jobs:
       # output goes to build.log, uploaded below when the build fails.
       - name: Build
         env:
-          SCONS_CACHE: ${{ inputs.use_cache && format('{0}/.scons-cache/{1}', github.workspace, steps.set-build-name.outputs.cache_name) || '' }}
+          SCONS_CACHE: ${{ (github.event_name != 'workflow_dispatch' || inputs.use_cache) && format('{0}/.scons-cache/{1}', github.workspace, steps.set-build-name.outputs.cache_name) || '' }}
         run: python tools/ci_build.py build --platform=${{ matrix.target.platform }} --arch=${{ matrix.target.arch }} --target=${{ matrix.target-type }} --lto=${{ matrix.target.lto_input }} --threads=${{ matrix.target.threads }} --emscripten=${{ steps.emver.outputs.version }} --log=build.log
 
       - name: Upload the build log
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: build-log-${{ steps.set-build-name.outputs.build_name }}
           path: build.log
@@ -272,14 +289,14 @@ jobs:
 
       - name: Save the SCons cache
         id: save-cache
-        if: ${{ inputs.use_cache && steps.cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.use_cache) && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
         with:
           path: .scons-cache/${{ steps.set-build-name.outputs.cache_name }}
           key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
 
       - name: Delete older SCons caches of this target
-        if: ${{ inputs.use_cache && steps.save-cache.outcome == 'success' }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.use_cache) && steps.save-cache.outcome == 'success' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -296,7 +313,7 @@ jobs:
           done
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.set-build-name.outputs.build_name }}
           path: ${{ github.workspace }}/bin
@@ -305,16 +322,19 @@ jobs:
   merge:
     runs-on: ubuntu-22.04
     needs: [init-config, build]
+    permissions:
+      contents: write # the optional GitHub release
+      actions: read
     env:
       PLUGIN_NAME: ${{ needs.init-config.outputs.plugin_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           submodules: true
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -398,7 +418,7 @@ jobs:
           unzip -l "${{ env.PLUGIN_NAME }}.zip"
 
       - name: Upload final artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: "finished_unzip_me"
           path: "${{ env.PLUGIN_NAME }}.zip"
@@ -408,16 +428,52 @@ jobs:
       # anyone can unzip it, open it in Godot and try the plugin (tools/export_test_project.py;
       # developer-only folders are listed in tools/test_project_zip_exclude.txt).
       - name: Export test project zip
-        if: ${{ inputs.export_test_project }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.export_test_project }}
         run: |
           set -euo pipefail
           python3 tools/export_test_project.py --addon "addons/${{ env.PLUGIN_NAME }}" --out "${{ env.PLUGIN_NAME }}_test_project.zip"
           unzip -l "${{ env.PLUGIN_NAME }}_test_project.zip" | tail -n 1
 
       - name: Upload test project artifact
-        if: ${{ inputs.export_test_project }}
-        uses: actions/upload-artifact@v6
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.export_test_project }}
+        uses: actions/upload-artifact@v7
         with:
           name: "test_project_unzip_me"
           path: "${{ env.PLUGIN_NAME }}_test_project.zip"
           retention-days: 1
+
+      # The GitHub release (optional): the release_tag input, or the pushed v* tag. A release
+      # that exists (a rerun, or one you made by hand) gets its zips replaced; a new one is
+      # made at this commit with notes from the commits since the last release. A tag with a
+      # "-" (v1.2.0-beta1) is marked as a pre-release.
+      - name: Publish the GitHub release
+        if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          DRAFT: ${{ github.event_name == 'push' || inputs.release_draft }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._+-]*$'; then
+            echo "::error::'$TAG' is not a usable tag name (letters, digits, . _ + -, e.g. v1.0.0)."; exit 1
+          fi
+          assets=("$PLUGIN_NAME.zip")
+          if [ -f "${PLUGIN_NAME}_test_project.zip" ]; then assets+=("${PLUGIN_NAME}_test_project.zip"); fi
+          # Drafts have no tag yet, so list them too (gh release view cannot find a draft by tag).
+          existing=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq ".[] | select(.tagName == \"$TAG\") | .tagName" | head -n 1)
+          if [ -n "$existing" ]; then
+            gh release upload "$TAG" "${assets[@]}" -R "$GITHUB_REPOSITORY" --clobber
+            echo "Replaced the zips of the existing release $TAG."
+          else
+            flags=(--title "$TAG" --generate-notes --target "$GITHUB_SHA")
+            if [ "$DRAFT" = "true" ]; then flags+=(--draft); fi
+            case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+            gh release create "$TAG" "${assets[@]}" -R "$GITHUB_REPOSITORY" "${flags[@]}"
+          fi
+          url=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | .isDraft" | head -n 1)
+          echo "### Release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$url" = "true" ]; then
+            echo "Draft release with ${assets[*]}: open **Releases**, check the notes and press **Publish release**." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Published with ${assets[*]}." >> "$GITHUB_STEP_SUMMARY"
+          fi
