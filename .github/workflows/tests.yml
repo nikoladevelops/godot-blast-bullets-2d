@@ -175,7 +175,7 @@ jobs:
           if-no-files-found: ignore
 
   deep:
-    name: Deep (${{ matrix.run }})
+    name: Deep # GitHub appends the matrix value; a skipped job shows "Deep", not the raw expression
     if: github.event_name == 'schedule' || inputs.deep
     runs-on: ubuntu-24.04
     timeout-minutes: 180
