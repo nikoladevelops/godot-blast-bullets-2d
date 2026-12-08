@@ -338,7 +338,8 @@ git commit -m "Fix flower bullet count" -m "FAN splits the amount over petals."
 
 - `SConstruct` (use `tools/*.py` / `setup.py`).
 - `test_project/addons/gut/` (vendored GUT).
-- Personal paths in `tools/config.json`.
+- `tools/config.local.json` (this computer's Godot paths; git-ignored, never in the committed
+  `tools/config.json`).
 - The structure of generated `doc_classes/*.xml` (description text only; §17).
 
 ## 7. Test harness

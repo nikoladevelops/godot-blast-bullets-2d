@@ -1,6 +1,14 @@
+"""Reads/writes tools/config.json (committed: what every clone shares). This computer's
+Godot (godotActivePath, savedGodotPaths) lives in tools/config.local.json, which git
+ignores; an old config.json that still holds them is read as before and loses them on
+the next save."""
+
 import json
+import os
 
 from paths import CONFIG_PATH
+
+LOCAL_KEYS = ("godotActivePath", "savedGodotPaths")
 
 
 class _PluginConfig:
@@ -27,13 +35,35 @@ class _PluginConfig:
         else:
             self._save_config()
 
+    @property
+    def local_path(self):
+        return self.config_path.with_name("config.local.json")
+
     def _read_config(self) -> None:
         with open(self.config_path, "r", encoding="utf-8") as f:
             self.data = json.load(f)
+        if self.local_path.exists():
+            try:
+                with open(self.local_path, "r", encoding="utf-8") as f:
+                    local = json.load(f)
+                self.data.update({k: local[k] for k in LOCAL_KEYS if k in local})
+            except (OSError, ValueError):
+                pass
+
+    @staticmethod
+    def _write_json(path, data) -> None:
+        tmp = path.with_name(path.name + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+        os.replace(tmp, path)
 
     def _save_config(self) -> None:
-        with open(self.config_path, "w", encoding="utf-8") as f:
-            json.dump(self.data, f, indent=2)
+        shared = {k: v for k, v in self.data.items() if k not in LOCAL_KEYS}
+        self._write_json(self.config_path, shared)
+        local = {k: self.data.get(k, "" if k == "godotActivePath" else []) for k in LOCAL_KEYS}
+        if self.local_path.exists() or any(local.values()):
+            self._write_json(self.local_path, local)
 
     def reload(self) -> None:
         """Reload configuration from disk into memory."""

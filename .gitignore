@@ -187,3 +187,6 @@ nbdist/
 
 # CI: the SCons cache folder and its usage list (tools/ci_build.py)
 .scons-cache*
+
+# This computer's Godot paths (tools/config_manager.py)
+tools/config.local.json

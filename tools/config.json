@@ -1,14 +1,7 @@
 {
   "pluginName": "blastbullets2d",
   "godotVersion": "4.5",
-  "godotActivePath": "/usr/bin/godot",
-  "savedGodotPaths": [
-    {
-      "path": "/usr/bin/godot",
-      "version": "4.7.2.stable.arch_linux.ed1daf0bf"
-    }
-  ],
-  "godotProjectFolder": "/home/nik/Coding/godot-blast-bullets-2d/test_project",
+  "godotProjectFolder": "",
   "ltoMode": "auto",
   "selectedBuildProfile": "build_profile.json",
   "extensionApiPath": "godot-cpp/gdextension/extension_api-4-5.json",

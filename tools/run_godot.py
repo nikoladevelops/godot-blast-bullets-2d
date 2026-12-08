@@ -5,7 +5,7 @@
     python setup.py run --print-godot-path
 
 Godot is found the same way the test tools find it: $GODOT_BIN, else the
-path selected in setup.py (tools/config.json "godotActivePath"), else `godot`
+path selected in setup.py (tools/config.local.json "godotActivePath"), else `godot`
 on PATH. The process id is printed so a debugger can attach (editors:
 "Attach to Godot"); build with `python setup.py build --debug-symbols` first
 to step through your C++.
