@@ -1841,7 +1841,7 @@ project's `.so`). For quick numeric comparisons load two
   `tools/test_project_zip_exclude.txt` (suites, GUT, benchmarks, snapshots), the packaged addon in
   `addons/blastbullets2d/`, README + LICENSE; excluded editor plugins leave `project.godot`; a
   `res://` reference to a missing file fails the export; CI artifact `test_project_unzip_me`).
-  `threads` defaults to `yes` like godot-cpp (until 2026-12-07 it was `no`: every desktop build
+  `build-plugin.yml` also publishes a GitHub release: push a `v*` tag (draft) or set the `release_tag` input; both zips are attached. `threads` defaults to `yes` like godot-cpp (until 2026-12-07 it was `no`: every desktop build
   compiled godot-cpp without `THREADS_ENABLED`, its `Mutex` a no-op; snapshot IDENTICAL after the
   switch, the plugin itself takes no locks). SConstruct refuses a config.json `godotVersion` that
   disagrees with the manifest's `compatibility_minimum`. Apple framework assembly is `NoCache`: a
@@ -2495,6 +2495,8 @@ worth something only when it is REPRODUCED.
 | Godot 4.8 ships the macOS editor per architecture (`macos.arm64` / `macos.x86_64`), no universal zip; 4.8 adds new texture import options (`.import` files gain `compress/high_quality_mode`, `mipmaps/preserve_alpha_test_coverage` on the first 4.8 import) | godot-builds 4.8-rc1 assets, worktree import 2026-12-01 |
 | GUT must match the Godot version: the vendored 9.7.1 needs 4.7+ (it references 4.6+/4.7 classes: every file is a SCRIPT error on 4.5 / 4.6); 9.6.1 runs on 4.6; 9.5.0 on 4.5 lacks `is_push_warning` (BlastTest needs it) and handles `assert_push_error` / `inst_to_dict` differently (`test_spawner_preset_burst`, `test_volley_crash_proof` fail with 9.5 on Godot 4.7 as well) | §7.5 |
 | `instance_from_id(-1)` / `is_instance_id_valid(-1)` print Godot's own `slot >= slot_max` error: a garbage id passed to a plugin call prints it too | probed 2026-11-13 |
+| An iOS framework's `CFBundleIdentifier` may hold only A-Z a-z 0-9 - . (Xcode refuses the app otherwise); Godot's macOS export reads a framework's plist from `Resources/Info.plist` only; Godot exports `[dependencies]` paths again after `[libraries]` (a self-listed plugin is in the iOS app twice) | proven with an exported macOS game and an iOS `xcodebuild` on CI, 2026-12-08 (`tools/apple_helpers.py`, `check_release_package.py`) |
+| Godot 4.7's iOS `libgodot.a` links only with the iOS 26 SDK (Xcode 26): Xcode 16 fails on `MTLTensorDomain` / `CADynamicRange*` | 2026-12-08 |
 
 When your claim is "Godot does X", run Godot's OWN API through
 `tools/probe.py` (never the plugin's reimplementation) and paste the output.
