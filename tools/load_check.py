@@ -111,6 +111,23 @@ BENIGN = [
 # --------------------------------------------------------------------------- checks
 
 
+def without_software_gpu_limits(lines: list[str]) -> list[str]:
+    """Drops the error chain a SOFTWARE GPU (the Android emulator's SwiftShader) prints for
+    Godot's own built-in shaders: they need more uniforms than it offers ("exceed
+    GL_MAX_FRAGMENT_UNIFORM_VECTORS"), also in an empty project without any plugin. Only when
+    the log names SwiftShader and only that chain: any other error still counts."""
+    if not any("SwiftShader" in line for line in lines):
+        return lines
+    limit = re.compile(r"exceed GL_MAX_\w+_UNIFORM_VECTORS")
+    if not any(limit.search(line) for line in lines):
+        return lines
+    chain = re.compile(
+        r"ERROR: \w+ShaderGLES3: Program linking failed:|ERROR: Method/function failed\.|"
+        r"WARNING: shader failed to compile, unable to bind shader\."
+    )
+    return [line for line in lines if not (limit.search(line) or chain.search(line))]
+
+
 def problems(
     output: str, exit_code: int | None = 0, *, need_game: bool = True, allow: list[str] | None = None
 ) -> list[str]:
@@ -130,7 +147,7 @@ def problems(
             found.append(f"no {OK} line: the load check scene never ran")
         if not any(DONE in line for line in lines):
             found.append(f"no {DONE} line: the game did not run its frames to a clean exit")
-    for line in lines:
+    for line in without_software_gpu_limits(lines):
         if BAD_LINE.search(line) and not any(p.search(line) for p in BENIGN + extra):
             found.append(f"unexpected output: {line.strip()}")
     if exit_code not in (0, None):
