@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -108,7 +109,10 @@ def main() -> int:
         print(f"\n######## {label} on Godot {version}", flush=True)
         row = row_for(version)
         if a.platform == "android" and row is not None:
-            java = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
+            exe = shutil.which("java") or str(Path(os.environ.get("JAVA_HOME", "")) / "bin" / "java")
+            java = "none"
+            if shutil.which(exe):
+                java = subprocess.run([exe, "-version"], capture_output=True, text=True).stderr
             if f'"{row.jdk}' not in java and f" {row.jdk}." not in java:
                 print(f"::warning::Godot {version} builds Android with JDK {row.jdk}; this job has: {java.strip()}")
         editor = install(version, want32)

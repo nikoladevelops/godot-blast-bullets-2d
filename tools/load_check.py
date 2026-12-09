@@ -77,6 +77,7 @@ OTHER_PLATFORM_ONLY = [
     r"Error loading extension",
     r"GDExtension dynamic library not found",
     r"Can't open dynamic library, file not found",
+    r'Condition "!FileAccess::exists\(path\)" is true\. Returning: ERR_FILE_NOT_FOUND',  # Godot 4.5's wording
 ]
 
 ANDROID_ABIS = {"arm32": "armeabi-v7a", "arm64": "arm64-v8a", "x86_32": "x86", "x86_64": "x86_64"}
@@ -450,15 +451,28 @@ def android_environment(godot: str, work: Path, env: dict[str, str]) -> dict[str
     )
 
 
-def adb_devices(adb: str) -> list[str]:
-    code, output = run([adb, "devices"], 60, False)
-    return [line.split()[0] for line in output.splitlines()[1:] if line.strip().endswith("device")] if code == 0 else []
+def adb_devices(adb: str, wait: float = 0) -> list[str]:
+    """The devices adb lists as ready ("device"), waiting up to `wait` seconds for one: a device
+    just booted, or reconnecting after an adb server restart, is "offline" for a while."""
+    end = time.monotonic() + wait
+    while True:
+        code, output = run([adb, "devices"], 60, False)
+        ready = [line.split()[0] for line in output.splitlines()[1:] if line.strip().endswith("device")]
+        if code == 0 and ready:
+            return ready
+        if time.monotonic() >= end:
+            if wait:
+                print(f"  {adb} devices (exit {code}):\n" + "\n".join("    " + x for x in output.splitlines()))
+            return []
+        time.sleep(3)
 
 
 def android_output(adb: str, apk: Path, timeout: float, verbose: bool, abi: str | None = None) -> tuple[str, list[str]]:
     """Installs the APK on the connected device or emulator (as `abi` when given: an x86_64
     emulator runs x86 natively and ARM through its translation), starts it and returns its log."""
     setup: list[str] = []
+    # Each check signs with a keystore of its own: a copy left by an earlier one would refuse the update.
+    run([adb, "uninstall", ANDROID_PACKAGE], 120, False)
     install = [adb, "install", "-r", "-t", *(["--abi", abi] if abi else []), str(apk)]
     for cmd in (
         install,
@@ -649,8 +663,12 @@ def main(argv: list[str] | None = None) -> int:
                     server.server_close()
             continue
         if preset == "Android" and not args.no_run:
-            adb = shutil.which("adb") or str(Path(export_env.get("ANDROID_HOME", "")) / "platform-tools" / "adb")
-            if shutil.which(adb) and adb_devices(adb):
+            # The SDK's own adb first: another adb version on PATH restarts the adb server,
+            # which drops the emulator to "offline" for a while.
+            sdk = android_sdk(export_env)
+            sdk_adb = shutil.which("adb", path=str(sdk / "platform-tools")) if sdk else None
+            adb = sdk_adb or shutil.which("adb") or ""
+            if adb and adb_devices(adb, 180 if args.export_only else 0):
                 text, setup = android_output(adb, out, args.timeout, args.verbose, abi)
                 found = setup or problems(text, None, allow=args.allow)
                 ok = report("Android game on the connected device", text, found) and ok
