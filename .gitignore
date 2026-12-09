@@ -190,3 +190,4 @@ nbdist/
 
 # This computer's Godot paths (tools/config_manager.py)
 tools/config.local.json
+/load_check/

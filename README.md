@@ -132,7 +132,7 @@ The release download contains prebuilt libraries for every platform Godot export
 | iOS | ARM64 |
 | Web | WebAssembly, with or without threads |
 
-It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4.7 and 4.8 (the full test suite was run on each, see [Install](#install)). Every change is built with GCC and MSVC and checked for what only Clang or MSVC would reject, and the suites run on the debug and the release build. The plugin is plain portable C++: no platform-specific code paths.
+It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4.7 and 4.8 (the full test suite was run on each, see [Install](#install)). Every change is built with GCC and MSVC and checked for what only Clang or MSVC would reject, and the suites run on the debug and the release build. Every library of the download is also **run before it ships**: each build job puts the library it just built into a fresh, empty Godot project, exports a game for exactly that platform and architecture and runs it, on the oldest and the newest Godot the plugin supports (Linux x86_64, x86_32, ARM64 and ARM32 under qemu, Windows x86_64, x86_32 and ARM64, macOS on Apple Silicon and on Intel through Rosetta, the web builds in headless Chromium, every Android architecture in an emulator, the iOS app built with Xcode). A library that does not load stops the release. The plugin is plain portable C++: no platform-specific code paths.
 
 ## Learn from the examples
 
@@ -912,6 +912,18 @@ You only need this to change the C++ code.
 - **Locally:** `python3 setup.py` opens a menu for the Godot path, builds, icons and docs. For scripts and CI: `GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py`.
 - **Editor buttons:** VS Code (Ctrl+Shift+B, F5), Zed (Alt+Shift+T, F4) and Rider (run configurations) build in debug, debug with debug symbols or release, run the tests, and start Godot under the debugger (`python3 tools/link_godot.py` once). Not sure a Godot method exists? `python3 tools/api_lookup.py <Class>` shows the API the plugin builds against.
 - **Tests:** `python3 tools/run_tests.py` runs every suite headless (about a minute); `python3 tools/run_release_tests.py` runs them against the release build. Every push runs both, plus format, portability and editor checks, in the [Tests workflow](.github/workflows/tests.yml). [AGENTS.md](AGENTS.md) describes how the code base is organized and how changes are proven.
+- **Tool versions:** the plugin is built with the tools Godot's own official builds use for each Godot version (Emscripten of the web templates, the Android NDK, SDK and JDK of the Android templates, the macOS and iOS minimums). They live in ONE table, `tools/godot_versions.py`; every build tool and both workflows read it. `python3 setup.py versions` prints it with the targeted Godot marked; a new Godot version is one row there (then `python3 setup.py versions --readme` rewrites this table, CI checks it is current):
+
+<!-- godot-versions:start (generated: python setup.py versions --readme) -->
+| Godot | Emscripten (web) | Android NDK | Android SDK (target / min) | Build-tools | JDK | macOS min | iOS min | GUT (tests) |
+|---|---|---|---|---|---|---|---|---|
+| 4.5 | 4.0.10 | r28b (28.1.13356709) | 35 / 24 | 35.0.1 | 17 | 10.13 | 12.0 | 9.5.0 |
+| 4.6 | 4.0.20 | r29 (29.0.14206865) | 36 / 24 | 36.1.0 | 17 | 10.13 | 14.0 | 9.6.1 |
+| 4.7 | 4.0.20 | r29 (29.0.14206865) | 36 / 24 | 36.1.0 | 17 | 10.13 | 14.0 | 9.7.1 |
+| 4.8 | 6.0.12 | r29 (29.0.14206865) | 36 / 24 | 36.1.0 | 17 | 11.0 | 15.0 | 9.7.1 |
+<!-- godot-versions:end -->
+
+- **Check a build loads:** `python3 setup.py load-check` loads the built plugin in a fresh, empty project (editor and a game); `--export Linux` (or Windows, macOS, Web, Android...) also exports and runs a game, `python3 setup.py install-templates linux web` fetches only the export templates you need.
 - **The test project imports on one thread** (`editor/import/use_multiple_threads = false` in `test_project/project.godot`): Godot 4.7's threaded first import of a freshly cloned project sometimes crashes the editor (a race inside Godot that also happens without this plugin; reopening works). Your own projects keep Godot's default.
 
 ## Support

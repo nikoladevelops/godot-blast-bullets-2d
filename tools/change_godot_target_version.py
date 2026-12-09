@@ -110,6 +110,17 @@ def select_godot_target_version():
                 print(f"\nSuccessfully updated to Godot Version {selected['version']}!")
                 print(f"Active API Path: {selected['relative_path']}")
                 print("Please recompile for changes to take effect..")
+                from godot_versions import row_for
+
+                row = row_for(selected["version"])
+                if row is None:
+                    print("No tool versions known for it: add its row to tools/godot_versions.py.")
+                else:
+                    print(
+                        f"Its tools (tools/godot_versions.py): Emscripten {row.emscripten}, Android NDK "
+                        f"{row.android_ndk_release}, JDK {row.jdk}, macOS {row.macos_min}+, iOS {row.ios_min}+, "
+                        f"GUT {row.gut}. CI reads them from the same table."
+                    )
                 input("\nPress Enter to continue...")
                 break;
         else:

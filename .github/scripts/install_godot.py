@@ -25,21 +25,14 @@ import zipfile
 from pathlib import Path
 
 
-def main() -> int:
-    args = sys.argv[1:]
-    want32 = False
-    if args[1:] == ["--arch", "x86_32"]:
-        want32, args = True, args[:1]
-    if len(args) != 1:
-        print(__doc__)
-        return 2
-    version = args[0]
+def install(version: str, want32: bool = False) -> Path:
+    """Downloads and unpacks the editor build of `version` for this runner (the 32-bit one
+    with want32) and returns its binary. Raises SystemExit with the reason on failure."""
     system = platform.system()
     base = f"Godot_v{version}"
     arm = platform.machine().lower() in ("arm64", "aarch64")
     if want32 and (arm or system not in ("Linux", "Windows")):
-        print("--arch x86_32: only on an x86_64 Linux or Windows runner")
-        return 2
+        raise SystemExit("--arch x86_32: only on an x86_64 Linux or Windows runner")
     if system == "Linux":
         arch = "x86_32" if want32 else "arm64" if arm else "x86_64"
         assets, binary = [f"{base}_linux.{arch}.zip"], f"{base}_linux.{arch}"
@@ -53,10 +46,12 @@ def main() -> int:
         arch = "arm64" if arm else "x86_64"
         assets, binary = [f"{base}_macos.universal.zip", f"{base}_macos.{arch}.zip"], "Godot.app/Contents/MacOS/Godot"
     else:
-        print(f"unsupported runner OS: {system}")
-        return 2
+        raise SystemExit(f"unsupported runner OS: {system}")
     folder = version + ("-32" if want32 else "")
     target = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "godot" / folder
+    exe = target / binary
+    if exe.exists():
+        return exe
     target.mkdir(parents=True, exist_ok=True)
     archive = None
     for asset in assets:
@@ -70,15 +65,25 @@ def main() -> int:
             print(f"  {e.code}: not in this release")
             archive = None
     if archive is None:
-        print(f"no editor build of {version} for {system}")
-        return 1
+        raise SystemExit(f"no editor build of {version} for {system}")
     with zipfile.ZipFile(archive) as z:
         z.extractall(target)
-    exe = target / binary
+    archive.unlink()
     if not exe.exists():
-        print(f"{binary} not found in {archive.name}: {sorted(p.name for p in target.iterdir())}")
-        return 1
+        raise SystemExit(f"{binary} not found in {archive.name}: {sorted(p.name for p in target.iterdir())}")
     exe.chmod(exe.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return exe
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    want32 = False
+    if args[1:] == ["--arch", "x86_32"]:
+        want32, args = True, args[:1]
+    if len(args) != 1:
+        print(__doc__)
+        return 2
+    exe = install(args[0], want32)
     print(f"GODOT_BIN={exe}")
     env_file = os.environ.get("GITHUB_ENV")
     if env_file:

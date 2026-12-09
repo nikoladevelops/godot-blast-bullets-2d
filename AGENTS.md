@@ -116,7 +116,7 @@ python3 tools/run_benchmarks.py [--scenario <name>] [--gate]     # performance (
 GODOTPP_NONINTERACTIVE=1 python3 tools/generate_xml_docs.py      # regenerate doc_classes (§17)
 python3 tools/api_lookup.py Area2D --filter monitor               # the real Godot API (4.5 target), godot-cpp types + #include
 python3 tools/editor_configs.py [--check]                          # rewrite the VS Code / Zed / Rider buttons from tools/editor_tasks.json
-python3 tools/godot_versions.py [--godot 4.8]                      # THE tool versions per Godot (Emscripten, NDK, JDK, Apple minimums, GUT)
+python3 setup.py versions [--godot 4.8] [--readme]                 # THE tool versions per Godot (Emscripten, NDK, JDK, Apple minimums, GUT); --readme rewrites the README table (CI checks it)
 python3 tools/load_check.py [--export Linux] [--from-build bin]     # Godot loads the plugin in a fresh, empty project (editor + game, exports)
 python3 tools/run_godot.py [--editor]                              # run the showcase / open the editor (prints the pid for a debugger)
 python3 tools/link_godot.py                                        # .godot-bin/ = the selected Godot, for the editor debuggers
@@ -1779,7 +1779,9 @@ project's `.so`). For quick numeric comparisons load two
   4.0.20, 4.8 6.0.12; NOT godot's `web_builds.yml` EM_VERSION, which is its CI), the Android NDK /
   SDK / build-tools and JDK of Godot's Android templates (`config.gradle`: 4.5 r28b, 4.6+ r29), the
   macOS / iOS minimums and the GUT release; sources in its docstring). `build-plugin.yml` reads it
-  (`--github-output`), `apple_helpers.py` and `emscripten_versions.py` (emsdk lookup) too.
+  (`--github-output`), `apple_helpers.py`, `emscripten_versions.py` (emsdk lookup) and
+  `change_godot_target_version.py` (prints the new target's row) too. A new Godot = one row
+  (in both repos) + `python3 setup.py versions --readme`.
 - Web: `compile_web_build.py` (refuses a mismatched emcc, `emscripten_versions.py`). The
   build uses the row of `config.json`'s Godot (4.5: the minimum): measured 2026-12-07, the
   4.0.10 release `.wasm` (threads on and off) loads and fires in headless Firefox under the
@@ -1843,12 +1845,14 @@ project's `.so`). For quick numeric comparisons load two
   `godot_versions.py`, `load_check.py` + `runtime_check/` + `export_templates.py` (the load check:
   `PluginLoadCheck_blastbullets2d` in `register_types.cpp` prints "Plugin successfully loaded on
   <OS>, <arch>, Godot <version>: blastbullets2d" in CI or with `-- --godotpp-load-check`; internal,
-  no doc page), `.github/scripts/install_godot.py` + `godot_matrix.py`, and
-  `.github/workflows/build-plugin.yml` (every build job the runner can execute loads its own
-  library in the target's Godot: Linux x86_64 / x86_32 / arm64, Windows x86_64 / x86_32, macOS;
-  then the runtime check exports the merged zip on every platform and on each Godot version
-  `godot_matrix.py` picks: Linux, Windows, macOS games, web in headless Chromium, Android in an
-  emulator, iOS through Xcode);
+  no doc page), `.github/scripts/install_godot.py` + `godot_matrix.py` + `check_build.py`, and
+  `.github/workflows/build-plugin.yml` (the runtime check runs in EVERY build job, never
+  optional: the library the job built is exported for exactly its platform and architecture in a
+  fresh project and run, on each Godot version `godot_matrix.py` picks: Linux x86_64 (+ xvfb
+  window) / x86_32 / arm64 / arm32 (qemu-user), Windows x86_64 / x86_32 / arm64 (built natively on
+  `windows-11-arm`), macOS arm64 + x86_64 (Rosetta), web in headless Chromium, each Android ABI in
+  an emulator (arm32 and x86 on API 30: the x86_64 images of API 31+ have no 32-bit ABIs), iOS
+  through xcodebuild; merge and release need every build job);
   `.github/workflows/retry-unstarted-jobs.yml` re-runs a run whose every failed job GitHub never
   started ("not acquired by Runner", no free macOS runner), twice at most, never a real failure),
   `export_test_project.py` (the test project zip: git-tracked files minus

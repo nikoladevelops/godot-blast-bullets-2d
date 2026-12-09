@@ -9,6 +9,7 @@ SUBMENUS = {
         "title": "Godot Engine & Version Settings",
         "items": [
             ("Change Godot Target Version", "change_godot_target_version.py"),
+            ("Show The Tool Versions Per Godot Version (Emscripten, NDK, JDK, Apple, GUT)", "godot_versions.py"),
             ("Select Godot Engine Executable Path", "select_godot_path.py"),
             ("Update godot_cpp Submodule To Latest", "update_godot_cpp.py"),
             ("Select Godot Project Folder", "select_godot_project.py"),
@@ -43,6 +44,8 @@ SUBMENUS = {
             ("Hot Reloading Options", "toggle_reloadable.py"),
             ("Export Local Plugin Zip Release (Ready For Godot Asset Store)", "export_plugin.py"),
             ("Export The Test Project Zip (Needs The Plugin Zip From The Option Above)", "export_test_project.py"),
+            ("Check The Plugin Loads In A Fresh Godot Project (Load Check)", "load_check.py"),
+            ("Install Only The Export Templates You Need", "export_templates.py"),
             ("Tutorials And Help With Godot C++", "tutorials.py"),
         ],
     },
@@ -202,6 +205,9 @@ CLI_COMMANDS = {
     "build-web": "compile_web_build.py",
     "export": "export_plugin.py",
     "export-test-project": "export_test_project.py",
+    "versions": "godot_versions.py",  # the tool versions per Godot (--readme rewrites the README table)
+    "load-check": "load_check.py",  # Godot loads the plugin in a fresh project (--export <preset> runs a game)
+    "install-templates": "export_templates.py",  # only the export templates you need
 }
 
 

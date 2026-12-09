@@ -15,8 +15,14 @@ A check fails on: no "Plugin successfully loaded on" line, the game's own
 GODOTPP_CHECK_FAIL line, a missing GODOTPP_CHECK_DONE line (the game did not run
 to its clean exit), any ERROR / WARNING / SCRIPT ERROR line, a crash backtrace,
 leaked objects, a nonzero exit code or a timeout. Presets (export_presets.cfg of
-the project): Linux, Linux arm64, Windows, Windows arm64, macOS, Web,
-"Web (threads)", Android, iOS.
+the project): Linux, "Linux arm64", "Linux x86_32", "Linux arm32", Windows,
+"Windows arm64", "Windows x86_32", macOS, Web, "Web (threads)", Android, iOS.
+
+CI checks each build job's own library this way (.github/scripts/check_build.py):
+--export-only for a library this computer's editor cannot load (web, Android, iOS,
+Linux arm32: the export still packs it, the exported game proves it),
+--android-abi to export and run one Android ABI, --macos-x86-64 to also run the
+universal macOS export's x86_64 slice (Rosetta).
 """
 
 from __future__ import annotations
@@ -64,6 +70,17 @@ BAD_LINE = re.compile(
     r"\bdlopen\b.*(failed|error)|Can't open dynamic library|GDExtension dynamic library not found|"
     r"Error loading extension|could not be loaded"
 )
+# With --export-only the editor holds a library for another platform only: these lines
+# say so (the export packs that library anyway; the exported game is the check).
+OTHER_PLATFORM_ONLY = [
+    r"No GDExtension library found for current OS and architecture",
+    r"Error loading extension",
+    r"GDExtension dynamic library not found",
+    r"Can't open dynamic library, file not found",
+]
+
+ANDROID_ABIS = {"arm32": "armeabi-v7a", "arm64": "arm64-v8a", "x86_32": "x86", "x86_64": "x86_64"}
+
 # Lines Godot prints on a machine without a GPU, sound card or display. They are about
 # the runner, not the plugin (each one was seen on a clean export without any plugin).
 BENIGN = [
@@ -274,10 +291,23 @@ def host_runs(preset: str) -> bool:
     return {
         "Linux": system == "Linux" and not arm,
         "Linux arm64": system == "Linux" and arm,
+        "Linux x86_32": system == "Linux" and not arm,  # needs the i386 libc (CI installs it)
+        "Linux arm32": system == "Linux" and Path("/proc/sys/fs/binfmt_misc/qemu-arm").exists(),  # qemu-user
         "Windows": system == "Windows" and not arm,
         "Windows arm64": system == "Windows" and arm,
+        "Windows x86_32": system == "Windows" and not arm,
         "macOS": system == "Darwin",
     }.get(preset, False)
+
+
+def restrict_android_abi(project: Path, abi: str) -> None:
+    """Exports only `abi` (the library one build job made): every other ABI off."""
+    path = project / "export_presets.cfg"
+    text = path.read_text(encoding="utf-8")
+    for other in ANDROID_ABIS.values():
+        state = "true" if other == abi else "false"
+        text = text.replace(f"architectures/{other}=true", f"architectures/{other}={state}")
+    path.write_text(text, encoding="utf-8")
 
 
 def exported_binary(path: Path, preset: str) -> Path:
@@ -293,7 +323,13 @@ def exported_binary(path: Path, preset: str) -> Path:
 
 
 def export(
-    godot: str, project: Path, preset: str, debug: bool, verbose: bool, env: dict[str, str] | None = None
+    godot: str,
+    project: Path,
+    preset: str,
+    debug: bool,
+    verbose: bool,
+    env: dict[str, str] | None = None,
+    allow: list[str] | None = None,
 ) -> Path | None:
     out = export_path(project, preset)
     if out.parent.exists():
@@ -303,7 +339,7 @@ def export(
     (project / "out" / ".gdignore").write_text("", encoding="utf-8")
     mode = "--export-debug" if debug else "--export-release"
     code, output = run([godot, "--headless", "--path", str(project), mode, preset, str(out)], 600, verbose, env)
-    found = [p for p in problems(output, code, need_game=False) if not p.startswith("no ")]
+    found = [p for p in problems(output, code, need_game=False, allow=allow) if not p.startswith("no ")]
     if preset == "iOS":  # export_project_only: an Xcode project, built by xcodebuild (CI)
         out = out.with_suffix(".xcodeproj")
     if not out.exists():
@@ -419,11 +455,13 @@ def adb_devices(adb: str) -> list[str]:
     return [line.split()[0] for line in output.splitlines()[1:] if line.strip().endswith("device")] if code == 0 else []
 
 
-def android_output(adb: str, apk: Path, timeout: float, verbose: bool) -> tuple[str, list[str]]:
-    """Installs the APK on the connected device or emulator, starts it and returns its log."""
+def android_output(adb: str, apk: Path, timeout: float, verbose: bool, abi: str | None = None) -> tuple[str, list[str]]:
+    """Installs the APK on the connected device or emulator (as `abi` when given: an x86_64
+    emulator runs x86 natively and ARM through its translation), starts it and returns its log."""
     setup: list[str] = []
+    install = [adb, "install", "-r", "-t", *(["--abi", abi] if abi else []), str(apk)]
     for cmd in (
-        [adb, "install", "-r", "-t", str(apk)],
+        install,
         [adb, "logcat", "-c"],
         [adb, "shell", "monkey", "-p", ANDROID_PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"],
     ):
@@ -526,6 +564,13 @@ def main(argv: list[str] | None = None) -> int:
         "--verify", type=Path, metavar="LOG", help="only check a log captured elsewhere (a phone, a browser)"
     )
     ap.add_argument("--allow", action="append", default=[], metavar="REGEX", help="a further line to tolerate")
+    ap.add_argument(
+        "--export-only",
+        action="store_true",
+        help="no editor load or game run: the plugin holds a library for another platform only (CI cross builds)",
+    )
+    ap.add_argument("--android-abi", choices=sorted(ANDROID_ABIS), help="Android: export and run only this ABI")
+    ap.add_argument("--macos-x86-64", action="store_true", help="macOS: also run the export's x86_64 slice (Rosetta)")
     ap.add_argument("--timeout", type=float, default=120, help="seconds per game run (default 120)")
     ap.add_argument("--verbose", action="store_true", help="print every command and its whole output")
     args = ap.parse_args(argv)
@@ -550,6 +595,10 @@ def main(argv: list[str] | None = None) -> int:
         addon = unpack_addon((args.addon or default_addon()).resolve(), scratch)
     project = prepare(addon, work / "project")
     print(f"Godot: {godot}\nPlugin: {addon}\nProject: {project}")
+    abi = ANDROID_ABIS[args.android_abi] if args.android_abi else None
+    if abi:
+        restrict_android_abi(project, abi)
+    export_allow = args.allow + (OTHER_PLATFORM_ONLY if args.export_only else [])
     ok = import_project(godot, project, args.verbose)
 
     env = dict(os.environ)
@@ -557,7 +606,10 @@ def main(argv: list[str] | None = None) -> int:
     # (ALSA prints an ERROR, then Godot falls back to the dummy driver), and sound is not
     # what the check is about. Headless runs use the dummy driver already.
     headless = ["--audio-driver", "Dummy"] if args.windowed else ["--headless"]
-    if ok:
+    if ok and args.export_only and not args.export:
+        print("--export-only needs --export <preset>")
+        ok = False
+    if ok and not args.export_only:
         code, output = run(
             [godot, "--headless", "--editor", "--path", str(project), "--quit", "--", FLAG], 300, args.verbose, env
         )
@@ -567,11 +619,14 @@ def main(argv: list[str] | None = None) -> int:
 
     for preset in args.export if ok else []:
         export_env = android_environment(godot, args.work.resolve(), env) if preset == "Android" else env
-        out = export(godot, project, preset, args.debug, args.verbose, export_env)
+        out = export(godot, project, preset, args.debug, args.verbose, export_env, export_allow)
         if out is None:
             ok = False
             continue
         if preset.startswith("Web"):
+            if args.export_only and not (args.browser or args.serve):
+                print("  (--export-only: run it with --browser, the run is the check)")
+                ok = False
             if args.browser or args.serve:
                 server = serve(out.parent, args.port)
                 url = f"http://127.0.0.1:{args.port}/{out.name}"
@@ -596,18 +651,31 @@ def main(argv: list[str] | None = None) -> int:
         if preset == "Android" and not args.no_run:
             adb = shutil.which("adb") or str(Path(export_env.get("ANDROID_HOME", "")) / "platform-tools" / "adb")
             if shutil.which(adb) and adb_devices(adb):
-                text, setup = android_output(adb, out, args.timeout, args.verbose)
+                text, setup = android_output(adb, out, args.timeout, args.verbose, abi)
                 found = setup or problems(text, None, allow=args.allow)
                 ok = report("Android game on the connected device", text, found) and ok
             else:
                 print("  (no Android device or emulator connected: adb devices lists none; CI runs it in an emulator)")
+                if args.export_only:  # CI: the run is the check
+                    ok = False
             continue
+        if preset == "iOS":
+            continue  # an Xcode project: CI builds it with xcodebuild
         if args.no_run or not host_runs(preset):
             print(f"  (not run here: {preset} runs on its own platform; CI runs it there)")
+            if args.export_only:  # CI: the run is the check
+                ok = False
             continue
         exe = exported_binary(out, preset)
         code, output = run([str(exe), *headless, "--", FLAG], args.timeout, args.verbose, env)
         ok = report(f"exported {preset} game", output, problems(output, code, allow=args.allow)) and ok
+        if preset == "macOS" and args.macos_x86_64:
+            cmd = ["arch", "-x86_64", str(exe), *headless, "--", FLAG]
+            code, output = run(cmd, args.timeout, args.verbose, env)
+            found = problems(output, code, allow=args.allow)
+            if "x86_64" not in "".join(line for line in output.splitlines() if LOADED in line):
+                found.append("the x86_64 run did not report x86_64 (is Rosetta installed?)")
+            ok = report("exported macOS game, x86_64 slice (Rosetta)", output, found) and ok
 
     shutil.rmtree(scratch, ignore_errors=True)
     print("\nLOAD CHECK OK" if ok else "\nLOAD CHECK FAILED")
