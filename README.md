@@ -908,8 +908,15 @@ Wrapping the calls you use in small typed C# classes gives you IntelliSense.
 
 You only need this to change the C++ code.
 
-- **Easiest:** fork the repository and run the **Build GDExtension Cross Platform Plugin** workflow in the GitHub Actions tab: it builds every platform and packages the zip ([godot-plus-plus template](https://github.com/nikoladevelops/godot-plus-plus)). The run's Summary page then offers `finished_unzip_me` (`blastbullets2d.zip`) and `test_project_unzip_me` (the test project with every binary) for one day. Its options, the build cache and the logs are explained in [the template's README](https://github.com/nikoladevelops/godot-plus-plus#the-build-workflow-in-detail).
-- **Locally:** `python3 setup.py` opens a menu for the Godot path, builds, icons and docs. For scripts and CI: `GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py`.
+- **Easiest:** fork the repository and run the **Build GDExtension Cross Platform Plugin** workflow in the GitHub Actions tab: it builds every platform and packages the zip ([godot-plus-plus template](https://github.com/nikoladevelops/godot-plus-plus)). The run's Summary page then offers `finished_unzip_me` (`blastbullets2d.zip`) and `test_project_unzip_me` (the test project with every binary) for seven days; every library was exported in a game and run before they were zipped. Its options, the build cache and the logs are explained in [the template's README](https://github.com/nikoladevelops/godot-plus-plus#the-build-workflow-in-detail).
+- **Locally:** Python 3.10+, SCons, a C++ compiler and a Godot 4.5 or newer editor (`godot` on PATH, `$GODOT_BIN`, or picked in the menu). Then:
+  ```sh
+  git clone --recursive https://github.com/nikoladevelops/godot-blast-bullets-2d.git && cd godot-blast-bullets-2d
+  python3 setup.py build-debug    # about a minute on 16 cores; the library lands in test_project/addons/
+  python3 setup.py test           # every suite, leak-checked
+  python3 setup.py load-check     # Godot loads the build in a fresh project
+  ```
+  `python3 setup.py --help` lists every command (none of them waits for input); `python3 setup.py` alone opens a menu for the Godot path, build settings, icons and docs.
 - **Editor buttons:** VS Code (Ctrl+Shift+B, F5), Zed (Alt+Shift+T, F4) and Rider (run configurations) build in debug, debug with debug symbols or release, run the tests, and start Godot under the debugger (`python3 tools/link_godot.py` once). Not sure a Godot method exists? `python3 tools/api_lookup.py <Class>` shows the API the plugin builds against.
 - **Tests:** `python3 tools/run_tests.py` runs every suite headless (about a minute); `python3 tools/run_release_tests.py` runs them against the release build. Every push runs both, plus format, portability and editor checks, in the [Tests workflow](.github/workflows/tests.yml). [AGENTS.md](AGENTS.md) describes how the code base is organized and how changes are proven.
 - **Tool versions:** the plugin is built with the tools Godot's own official builds use for each Godot version (Emscripten of the web templates, the Android NDK, SDK and JDK of the Android templates, the macOS and iOS minimums). They live in ONE table, `tools/godot_versions.py`; every build tool and both workflows read it. `python3 setup.py versions` prints it with the targeted Godot marked; a new Godot version is one row there (then `python3 setup.py versions --readme` rewrites this table, CI checks it is current):

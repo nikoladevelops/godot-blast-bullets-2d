@@ -1,4 +1,5 @@
 # GDExtension Setup and Template Manager by @realNikich
+import os
 import sys
 
 from tools.config_manager import config
@@ -200,25 +201,44 @@ def main():
 
 # Non-interactive commands (CI, scripts): the same tool scripts the menu runs.
 CLI_COMMANDS = {
-    "build-debug": "compile_debug_build.py",
-    "build-release": "compile_release_build.py",
-    "build-web": "compile_web_build.py",
-    "export": "export_plugin.py",
-    "export-test-project": "export_test_project.py",
-    "versions": "godot_versions.py",  # the tool versions per Godot (--readme rewrites the README table)
-    "load-check": "load_check.py",  # Godot loads the plugin in a fresh project (--export <preset> runs a game)
-    "install-templates": "export_templates.py",  # only the export templates you need
+    "build-debug": ("compile_debug_build.py", "compile the debug library (editor + tests)"),
+    "build-release": ("compile_release_build.py", "compile the release (LTO) library a game ships"),
+    "build-web": ("compile_web_build.py", "web build with the Emscripten of the target Godot (--threads yes|no)"),
+    "test": ("run_tests.py", "every GUT suite headless, leak-checked (--suite <x>, --full, --self-test)"),
+    "export": ("export_plugin.py", "zip the built addon into releases/blastbullets2d.zip"),
+    "export-test-project": ("export_test_project.py", "zip the test project with the addon from releases/"),
+    "versions": ("godot_versions.py", "the tool versions per Godot (--readme rewrites the README table)"),
+    "load-check": ("load_check.py", "Godot loads the plugin in a fresh project (--export <preset> runs a game)"),
+    "install-templates": ("export_templates.py", "install only the export templates you need (linux web ...)"),
 }
+
+
+def print_cli_help() -> None:
+    print("Usage: python3 setup.py [command] [arguments]   (no command = the interactive menu)\n")
+    width = max(len(name) for name in CLI_COMMANDS)
+    for name, (_, text) in CLI_COMMANDS.items():
+        print(f"  {name.ljust(width)}  {text}")
+    print("\nEvery command answers --help. More tools: tools/ (AGENTS.md section 18).")
 
 
 def run_cli(args) -> int:
     command = args[0]
+    if command in ("-h", "--help", "help"):
+        print_cli_help()
+        return 0
     if command not in CLI_COMMANDS:
         print(f"Unknown command '{command}'. Commands: {', '.join(CLI_COMMANDS)} (no command = the menu).")
         return 2
+    script, text = CLI_COMMANDS[command]
+    if command in ("build-debug", "build-release") and ({"-h", "--help"} & set(args[1:])):
+        print(f"python3 setup.py {command}\n\n  {text}. Settings (LTO, build profile, Godot API) come from")
+        print("  tools/config.json; change them in the menu (python3 setup.py). Exit code 1 = the build failed.")
+        return 0
+    # A command never waits for Enter (scripts, CI, a terminal alike).
+    os.environ["GODOTPP_NONINTERACTIVE"] = "1"
     # `export` never stops at its "press Enter" prompts from the command line.
     extra = ["--yes"] if command == "export" else []
-    return run_tool_script(CLI_COMMANDS[command], [*extra, *args[1:]])
+    return run_tool_script(script, [*extra, *args[1:]])
 
 
 if __name__ == "__main__":
