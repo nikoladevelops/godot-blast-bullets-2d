@@ -516,31 +516,36 @@ def android_output(adb: str, apk: Path, timeout: float, verbose: bool, abi: str 
     # Each check signs with a keystore of its own: a copy left by an earlier one would refuse the update.
     run([adb, "uninstall", ANDROID_PACKAGE], 120, False)
     install = [adb, "install", "-r", "-t", *(["--abi", abi] if abi else []), str(apk)]
-    for cmd in (
-        install,
-        [adb, "logcat", "-c"],
-        [adb, "shell", "monkey", "-p", ANDROID_PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"],
-    ):
-        code, output = run(cmd, 300, verbose)
-        if code != 0:
-            setup.append(f"{' '.join(cmd[1:3])} failed: {output.strip()[-500:]}")
-            return output, setup
+    code, output = run(install, 300, verbose)
+    if code != 0:
+        return output, [f"install failed: {output.strip()[-500:]}"]
+    logcat = [adb, "logcat", "-d", "-v", "brief", "godot:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "*:S"]
     text = ""
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        time.sleep(2)
-        _, text = run(
-            [adb, "logcat", "-d", "-v", "brief", "godot:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "*:S"], 60, False
-        )
-        if DONE in text or FAIL in text or "FATAL EXCEPTION" in text or "Fatal signal" in text:
+    # A launch right after the emulator booted is sometimes torn down before the engine even
+    # starts (Godot's cleanup reports "!_start_success" without its "Godot Engine v" banner,
+    # so no extension was loaded yet): that one case is launched again, once, and said so.
+    for attempt in (1, 2):
+        for cmd in (
+            [adb, "logcat", "-c"],
+            [adb, "shell", "monkey", "-p", ANDROID_PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"],
+        ):
+            code, output = run(cmd, 300, verbose)
+            if code != 0:
+                return output, [f"{' '.join(cmd[1:3])} failed: {output.strip()[-500:]}"]
+        end = time.monotonic() + timeout
+        never_started = False
+        while time.monotonic() < end:
             time.sleep(2)
-            _, text = run(
-                [adb, "logcat", "-d", "-v", "brief", "godot:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "*:S"],
-                60,
-                False,
-            )
+            _, text = run(logcat, 60, False)
+            never_started = "!_start_success" in text and "Godot Engine v" not in text
+            if DONE in text or FAIL in text or "FATAL EXCEPTION" in text or "Fatal signal" in text or never_started:
+                time.sleep(2)
+                _, text = run(logcat, 60, False)
+                break
+        run([adb, "shell", "am", "force-stop", ANDROID_PACKAGE], 60, False)
+        if not (never_started and attempt == 1):
             break
-    run([adb, "shell", "am", "force-stop", ANDROID_PACKAGE], 60, False)
+        print("  (the app was torn down before Godot started, never reaching the plugin: launching it again)")
     return text, setup
 
 
