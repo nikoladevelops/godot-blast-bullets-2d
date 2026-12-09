@@ -116,6 +116,8 @@ python3 tools/run_benchmarks.py [--scenario <name>] [--gate]     # performance (
 GODOTPP_NONINTERACTIVE=1 python3 tools/generate_xml_docs.py      # regenerate doc_classes (§17)
 python3 tools/api_lookup.py Area2D --filter monitor               # the real Godot API (4.5 target), godot-cpp types + #include
 python3 tools/editor_configs.py [--check]                          # rewrite the VS Code / Zed / Rider buttons from tools/editor_tasks.json
+python3 tools/godot_versions.py [--godot 4.8]                      # THE tool versions per Godot (Emscripten, NDK, JDK, Apple minimums, GUT)
+python3 tools/load_check.py [--export Linux] [--from-build bin]     # Godot loads the plugin in a fresh, empty project (editor + game, exports)
 python3 tools/run_godot.py [--editor]                              # run the showcase / open the editor (prints the pid for a debugger)
 python3 tools/link_godot.py                                        # .godot-bin/ = the selected Godot, for the editor debuggers
 ```
@@ -1772,10 +1774,13 @@ project's `.so`). For quick numeric comparisons load two
   `link_godot.py`.
 - `setup.py`: interactive menu (Godot paths/versions, project folder,
   rename, icons, docs, builds, profiles, LTO, export zip, tutorials).
-- Web: `emscripten_versions.py` (THE table: the Emscripten of Godot's official web export
-  templates per Godot version, from godotengine/build-containers `Dockerfile.web`: 4.5 4.0.10,
-  4.6/4.7 4.0.20, 4.8 6.0.12; NOT godot's `web_builds.yml` EM_VERSION, which is its CI;
-  `build-plugin.yml` reads it too), `compile_web_build.py` (refuses a mismatched emcc). The
+- Versions: `godot_versions.py` (THE table, shared with the template: per Godot minor version the
+  Emscripten of the official web templates (build-containers `Dockerfile.web`: 4.5 4.0.10, 4.6/4.7
+  4.0.20, 4.8 6.0.12; NOT godot's `web_builds.yml` EM_VERSION, which is its CI), the Android NDK /
+  SDK / build-tools and JDK of Godot's Android templates (`config.gradle`: 4.5 r28b, 4.6+ r29), the
+  macOS / iOS minimums and the GUT release; sources in its docstring). `build-plugin.yml` reads it
+  (`--github-output`), `apple_helpers.py` and `emscripten_versions.py` (emsdk lookup) too.
+- Web: `compile_web_build.py` (refuses a mismatched emcc, `emscripten_versions.py`). The
   build uses the row of `config.json`'s Godot (4.5: the minimum): measured 2026-12-07, the
   4.0.10 release `.wasm` (threads on and off) loads and fires in headless Firefox under the
   official 4.7.2 (Emscripten 4.0.20) and 4.8-rc2 (6.0.12) web templates.
@@ -1835,7 +1840,15 @@ project's `.so`). For quick numeric comparisons load two
   `scons_build_helpers.py`, `apple_helpers.py`, `check_release_package.py`, `ci_build.py` (CI
   builds: a summary instead of every compile line, the error lines and the full log artifact on
   failure, the SCons cache pruned to the files the build used, one cache per target and branch;
-  `.github/workflows/build-plugin.yml` differs from the template's only in its Emscripten lookup;
+  `godot_versions.py`, `load_check.py` + `runtime_check/` + `export_templates.py` (the load check:
+  `PluginLoadCheck_blastbullets2d` in `register_types.cpp` prints "Plugin successfully loaded on
+  <OS>, <arch>, Godot <version>: blastbullets2d" in CI or with `-- --godotpp-load-check`; internal,
+  no doc page), `.github/scripts/install_godot.py` + `godot_matrix.py`, and
+  `.github/workflows/build-plugin.yml` (every build job the runner can execute loads its own
+  library in the target's Godot: Linux x86_64 / x86_32 / arm64, Windows x86_64 / x86_32, macOS;
+  then the runtime check exports the merged zip on every platform and on each Godot version
+  `godot_matrix.py` picks: Linux, Windows, macOS games, web in headless Chromium, Android in an
+  emulator, iOS through Xcode);
   `.github/workflows/retry-unstarted-jobs.yml` re-runs a run whose every failed job GitHub never
   started ("not acquired by Runner", no free macOS runner), twice at most, never a real failure),
   `export_test_project.py` (the test project zip: git-tracked files minus

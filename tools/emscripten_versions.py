@@ -1,8 +1,8 @@
 """The Emscripten version a web build must use, per target Godot version.
 
 A web GDExtension is a side module of Godot's web build, so it is built with the
-SAME Emscripten as Godot's official web export templates. Used by
-tools/compile_web_build.py (local) and .github/workflows/build-plugin.yml (CI).
+SAME Emscripten as Godot's official web export templates (tools/godot_versions.py).
+Used by tools/compile_web_build.py (local builds).
 
     python3 tools/emscripten_versions.py          # the version for tools/config.json's Godot
     python3 tools/emscripten_versions.py 4.8      # the version for another Godot
@@ -18,24 +18,22 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-# `EMSCRIPTEN_VERSION` in godotengine/build-containers Dockerfile.web on the branch
-# of each Godot version (`main` for the version in development): what the shipped
-# export templates are built with. Unchanged through every patch release of a
-# branch (checked up to 4.5.2 / 4.6.3 / 4.7.2 and 4.8-rc2, 2026-12-07). Not
-# godotengine/godot's web_builds.yml EM_VERSION: that is Godot's own CI (4.0.11
-# for 4.5-4.7). Add a row when a new Godot ships.
-EMSCRIPTEN_FOR_GODOT: dict[str, str] = {
-    "4.5": "4.0.10",
-    "4.6": "4.0.20",
-    "4.7": "4.0.20",
-    "4.8": "6.0.12",
-}
+if str(Path(__file__).resolve().parent.parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tools.godot_versions import ROWS, exact_row  # noqa: E402
+
+# The Emscripten of Godot's official web export templates per Godot minor version: the
+# `emscripten` column of THE version table, tools/godot_versions.py (shared with the
+# Godot++ template, sources in its docstring).
+EMSCRIPTEN_FOR_GODOT: dict[str, str] = {row.godot: row.emscripten for row in ROWS}
 
 
 def required_emscripten(godot_version: str) -> str | None:
-    """The Emscripten version Godot `major.minor` builds its web templates with."""
-    m = re.match(r"(\d+)\.(\d+)", godot_version or "")
-    return EMSCRIPTEN_FOR_GODOT.get(f"{m.group(1)}.{m.group(2)}") if m else None
+    """The Emscripten version Godot `major.minor` builds its web templates with (None for a
+    Godot the table does not list: a side module must match exactly)."""
+    row = exact_row(godot_version)
+    return row.emscripten if row else None
 
 
 def installed_emscripten(env: Mapping[str, str] | None = None) -> str | None:
@@ -98,8 +96,8 @@ def web_toolchain_problem(godot_version: str, have: str | None) -> str | None:
     want = required_emscripten(godot_version)
     if want is None:
         return (
-            f"No Emscripten version is known for Godot {godot_version}: add a row to "
-            "EMSCRIPTEN_FOR_GODOT in tools/emscripten_versions.py (build-containers Dockerfile.web)."
+            f"No Emscripten version is known for Godot {godot_version}: add its row to "
+            "tools/godot_versions.py (build-containers Dockerfile.web)."
         )
     if have is None:
         return f"Emscripten (emcc) not found. Godot {godot_version} web builds need Emscripten {want}.\n{install_hint(want)}"

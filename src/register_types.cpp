@@ -1,8 +1,11 @@
 #include "core/warn_once2d.hpp"
 #include <gdextension_interface.h>
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 // Shared
 #include "attachments/bullet_attachment2d.hpp"
@@ -47,6 +50,56 @@
 
 using namespace godot;
 using namespace BlastBullets2D;
+
+// ---------------------------------------------------------------------------
+// LOAD CHECK: do not delete. CI and `python3 tools/load_check.py` use it to prove
+// that Godot loads this plugin and can call into it on every platform (desktop,
+// web, Android, iOS) and in exported games (the Godot++ template's load check).
+//
+// - In CI (GITHUB_ACTIONS=true) or with the `-- --godotpp-load-check` command
+//   line argument, loading the plugin prints "Plugin successfully loaded on ...".
+// - Any script can call it at runtime:
+//       Engine.get_singleton("PluginLoadCheck_blastbullets2d").report()
+//   which prints the same line and returns it (tools/runtime_check/main.gd).
+//
+// It is an internal class: never shown in the editor or the class reference, and
+// it costs nothing unless called.
+// ---------------------------------------------------------------------------
+class PluginLoadCheck_blastbullets2d : public Object {
+	GDCLASS(PluginLoadCheck_blastbullets2d, Object)
+
+protected:
+	static void _bind_methods() {
+		ClassDB::bind_method(D_METHOD("report"), &PluginLoadCheck_blastbullets2d::report);
+	}
+
+public:
+	// "Plugin successfully loaded on Linux (Ubuntu 24.04 LTS), x86_64, Godot 4.7.2-stable (official): blastbullets2d"
+	String report() const {
+		OS *os = OS::get_singleton();
+		Engine *engine = Engine::get_singleton();
+		const Dictionary godot_version = engine->get_version_info();
+		String os_version = os->get_version_alias();
+		if (os_version.is_empty()) {
+			os_version = os->get_version();
+		}
+		const String details = (os->get_distribution_name() + " " + os_version).strip_edges();
+		const String system = details.is_empty() ? os->get_name() : vformat("%s (%s)", os->get_name(), details);
+		const String plugin = String(get_class_static()).trim_prefix("PluginLoadCheck_");
+		const String line = vformat("Plugin successfully loaded on %s, %s, Godot %s: %s", system,
+				engine->get_architecture_name(), godot_version.get("string", "?"), plugin);
+		UtilityFunctions::print(line);
+		return line;
+	}
+};
+
+static PluginLoadCheck_blastbullets2d *load_check = nullptr;
+
+static bool load_check_requested() {
+	OS *os = OS::get_singleton();
+	return os->get_environment("GITHUB_ACTIONS") == "true" ||
+			os->get_cmdline_user_args().has("--godotpp-load-check");
+}
 
 void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
@@ -115,11 +168,24 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	CachedStringNames2D::create();
 	WarnOnce2D::create();
 	BulletPatterns2D::register_project_settings();
+
+	// The load check (see above): keep it.
+	GDREGISTER_INTERNAL_CLASS(PluginLoadCheck_blastbullets2d)
+	load_check = memnew(PluginLoadCheck_blastbullets2d);
+	Engine::get_singleton()->register_singleton(PluginLoadCheck_blastbullets2d::get_class_static(), load_check);
+	if (load_check_requested()) {
+		load_check->report();
+	}
 }
 
 void uninitialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
+	}
+	if (load_check != nullptr) {
+		Engine::get_singleton()->unregister_singleton(PluginLoadCheck_blastbullets2d::get_class_static());
+		memdelete(load_check);
+		load_check = nullptr;
 	}
 	CachedStringNames2D::destroy();
 	WarnOnce2D::destroy();

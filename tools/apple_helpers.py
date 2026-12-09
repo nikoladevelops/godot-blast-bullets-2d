@@ -17,25 +17,20 @@ if str(Path(__file__).resolve().parent.parent) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from tools.godot_versions import ROWS  # noqa: E402
+
 
 def _plist_escape(value: str) -> str:
     """Escape user-controlled strings for Info.plist XML content."""
     return _xml_escape(value, {'"': "&quot;"})
 
 
-# The oldest macOS / iOS each Godot version runs on (godotengine/godot
-# platform/macos/detect.py and platform/ios/detect.py at each release tag):
-# (macOS, iOS). macOS lists the x86_64 minimum: a universal build passes it to
-# both slices and the linker raises the arm64 slice to 11.0 by itself. Without
-# a target the build takes the SDK version of the build machine (macos-latest:
-# 26.0), and Godot refuses the library on every older macOS. Add a row when a
-# new Godot ships.
-APPLE_MIN_FOR_GODOT: dict[str, tuple[str, str]] = {
-    "4.5": ("10.13", "12.0"),
-    "4.6": ("10.13", "14.0"),
-    "4.7": ("10.13", "14.0"),
-    "4.8": ("11.0", "15.0"),
-}
+# The oldest macOS / iOS each Godot version runs on: (macOS, iOS), the macos_min / ios_min
+# columns of THE version table (tools/godot_versions.py, with its sources). macOS lists the
+# x86_64 minimum: a universal build passes it to both slices and the linker raises the arm64
+# slice to 11.0 by itself. Without a target the build takes the SDK version of the build
+# machine (macos-latest: 26.0), and Godot refuses the library on every older macOS.
+APPLE_MIN_FOR_GODOT: dict[str, tuple[str, str]] = {row.godot: (row.macos_min, row.ios_min) for row in ROWS}
 
 
 def apple_min_versions(godot_version: str) -> tuple[str, str]:

@@ -1,0 +1,23 @@
+; The load check project (tools/load_check.py): a fresh, empty Godot project whose
+; only scene calls the plugin's load check and prints the result. CI exports it for
+; every platform and runs it; `python setup.py load-check` does the same locally.
+; Do not add game content here: it must stay a minimal "does the plugin work" game.
+
+config_version=5
+
+[application]
+
+config/name="Plugin Load Check"
+run/main_scene="res://main.tscn"
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

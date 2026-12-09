@@ -63,6 +63,11 @@ func test_every_plugin_class_has_a_page() -> void:
 	var files := _doc_files()
 	var missing := []
 	for cls in ClassDB.get_class_list():
+		# The load check (src/register_types.cpp) is an INTERNAL class: Godot's doctool writes no
+		# page for it and the editor never shows it. GDScript cannot ask ClassDB whether a class is
+		# internal, so it is recognized by its fixed prefix.
+		if cls.begins_with("PluginLoadCheck_"):
+			continue
 		if ClassDB.class_get_api_type(cls) == ClassDB.API_EXTENSION and not (cls + ".xml") in files:
 			missing.append(cls)
 	assert_eq(missing, [], "plugin classes without a doc_classes page")

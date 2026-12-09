@@ -1,7 +1,8 @@
 """CI helper: quiet builds with readable failures, and an SCons cache that stays small.
 
     python tools/ci_build.py build --platform linux --arch x86_64 [--target template_release]
-                                   [--lto auto] [--threads yes] [--emscripten 4.0.10] [--log build.log]
+                                   [--lto auto] [--threads yes] [--emscripten 4.0.10] [--ndk 29.0.14206865]
+                                   [--log build.log]
     python tools/ci_build.py run [--log build.log] -- <command...>
     python tools/ci_build.py prune-cache
 
@@ -169,6 +170,15 @@ def run_quiet(cmd: Sequence[str], log: Path, cwd: Path | None = None) -> int:
     if code != 0:
         first = next(iter(summary.errors), f"{cmd[0]} exited with code {code}")
         print(f"::error::{first}")
+        try:
+            from tools.config_manager import config
+            from tools.scons_helpers import build_profile_hint
+
+            hint = build_profile_hint("\n".join(summary.errors), config.getSelectedBuildProfile())
+        except (ImportError, OSError, ValueError):
+            hint = None
+        if hint:
+            print(f"::error::{hint}")
     if cache is not None:
         record_used(cache, summary.used)
         if summary.cache_lines == 0:
@@ -230,6 +240,8 @@ def scons_command(a: argparse.Namespace) -> list[str]:
         cmd.append(f"threads={a.threads}")
     if a.lto and a.lto != "none":
         cmd.append(f"lto={a.lto}")
+    if a.platform == "android" and a.ndk:
+        cmd.append(f"ndk_version={a.ndk}")
     return cmd
 
 
@@ -282,6 +294,12 @@ def cmd_build(a: argparse.Namespace) -> int:
             print(f"::error::emcc is {have or 'missing'}, this Godot version needs Emscripten {a.emscripten}")
             return 1
         print(f"Emscripten {have} (matches the target Godot's web templates)")
+    if a.platform == "android" and a.ndk:
+        home = os.environ.get("ANDROID_HOME", "")
+        if not home or not (Path(home) / "ndk" / a.ndk).is_dir():
+            print(f"::error::NDK {a.ndk} (the target Godot's) is not in $ANDROID_HOME/ndk ({home or 'unset'})")
+            return 1
+        print(f"Android NDK {a.ndk} (the target Godot's Android templates use it)")
     code = run_quiet(scons_command(a), Path(a.log).resolve(), cwd=root)
     if a.platform == "windows":
         remove_windows_extras(root / "bin")
@@ -320,6 +338,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     b.add_argument("--lto", default="none")
     b.add_argument("--threads", default="")
     b.add_argument("--emscripten", default="", help="web: fail unless emcc is this version")
+    b.add_argument("--ndk", default="", help="android: build with this NDK ($ANDROID_HOME/ndk/<version>)")
     b.add_argument("--log", default="build.log")
     b.set_defaults(func=cmd_build)
     r = sub.add_parser("run", help="run a build command quietly")
