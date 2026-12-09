@@ -218,7 +218,32 @@ def addon_from_build(bin_dir: Path, scratch: Path) -> Path:
     shutil.copy2(manifest, dest / manifest.name)
     if not any("template_debug" in p.name for p in bin_dir.rglob("*")):
         force_editor_target_to_release(dest / manifest.name)
+    drop_missing_libraries(dest / manifest.name)
     return dest
+
+
+def drop_missing_libraries(manifest: Path) -> list[str]:
+    """Removes the [libraries] entries whose file this plugin folder does not hold (a CI build
+    job has one platform's library): the editor then finds no library for its own OS and says so,
+    instead of opening a missing one (Godot 4.5 on macOS aborts on a missing .framework).
+    Returns the removed keys."""
+    lines = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept: list[str] = []
+    removed: list[str] = []
+    section = ""
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("["):
+            section = stripped
+        m = re.match(r'\s*([\w.]+)\s*=\s*"([^"]+)"', line)
+        if section == "[libraries]" and m:
+            rel = re.sub(r"^res://addons/[^/]+/", "", m.group(2)).removeprefix("./")
+            if not (manifest.parent / rel).exists():
+                removed.append(m.group(1))
+                continue
+        kept.append(line)
+    manifest.write_text("".join(kept), encoding="utf-8")
+    return removed
 
 
 def prepare(addon: Path, dest: Path) -> Path:
