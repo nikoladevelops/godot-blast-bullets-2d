@@ -400,8 +400,10 @@ bool BulletVolley2D::play_effect_animation(int layer_index, const StringName &an
 	return false;
 }
 
+// A copy, like every list a volley hands out: the baked layers are found by
+// their index here, so an edit in place would fire the wrong one.
 TypedArray<EffectLayerData2D> BulletVolley2D::get_effect_layers() const {
-	return fx_data_layers;
+	return fx_data_layers.duplicate();
 }
 
 void BulletVolley2D::set_effect_layers(const TypedArray<EffectLayerData2D> &new_layers) {

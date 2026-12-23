@@ -1882,3 +1882,37 @@ func test_editing_the_source_list_leaves_volleys_in_flight_alone(through_setter:
 		next.set_effect_layers(list)
 	assert_eq(next.effect_layers, [other], "a later volley reads the edited list")
 	await _settle(f)
+
+
+## The list a volley hands out is a copy, like its graze zones: an edit takes
+## effect when it is assigned, never halfway. It was the volley's own Array:
+## after an append the list showed a layer that never fired, a clear silenced
+## the bullets though nothing was assigned, and after remove_at(0) the next
+## layer fired with the removed one's art.
+func test_the_layer_list_a_volley_hands_out_is_a_copy() -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(2)
+	var bounce := EffectLayerData2D.new()
+	bounce.trigger = EffectLayerData2D.EFFECT_ON_BOUNCE
+	bounce.sprite_frames = H.make_effect_frames(2, 1.0)
+	var clear: EffectLayerData2D = bounce.duplicate()
+	clear.trigger = EffectLayerData2D.EFFECT_ON_CLEAR
+	for edit: Callable in [
+			func(list: Array) -> void: list.clear(),
+			func(list: Array) -> void: list.remove_at(0),
+			func(list: Array) -> void: list.append(clear)]:
+		var v: BulletVolley2D = f.spawn_volley(_fx_data(Vector2.ZERO, 0.0, [bounce, clear]))
+		edit.call(v.effect_layers)
+		assert_eq(v.effect_layers, [bounce, clear], "an edit of the copy changes nothing")
+		f.debug_set_effect_log_enabled(true)
+		f.debug_clear_effect_log()
+		v.clear_all_bullets()
+		assert_eq(f.debug_get_effect_log().size(), v.get_amount_bullets(), "every bullet fires its clear effect once")
+		await idle(1)
+	var again: BulletVolley2D = f.spawn_volley(_fx_data(Vector2.ZERO, 0.0, [bounce]))
+	var list := again.effect_layers
+	list.append(clear)
+	again.effect_layers = list
+	assert_eq(again.effect_layers, [bounce, clear], "assigned, the edit counts")
+	await _settle(f)
