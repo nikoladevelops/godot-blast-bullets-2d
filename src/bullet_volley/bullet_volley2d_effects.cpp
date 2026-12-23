@@ -199,10 +199,12 @@ void BulletVolley2D::fx_reseed_from_data(const TypedArray<EffectLayerData2D> &la
 	// in a local across the store (the store itself then runs no user code);
 	// the local's own drop does, and nothing below may read `this` while the
 	// check fails.
+	// The volley keeps its own copy: `layers` is the array of the spawn data
+	// (or of the caller), and editing that must not reach bullets in flight.
 	const uint64_t self_id = get_instance_id();
 	{
 		const TypedArray<EffectLayerData2D> previous_layers = fx_data_layers;
-		fx_data_layers = layers;
+		fx_data_layers = layers.duplicate();
 	}
 	if (user_code_freed2d(this, self_id)) {
 		return;

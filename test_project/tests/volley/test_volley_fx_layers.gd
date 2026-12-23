@@ -1853,3 +1853,32 @@ func test_replaced_layers_freeing_the_factory_are_survived(release_free: bool = 
 	v.set_effect_layers(empty)
 	await idle(2)
 	assert_false(is_instance_valid(f), "the dropped layer freed the factory, survived")
+
+
+## A volley owns its list of layers, like every per-bullet array: editing the
+## array it was spawned from (or set from) changes later spawns only. It was
+## the same Array: clearing the data's list silenced the bullets in flight.
+func test_editing_the_source_list_leaves_volleys_in_flight_alone(through_setter: bool = use_parameters([false, true])) -> void:
+	var f := BulletFactory2D.new()
+	add(f)
+	await idle(2)
+	var layer := EffectLayerData2D.new()
+	layer.trigger = EffectLayerData2D.EFFECT_ON_HIT
+	layer.sprite_frames = H.make_effect_frames(2, 1.0)
+	var other: EffectLayerData2D = layer.duplicate()
+	var list: Array[EffectLayerData2D] = [layer]
+	var data := _fx_data(Vector2.ZERO, 0.0, [] if through_setter else list)
+	var v: BulletVolley2D = f.spawn_volley(data)
+	if through_setter:
+		v.set_effect_layers(list)
+	var source: Array = list if through_setter else data.effect_layers
+	source.append(other)
+	assert_eq(v.effect_layers, [layer], "an added layer waits for the next spawn")
+	source.clear()
+	assert_eq(v.effect_layers, [layer], "a cleared list does not silence the bullets in flight")
+	source.append(other)
+	var next: BulletVolley2D = f.spawn_volley(data)
+	if through_setter:
+		next.set_effect_layers(list)
+	assert_eq(next.effect_layers, [other], "a later volley reads the edited list")
+	await _settle(f)
