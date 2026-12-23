@@ -661,9 +661,14 @@ public:
 	// The effective state the volleys read (hot paths): physics_interpolation
 	// resolved by resolve_physics_interpolation().
 	bool use_physics_interpolation = false;
+	double last_drawn_fraction = 1.0; // of the last render pass
 	PhysicsInterpolation get_physics_interpolation() const { return physics_interpolation; }
 	void set_physics_interpolation(PhysicsInterpolation value);
 	bool is_physics_interpolation_active() const { return use_physics_interpolation; }
+	// How far between the last two ticks bullets are drawn in this frame. The
+	// render pass sleeps while the factory or the tree is paused: the picture
+	// keeps the fraction of its last pass.
+	double get_drawn_fraction() const;
 	// Applies the mode now when allowed (ready, not busy, not tearing down;
 	// otherwise the next physics frame does), seeding the previous poses when
 	// it turns on and waking or sleeping the render pass.

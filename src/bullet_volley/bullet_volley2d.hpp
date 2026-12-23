@@ -273,7 +273,7 @@ public:
 
 	// Updates interpolation data for physics
 	_ALWAYS_INLINE_ void update_bullet_previous_transform_for_interpolation(int bullet_index);
-	_ALWAYS_INLINE_ Transform2D get_interpolated_transform(const Transform2D &curr_transf, const Transform2D &prev_transf, double fraction);
+	static _ALWAYS_INLINE_ Transform2D get_interpolated_transform(const Transform2D &curr_transf, const Transform2D &prev_transf, double fraction);
 
 	// Advances the volley clock (curves, fade) and the lifetime countdown;
 	// at zero runs expire_live_bullets().
@@ -457,6 +457,8 @@ public:
 	// Bullet transform in global space (the caches hold global transforms);
 	// set_bullet_transform accepts the same space so get()/set() round-trip.
 	Transform2D get_bullet_transform(int bullet_index) const;
+	// Where the bullet is drawn in this frame (between its last two ticks).
+	Transform2D get_bullet_drawn_transform(int bullet_index) const;
 	void set_bullet_transform(int bullet_index, const Transform2D &new_transform, bool set_direction_based_on_transform = false);
 
 	// Logical velocity of a bullet (direction x speed + inherited offset).

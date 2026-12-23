@@ -1810,6 +1810,14 @@
 				Get the direction of a specific bullet. Returns a [Vector2] direction.
 			</description>
 		</method>
+		<method name="get_bullet_drawn_transform" qualifiers="const">
+			<return type="Transform2D" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				Where the bullet is drawn in this frame, in global space. With physics interpolation (see [member BulletFactory2D.physics_interpolation]) that lies between its last two physics ticks, so on a 144 Hz screen it changes every frame while [method get_bullet_transform] changes 60 times a second. Without interpolation both are the same. In a pause it stands still, like the picture.
+				Use it in [method Node._process] for what you draw around a bullet yourself (a glow, a label, a line to its target). For gameplay use [method get_bullet_transform]; to make a scene ride on a bullet use an attachment, which follows the drawn pose on its own.
+			</description>
+		</method>
 		<method name="get_bullet_emitter_shots" qualifiers="const">
 			<return type="int" />
 			<param index="0" name="bullet_index" type="int" />

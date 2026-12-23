@@ -172,11 +172,19 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 	return true;
 }
 
+double BulletFactory2D::get_drawn_fraction() const {
+	if (!use_physics_interpolation) {
+		return 1.0;
+	}
+	return is_factory_processing_bullets && is_inside_tree() && can_process() ? Engine::get_singleton()->get_physics_interpolation_fraction() : last_drawn_fraction;
+}
+
 void BulletFactory2D::interpolate_volleys() {
 	// Interpolation only reads, but a re-entrant free/reset mid-loop mutates
 	// all_volleys under iteration; resolving by id keeps a swap-remove from
 	// skipping or touching a freed volley (same reasoning as the tick).
 	snapshot_active_volleys();
+	last_drawn_fraction = Engine::get_singleton()->get_physics_interpolation_fraction();
 	const uint64_t snapshot_epoch = volley_free_epoch;
 	for (const VolleyIterationEntry &entry : iteration_scratch) {
 		BulletVolley2D *volley = volley_free_epoch == snapshot_epoch ? entry.volley : resolve_iteration_entry(entry.id, entry.volley);

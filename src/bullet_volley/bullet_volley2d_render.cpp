@@ -128,4 +128,20 @@ _ALWAYS_INLINE_ Transform2D BulletVolley2D::get_interpolated_transform(const Tra
 	return out;
 }
 
+// The same blend the render pass draws with, whatever the order of the nodes
+// in the frame.
+Transform2D BulletVolley2D::get_bullet_drawn_transform(int bullet_index) const {
+	if (!validate_bullet_index(bullet_index, "get_bullet_drawn_transform")) {
+		return Transform2D();
+	}
+	if (bullet_index >= (int)all_cached_instance_transforms.size()) {
+		return Transform2D();
+	}
+	const Transform2D &now = all_cached_instance_transforms[bullet_index];
+	if (bullet_factory == nullptr || !bullet_factory->is_physics_interpolation_active() || bullet_index >= (int)all_previous_instance_transf.size()) {
+		return now;
+	}
+	return get_interpolated_transform(now, all_previous_instance_transf[bullet_index], bullet_factory->get_drawn_fraction());
+}
+
 } // namespace BlastBullets2D
