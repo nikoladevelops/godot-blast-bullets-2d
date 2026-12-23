@@ -209,7 +209,6 @@ void BulletVolley2D::finalize_set_up(
 				}
 			}
 			applied_instance_shader_keys.clear();
-			instance_shader_parameters = new_instance_shader_parameters;
 
 			const Array &keys = new_instance_shader_parameters.keys();
 			for (int i = 0; i < keys.size(); ++i) {
@@ -224,16 +223,14 @@ void BulletVolley2D::finalize_set_up(
 			}
 		} else {
 			// Shader without params (or non-shader material handled below): drop the
-			// previous owner's dict AND its live CanvasItem overrides so pool
-			// reuse can't leak stale entries into the next volley.
+			// previous owner's live CanvasItem overrides so pool reuse can't leak
+			// stale entries into the next volley.
 			clear_applied_instance_shader_overrides();
-			instance_shader_parameters.clear();
 		}
 
 		set_material(new_material);
 	} else {
 		clear_applied_instance_shader_overrides();
-		instance_shader_parameters.clear();
 		set_material(nullptr);
 	}
 

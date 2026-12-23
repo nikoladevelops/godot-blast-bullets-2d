@@ -260,6 +260,34 @@ func test_a_pooled_volley_keeps_no_material() -> void:
 	assert_true(tint == null or tint == Color(1, 1, 1, 1), "the old life's red tint is gone: %s" % [tint])
 
 
+## The spawn data belongs to the user: a volley that goes back to the pool
+## clears its own shader parameters, never the ones of the data (it emptied
+## the Dictionary of the data, so every later spawn from it was untinted).
+func test_pooling_leaves_the_instance_shader_parameters_of_the_data_alone() -> void:
+	var shader := Shader.new()
+	shader.code = "shader_type canvas_item; instance uniform vec4 tint : source_color = vec4(1.0);"
+	var data := _plain()
+	data.material = ShaderMaterial.new()
+	(data.material as ShaderMaterial).shader = shader
+	var params := {"tint": Color(1, 0, 0, 1)}
+	data.instance_shader_parameters = params
+	for life in 3:
+		var v: BulletVolley2D = factory.spawn_volley(data)
+		assert_eq(v.get_instance_shader_parameter(&"tint"), Color(1, 0, 0, 1), "life %d is tinted" % life)
+		await idle(1)
+		factory.clear_active_bullets()
+		await idle(1)
+		assert_true(v.is_pooled(), "life %d is pooled" % life)
+		assert_eq(params, {"tint": Color(1, 0, 0, 1)}, "life %d: the data keeps its parameters" % life)
+	# The other way a volley drops them: a reuse without a material.
+	var tinted: BulletVolley2D = factory.spawn_volley(data)
+	tinted.material = null
+	factory.clear_active_bullets()
+	await idle(1)
+	factory.spawn_volley(_plain())
+	assert_eq(params, {"tint": Color(1, 0, 0, 1)}, "a plain reuse leaves them alone too")
+
+
 ## A parameter a game script set on the volley itself (a hit flash through
 ## set_instance_shader_parameter, not the spawn data) is gone for the next
 ## life too (it stayed: the next owner drew the old flash).

@@ -355,7 +355,6 @@ void BulletVolley2D::release_life() {
 		if (get_material().is_valid()) {
 			set_material(Ref<Material>());
 		}
-		instance_shader_parameters.clear();
 		if (user_code_freed2d(this, self_id)) {
 			return; // the material's PREDELETE freed this volley
 		}

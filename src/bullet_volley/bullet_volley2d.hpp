@@ -1077,9 +1077,6 @@ public:
 	// Whether the lifetime is infinite - will ignore any lifetime timers
 	bool is_life_time_infinite = false;
 
-	// If a ShaderMaterial was provided and it has instance shader parameters, then they should get cached here
-	Dictionary instance_shader_parameters;
-
 	// TEXTURE / ANIMATION RELATED
 
 	// Baked SpriteFrames animation (sprite/sprite_anim2d.hpp). Rebuilt at
