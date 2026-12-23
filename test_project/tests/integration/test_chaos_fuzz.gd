@@ -682,8 +682,8 @@ func _live_target():
 
 ## One operation from an idle point (structural calls allowed).
 func _operate() -> void:
-	var roll := rng.randi() % 98
-	if roll >= 49:
+	var roll := rng.randi() % 104
+	if roll >= 52:
 		roll = 0 # half of all operations are shots
 	if skipped_ops.has(roll):
 		return
@@ -1084,6 +1084,29 @@ func _operate() -> void:
 					if sp != null:
 						sp.clash_enabled = not sp.clash_enabled
 						sp.apply_to_live_volleys(BulletSpawner2D.LIVE_CLASH)
+		49:
+			# Pickups where there are no bullets: a chest bursts.
+			stats["pickups"] += 1
+			var places: Array[Transform2D] = []
+			for i in rng.randi_range(0, 40):
+				places.append(Transform2D(rng.randf_range(-PI, PI), Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300))))
+			var t = _live_target()
+			var somewhere := Vector2(rng.randf_range(-300, 300), 0.0)
+			if t == null or rng.randf() < 0.5:
+				factory.spawn_pickups_deferred(pickup, places, somewhere) # a node may be freed before the idle frame
+			else:
+				factory.spawn_pickups(pickup, places, t if rng.randf() < 0.5 else TARGET_GROUP, somewhere)
+		50:
+			# A shape change queued for a life that ends before it is made.
+			var live := volleys.filter(func(v): return is_instance_valid(v) and v.debug_get_life_state() == "active")
+			if not live.is_empty():
+				var v: BulletVolley2D = live[rng.randi() % live.size()]
+				v.set_collision_shape_runtime_deferred(RectangleShape2D.new() if rng.randf() < 0.5 else H.make_circle_shape(5.0))
+				v.clear_all_bullets()
+				if rng.randf() < 0.5:
+					factory.spawn_volley(datas[rng.randi() % datas.size()])
+		51:
+			factory.physics_interpolation = (rng.randi() % 3) as BulletFactory2D.PhysicsInterpolation # a settings menu
 
 
 func _chaos_clash() -> BulletClash2D:
@@ -1136,6 +1159,9 @@ func _check(where: String) -> Array:
 				_live_bullets += 1
 				if not v.get_bullet_transform(i).is_finite() or not v.get_bullet_velocity(i).is_finite():
 					problems.append("%s: volley %d bullet %d is not finite" % [where, v.get_instance_id(), i])
+					return problems
+				if not v.get_bullet_drawn_transform(i).is_finite():
+					problems.append("%s: volley %d bullet %d is drawn nowhere" % [where, v.get_instance_id(), i])
 					return problems
 	for r in render_data_problems(factory, INF): # its hostile moves reach 8e35 px on purpose: finite is the rule
 		problems.append("%s: render data: %s" % [where, r])
