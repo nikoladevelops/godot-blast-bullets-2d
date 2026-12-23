@@ -39,6 +39,7 @@ const TWINS := [
 	"populate_lasers_pool_deferred",
 	"populate_pickup_pool_deferred",
 	"reset_deferred",
+	"spawn_pickups_deferred",
 ]
 
 var ctx: Dictionary = {}
@@ -259,6 +260,13 @@ func _rows() -> Array:
 			"args": func(_c: Dictionary) -> Array: return [pickup, Vector2(400, 0), 0],
 			"state": func(_c: Dictionary) -> Array: return [_active(), _pickup_volleys(), _emitted("bullets_converted")],
 			"after": func(_c: Dictionary) -> Array: return [1, 1, 1],
+		},
+		{
+			"deferred": &"spawn_pickups_deferred", "plain": "", "plain_error": "",
+			"arm": func(_c: Dictionary) -> void: _spawn(2),
+			"args": func(_c: Dictionary) -> Array: return [pickup, [Transform2D(), Transform2D(0.0, Vector2(30, 0))] as Array[Transform2D], Vector2(400, 0)],
+			"state": func(_c: Dictionary) -> Array: return [_active(), _pickup_volleys(), _emitted("bullets_converted")],
+			"after": func(_c: Dictionary) -> Array: return [2, 1, 0],
 		},
 		{
 			"deferred": &"populate_pickup_pool_deferred", "plain": &"populate_pickup_pool", "plain_error": "BulletFactory2D.populate_pickup_pool: can't run inside a BlastBullets2D callback",

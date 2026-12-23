@@ -310,6 +310,10 @@ public:
 	Array convert_bullets_in_circle_to_pickups(const Vector2 &center, real_t radius, const Ref<BulletPickupData2D> &pickup, const Variant &target, int64_t can_hit_mask = 0);
 	Array convert_bullets_in_rect_to_pickups(const Rect2 &rect, const Ref<BulletPickupData2D> &pickup, const Variant &target, int64_t can_hit_mask = 0);
 	void convert_all_bullets_to_pickups_deferred(const Ref<BulletPickupData2D> &pickup, const Variant &target, int64_t can_hit_mask = 0);
+	// Pickups without bullets (a chest, a dead enemy): the ones a conversion of
+	// bullets with these poses and this velocity would give.
+	Array spawn_pickups(const Ref<BulletPickupData2D> &pickup, const TypedArray<Transform2D> &transforms, const Variant &target, const Vector2 &velocity = Vector2());
+	void spawn_pickups_deferred(const Ref<BulletPickupData2D> &pickup, const TypedArray<Transform2D> &transforms, const Variant &target, const Vector2 &velocity = Vector2());
 	// Pre-warms the pool for pickup volleys of `bullet_count` bullets
 	// (instance_count volleys, like populate_bullets_pool). The pool is keyed
 	// by bullet count, so a game that converts waves of a known size can
@@ -331,6 +335,9 @@ public:
 		const PackedInt32Array *indexes = nullptr; // VOLLEY: empty = every live bullet
 		int64_t can_hit_mask = 0; // ALL / CIRCLE / RECT: only volleys whose collision_mask shares a bit (0 = all)
 	};
+	struct PickupTarget;
+	struct PickupBatch;
+	bool resolve_pickup_target(const String &fn, const char *tail, const Variant &target, PickupTarget &out) const;
 	Array convert_to_pickups_impl(const char *function_name, const Ref<BulletPickupData2D> &pickup, const Variant &target, const PickupSelection &selection);
 	int count_bullets_in_rect(const Rect2 &rect, int64_t can_hit_mask = 0) const;
 	// can_hit_mask of the area calls: 0 = everything, else what a collision_mask
@@ -701,6 +708,7 @@ public:
 		bool died() const { return started_alive && (!*life || (!started_queued && owner->is_queued_for_deletion())); }
 	};
 	LifeWatch watch_life() const { return LifeWatch(alive_flag, this); }
+	size_t spawn_pickup_batch(const Ref<BulletPickupData2D> &pickup, const PickupBatch &batch, const PickupTarget &target, const LifeWatch &watch, Array &r_volleys);
 	// A volley and its instance id read while it was alive (see the sweep
 	// snapshot below): validated through ObjectDB after user code ran.
 	struct VolleyIterationEntry {

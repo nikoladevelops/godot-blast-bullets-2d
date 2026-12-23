@@ -931,6 +931,35 @@
 				Manual one-shot hatch: plays any layer once at a global pose (the position and rotation of [param at]; its scale is ignored: the size comes from the layer's [member EffectLayerData2D.scale] and random scale range, so a bigger blast is a copy of the layer with a larger scale), owned by the factory (survives volleys). Distinct layers coexist without a cap; a layer's bake is released once its effects have played out and nothing else holds the layer. Returns the slot index, or -1 when the layer is inert.
 			</description>
 		</method>
+		<method name="spawn_pickups">
+			<return type="Array" />
+			<param index="0" name="pickup" type="BulletPickupData2D" />
+			<param index="1" name="transforms" type="Transform2D[]" />
+			<param index="2" name="target" type="Variant" />
+			<param index="3" name="velocity" type="Vector2" default="Vector2(0, 0)" />
+			<description>
+				Drops pickups where there are no bullets to convert: the coins of a chest or of a dead enemy. One pickup appears at each of the [param transforms] (global space) and behaves exactly as if a bullet with that pose, flying with [param velocity], had been converted by [method convert_all_bullets_to_pickups]: its scale, scatter, magnet, lifetime and collection all come from [param pickup]. Without a [param velocity] a pickup lies still until [member BulletPickupData2D.scatter_speed_max] or the magnet moves it.
+				[param target] collects them: a [Node2D], a [Vector2], a group name (each pickup flies to the nearest member) or [code]null[/code] (the mouse).
+				Returns the new pickup volleys: one, or several when there are more transforms than [method BulletPatterns2D.get_max_bullets_per_pattern]. An empty list returns an empty [Array] without an error; bad input pushes one error and spawns nothing. [signal volley_spawned] announces each volley; [signal bullets_converted] stays silent.
+				[codeblock]
+				var places: Array[Transform2D] = []
+				for i in 12:
+				    places.append(Transform2D(0.0, chest.global_position + Vector2.from_angle(randf() * TAU) * 30.0))
+				factory.spawn_pickups(coin, places, player)
+				[/codeblock]
+				Refused while the factory is busy (inside an attachment callback of bullets being taken out): use [method spawn_pickups_deferred] there.
+			</description>
+		</method>
+		<method name="spawn_pickups_deferred">
+			<return type="void" />
+			<param index="0" name="pickup" type="BulletPickupData2D" />
+			<param index="1" name="transforms" type="Transform2D[]" />
+			<param index="2" name="target" type="Variant" />
+			<param index="3" name="velocity" type="Vector2" default="Vector2(0, 0)" />
+			<description>
+				Queues [method spawn_pickups] for the next idle frame, in call order with the other deferred structural calls. Safe from anywhere. The list of [param transforms] is copied, so the caller may go on using its own. The input is checked when the call runs, and its result is not returned.
+			</description>
+		</method>
 		<method name="spawn_volley">
 			<return type="BulletVolley2D" />
 			<param index="0" name="spawn_data" type="BulletVolleyData2D" />

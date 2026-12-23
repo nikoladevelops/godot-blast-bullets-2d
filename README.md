@@ -453,6 +453,8 @@ coin.value = 1
 factory.pickup_collected.connect(func(target, at, volley, bullet_index, value):
 	score += value)
 factory.convert_all_bullets_to_pickups(coin, player)   # a bomb: every bullet becomes a coin flying to the player
+var places: Array[Transform2D] = [Transform2D(0.0, Vector2(200, 50))]
+factory.spawn_pickups(coin, places, player)            # a chest: coins at your own transforms, no bullets needed
 
 factory.time_scale = 0.3                               # slow motion for every bullet, spawner and effect
 spawner.time_scale = 0.5                               # this spawner even slower (0.3 x 0.5)

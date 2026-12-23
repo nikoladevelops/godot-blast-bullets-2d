@@ -21,9 +21,7 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
-namespace {
-
-struct PickupTarget {
+struct BulletFactory2D::PickupTarget {
 	enum Kind { MOUSE,
 		POSITION,
 		NODE,
@@ -40,6 +38,78 @@ struct PickupTarget {
 	std::vector<Member> members; // GROUP: usable members and their positions at the call
 };
 
+// What the pickup volleys of one call start from, one row per pickup. The
+// settings are read when the batch is made: the spawns run user code (pickup
+// attachments) that may edit the pickup data.
+struct BulletFactory2D::PickupBatch {
+	const int mode;
+	const real_t scale;
+	const double scale_lo;
+	const double scale_hi;
+	const bool scale_random;
+	const double turn_lo;
+	const double turn_hi;
+	const bool turn_random;
+	const double keep;
+	const double scatter_lo;
+	const double scatter_hi;
+	const bool scatter;
+	std::vector<Transform2D> poses;
+	std::vector<BulletVolley2D::PickupSeed> seeds;
+	std::vector<Ref<Resource>> custom; // empty, or one per pickup
+	uint64_t time_scale_owner = 0;
+
+	PickupBatch(const BulletPickupData2D &pickup, size_t count) :
+			mode(pickup.motion_mode),
+			scale((real_t)pickup.scale_multiplier),
+			scale_lo(Math::min(pickup.scale_random_min, pickup.scale_random_max)),
+			scale_hi(Math::max(pickup.scale_random_min, pickup.scale_random_max)),
+			scale_random(pickup.scale_random_min != 1.0 || pickup.scale_random_max != 1.0),
+			turn_lo(Math::min(pickup.rotation_random_min_degrees, pickup.rotation_random_max_degrees)),
+			turn_hi(Math::max(pickup.rotation_random_min_degrees, pickup.rotation_random_max_degrees)),
+			turn_random(pickup.rotation_random_min_degrees != 0.0 || pickup.rotation_random_max_degrees != 0.0),
+			keep(mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET ? pickup.initial_velocity_scale : 1.0),
+			scatter_lo(Math::min(pickup.scatter_speed_min, pickup.scatter_speed_max)),
+			scatter_hi(Math::max(pickup.scatter_speed_min, pickup.scatter_speed_max)),
+			scatter(mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && (pickup.scatter_speed_max > 0.0 || pickup.scatter_speed_min > 0.0)) {
+		poses.reserve(count);
+		seeds.reserve(count);
+	}
+
+	// One pickup in the place of a bullet with this pose and motion.
+	void add(const Transform2D &source_pose, const Vector2 &velocity, real_t max_speed, real_t acceleration) {
+		Transform2D pose = source_pose;
+		real_t pose_scale = scale;
+		if (scale_random) {
+			pose_scale *= (real_t)(scale_lo + (scale_hi - scale_lo) * UtilityFunctions::randf());
+		}
+		pose.columns[0] *= pose_scale;
+		pose.columns[1] *= pose_scale;
+		if (turn_random) {
+			pose = pose * Transform2D((real_t)Math::deg_to_rad(turn_lo + (turn_hi - turn_lo) * UtilityFunctions::randf()), Vector2());
+		}
+		// Huge scale settings can overflow float32 into infinity or a
+		// singular basis, which the physics server must never see: such a
+		// pose falls back to the bullet's own.
+		if (!transform_is_spawnable2d(pose)) { // a tiny scale too (the spawn refuses it)
+			pose = source_pose;
+		}
+		poses.push_back(pose);
+		BulletVolley2D::PickupSeed seed;
+		seed.velocity = velocity * (real_t)keep;
+		if (scatter) {
+			const double speed = scatter_lo + (scatter_hi - scatter_lo) * UtilityFunctions::randf();
+			const double angle = Math::TAU * UtilityFunctions::randf();
+			seed.velocity += Vector2((real_t)(Math::cos(angle) * speed), (real_t)(Math::sin(angle) * speed));
+		}
+		seed.max_speed = max_speed;
+		seed.acceleration = acceleration;
+		seeds.push_back(seed);
+	}
+};
+
+namespace {
+
 struct SourceRecord {
 	BulletVolley2D *volley = nullptr;
 	uint64_t id = 0;
@@ -54,8 +124,11 @@ void fail(const String &fn, const String &text) {
 	UtilityFunctions::push_error(fn + text);
 }
 
-bool resolve_target(BulletFactory2D &factory, const String &fn, const Variant &target, PickupTarget &out) {
-	const Ref<World2D> world = factory.get_world_2d();
+} // namespace
+
+// `tail` ends every error: what the call did not do.
+bool BulletFactory2D::resolve_pickup_target(const String &fn, const char *tail, const Variant &target, PickupTarget &out) const {
+	const Ref<World2D> world = get_world_2d();
 	switch (target.get_type()) {
 		case Variant::NIL:
 			out.kind = PickupTarget::MOUSE;
@@ -63,7 +136,7 @@ bool resolve_target(BulletFactory2D &factory, const String &fn, const Variant &t
 		case Variant::VECTOR2: {
 			const Vector2 p = target;
 			if (!Math::is_finite(p.x) || !Math::is_finite(p.y)) {
-				fail(fn, ": target position must be finite, nothing converted.");
+				fail(fn, String(": target position must be finite") + tail);
 				return false;
 			}
 			out.kind = PickupTarget::POSITION;
@@ -76,12 +149,12 @@ bool resolve_target(BulletFactory2D &factory, const String &fn, const Variant &t
 				break;
 			}
 			if (!node->is_inside_tree()) {
-				fail(fn, ": target node is not inside the scene tree, nothing converted.");
+				fail(fn, String(": target node is not inside the scene tree") + tail);
 				return false;
 			}
 			Vector2 position;
 			if (!target_node_usable2d(node, world.ptr(), position)) {
-				fail(fn, ": target node cannot be used (it must be a live Node2D of this factory's world and not part of a BulletFactory2D), nothing converted.");
+				fail(fn, String(": target node cannot be used (it must be a live Node2D of this factory's world and not part of a BulletFactory2D)") + tail);
 				return false;
 			}
 			out.kind = PickupTarget::NODE;
@@ -92,7 +165,7 @@ bool resolve_target(BulletFactory2D &factory, const String &fn, const Variant &t
 		case Variant::STRING:
 		case Variant::STRING_NAME: {
 			const StringName group = StringName(String(target));
-			SceneTree *tree = factory.is_inside_tree() ? factory.get_tree() : nullptr;
+			SceneTree *tree = is_inside_tree() ? get_tree() : nullptr;
 			if (tree != nullptr && !group.is_empty()) {
 				const TypedArray<Node> nodes = tree->get_nodes_in_group(group);
 				for (int64_t i = 0; i < nodes.size(); ++i) {
@@ -104,7 +177,7 @@ bool resolve_target(BulletFactory2D &factory, const String &fn, const Variant &t
 				}
 			}
 			if (out.members.empty()) {
-				fail(fn, String(": group \"") + String(group) + String("\" has no usable Node2D member, nothing converted."));
+				fail(fn, String(": group \"") + String(group) + String("\" has no usable Node2D member") + tail);
 				return false;
 			}
 			out.kind = PickupTarget::GROUP;
@@ -113,11 +186,87 @@ bool resolve_target(BulletFactory2D &factory, const String &fn, const Variant &t
 		default:
 			break;
 	}
-	fail(fn, ": target must be a Node2D, a Vector2, a group name or null (the mouse), nothing converted.");
+	fail(fn, String(": target must be a Node2D, a Vector2, a group name or null (the mouse)") + tail);
 	return false;
 }
 
-} // namespace
+// The pickup volleys of a batch, one per pattern-limit chunk, flying to
+// `target`. Returns how many pickups they hold; user code runs inside (the
+// caller checks `watch` before it touches the factory again).
+size_t BulletFactory2D::spawn_pickup_batch(const Ref<BulletPickupData2D> &pickup, const PickupBatch &batch, const PickupTarget &target, const LifeWatch &watch, Array &r_volleys) {
+	const Ref<BulletVolleyData2D> data = pickup->volley_data();
+	const size_t total = batch.poses.size();
+	const size_t limit = (size_t)Math::max(1, pattern_max_bullets());
+	size_t spawned = 0;
+	while (spawned < total) {
+		const size_t count = Math::min(limit, total - spawned);
+		BulletVolley2D *volley = spawn_volley_span(data, batch.poses.data() + spawned, (int)count, Vector2(), 0);
+		if (watch.died()) {
+			return spawned;
+		}
+		if (volley == nullptr) {
+			break; // the spawn already said why; what spawned stays, the rest of the sources stay too
+		}
+		volley->seed_pickups(pickup, batch.mode, batch.seeds.data() + spawned, (int)count);
+		volley->pickup_time_scale_owner_id = batch.time_scale_owner;
+		if (!batch.custom.empty()) {
+			for (size_t k = 0; k < count; ++k) {
+				if (batch.custom[spawned + k].is_valid()) {
+					volley->bullet_set_custom_data((int)k, batch.custom[spawned + k]);
+				}
+			}
+		}
+		// Resolve the target again NOW: the spawn above ran user code that may
+		// have freed it. A target that is gone leaves the pickups drifting.
+		switch (target.kind) {
+			case PickupTarget::MOUSE:
+				volley->shared_homing_deque_push_back_mouse_position_target();
+				break;
+			case PickupTarget::POSITION:
+				volley->shared_homing_deque_replace_homing_targets_with_new_target(Variant(target.position));
+				break;
+			case PickupTarget::NODE: {
+				Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(target.node_id)));
+				if (node != nullptr && !node->is_queued_for_deletion()) {
+					volley->shared_homing_deque_replace_homing_targets_with_new_target(Variant(node));
+				}
+				break;
+			}
+			case PickupTarget::GROUP: {
+				// The members that are still alive, once per chunk (no user code
+				// runs between this and the pushes below).
+				std::vector<std::pair<Node2D *, Vector2>> alive;
+				alive.reserve(target.members.size());
+				for (const PickupTarget::Member &member : target.members) {
+					Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(member.id)));
+					if (node != nullptr && !node->is_queued_for_deletion()) {
+						alive.emplace_back(node, member.position);
+					}
+				}
+				if (!alive.empty()) {
+					for (size_t k = 0; k < count; ++k) {
+						// Nearest member to this bullet at conversion time.
+						const Vector2 at = batch.poses[spawned + k].columns[2];
+						Node2D *best = nullptr;
+						double best_distance = 0.0;
+						for (const auto &member : alive) {
+							const double d = (double)at.distance_squared_to(member.second);
+							if (best == nullptr || d < best_distance) {
+								best = member.first;
+								best_distance = d;
+							}
+						}
+						volley->bullet_homing_push_back_homing_target((int)k, Variant(best));
+					}
+				}
+				break;
+			}
+		}
+		r_volleys.push_back(volley);
+		spawned += count;
+	}
+	return spawned;
+}
 
 Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const Ref<BulletPickupData2D> &pickup, const Variant &target, const PickupSelection &selection) {
 	const String fn(function_name);
@@ -157,7 +306,7 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 		}
 	} running_scope(pickup_conversion_running, watch);
 	PickupTarget resolved;
-	if (!resolve_target(*this, fn, target, resolved)) {
+	if (!resolve_pickup_target(fn, ", nothing converted.", target, resolved)) {
 		return result;
 	}
 
@@ -221,23 +370,9 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 	}
 
 	// Flatten: pose, motion seed, custom data per bullet, in source order.
-	std::vector<Transform2D> poses;
-	std::vector<BulletVolley2D::PickupSeed> seeds;
-	std::vector<Ref<Resource>> custom;
-	poses.reserve(total);
-	seeds.reserve(total);
-	// Every setting the conversion reads is read HERE: the spawns below run
-	// user code (pickup attachments) that may edit the pickup data.
-	const int mode = pickup->motion_mode;
+	PickupBatch batch(*pickup.ptr(), total);
 	const bool inherit_custom = pickup->inherit_custom_data;
 	const bool fire_clear_effects = pickup->fire_clear_effects;
-	const real_t scale = (real_t)pickup->scale_multiplier;
-	const bool scale_random = pickup->scale_random_min != 1.0 || pickup->scale_random_max != 1.0;
-	const bool rotate_random = pickup->rotation_random_min_degrees != 0.0 || pickup->rotation_random_max_degrees != 0.0;
-	const double keep = mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET ? pickup->initial_velocity_scale : 1.0;
-	const bool scatter = mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && (pickup->scatter_speed_max > 0.0 || pickup->scatter_speed_min > 0.0);
-	const double scatter_lo = Math::min(pickup->scatter_speed_min, pickup->scatter_speed_max);
-	const double scatter_hi = Math::max(pickup->scatter_speed_min, pickup->scatter_speed_max);
 	// Every source volley belongs to the same spawner? Then a pickup that
 	// follows its source's time scale knows which one.
 	const uint64_t common_owner = sources.front().volley->owner_spawner_id;
@@ -248,115 +383,19 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 			owners_differ = true;
 		}
 		for (const int i : record.indexes) {
-			Transform2D pose = volley->full_grown2d(volley->all_cached_instance_transforms[i]); // full size, even while growing in
-			real_t pose_scale = scale;
-			if (scale_random) {
-				const double lo = Math::min(pickup->scale_random_min, pickup->scale_random_max);
-				const double hi = Math::max(pickup->scale_random_min, pickup->scale_random_max);
-				pose_scale *= (real_t)(lo + (hi - lo) * UtilityFunctions::randf());
-			}
-			const Transform2D source_pose = pose;
-			pose.columns[0] *= pose_scale;
-			pose.columns[1] *= pose_scale;
-			if (rotate_random) {
-				const double lo = Math::min(pickup->rotation_random_min_degrees, pickup->rotation_random_max_degrees);
-				const double hi = Math::max(pickup->rotation_random_min_degrees, pickup->rotation_random_max_degrees);
-				pose = pose * Transform2D((real_t)Math::deg_to_rad(lo + (hi - lo) * UtilityFunctions::randf()), Vector2());
-			}
-			// Huge scale settings can overflow float32 into infinity or a
-			// singular basis, which the physics server must never see: such a
-			// pose falls back to the bullet's own.
-			if (!transform_is_spawnable2d(pose)) { // a tiny scale too (the spawn refuses it)
-				pose = source_pose;
-			}
-			poses.push_back(pose);
-			BulletVolley2D::PickupSeed seed;
-			seed.velocity = volley->all_cached_velocity[i] * (real_t)keep;
-			if (scatter) {
-				const double speed = scatter_lo + (scatter_hi - scatter_lo) * UtilityFunctions::randf();
-				const double angle = Math::TAU * UtilityFunctions::randf();
-				seed.velocity += Vector2((real_t)(Math::cos(angle) * speed), (real_t)(Math::sin(angle) * speed));
-			}
-			seed.max_speed = volley->all_cached_max_speed[i];
-			seed.acceleration = volley->all_cached_acceleration[i];
-			seeds.push_back(seed);
+			const Transform2D pose = volley->full_grown2d(volley->all_cached_instance_transforms[i]); // full size, even while growing in
+			batch.add(pose, volley->all_cached_velocity[i], volley->all_cached_max_speed[i], volley->all_cached_acceleration[i]);
 			if (inherit_custom) {
-				custom.push_back(volley->bullet_get_custom_data(i));
+				batch.custom.push_back(volley->bullet_get_custom_data(i));
 			}
 		}
 	}
-	const uint64_t time_scale_owner = (pickup->follow_source_time_scale && !owners_differ) ? common_owner : 0;
+	batch.time_scale_owner = (pickup->follow_source_time_scale && !owners_differ) ? common_owner : 0;
 
-	// ---- 2. Spawn the pickup volleys (one per pattern-limit chunk). -------------------------
-	const Ref<BulletVolleyData2D> data = pickup->volley_data();
-	const size_t limit = (size_t)Math::max(1, pattern_max_bullets());
-	size_t spawned = 0;
-	while (spawned < total) {
-		const size_t count = Math::min(limit, total - spawned);
-		BulletVolley2D *volley = spawn_volley_span(data, poses.data() + spawned, (int)count, Vector2(), 0);
-		if (watch.died()) {
-			return result;
-		}
-		if (volley == nullptr) {
-			break; // the spawn already said why; what spawned stays, the rest of the sources stay too
-		}
-		volley->seed_pickups(pickup, mode, seeds.data() + spawned, (int)count);
-		volley->pickup_time_scale_owner_id = time_scale_owner;
-		if (inherit_custom) {
-			for (size_t k = 0; k < count; ++k) {
-				if (custom[spawned + k].is_valid()) {
-					volley->bullet_set_custom_data((int)k, custom[spawned + k]);
-				}
-			}
-		}
-		// Resolve the target again NOW: the spawn above ran user code that may
-		// have freed it. A target that is gone leaves the pickups drifting.
-		switch (resolved.kind) {
-			case PickupTarget::MOUSE:
-				volley->shared_homing_deque_push_back_mouse_position_target();
-				break;
-			case PickupTarget::POSITION:
-				volley->shared_homing_deque_replace_homing_targets_with_new_target(Variant(resolved.position));
-				break;
-			case PickupTarget::NODE: {
-				Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(resolved.node_id)));
-				if (node != nullptr && !node->is_queued_for_deletion()) {
-					volley->shared_homing_deque_replace_homing_targets_with_new_target(Variant(node));
-				}
-				break;
-			}
-			case PickupTarget::GROUP: {
-				// The members that are still alive, once per chunk (no user code
-				// runs between this and the pushes below).
-				std::vector<std::pair<Node2D *, Vector2>> alive;
-				alive.reserve(resolved.members.size());
-				for (const PickupTarget::Member &member : resolved.members) {
-					Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(member.id)));
-					if (node != nullptr && !node->is_queued_for_deletion()) {
-						alive.emplace_back(node, member.position);
-					}
-				}
-				if (!alive.empty()) {
-					for (size_t k = 0; k < count; ++k) {
-						// Nearest member to this bullet at conversion time.
-						const Vector2 at = poses[spawned + k].columns[2];
-						Node2D *best = nullptr;
-						double best_distance = 0.0;
-						for (const auto &member : alive) {
-							const double d = (double)at.distance_squared_to(member.second);
-							if (best == nullptr || d < best_distance) {
-								best = member.first;
-								best_distance = d;
-							}
-						}
-						volley->bullet_homing_push_back_homing_target((int)k, Variant(best));
-					}
-				}
-				break;
-			}
-		}
-		result.push_back(volley);
-		spawned += count;
+	// ---- 2. Spawn the pickup volleys. ------------------------------------------------------
+	const size_t spawned = spawn_pickup_batch(pickup, batch, resolved, watch, result);
+	if (watch.died()) {
+		return result;
 	}
 	if (spawned == 0) {
 		return result;
@@ -435,6 +474,57 @@ Array BulletFactory2D::convert_bullets_in_rect_to_pickups(const Rect2 &rect, con
 	selection.rect = rect;
 	selection.can_hit_mask = can_hit_mask;
 	return convert_to_pickups_impl(fn, pickup, target, selection);
+}
+
+Array BulletFactory2D::spawn_pickups(const Ref<BulletPickupData2D> &pickup, const TypedArray<Transform2D> &transforms, const Variant &target, const Vector2 &velocity) {
+	const String fn("BulletFactory2D.spawn_pickups");
+	Array result;
+	if (pickup.is_null()) {
+		fail(fn, ": pickup must be a BulletPickupData2D, nothing spawned.");
+		return result;
+	}
+	if (is_factory_busy) {
+		fail(fn, ": BulletFactory2D is busy (a sweep is running). Spawn after it, e.g. from the next frame (spawn_pickups_deferred queues it), nothing spawned.");
+		return result;
+	}
+	if (!is_ready || is_tearing_down) {
+		fail(fn, ": BulletFactory2D is not ready or is being freed, nothing spawned.");
+		return result;
+	}
+	if (!Math::is_finite(velocity.x) || !Math::is_finite(velocity.y)) {
+		fail(fn, ": velocity must be finite, nothing spawned.");
+		return result;
+	}
+	PickupTarget resolved;
+	if (!resolve_pickup_target(fn, ", nothing spawned.", target, resolved)) {
+		return result;
+	}
+	const int64_t count = transforms.size();
+	for (int64_t i = 0; i < count; ++i) {
+		if (!transform_is_spawnable2d(transforms[i])) {
+			fail(fn, String(": transforms[") + String::num_int64(i) + String("] cannot be spawned (it must be finite and not flattened to zero size), nothing spawned."));
+			return result;
+		}
+	}
+	if (count == 0) {
+		return result; // an enemy without coins is not an error
+	}
+	PickupBatch batch(*pickup.ptr(), (size_t)count);
+	for (int64_t i = 0; i < count; ++i) {
+		batch.add(transforms[i], velocity, 0.0f, 0.0f);
+	}
+	const LifeWatch watch = watch_life();
+	spawn_pickup_batch(pickup, batch, resolved, watch, result);
+	return result;
+}
+
+void BulletFactory2D::spawn_pickups_deferred(const Ref<BulletPickupData2D> &pickup, const TypedArray<Transform2D> &transforms, const Variant &target, const Vector2 &velocity) {
+	if (is_tearing_down) {
+		UtilityFunctions::push_error("spawn_pickups_deferred: BulletFactory2D is being freed. Ignoring the request.");
+		return;
+	}
+	const TypedArray<Transform2D> places = transforms.duplicate(); // the caller may go on filling its list
+	queue_structural_call([this, pickup, places, target, velocity]() { spawn_pickups(pickup, places, target, velocity); });
 }
 
 void BulletFactory2D::convert_all_bullets_to_pickups_deferred(const Ref<BulletPickupData2D> &pickup, const Variant &target, int64_t can_hit_mask) {
