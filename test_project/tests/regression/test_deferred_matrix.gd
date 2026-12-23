@@ -515,21 +515,6 @@ func test_the_two_busy_latch_twins_report_the_busy_text_inside_a_running_operati
 ## A `set_collision_shape_runtime_deferred` queued from inside a hit handler
 ## applies exactly ONCE on the next idle frame, and a later life of that data
 ## always starts with ITS OWN shape - never with the queued one.
-##
-## KNOWN BUG (reported, deliberately NOT pinned here): the case also asks that a
-## queued call "never touched the pool entry" when the handler pools the volley
-## in the same breath. It DOES. `set_collision_shape_runtime_deferred` queues a
-## lambda that resolves the volley by instance id only
-## (src/bullet_volley/bullet_volley2d_collision.cpp, the queue_structural_call
-## lambda in the method) and `set_collision_shape_runtime` itself has no
-## pooled-handle refusal (same file, its guard list ends at the factory-alive /
-## structural-unsafe checks): the flush therefore mutates the POOLED instance -
-## its shape becomes the queued one and the pool RE-BUCKETS the entry (a warm
-## 1-bullet-circle entry turns into a rectangle entry), so the next same-key
-## spawn is a MISS instead of the hit it must be. Reproduced by the shape-change
-## -then-pool probe and by the failing spec form of this test: "the pooled
-## entry's shape is untouched" got type 4 (RECTANGLE) instead of 3 (CIRCLE);
-## pool hit stats show hits 0 / misses +1 where a hit was guaranteed.
 func test_a_deferred_shape_change_applies_once_and_never_reaches_a_later_life() -> void:
 	var data := _hit_data()
 	var seen: Array = []
@@ -551,6 +536,40 @@ func test_a_deferred_shape_change_applies_once_and_never_reaches_a_later_life() 
 	var next: BulletVolley2D = factory.spawn_volley(data)
 	assert_eq(int(next.debug_get_shape_state()["type"]), PhysicsServer2D.SHAPE_CIRCLE, "the next life wears its own data's shape")
 	assert_almost_eq(float(next.debug_get_shape_state()["circle_radius"]), 6.0, 0.0001, "with its own radius")
+	expect_no_errors()
+
+
+## The life a shape change was queued for may end before the idle frame (its
+## last bullet died in the same handler): the change ends with it. It found the
+## volley by instance id only, so it reshaped the pooled entry (moved to another
+## bucket: the next spawn missed the pool) or, reused in the same frame, gave
+## the bullets of the NEXT shot the queued hitbox.
+func test_a_queued_shape_change_ends_with_its_life(reused: bool = use_parameters([false, true])) -> void:
+	var data := _hit_data()
+	var v: BulletVolley2D = factory.spawn_volley(data)
+	await idle(2)
+	v.set_collision_shape_runtime_deferred(RectangleShape2D.new())
+	factory.clear_active_bullets()
+	assert_true(v.is_pooled(), "the life is over")
+	var next: BulletVolley2D = factory.spawn_volley(data) if reused else null
+	await idle(3)
+	assert_eq(int(v.debug_get_shape_state()["type"]), PhysicsServer2D.SHAPE_CIRCLE, "the queued rectangle was dropped")
+	if next == null:
+		next = factory.spawn_volley(data)
+	assert_eq(next, v, "the pool still finds it under its own shape")
+	assert_almost_eq(float(next.debug_get_shape_state()["circle_radius"]), 6.0, 0.0001, "with its own radius")
+	expect_no_errors("silently, like a call queued for a volley freed since")
+
+
+## A call made ON a pooled volley is a wish about the pooled entry, not about a
+## life that ended: it still applies.
+func test_a_shape_change_queued_on_a_pooled_volley_still_applies() -> void:
+	var v: BulletVolley2D = factory.spawn_volley(_hit_data())
+	factory.clear_active_bullets()
+	assert_true(v.is_pooled(), "pooled")
+	v.set_collision_shape_runtime_deferred(RectangleShape2D.new())
+	await idle(2)
+	assert_eq(int(v.debug_get_shape_state()["type"]), PhysicsServer2D.SHAPE_RECTANGLE, "applied as before")
 	expect_no_errors()
 
 

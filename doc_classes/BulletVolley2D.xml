@@ -2498,7 +2498,7 @@
 			<return type="void" />
 			<param index="0" name="new_shape" type="Shape2D" />
 			<description>
-				Deferred twin of [method set_collision_shape_runtime]: queued on the factory's idle structural queue, so it is safe to call from collision and lifetime handlers (where a shape change is rejected).
+				Deferred twin of [method set_collision_shape_runtime]: queued on the factory's idle structural queue, so it is safe to call from collision and lifetime handlers (where a shape change is rejected). If the volley's life ends before the idle frame (its last bullet died), the change is dropped: it never reaches the next shot that reuses the volley.
 			</description>
 		</method>
 		<method name="set_continuous_collision">
