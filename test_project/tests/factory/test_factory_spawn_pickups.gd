@@ -23,6 +23,7 @@ func before_each() -> void:
 func after_each() -> void:
 	# The pattern limit is process-wide: never leak a test's value.
 	BulletPatterns2D.set_max_bullets_per_pattern(20000)
+	AttachmentHookProbe2D.clear_hook()
 	await super()
 
 
@@ -45,16 +46,16 @@ func _at(points: Array) -> Array[Transform2D]:
 	return out
 
 
-## An attachment that calls `act` from one of its callbacks.
+## An attachment that calls `act` every time from one of its callbacks
+## ("spawn", "enable", "disable"). A script file, never one built here: Godot
+## 4.5 to 4.7 abort at exit when such a script still holds a static lambda.
 func _acting_scene(callback: String, act: Callable) -> PackedScene:
-	var script := GDScript.new()
-	script.source_code = "extends BulletAttachment2D\nstatic var act: Callable\nfunc %s() -> void:\n\tact.call()\n" % callback
-	assert_eq(script.reload(), OK, "the attachment script compiles")
-	script.set("act", act)
-	var node := BulletAttachment2D.new()
-	node.set_script(script)
+	AttachmentHookProbe2D.hook = act
+	AttachmentHookProbe2D.hook_on = [callback]
+	AttachmentHookProbe2D.hook_repeat = true
+	var node := AttachmentHookProbe2D.new()
 	var scene := PackedScene.new()
-	assert_eq(scene.pack(node), OK, "and packs")
+	assert_eq(scene.pack(node), OK, "the attachment packs")
 	node.free()
 	return scene
 
@@ -222,7 +223,7 @@ func test_from_a_handler(deferred: bool = use_parameters([false, true])) -> void
 func test_a_busy_factory_refuses_the_direct_call(deferred: bool = use_parameters([false, true])) -> void:
 	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 60.0))
 	var got: Array = []
-	var scene := _acting_scene("on_bullet_disable", func() -> void:
+	var scene := _acting_scene("disable", func() -> void:
 		if deferred:
 			factory.spawn_pickups_deferred(_coin(), _at([Vector2(400, 0)]), Vector2(5000, 0))
 		else:
@@ -254,7 +255,7 @@ func test_an_attachment_that_frees_the_factory_is_survived() -> void:
 	await idle(2)
 	var spawned: Array = [0]
 	var coin := _coin()
-	coin.attachment = _acting_scene("on_bullet_spawn", func() -> void:
+	coin.attachment = _acting_scene("spawn", func() -> void:
 		spawned[0] += 1
 		BulletFactory2D.debug_free_like_release(f))
 	BulletPatterns2D.set_max_bullets_per_pattern(1)
