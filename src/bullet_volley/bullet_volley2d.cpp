@@ -630,6 +630,11 @@ void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, Bul
 	// A fresh instance has nothing to release.
 	life_released = true;
 
+	if (spawn_in_pool) {
+		// Before the area joins the space (begin_life): enabled, every shape
+		// went into Godot's broadphase and out again.
+		set_all_physics_shapes_enabled_for_area(false);
+	}
 	begin_life(data, spawn_in_pool ? 0 : spawner_id, new_inherited_velocity_offset);
 
 	set_process(false);
@@ -640,7 +645,6 @@ void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, Bul
 		set_visible(false);
 		is_active = false;
 		active_bullets_counter = 0;
-		set_all_physics_shapes_enabled_for_area(false);
 		run_user_code2d([&]() { bullets_container->add_child(this); });
 		// Released for real: the populate data seeded this life, and a
 		// pooled volley keeps none of its resources (custom data, curves,
