@@ -22,9 +22,9 @@ func _fill(shape: int, amount: int, margin: float) -> Array:
 
 
 func _timed_fill(shape: int, amount: int, margin: float) -> Dictionary:
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	var v := _fill(shape, amount, margin)
-	return {"n": v.size(), "ms": Time.get_ticks_msec() - t0}
+	return {"n": v.size(), "ms": work_msec() - t0}
 
 
 func test_margin_larger_than_the_shape_fails_fast_with_the_same_error() -> void:
@@ -95,9 +95,9 @@ func test_sliver_region_answers_fast_instead_of_searching_for_minutes() -> void:
 	# Margin 149.9 on a radius-150 circle leaves a disc ~0.1 px wide: the old
 	# search refined to ~0.003 px (23 s for 64 bullets, 104 s for 3).
 	for amount in [3, 64]:
-		var t0 := Time.get_ticks_msec()
+		var t0 := work_msec()
 		var v := _fill(CIRCLE, amount, 149.9)
-		var ms := Time.get_ticks_msec() - t0
+		var ms := work_msec() - t0
 		expect_no_errors("a sliver is not an error: the grid holds one cell")
 		assert_lt(ms, time_budget_ms(FAST_MS), "%d bullets answered in %d ms" % [amount, ms])
 		assert_eq(v.size(), 1, "%d asked: the one cell that fits at the 0.5 px floor" % amount)
@@ -137,9 +137,9 @@ func test_a_giant_shape_with_a_margin_hugging_its_inradius_stays_bounded() -> vo
 	# Radius 3000 with margin 2999: a ~1 px usable disc on a 6000 px shape. The
 	# floor alone (0.5 px) would mean a 144M-cell grid and minutes of work; the
 	# grid budget (1/1000 of the shape) bounds every scan.
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	var v: Array = BulletPatterns2D.generate(CIRCLE, 64, Transform2D(), {"outline_placement": FILL_INSIDE, "circle_radius": 3000.0, "outline_fill_margin": 2999.0})
-	var ms := Time.get_ticks_msec() - t0
+	var ms := work_msec() - t0
 	expect_no_errors("a sliver is not an error")
 	assert_lt(ms, time_budget_ms(8000), "answered in %d ms (before the budget: over 10 minutes)" % ms)
 	assert_eq(v.size(), 1, "the one cell the budgeted grid holds")
@@ -150,11 +150,11 @@ func test_a_stretched_giant_shape_fills_without_a_stall() -> void:
 	# a scan that tests every outline segment per row cost rows x segments
 	# (~3 s for 24 bullets, ~10 s in a preview rebuild). Scanline crossings
 	# keep it at the rows plus the crossings.
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	var ring: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 24, Transform2D(), {"helper_outline_placement": FILL_INSIDE, "helper_ring_radius": 1000000.0, "helper_ring_y_scale": 1000000.0})
 	var ellipse: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_ELLIPSE, 24, Transform2D(), {"helper_outline_placement": FILL_INSIDE, "helper_ellipse_radius_x": 1000.0, "helper_ellipse_radius_y": 1.0e9})
 	var with_margin: Array = BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_ELLIPSE, 24, Transform2D(), {"helper_outline_placement": FILL_INSIDE, "helper_ellipse_radius_x": 1000.0, "helper_ellipse_radius_y": 1.0e9, "helper_outline_fill_margin": 100.0})
-	var ms := Time.get_ticks_msec() - t0
+	var ms := work_msec() - t0
 	expect_no_errors("every one has room")
 	assert_eq([ring.size(), ellipse.size(), with_margin.size()], [24, 24, 24], "every bullet placed")
 	assert_lt(ms, time_budget_ms(3000), "answered in %d ms (before: ~12 s)" % ms)

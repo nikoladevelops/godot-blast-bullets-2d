@@ -332,9 +332,9 @@ func test_fire_arc_with_a_huge_angle_returns() -> void:
 			await idle(2)
 		else:
 			sp.rotation = 1e20
-		var t0 := Time.get_ticks_msec()
+		var t0 := work_msec()
 		sp.shoot_once()
-		assert_lt(float(Time.get_ticks_msec() - t0), time_budget_ms(1000.0), "%s: the fire-arc gate returns" % how)
+		assert_lt(float(work_msec() - t0), time_budget_ms(1000.0), "%s: the fire-arc gate returns" % how)
 
 
 ## The DISTRIBUTE-degenerates warning fires once per configuration. Raising

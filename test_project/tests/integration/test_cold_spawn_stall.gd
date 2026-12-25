@@ -63,13 +63,13 @@ func _shooter(datas: Array) -> Shooter:
 	return shooter
 
 
-## Worst wall-clock physics step among the next `frames` steps, in ms.
+## Worst physics step (its CPU work) among the next `frames` steps, in ms.
 func _worst_step_ms(frames: int) -> float:
 	var worst := 0
 	for i in frames:
-		var start := Time.get_ticks_usec()
+		var start := work_usec()
 		await get_tree().physics_frame
-		worst = maxi(worst, Time.get_ticks_usec() - start)
+		worst = maxi(worst, work_usec() - start)
 	return worst / 1000.0
 
 

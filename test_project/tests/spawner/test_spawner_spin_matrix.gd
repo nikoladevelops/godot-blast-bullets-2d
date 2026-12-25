@@ -120,9 +120,9 @@ func test_10k_spin_collect_budget() -> void:
 	await idle(2)
 	var worst := 0
 	for i in 5:
-		var t0 := Time.get_ticks_usec()
+		var t0 := work_usec()
 		var tf: Array = sp.collect_spawn_transforms()
-		var dt := int(Time.get_ticks_usec() - t0)
+		var dt := int(work_usec() - t0)
 		worst = maxi(worst, dt)
 		assert_eq(tf.size(), 10000, "10k spiral collects with spin on")
 		await idle(1)

@@ -159,12 +159,12 @@ func test_a_limit_above_the_ceiling_is_rejected() -> void:
 ## the generator accepts: 2e9 star points once wrapped `points * 2` and filled
 ## gigabytes of corners (it took a whole machine down).
 func test_the_outline_inspector_bounds_its_corner_counts() -> void:
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	var star := BulletPatterns2D.debug_describe_outline(BulletPatterns2D.DEBUG_SHAPE_STAR, 5, {"points": 2000000000})
 	expect_error_sequence(["helper_generate_transforms_star: points is absurdly large; keep it near the bullet count."])
 	var poly := BulletPatterns2D.debug_describe_outline(BulletPatterns2D.DEBUG_SHAPE_POLYGON, 5, {"vertices": 2000000000})
 	expect_error_sequence(["helper_generate_transforms_polygon: vertices is absurdly large; keep it near the bullet count."])
-	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(500.0), "no allocation for the refused counts")
+	assert_lt(work_msec() - t0, time_budget_ms(500.0), "no allocation for the refused counts")
 	assert_false(star["ok"], "the star was refused")
 	assert_false(poly["ok"], "the polygon was refused")
 
@@ -174,10 +174,10 @@ func test_the_outline_inspector_bounds_its_corner_counts() -> void:
 ## 20000 dots took 2 s, Even Arc 15 s, its quotas 26 s). A grid lookup gives
 ## the same answers (the conformance suites compare them field by field).
 func test_the_outline_inspector_answers_promptly_at_its_limits() -> void:
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	var even := BulletPatterns2D.debug_outline_quotas(BulletPatterns2D.DEBUG_SHAPE_STAR, 20000, {"points": 20000, "outline_corner_mode": 1})
 	var pinned := BulletPatterns2D.debug_describe_outline(BulletPatterns2D.DEBUG_SHAPE_STAR, 20000, {"points": 20000})
-	var ms := Time.get_ticks_msec() - t0
+	var ms := work_msec() - t0
 	assert_true(even["ok"] and pinned["ok"], "both answered")
 	assert_lt(ms, time_budget_ms(4000.0), "answered in %d ms (the scans took ~28 s)" % ms)
 	var interiors := 0

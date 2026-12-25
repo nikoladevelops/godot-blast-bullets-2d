@@ -214,7 +214,19 @@ func swallow_errors() -> int:
 	return n
 
 
-## A wall-clock budget in ms, scaled by BLAST_TIME_BUDGET_SCALE (default 1):
+## Microseconds of work the main thread has done, for time budgets: its CPU time
+## on Linux (a busy machine once failed budgets at random), else the wall clock.
+func work_usec() -> int:
+	var stat := FileAccess.open("/proc/self/schedstat", FileAccess.READ) if OS.get_name() == "Linux" else null
+	var ns := stat.get_line().get_slice(" ", 0).to_int() if stat != null else 0
+	return ns / 1000 if ns > 0 else Time.get_ticks_usec()
+
+
+func work_msec() -> int:
+	return work_usec() / 1000
+
+
+## A budget in ms of work_msec(), scaled by BLAST_TIME_BUDGET_SCALE (default 1):
 ## sanitizer runs (tools/run_sanitizer_tests.py) execute several times slower
 ## and widen budgets that guard against minutes-long searches.
 func time_budget_ms(ms: float) -> float:

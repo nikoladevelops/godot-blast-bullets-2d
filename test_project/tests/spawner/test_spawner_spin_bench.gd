@@ -15,19 +15,19 @@ func _heart_spawner() -> BulletSpawner2D:
 func test_collect_heart_spin_off_vs_on() -> void:
 	var sp := _heart_spawner()
 	await idle(1)
-	var t0 := Time.get_ticks_usec()
+	var t0 := work_usec()
 	for i in 10:
 		var tf: Array = sp.collect_spawn_transforms()
 		assert_eq(tf.size(), N, "heart collects 1500")
-	var off_ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 10.0
+	var off_ms := float(work_usec() - t0) / 1000.0 / 10.0
 	sp.set_spin_enabled(true)
 	sp.set_spin_speed_deg_per_sec(90.0)
 	await idle(3)
-	t0 = Time.get_ticks_usec()
+	t0 = work_usec()
 	for i in 10:
 		var tf2: Array = sp.collect_spawn_transforms()
 		assert_eq(tf2.size(), N, "heart collects 1500 with spin")
-	var on_ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 10.0
+	var on_ms := float(work_usec() - t0) / 1000.0 / 10.0
 	print("BENCH heart1500 collect: off=%.3fms on=%.3fms" % [off_ms, on_ms])
 	assert_lt(off_ms, time_budget_ms(100.0), "no-spin collect budget")
 	assert_lt(on_ms, time_budget_ms(100.0), "spin collect budget")
@@ -68,9 +68,9 @@ func test_shoot_once_cpu_cold_vs_warm() -> void:
 	for i in 3:
 		factory.reset()
 		await idle(1)
-		var t0 := Time.get_ticks_usec()
+		var t0 := work_usec()
 		assert_true(sp.shoot_once(), "cold shot fires")
-		colds.push_back(float(Time.get_ticks_usec() - t0) / 1000.0)
+		colds.push_back(float(work_usec() - t0) / 1000.0)
 		await idle(1)
 		factory.free_active_bullets()
 		await idle(1)
@@ -79,9 +79,9 @@ func test_shoot_once_cpu_cold_vs_warm() -> void:
 	factory.debug_reset_pool_stats()
 	var warms: Array = []
 	for i in 3:
-		var t1 := Time.get_ticks_usec()
+		var t1 := work_usec()
 		assert_true(sp.shoot_once(), "warm shot fires")
-		warms.push_back(float(Time.get_ticks_usec() - t1) / 1000.0)
+		warms.push_back(float(work_usec() - t1) / 1000.0)
 		await idle(1)
 		# clear (not free): cleared volleys PARK pooled, freed ones are
 		# destroyed. Warmth only exists via clear/expiry.
@@ -99,16 +99,16 @@ func test_first_spawn_cold_vs_warm_pool() -> void:
 	# this test measured two cold shots).
 	var sp := _heart_spawner()
 	await idle(1)
-	var t0 := Time.get_ticks_usec()
+	var t0 := work_usec()
 	assert_true(sp.shoot_once(), "first-ever shot fires")
-	var cold_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	var cold_ms := float(work_usec() - t0) / 1000.0
 	await idle(1)
 	factory.clear_active_bullets()
 	await idle(2)
 	factory.debug_reset_pool_stats()
-	t0 = Time.get_ticks_usec()
+	t0 = work_usec()
 	assert_true(sp.shoot_once(), "pooled shot fires")
-	var warm_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	var warm_ms := float(work_usec() - t0) / 1000.0
 	var stats: Dictionary = factory.debug_get_pool_hit_stats()
 	assert_eq(int(stats.get("hits", 0)), 1, "second shot is a pool hit (warm)")
 	assert_eq(int(stats.get("misses", 0)), 0, "no pool miss on the warm shot")

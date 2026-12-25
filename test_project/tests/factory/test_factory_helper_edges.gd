@@ -20,13 +20,13 @@ var singular := Transform2D(Vector2(0, 0), Vector2(0, 1), Vector2(100, 50))
 ## one size up the scan refused the grid ("found no room"). Every bullet is
 ## placed inside the shape, fast, at any size.
 func test_fill_inside_on_a_huge_shape_stays_small_and_fast(radius: float = use_parameters([100000.0, 105000.0, 1.0e6, 3.0e5])) -> void:
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	var filled := BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_RING, 24, Transform2D.IDENTITY, {"helper_ring_radius": radius, "helper_outline_placement": BulletPatterns2D.OUTLINE_FILL_INSIDE})
 	expect_no_errors()
 	assert_eq(filled.size(), 24, "every bullet placed")
 	for t in filled:
 		assert_lt((t as Transform2D).origin.length(), radius, "inside the ring")
-	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(150.0), "no whole-grid scan")
+	assert_lt(work_msec() - t0, time_budget_ms(150.0), "no whole-grid scan")
 
 
 func test_amount_caps() -> void:
@@ -53,7 +53,7 @@ func test_product_and_count_caps() -> void:
 	expect_error_sequence(["helper_generate_transforms_ellipse: gap_count is absurdly large; keep it near the bullet count."])
 	# A FAN flower walks every petal (Fill Inside: 17 points each): 2e9 petals
 	# froze for seconds and could run out of memory, in the editor preview too.
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	assert_true(BulletPatterns2D.helper_generate_transforms_flower(10, m, 2000000000).is_empty(), "flower 2e9 petals rejected")
 	expect_error_sequence(["helper_generate_transforms_flower: petals is absurdly large; keep it near the bullet count."])
 	assert_eq(BulletPatterns2D.helper_generate_transforms_flower(10, m, 20000).size(), 10, "the pattern limit itself is fine")
@@ -66,13 +66,13 @@ func test_product_and_count_caps() -> void:
 	sp.helper_flower_petals = 0
 	expect_error_sequence(["BulletSpawner2D: helper_flower_petals must be >= 1, keeping the old value."])
 	sp.free()
-	assert_lt(float(Time.get_ticks_msec() - t0), time_budget_ms(2000.0), "no freeze")
+	assert_lt(float(work_msec() - t0), time_budget_ms(2000.0), "no freeze")
 	# Fill Inside at the limit: the silhouette sort was O(n^2) in atan2 calls
 	# (17 points per petal: 20000 petals ran past a 10-minute timeout).
-	t0 = Time.get_ticks_msec()
+	t0 = work_msec()
 	var filled := BulletPatterns2D.generate(BulletSpawner2D.PATTERN_FROM_HELPER_FLOWER, 2000, m, {"helper_flower_petals": 20000, "helper_outline_placement": BulletPatterns2D.OUTLINE_FILL_INSIDE})
 	assert_eq(filled.size(), 2000, "every bullet placed")
-	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(2000.0), "a Fill Inside flower at the limit stays fast")
+	assert_lt(work_msec() - t0, time_budget_ms(2000.0), "a Fill Inside flower at the limit stays fast")
 
 
 func test_nan_inf_rejected_loud() -> void:

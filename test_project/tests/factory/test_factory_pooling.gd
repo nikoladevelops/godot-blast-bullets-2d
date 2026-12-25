@@ -344,15 +344,15 @@ func test_freeing_a_volley_at_the_pattern_limit_costs_no_visible_time() -> void:
 	factory.populate_bullets_pool(BulletFactory2D.debug_expected_pool_key(data), data, 1)
 	await idle(2)
 	assert_eq(factory.debug_get_bullets_pool_amount(), 1, "one pooled volley of %d bullets" % n)
-	var t0 := Time.get_ticks_usec()
+	var t0 := work_usec()
 	factory.free_bullets_pool()
-	var pooled_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var pooled_ms := (work_usec() - t0) / 1000.0
 	assert_eq(factory.debug_get_bullets_pool_amount(), 0, "the pool is empty")
 	var live := quick_volley(n, 0.0, 5.0)
 	await idle(2)
-	t0 = Time.get_ticks_usec()
+	t0 = work_usec()
 	live.free()
-	var live_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var live_ms := (work_usec() - t0) / 1000.0
 	assert_lt(pooled_ms, time_budget_ms(60.0), "free_bullets_pool of one %d-bullet volley took %.1f ms" % [n, pooled_ms])
 	assert_lt(live_ms, time_budget_ms(60.0), "free() of a live %d-bullet volley took %.1f ms" % [n, live_ms])
 	await idle(2)

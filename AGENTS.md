@@ -529,6 +529,9 @@ against the running engine's own answer (`AtlasTexture.get_size()`,
 - Name: `test_<behavior>_<expectation>`.
 - One behavior per test; shared builders over local setup; no magic numbers
   without a comment (frame budgets, tolerances, layer values).
+- Time budgets measure work, not the wall: `work_msec()` / `work_usec()` (the
+  main thread's CPU time on Linux) against `time_budget_ms(ms)`; wall-clock
+  budgets failed at random (1 full run in 8) while the machine was busy.
 - Determinism: no wall-clock sleeps; frame counts with margins (early-break
   loops `for i in N: await physics(); if cond: break`); `seed()` any
   randomness you assert on.

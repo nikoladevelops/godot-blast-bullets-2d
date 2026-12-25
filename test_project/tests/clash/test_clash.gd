@@ -570,10 +570,10 @@ func test_pairs_that_cannot_react_are_never_tested() -> void:
 	var wide := BulletClash2D.new()
 	wide.radius_scale = 100.0 # every bullet touches every other one
 	dense.call(20000, wide)
-	var t0 := Time.get_ticks_msec()
+	var t0 := work_msec()
 	factory.debug_advance_time(1.0 / 60.0)
 	assert_eq(factory.debug_get_clash_stats()["pairs_tested"], 0, "a volley that ignores itself tests no pair")
-	assert_lt(Time.get_ticks_msec() - t0, time_budget_ms(200.0), "and costs no time")
+	assert_lt(work_msec() - t0, time_budget_ms(200.0), "and costs no time")
 	factory.free_active_bullets()
 	await idle(1)
 	var shots := BulletClash2D.new()
