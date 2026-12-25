@@ -402,7 +402,9 @@ bool CollisionCull2D::paint_piece(BulletFactory2D &factory, PhysicsDirectSpaceSt
 				stands = areas != 0 ? server->area_get_transform(rid) : (Transform2D)server->body_get_state(rid, PhysicsServer2D::BODY_STATE_TRANSFORM);
 				layer = areas != 0 ? server->area_get_collision_layer(rid) : server->body_get_collision_layer(rid);
 			}
-			points_left -= footprint.read(server, rid, areas != 0, (int)hit[shape_key], stands);
+			const int points = footprint.read(server, rid, areas != 0, (int)hit[shape_key], stands);
+			work += points / POINTS_PER_COST;
+			points_left -= points;
 			if (points_left < 0) {
 				return false;
 			}
