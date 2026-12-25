@@ -161,3 +161,29 @@ func test_a_preset_over_the_bullet_limit_is_refused() -> void:
 		assert_true(sp.shoot_once(), "preset %d: the spawner still fires" % preset)
 		refused += 1
 	assert_eq(refused, BulletPatterns2D.PATTERN_PRESET_TERRAIN_CREST + 1, "every preset checked")
+
+
+## The crest preset writes its own slots: the array a script handed in (and
+## another spawner holding the same one) stays as it was.
+func test_the_crest_preset_never_edits_a_shared_array() -> void:
+	var shape: Array[Transform2D] = [Transform2D(0.0, Vector2(10, 0)), Transform2D(0.0, Vector2(-10, 0))]
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_CUSTOM, 2)
+	var other := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_CUSTOM, 2)
+	sp.helper_custom_transforms = shape
+	other.helper_custom_transforms = shape
+	sp.apply_pattern_preset(BulletPatterns2D.PATTERN_PRESET_TERRAIN_CREST)
+	assert_eq(sp.helper_custom_transforms.size(), 120, "the preset's slots")
+	assert_eq(shape, [Transform2D(0.0, Vector2(10, 0)), Transform2D(0.0, Vector2(-10, 0))], "the script's array")
+	assert_eq(other.collect_spawn_transforms().size(), 2, "the other spawner's pattern")
+
+
+## A pattern-list entry (or shoot_once_with) is a temporary override: the
+## spawner's own custom slots come back after a crest entry.
+func test_a_crest_override_gives_the_custom_slots_back() -> void:
+	var sp := make_spawner(H.make_volley_data(2, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_CUSTOM, 2)
+	sp.helper_custom_transforms = [Transform2D(0.0, Vector2(10, 0)), Transform2D(0.0, Vector2(-10, 0))]
+	assert_true(sp.shoot_once_with({"preset": BulletPatterns2D.PATTERN_PRESET_TERRAIN_CREST}), "fires the crest")
+	assert_eq(factory.get_active_bullet_count(), 120, "120 bullets")
+	assert_eq(sp.helper_custom_transforms, [Transform2D(0.0, Vector2(10, 0)), Transform2D(0.0, Vector2(-10, 0))], "the spawner's own slots")
+	assert_true(sp.shoot_once(), "fires its own pattern again")
+	assert_eq(factory.get_active_bullet_count(), 122, "2 more")

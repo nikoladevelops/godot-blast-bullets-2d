@@ -164,7 +164,7 @@ bool PatternKnobs2D::write_preset_knobs(int preset, PatternPresetResult2D &r_pre
 			r_preset.spin_enabled = true;
 			r_preset.spin_speed_deg_per_sec = 30.0;
 			break;
-		case BulletPatterns2D::PATTERN_PRESET_TERRAIN_CREST:
+		case BulletPatterns2D::PATTERN_PRESET_TERRAIN_CREST: {
 			// Baked crest line (the reference terrain look, minus the old
 			// per-volley spray randomness, which cannot live in stored
 			// data): 120 slots along a gentle sine, facing up like the old
@@ -175,7 +175,9 @@ bool PatternKnobs2D::write_preset_knobs(int preset, PatternPresetResult2D &r_pre
 			helper_custom_facing_offset_deg = 0.0;
 			helper_custom_reverse = false;
 			helper_custom_slot_offset = 0;
-			helper_custom_transforms.clear();
+			// A new array: the old one may be a script's own, another
+			// spawner's too, or what a pattern-list override gives back.
+			TypedArray<Transform2D> crest;
 			for (int i = 0; i < 120; ++i) {
 				const real_t x = -600.0 + 1200.0 * (real_t)i / 119.0;
 				const real_t y = 60.0 * Math::sin(x / 200.0);
@@ -183,9 +185,10 @@ bool PatternKnobs2D::write_preset_knobs(int preset, PatternPresetResult2D &r_pre
 				// normal would (up on average, -Y in Godot 2D). The tangent
 				// is (1, slope), so the up normal is (slope, -1).
 				const real_t slope = 0.3 * Math::cos(x / 200.0);
-				helper_custom_transforms.push_back(Transform2D(Math::atan2((real_t)-1.0, slope), Vector2(x, y)));
+				crest.push_back(Transform2D(Math::atan2((real_t)-1.0, slope), Vector2(x, y)));
 			}
-			break;
+			helper_custom_transforms = crest;
+		} break;
 		default:
 			return false; // CUSTOM and out-of-range ids write nothing
 	}
