@@ -46,6 +46,8 @@ public:
 
 	// Counts the bullets in `factory`'s physics space unless this sweep did.
 	void refresh(const BulletFactory2D &factory);
+	// Counts again at the next query (the bullets moved since).
+	void forget() { counted_sweep = UINT64_MAX; }
 	// Bullet shapes that entered the space just now (spawned or woken up): the
 	// next query counts again once they are many.
 	static void note_new_shapes(int amount) { new_shapes += (uint64_t)amount; }

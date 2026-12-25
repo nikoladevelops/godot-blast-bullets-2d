@@ -4,6 +4,7 @@
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/transform2d.hpp>
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -31,6 +32,15 @@ public:
 	// how many corners it has.
 	int read(PhysicsServer2D *server, const RID &rid, bool is_area, int index, const Transform2D &object);
 	void paint(const Grid &grid, double pad) const;
+	// The box around the shape (infinite for one without an end).
+	struct Box {
+		double x0 = -INFINITY;
+		double y0 = -INFINITY;
+		double x1 = INFINITY;
+		double y1 = INFINITY;
+		bool reaches(double x, double y, double pad) const { return x >= x0 - pad && x <= x1 + pad && y >= y0 - pad && y <= y1 + pad; }
+	};
+	Box get_box() const;
 
 private:
 	enum Kind {

@@ -416,3 +416,35 @@ func test_a_collision_count_at_int_max_saturates() -> void:
 	await _wait_hits(1)
 	assert_eq(hits.size(), 1, "the wall hit was counted")
 	assert_eq(v.get_bullet_collision_count(0), 2147483647, "the count saturates, never wraps")
+
+
+## Godot reports the overlaps of one step in the order its broadphase came
+## across them. The plugin handles a volley's hits of a tick by bullet, then by
+## target, the older one first: who gets the kill, and which of two targets
+## takes a one-hit bullet, never depends on it.
+func test_the_hits_of_a_tick_come_by_bullet_then_the_older_target_first() -> void:
+	var ys := []
+	for i in 12:
+		ys.append(i * 14.0 - 77.0)
+	var v: BulletVolley2D = factory.spawn_volley(_hit_data(ys, 0))
+	for i in range(1, 12): # (the first flies on: a volley with none left is over)
+		v.disable_bullet(i)
+	await physics(2)
+	for i in range(11, 0, -1): # the server knows them in this order now
+		v.enable_bullet(i)
+		await physics()
+	var older := make_area(Vector2(0, 5000))
+	var newer := make_area(Vector2(0, 5000))
+	for t in [newer, older]:
+		(t.get_child(0) as CollisionShape2D).shape = H.make_circle_shape(400.0)
+	await physics(2)
+	hits.clear()
+	newer.position = Vector2(100, 0)
+	older.position = Vector2(100, 0)
+	await physics(4)
+	var order := hits.filter(func(h: Dictionary) -> bool: return h["kind"] == "area").map(func(h: Dictionary) -> Array: return [h["index"], h["body"]])
+	var expected := []
+	for i in 12:
+		expected.append([i, older])
+		expected.append([i, newer])
+	assert_eq(order, expected, "by bullet, the older target first")

@@ -273,6 +273,20 @@ void ShapeFootprint2D::paint_half_plane(const Grid &grid, double pad) const {
 	}
 }
 
+ShapeFootprint2D::Box ShapeFootprint2D::get_box() const {
+	if (kind == KIND_ANYWHERE || kind == KIND_HALF_PLANE) {
+		return Box();
+	}
+	Box box{ INFINITY, INFINITY, -INFINITY, -INFINITY };
+	for (const Point &p : points) {
+		box.x0 = std::min(box.x0, p.x - round_x);
+		box.y0 = std::min(box.y0, p.y - round_y);
+		box.x1 = std::max(box.x1, p.x + round_x);
+		box.y1 = std::max(box.y1, p.y + round_y);
+	}
+	return box;
+}
+
 void ShapeFootprint2D::paint(const Grid &grid, double pad) const {
 	const double pad_x = pad + round_x;
 	const double pad_y = pad + round_y;
@@ -295,14 +309,8 @@ void ShapeFootprint2D::paint(const Grid &grid, double pad) const {
 			}
 			break;
 		case KIND_CLOUD: {
-			double x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
-			for (const Point &p : points) {
-				x0 = std::min(x0, p.x);
-				y0 = std::min(y0, p.y);
-				x1 = std::max(x1, p.x);
-				y1 = std::max(y1, p.y);
-			}
-			paint_box(grid, x0 - pad_x, y0 - pad_y, x1 + pad_x, y1 + pad_y);
+			const Box box = get_box();
+			paint_box(grid, box.x0 - pad, box.y0 - pad, box.x1 + pad, box.y1 + pad);
 		} break;
 	}
 }

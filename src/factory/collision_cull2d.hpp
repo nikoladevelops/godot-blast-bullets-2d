@@ -37,8 +37,9 @@ class BulletVolley2D;
 // a clear cell means nothing on the mask is within `margin` of the bullet.
 // The coming step finds no overlap either, unless a target moves farther than
 // collision_culling_margin in one step (a teleport, a body that just
-// appeared): that one is hit one physics tick later, if it still touches the
-// bullet then. Whatever the map does not cover counts as marked.
+// appeared). Those are found right after the step, where it tested them
+// (look_after_step), and the hits Godot missed are reported when Godot reports
+// its own (deliver_late). Whatever the map does not cover counts as marked.
 class CollisionCull2D {
 public:
 	static constexpr float CELL = 128.0f; // px, doubled while the bullets span more than MAX_SIDE cells
@@ -71,15 +72,17 @@ public:
 		float max_reach = 0.0f; // a bullet reaching farther stays awake
 
 		bool is_set() const { return marked != nullptr; }
-		// True when nothing on the mask can touch a bullet placed here.
-		_ALWAYS_INLINE_ bool clear_at(float x, float y) const {
+		// The cell of a place, -1 outside the map.
+		_ALWAYS_INLINE_ int cell_at(float x, float y) const {
 			const float cx = (x - min_x) * inv_cell;
 			const float cy = (y - min_y) * inv_cell;
-			// NaN fails every comparison: not covered, awake.
-			if (!(cx >= 0.0f && cy >= 0.0f && cx < width && cy < height)) {
-				return false;
-			}
-			return marked[(int)cy * stride + (int)cx] == 0;
+			// NaN fails every comparison: not covered.
+			return cx >= 0.0f && cy >= 0.0f && cx < width && cy < height ? (int)cy * stride + (int)cx : -1;
+		}
+		// True when nothing on the mask can touch a bullet placed here.
+		_ALWAYS_INLINE_ bool clear_at(float x, float y) const {
+			const int cell = cell_at(x, y);
+			return cell >= 0 && marked[cell] == 0;
 		}
 	};
 
@@ -109,9 +112,32 @@ public:
 
 	~CollisionCull2D();
 
-	// Measures the maps of this sweep (no user code). Off, or below the bullet
-	// count that pays for it: wakes whatever still sleeps.
+	// A frame starts (process or physics): when it is the first one after a
+	// physics step, every target still stands where the step tested it.
+	// Measures the maps of the next sweep, and looks for the overlaps the step
+	// would have found had no bullet been asleep. No user code.
+	void look_after_step(BulletFactory2D &factory);
+	// A physics frame starts, Godot reported its overlaps: reports what
+	// look_after_step found. Runs user code (a hit target's getters): the
+	// factory may be gone after it.
+	// While the tree is paused Godot steps no physics and holds its reports
+	// back: these wait along with them.
+	void deliver_late(BulletFactory2D &factory);
+	// The maps of this sweep (no user code): the ones of look_after_step,
+	// measured again when new bullets appeared outside them. Off, or below the
+	// bullet count that pays for it: wakes whatever still sleeps.
 	void begin_sweep(BulletFactory2D &factory);
+	// What look_after_step took since the last call (part of the tick).
+	uint64_t take_look_usec() {
+		const uint64_t usec = look_usec;
+		look_usec = 0;
+		return usec;
+	}
+	// An overlap deliver_late already reported, which Godot finds one step
+	// later once the bullet is awake: true once per overlap.
+	bool is_known(const BulletVolley2D &volley, int bullet, const RID &target, int target_shape) {
+		return !known.empty() && forget_known(volley, bullet, target, target_shape);
+	}
 	// The map for a volley's mask; an unset one = everything stays awake.
 	View view_for(const BulletVolley2D &volley) const;
 	// Bullets that appear now. Thousands of shapes that join on one spot stall
@@ -158,9 +184,33 @@ private:
 		Bounds bounds; // measured by the last sweep's ticks
 		float reach = 0.0f;
 		bool measured = false;
-		uint64_t frame = 0; // the physics frame the map was measured in
+		uint64_t frame = 0; // the physics frame the map is for
 		std::vector<uint8_t> marked;
+		// The cells a target may touch a bullet in (no margin): filled by
+		// look_after_step only.
+		std::vector<uint8_t> near;
 		View view;
+	};
+	// A target shape and the bullet it touches.
+	struct Overlap {
+		uint64_t volley_id = 0;
+		BulletVolley2D *volley = nullptr;
+		int life = 0;
+		uint64_t epoch = 0;
+		int bullet = 0;
+		RID target;
+		uint64_t target_id = 0;
+		int target_shape = 0;
+		bool is_area = false;
+	};
+	// A shape of a body the last step moved. The step tests a body where it
+	// finds it and moves it afterwards: `motion` leads back there.
+	struct MovedShape {
+		RID body;
+		uint64_t body_id = 0;
+		int shape = 0;
+		Vector2 motion;
+		ShapeFootprint2D::Box box;
 	};
 	struct Node {
 		int x = 0;
@@ -169,6 +219,16 @@ private:
 
 	std::vector<Group> groups;
 	Group newborn; // measured for one spawn (view_for_newborn)
+	std::vector<Overlap> late; // found by look_after_step, not delivered yet
+	std::vector<Overlap> known; // delivered, not reported by Godot yet
+	std::vector<MovedShape> moved; // found by the last look
+	bool looking = false; // look_after_step measures: `near` and `moved` too
+	bool step_unseen = false; // a physics step ran (or runs) since the last look
+	bool reports_held = false; // Godot reported nothing at the start of this frame
+	bool measured_ahead = false; // by look_after_step, for the coming sweep
+	int last_late = 0; // overlaps the last look found
+	uint64_t look_usec = 0;
+	double step_sec = 0.0; // of the last step
 	RID space;
 	RID box_shape;
 	Vector2 box_half; // what box_shape holds
@@ -176,6 +236,7 @@ private:
 	Ref<PhysicsShapeQueryParameters2D> any_query; // on every layer
 	Ref<PhysicsShapeQueryParameters2D> find_queries[2]; // bodies, areas (on every map's mask)
 	Ref<PhysicsShapeQueryParameters2D> count_query; // on every layer
+	Ref<PhysicsShapeQueryParameters2D> touch_query; // one bullet
 	const Variant rid_key = "rid"; // of a query's results
 	const Variant shape_key = "shape";
 	ShapeFootprint2D footprint;
@@ -214,9 +275,24 @@ private:
 	bool may_run_for(const BulletFactory2D &factory, const BulletVolley2D &volley, float reach) const;
 
 	Group *group_for(uint32_t mask);
+	void measure_groups(BulletFactory2D &factory);
+	bool covers_every_bullet() const; // the maps measured ahead
 	void measure(BulletFactory2D &factory, Group *maps, int count, int budget);
+	// The bullets asleep in cells a target may touch them in.
+	void list_late(const BulletVolley2D &volley, std::vector<int> &r_bullets) const;
+	// Every target shape a bullet touched in the last step, as Godot would
+	// report it.
+	void list_touching(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, BulletVolley2D &volley, int bullet, std::vector<Overlap> &r_found);
+	// What touches a bullet's hitbox moved by `shift`.
+	TypedArray<Dictionary> query_bullet(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, const BulletVolley2D &volley, int bullet, const Vector2 &shift);
+	bool touched(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, const BulletVolley2D &volley, int bullet, const RID &target, int target_shape, const Vector2 &motion);
+	// What the last step moved a body by, after it tested it.
+	Vector2 step_motion(const RID &body, uint64_t body_id) const;
+	void drop_parted(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state);
+	static bool is_same_life(const Overlap &o);
+	bool forget_known(const BulletVolley2D &volley, int bullet, const RID &target, int target_shape);
 	// How near something has to be to mark a cell.
-	static double paint_pad(const BulletFactory2D &factory, const Group &group);
+	static double paint_pad(const Group &group, double margin);
 	bool lay_out(Group &group); // the empty map; false when it cannot have one
 	// False when it cannot vouch for what it found: the maps have to ask.
 	bool paint(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, Group *maps, int count);

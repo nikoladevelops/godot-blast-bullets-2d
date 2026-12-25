@@ -1154,15 +1154,17 @@ _ALWAYS_INLINE_ void BulletVolley2D::place_culled_shape(const MoveTick2D &t, Bul
 	const float x = (float)shape.columns[2].x;
 	const float y = (float)shape.columns[2].y;
 	b.cull_bounds.add(x, y);
-	const bool asleep = shape_asleep[(size_t)i] != 0;
+	const uint8_t sleep = shape_asleep[(size_t)i];
 	if (t.cull.is_set() && t.cull.clear_at(x, y)) {
-		if (!asleep) {
+		if (sleep == SHAPE_AWAKE) {
 			put_shape_to_sleep(i);
 			++b.cull_switches;
+		} else if (sleep == SHAPE_UNBORN) {
+			shape_asleep[(size_t)i] = SHAPE_ASLEEP;
 		}
 		return;
 	}
-	if (asleep) {
+	if (sleep != SHAPE_AWAKE) {
 		wake_shape(i);
 		++b.cull_switches;
 	} else {

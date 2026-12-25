@@ -3,9 +3,13 @@
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
+#include <godot_cpp/classes/area2d.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/physics_body2d.hpp>
 #include <godot_cpp/classes/physics_direct_space_state2d.hpp>
 #include <godot_cpp/classes/physics_server2d.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/static_body2d.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -23,6 +27,7 @@ namespace BlastBullets2D {
 namespace {
 constexpr float MAX_GROUP_REACH = 128.0f; // px: larger bullets always keep their shape
 constexpr int MAX_START_NODES = 16; // the coarsest boxes a map starts from
+constexpr int FIRST_TOUCHING = 32; // targets of one bullet: asked again for all when there are more
 } // namespace
 
 CollisionCull2D::~CollisionCull2D() {
@@ -153,6 +158,7 @@ bool CollisionCull2D::pays() {
 		return true;
 	}
 	balance += asleep_noted - work - (int64_t)switches_noted * SWITCH_COST;
+	work = 0;
 	if (++balance_sweeps < BALANCE_SWEEPS) {
 		return true;
 	}
@@ -163,10 +169,252 @@ bool CollisionCull2D::pays() {
 	return worth_it;
 }
 
+void CollisionCull2D::measure_groups(BulletFactory2D &factory) {
+	const uint64_t started = Time::get_singleton()->get_ticks_usec();
+	space = factory.physics_space; // (its volleys move along to another world)
+	last_queries = 0;
+	last_found = 0;
+	paint_rest = std::max(paint_rest - 1, 0);
+	// A mask no bullet used in the last sweep needs no map.
+	groups.erase(std::remove_if(groups.begin(), groups.end(), [](const Group &g) { return g.bounds.empty(); }), groups.end());
+	measure(factory, groups.data(), (int)groups.size(), MAX_QUERIES);
+	last_usec = Time::get_singleton()->get_ticks_usec() - started;
+}
+
+bool CollisionCull2D::covers_every_bullet() const {
+	for (const Group &g : groups) {
+		if (!g.measured || (g.mask & ~g.map_mask) != 0 || g.reach > g.view.max_reach) {
+			return false;
+		}
+		View view = g.view;
+		view.marked = g.marked.data();
+		if (!g.bounds.empty() && !g.bounds.inside(view)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
+	if (!step_unseen) {
+		return;
+	}
+	step_unseen = false;
+	last_late = 0;
+	measured_ahead = false;
+	const SceneTree *tree = factory.get_tree();
+	if (tree == nullptr || tree->is_paused()) {
+		return; // it steps no physics
+	}
+	// Held back until this step: Godot forgets an overlap that ended before it
+	// could report it, one that lasts is found again.
+	late.clear();
+	const bool ahead = running && asleep_noted > 0;
+	if ((!ahead && known.empty()) || !factory.physics_space.is_valid()) {
+		return;
+	}
+	PhysicsDirectSpaceState2D *state = PhysicsServer2D::get_singleton()->space_get_direct_state(factory.physics_space);
+	if (state == nullptr) {
+		return;
+	}
+	const uint64_t started = Time::get_singleton()->get_ticks_usec();
+	step_sec = factory.get_physics_process_delta_time();
+	moved.clear();
+	factory.query_crowd.forget(); // counted before the last sweep moved them
+	drop_parted(factory, state);
+	if (ahead) {
+		looking = true;
+		measure_groups(factory);
+		looking = false;
+		measured_ahead = true;
+		std::vector<int> bullets;
+		for (int index : factory.volley_set.get_active_indexes()) {
+			BulletVolley2D *volley = index >= 0 && index < (int)factory.all_volleys.size() ? factory.all_volleys[index] : nullptr;
+			if (volley == nullptr || volley->shapes_asleep == 0) {
+				continue;
+			}
+			list_late(*volley, bullets);
+			for (int bullet : bullets) {
+				list_touching(factory, state, *volley, bullet, late);
+			}
+		}
+		last_late = (int)late.size();
+	}
+	last_usec = Time::get_singleton()->get_ticks_usec() - started;
+	look_usec += last_usec;
+}
+
+void CollisionCull2D::deliver_late(BulletFactory2D &factory) {
+	step_unseen = true; // the step of this frame
+	reports_held = factory.get_tree()->is_paused();
+	if (late.empty() || reports_held) {
+		return;
+	}
+	std::vector<Overlap> found;
+	found.swap(late);
+	const BulletFactory2D::LifeWatch watch = factory.watch_life();
+	for (const Overlap &o : found) {
+		// Whoever left since the step (or a script getter of a target read
+		// before it took out) was not hit.
+		if (!is_same_life(o) || o.volley->bullet_collision_epochs[(size_t)o.bullet] != o.epoch) {
+			continue;
+		}
+		known.push_back(o);
+		o.volley->note_overlap(o.is_area ? BulletVolley2D::CollisionType::AREA : BulletVolley2D::CollisionType::BODY, PhysicsServer2D::AREA_BODY_ADDED, (int64_t)o.target_id, o.target_shape, o.bullet);
+		if (watch.died()) {
+			return;
+		}
+	}
+}
+
+void CollisionCull2D::list_late(const BulletVolley2D &volley, std::vector<int> &r_bullets) const {
+	r_bullets.clear();
+	const View view = view_for(volley);
+	const uint8_t *near = nullptr;
+	for (const Group &g : groups) {
+		if (view.is_set() && g.marked.data() == view.marked && g.near.size() == g.marked.size()) {
+			near = g.near.data();
+		}
+	}
+	if (near == nullptr) {
+		return;
+	}
+	for (int i = 0; i < (int)volley.shape_asleep.size(); ++i) {
+		// (A new bullet that never moved was in no step yet.)
+		if (volley.shape_asleep[(size_t)i] == BulletVolley2D::SHAPE_ASLEEP) {
+			const Vector2 &at = volley.all_cached_shape_transforms[(size_t)i].columns[2];
+			const int cell = view.cell_at((float)at.x, (float)at.y);
+			if (cell >= 0 && near[cell] != 0) {
+				r_bullets.push_back(i);
+			}
+		}
+	}
+}
+
+TypedArray<Dictionary> CollisionCull2D::query_bullet(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, const BulletVolley2D &volley, int bullet, const Vector2 &shift) {
+	if (touch_query.is_null()) {
+		touch_query.instantiate();
+		touch_query->set_collide_with_areas(true);
+	}
+	touch_query->set_shape_rid(volley.volley_shape);
+	Transform2D at = volley.all_cached_shape_transforms[(size_t)bullet];
+	at.columns[2] += shift;
+	touch_query->set_transform(at);
+	touch_query->set_collision_mask(volley.shape_mask);
+	BulletCrowd2D &crowd = factory.bullet_crowd();
+	TypedArray<Dictionary> hits = crowd.intersect_shape(factory, state, touch_query, FIRST_TOUCHING);
+	if (hits.size() >= FIRST_TOUCHING) {
+		hits = crowd.intersect_shape(factory, state, touch_query, BulletCrowd2D::QUERY_LIMIT);
+	}
+	work += QUERY_COST;
+	++last_queries;
+	return hits;
+}
+
+bool CollisionCull2D::touched(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, const BulletVolley2D &volley, int bullet, const RID &target, int target_shape, const Vector2 &motion) {
+	// The bullet against where the target was = the bullet moved along with it
+	// against where it is.
+	const TypedArray<Dictionary> hits = query_bullet(factory, state, volley, bullet, motion);
+	for (int64_t k = 0; k < hits.size(); ++k) {
+		const Dictionary hit = hits[k];
+		if ((RID)hit[rid_key] == target && (int)hit[shape_key] == target_shape) {
+			return true;
+		}
+	}
+	return false;
+}
+
+Vector2 CollisionCull2D::step_motion(const RID &body, uint64_t body_id) const {
+	PhysicsServer2D *server = PhysicsServer2D::get_singleton();
+	const PhysicsServer2D::BodyMode mode = server->body_get_mode(body);
+	if (mode == PhysicsServer2D::BODY_MODE_STATIC) {
+		return Vector2();
+	}
+	Vector2 velocity = server->body_get_state(body, PhysicsServer2D::BODY_STATE_LINEAR_VELOCITY);
+	if (mode == PhysicsServer2D::BODY_MODE_KINEMATIC && velocity != Vector2()) {
+		// A moving platform's constant velocity moves what stands on it, not it.
+		const StaticBody2D *platform = Object::cast_to<StaticBody2D>(ObjectDB::get_instance(ObjectID(body_id)));
+		velocity -= platform != nullptr ? platform->get_constant_linear_velocity() : Vector2();
+	}
+	const Vector2 motion = velocity * (real_t)step_sec;
+	return motion.is_finite() ? motion : Vector2();
+}
+
+void CollisionCull2D::list_touching(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, BulletVolley2D &volley, int bullet, std::vector<Overlap> &r_found) {
+	Overlap o;
+	o.volley_id = volley.get_instance_id();
+	o.volley = &volley;
+	o.life = volley.volley_generation;
+	o.epoch = volley.bullet_collision_epochs[(size_t)bullet];
+	o.bullet = bullet;
+	const TypedArray<Dictionary> hits = query_bullet(factory, state, volley, bullet, Vector2());
+	for (int64_t k = 0; k < hits.size(); ++k) {
+		const Dictionary hit = hits[k];
+		o.target_id = (uint64_t)(int64_t)hit["collider_id"];
+		Object *target = o.target_id != 0 ? ObjectDB::get_instance(ObjectID(o.target_id)) : nullptr;
+		o.target = hit[rid_key];
+		if (target == nullptr || !volley.is_reported_target(target, o.target)) {
+			continue; // (no instance: another volley's bullets)
+		}
+		o.target_shape = (int)hit[shape_key];
+		o.is_area = Object::cast_to<Area2D>(target) != nullptr;
+		const Vector2 motion = o.is_area ? Vector2() : step_motion(o.target, o.target_id);
+		if (motion == Vector2() || (!last_painted && touched(factory, state, volley, bullet, o.target, o.target_shape, motion))) {
+			r_found.push_back(o);
+		}
+	}
+	o.is_area = false;
+	const size_t first = r_found.size();
+	const Vector2 &at = volley.all_cached_shape_transforms[(size_t)bullet].columns[2];
+	for (const MovedShape &m : moved) {
+		if (pieces.size() > 1 && std::any_of(r_found.begin() + (ptrdiff_t)first, r_found.end(), [&m](const Overlap &f) { return f.target == m.body && f.target_shape == m.shape; })) {
+			continue; // (it reaches over two of the pieces)
+		}
+		if (m.box.reaches((double)at.x + m.motion.x, (double)at.y + m.motion.y, (double)volley.shape_reach + 1.0) && touched(factory, state, volley, bullet, m.body, m.shape, m.motion)) {
+			o.target = m.body;
+			o.target_id = m.body_id;
+			o.target_shape = m.shape;
+			r_found.push_back(o);
+		}
+	}
+}
+
+void CollisionCull2D::drop_parted(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state) {
+	// Godot reports an overlap once, however long it lasts: a known one stays
+	// known until Godot found it too, or it ended.
+	known.erase(std::remove_if(known.begin(), known.end(), [&](const Overlap &o) {
+		if (!is_same_life(o)) {
+			return true;
+		}
+		// (Its body may be gone by now: only a node knows whether it has one.)
+		const PhysicsBody2D *body = Object::cast_to<PhysicsBody2D>(ObjectDB::get_instance(ObjectID(o.target_id)));
+		const Vector2 motion = body != nullptr && body->get_rid() == o.target ? step_motion(o.target, o.target_id) : Vector2();
+		return !touched(factory, state, *o.volley, o.bullet, o.target, o.target_shape, motion);
+	}),
+			known.end());
+}
+
+bool CollisionCull2D::is_same_life(const Overlap &o) {
+	return ObjectDB::get_instance(ObjectID(o.volley_id)) == o.volley && o.volley->volley_generation == o.life && o.volley->all_bullets_enabled_set.contains(o.bullet);
+}
+
+bool CollisionCull2D::forget_known(const BulletVolley2D &volley, int bullet, const RID &target, int target_shape) {
+	for (size_t i = 0; i < known.size(); ++i) {
+		const Overlap &o = known[i];
+		if (o.volley == &volley && o.life == volley.volley_generation && o.bullet == bullet && o.target == target && o.target_shape == target_shape && o.volley_id == volley.get_instance_id()) {
+			known[i] = known.back();
+			known.pop_back();
+			return true;
+		}
+	}
+	return false;
+}
+
 void CollisionCull2D::begin_sweep(BulletFactory2D &factory) {
 	const bool some_sleep = may_sleep();
 	const int live = factory.collision_culling ? live_bullets(factory) : 0;
-	const bool wanted = factory.collision_culling && live > 0 && live >= factory.collision_culling_min_bullets && factory.physics_space.is_valid();
+	// (A shape that leaves the space takes what Godot has not reported yet along.)
+	const bool wanted = factory.collision_culling && !reports_held && live > 0 && live >= factory.collision_culling_min_bullets && factory.physics_space.is_valid();
 	running = wanted && (always || pays());
 	last_switches = switches_noted;
 	asleep_noted = 0;
@@ -180,22 +428,20 @@ void CollisionCull2D::begin_sweep(BulletFactory2D &factory) {
 		last_queries = 0;
 		last_found = 0;
 		last_painted = false;
+		work = 0;
+		measured_ahead = false;
 		return;
 	}
-	const uint64_t started = Time::get_singleton()->get_ticks_usec();
-	space = factory.physics_space; // (its volleys move along to another world)
-	last_queries = 0;
-	last_found = 0;
-	work = 0;
-	paint_rest = std::max(paint_rest - 1, 0);
-	// A mask no bullet used in the last sweep needs no map.
-	groups.erase(std::remove_if(groups.begin(), groups.end(), [](const Group &g) { return g.bounds.empty(); }), groups.end());
-	measure(factory, groups.data(), (int)groups.size(), MAX_QUERIES);
+	if (!measured_ahead || space != factory.physics_space || !covers_every_bullet()) {
+		measure_groups(factory);
+	}
+	measured_ahead = false; // (another sweep of this frame measures its own)
+	const uint64_t now = Engine::get_singleton()->get_physics_frames();
 	for (Group &g : groups) {
+		g.frame = now;
 		g.bounds = Bounds();
 		g.reach = 0.0f;
 	}
-	last_usec = Time::get_singleton()->get_ticks_usec() - started;
 }
 
 bool CollisionCull2D::something_in(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, const Vector2 &center, const Vector2 &half, bool in_pieces, int budget) {
@@ -263,6 +509,7 @@ bool CollisionCull2D::lay_out(Group &g) {
 	g.view.stride = w;
 	g.view.max_reach = g.reach;
 	g.marked.assign((size_t)w * (size_t)h, 0);
+	g.near.clear();
 	g.frame = Engine::get_singleton()->get_physics_frames();
 	g.map_mask = g.mask;
 	return true;
@@ -298,6 +545,9 @@ void CollisionCull2D::measure(BulletFactory2D &factory, Group *maps, int count, 
 		any_query->set_collision_mask(UINT32_MAX);
 		count_query->set_collision_mask(UINT32_MAX);
 	}
+	for (int i = 0; looking && i < count; ++i) {
+		maps[i].near.assign(maps[i].marked.size(), 0);
+	}
 	last_painted = paint(factory, state, maps, count);
 	for (int i = 0; i < count; ++i) {
 		if (!maps[i].measured || maps[i].map_mask == 0) {
@@ -305,6 +555,9 @@ void CollisionCull2D::measure(BulletFactory2D &factory, Group *maps, int count, 
 		}
 		if (!last_painted) {
 			ask(factory, state, maps[i], budget);
+			if (looking) {
+				maps[i].near = maps[i].marked; // (it does not ask how near)
+			}
 		}
 		if (verify) {
 			check(factory, state, maps[i]);
@@ -323,7 +576,7 @@ bool CollisionCull2D::paint(BulletFactory2D &factory, PhysicsDirectSpaceState2D 
 		const Group &g = maps[i];
 		if (g.measured && g.map_mask != 0) {
 			mask |= g.map_mask;
-			const float pad = (float)paint_pad(factory, g);
+			const float pad = (float)paint_pad(g, factory.collision_culling_margin);
 			all.add(g.view.min_x - pad, g.view.min_y - pad);
 			all.add(g.view.min_x + g.view.width / g.view.inv_cell + pad, g.view.min_y + g.view.height / g.view.inv_cell + pad);
 		}
@@ -362,6 +615,7 @@ bool CollisionCull2D::paint(BulletFactory2D &factory, PhysicsDirectSpaceState2D 
 			for (int i = 0; i < count; ++i) {
 				std::fill(maps[i].marked.begin(), maps[i].marked.end(), (uint8_t)0);
 			}
+			moved.clear();
 			return false;
 		}
 	}
@@ -369,10 +623,10 @@ bool CollisionCull2D::paint(BulletFactory2D &factory, PhysicsDirectSpaceState2D 
 	return true;
 }
 
-double CollisionCull2D::paint_pad(const BulletFactory2D &factory, const Group &g) {
+double CollisionCull2D::paint_pad(const Group &g, double margin) {
 	// One px and what float32 may be off by that far out.
 	const double far_out = std::max(std::max(std::fabs((double)g.bounds.min_x), std::fabs((double)g.bounds.max_x)), std::max(std::fabs((double)g.bounds.min_y), std::fabs((double)g.bounds.max_y)));
-	return (double)g.reach + factory.collision_culling_margin + 1.0 + far_out * 1.0e-6;
+	return (double)g.reach + margin + 1.0 + far_out * 1.0e-6;
 }
 
 bool CollisionCull2D::paint_piece(BulletFactory2D &factory, PhysicsDirectSpaceState2D *state, Group *maps, int count, const Rect2 &piece, int &points_left) {
@@ -394,6 +648,8 @@ bool CollisionCull2D::paint_piece(BulletFactory2D &factory, PhysicsDirectSpaceSt
 		RID rid;
 		Transform2D stands;
 		uint32_t layer = 0;
+		uint64_t body_id = 0;
+		Vector2 motion;
 		for (int64_t k = 0; k < hits.size(); ++k) {
 			const Dictionary hit = hits[k];
 			const RID found = hit[rid_key];
@@ -401,6 +657,10 @@ bool CollisionCull2D::paint_piece(BulletFactory2D &factory, PhysicsDirectSpaceSt
 				rid = found;
 				stands = areas != 0 ? server->area_get_transform(rid) : (Transform2D)server->body_get_state(rid, PhysicsServer2D::BODY_STATE_TRANSFORM);
 				layer = areas != 0 ? server->area_get_collision_layer(rid) : server->body_get_collision_layer(rid);
+				if (areas == 0 && looking) {
+					body_id = (uint64_t)(int64_t)hit["collider_id"];
+					motion = step_motion(rid, body_id);
+				}
 			}
 			const int points = footprint.read(server, rid, areas != 0, (int)hit[shape_key], stands);
 			work += points / POINTS_PER_COST;
@@ -411,8 +671,18 @@ bool CollisionCull2D::paint_piece(BulletFactory2D &factory, PhysicsDirectSpaceSt
 			for (int i = 0; i < count; ++i) {
 				Group &g = maps[i];
 				if (g.measured && (g.map_mask & layer) != 0) {
-					footprint.paint({ g.marked.data(), g.view.stride, (int)g.view.height, (double)g.view.min_x, (double)g.view.min_y, 1.0 / (double)g.view.inv_cell }, paint_pad(factory, g));
+					ShapeFootprint2D::Grid grid{ g.marked.data(), g.view.stride, (int)g.view.height, (double)g.view.min_x, (double)g.view.min_y, 1.0 / (double)g.view.inv_cell };
+					footprint.paint(grid, paint_pad(g, factory.collision_culling_margin));
+					if (looking) {
+						grid.cells = g.near.data();
+						grid.min_x += motion.x; // (the shape, moved back)
+						grid.min_y += motion.y;
+						footprint.paint(grid, paint_pad(g, 0.0));
+					}
 				}
+			}
+			if (motion != Vector2()) {
+				moved.push_back({ rid, body_id, (int)hit[shape_key], motion, footprint.get_box() });
 			}
 		}
 		last_found += (int)hits.size();
@@ -527,6 +797,7 @@ Dictionary CollisionCull2D::get_stats(const BulletFactory2D &factory) const {
 	out["found"] = last_found;
 	out["switches"] = last_switches;
 	out["resting"] = rest_sweeps > 0;
+	out["late_hits"] = last_late;
 	out["usec"] = (int64_t)last_usec;
 	return out;
 }

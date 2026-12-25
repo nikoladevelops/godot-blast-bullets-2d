@@ -12,6 +12,12 @@
 #include "core/structural_gate2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
+#include <godot_cpp/classes/area2d.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -187,105 +193,82 @@ int BulletVolley2D::replay_paused_overlaps() {
 }
 
 void BulletVolley2D::area_entered_func(PhysicsServer2D::AreaBodyStatus status, RID entered_rid, int64_t entered_instance_id, int entered_shape_index, int bullet_shape_index) {
-	(void)entered_rid;
-	if (!factory_alive()) {
-		return; // a volley outliving its factory (detached at its teardown) records nothing
-	}
-	// Paused factory stops draining (no _physics_process) but the physics
-	// server keeps firing: park (deduplicated, no cap) instead of queueing.
-	if (bullet_factory != nullptr && factory_alive() && bullet_factory->is_bullet_processing_paused()) {
-		park_paused_overlap(status, entered_instance_id, entered_shape_index, bullet_shape_index, CollisionType::AREA);
-		return;
-	}
-	if (status == PhysicsServer2D::AREA_BODY_ADDED) {
-		// A bullet taken out earlier in this physics flush keeps its shape
-		// until the flush ends (core/physics_flush2d.hpp): it hits nothing.
-		if (bullet_shape_index < 0 || bullet_shape_index >= amount_bullets || !all_bullets_enabled_set.contains(bullet_shape_index)) {
-			return;
-		}
-		// Object-level dedup: a multi-shape target (or body+area pair on
-		// one node) queues one record per shape for a single overlap.
-		// Default collapses to one logical hit per (bullet, target) per
-		// drain window; shape-level opt-out preserves legacy behavior.
-		if (collision_dedup_by_object) {
-			// O(1) hash lookup instead of a linear scan over every queued
-			// record: at 10k bullets the scan was ~50M comparisons per frame.
-			if (collision_already_queued(bullet_shape_index, entered_instance_id)) {
-				return;
-			}
-		}
-		BulletCollisionData2D record(bullet_shape_index, entered_instance_id, CollisionType::AREA);
-		record.queue_bullet_epoch = collision_epoch_for_bullet(bullet_shape_index);
-		// Target motion only feeds the bounce math: skip the property
-		// lookups (up to 3 Object::get per record, which can run user
-		// _get) on volleys that never bounce.
-		if (wants_queued_target_motion()) {
-			if (!read_queued_target_velocity(entered_instance_id, get_instance_id(), record.queue_target_velocity, record.queue_target_velocity_valid)) {
-				return; // a target getter freed this volley or the factory
-			}
-			if (!all_bullets_enabled_set.contains(bullet_shape_index) || collision_epoch_for_bullet(bullet_shape_index) != record.queue_bullet_epoch) {
-				return; // the getter disabled, cleared or pooled the bullet
-			}
-			read_queued_target_pose(entered_instance_id, record.queue_target_position, record.queue_target_position_valid);
-			record.queue_physics_frame = Engine::get_singleton()->get_physics_frames();
-			if (!all_bullets_enabled_set.contains(bullet_shape_index) || collision_epoch_for_bullet(bullet_shape_index) != record.queue_bullet_epoch) {
-				return; // the pose getter disabled, cleared or pooled the bullet: never mark this record
-			}
-		}
-		// Marked only with the record it guards: a target getter above may have
-		// taken the bullet out, and a key without a record would swallow the
-		// bullet's later real entry (an empty drain never clears the keys).
-		if (collision_dedup_by_object) {
-			mark_collision_queued(bullet_shape_index, entered_instance_id);
-		}
-		all_collided_bullets.push_back(record);
-	}
+	server_overlap_changed(CollisionType::AREA, status, entered_rid, entered_instance_id, entered_shape_index, bullet_shape_index);
 }
 
 void BulletVolley2D::body_entered_func(PhysicsServer2D::AreaBodyStatus status, RID entered_rid, int64_t entered_instance_id, int entered_shape_index, int bullet_shape_index) {
-	(void)entered_rid;
+	server_overlap_changed(CollisionType::BODY, status, entered_rid, entered_instance_id, entered_shape_index, bullet_shape_index);
+}
+
+void BulletVolley2D::server_overlap_changed(CollisionType type, PhysicsServer2D::AreaBodyStatus status, const RID &target, int64_t target_id, int target_shape, int bullet_index) {
 	if (!factory_alive()) {
 		return; // a volley outliving its factory (detached at its teardown) records nothing
 	}
-	if (bullet_factory != nullptr && bullet_factory->is_bullet_processing_paused()) {
-		park_paused_overlap(status, entered_instance_id, entered_shape_index, bullet_shape_index, CollisionType::BODY);
+	// Collision culling reported it already, a step ago.
+	if (status == PhysicsServer2D::AREA_BODY_ADDED && bullet_factory != nullptr && bullet_factory->collision_cull.is_known(*this, bullet_index, target, target_shape)) {
 		return;
 	}
-	if (status == PhysicsServer2D::AREA_BODY_ADDED) {
-		// A bullet taken out earlier in this physics flush keeps its shape
-		// until the flush ends (core/physics_flush2d.hpp): it hits nothing.
-		if (bullet_shape_index < 0 || bullet_shape_index >= amount_bullets || !all_bullets_enabled_set.contains(bullet_shape_index)) {
-			return;
-		}
-		// Same object-level dedup as the area path above.
-		if (collision_dedup_by_object) {
-			if (collision_already_queued(bullet_shape_index, entered_instance_id)) {
-				return;
-			}
-		}
-		BulletCollisionData2D record(bullet_shape_index, entered_instance_id, CollisionType::BODY);
-		record.queue_bullet_epoch = collision_epoch_for_bullet(bullet_shape_index);
-		// Target motion only feeds the bounce math: skip the property
-		// lookups (up to 3 Object::get per record, which can run user
-		// _get) on volleys that never bounce.
-		if (wants_queued_target_motion()) {
-			if (!read_queued_target_velocity(entered_instance_id, get_instance_id(), record.queue_target_velocity, record.queue_target_velocity_valid)) {
-				return; // a target getter freed this volley or the factory
-			}
-			if (!all_bullets_enabled_set.contains(bullet_shape_index) || collision_epoch_for_bullet(bullet_shape_index) != record.queue_bullet_epoch) {
-				return; // the getter disabled, cleared or pooled the bullet
-			}
-			read_queued_target_pose(entered_instance_id, record.queue_target_position, record.queue_target_position_valid);
-			record.queue_physics_frame = Engine::get_singleton()->get_physics_frames();
-			if (!all_bullets_enabled_set.contains(bullet_shape_index) || collision_epoch_for_bullet(bullet_shape_index) != record.queue_bullet_epoch) {
-				return; // the pose getter disabled, cleared or pooled the bullet: never mark this record
-			}
-		}
-		if (collision_dedup_by_object) {
-			mark_collision_queued(bullet_shape_index, entered_instance_id); // with its record (see the area path)
-		}
-		all_collided_bullets.push_back(record);
+	note_overlap(type, status, target_id, target_shape, bullet_index);
+}
+
+bool BulletVolley2D::is_reported_target(Object *target, const RID &target_rid) const {
+	const Area2D *target_area = Object::cast_to<Area2D>(target);
+	if (target_area != nullptr) {
+		return target_area->is_monitorable();
 	}
+	// Godot's broadphase never pairs what rests with what rests: a static body
+	// meets a volley's area only while that one is monitorable.
+	return monitorable || physics_server->body_get_mode(target_rid) != PhysicsServer2D::BODY_MODE_STATIC;
+}
+
+void BulletVolley2D::note_overlap(CollisionType type, PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int target_shape, int bullet_index) {
+	// Paused factory stops draining (no _physics_process) but the physics
+	// server keeps firing: park (deduplicated, no cap) instead of queueing.
+	if (bullet_factory != nullptr && bullet_factory->is_bullet_processing_paused()) {
+		park_paused_overlap(status, target_id, target_shape, bullet_index, type);
+		return;
+	}
+	if (status != PhysicsServer2D::AREA_BODY_ADDED) {
+		return;
+	}
+	// A bullet taken out earlier in this physics flush keeps its shape
+	// until the flush ends (core/physics_flush2d.hpp): it hits nothing.
+	if (bullet_index < 0 || bullet_index >= amount_bullets || !all_bullets_enabled_set.contains(bullet_index)) {
+		return;
+	}
+	// Object-level dedup: a multi-shape target (or body+area pair on one
+	// node) queues one record per shape for a single overlap. Default
+	// collapses to one logical hit per (bullet, target) per drain window;
+	// shape-level opt-out preserves legacy behavior. An O(1) hash lookup: at
+	// 10k bullets a scan over the records was ~50M comparisons per frame.
+	if (collision_dedup_by_object && collision_already_queued(bullet_index, target_id)) {
+		return;
+	}
+	BulletCollisionData2D record(bullet_index, target_id, type);
+	record.queue_bullet_epoch = collision_epoch_for_bullet(bullet_index);
+	// Target motion only feeds the bounce math: skip the property
+	// lookups (up to 3 Object::get per record, which can run user
+	// _get) on volleys that never bounce.
+	if (wants_queued_target_motion()) {
+		if (!read_queued_target_velocity(target_id, get_instance_id(), record.queue_target_velocity, record.queue_target_velocity_valid)) {
+			return; // a target getter freed this volley or the factory
+		}
+		if (!all_bullets_enabled_set.contains(bullet_index) || collision_epoch_for_bullet(bullet_index) != record.queue_bullet_epoch) {
+			return; // the getter disabled, cleared or pooled the bullet
+		}
+		read_queued_target_pose(target_id, record.queue_target_position, record.queue_target_position_valid);
+		record.queue_physics_frame = Engine::get_singleton()->get_physics_frames();
+		if (!all_bullets_enabled_set.contains(bullet_index) || collision_epoch_for_bullet(bullet_index) != record.queue_bullet_epoch) {
+			return; // the pose getter disabled, cleared or pooled the bullet: never mark this record
+		}
+	}
+	// Marked only with the record it guards: a target getter above may have
+	// taken the bullet out, and a key without a record would swallow the
+	// bullet's later real entry (an empty drain never clears the keys).
+	if (collision_dedup_by_object) {
+		mark_collision_queued(bullet_index, target_id);
+	}
+	all_collided_bullets.push_back(record);
 }
 
 void BulletVolley2D::set_bullet_max_collision_count(int value) {
@@ -610,6 +593,7 @@ void BulletVolley2D::cull_newborn_shapes() {
 				const Vector2 &at = all_cached_shape_transforms[i].columns[2];
 				if (judged_first || view.clear_at((float)at.x, (float)at.y)) {
 					put_shape_to_sleep(i);
+					shape_asleep[(size_t)i] = judged_first ? SHAPE_UNBORN : SHAPE_ASLEEP;
 				}
 			}
 			cull.note_volley(shape_mask, CollisionCull2D::Bounds(), 0.0f, shapes_asleep, 0);
@@ -622,7 +606,7 @@ void BulletVolley2D::put_shape_to_sleep(int bullet_index) {
 	if (bullet_index >= area_shape_count) {
 		return;
 	}
-	shape_asleep[(size_t)bullet_index] = 1;
+	shape_asleep[(size_t)bullet_index] = SHAPE_ASLEEP;
 	++shapes_asleep;
 	if (area_space.is_valid()) {
 		write_shape_disabled(bullet_index, true);
@@ -980,6 +964,25 @@ void BulletVolley2D::park_collision_record(const BulletCollisionData2D &record) 
 	paused_overlaps.add_record(record.bullet_index, record.collided_instance_id, (int)record.collision_type, record.queue_bullet_epoch, record.queue_target_velocity, record.queue_target_velocity_valid, record.queue_target_position, record.queue_target_position_valid, record.queue_physics_frame);
 }
 
+void BulletVolley2D::sort_collision_records(std::vector<BulletCollisionData2D> &records) {
+	// Godot reports the overlaps of a step in the order its broadphase came
+	// across them. That decides who gets the kill, which of two targets takes
+	// a bullet and which random number a hit rolls, so it must not depend on
+	// what else is on screen: by bullet, then the older target first.
+	const auto before = [](const BulletCollisionData2D &a, const BulletCollisionData2D &b) {
+		if (a.bullet_index != b.bullet_index) {
+			return a.bullet_index < b.bullet_index;
+		}
+		if (a.collided_instance_id != b.collided_instance_id) {
+			return (uint64_t)a.collided_instance_id < (uint64_t)b.collided_instance_id;
+		}
+		return a.queue_physics_frame < b.queue_physics_frame;
+	};
+	if (!std::is_sorted(records.begin(), records.end(), before)) {
+		std::sort(records.begin(), records.end(), before);
+	}
+}
+
 void BulletVolley2D::drain_collisions() {
 	if (all_collided_bullets.empty()) {
 		return;
@@ -991,6 +994,7 @@ void BulletVolley2D::drain_collisions() {
 	collision_scratch.clear();
 	collision_scratch.swap(all_collided_bullets);
 	clear_collision_dedup_keys();
+	sort_collision_records(collision_scratch);
 	drain_handlers_checked = false;
 	// Self-liveness token: a handler that immediately frees this volley
 	// (against the contract) leaves every member access below as

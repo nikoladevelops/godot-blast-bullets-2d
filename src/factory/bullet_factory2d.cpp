@@ -274,11 +274,20 @@ void BulletFactory2D::flush_physics_sync() {
 
 void BulletFactory2D::on_scene_physics_frame() {
 	PhysicsFlush2D::note_scene_physics_frame();
+	if (is_queued_for_deletion()) {
+		return;
+	}
+	collision_cull.look_after_step(*this); // (two steps without a process frame between them)
 	// No sweep in the last frame (the factory's processing was switched off):
 	// its bullets rest, and what walks into them must find them.
 	if (collision_cull.may_sleep() && sweep_physics_frame + 1 < Engine::get_singleton()->get_physics_frames()) {
 		stop_collision_culling();
 	}
+	collision_cull.deliver_late(*this); // may run user code: last
+}
+
+void BulletFactory2D::on_scene_process_frame() {
+	collision_cull.look_after_step(*this);
 }
 
 void BulletFactory2D::stop_collision_culling() {
@@ -354,6 +363,7 @@ void BulletFactory2D::_notification(int p_what) {
 			const Callable on_frame = callable_mp_safe(this, &BulletFactory2D::on_scene_physics_frame);
 			if (!get_tree()->is_connected("physics_frame", on_frame)) {
 				get_tree()->connect("physics_frame", on_frame);
+				get_tree()->connect("process_frame", callable_mp_safe(this, &BulletFactory2D::on_scene_process_frame));
 			}
 		}
 		// Not _ready: the factory skips it in the editor, and the preview is
@@ -374,6 +384,7 @@ void BulletFactory2D::_notification(int p_what) {
 		const Callable on_frame = callable_mp_safe(this, &BulletFactory2D::on_scene_physics_frame);
 		if (get_tree()->is_connected("physics_frame", on_frame)) {
 			get_tree()->disconnect("physics_frame", on_frame);
+			get_tree()->disconnect("process_frame", callable_mp_safe(this, &BulletFactory2D::on_scene_process_frame));
 		}
 		if (owns_performance_monitors) {
 			unregister_monitors();
@@ -739,7 +750,7 @@ void BulletFactory2D::native_physics_process(double delta) {
 		SweepScope() { ++PhysicsFlush2D::sweep_depth; }
 		~SweepScope() { --PhysicsFlush2D::sweep_depth; }
 	} sweep_scope;
-	const uint64_t stats_t0 = Time::get_singleton()->get_ticks_usec();
+	const uint64_t stats_t0 = Time::get_singleton()->get_ticks_usec() - collision_cull.take_look_usec();
 	stats_tick_volleys = 0;
 	stats_tick_bullets = 0;
 	is_iterating_bullets = true;

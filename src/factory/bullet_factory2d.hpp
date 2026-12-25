@@ -737,6 +737,7 @@ public:
 	void queue_physics_sync(BulletVolley2D *volley);
 	void flush_physics_sync();
 	void on_scene_physics_frame();
+	void on_scene_process_frame();
 	std::vector<VolleyIterationEntry> physics_sync_queue;
 	bool physics_sync_call_queued = false;
 

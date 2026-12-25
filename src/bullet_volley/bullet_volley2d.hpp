@@ -1214,6 +1214,7 @@ public:
 	// heap-allocate per collision frame. Single-threaded tick, same rationale
 	// as the factory iteration_scratch.
 	std::vector<BulletCollisionData2D> collision_scratch;
+	static void sort_collision_records(std::vector<BulletCollisionData2D> &records);
 
 	// How many times a single bullet can collide before being disabled. If you set to 0 the bullet will never be disabled due to collisions.
 	int bullet_max_collision_count = 1;
@@ -1239,6 +1240,7 @@ public:
 	Ref<CircleShape2D> ccd_circle;
 	Ref<RectangleShape2D> ccd_box;
 	void continuous_collision_pass();
+	void ccd_collect(PhysicsDirectSpaceState2D *space, std::vector<uint64_t> &r_ids); // what ccd_query touches
 	bool ccd_overlaps(PhysicsDirectSpaceState2D *space, const Vector2 &at, real_t radius, const std::vector<uint64_t> &among, std::vector<uint64_t> *r_found);
 	bool get_continuous_collision() const { return continuous_collision; }
 	void set_continuous_collision(bool value) { continuous_collision = value; }
@@ -1751,6 +1753,12 @@ public:
 	int replay_paused_overlaps();
 	void area_entered_func(PhysicsServer2D::AreaBodyStatus status, RID entered_rid, int64_t entered_instance_id, int entered_shape_index, int bullet_shape_index);
 	void body_entered_func(PhysicsServer2D::AreaBodyStatus status, RID entered_rid, int64_t entered_instance_id, int entered_shape_index, int bullet_shape_index);
+	void server_overlap_changed(CollisionType type, PhysicsServer2D::AreaBodyStatus status, const RID &target, int64_t target_id, int target_shape, int bullet_index);
+	// Queues (or parks) one overlap that began or ended.
+	void note_overlap(CollisionType type, PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int target_shape, int bullet_index);
+	// Whether Godot reports this area or body when a bullet touches it. (A
+	// shape query finds more than that.)
+	bool is_reported_target(Object *target, const RID &target_rid) const;
 
 	// Moves a single bullet attachment. Indices come from the tick loop, but
 	// every vector here is indexed bare - a desync would be an OOB write per
@@ -1853,6 +1861,11 @@ protected:
 public:
 	// Sleeping shapes (BulletFactory2D.collision_culling): one byte per
 	// bullet, only ever set on enabled ones.
+	enum ShapeSleep : uint8_t {
+		SHAPE_AWAKE,
+		SHAPE_ASLEEP,
+		SHAPE_UNBORN, // asleep, and in no physics step yet: its first tick judges it
+	};
 	std::vector<uint8_t> shape_asleep;
 	int shapes_asleep = 0;
 	uint32_t shape_mask = 0; // the area's collision mask
