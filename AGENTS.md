@@ -1369,7 +1369,8 @@ replayed once on resume.
 | Every real pattern knob change (table knobs and the Path2D knobs) re-arms the auto-fire report; a same Path2D value is a no-op | `spawner/test_spawner_config_ux` (ClassDB sweep) |
 | `get_volley_data` copies own their containers; a pickup `texture_size` above 1000000 px is refused; one zero `texture_size` axis is taken from the art alone | `data/test_pickup_data_resource`, `factory/test_factory_api_surface` |
 | A timed shot's first-tick lead applies only in the physics frame it was measured for (`first_tick_due_frame`): a shot fired while the bullet world is paused takes a plain full first step after it (a stale lead once left such bullets a step off) | `spawner/test_spawner_cadence`, `integration/test_gameplay_soak` (SOAK_SEED=777) |
-| `continuous_collision` (spawn data, off by default): a bullet that moved farther than its radius and crossed a target it did not touch at its old pose is placed at the first touching point (`bullet_volley2d_ccd.cpp`, no user code); the next physics step reports it through the normal pipeline. Off, a 100 px/tick bullet skips an 8 px target (pinned as the documented limit); slow bullets move bit-identically; other volleys never stop it | `volley/test_volley_continuous_collision` |
+| `continuous_collision` (spawn data, off by default): a bullet that moved farther than its radius and crossed a target it did not touch at its old pose is placed at the first touching point (`bullet_volley2d_ccd.cpp`, no user code); the next physics step reports it through the normal pipeline. Off, a 100 px/tick bullet skips an 8 px target (pinned as the documented limit); slow bullets move bit-identically; other volleys never stop it. It stops exactly at what a slow bullet hits (`is_reported_target`: moving bodies always, static ones only for a `monitorable` volley, areas only when monitorable; it once flew through CharacterBody2D enemies and stopped at hidden areas) | `volley/test_volley_continuous_collision` |
+| The hits of one volley in one tick are handled by bullet, then by the older target (instance id), then as Godot found them (`sort_collision_records`): the order Godot reports pairs in depends on its broadphase | `volley/test_volley_hit_contract` |
 | A one-value effect `random_scale` pair applies its value (only (1, 1) is off); `face_heading` off holds with homing that does not steer through the rotation; the laser preset menu repaints when a knob leaves the preset | `volley/test_volley_fx_layers`, `volley/test_volley_flock_mixing`, `laser/test_laser_data_contract` |
 | A paused overlap belongs to its bullet's life: a woken life's pairs replace what an older life parked (a mid-drain record of the old life is dropped, never merged into: `PausedOverlaps2D::restart_for_life`) | `volley/test_volley_pause_overlaps` |
 | `enable_volley` (manual reseed) refuses the data and poses `spawn_volley` refuses, with the spawn texts ("Error in enable_volley: ..."), and changes nothing | `factory/test_factory_api_surface` |
@@ -1407,7 +1408,7 @@ replayed once on resume.
 | The owner spawner's homing-reach forward skips a bullet the volley's own reached handler took out | `volley/test_volley_signal_timing` |
 | A factory follows a World2D swapped under it (a SubViewport given a new `world_2d`): checked once per sweep and at every bullet / laser spawn, so no spawn hands the server the freed space and flying volleys move along | `factory/test_factory_world` |
 | The plugin's own physics queries (laser hits, group boxes, tips and walls, continuous collision, sound occlusion) never lose a target behind the plugin's own bullets: Godot looks at 2048 shapes per query, picked BEFORE the mask, and a bullet area on the query's mask takes a result slot (33 default bullets once hid every target from a default laser). `BulletCrowd2D` (`factory/bullet_crowd2d.*`) counts the bullets per cell once per sweep past 1024 of them (again once 512 new shapes entered the space since: Godot shows a new area's shapes to queries at once, a pooled volley's as soon as any body moves), cuts a crowded query into pieces and excludes bullet areas once they fill the results. EVERY new space query goes through `factory->bullet_crowd()`. Godot's own limit stays: more than 2048 bullets stacked within ~16 px | `integration/test_crowded_queries` |
-| `collision_culling_enabled` (off by default) never changes a hit or a bounce: same hits, same frames as a plain factory, except a target that moved farther than `collision_culling_margin` in one step or just appeared (one tick later). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; every write that moves, grows, re-masks or re-enables a bullet wakes it; a pause, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
+| `collision_culling_enabled` (off by default) never changes a hit or a bounce: same hits, same order, same frames as a plain factory, also from a target that jumped onto sleeping bullets, just appeared, or hit them right before a pause (§34). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; a write by hand (teleport, scale, mask) never wakes a bullet itself: the next map covers it (`note_shape_placed`); a paused factory, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
 | A pre-populated volley's shapes are disabled BEFORE its area joins the space (40000 bullets: 166 ms -> 17 ms) | measured (`populate_bullets_pool`) |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
@@ -2561,6 +2562,12 @@ worth something only when it is REPRODUCED.
 | GUT must match the Godot version: the vendored 9.7.1 needs 4.7+ (it references 4.6+/4.7 classes: every file is a SCRIPT error on 4.5 / 4.6); 9.6.1 runs on 4.6; 9.5.0 on 4.5 lacks `is_push_warning` (BlastTest needs it) and handles `assert_push_error` / `inst_to_dict` differently (`test_spawner_preset_burst`, `test_volley_crash_proof` fail with 9.5 on Godot 4.7 as well) | §7.5 |
 | `instance_from_id(-1)` / `is_instance_id_valid(-1)` print Godot's own `slot >= slot_max` error: a garbage id passed to a plugin call prints it too | probed 2026-11-13 |
 | An iOS framework's `CFBundleIdentifier` may hold only A-Z a-z 0-9 - . (Xcode refuses the app otherwise); Godot's macOS export reads a framework's plist from `Resources/Info.plist` only; Godot exports `[dependencies]` paths again after `[libraries]` (a self-listed plugin is in the iOS app twice) | proven with an exported macOS game and an iOS `xcodebuild` on CI, 2026-12-08 (`tools/apple_helpers.py`, `check_release_package.py`) |
+| A kinematic or rigid body is tested against areas where the physics step FOUND it and moved afterwards (tested place = place after the step - (velocity - constant velocity) x step); areas and static bodies are tested where they are | source 4.5 to 4.8 + twin soak, 2026-12-25 (`CollisionCull2D::step_motion`) |
+| `get_tree().paused = true` switches the 2D physics server off: no step, and what the last step found is held back until the first physics frame after the pause. A held hit is lost when the two part AND any object joins, leaves or frees something in the physics space meanwhile (Godot then checks all its pairs) | plain nodes on 4.5.2 / 4.8, 2026-12-25 |
+| Unpausing in the MIDDLE of a physics frame after a body moved prints `Condition "p_elem->_root" is true` (self_list.h): Godot queues the body's state twice | plain nodes on 4.5.2 / 4.7.2 / 4.8, 2026-12-25 |
+| An area's overlap with a target whose collision layer changes while they touch is noticed only once the two have parted; a static body moved into an area at rest only once the area moves | twin soak + source, 2026-12-25 |
+| Static bodies are reported to a `monitorable` area only; moving bodies (kinematic, rigid) to every area | `volley/test_volley_continuous_collision` |
+| Godot 4.5 to 4.7 abort at exit when a GDScript built at runtime still holds a static lambda (fixed in 4.8) | plain nodes, 2026-12-25 |
 | Godot 4.7's iOS `libgodot.a` links only with the iOS 26 SDK (Xcode 26): Xcode 16 fails on `MTLTensorDomain` / `CADynamicRange*` | 2026-12-08 |
 
 When your claim is "Godot does X", run Godot's OWN API through
@@ -2817,14 +2824,18 @@ behavior change).
 | Proof | `debug_set_collision_culling_verify` | on for every test (BlastTest): asks Godot again about every clear cell, an answer is an internal error |
 | Per bullet | `place_culled_shape` (tick), `put_shape_to_sleep` / `wake_shape` | one table lookup on the hitbox center; a sleeping bullet writes nothing to the server, a waking one writes its pose and enables |
 | New bullets | `cull_newborn_shapes` (end of `set_up_bullet_instances`, before the area joins) | asleep until their first tick when a sweep still comes before the next step (`judges_before_step`); spawned after the sweep of a physics frame they are judged at once, by the sweep's map or one measured for them |
-| Wakes | `sync_shape_transform_from_instance`, mask / layer / monitorable setters, `enable_bullet`, `stop_collision_culling` | a write by hand never leaves a bullet asleep at its new place. A pause, the switch, leaving the tree and a sweep that did not come wake every bullet |
+| Wakes | `place_culled_shape` (only a sweep wakes by map), `note_shape_placed` / `note_placed` | a sleeping bullet that is teleported, scaled, re-masked or stopped by `continuous_collision` sleeps on: the next map covers its new place, its sweep wakes it, and `look_after_step` reports what it touches until then. (Woken on the spot, its shape joined the space at any moment, also while Godot held hits back over a pause: one such bullet lost another one's hit, seed 11588.) Being looked for (`shapes_are_sought`), `enable_bullet`, the switch, leaving the tree and a physics step no sweep came before wake at once. A tree pause wakes nobody (see Pauses) |
+| Look and deliver | `look_after_step`, `deliver_late`, `is_known` | the first process or physics frame after a step, before anything moved: measures the next sweep's maps and lists what sleeping bullets touched in that step (a target that jumped, appeared, was enabled). They are reported at the start of the next physics frame, right after Godot reported its own, and the pair Godot finds a step later (the bullet is awake now) is swallowed once. A moving body counts where the step tested it: its place minus what it moved since (`step_motion`) |
+| Pauses | `note_physics_frame`, `is_holding`, `turning_body` | a paused tree switches Godot's 2D physics off and holds back what the last step found. A shape that joins or leaves the space then makes Godot drop the held hit of any pair that has parted, so nothing sleeps or wakes until the reports are out. A game may keep physics on (`PhysicsServer2D.set_active`): Godot does not tell, so a body without a shape, there only while paused, shows whether steps run (the first paused frame counts as resting: a target that jumped in the step before it is reported a frame later) |
 | Never culled | `shapes_are_sought()` | monitorable volleys on a layer: other areas look for them with masks we do not know. Bullets reaching over 128 px |
 | Pay-off | `pays()` | counted (bullets asleep against queries and switches), never timed: the same game culls the same way on every machine. 16 sweeps judged, then 240 at rest if it lost |
 
-Contract: the same hits and bounces in the same frames as a plain factory
-(`integration/test_collision_culling.gd`, a seeded twin comparison;
-`CULL_SEEDS=<n>` soaks). One documented exception: a target that moved farther
-than the margin in one step, or just appeared, is hit one tick later.
+Contract: the same hits and bounces, in the same order and the same frames, as
+a plain factory (`integration/test_collision_culling.gd`, a seeded twin
+comparison; `CULL_SEEDS=<n>` soaks from seed `CULL_FROM`, `CULL_ONLY=<a,b>`
+reruns seeds). Where the two differ, plain Godot lost or delayed a hit (§31.2:
+held hits, a layer changed under an overlap, static bodies moved into a resting
+area); the test leaves those cases out.
 
 Shape facts the painter relies on (4.5 to 4.8 alike): a capsule's `get_data` is
 (height, radius) while its `set_data` reads (radius, height); a segment's Rect2
@@ -2836,9 +2847,9 @@ it): a ray farther than the margin from its body's other shapes is not seen.
 benchmark: run the FULL suite that way after touching any of this.
 
 A new place that writes a bullet's shape (`area_set_shape_transform`,
-`area_set_shape_disabled`) must wake the bullet or go through
-`write_shape_disabled`; `debug_check_invariants` compares the books after every
-test.
+`area_set_shape_disabled`) goes through `sync_shape_transform_from_instance` /
+`note_shape_placed` or `write_shape_disabled`; `debug_check_invariants` compares
+the books after every test.
 
 **Why the simulation is not on the GPU** (asked and measured): bullet math is a
 fifth of the frame. Hits, graze, homing targets, signals and every script

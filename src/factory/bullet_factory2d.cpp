@@ -278,11 +278,7 @@ void BulletFactory2D::on_scene_physics_frame() {
 		return;
 	}
 	collision_cull.look_after_step(*this); // (two steps without a process frame between them)
-	// No sweep in the last frame (the factory's processing was switched off):
-	// its bullets rest, and what walks into them must find them.
-	if (collision_cull.may_sleep() && sweep_physics_frame + 1 < Engine::get_singleton()->get_physics_frames()) {
-		stop_collision_culling();
-	}
+	collision_cull.note_physics_frame(*this);
 	collision_cull.deliver_late(*this); // may run user code: last
 }
 

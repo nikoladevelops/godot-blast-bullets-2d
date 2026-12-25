@@ -531,18 +531,21 @@ real_t BulletVolley2D::shape_corner_radius() const {
 	return cached_circle_radius;
 }
 
+real_t BulletVolley2D::shape_stretch_squared(const Transform2D &shape) {
+	// A skewed basis stretches a shape by no more than both its axes together.
+	const Vector2 &a = shape.columns[0];
+	const Vector2 &b = shape.columns[1];
+	const real_t aa = a.x * a.x + a.y * a.y;
+	const real_t bb = b.x * b.x + b.y * b.y;
+	const real_t ab = a.x * b.x + a.y * b.y;
+	const bool square = ab * ab <= (real_t)0.0001 * aa * bb;
+	return square ? MAX(aa, bb) * (real_t)1.01 : aa + bb;
+}
+
 void BulletVolley2D::measure_shape_reach() {
-	// The longest basis of the volley; a skewed one stretches a shape by no
-	// more than both its axes together.
-	real_t stretch_squared = 0.0;
+	real_t stretch_squared = 0.0; // the longest basis of the volley
 	for (const Transform2D &shape : all_cached_shape_transforms) {
-		const Vector2 &a = shape.columns[0];
-		const Vector2 &b = shape.columns[1];
-		const real_t aa = a.x * a.x + a.y * a.y;
-		const real_t bb = b.x * b.x + b.y * b.y;
-		const real_t ab = a.x * b.x + a.y * b.y;
-		const bool square = ab * ab <= (real_t)0.0001 * aa * bb;
-		stretch_squared = MAX(stretch_squared, square ? MAX(aa, bb) * (real_t)1.01 : aa + bb);
+		stretch_squared = MAX(stretch_squared, shape_stretch_squared(shape));
 	}
 	// Spawned shrunk (scale-in): its full size.
 	const double full = scale_in_active && scale_in_applied > 0.0 ? 1.0 / scale_in_applied : 1.0;
@@ -565,7 +568,7 @@ bool BulletVolley2D::prepare_shape_cull(CollisionCull2D::View &r_view) {
 			r_view = view;
 		}
 	}
-	if (!r_view.is_set()) {
+	if (!r_view.is_set() && !(on && bullet_factory->collision_cull.is_holding())) {
 		wake_all_shapes();
 	}
 	return on;
@@ -621,6 +624,22 @@ void BulletVolley2D::wake_shape(int bullet_index) {
 	physics_server->area_set_shape_transform(area, bullet_index, all_cached_shape_transforms[bullet_index]);
 	write_shape_disabled(bullet_index, false);
 	BulletCrowd2D::note_new_shapes(1);
+}
+
+void BulletVolley2D::note_shape_placed(int bullet_index) {
+	const Transform2D &shape = all_cached_shape_transforms[bullet_index];
+	const double reach = (double)shape_corner_radius() * Math::sqrt((double)shape_stretch_squared(shape));
+	if (bullet_factory == nullptr || !factory_alive() || !bullet_factory->collision_cull.note_placed(*this, shape.columns[2], reach)) {
+		wake_shape(bullet_index);
+	}
+}
+
+void BulletVolley2D::note_all_shapes_placed() {
+	for (int i = 0; shapes_asleep > 0 && i < (int)shape_asleep.size(); ++i) {
+		if (shape_asleep[(size_t)i] != 0) {
+			note_shape_placed(i);
+		}
+	}
 }
 
 void BulletVolley2D::forget_shape_sleep(int bullet_index) {
@@ -730,7 +749,7 @@ void BulletVolley2D::set_collision_mask(int new_collision_mask) {
 	}
 	physics_server->area_set_collision_mask(area, new_collision_mask);
 	shape_mask = (uint32_t)new_collision_mask;
-	wake_all_shapes(); // the map looked for the old mask
+	note_all_shapes_placed(); // the map looked for the old mask
 }
 
 void BulletVolley2D::set_collision_mask_from_array(const TypedArray<int> &numbers) {
@@ -740,7 +759,7 @@ void BulletVolley2D::set_collision_mask_from_array(const TypedArray<int> &number
 	}
 	physics_server->area_set_collision_mask(area, bitmask);
 	shape_mask = (uint32_t)bitmask;
-	wake_all_shapes(); // the map looked for the old mask
+	note_all_shapes_placed(); // the map looked for the old mask
 }
 
 bool BulletVolley2D::get_monitorable() const {
@@ -793,7 +812,7 @@ void BulletVolley2D::set_collision_shape_runtime(const Ref<Shape2D> &new_shape) 
 	}
 	// Same-type resize: one data push for the whole volley.
 	apply_volley_shape_data();
-	shape_reach = -1.0f; // (the poses below wake every sleeping shape)
+	shape_reach = -1.0f; // (the poses below note every sleeping shape)
 	for (int i = 0; i < amount_bullets; ++i) {
 		// Push the new size/type data to the server shape. The returned transform
 		// is intentionally discarded: the cached shape transform below is derived

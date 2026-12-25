@@ -178,6 +178,7 @@ struct BulletVolley2D::MoveTick2D {
 	// Collision culling (CollisionCull2D) runs: this volley's map (nothing
 	// marked = every bullet keeps its shape).
 	bool cull_on = false;
+	bool cull_hold = false; // every bullet stays asleep or awake
 	CollisionCull2D::View cull;
 	// Graze: some zone has a live target this tick (prepare_graze_tick).
 	bool graze = false;
@@ -287,6 +288,7 @@ void BulletVolley2D::move_bullets(double delta) {
 		MoveTick2D t;
 		t.delta = delta;
 		t.cull_on = cull_on;
+		t.cull_hold = cull_on && bullet_factory->collision_cull.is_holding();
 		t.cull = cull_view;
 		if (shared_bullet_curves_data.is_valid() || !all_bullet_curves_data.empty()) {
 			const double scale = delta * (double)Engine::get_singleton()->get_physics_ticks_per_second();
@@ -1155,6 +1157,10 @@ _ALWAYS_INLINE_ void BulletVolley2D::place_culled_shape(const MoveTick2D &t, Bul
 	const float y = (float)shape.columns[2].y;
 	b.cull_bounds.add(x, y);
 	const uint8_t sleep = shape_asleep[(size_t)i];
+	if (t.cull_hold && sleep != SHAPE_AWAKE) {
+		shape_asleep[(size_t)i] = SHAPE_ASLEEP;
+		return;
+	}
 	if (t.cull.is_set() && t.cull.clear_at(x, y)) {
 		if (sleep == SHAPE_AWAKE) {
 			put_shape_to_sleep(i);

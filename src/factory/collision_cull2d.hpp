@@ -117,16 +117,29 @@ public:
 	// Measures the maps of the next sweep, and looks for the overlaps the step
 	// would have found had no bullet been asleep. No user code.
 	void look_after_step(BulletFactory2D &factory);
-	// A physics frame starts, Godot reported its overlaps: reports what
-	// look_after_step found. Runs user code (a hit target's getters): the
-	// factory may be gone after it.
-	// While the tree is paused Godot steps no physics and holds its reports
-	// back: these wait along with them.
+	// A physics frame starts, before any sweep. While the tree is paused Godot
+	// steps no physics and holds back what the last step found: until then
+	// nothing sleeps or wakes (is_holding), see begin_sweep. Bullets no sweep
+	// moved before a step wake (the factory's processing was switched off: what
+	// walks into them must find them).
+	void note_physics_frame(BulletFactory2D &factory);
+	// Right after it, Godot reported its overlaps: reports what look_after_step
+	// found, or keeps it as long as Godot holds its own back. Runs user code (a
+	// hit target's getters): the factory may be gone after it.
 	void deliver_late(BulletFactory2D &factory);
 	// The maps of this sweep (no user code): the ones of look_after_step,
 	// measured again when new bullets appeared outside them. Off, or below the
 	// bullet count that pays for it: wakes whatever still sleeps.
+	// Holding, there are no maps and every bullet stays as it is: a shape that
+	// joins or leaves the space makes Godot look at all its pairs again and
+	// drop the held hit of any two that have parted. Should a step come after
+	// all (the tree unpaused later in this frame), look_after_step finds what
+	// the sleeping ones touched, wherever they are.
 	void begin_sweep(BulletFactory2D &factory);
+	bool is_holding() const { return holding; }
+	// A sleeping bullet was put at `at` (or got another mask): the next map
+	// covers it. False: none will, wake it.
+	bool note_placed(const BulletVolley2D &volley, const Vector2 &at, double reach);
 	// What look_after_step took since the last call (part of the tick).
 	uint64_t take_look_usec() {
 		const uint64_t usec = look_usec;
@@ -159,14 +172,7 @@ public:
 	// Stops using the maps (a pause, the switch turned off, out of the tree).
 	// Their memory stays until the next sweep: a volley may be reading one (a
 	// script's transform notification can end up here from inside its move).
-	void forget() {
-		for (Group &g : groups) {
-			g.measured = false;
-			g.bounds = Bounds();
-		}
-		running = false;
-		balance = 0;
-	}
+	void forget();
 	// Tests: runs also where it costs more than it saves ...
 	bool always = false;
 	// ... and asks Godot again about every cell it calls clear.
@@ -224,7 +230,20 @@ private:
 	std::vector<MovedShape> moved; // found by the last look
 	bool looking = false; // look_after_step measures: `near` and `moved` too
 	bool step_unseen = false; // a physics step ran (or runs) since the last look
+	uint64_t step_frame = 0; // the physics frame of that step
+	bool unswept_step = false; // a step ran without a sweep before it
 	bool reports_held = false; // Godot reported nothing at the start of this frame
+	bool holding = false; // this sweep leaves every bullet as it is
+	// Whether physics rests in a paused tree: not when the game keeps it on
+	// (PhysicsServer2D.set_active). Godot does not tell, so a body without a
+	// shape turns a little in every step. It only exists while paused.
+	RID turning_body;
+	RID turning_space;
+	double turned_to = 0.0;
+	bool stepped_paused = false; // it turned in the last frame
+	bool step_ran(BulletFactory2D &factory); // since the last look
+	void drop_turning_body();
+	double turning_body_angle() const;
 	bool measured_ahead = false; // by look_after_step, for the coming sweep
 	int last_late = 0; // overlaps the last look found
 	uint64_t look_usec = 0;

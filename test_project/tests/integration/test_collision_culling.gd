@@ -129,17 +129,25 @@ func _random_volley() -> BulletVolleyData2D:
 
 ## What a game does to its targets: they move, jump across the level, leave
 ## and come back, join late, and blink their collision layer (i-frames).
-func _move_targets() -> void:
-	if rng.randf() < 0.05:
+## While the tree is paused nothing joins or leaves the physics space: Godot then
+## looks at all its pairs again, and a hit it still holds back is lost once the two
+## have parted (plain nodes too; one found for a sleeping bullet is never lost).
+func _move_targets(jumps := true) -> void:
+	var stepping := not get_tree().paused and jumps
+	if stepping and rng.randf() < 0.05:
 		_target(rng.randi() % kinds, Vector2(rng.randf_range(0, 2400), rng.randf_range(0, 1600)), [2, 4, 8][rng.randi() % 3], _random_shape(60.0))
 	for k in targets.size():
 		var t := targets[k]
-		if rng.randf() < 0.01:
+		# (Godot notices a static body that moved into a volley at rest only once
+		# that volley moves: bullets that wake make it look sooner.)
+		if get_tree().paused and t is StaticBody2D and t is not AnimatableBody2D:
+			continue
+		if stepping and rng.randf() < 0.01:
 			if t.is_inside_tree():
 				t.get_parent().remove_child(t)
 			else:
 				add_child(t)
-		if rng.randf() < 0.02:
+		if rng.randf() < 0.02 and jumps:
 			t.position = Vector2(rng.randf_range(0, 2400), rng.randf_range(0, 1600))
 			continue
 		if rng.randf() < 0.05:
@@ -150,7 +158,7 @@ func _move_targets() -> void:
 			velocities[k] = (Vector2(1200, 800) - t.position).limit_length(40.0)
 		if t is not RigidBody2D:
 			t.position += velocities[k]
-		if rng.randf() < 0.03 and t.is_inside_tree():
+		if stepping and rng.randf() < 0.03 and t.is_inside_tree():
 			# Out and in again: Godot itself notices the new layer of a target
 			# that already lies on a bullet only once the two have parted (a
 			# culled bullet notices it at once).
@@ -195,15 +203,20 @@ func test_a_culled_factory_reports_the_same_hits_in_the_same_frames(seed_value: 
 	var slept := 0
 	var wrong := ""
 	var paused_for := 0
+	var last_pause := -999
+	var pause_next := false
+	var physics_on := false # in the coming pause (PhysicsServer2D.set_active)
 	if seed_value % 2 == 0: # bullets that fly on while the game is paused
 		factory.process_mode = Node.PROCESS_MODE_ALWAYS
 		plain.process_mode = Node.PROCESS_MODE_ALWAYS
 	for frame in 240:
 		await physics() # inside the frame, before the factories tick
-		_move_targets()
-		if frame % 3 == 0 and frame < 200:
+		# (Whether physics rests in a pause shows after its first frame: a target
+		# that jumped right before it is hit one frame later.)
+		_move_targets(not (pause_next and physics_on))
+		if frame % 3 == 0 and frame < 200 and not get_tree().paused:
 			pairs.append(_spawn_twins(_random_volley(), frame))
-		if rng.randf() < 0.3 and pairs.size() > 0:
+		if rng.randf() < 0.3 and pairs.size() > 0 and not get_tree().paused:
 			_poke(pairs[rng.randi() % pairs.size()])
 		if rng.randf() < 0.02:
 			var speed: float = [0.0, 0.3, 1.0, 1.7][rng.randi() % 4]
@@ -213,21 +226,30 @@ func test_a_culled_factory_reports_the_same_hits_in_the_same_frames(seed_value: 
 		# found.
 		if paused_for > 0:
 			paused_for -= 1
+			_free_a_shape()
 			# In the middle of a frame (Godot itself reports an engine error
 			# there when a body moved in the last step).
-			if paused_for == 0 and kinds == 1:
+			if paused_for == 0 and kinds == 1 and not physics_on:
 				get_tree().paused = false
 		await idle(1)
 		if get_tree().paused and paused_for == 0:
 			get_tree().paused = false
-		elif not get_tree().paused and rng.randf() < 0.05:
+		elif pause_next:
 			get_tree().paused = true
 			paused_for = rng.randi_range(1, 4)
+			_keep_alive(pairs)
+			if physics_on:
+				PhysicsServer2D.set_active(true)
+		pause_next = not get_tree().paused and rng.randf() < 0.05
+		if pause_next:
+			physics_on = rng.randf() < 0.3
+		if get_tree().paused:
+			last_pause = frame
 		slept += int(_stats()["asleep"])
 		var culled: Array = hits[factory]
 		var expected: Array = hits[plain]
 		if culled != expected:
-			wrong = "frame %d: culled %s, plain %s" % [frame, culled, expected]
+			wrong = "frame %d (%d after a pause, physics on in it: %s): only culled %s, only plain %s, or another order" % [frame, frame - last_pause, physics_on, culled.filter(func(h: String) -> bool: return h not in expected), expected.filter(func(h: String) -> bool: return h not in culled)]
 			break
 		total += expected.size()
 		hits[factory].clear()
@@ -237,14 +259,180 @@ func test_a_culled_factory_reports_the_same_hits_in_the_same_frames(seed_value: 
 		if not t.is_inside_tree():
 			add_child(t) # (freed with the test)
 	assert_eq(wrong, "", "seed %d" % seed_value)
-	assert_gt(total, 10, "seed %d: bullets hit things" % seed_value)
+	assert_gt(total, 10 if seed_value < 1000 else 0, "seed %d: bullets hit things" % seed_value) # (a soak meets quiet battles)
 	assert_gt(slept, 2000, "seed %d: and most of them slept" % seed_value)
 
 
+## No bullet ends in a pause of 4 frames: it would leave the physics space (see
+## _move_targets).
+func _keep_alive(pairs: Array) -> void:
+	for pair in pairs:
+		for v: BulletVolley2D in pair:
+			if v.get_active_bullet_count() > 0 and v.get_life_time_left() < 0.2:
+				v.set_life_time_left(0.2)
+
+
+## Any physics object that is freed makes Godot take in every shape that was
+## enabled or moved, also while no step runs.
+func _free_a_shape() -> void:
+	PhysicsServer2D.free_rid(PhysicsServer2D.circle_shape_create())
+
+
+## A sleeping bullet that is put somewhere, or stopped on a target, sleeps on
+## while Godot holds the hit of another bullet back.
+func test_a_pause_never_loses_the_hit_of_the_last_step(what: String = use_parameters(["nothing", "freed", "teleport", "teleport before", "scale", "mask", "fast bullet"])) -> void:
+	for f: BulletFactory2D in [factory, plain]:
+		f.process_mode = Node.PROCESS_MODE_ALWAYS # its bullets fly on
+	_log_hits(factory)
+	_log_hits(plain)
+	_circle_at(Vector2(60, 0), 4, 10.0)
+	# Bullet 0 flies through the target, the others far away from it.
+	var d := H.make_volley_data(12, 1200.0, 60.0)
+	var poses: Array[Transform2D] = []
+	for i in 12:
+		poses.append(Transform2D(0.0, Vector2(0, -900.0 * i)))
+	d.transforms = poses
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.collision_mask = 4
+	d.bullet_max_collision_count = 0
+	twins = _spawn_twins(d, 1)
+	var others := _spawn_twins(_sleepers(), 2)
+	if what == "fast bullet": # its path crosses a wall in the pause
+		var fast := d.duplicate()
+		var pose: Array[Transform2D] = [Transform2D(0.0, Vector2(0, 3000))]
+		fast.transforms = pose
+		fast.all_bullet_speed_data = H.make_volley_data(1, 6000.0).all_bullet_speed_data
+		fast.continuous_collision = true
+		_circle_at(Vector2(730, 3000), 4, 10.0)
+		_spawn_twins(fast, 3)
+	for i in 20:
+		await idle(1)
+		if absf(twins[1].get_bullet_transform(0).origin.x - 60.0) < 16.0:
+			break
+	assert_eq(hits[plain], [], "found by the step that just ran, not reported yet")
+	var asleep: int = _stats()["asleep"]
+	assert_eq(asleep, 20 if what == "fast bullet" else 19, "the others sleep")
+	if what == "teleport before":
+		for v in others:
+			v.teleport_bullet(0, Vector2(-500, -500))
+	get_tree().paused = true
+	await idle(4)
+	for v in others:
+		match what:
+			"teleport": v.teleport_bullet(0, Vector2(-500, -500))
+			"scale": v.set_bullet_scale(0, Vector2(3, 3))
+			"mask": v.set_collision_mask(8)
+	if what != "nothing":
+		_free_a_shape()
+	await idle(4)
+	assert_eq(hits[plain] + hits[factory], [], "Godot holds its reports back")
+	assert_eq(_stats()["asleep"], asleep, "and nobody wakes")
+	get_tree().paused = false
+	await idle(2)
+	assert_eq(hits[plain].filter(func(hit: String) -> bool: return "Target0" in hit).size(), 1, "then the hit arrives")
+	assert_eq(hits[factory], hits[plain], "for the culled bullets too")
+
+
+## A target jumps onto a sleeping bullet right before a pause, and leaves it again
+## in the pause or not. The tree goes on between two frames (Godot reports first)
+## or in the middle of one (a physics step comes first).
+func test_a_hit_on_a_sleeping_bullet_waits_out_a_pause(args: Array = use_parameters([[false, false], [false, true], [true, false], [true, true]])) -> void:
+	var leaves: bool = args[0]
+	var in_a_frame: bool = args[1]
+	_log_hits(factory)
+	_log_hits(plain)
+	var target := _circle_at(Vector2(900, 900), 4, 10.0)
+	var d := _sleepers()
+	_spawn_twins(d, 1)
+	await idle(6)
+	target.position = Vector2(60, -600)
+	await idle(1)
+	get_tree().paused = true
+	assert_gt(_stats()["late_hits"], 0, "found for the sleeping bullet")
+	await idle(3)
+	assert_eq(hits[factory] + hits[plain], [], "held back like Godot's own")
+	if leaves:
+		target.position = Vector2(900, 900)
+	if in_a_frame:
+		await physics()
+	get_tree().paused = false
+	var frames := {factory: [], plain: []}
+	for frame in 6:
+		await idle(1)
+		for f in frames:
+			frames[f].append(hits[f].duplicate())
+			hits[f].clear()
+	assert_eq(frames[factory], frames[plain], "%s: the same hits in the same frames" % [args])
+	assert_eq(frames[plain].any(func(h: Array) -> bool: return h.size() > 0), not (leaves and in_a_frame), "Godot forgets one that ended before it could report it")
+
+
+func test_a_bullet_that_grows_after_the_sweep_hits_a_moving_body_at_once() -> void:
+	_log_hits(factory)
+	_log_hits(plain)
+	factory.collision_culling_margin = 0.0
+	var body := _target(2, Vector2(-900, -600), 4, H.make_circle_shape(30.0))
+	var d := H.make_volley_data(1, 0.0, 60.0)
+	d.transforms = [Transform2D(0.0, Vector2(0, -600))]
+	d.collision_shape = H.make_circle_shape(6.0)
+	d.collision_mask = 4
+	d.bullet_max_collision_count = 0
+	twins = _spawn_twins(d, 1)
+	var grown := [-1] # the physics frame it grew in
+	var hit_at := -1
+	for frame in 45:
+		await physics()
+		body.position.x += 20.0
+		if is_equal_approx(body.position.x, -120.0): # too far off for a sweep
+			_after_the_sweep(func() -> void: # of this frame
+				assert_eq(_stats()["asleep"], 1, "asleep")
+				grown[0] = Engine.get_physics_frames()
+				for v in twins:
+					v.set_bullet_scale(0, Vector2(20, 20)))
+		await idle(1)
+		assert_eq(hits[factory], hits[plain], "frame %d" % frame)
+		if hit_at < 0 and hits[plain].size() > 0:
+			hit_at = Engine.get_physics_frames()
+	assert_eq(hit_at, grown[0] + 1, "found by the step of the frame it grew in")
+
+
+func test_bullets_hit_in_a_paused_tree_whose_physics_runs(fly: bool = use_parameters([true, false])) -> void:
+	_log_hits(factory)
+	_log_hits(plain)
+	var target := _circle_at(Vector2(500, 0), 4, 20.0)
+	target.process_mode = Node.PROCESS_MODE_ALWAYS
+	twins = _spawn_twins(_sleepers(), 1)
+	await idle(10)
+	assert_eq(_stats()["asleep"], 8, "all of them sleep")
+	if fly:
+		factory.process_mode = Node.PROCESS_MODE_ALWAYS
+		plain.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+	PhysicsServer2D.set_active(true)
+	await idle(3)
+	var frames := {factory: [], plain: []}
+	for frame in 60: # the target flies through them, faster than the margin
+		target.position = Vector2(120, -1200 + 20 * frame)
+		await idle(1)
+		for f in frames:
+			for hit in hits[f]:
+				frames[f].append([frame, hit])
+			hits[f].clear()
+	get_tree().paused = false
+	await idle(2)
+	for f in frames:
+		for hit in hits[f]:
+			frames[f].append([99, hit])
+	assert_gt(frames[plain].size(), 0, "the target reached some")
+	assert_eq(frames[factory], frames[plain], "the same hits in the same frames")
+
+
 func _seeds() -> Array:
+	if OS.get_environment("CULL_ONLY") != "": # "2063,2089"
+		return Array(OS.get_environment("CULL_ONLY").split(",")).map(func(s: String) -> int: return int(s))
 	var out := [1, 2, 3, 4, 5, 6]
+	var from := maxi(int(OS.get_environment("CULL_FROM")), 1000) # (soaks in parallel)
 	for k in int(OS.get_environment("CULL_SEEDS")):
-		out.append(1000 + k)
+		out.append(from + k)
 	return out
 
 

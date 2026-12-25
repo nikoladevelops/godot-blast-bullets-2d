@@ -1847,6 +1847,12 @@ protected:
 	// its shape pose is written again when it wakes.
 	void put_shape_to_sleep(int bullet_index);
 	void wake_shape(int bullet_index);
+	// A sleeping bullet was put somewhere, or looks for something else now. It
+	// sleeps on: the next map covers it (its sweep wakes it, look_after_step
+	// reports what it touches until then). Woken here, its shape would join the
+	// space at any moment, also while Godot holds hits back over a pause: it
+	// then checks all its pairs and drops the held hit of any two that parted.
+	void note_shape_placed(int bullet_index);
 	void forget_shape_sleep(int bullet_index);
 	void forget_all_shape_sleep();
 	// New bullets in a clear cell start asleep: called with the shapes posed.
@@ -1854,7 +1860,7 @@ protected:
 	// Whether this tick's bullets are culled, and by which map (unset: none,
 	// whatever slept is awake again).
 	bool prepare_shape_cull(CollisionCull2D::View &r_view);
-	void measure_shape_reach();
+	static real_t shape_stretch_squared(const Transform2D &shape);
 	// The shape's farthest point from its center, unscaled.
 	real_t shape_corner_radius() const;
 
@@ -1876,8 +1882,10 @@ public:
 	// How far a hitbox reaches from its own center (the largest of this life);
 	// negative: not measured yet.
 	float shape_reach = -1.0f;
+	void measure_shape_reach();
 	bool shape_sleeps(int bullet_index) const { return shapes_asleep > 0 && shape_asleep[(size_t)bullet_index] != 0; }
 	void wake_all_shapes();
+	void note_all_shapes_placed();
 	uint32_t get_shape_mask() const { return shape_mask; }
 	RID get_shape_space() const { return pending_area_space.is_valid() ? pending_area_space : area_space; }
 

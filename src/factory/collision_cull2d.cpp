@@ -34,6 +34,79 @@ CollisionCull2D::~CollisionCull2D() {
 	if (box_shape.is_valid() && PhysicsServer2D::get_singleton() != nullptr) {
 		PhysicsServer2D::get_singleton()->free_rid(box_shape);
 	}
+	drop_turning_body();
+}
+
+void CollisionCull2D::drop_turning_body() {
+	if (turning_body.is_valid() && PhysicsServer2D::get_singleton() != nullptr) {
+		PhysicsServer2D::get_singleton()->free_rid(turning_body);
+	}
+	turning_body = RID();
+	stepped_paused = false;
+}
+
+double CollisionCull2D::turning_body_angle() const {
+	return ((Transform2D)PhysicsServer2D::get_singleton()->body_get_state(turning_body, PhysicsServer2D::BODY_STATE_TRANSFORM)).get_rotation();
+}
+
+bool CollisionCull2D::step_ran(BulletFactory2D &factory) {
+	const SceneTree *tree = factory.get_tree();
+	if (tree == nullptr) {
+		return false;
+	}
+	if (!turning_body.is_valid()) {
+		return !tree->is_paused();
+	}
+	const double angle = turning_body_angle();
+	stepped_paused = angle != turned_to;
+	turned_to = angle;
+	return stepped_paused;
+}
+
+void CollisionCull2D::note_physics_frame(BulletFactory2D &factory) {
+	const bool paused = factory.get_tree()->is_paused();
+	if (!paused || turning_space != factory.physics_space) {
+		drop_turning_body();
+	}
+	reports_held = paused && !stepped_paused;
+	if (reports_held) {
+		measured_ahead = false; // by the time a step comes, much may have moved
+	}
+	if (paused && !turning_body.is_valid() && factory.physics_space.is_valid() && (may_sleep() || !late.empty())) {
+		PhysicsServer2D *server = PhysicsServer2D::get_singleton();
+		turning_body = server->body_create();
+		server->body_set_mode(turning_body, PhysicsServer2D::BODY_MODE_RIGID);
+		server->body_set_collision_layer(turning_body, 0);
+		server->body_set_collision_mask(turning_body, 0);
+		server->body_set_param(turning_body, PhysicsServer2D::BODY_PARAM_GRAVITY_SCALE, 0.0);
+		server->body_set_param(turning_body, PhysicsServer2D::BODY_PARAM_ANGULAR_DAMP_MODE, PhysicsServer2D::BODY_DAMP_MODE_REPLACE);
+		server->body_set_param(turning_body, PhysicsServer2D::BODY_PARAM_ANGULAR_DAMP, 0.0);
+		server->body_set_state(turning_body, PhysicsServer2D::BODY_STATE_CAN_SLEEP, false);
+		server->body_set_state(turning_body, PhysicsServer2D::BODY_STATE_ANGULAR_VELOCITY, 1.0);
+		turning_space = factory.physics_space;
+		server->body_set_space(turning_body, turning_space);
+		turned_to = turning_body_angle();
+	}
+	if (unswept_step && !reports_held) {
+		unswept_step = false;
+		if (may_sleep()) {
+			wake_all(factory);
+			forget();
+		}
+	}
+	step_unseen = true; // the step of this frame
+	step_frame = Engine::get_singleton()->get_physics_frames();
+}
+
+void CollisionCull2D::forget() {
+	for (Group &g : groups) {
+		g.measured = false;
+		g.bounds = Bounds();
+	}
+	running = false;
+	holding = false;
+	balance = 0;
+	drop_turning_body();
 }
 
 int CollisionCull2D::live_bullets(const BulletFactory2D &factory) {
@@ -79,6 +152,16 @@ void CollisionCull2D::note_newborn(uint32_t mask, const Bounds &bounds, float re
 	Group *g = group_for(mask);
 	g->bounds.merge(bounds);
 	g->reach = std::max(g->reach, std::min(reach, MAX_GROUP_REACH));
+}
+
+bool CollisionCull2D::note_placed(const BulletVolley2D &volley, const Vector2 &at, double reach) {
+	if (!running || volley.get_shape_space() != space || !at.is_finite() || !(reach <= (double)MAX_GROUP_REACH)) {
+		return false;
+	}
+	Bounds bounds;
+	bounds.add((float)at.x, (float)at.y);
+	note_newborn(volley.get_shape_mask(), bounds, (float)reach);
+	return true;
 }
 
 CollisionCull2D::View CollisionCull2D::view_for(const BulletVolley2D &volley) const {
@@ -202,10 +285,10 @@ void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
 	step_unseen = false;
 	last_late = 0;
 	measured_ahead = false;
-	const SceneTree *tree = factory.get_tree();
-	if (tree == nullptr || tree->is_paused()) {
-		return; // it steps no physics
+	if (!step_ran(factory)) {
+		return;
 	}
+	unswept_step = factory.sweep_physics_frame != step_frame;
 	// Held back until this step: Godot forgets an overlap that ended before it
 	// could report it, one that lasts is found again.
 	late.clear();
@@ -227,11 +310,17 @@ void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
 		measure_groups(factory);
 		looking = false;
 		measured_ahead = true;
+		for (Group &g : groups) {
+			g.frame = step_frame; // (a mask new since the sweep, or one that held)
+		}
 		std::vector<int> bullets;
 		for (int index : factory.volley_set.get_active_indexes()) {
 			BulletVolley2D *volley = index >= 0 && index < (int)factory.all_volleys.size() ? factory.all_volleys[index] : nullptr;
 			if (volley == nullptr || volley->shapes_asleep == 0) {
 				continue;
+			}
+			if (volley->shape_reach < 0.0f) {
+				volley->measure_shape_reach(); // a bullet grew since the sweep
 			}
 			list_late(*volley, bullets);
 			for (int bullet : bullets) {
@@ -245,8 +334,6 @@ void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
 }
 
 void CollisionCull2D::deliver_late(BulletFactory2D &factory) {
-	step_unseen = true; // the step of this frame
-	reports_held = factory.get_tree()->is_paused();
 	if (late.empty() || reports_held) {
 		return;
 	}
@@ -412,8 +499,22 @@ bool CollisionCull2D::forget_known(const BulletVolley2D &volley, int bullet, con
 
 void CollisionCull2D::begin_sweep(BulletFactory2D &factory) {
 	const bool some_sleep = may_sleep();
+	holding = reports_held && some_sleep;
+	if (holding) {
+		running = true; // (new bullets sleep before their first sweep)
+		measured_ahead = false;
+		last_switches = switches_noted;
+		asleep_noted = 0;
+		switches_noted = 0;
+		for (Group &g : groups) {
+			g.measured = false;
+			g.bounds = Bounds();
+			g.reach = 0.0f;
+		}
+		return;
+	}
 	const int live = factory.collision_culling ? live_bullets(factory) : 0;
-	// (A shape that leaves the space takes what Godot has not reported yet along.)
+	// (Nothing may fall asleep either while Godot holds its reports back.)
 	const bool wanted = factory.collision_culling && !reports_held && live > 0 && live >= factory.collision_culling_min_bullets && factory.physics_space.is_valid();
 	running = wanted && (always || pays());
 	last_switches = switches_noted;
