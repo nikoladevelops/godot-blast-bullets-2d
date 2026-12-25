@@ -2574,6 +2574,7 @@ worth something only when it is REPRODUCED.
 | Unpausing in the MIDDLE of a physics frame after a body moved prints `Condition "p_elem->_root" is true` (self_list.h): Godot queues the body's state twice | plain nodes on 4.5.2 / 4.7.2 / 4.8, 2026-12-25 |
 | An area's overlap with a target whose collision layer changes while they touch is noticed only once the two have parted; a static body moved into an area at rest only once the area moves | twin soak + source, 2026-12-25 |
 | Godot 4.5 and 4.6 forget a `position` a script writes to a `RigidBody2D` (it stays where it was, plain nodes too); 4.7 moves it. Tests write `PhysicsServer2D.BODY_STATE_TRANSFORM` as well | plain nodes on 4.5.2 / 4.6.3 / 4.7.2 / 4.8, 2026-12-25 |
+| A `CharacterBody2D` / `AnimatableBody2D` that leaves the tree, is moved outside it and comes back is tested for ONE step where it left: areas there report it (a phantom hit on a pooled enemy that respawns elsewhere). `RigidBody2D`, `StaticBody2D` and `Area2D` are not. An Area2D hurtbox on a pooled enemy avoids it | plain nodes on 4.5.2 / 4.7.2 / 4.8, 2026-12-25 |
 | Static bodies are reported to a `monitorable` area only; moving bodies (kinematic, rigid) to every area | `volley/test_volley_continuous_collision` |
 | Godot 4.5 to 4.7 abort at exit when a GDScript built at runtime still holds a static lambda (fixed in 4.8) | plain nodes, 2026-12-25 |
 | Godot 4.7's iOS `libgodot.a` links only with the iOS 26 SDK (Xcode 26): Xcode 16 fails on `MTLTensorDomain` / `CADynamicRange*` | 2026-12-08 |
@@ -2833,17 +2834,18 @@ behavior change).
 | Per bullet | `place_culled_shape` (tick), `put_shape_to_sleep` / `wake_shape` | one table lookup on the hitbox center; a sleeping bullet writes nothing to the server, a waking one writes its pose and enables |
 | New bullets | `cull_newborn_shapes` (end of `set_up_bullet_instances`, before the area joins) | asleep until their first tick when a sweep still comes before the next step (`judges_before_step`); spawned after the sweep of a physics frame they are judged at once, by the sweep's map or one measured for them |
 | Wakes | `place_culled_shape` (only a sweep wakes by map), `note_shape_placed` / `note_placed` | a sleeping bullet that is teleported, scaled, re-masked or stopped by `continuous_collision` sleeps on: the next map covers its new place, its sweep wakes it, and `look_after_step` reports what it touches until then. (Woken on the spot, its shape joined the space at any moment, also while Godot held hits back over a pause: one such bullet lost another one's hit, seed 11588.) Being looked for (`shapes_are_sought`), `enable_bullet`, the switch, leaving the tree and a physics step no sweep came before wake at once. A tree pause wakes nobody (see Pauses) |
-| Look and deliver | `look_after_step`, `deliver_late`, `is_known` | the first process or physics frame after a step, before anything moved: measures the next sweep's maps and lists what sleeping bullets touched in that step (a target that jumped, appeared, was enabled). They are reported at the start of the next physics frame, right after Godot reported its own, and the pair Godot finds a step later (the bullet is awake now) is swallowed once. A moving body counts where the step tested it: its place minus what it moved since (`step_motion`) |
+| Look and deliver | `look_after_step`, `deliver_late`, `is_known` | the first process or physics frame after a step, before anything moved: measures the next sweep's maps and lists what sleeping bullets touched in that step (a target that jumped, appeared, was enabled). They are reported at the start of the next physics frame, right after Godot reported its own, and the pair Godot finds a step later (the bullet is awake now) is swallowed once. A contact that only the bullet's sleep ended (`parted`: Godot's REMOVED arrives right before) or that was reported a step ago (`known`) is no new hit. A moving body counts where the step tested it: its place minus what it moved since (`step_motion`) |
 | Pauses | `note_physics_frame`, `is_holding`, `turning_body` | a paused tree switches Godot's 2D physics off and holds back what the last step found. A shape that joins or leaves the space then makes Godot drop the held hit of any pair that has parted, so nothing sleeps or wakes until the reports are out. A game may keep physics on (`PhysicsServer2D.set_active`): Godot does not tell, so a body without a shape, there only while paused, shows whether steps run (the first paused frame counts as resting: a target that jumped in the step before it is reported a frame later) |
 | Never culled | `shapes_are_sought()` | monitorable volleys on a layer: other areas look for them with masks we do not know. Bullets reaching over 128 px |
 | Pay-off | `pays()` | counted (bullets asleep against queries and switches), never timed: the same game culls the same way on every machine. 16 sweeps judged, then 240 at rest if it lost |
 
-Contract: the same hits and bounces, in the same order and the same frames, as
+Contract: the same hits and bounces, in the same order and the same physics
+frames (at any physics rate, several steps in one drawn frame included), as
 a plain factory (`integration/test_collision_culling.gd`, a seeded twin
 comparison; `CULL_SEEDS=<n>` soaks from seed `CULL_FROM`, `CULL_ONLY=<a,b>`
 reruns seeds). Where the two differ, plain Godot lost or delayed a hit (§31.2:
 held hits, a layer changed under an overlap, static bodies moved into a resting
-area); the test leaves those cases out.
+area) or reported a phantom one (a body that comes back into the tree elsewhere); the test leaves those cases out.
 
 Shape facts the painter relies on (4.5 to 4.8 alike): a capsule's `get_data` is
 (height, radius) while its `set_data` reads (radius, height); a segment's Rect2

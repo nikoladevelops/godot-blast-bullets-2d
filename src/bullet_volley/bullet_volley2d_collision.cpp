@@ -204,9 +204,13 @@ void BulletVolley2D::server_overlap_changed(CollisionType type, PhysicsServer2D:
 	if (!factory_alive()) {
 		return; // a volley outliving its factory (detached at its teardown) records nothing
 	}
-	// Collision culling reported it already, a step ago.
-	if (status == PhysicsServer2D::AREA_BODY_ADDED && bullet_factory != nullptr && bullet_factory->collision_cull.is_known(*this, bullet_index, target, target_shape)) {
-		return;
+	if (bullet_factory != nullptr) {
+		CollisionCull2D &cull = bullet_factory->collision_cull;
+		if (status != PhysicsServer2D::AREA_BODY_ADDED) {
+			cull.note_parted(*this, bullet_index, target, target_shape);
+		} else if (cull.is_known(*this, bullet_index, target, target_shape)) {
+			return; // collision culling reported it already, a step ago
+		}
 	}
 	note_overlap(type, status, target_id, target_shape, bullet_index);
 }

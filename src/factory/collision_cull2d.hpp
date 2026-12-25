@@ -151,6 +151,16 @@ public:
 	bool is_known(const BulletVolley2D &volley, int bullet, const RID &target, int target_shape) {
 		return !known.empty() && forget_known(volley, bullet, target, target_shape);
 	}
+	// Godot reports that a contact ended. When it did because the bullet fell
+	// asleep, and the look found the two touching all the same (continuous
+	// collision stopped the bullet there again, the target jumped after it), it
+	// never ended for a bullet that stays awake: deliver_late reports no second
+	// hit.
+	void note_parted(const BulletVolley2D &volley, int bullet, const RID &target, int target_shape) {
+		if (!late.empty() || (step_unseen && asleep_noted > 0)) {
+			parted.push_back({ &volley, bullet, target, target_shape });
+		}
+	}
 	// The map for a volley's mask; an unset one = everything stays awake.
 	View view_for(const BulletVolley2D &volley) const;
 	// Bullets that appear now. Thousands of shapes that join on one spot stall
@@ -208,6 +218,9 @@ private:
 		uint64_t target_id = 0;
 		int target_shape = 0;
 		bool is_area = false;
+		bool is_same(const Overlap &o) const {
+			return volley_id == o.volley_id && life == o.life && epoch == o.epoch && bullet == o.bullet && target == o.target && target_shape == o.target_shape;
+		}
 	};
 	// A shape of a body the last step moved. The step tests a body where it
 	// finds it and moves it afterwards: `motion` leads back there.
@@ -227,6 +240,13 @@ private:
 	Group newborn; // measured for one spawn (view_for_newborn)
 	std::vector<Overlap> late; // found by look_after_step, not delivered yet
 	std::vector<Overlap> known; // delivered, not reported by Godot yet
+	struct Contact {
+		const BulletVolley2D *volley = nullptr; // compared, never read
+		int bullet = 0;
+		RID target;
+		int target_shape = 0;
+	};
+	std::vector<Contact> parted; // Godot reported their end in this frame
 	std::vector<MovedShape> moved; // found by the last look
 	bool looking = false; // look_after_step measures: `near` and `moved` too
 	bool step_unseen = false; // a physics step ran (or runs) since the last look

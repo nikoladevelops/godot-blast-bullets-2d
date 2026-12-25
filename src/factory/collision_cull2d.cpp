@@ -310,8 +310,10 @@ void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
 		measure_groups(factory);
 		looking = false;
 		measured_ahead = true;
+		// Good for this moment: also in the next step of the same drawn frame.
+		const uint64_t now = Engine::get_singleton()->get_physics_frames();
 		for (Group &g : groups) {
-			g.frame = step_frame; // (a mask new since the sweep, or one that held)
+			g.frame = now;
 		}
 		std::vector<int> bullets;
 		for (int index : factory.volley_set.get_active_indexes()) {
@@ -334,7 +336,20 @@ void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
 }
 
 void CollisionCull2D::deliver_late(BulletFactory2D &factory) {
-	if (late.empty() || reports_held) {
+	// What goes on since before the bullet fell asleep is no new hit.
+	late.erase(std::remove_if(late.begin(), late.end(), [this](const Overlap &o) {
+		if (std::any_of(known.begin(), known.end(), [&o](const Overlap &k) { return k.is_same(o); })) {
+			return true; // reported a step ago, and touching ever since
+		}
+		if (std::any_of(parted.begin(), parted.end(), [&o](const Contact &c) { return c.volley == o.volley && c.bullet == o.bullet && c.target == o.target && c.target_shape == o.target_shape; })) {
+			known.push_back(o); // only our sleep ended it
+			return true;
+		}
+		return false;
+	}),
+			late.end());
+	parted.clear();
+	if (reports_held) {
 		return;
 	}
 	std::vector<Overlap> found;
