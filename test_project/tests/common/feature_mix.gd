@@ -93,6 +93,7 @@ var _last_clock := {} # volley id -> [life id, curves clock] at the last drawn c
 var _last_origin := {} # "volley:life:bullet" -> origin at the last sample
 var _marker := Resource.new()
 var _links: Array = [] # factory connections, cut when the run ends
+var _game_data := {} # every Resource the game set up, as it was before the first shot
 ## Set true to record every live bullet's pose per frame (debugging a
 ## divergence between two runs): trace[frame] = {"<volley order>:<bullet>": pose}.
 var record_trace := false
@@ -723,6 +724,52 @@ func _check_errors(where: String) -> void:
 		_problem("%s: %s %s" % [where, "warning" if err.is_push_warning() else "error", text])
 
 
+## Every stored property of every Resource the spawner and the pickups use
+## (nested ones and the entries of arrays too), as text.
+func _dump_game_data() -> Dictionary:
+	var out := {}
+	if is_instance_valid(spawner):
+		for p in spawner.get_property_list():
+			if p["usage"] & PROPERTY_USAGE_STORAGE and p["type"] in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
+				_dump_value("spawner." + p["name"], spawner.get(p["name"]), out)
+	_dump_value("data", data, out)
+	_dump_value("pickup", pickup, out)
+	return out
+
+
+func _dump_value(path_name: String, value: Variant, out: Dictionary) -> void:
+	if value is Array:
+		out[path_name + ".size"] = str(value.size())
+		for i in value.size():
+			_dump_value("%s[%d]" % [path_name, i], value[i], out)
+	elif value is Dictionary:
+		out[path_name + ".keys"] = str(value.keys())
+		for key in value:
+			_dump_value("%s[%s]" % [path_name, key], value[key], out)
+	elif value is Resource:
+		var id := "resource %d" % value.get_instance_id()
+		out[path_name] = id
+		if out.has(id) or value is Texture or value is PackedScene or value is Script:
+			return
+		out[id] = value.get_class()
+		for p in value.get_property_list():
+			if p["usage"] & PROPERTY_USAGE_STORAGE:
+				_dump_value("%s.%s" % [id, p["name"]], value.get(p["name"]), out)
+	elif not value is Object:
+		out[path_name] = str(value)
+
+
+## The plugin only reads what the game set up.
+func _check_game_data() -> void:
+	if not is_instance_valid(spawner):
+		return # (orphaned: its settings are gone with it)
+	var now := _dump_game_data()
+	for key in _game_data:
+		if now.get(key) != _game_data[key]:
+			_problem("the game's own data changed: %s was %s, is %s" % [key, str(_game_data[key]).left(120), str(now.get(key)).left(120)])
+			return
+
+
 func _sample() -> void:
 	for v in _live():
 		var life_lo := INF
@@ -790,6 +837,7 @@ func run() -> Array[String]:
 	spawner.max_volleys = 3 * (3 if has("burst") else 1)
 	spawner.shooting_enabled = true
 	_check_errors("setup")
+	_game_data = _dump_game_data()
 	for frame in FLIGHT_FRAMES:
 		await t.physics(1)
 		if record_trace:
@@ -827,6 +875,7 @@ func run() -> Array[String]:
 			break
 	await t.idle(2)
 	ledger.pull()
+	_check_game_data()
 	_check_books("end")
 	_check_errors("end")
 	if left != 0:

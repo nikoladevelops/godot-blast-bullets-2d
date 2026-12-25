@@ -225,3 +225,74 @@ func test_fade_setters_refuse_a_pooled_handle() -> void:
 	assert_null(g_ref.get_ref(), "the pool keeps no gradient")
 	assert_eq(v.debug_check_invariants(), "", "the pooled volley holds nothing of a life")
 	assert_eq(v.self_modulate, Color(1, 1, 1, 1), "the pooled node stays neutral")
+
+
+## Every bound method a script can call on a live volley.
+func _writes() -> Array:
+	return ClassDB.class_get_method_list(&"BulletVolley2D", true).filter(func(m: Dictionary) -> bool:
+		var n := String(m["name"])
+		return not (n.begins_with("_") or n.begins_with("get_") or n.begins_with("is_") or n.begins_with("debug_") or EXEMPT.has(n)))
+
+
+func _claim_errors() -> void:
+	for err in get_errors():
+		err.handled = true
+
+
+## What the next life looks like after a life had `calls` done to it: right
+## after its spawn, a few frames later (what the last life queued has run by
+## then) and after each of two ticks.
+func _next_life(calls: Array, same_frame: bool) -> Array:
+	var data := H.make_volley_data(4, 150.0, 30.0)
+	var v: BulletVolley2D = factory.spawn_volley(data)
+	factory.debug_advance_time(1.0 / 60.0)
+	for m: Dictionary in calls:
+		if is_instance_valid(v) and not v.is_queued_for_deletion() and not v.is_pooled():
+			v.callv(String(m["name"]), m.get("args", []).map(_arg))
+	if not same_frame:
+		factory.debug_advance_time(1.0 / 60.0)
+		await idle(1)
+	if is_instance_valid(v) and not v.is_queued_for_deletion() and not v.is_pooled():
+		v.set_is_auto_pooling_enabled(true)
+		v.clear_all_bullets()
+	var next: BulletVolley2D = factory.spawn_volley(data)
+	var out := [str(_state(next))]
+	factory.set_is_factory_processing_bullets(false) # only queued work runs in these frames
+	await idle(3)
+	factory.set_is_factory_processing_bullets(true)
+	for tick in 2:
+		factory.debug_advance_time(1.0 / 60.0)
+		out.append(str(_state(next)))
+	out.append(str(next.debug_get_shape_state()))
+	next.clear_all_bullets()
+	_claim_errors()
+	return out
+
+
+## Whatever a script did to a volley ends with that life: EVERY method called
+## on a live volley, which then goes back to the pool, in the same frame (what
+## the method queued is still waiting) or later. The next life equals one that
+## followed an untouched life.
+func test_nothing_done_to_a_life_reaches_the_next_one(same_frame: bool = use_parameters([true, false])) -> void:
+	var clean := await _next_life([], same_frame)
+	assert_eq(await _next_life([], same_frame), clean, "an untouched life repeats")
+	var leaks: Array = []
+	for m: Dictionary in _writes():
+		var after := await _next_life([m], same_frame)
+		if after != clean:
+			leaks.append("%s: read %d differs" % [m["name"], range(clean.size()).filter(func(k: int) -> bool: return after[k] != clean[k])[0]])
+	assert_eq("\n".join(leaks), "", "the next life inherited it")
+
+
+## The same with a random dozen of them together (LIFE_SEEDS=<n> soaks).
+func test_no_mix_of_calls_reaches_the_next_life() -> void:
+	var clean := await _next_life([], true)
+	var writes := _writes()
+	for round_seed in maxi(int(OS.get_environment("LIFE_SEEDS")), 40):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7000 + round_seed
+		var calls: Array = range(12).map(func(_i: int) -> Dictionary: return writes[rng.randi() % writes.size()])
+		var after := await _next_life(calls, rng.randf() < 0.5)
+		assert_eq(after, clean, "seed %d: %s" % [7000 + round_seed, ", ".join(calls.map(func(m: Dictionary) -> String: return m["name"]))])
+		if after != clean:
+			return

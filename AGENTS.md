@@ -1193,6 +1193,8 @@ replayed once on resume.
 | Every helper draws exactly `helper_bullets_amount` bullets at distinct spots; flower FAN splits the amount over petals | `test_spawner_pattern_counts` |
 | Every shape generator reports amount and NaN-marker errors in one wording | `test_factory_helper_edges` |
 | Presets are clean (pattern knobs + spin reset; Transform subgroup and node wiring kept) | `test_spawner_presets` |
+| The plugin never edits a container a script handed it (or shares with another node) in place: it builds a new one and assigns that. The Terrain Crest preset cleared and refilled `helper_custom_transforms`, so the script's own array and every spawner holding it changed, and a `{"preset": ...}` override never gave the custom slots back. FeatureMix dumps every game Resource before and after each mix | `test_spawner_presets`, `common/feature_mix.gd` (`_check_game_data`) |
+| Nothing done to a volley or laser reaches its next life: every bound method on a LIVE one, pooled in the same frame (queued work still waiting) or later, then compared with a clean next life; `LIFE_SEEDS=<n>` soaks random mixes | `volley/test_volley_pooled_handle_writes`, `laser/test_laser_pooled_handle` |
 | Pattern-list entries are temporary overrides (only what an entry changed goes back: a shot handler's edits of other knobs stick); `pattern_list_finished` in both modes | `test_spawner_pattern_lists` |
 | Auto bursts clamp to `volleys_remaining`, cancel when auto-fire turns off | `test_spawner_burst_telegraph` |
 | Controls before the tree survive `_ready`; `shooting_*` signals are auto-fire only | `test_spawner_cadence` |

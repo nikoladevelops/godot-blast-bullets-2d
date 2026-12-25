@@ -213,3 +213,40 @@ func test_the_pool_drops_what_a_script_added_to_the_laser() -> void:
 	var fresh := LaserVolley2D.new()
 	assert_eq([again.self_modulate, again.light_mask, again.visibility_layer], [fresh.self_modulate, fresh.light_mask, fresh.visibility_layer], "the tint and the light and visibility layers too")
 	fresh.free()
+
+
+## Whatever a script did to a live laser ends with that life: every write, the
+## laser ended in the same frame or after a tick, then the next life compared
+## with a fresh laser's (right after the shot and after each of two ticks).
+func test_nothing_done_to_a_live_laser_reaches_the_next_one() -> void:
+	var data := _data()
+	var states := func(l: LaserVolley2D) -> Array:
+		var out: Array = [_state(l), str(l.debug_get_draw_state(1.0))]
+		for tick in 2:
+			step_factory(1, DT)
+			out.append_array([_state(l), str(l.debug_get_draw_state(1.0))])
+		return out
+	var clean: Array = states.call(_fire(data))
+	factory.clear_active_lasers()
+	step_factory(1, DT)
+	var leaks: Array = []
+	for m in _writes():
+		for ticked in [false, true]:
+			var l := _fire(data)
+			step_factory(1, DT)
+			l.callv(String(m["name"]), _args(m))
+			if ticked:
+				step_factory(1, DT)
+			factory.clear_active_lasers()
+			step_factory(1, DT)
+			var next := _fire(data)
+			factory.set_is_factory_processing_bullets(false) # only queued work runs in these frames
+			await idle(2)
+			factory.set_is_factory_processing_bullets(true)
+			for err in get_errors():
+				err.handled = true
+			if states.call(next) != clean:
+				leaks.append("%s (ticked: %s)" % [m["name"], ticked])
+			factory.clear_active_lasers()
+			step_factory(1, DT)
+	assert_eq("\n".join(leaks), "", "the next life inherited it")
