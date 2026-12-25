@@ -166,6 +166,118 @@ func test_a_reused_volley_drops_listeners_of_its_previous_life() -> void:
 	assert_eq(events.size(), 0, "the previous owner's listener never hears the new life")
 
 
+## The signals a volley inherits from Godot too (draw, visibility_changed,
+## texture_changed, tree_exiting...): a handler connected to one shot's volley
+## never hears the next owner's.
+func test_a_reused_volley_drops_the_listeners_of_every_signal() -> void:
+	var d := H.make_volley_data(2, 0.0, 30.0)
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	var heard: Array = []
+	var names: Array = []
+	for s in v.get_signal_list():
+		var sig := str(s.name)
+		var argc := (s.args as Array).size()
+		var listen := func() -> void: heard.append(sig)
+		v.connect(sig, listen.unbind(argc) if argc > 0 else listen)
+		names.append(sig)
+	assert_gt(names.size(), 15, "the inherited signals are in the list: %s" % str(names))
+	await idle(2)
+	factory.clear_active_bullets()
+	assert_eq(names.filter(func(sig: String) -> bool: return v.has_connections(sig)), [], "a pooled volley keeps no listener")
+	heard.clear()
+	var again: BulletVolley2D = factory.spawn_volley(d)
+	assert_eq(again, v, "the pool handed out the same volley")
+	await idle(3)
+	assert_eq(heard, [], "nothing of the new life reached the old owner")
+
+
+## A parked volley (auto pooling off) is still its owner's: it keeps them.
+func test_a_parked_volley_keeps_its_listeners() -> void:
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(2, 0.0, 30.0))
+	v.is_auto_pooling_enabled = false
+	var heard: Array = []
+	v.visibility_changed.connect(func() -> void: heard.append(v.visible))
+	for i in 2:
+		v.disable_bullet(i)
+	v.enable_bullet(0)
+	assert_eq(heard, [false, true], "parked and woken")
+
+
+## Two animations: "fast" (12 frames, 2 ticks each) and "slow" (6 frames, 30
+## ticks each).
+func _two_animations() -> BulletVolleyData2D:
+	var frames := SpriteFrames.new()
+	for a in [[&"fast", 12, 30.0], [&"slow", 6, 2.0]]:
+		frames.add_animation(a[0])
+		frames.set_animation_speed(a[0], a[2])
+		frames.set_animation_loop(a[0], true)
+		for i in a[1]:
+			var img := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
+			img.fill(Color(float(i) / 12.0, 1.0, 1.0))
+			frames.add_frame(a[0], ImageTexture.create_from_image(img))
+	var d := H.make_volley_data(2, 0.0, 30.0)
+	d.sprite_frames = frames
+	d.animation = &"fast"
+	return d
+
+
+## texture_changed fires on every new frame, inside the tick: an animation
+## started from it plays its first frame for that frame's time (it lasted
+## twice as long).
+func test_an_animation_started_from_a_frame_change_keeps_its_timing() -> void:
+	var v: BulletVolley2D = factory.spawn_volley(_two_animations())
+	var ticks := [0, -1] # frame changes seen, tick of the switch
+	var next: Array = []
+	v.texture_changed.connect(func() -> void:
+		ticks[0] += 1
+		if ticks[0] == 4:
+			ticks[1] = Engine.get_physics_frames()
+			v.play_sprite_animation_name(&"slow")
+		elif ticks[1] >= 0 and Engine.get_physics_frames() > ticks[1]:
+			next.append(Engine.get_physics_frames() - ticks[1]))
+	await idle(80)
+	assert_eq(next.size(), 2, "two more frames in 76 ticks: %s" % str(next))
+	assert_between(next[0], 30, 31, "slow's first frame lasts its 30 ticks (one more by float rounding)")
+	assert_eq(next[1] - next[0], 30, "and so does the second")
+
+
+## A handler that clears the bullets ends the volley's tick there.
+func test_clearing_from_a_frame_change_ends_the_tick() -> void:
+	var d := _two_animations()
+	d.is_life_time_over_signal_enabled = true
+	d.max_life_time = 0.1 # the lifetime pass of the same tick would report it
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	watch_signals(factory)
+	v.texture_changed.connect(func() -> void:
+		if v.get_life_time_left() < 0.03:
+			factory.clear_active_bullets())
+	await idle(12)
+	assert_signal_emit_count(factory, "life_time_over", 0, "cleared, not expired")
+	assert_eq(factory.debug_get_active_volleys_amount(), 0, "nothing flies")
+
+
+## A pause or a freeze made there stops the same tick: the lifetime clock holds
+## from that moment on.
+func test_a_pause_or_freeze_from_a_frame_change_holds_the_lifetime(how: String = use_parameters(["pause", "freeze"])) -> void:
+	var d := _two_animations()
+	d.max_life_time = 5.0
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	v.is_auto_pooling_enabled = false # frozen bullets park the volley
+	var left: Array = []
+	v.texture_changed.connect(func() -> void:
+		if left.is_empty():
+			left.append(v.get_life_time_left())
+			if how == "pause":
+				factory.set_is_factory_processing_bullets(false)
+			else:
+				v.disable_bullet(0)
+				v.disable_bullet(1))
+	await idle(40)
+	assert_eq(left.size(), 1, "one frame change seen")
+	assert_eq(v.get_life_time_left(), left[0], "the clock held from the handler on")
+	factory.set_is_factory_processing_bullets(true)
+
+
 func _anim_data(loop: bool) -> BulletVolleyData2D:
 	var d := H.make_still_data(1)
 	var sf := SpriteFrames.new()

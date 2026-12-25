@@ -1000,7 +1000,13 @@ src/
   callbacks, timer and collect callbacks, script getters (`Object::get` /
   `call` on targets), `PackedScene::instantiate`, `duplicate()` of user
   Resources, every runtime `add_child` / `remove_child` (`run_user_code2d`),
-  resource drops under the guards. A NEW user-code site goes through
+  resource drops under the guards. Godot's OWN signals count too: a plugin
+  call on a node or container may emit one synchronously (`set_texture`:
+  `texture_changed`; `move_to_front`: the container's `child_order_changed`;
+  `set_visible`; `set_stream` / `set_material`: `property_list_changed`).
+  `test_every_signal_godot_emits_for_the_plugin_runs_in_scope` hooks every
+  signal of every plugin node and names the ones outside. A NEW user-code
+  site goes through
   `run_user_code2d` (or the guards); `integration/test_user_code_scope.gd`
   and `test_release_free_matrix` prove every channel
   (`BulletFactory2D.debug_in_user_code_scope()`). The depth is a plain
@@ -1175,6 +1181,14 @@ replayed once on resume.
 
 ## 14. Contracts and pitfalls catalog (pinned by tests — do not "fix" back)
 
+- Pool time drops every signal connection of the life, Godot's signals
+  included (`draw`, `visibility_changed`, `texture_changed`, `tree_exiting`...),
+  on volleys and lasers (`drop_signal_listeners2d`, `core/node_baseline2d.hpp`:
+  the names come from ClassDB, so a new Godot signal is covered). They used to
+  survive on the 18 signals nobody had listed: the old owner's handlers ran in
+  the next life and per-shot connects piled up. Parked volleys keep theirs. A
+  script's children go first (Godot connects a child's viewport to its
+  parent's `child_order_changed` and takes that back itself).
 - Pool time drops everything a life brought: `release_life` unrefs the
   material and its instance shader parameter values too, and a
   pre-populated volley runs the real `release_life` (it kept the populate
@@ -1223,6 +1237,7 @@ replayed once on resume.
 | Every movement pose jump restarts engine interpolation (LOOP wraps, seeks, teleports, the play snap, `movement_stop(true)`, a new path / space / mapping mid play: `apply_movement_pose` does it when the node moved); PING_PONG turns continuously | `test_spawner_movement` |
 | A paused factory's transform setters move the attachment node at once (its interpolation pass never runs) | `test_mix_teleport` |
 | Preview tracks refuse the lattice/waterfall products the dispatch refuses and never sweep arms x amount | `test_spawner_preview_track_coincidence` |
+| `advance_sprite_animation` writes its state first and shows the frame last, once (a hitch over several frames shows the one it ends on): a `texture_changed` handler may start another animation (its first frame used to last twice), clear or free anything | `volley/test_volley_signal_timing`, `integration/test_user_code_scope` |
 | A volley's own visibility_changed handlers are guarded on drain/enable/wake (a release-path free is refused, finished with queue_free); freeing the volley from a CHILD's signal is Godot's own boundary | `test_volley_freeze_contract` (the child case is documented, never tested) |
 | Effect-layer rebuilds carry an epoch: a nested set_effect_layers/play_effect_animation abandons the outer loop instead of touching a stale bake | `test_volley_fx_layers` |
 | `free_bullets_pool` clears the buckets before deleting (tree_exiting/resource callbacks may spawn); release_life re-checks after every resource/connection drop | `test_factory_pooling`, `test_volley_freeze_contract` |
@@ -1555,6 +1570,9 @@ replayed once on resume.
   inside that emit (an attachment's own `visibility_changed`), user code in
   notifications the user opts into (`NOTIFICATION_LOCAL_TRANSFORM_CHANGED`),
   and scripted engine resources (a GDScript `AudioStream` or `Texture2D`).
+  Also freeing a node or its ancestor inside its own `child_order_changed`
+  (probed with plain nodes, December 2026: `move_child` still walks the freed
+  node; `queue_free()` is fine and tested).
   Also freeing a SIBLING while the parent is busy removing a child (a
   `tree_exiting` handler freeing another child of the same parent): Godot
   refuses the removal (`data.blocked > 0`) and keeps a dangling child even

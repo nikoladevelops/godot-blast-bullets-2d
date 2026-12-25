@@ -195,6 +195,16 @@ Ref<AudioStream> SoundMixer2D::pick_stream(const SoundMix2D *sound, Channel &cha
 
 // AudioStreamRandomizer pitch math: pitch_scale * exp(lerp(log(1/r),
 // log(r), randf)). Rolled only when r > 1 (no RNG burn otherwise).
+// set_stream refreshes the inspector's property list: a signal of the
+// mixer's own player that only an editor needs. Blocked: it would be user code
+// in the middle of a play.
+static void set_player_stream2d(AudioStreamPlayer2D *player, const Ref<AudioStream> &stream) {
+	const bool blocked = player->is_blocking_signals();
+	player->set_block_signals(true);
+	player->set_stream(stream);
+	player->set_block_signals(blocked);
+}
+
 static float sound_roll_pitch(double range) {
 	if (!(range > 1.0) || !Math::is_finite(range)) {
 		return 1.0f;
@@ -274,7 +284,7 @@ float SoundMixer2D::apply_playback_mix(AudioStreamPlayer2D *player, const SoundM
 			pitch = hi;
 		}
 	}
-	player->set_stream(picked);
+	set_player_stream2d(player, picked);
 	player->set_volume_db(volume);
 	player->set_pitch_scale(pitch);
 	player->set_bus(bus);
@@ -756,7 +766,7 @@ void SoundMixer2D::release_voice(Voice &voice) {
 	}
 	if (player != nullptr) {
 		// No resource retention: a finished voice holds no stream Ref.
-		voice.player->set_stream(Ref<AudioStream>());
+		set_player_stream2d(player, Ref<AudioStream>());
 	}
 }
 

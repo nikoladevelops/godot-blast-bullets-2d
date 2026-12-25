@@ -795,16 +795,16 @@ func test_a_fully_mutated_data_spawns_the_same_pooled_as_cold() -> void:
 func test_a_reused_volley_is_live_inside_its_visibility_handlers() -> void:
 	var data := H.make_volley_data(3, 0.0, 30.0)
 	var v: BulletVolley2D = factory.spawn_volley(data)
+	v.clear_all_bullets()
+	await idle(1)
+	assert_true(v.is_pooled(), "pooled")
 	var seen := {}
-	v.visibility_changed.connect(func() -> void:
+	v.visibility_changed.connect(func() -> void: # on the pooled handle: the pool drops a life's own listeners
 		if v.visible and seen.is_empty():
 			seen["count"] = v.get_active_bullet_count()
 			seen["indexes"] = Array(v.get_active_bullet_indexes())
 			seen["active"] = v.is_volley_active()
 			seen["cleared"] = v.clear_all_bullets())
-	v.clear_all_bullets()
-	await idle(1)
-	assert_true(v.is_pooled(), "pooled")
 	factory.spawn_volley(data) # reuses v; its handler drains it (the spawn then hands out nothing)
 	assert_eq(seen, {"count": 3, "indexes": [0, 1, 2], "active": true, "cleared": 3}, "live inside the handler")
 	assert_eq(v.get_active_bullet_count(), 0, "the handler's clear stuck")

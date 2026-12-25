@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include <godot_cpp/core/memory.hpp>
 #include <godot_cpp/variant/string_name.hpp>
 
@@ -28,6 +30,7 @@ struct CachedStringNames2D {
 	const StringName bullet_clashed = StringName("bullet_clashed");
 	const StringName volley_spawned = StringName("volley_spawned");
 	const StringName sprite_animation_finished = StringName("sprite_animation_finished");
+	const StringName texture_changed = StringName("texture_changed");
 	const StringName bullet_homing_target_reached = StringName("bullet_homing_target_reached");
 	const StringName volley_bullet_homing_target_reached = StringName("volley_bullet_homing_target_reached");
 	const StringName bullet_grazed = StringName("bullet_grazed");
@@ -46,6 +49,11 @@ struct CachedStringNames2D {
 	const StringName default_animation = StringName("default");
 	// node_scan2d.hpp PREVIEW_META_KEY: checked per target candidate.
 	const StringName preview_meta = StringName("blastbullets_pattern_preview");
+
+	// Every signal of the two pooled node classes, Godot's own included, read
+	// from ClassDB on first use (node_baseline2d.hpp drop_signal_listeners2d).
+	mutable std::vector<StringName> volley_signals;
+	mutable std::vector<StringName> laser_signals;
 
 	static inline CachedStringNames2D *singleton = nullptr;
 

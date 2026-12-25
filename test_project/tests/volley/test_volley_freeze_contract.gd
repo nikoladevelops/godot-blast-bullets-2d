@@ -364,19 +364,20 @@ func test_a_visibility_handler_freeing_a_wake_is_refused() -> void:
 	assert_false(is_instance_valid(v), "gone at frame end")
 
 
-## Reusing a pooled volley shows it; a surviving visibility handler freeing it
-## must be refused and the spawn must still return a usable volley.
+## Reusing a pooled volley shows it; a visibility handler (connected to the
+## pooled handle: the pool drops a life's own listeners) freeing it must be
+## refused and the spawn must still return a usable volley.
 func test_a_visibility_handler_freeing_a_pooled_reuse_is_refused() -> void:
 	var data := H.make_volley_data(1, 0.0, 30.0)
 	var v: BulletVolley2D = factory.spawn_volley(data)
+	v.disable_bullet(0) # drain -> pooled
+	await idle(1)
+	assert_true(v.is_pooled(), "pooled")
 	var fired := []
 	v.visibility_changed.connect(func() -> void:
 		if v.visible and fired.is_empty():
 			fired.append(true)
 			BulletFactory2D.debug_free_like_release(v))
-	v.disable_bullet(0) # drain -> pooled (the hide fires while invisible already)
-	await idle(1)
-	assert_true(v.is_pooled(), "pooled")
 	var again: BulletVolley2D = factory.spawn_volley(data) # reuse: set_visible(true)
 	assert_eq(fired, [true], "the handler ran from the reuse show")
 	assert_true(is_instance_valid(again), "a usable volley came back")

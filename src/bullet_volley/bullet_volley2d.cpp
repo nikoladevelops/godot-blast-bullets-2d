@@ -309,12 +309,14 @@ void BulletVolley2D::release_life() {
 		if (user_code_freed2d(this, self_id)) {
 			return; // a dropped config Ref's PREDELETE freed this volley
 		}
-		// Volley-level listeners belong to the life that connected them.
-		disconnect_sprite_animation_connections();
-		for (const Dictionary &connection : get_signal_connection_list(CachedStringNames2D::get().bullet_homing_target_reached)) {
-			const Callable callable = connection["callable"];
-			disconnect(CachedStringNames2D::get().bullet_homing_target_reached, callable);
+		// Added children and listeners belong to the life that made them. Now:
+		// the writes below emit Godot's own signals (texture_changed,
+		// property_list_changed), and so does the next life.
+		free_user_children2d(this); // tree signals of the removed children: user code
+		if (user_code_freed2d(this, self_id)) {
+			return; // a removed child's handler freed this volley
 		}
+		drop_signal_listeners2d(this, get_class_static(), CachedStringNames2D::get().volley_signals);
 		if (user_code_freed2d(this, self_id)) {
 			return; // a dropped Callable's PREDELETE freed this volley
 		}
@@ -365,10 +367,6 @@ void BulletVolley2D::release_life() {
 		restore_node_baseline2d(this); // a script _get runs here
 		if (user_code_freed2d(this, self_id)) {
 			return; // the script _get freed this volley
-		}
-		free_user_children2d(this); // tree signals of the removed children: user code
-		if (user_code_freed2d(this, self_id)) {
-			return; // a removed child's handler freed this volley
 		}
 		life_released = true;
 	});
@@ -756,16 +754,28 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	if (bullet_factory != nullptr && factory_alive() && bullet_factory->debug_bullet_event_log_enabled) {
 		bullet_factory->debug_log_bullet_event("life", "", get_instance_id(), get_life_id(), amount_bullets, 0);
 	}
-	move_to_front(); // Pooled instances render behind newer ones without this; moving to front emulates fresh spawn order.
 	// Previous life's bakes die here, trail shards rebuild, spawn flashes
-	// fire: BEFORE any user code (visibility_changed, attachment callbacks),
-	// so a clear from one of them fires this life's effects, never the
-	// previous life's.
+	// fire: BEFORE any user code (child_order_changed, visibility_changed,
+	// attachment callbacks), so a clear from one of them fires this life's
+	// effects, never the previous life's.
 	fx_reseed_from_data(data.effect_layers, true);
 	// The reseed dropped the last life's layers: a script layer's PREDELETE
 	// is user code that may have freed this volley.
 	if (user_code_freed2d(this, self_id)) {
 		return false;
+	}
+	// A handler of the two calls below (the container's child_order_changed,
+	// this volley's visibility_changed) may free the factory or clear this
+	// life, and a nested spawn may already have taken the volley out of the
+	// pool again.
+	const int life = volley_generation;
+	note_user_code(); // user code inside the sweep (graze lists re-validate)
+	run_user_code2d([&]() { move_to_front(); }); // newest volley on top, like a fresh spawn
+	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
+		return false;
+	}
+	if (!is_active || volley_generation != life) {
+		return true; // the caller checks both
 	}
 	// set_visible runs the volley's visibility_changed handlers (user code):
 	// the guard refuses a free and finishes it with queue_free.
@@ -774,7 +784,7 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
 		return false;
 	}
-	if (!is_active) {
+	if (!is_active || volley_generation != life) {
 		return true; // a visibility_changed handler drained it (see below)
 	}
 	// Shared spawn-data attachments (slots were blanked by begin_life).

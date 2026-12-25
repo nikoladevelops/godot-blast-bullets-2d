@@ -337,7 +337,10 @@ void LaserVolley2D::release_life() {
 	// factory may be gone too; release_life below uses no factory member.
 	const uint64_t hide_self_id = get_instance_id();
 	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
-	guarded_user_call2d(this, emit_guard, [&]() { set_visible(false); });
+	guarded_user_call2d(this, emit_guard, [&]() {
+		set_visible(false);
+		drop_signal_listeners2d(this, get_class_static(), CachedStringNames2D::get().laser_signals); // they belong to this life
+	});
 	if (user_code_freed2d(this, hide_self_id)) {
 		return;
 	}

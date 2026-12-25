@@ -45,20 +45,34 @@ static bool resolve_sprite_animation_impl(const Ref<SpriteFrames> &p_sprite_fram
 	return true;
 }
 
-void BulletVolley2D::advance_sprite_animation(double delta) {
+// Godot emits texture_changed inside set_texture: a handler may clear or free
+// anything, or start another animation. Callers write their own state first.
+// `frame` is a copy: the handler may replace the baked frames.
+bool BulletVolley2D::show_animation_frame(Ref<Texture2D> frame) {
+	if (!has_connections(CachedStringNames2D::get().texture_changed)) {
+		set_texture(frame);
+		return false;
+	}
+	note_user_code(); // inside the sweep: graze lists re-validate
+	guarded_user_call2d(this, emit_guard, [&]() { set_texture(frame); });
+	return true;
+}
+
+bool BulletVolley2D::advance_sprite_animation(double delta) {
 	const int64_t frame_count = (int64_t)anim.frames.size();
 	// One looping frame never changes; one frame without loop finishes after
 	// its time, like AnimatedSprite2D.
 	if (frame_count < 1 || (frame_count == 1 && anim.loop) || !is_active || anim_paused || anim_finished || anim.held) {
-		return;
+		return false;
 	}
 	if (!Math::is_finite(delta) || delta <= 0.0) {
-		return;
+		return false;
 	}
 	if (delta > 0.5) {
 		delta = 0.5; // clamp hitch spikes so one tick can't fast-forward whole anims
 	}
 	anim_frame_time_left -= delta;
+	const int shown_frame = anim_frame_index;
 	int strides = 0;
 	while (anim_frame_time_left <= 0.0) {
 		if (++strides > 8) {
@@ -79,17 +93,18 @@ void BulletVolley2D::advance_sprite_animation(double delta) {
 					// after this call (on `this`: the signal lives on the volley).
 					anim_finished_event_pending = true;
 				}
-				return;
+				break;
 			}
 		}
 		anim_frame_index = next;
-		set_texture(anim.frames[anim_frame_index]);
 		anim_frame_time_left += anim.secs[anim_frame_index];
 		// Guard against zero-length frames looping forever in one tick.
 		if (anim.secs[anim_frame_index] <= 0.0) {
 			break;
 		}
 	}
+	// The frame this tick ends on (a hitch may step over several), last.
+	return anim_frame_index != shown_frame && show_animation_frame(anim.frames[anim_frame_index]);
 }
 
 Ref<Resource> BulletVolley2D::bullet_get_custom_data(int bullet_index) const {
@@ -168,13 +183,6 @@ void BulletVolley2D::clear_applied_instance_shader_overrides() {
 		}
 	}
 	applied_instance_shader_keys.clear();
-}
-
-void BulletVolley2D::disconnect_sprite_animation_connections() {
-	for (const Dictionary &connection : get_signal_connection_list("sprite_animation_finished")) {
-		const Callable callable = connection["callable"];
-		disconnect("sprite_animation_finished", callable);
-	}
 }
 
 double BulletVolley2D::get_fade_in_sec() const {
@@ -397,14 +405,14 @@ bool BulletVolley2D::rebuild_sprite_animation(const Ref<SpriteFrames> &p_sprite_
 	anim_name = name;
 	anim = std::move(baked);
 	if (keep_position) {
-		set_texture(anim.frames[anim_frame_index]);
+		show_animation_frame(anim.frames[anim_frame_index]);
 		return true;
 	}
 	anim_paused = false;
 	anim_finished = false;
 	anim_frame_index = 0;
 	anim_frame_time_left = anim.secs[0];
-	set_texture(anim.frames[0]);
+	show_animation_frame(anim.frames[0]);
 	return true;
 }
 
@@ -441,7 +449,7 @@ bool BulletVolley2D::restart_sprite_animation() {
 	anim_frame_time_left = anim.secs[0];
 	anim_paused = false;
 	anim_finished = false;
-	set_texture(anim.frames[0]);
+	show_animation_frame(anim.frames[0]);
 	return true;
 }
 
@@ -457,7 +465,7 @@ bool BulletVolley2D::set_sprite_frame(int frame) {
 	anim_frame_index = frame;
 	anim_frame_time_left = anim.secs[frame];
 	anim_finished = false;
-	set_texture(anim.frames[frame]);
+	show_animation_frame(anim.frames[frame]);
 	return true;
 }
 

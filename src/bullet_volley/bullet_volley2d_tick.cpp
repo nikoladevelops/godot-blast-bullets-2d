@@ -85,8 +85,11 @@ void BulletVolley2D::tick(double delta) {
 			return;
 		}
 	}
-	// 4. Sprite animation (may emit sprite_animation_finished, live).
-	advance_sprite_animation(delta);
+	// 4. Sprite animation (may emit Godot's texture_changed and
+	// sprite_animation_finished, live).
+	if (advance_sprite_animation(delta) && (!tick_may_continue(self_id) || !is_active)) {
+		return;
+	}
 	if (anim_finished_event_pending) {
 		anim_finished_event_pending = false;
 		note_user_code();

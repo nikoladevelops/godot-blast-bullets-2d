@@ -319,13 +319,13 @@ func test_reset_deferred_from_a_hit_handler_keeps_one_debugger_node() -> void:
 func test_freeing_the_pool_clears_it_before_running_deletion_callbacks() -> void:
 	var data := H.make_volley_data(1, 0.0, 30.0)
 	var v: BulletVolley2D = factory.spawn_volley(data)
-	var seen := []
-	v.tree_exiting.connect(func() -> void:
-		if seen.is_empty():
-			seen.append(int(factory.debug_get_bullets_pool_amount())))
 	v.disable_bullet(0)
 	await idle(1)
 	assert_true(v.is_pooled(), "pooled")
+	var seen := []
+	v.tree_exiting.connect(func() -> void: # on the pooled handle: the pool drops a life's own listeners
+		if seen.is_empty():
+			seen.append(int(factory.debug_get_bullets_pool_amount())))
 	assert_eq(int(factory.debug_get_bullets_pool_amount()), 1, "one pooled entry")
 	factory.free_bullets_pool()
 	assert_eq(seen, [0], "the bucket was cleared before the deletion callback ran")

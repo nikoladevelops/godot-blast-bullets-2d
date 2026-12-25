@@ -215,6 +215,31 @@ func test_the_pool_drops_what_a_script_added_to_the_laser() -> void:
 	fresh.free()
 
 
+## Like a volley's: also the signals a laser inherits from Godot (draw,
+## visibility_changed...).
+func test_a_reused_laser_drops_the_listeners_of_every_signal() -> void:
+	var l := _fire(_data())
+	var heard: Array = []
+	var names: Array = []
+	for s in l.get_signal_list():
+		var sig := str(s.name)
+		var argc := (s.args as Array).size()
+		var listen := func() -> void: heard.append(sig)
+		l.connect(sig, listen.unbind(argc) if argc > 0 else listen)
+		names.append(sig)
+	assert_gt(names.size(), 14, "the inherited signals are in the list: %s" % str(names))
+	l.end_laser(true)
+	for i in 30:
+		await idle(1)
+		if factory.debug_get_laser_pool_amount() > 0:
+			break
+	assert_eq(names.filter(func(sig: String) -> bool: return l.has_connections(sig)), [], "a pooled laser keeps no listener")
+	heard.clear()
+	assert_eq(_fire(_data()), l, "the pool handed out the same laser")
+	await idle(3)
+	assert_eq(heard, [], "nothing of the new life reached the old owner")
+
+
 ## Whatever a script did to a live laser ends with that life: every write, the
 ## laser ended in the same frame or after a tick, then the next life compared
 ## with a fresh laser's (right after the shot and after each of two ticks).

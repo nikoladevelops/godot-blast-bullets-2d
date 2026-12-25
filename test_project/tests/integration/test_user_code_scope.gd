@@ -8,8 +8,9 @@ extends BlastTest
 ## pickup collect callback, a target's script getters (aimed get_velocity, a
 ## bounce target's velocity), a scripted Resource whose last Ref the plugin
 ## drops, the SceneTree node_added handlers of the nodes the plugin adds, and
-## the visibility_changed handlers of a volley and a laser. Outside any of
-## those, the scope is closed (game code runs outside it).
+## every signal Godot itself emits while the plugin works on one of its nodes
+## (visibility_changed, texture_changed, the container's child_order_changed).
+## Outside any of those, the scope is closed (game code runs outside it).
 
 var log: Array = []
 
@@ -201,6 +202,110 @@ func test_visibility_handlers_of_a_volley_and_a_laser_run_in_scope() -> void:
 		if log.size() >= 2:
 			break
 	_assert_all_in_scope(["volley visibility_changed", "laser visibility_changed"])
+
+
+## Godot emits signals of its own when the plugin writes to a node (a new
+## texture, a new child order, a new material...). Every signal of every
+## volley, laser, sound voice and container is hooked, for every life, while
+## all features play at once: none may run outside the scope.
+func test_every_signal_godot_emits_for_the_plugin_runs_in_scope() -> void:
+	var hook := func(node: Node) -> void:
+		for s in node.get_signal_list():
+			var sig := str(s.name)
+			# Godot's own frame draws, not a plugin call.
+			if sig == "draw":
+				continue
+			var argc := (s.args as Array).size()
+			var tag := "%s.%s" % [node.name if node.get_class() in ["Node", "Node2D"] else node.get_class(), sig]
+			var note := func() -> void: _record(tag)
+			node.connect(sig, note.unbind(argc) if argc > 0 else note)
+	var ours := func(node: Node) -> bool:
+		return node is LaserVolley2D or (node.get_parent() == factory and node.name != &"BulletAttachmentsContainer") or node.get_parent() == factory.get_node_or_null("SoundVoices")
+	var on_added := func(node: Node) -> void:
+		if ours.call(node):
+			hook.call(node)
+	for child in factory.get_children():
+		if ours.call(child):
+			hook.call(child)
+	get_tree().node_added.connect(on_added)
+	factory.volley_spawned.connect(func(volley: BulletVolley2D, _spawner: Object) -> void: hook.call(volley)) # every life: the pool drops listeners
+	var problems: Array = await FeatureMix.run_twice(self, FeatureMix.KITCHEN_SINK, 5)
+	get_tree().node_added.disconnect(on_added)
+	assert_eq(problems, [], "the mix itself is clean")
+	_assert_all_in_scope(["BulletVolley2D.texture_changed", "BulletVolley2D.visibility_changed", "BulletVolleysContainer.child_order_changed"])
+
+
+## What a handler there may do. A volley shows its next frame inside the tick:
+## a factory freed there is gone after the frame, and the tick never touches
+## freed memory. (free() of the factory from its CONTAINER's own
+## child_order_changed is Godot's boundary: it deletes the emitting node, and
+## plain nodes crash the same way. queue_free() is the way there, below.)
+func test_freeing_the_factory_from_a_frame_change(way: String = use_parameters(["free", "release", "queue_free"])) -> void:
+	var f := BulletFactory2D.new()
+	add_child(f)
+	await idle(1)
+	var d := H.make_volley_data(3, 50.0, 30.0)
+	d.sprite_frames = H.make_effect_frames(6, 30.0)
+	for i in 2:
+		var v: BulletVolley2D = f.spawn_volley(d)
+		v.texture_changed.connect(func() -> void:
+			if is_instance_valid(f) and not f.is_queued_for_deletion():
+				_record("texture_changed")
+				if way == "free":
+					f.free()
+				elif way == "release":
+					BulletFactory2D.debug_free_like_release(f)
+				else:
+					f.queue_free())
+	await idle(6)
+	_assert_all_in_scope(["texture_changed"])
+	assert_false(is_instance_valid(f), "the factory is gone")
+
+
+## A reused volley moves to the top of its container: a handler of that move
+## that clears the bullets, or queues the factory for deletion, ends the spawn
+## there (nothing is handed out, a cleared volley stays hidden in the pool and
+## plays nothing of its last life), and a structural call is refused.
+func test_the_reorder_of_a_reused_volley_honors_its_handlers(how: String = use_parameters(["clear", "queue_free", "reset"])) -> void:
+	var f := BulletFactory2D.new()
+	add_child(f)
+	await idle(1)
+	var last_life := H.make_volley_data(3, 0.0, 30.0)
+	last_life.effect_layers = [H.make_effect_layer(EffectLayerData2D.EFFECT_ON_CLEAR)] as Array[EffectLayerData2D]
+	var pooled: Array = [f.spawn_volley(last_life), f.spawn_volley(last_life)]
+	f.clear_active_bullets()
+	await idle(1)
+	f.debug_set_effect_log_enabled(true)
+	f.debug_clear_effect_log()
+	var d := H.make_volley_data(3, 0.0, 30.0)
+	var container := f.get_node("BulletVolleysContainer")
+	container.child_order_changed.connect(func() -> void:
+		if log.is_empty():
+			_record("child_order_changed")
+			if how == "clear":
+				f.clear_active_bullets()
+			elif how == "queue_free":
+				f.queue_free()
+			else:
+				f.reset())
+	var got: Array = []
+	for i in 2: # the first may be the last child already: no move, no signal
+		got.append(f.spawn_volley(d) != null)
+		if not log.is_empty():
+			break
+	_assert_all_in_scope(["child_order_changed"])
+	assert_eq(got.back(), how == "reset", "what the spawn handed out")
+	if how == "reset":
+		expect_error_sequence(["BulletFactory2D.reset: can't run inside a BlastBullets2D callback (a signal handler, an attachment or timer callback, a resource being released) or the physics query flush. Use call_deferred(\"reset\", ...) or reset_deferred()."])
+	assert_eq(f.is_queued_for_deletion(), how == "queue_free")
+	if how == "clear":
+		assert_eq(f.debug_get_effect_log(), [], "no effect of the last life")
+		for v in pooled:
+			assert_eq(v.visible, not v.is_pooled(), "only a flying volley is shown")
+	if how != "queue_free":
+		assert_true(f.debug_assert_no_dangling().get("ok", false), "books ok")
+		f.queue_free()
+	await idle(2)
 
 
 ## A tree signal of a node the plugin adds is a callback like any other: a

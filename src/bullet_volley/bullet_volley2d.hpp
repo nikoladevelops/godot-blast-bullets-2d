@@ -318,7 +318,10 @@ public:
 	// Advances the SpriteFrames animation baked in anim.
 	// Hot path: plain countdown + index + one set_texture. No SpriteFrames calls here.
 	// Texture swaps are interpolation-exempt (interpolation only lerps transforms).
-	void advance_sprite_animation(double delta);
+	// True when user code ran (a texture_changed handler): re-check the volley.
+	bool advance_sprite_animation(double delta);
+	// set_texture under the user-code guard; true when a handler listened.
+	bool show_animation_frame(Ref<Texture2D> frame);
 	TypedArray<bool> get_all_bullets_status();
 	bool is_bullet_status_enabled(int bullet_index);
 
@@ -1447,7 +1450,6 @@ public:
 	// Drops user connections to sprite_animation_finished: pooled instances carry them
 	// across owners. Used by enable_volley AND the enable_bullet wake path (a wake
 	// re-activates a pooled instance outside the pool pop, so it needs the same cleanup).
-	void disconnect_sprite_animation_connections();
 
 	// LIFE STATES (see bullet_volley2d.cpp): ACTIVE / PARKED (drained with
 	// auto-pooling off: frozen, owned, wakeable) / POOLED (drained with

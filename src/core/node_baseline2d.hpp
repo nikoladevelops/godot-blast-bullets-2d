@@ -5,6 +5,7 @@
 #include "core/cached_string_names2d.hpp"
 
 #include <godot_cpp/classes/canvas_item.hpp>
+#include <godot_cpp/classes/class_db_singleton.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 
 namespace BlastBullets2D {
@@ -25,6 +26,32 @@ inline void strip_user_decorations2d(Node2D *node) {
 	const TypedArray<StringName> meta_keys = node->get_meta_list();
 	for (int m = 0; m < meta_keys.size(); ++m) {
 		node->remove_meta(meta_keys[m]);
+	}
+}
+
+// Signal listeners, on Godot's signals too (draw, visibility_changed,
+// texture_changed, tree_exiting...): they belong to the life that connected
+// them. Call it after free_user_children2d: Godot connects a child's viewport
+// to its parent's child_order_changed and takes that back itself.
+inline void drop_signal_listeners2d(Node2D *node, const StringName &class_name, std::vector<StringName> &names) {
+	if (names.empty()) {
+		const TypedArray<Dictionary> signals = ClassDBSingleton::get_singleton()->class_get_signal_list(class_name);
+		names.reserve((size_t)signals.size());
+		for (int64_t i = 0; i < signals.size(); ++i) {
+			names.push_back(((Dictionary)signals[i])["name"]);
+		}
+	}
+	for (const StringName &name : names) {
+		if (!node->has_connections(name)) {
+			continue; // the common release: no array built
+		}
+		const TypedArray<Dictionary> connections = node->get_signal_connection_list(name);
+		for (int64_t i = 0; i < connections.size(); ++i) {
+			const Callable callable = ((Dictionary)connections[i])["callable"];
+			if (node->is_connected(name, callable)) { // a dropped Callable is user code: it may disconnect others
+				node->disconnect(name, callable);
+			}
+		}
 	}
 }
 
