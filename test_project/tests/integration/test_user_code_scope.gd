@@ -308,6 +308,29 @@ func test_the_reorder_of_a_reused_volley_honors_its_handlers(how: String = use_p
 	await idle(2)
 
 
+## Pool time drops the listeners of the life: an object only a dropped listener
+## held dies there, and its script destructor is user code like any other.
+func test_an_object_bound_to_a_dropped_listener_dies_in_scope(who: String = use_parameters(["volley", "laser"])) -> void:
+	var gd := GDScript.new()
+	gd.source_code = "extends RefCounted\nvar victim := 0\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE:\n\t\tEngine.get_meta(&'ucs_log').append(['listener', BulletFactory2D.debug_in_user_code_scope()])\n\t\tBulletFactory2D.debug_free_like_release(instance_from_id(victim))\n"
+	gd.reload()
+	var node: Node2D
+	if who == "laser":
+		node = factory.spawn_laser(H.make_laser(0.0, 0.0, 0.1, 0.0, 50.0), [Transform2D()])
+	else:
+		node = factory.spawn_volley(H.make_volley_data(2, 0.0, 0.1))
+	var listen := func() -> void: # its own frame: no temporary keeps the object alive
+		var bound = gd.new()
+		bound.victim = node.get_instance_id()
+		node.draw.connect((func(_bound) -> void: pass).bind(bound))
+	listen.call()
+	handle_events(factory)
+	await idle(20)
+	_assert_all_in_scope(["listener"])
+	assert_false(is_instance_valid(node), "freed by the destructor: refused there, gone after the frame")
+	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books ok")
+
+
 ## A tree signal of a node the plugin adds is a callback like any other: a
 ## structural call there is refused (a reset() from node_added while
 ## spawn_laser added the laser used to run, tearing the factory down under
