@@ -1,0 +1,108 @@
+#pragma once
+
+#include "laser/laser_geometry2d.hpp"
+
+#include <godot_cpp/classes/physics_direct_space_state2d.hpp>
+#include <godot_cpp/classes/physics_ray_query_parameters2d.hpp>
+#include <godot_cpp/classes/physics_shape_query_parameters2d.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/rect2.hpp>
+#include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
+#include <godot_cpp/variant/vector2.hpp>
+
+#include <cstdint>
+#include <vector>
+
+namespace BlastBullets2D {
+using namespace godot;
+
+class BulletFactory2D;
+
+// Physics queries that never lose a target behind the plugin's own bullets
+// (laser hits and walls, continuous collision, sound occlusion).
+//
+// Every bullet is a shape in the physics space, and Godot's space queries
+// have two limits a bullet cloud fills up:
+//   - a query looks at no more than 2048 shapes its box (a ray: its line)
+//     touches, picked BEFORE the collision mask is applied: a target can be
+//     cut off by bullets the query could never hit;
+//   - max_results counts every match, and a bullet area on the query's mask
+//     is one (it carries no instance: never a target).
+// The crowd counts the live bullets per coarse cell (once per sweep, and only
+// past SAFE_SHAPES of them) so a query can be cut into pieces small enough to
+// be complete, and hands the bullet areas over as the query's exclude list
+// when they used up its results. Below SAFE_SHAPES bullets every call is the
+// plain Godot query.
+class BulletCrowd2D {
+public:
+	static constexpr int QUERY_LIMIT = 2048; // GodotSpace2D::INTERSECTION_QUERY_MAX
+	// Bullets a query may meet: the rest is for the game's own shapes and for
+	// bullets that moved since the physics server last read them.
+	static constexpr int SAFE_SHAPES = QUERY_LIMIT / 2;
+	// A piece this short is asked as it is: more than QUERY_LIMIT bullets
+	// stacked on one spot are Godot's own limit.
+	static constexpr real_t MIN_PIECE = 16.0;
+
+	// Counts the bullets in `factory`'s physics space unless this sweep did.
+	void refresh(const BulletFactory2D &factory);
+
+	// Whether a query box / ray surely sees everything it touches.
+	bool fits(const Rect2 &box) const { return total <= SAFE_SHAPES || count_in_box(box) <= SAFE_SHAPES; }
+	bool fits_line(const Vector2 &from, const Vector2 &to) const { return total <= SAFE_SHAPES || count_on_line(from, to) <= SAFE_SHAPES; }
+
+	// The first wall along from -> to, like intersect_ray (which it is, once,
+	// unless the line is crowded). Sets the query's from and to.
+	Dictionary intersect_ray(PhysicsDirectSpaceState2D *space, const Ref<PhysicsRayQueryParameters2D> &query, const Vector2 &from, const Vector2 &to) const;
+
+	// intersect_shape whose results are never used up by bullet areas (they
+	// go into the query's exclude list, which it keeps).
+	TypedArray<Dictionary> intersect_shape(const BulletFactory2D &factory, PhysicsDirectSpaceState2D *space, const Ref<PhysicsShapeQueryParameters2D> &query, int max_results);
+
+	// Runs piece(a, b) over from -> to, a box `half_width` wide on each side:
+	// the whole of it at once, or halves of halves while one is too crowded.
+	template <typename Piece>
+	void for_pieces(const Vector2 &from, const Vector2 &to, real_t half_width, const Piece &piece) const {
+		if (!fits(piece_box(from, to, half_width)) && segment_length2d(from, to) > MIN_PIECE) {
+			const Vector2 mid = from + (to - from) * (real_t)0.5;
+			if (mid.is_finite() && mid != from && mid != to) {
+				for_pieces(from, mid, half_width, piece);
+				for_pieces(mid, to, half_width, piece);
+				return;
+			}
+		}
+		piece(from, to);
+	}
+
+private:
+	struct Cell {
+		int32_t x = 0;
+		int32_t y = 0;
+		int count = 0; // 0 = a free slot of the table
+	};
+
+	uint64_t counted_sweep = UINT64_MAX;
+	int total = 0;
+	real_t cell_size = 32.0;
+	real_t reach = 0.0; // the largest bullet, plus what it may have moved
+	std::vector<Cell> table; // open addressing, at most half full
+	// Its occupied slots, side by side (the scans below run over all of them).
+	std::vector<float> cell_center_x;
+	std::vector<float> cell_center_y;
+	std::vector<int> cell_bullets;
+	TypedArray<RID> areas; // every active volley's area (listed on demand)
+	bool areas_listed = false;
+
+	template <typename Visit>
+	static void each_volley(const BulletFactory2D &factory, const Visit &visit);
+	size_t find_slot(int32_t x, int32_t y) const; // the cell's, or the free one it would take
+	// False when the bullets sit in more cells than the table takes.
+	bool count_cells(const BulletFactory2D &factory);
+	void list_areas(const BulletFactory2D &factory);
+	int count_in_box(const Rect2 &box) const;
+	int count_on_line(const Vector2 &from, const Vector2 &to) const;
+
+	static Rect2 piece_box(const Vector2 &a, const Vector2 &b, real_t half_width);
+};
+
+} // namespace BlastBullets2D

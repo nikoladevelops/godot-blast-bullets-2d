@@ -190,13 +190,11 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 			if (ray_query.is_null()) {
 				ray_query.instantiate();
 			}
-			ray_query->set_from(p);
-			ray_query->set_to(end);
 			ray_query->set_collision_mask((uint32_t)d->wall_mask);
 			ray_query->set_collide_with_bodies(true);
 			ray_query->set_collide_with_areas(false);
 			ray_query->set_hit_from_inside(false);
-			const Dictionary hit = space->intersect_ray(ray_query);
+			const Dictionary hit = factory->bullet_crowd().intersect_ray(space, ray_query, p, end);
 			if (!hit.is_empty()) {
 				const Vector2 q = hit["position"];
 				Vector2 n = hit["normal"];
@@ -395,13 +393,11 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 				if (ray_query.is_null()) {
 					ray_query.instantiate();
 				}
-				ray_query->set_from(b.head);
-				ray_query->set_to(to);
 				ray_query->set_collision_mask((uint32_t)d->wall_mask);
 				ray_query->set_collide_with_bodies(true);
 				ray_query->set_collide_with_areas(false);
 				ray_query->set_hit_from_inside(false);
-				const Dictionary hit = space->intersect_ray(ray_query);
+				const Dictionary hit = factory->bullet_crowd().intersect_ray(space, ray_query, b.head, to);
 				if (!hit.is_empty()) {
 					const Vector2 q = hit["position"];
 					Vector2 n = hit["normal"];
@@ -541,7 +537,7 @@ void LaserVolley2D::measure_tip_contacts() {
 		}
 		PhysicsServer2D::get_singleton()->shape_set_data(query_shape, Vector2(half, half));
 		shape_query->set_transform(Transform2D(dir.angle(), end));
-		const TypedArray<Dictionary> hits = space->intersect_shape(shape_query, Math::max(d->max_hits_per_beam, 1));
+		const TypedArray<Dictionary> hits = factory->bullet_crowd().intersect_shape(*factory, space, shape_query, Math::max(d->max_hits_per_beam, 1));
 		for (int h = 0; h < hits.size() && !b.tip_on_target; ++h) {
 			const uint64_t id = (uint64_t)(int64_t)(((Dictionary)hits[h])["collider_id"]);
 			for (const Contact &c : b.contacts) {
@@ -589,6 +585,8 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 		real_t dist;
 	};
 	std::vector<Found> found;
+	std::vector<uint64_t> segment_ids;
+	BulletCrowd2D &crowd = factory->bullet_crowd();
 	real_t offset = 0.0;
 	// A polyline (reflections, a bolt or curvy body) tests its segments in
 	// groups of 8 with one box first (the group's point bounds + the half
@@ -614,7 +612,8 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 				const real_t pad = half_width + (real_t)1.0; // 1 px more: a touch at the edge is never lost
 				ps->shape_set_data(query_shape, (hi - lo) * (real_t)0.5 + Vector2(pad, pad));
 				shape_query->set_transform(Transform2D(0.0, (lo + hi) * (real_t)0.5));
-				if (space->intersect_shape(shape_query, 1).is_empty()) {
+				// (A group box in a crowd may miss a target: its segments are asked.)
+				if (crowd.fits(Rect2(lo - Vector2(pad, pad), hi - lo + Vector2(pad, pad) * (real_t)2.0)) && space->intersect_shape(shape_query, 1).is_empty()) {
 					for (size_t q = k; q <= last; ++q) {
 						const real_t seg = segment_length2d(b.points[q - 1], b.points[q]);
 						if (seg > (real_t)0.0) {
@@ -641,42 +640,60 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 			// it is INF and the rest of the beam keeps finite distances.
 			continue;
 		}
-		ps->shape_set_data(query_shape, box_extents);
-		shape_query->set_transform(box_pose);
-		const TypedArray<Dictionary> hits = space->intersect_shape(shape_query, d->max_hits_per_beam);
-		for (int h = 0; h < hits.size(); ++h) {
-			const Dictionary hit = hits[h];
-			const uint64_t id = (uint64_t)(int64_t)hit["collider_id"];
-			// A bullet volley's area carries no instance (collider null): bullets
-			// are never laser targets (pinned in test_laser_pierce).
-			Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(id)));
-			if (node == nullptr || hit_target_gone2d(node)) {
-				continue;
-			}
-			if (d->wall_mask != 0 && Object::cast_to<Area2D>(node) == nullptr) {
-				const CollisionObject2D *co = Object::cast_to<CollisionObject2D>(node);
-				if (co != nullptr && (co->get_collision_layer() & (uint32_t)d->wall_mask) != 0) {
-					continue; // a wall (a body on wall_mask) stops the beam, it is never a target
+		// One query for the whole segment; in a crowd of bullets, pieces of it
+		// (BulletCrowd2D). A target two pieces touch is found once, and
+		// max_hits_per_beam stays the segment's limit.
+		segment_ids.clear();
+		crowd.for_pieces(a, c, half_width, [&](const Vector2 &from, const Vector2 &to) {
+			if (from != a || to != c) {
+				if (!laser_query_box2d(from, to, segment_length2d(from, to), half_width, box_pose, box_extents)) {
+					return;
 				}
 			}
-			const Vector2 at = node->get_global_position();
-			const real_t along = Math::clamp((at - a).x * axis.x + (at - a).y * axis.y, (real_t)0.0, seg);
-			const real_t dist = offset + along;
-			bool known = false;
-			for (Found &f : found) {
-				if (f.id == id) {
-					known = true;
-					if (dist < f.dist) {
-						f.dist = dist;
-						f.pos = a + axis * along;
+			ps->shape_set_data(query_shape, box_extents);
+			shape_query->set_transform(box_pose);
+			const TypedArray<Dictionary> hits = crowd.intersect_shape(*factory, space, shape_query, d->max_hits_per_beam);
+			for (int h = 0; h < hits.size(); ++h) {
+				const Dictionary hit = hits[h];
+				const uint64_t id = (uint64_t)(int64_t)hit["collider_id"];
+				// A bullet volley's area carries no instance (collider null): bullets
+				// are never laser targets (pinned in test_laser_pierce).
+				Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(id)));
+				if (node == nullptr || hit_target_gone2d(node)) {
+					continue;
+				}
+				if (d->wall_mask != 0 && Object::cast_to<Area2D>(node) == nullptr) {
+					const CollisionObject2D *co = Object::cast_to<CollisionObject2D>(node);
+					if (co != nullptr && (co->get_collision_layer() & (uint32_t)d->wall_mask) != 0) {
+						continue; // a wall (a body on wall_mask) stops the beam, it is never a target
 					}
+				}
+				if (std::find(segment_ids.begin(), segment_ids.end(), id) != segment_ids.end()) {
+					continue; // another shape of it, or another piece found it
+				}
+				if ((int)segment_ids.size() >= d->max_hits_per_beam) {
 					break;
 				}
+				segment_ids.push_back(id);
+				const Vector2 at = node->get_global_position();
+				const real_t along = Math::clamp((at - a).x * axis.x + (at - a).y * axis.y, (real_t)0.0, seg);
+				const real_t dist = offset + along;
+				bool known = false;
+				for (Found &f : found) {
+					if (f.id == id) {
+						known = true;
+						if (dist < f.dist) {
+							f.dist = dist;
+							f.pos = a + axis * along;
+						}
+						break;
+					}
+				}
+				if (!known) {
+					found.push_back({ id, a + axis * along, dist });
+				}
 			}
-			if (!known) {
-				found.push_back({ id, a + axis * along, dist });
-			}
-		}
+		});
 		offset += seg;
 	}
 	std::sort(found.begin(), found.end(), [](const Found &x, const Found &y) {

@@ -919,6 +919,7 @@ src/
   factory/bullet_factory2d_flock.cpp      the per-sweep flock pass over the volley snapshot + debug_get_flock_stats (§23)
   factory/bullet_factory2d_clash.cpp      the clash pass (bullets against bullets and beams) + debug_get_clash_stats (§33)
   factory/flock_solver2d.cpp              FlockSolver2D: gather, exact spatial hash grid, one steering vector per bullet; FlockConfig2D, FlockView2D
+  factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/bullet_factory2d_lasers.cpp     spawn_laser(+_span), the laser list and pool, tick_lasers, redraws, clears (§27)
   factory/bullet_factory2d_emitter.cpp    the emitter-bullet queue and flush_emits (§28); factory/emit_queue2d.hpp its plain data
   factory/bullet_factory2d_bindings.cpp   _bind_methods
@@ -1386,6 +1387,7 @@ replayed once on resume.
 | A split child that user code inside its spawn (`node_added`, attachment callbacks) detached or handed to another spawner is not aimed or tracked by the old owner (it falls back to the parent's homing) | `spawner/test_spawner_split` |
 | The owner spawner's homing-reach forward skips a bullet the volley's own reached handler took out | `volley/test_volley_signal_timing` |
 | A factory follows a World2D swapped under it (a SubViewport given a new `world_2d`): checked once per sweep and at every bullet / laser spawn, so no spawn hands the server the freed space and flying volleys move along | `factory/test_factory_world` |
+| The plugin's own physics queries (laser hits, group boxes, tips and walls, continuous collision, sound occlusion) never lose a target behind the plugin's own bullets: Godot looks at 2048 shapes per query, picked BEFORE the mask, and a bullet area on the query's mask takes a result slot (33 default bullets once hid every target from a default laser). `BulletCrowd2D` (`factory/bullet_crowd2d.*`) counts the bullets per cell once per sweep past 1024 of them, cuts a crowded query into pieces and excludes bullet areas once they fill the results. EVERY new space query goes through `factory->bullet_crowd()`. Godot's own limit stays: more than 2048 bullets stacked within ~16 px | `integration/test_crowded_queries` |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`

@@ -78,6 +78,22 @@ real_t BulletVolley2D::clash_bullet_radius(int bullet_index) const {
 	return Math::is_finite(r) && r > (real_t)0.0 ? r : (real_t)0.0;
 }
 
+real_t BulletVolley2D::get_crowd_reach() const {
+	const std::vector<int> &live = all_bullets_enabled_set.get_active_indexes();
+	if (live.empty() || live[0] < 0 || live[0] >= (int)all_cached_instance_transforms.size()) {
+		return 0.0;
+	}
+	const Vector2 scale = all_cached_instance_transforms[live[0]].get_scale().abs();
+	real_t bound = cached_circle_radius;
+	if (cached_effective_shape_type == PhysicsServer2D::SHAPE_RECTANGLE) {
+		bound = cached_rect_size.length() * (real_t)0.5; // the corner
+	} else if (cached_effective_shape_type == PhysicsServer2D::SHAPE_CAPSULE) {
+		bound = Math::max(cached_capsule_height * (real_t)0.5, cached_capsule_radius);
+	}
+	const real_t reach = bound * Math::max(scale.x, scale.y) + cache_collision_shape_offset.length();
+	return Math::is_finite(reach) && reach > (real_t)0.0 ? reach : (real_t)0.0;
+}
+
 bool BulletVolley2D::clash_bounce(int bullet_index, const Vector2 &normal, real_t strength, real_t push) {
 	if (bullet_index < 0 || bullet_index >= amount_bullets || bullet_index >= (int)all_cached_direction.size() || bullet_index >= (int)all_cached_speed.size() || bullet_index >= (int)all_cached_velocity.size() || bullet_index >= (int)all_cached_instance_origin.size() || bullet_index >= (int)all_cached_instance_transforms.size()) {
 		return false;

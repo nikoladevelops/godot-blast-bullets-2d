@@ -3287,6 +3287,9 @@ public:
 	bool clash_hit(int bullet_index, int durability);
 	// The bullet's clash size: its shape's bounding radius times its scale.
 	real_t clash_bullet_radius(int bullet_index) const;
+	// How far a bullet's hitbox reaches from its origin (the first live one's
+	// scale; BulletCrowd2D's estimate).
+	real_t get_crowd_reach() const;
 
 	// SPLITTING (bullet_volley2d_split.cpp; the spawns are the factory's
 	// flush_splits). An armed volley holds a SplitConfig2D (the chain + the

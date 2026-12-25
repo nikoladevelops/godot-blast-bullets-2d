@@ -36,6 +36,7 @@
 #include "data/effect_layer_data2d.hpp"
 #include "data/laser_data2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
+#include "factory/bullet_crowd2d.hpp"
 #include "factory/clash_pair_set2d.hpp"
 #include "factory/emit_queue2d.hpp"
 #include "factory/flock_solver2d.hpp"
@@ -93,6 +94,7 @@ private:
 	// private setters, so it is a friend instead of going through Godot binds.
 	friend class FactoryOperationGuard;
 	friend class BulletVolley2D; // note_volley_spawned from enable_volley
+	friend class BulletCrowd2D; // reads the volleys it counts
 
 public:
 	// Refuses a release-build free() while this node emits (core/emit_guard2d.hpp).
@@ -1175,6 +1177,16 @@ private:
 	std::vector<VolleyIterationEntry> timer_iteration_scratch;
 	GrazeDetector2D graze_default_detector{ 0 };
 	SoundMixer2D sound_mixer;
+	// The plugin's own physics queries go through it (factory/bullet_crowd2d.hpp).
+	BulletCrowd2D query_crowd;
+
+public:
+	BulletCrowd2D &bullet_crowd() {
+		query_crowd.refresh(*this);
+		return query_crowd;
+	}
+
+private:
 	FlockSolver2D flock_solver;
 	int flock_armed_volleys = 0;
 	// ---- Clashes (bullet_factory2d_clash.cpp).

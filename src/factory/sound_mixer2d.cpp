@@ -814,7 +814,7 @@ static float occlusion_penalty_for2d(BulletFactory2D &factory, const SoundMix2D 
 		return 0.0f;
 	}
 	Ref<PhysicsRayQueryParameters2D> query = PhysicsRayQueryParameters2D::create(from, to, (uint32_t)sound->occlusion_mask);
-	const Dictionary hit = space->intersect_ray(query);
+	const Dictionary hit = factory.bullet_crowd().intersect_ray(space, query, from, to);
 	return hit.is_empty() ? 0.0f : (float)sound->occlusion_db;
 }
 

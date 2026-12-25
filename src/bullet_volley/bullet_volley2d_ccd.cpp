@@ -6,7 +6,7 @@
 // that touches one. The next physics step then reports the overlap through the
 // normal pipeline (hits, bounces, dedup, signals): nothing is synthesized.
 // No user code runs here (physics queries only). Off by default: it costs one
-// shape query per fast bullet per tick.
+// shape query per fast bullet per tick (more in a crowd: BulletCrowd2D).
 
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "bullet_volley/bullet_volley2d_internal.hpp"
@@ -24,19 +24,22 @@ using namespace godot;
 namespace BlastBullets2D {
 
 namespace {
-constexpr int CCD_MAX_RESULTS = 32;
+constexpr int CCD_FIRST_RESULTS = 32; // a query full of them is asked again for all
 constexpr int CCD_MAX_SAMPLES = 64;
 constexpr int CCD_REFINE_STEPS = 6;
 constexpr int CCD_MAX_NARROW_STEPS = 32; // halvings of a very long path before sampling it
 } // namespace
 
-// The targets (instance ids, never 0: other bullet volleys' areas carry no
-// instance) the query shape touches; with `among`, only those in it. A
-// target queued for deletion (or inside one) is gone (the drain drops its hits too), so it
-// never stops a bullet.
-static void ccd_collect2d(PhysicsDirectSpaceState2D *space, const Ref<PhysicsShapeQueryParameters2D> &query, std::vector<uint64_t> &r_ids) {
-	r_ids.clear();
-	const TypedArray<Dictionary> hits = space->intersect_shape(query, CCD_MAX_RESULTS);
+// Adds the targets (instance ids, never 0: other bullet volleys' areas carry
+// no instance) the query shape touches. A target queued for deletion (or
+// inside one) is gone (the drain drops its hits too), so it never stops a
+// bullet.
+static void ccd_collect2d(BulletFactory2D &factory, PhysicsDirectSpaceState2D *space, const Ref<PhysicsShapeQueryParameters2D> &query, std::vector<uint64_t> &r_ids) {
+	BulletCrowd2D &crowd = factory.bullet_crowd();
+	TypedArray<Dictionary> hits = crowd.intersect_shape(factory, space, query, CCD_FIRST_RESULTS);
+	if (hits.size() >= CCD_FIRST_RESULTS) {
+		hits = crowd.intersect_shape(factory, space, query, BulletCrowd2D::QUERY_LIMIT);
+	}
 	for (int64_t k = 0; k < hits.size(); ++k) {
 		const Dictionary hit = hits[k];
 		const uint64_t id = (uint64_t)(int64_t)hit.get("collider_id", 0);
@@ -54,7 +57,7 @@ bool BulletVolley2D::ccd_overlaps(PhysicsDirectSpaceState2D *space, const Vector
 	ccd_query->set_shape(ccd_circle);
 	ccd_query->set_transform(Transform2D(0.0, at));
 	std::vector<uint64_t> ids;
-	ccd_collect2d(space, ccd_query, ids);
+	ccd_collect2d(*bullet_factory, space, ccd_query, ids);
 	if (r_found != nullptr) {
 		*r_found = ids;
 	}
@@ -70,7 +73,7 @@ bool BulletVolley2D::ccd_overlaps(PhysicsDirectSpaceState2D *space, const Vector
 }
 
 void BulletVolley2D::continuous_collision_pass() {
-	if (physics_server == nullptr || !area_space.is_valid() || ccd_prev_origin.size() < (size_t)amount_bullets) {
+	if (physics_server == nullptr || bullet_factory == nullptr || !area_space.is_valid() || ccd_prev_origin.size() < (size_t)amount_bullets) {
 		return;
 	}
 	PhysicsDirectSpaceState2D *space = physics_server->space_get_direct_state(area_space);
@@ -90,6 +93,17 @@ void BulletVolley2D::continuous_collision_pass() {
 	ccd_query->set_exclude(exclude);
 	std::vector<uint64_t> crossed;
 	std::vector<uint64_t> at_start;
+	// Everything a box `r` wide on each side of a -> b touches (in a crowd of
+	// bullets asked in pieces, so none is cut off).
+	auto sweep_box = [&](const Vector2 &a, const Vector2 &b, real_t angle, real_t r, std::vector<uint64_t> &r_ids) {
+		r_ids.clear();
+		bullet_factory->bullet_crowd().for_pieces(a, b, r, [&](const Vector2 &from, const Vector2 &to) {
+			ccd_box->set_size(Vector2((to - from).length(), r * (real_t)2.0));
+			ccd_query->set_shape(ccd_box);
+			ccd_query->set_transform(Transform2D(angle, (from + to) * (real_t)0.5));
+			ccd_collect2d(*bullet_factory, space, ccd_query, r_ids);
+		});
+	};
 	for (int i : all_bullets_enabled_set.get_active_indexes()) {
 		if (i < 0 || i >= amount_bullets || i >= (int)all_cached_instance_origin.size()) {
 			continue;
@@ -107,10 +121,7 @@ void BulletVolley2D::continuous_collision_pass() {
 			continue; // a slow step cannot skip anything its own size would not touch
 		}
 		// The swept box (the path, as wide as the bullet).
-		ccd_box->set_size(Vector2(len, r * (real_t)2.0));
-		ccd_query->set_shape(ccd_box);
-		ccd_query->set_transform(Transform2D(motion.angle(), (from + to) * (real_t)0.5));
-		ccd_collect2d(space, ccd_query, crossed);
+		sweep_box(from, to, motion.angle(), r, crossed);
 		if (crossed.empty()) {
 			continue;
 		}
@@ -129,10 +140,7 @@ void BulletVolley2D::continuous_collision_pass() {
 			const real_t mid = (span_lo + span_hi) * (real_t)0.5;
 			const Vector2 a = from + motion * span_lo;
 			const Vector2 b = from + motion * mid;
-			ccd_box->set_size(Vector2((b - a).length(), r * (real_t)2.0));
-			ccd_query->set_shape(ccd_box);
-			ccd_query->set_transform(Transform2D(motion.angle(), (a + b) * (real_t)0.5));
-			ccd_collect2d(space, ccd_query, at_start); // scratch: at_start is not read again
+			sweep_box(a, b, motion.angle(), r, at_start); // scratch: at_start is not read again
 			const bool hit = std::any_of(at_start.begin(), at_start.end(), [&](uint64_t id) { return std::find(crossed.begin(), crossed.end(), id) != crossed.end(); });
 			if (hit) {
 				span_hi = mid;
