@@ -770,7 +770,9 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	// pool again.
 	const int life = volley_generation;
 	note_user_code(); // user code inside the sweep (graze lists re-validate)
-	run_user_code2d([&]() { move_to_front(); }); // newest volley on top, like a fresh spawn
+	if (bullet_factory == nullptr || !factory_alive() || bullet_factory->newest_volleys_on_top) {
+		run_user_code2d([&]() { move_to_front(); }); // newest volley on top, like a fresh spawn
+	}
 	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
 		return false;
 	}

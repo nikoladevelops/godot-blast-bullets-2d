@@ -358,3 +358,26 @@ func test_freeing_a_volley_at_the_pattern_limit_costs_no_visible_time() -> void:
 	await idle(2)
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "books stay clean")
 	expect_no_errors()
+
+
+## Volleys overlap in tree order, the last child on top. A reused volley goes
+## there like a new one, unless newest_volleys_on_top is off: then it keeps its
+## place and no other node is renumbered (each move costs Godot every volley).
+func test_a_reused_volley_goes_on_top_unless_told_not_to(on_top: bool = use_parameters([true, false])) -> void:
+	assert_true(factory.newest_volleys_on_top, "the default")
+	factory.newest_volleys_on_top = on_top
+	var data := H.make_volley_data(3, 0.0, 60.0)
+	var volleys: Array[BulletVolley2D] = []
+	for k in 4:
+		volleys.append(factory.spawn_volley(data))
+	var first := volleys[0]
+	assert_eq(first.get_index(), 0, "drawn below the others")
+	var moves := [0]
+	first.get_parent().child_order_changed.connect(func() -> void: moves[0] += 1)
+	first.clear_all_bullets()
+	await idle(2)
+	var again := factory.spawn_volley(data)
+	assert_same(again, first, "the pool handed it out again")
+	assert_eq([again.get_index(), moves[0]], [3, 1] if on_top else [0, 0], "its place, and what it cost")
+	assert_true(again.visible, "shown either way")
+	assert_eq(volleys.map(func(v: BulletVolley2D) -> bool: return v.get_parent() == again.get_parent()), [true, true, true, true], "all in one container")

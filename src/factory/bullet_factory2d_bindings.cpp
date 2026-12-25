@@ -92,6 +92,9 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_physics_interpolation", "value"), &BulletFactory2D::set_physics_interpolation);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "physics_interpolation", PROPERTY_HINT_ENUM, "Off,On,Follow Project"), "set_physics_interpolation", "get_physics_interpolation");
 	ClassDB::bind_method(D_METHOD("is_physics_interpolation_active"), &BulletFactory2D::is_physics_interpolation_active);
+	ClassDB::bind_method(D_METHOD("get_newest_volleys_on_top"), &BulletFactory2D::get_newest_volleys_on_top);
+	ClassDB::bind_method(D_METHOD("set_newest_volleys_on_top", "value"), &BulletFactory2D::set_newest_volleys_on_top);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "newest_volleys_on_top"), "set_newest_volleys_on_top", "get_newest_volleys_on_top");
 	BIND_ENUM_CONSTANT(INTERPOLATION_OFF);
 	BIND_ENUM_CONSTANT(INTERPOLATION_ON);
 	BIND_ENUM_CONSTANT(INTERPOLATION_FOLLOW_PROJECT);

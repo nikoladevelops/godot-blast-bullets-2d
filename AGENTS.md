@@ -1750,6 +1750,10 @@ project's `.so`). For quick numeric comparisons load two
   (three queries and arithmetic) instead of asking box by box (~300 queries) took
   them from 0.8 to 0.15 ms in a 10k battle; Godot's own physics is ~0.1 ms there,
   so an own collision solver would win nothing.
+- `move_to_front` on every pooled reuse costs O(volleys): Godot renumbers the
+  siblings per move and sends one `canvas_item_set_draw_index` per volley per
+  frame. `BulletFactory2D.newest_volleys_on_top` off skips it: `emitter_storm`
+  with culling 2.05 -> 1.5 ms, `multi_spawner_pooled_8x` ~-8%.
 - An area that joins the space inserts its enabled shapes into the broadphase
   AT ONCE (`area_set_space`); a shape enabled or moved later is queued until the
   step, or until any `body_test_motion` (`move_and_slide`). So a shape that must

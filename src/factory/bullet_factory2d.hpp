@@ -662,6 +662,11 @@ public:
 		INTERPOLATION_FOLLOW_PROJECT = 2
 	};
 	PhysicsInterpolation physics_interpolation = INTERPOLATION_FOLLOW_PROJECT;
+	// Whether a volley reused from the pool moves in front of its siblings, as
+	// a new one is (Godot renumbers every volley node for it, every frame).
+	bool newest_volleys_on_top = true;
+	bool get_newest_volleys_on_top() const { return newest_volleys_on_top; }
+	void set_newest_volleys_on_top(bool value) { newest_volleys_on_top = value; }
 	// The effective state the volleys read (hot paths): physics_interpolation
 	// resolved by resolve_physics_interpolation().
 	bool use_physics_interpolation = false;
