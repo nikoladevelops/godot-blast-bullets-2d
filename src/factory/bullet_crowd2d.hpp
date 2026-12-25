@@ -95,12 +95,19 @@ private:
 	uint64_t counted_sweep = UINT64_MAX;
 	int total = 0;
 	real_t cell_size = 32.0;
-	real_t reach = 0.0; // the largest bullet, plus what it may have moved
+	real_t reach = 0.0; // the largest bullet in the cells, plus what it may have moved
 	std::vector<Cell> table; // open addressing, at most half full
 	// Its occupied slots, side by side (the scans below run over all of them).
 	std::vector<float> cell_center_x;
 	std::vector<float> cell_center_y;
 	std::vector<int> cell_bullets;
+	// Bullets that reach farther than MAX_CELL_REACH, one by one: a few huge
+	// ones never make every piece look crowded, thousands of them do.
+	static constexpr real_t MAX_CELL_REACH = 128.0;
+	static constexpr real_t MOVED = 16.0; // since the physics server read them
+	std::vector<float> huge_x;
+	std::vector<float> huge_y;
+	std::vector<float> huge_reach;
 	TypedArray<RID> areas; // every active volley's area (listed on demand)
 	bool areas_listed = false;
 

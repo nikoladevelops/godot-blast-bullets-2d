@@ -721,24 +721,31 @@ func test_frozen_bullets_are_hit_by_what_walks_into_them() -> void:
 	assert_gt(hits[plain].size(), 0, "it walked into some")
 
 
+## Godot 4.5 and 4.6 forget a position written to a RigidBody2D (plain nodes too).
+func _put(t: CollisionObject2D, at: Vector2) -> void:
+	t.position = at
+	if t is RigidBody2D:
+		PhysicsServer2D.body_set_state(t.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, Transform2D(0.0, at))
+
+
 ## How a target gets onto bullets that sleep, in one step.
 var arrivals := {
-	"jumps": func(t: CollisionObject2D) -> void: t.position = Vector2(100, -600),
+	"jumps": func(t: CollisionObject2D) -> void: _put(t, Vector2(100, -600)),
 	"appears": func(t: CollisionObject2D) -> void:
-		t.position = Vector2(100, -600)
+		_put(t, Vector2(100, -600))
 		add_child(t),
 	"is switched on": func(t: CollisionObject2D) -> void: (t.get_child(0) as CollisionShape2D).disabled = false,
 	"changes its layer": func(t: CollisionObject2D) -> void:
-		t.position = Vector2(100, -601)
+		_put(t, Vector2(100, -601))
 		t.collision_layer = 4,
 }
 ## And how it gets off them again.
 var departures := {
-	"jumps": func(t: CollisionObject2D) -> void: t.position = Vector2(100, 5000),
+	"jumps": func(t: CollisionObject2D) -> void: _put(t, Vector2(100, 5000)),
 	"appears": func(t: CollisionObject2D) -> void: t.get_parent().remove_child(t),
 	"is switched on": func(t: CollisionObject2D) -> void: (t.get_child(0) as CollisionShape2D).disabled = true,
 	"changes its layer": func(t: CollisionObject2D) -> void:
-		t.position = Vector2(100, -5000)
+		_put(t, Vector2(100, -5000))
 		t.collision_layer = 1 << 9,
 }
 
@@ -840,6 +847,26 @@ func test_a_target_among_thousands_of_other_shapes_is_never_overlooked() -> void
 			break
 	assert_eq(hits[plain].size(), 8, "every bullet met the target")
 	assert_eq(hits[factory], hits[plain], "culled ones too")
+
+
+## Hitboxes past 128 px are never culled, and enough of them on one spot hide
+## every target there from Godot's queries, wherever their centers are.
+func test_a_target_under_thousands_of_huge_hitboxes_is_never_overlooked() -> void:
+	_log_hits(factory)
+	_log_hits(plain)
+	_circle_at(Vector2(420, -600), 4, 20.0)
+	var huge := H.make_volley_data(2200, 0.0, 60.0)
+	huge.transforms = range(2200).map(func(i: int) -> Transform2D: return Transform2D(0.0, Vector2(420, -600) + Vector2.from_angle(TAU * i / 2200.0) * 420.0))
+	huge.collision_shape = H.make_circle_shape(500.0)
+	huge.collision_mask = 1 << 9 # nothing is on it
+	_spawn_twins(huge, 1)
+	_spawn_twins(_sleepers(), 2)
+	for frame in 300:
+		await idle(1)
+		if hits[factory] != hits[plain]:
+			break
+	assert_eq(hits[plain].size(), 8, "every small bullet met the target")
+	assert_eq(hits[factory], hits[plain], "culled ones too, in the same frames")
 
 
 ## Every shape Godot has, turned, stretched and skewed: BlastTest asks Godot

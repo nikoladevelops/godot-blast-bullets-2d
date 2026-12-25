@@ -68,6 +68,9 @@ void BulletCrowd2D::refresh(const BulletFactory2D &factory) {
 	cell_center_x.clear();
 	cell_center_y.clear();
 	cell_bullets.clear();
+	huge_x.clear();
+	huge_y.clear();
+	huge_reach.clear();
 	total = 0;
 	reach = 0.0;
 	// A sleeping bullet (CollisionCull2D) has no shape a query could meet.
@@ -78,15 +81,25 @@ void BulletCrowd2D::refresh(const BulletFactory2D &factory) {
 		return; // bullets alone never cut a query off: nothing to count
 	}
 	each_volley(factory, [this](const BulletVolley2D &volley) {
-		reach = Math::max(reach, volley.get_crowd_reach());
+		const real_t volley_reach = volley.get_crowd_reach();
+		if (volley_reach <= MAX_CELL_REACH) {
+			reach = Math::max(reach, volley_reach);
+			return;
+		}
+		const std::vector<Vector2> &positions = volley.all_cached_instance_origin;
+		for (int i : volley.all_bullets_enabled_set.get_active_indexes()) {
+			if (i >= 0 && i < (int)positions.size() && !volley.shape_sleeps(i)) {
+				huge_x.push_back((float)positions[i].x);
+				huge_y.push_back((float)positions[i].y);
+				huge_reach.push_back((float)(volley_reach + MOVED));
+			}
+		}
 	});
 	cell_size = 32.0;
 	while (!count_cells(factory)) {
 		cell_size *= (real_t)2.0; // bullets all over a large world: coarser cells
 	}
-	// A few huge bullets never make every piece look crowded; the rest is
-	// what a bullet may have moved since the physics server read it.
-	reach = Math::min(reach, (real_t)128.0) + (real_t)16.0;
+	reach += MOVED;
 	for (const Cell &cell : table) {
 		if (cell.count > 0) {
 			cell_center_x.push_back((float)(((double)cell.x + 0.5) * (double)cell_size));
@@ -109,6 +122,9 @@ bool BulletCrowd2D::count_cells(const BulletFactory2D &factory) {
 	const double inv_cell = 1.0 / (double)cell_size;
 	size_t occupied = 0;
 	each_volley(factory, [&](const BulletVolley2D &volley) {
+		if (volley.get_crowd_reach() > MAX_CELL_REACH) {
+			return; // (in the huge ones)
+		}
 		const std::vector<Vector2> &positions = volley.all_cached_instance_origin;
 		Cell *last = nullptr; // neighbours in a volley usually share a cell
 		for (int i : volley.all_bullets_enabled_set.get_active_indexes()) {
@@ -161,9 +177,15 @@ Rect2 BulletCrowd2D::piece_box(const Vector2 &a, const Vector2 &b, real_t half_w
 }
 
 int BulletCrowd2D::count_in_box(const Rect2 &box) const {
+	int count = 0;
+	const Vector2 middle = box.position + box.size * (real_t)0.5;
+	const float mx = (float)middle.x, my = (float)middle.y, bx = (float)(box.size.x * (real_t)0.5), by = (float)(box.size.y * (real_t)0.5);
+	for (size_t k = 0; k < huge_x.size(); ++k) {
+		const bool in = (std::fabs(huge_x[k] - mx) <= bx + huge_reach[k]) & (std::fabs(huge_y[k] - my) <= by + huge_reach[k]);
+		count += in ? 1 : 0;
+	}
 	const Vector2 lo = box.position - Vector2(reach, reach);
 	const Vector2 hi = box.position + box.size + Vector2(reach, reach);
-	int count = 0;
 	const double inv_cell = 1.0 / (double)cell_size;
 	const int32_t x0 = crowd_coord(lo.x, inv_cell);
 	const int32_t x1 = crowd_coord(hi.x, inv_cell);
@@ -209,6 +231,14 @@ int BulletCrowd2D::count_on_line(const Vector2 &from, const Vector2 &to) const {
 		const float aside = dx * uy - dy * ux;
 		const bool on = (along >= -r) & (along <= end) & (std::fabs(aside) <= r);
 		count += on ? cell_bullets[k] : 0;
+	}
+	for (size_t k = 0; k < huge_x.size(); ++k) {
+		const float dx = huge_x[k] - ax;
+		const float dy = huge_y[k] - ay;
+		const float along = dx * ux + dy * uy;
+		const float aside = dx * uy - dy * ux;
+		const bool on = (along >= -huge_reach[k]) & (along <= length + huge_reach[k]) & (std::fabs(aside) <= huge_reach[k]);
+		count += on ? 1 : 0;
 	}
 	return count;
 }

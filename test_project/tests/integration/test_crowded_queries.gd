@@ -138,6 +138,27 @@ func test_a_wall_stops_a_beam_behind_a_line_of_bullets(count: int = use_paramete
 	assert_almost_eq(points[1].x, 490.0, 0.01, "cut at the wall's face behind %d bullets" % count)
 
 
+## Hitboxes that reach far past their centers crowd a line and a box all the same.
+func test_a_beam_sees_past_thousands_of_huge_hitboxes() -> void:
+	var d := H.make_still_data(CROWD)
+	d.transforms = range(CROWD).map(func(i: int) -> Transform2D: return Transform2D(0.0, Vector2(i, 0)))
+	d.collision_shape = H.make_circle_shape(900.0)
+	d.collision_layer = 2
+	d.collision_mask = 0
+	factory.spawn_volley(d)
+	_moving_wall(Vector2(1300, 0), Vector2(20, 100), 8)
+	_moving_wall(Vector2(1200, 0), Vector2(20, 100), 4)
+	await idle(2)
+	var hits := [0]
+	factory.laser_hit.connect(func(_t: Object, _l: LaserVolley2D, _i: int, _p: Vector2) -> void: hits[0] += 1)
+	var beam := H.make_laser(0.0, 0.0, 1.0, 0.0, 2600.0)
+	beam.wall_mask = 8
+	var l := _fire(beam)
+	step_factory(1)
+	assert_almost_eq(l.get_beam_points(0)[1].x, 1290.0, 0.01, "cut at the wall's face")
+	assert_eq(hits[0], 1, "the target in front of it is hit")
+
+
 func test_a_reflecting_beam_keeps_its_corners_in_a_crowd(count: int = use_parameters([0, CROWD])) -> void:
 	if count > 0:
 		_cloud(count, _line(Vector2(10, 10), Vector2(470, 470), count), 2)
