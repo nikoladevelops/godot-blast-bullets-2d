@@ -100,7 +100,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 273 files / 3107 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 277 files / 3193 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -494,8 +494,8 @@ swap `test_project/addons/gut/` for the GUT release of that Godot (§31.2:
 `.godot/`, `--import` once, then `GODOT_BIN=<binary> python3 tools/run_tests.py`
 (+ `--self-test`, `run_editor_smoke.py`, `run_release_tests.py --no-build`).
 Official binaries: `gh release download <tag> -R godotengine/godot-builds`.
-Last run (2026-12-01): 4.6.3, 4.7.2, 4.8-rc1 all green (273 files / 3100
-tests, self-test, editor smoke, release library); 4.5.2 green except the two
+Last run (2026-12-25): 4.6.3, 4.7.2, 4.8 all green (277 files / 3193 tests,
+also with `BLAST_COLLISION_CULLING=1`, self-test, editor smoke, release library); 4.5.2 green except the two
 files GUT 9.5 itself fails (§31.2). Version-dependent engine facts are tested
 against the running engine's own answer (`AtlasTexture.get_size()`,
 `Engine.get_version_info().hex`), never a hard-coded rule of one version.
@@ -1868,7 +1868,10 @@ project's `.so`). For quick numeric comparisons load two
   library and always restored; ASan is preloaded with a shim that drops
   Godot's RTLD_DEEPBIND; leak gate off: a sanitizer runtime makes every file
   report Orphan StringNames; wall-clock budgets scale through
-  `BLAST_TIME_BUDGET_SCALE` / `BlastTest.time_budget_ms`).
+  `BLAST_TIME_BUDGET_SCALE` / `BlastTest.time_budget_ms`). Killed midway it
+  cannot restore: the installed library stays instrumented (`nm -D -u <lib> |
+  grep __asan`); copy `test_results/sanitizers/<name>/original.so` back. Under
+  ASan 6 jobs take ~6 GB: pass `--jobs 6`, and run nothing big next to it.
 - Showcase (`tools/showcase/`): `run.sh <out> <frame> <keys> <scenes...>` runs scenes in a real window and builds a contact sheet (`shot.gd`: screenshots at physics frames, held keys, an optional driver script with `step(tree, scene, frame)`; drivers in `drivers/`, `abuse.gd` restarts and changes scenes mid-fight); `check.sh [scenes]` verifies every property name written in a `.tscn` (`check_scenes.gd`: an unknown property in a hand-written scene is silent in Godot); A `--script` path is resolved against the PROJECT: pass an absolute path.
 - Extra projects: `sync_project_folders.py` copies the built addon into every
   `extraProjectFolders` entry of `config.json` after each successful build

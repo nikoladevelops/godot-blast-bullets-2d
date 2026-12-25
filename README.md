@@ -175,7 +175,7 @@ The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a 
 
 ## Install
 
-Requires **Godot 4.5 or newer**. Verified with the full test suite (3100 tests, leak-checked, plus the editor run and the release library) on Godot 4.5.2, 4.6.3, 4.7.2 and 4.8 RC 1. One engine difference: on Godot 4.5 and 4.6 a texture handed to a volley as an instance shader parameter stays referenced until the pooled volley is freed (those versions never release instance shader values; 4.7 fixed it).
+Requires **Godot 4.5 or newer**. Verified with the full test suite (3193 tests, leak-checked, plus the editor run and the release library) on Godot 4.5.2, 4.6.3, 4.7.2 and 4.8. One engine difference: on Godot 4.5 and 4.6 a texture handed to a volley as an instance shader parameter stays referenced until the pooled volley is freed (those versions never release instance shader values; 4.7 fixed it).
 
 1. Download `blastbullets2d.zip` from the [latest release](https://github.com/nikoladevelops/godot-blast-bullets-2d/releases) (also on the [Godot Asset Library](https://godotengine.org/asset-library/asset/2632) and [itch.io](https://realnikich.itch.io/blastbullets2d)).
 2. Extract it and copy the `blastbullets2d` folder anywhere into your project (for example `res://addons/blastbullets2d`).
