@@ -224,6 +224,7 @@ sound_effects = Array[BulletSoundData2D]([ExtResource("8_sbtdt")])
 spawn_data = SubResource("BulletVolleyData2D_xnfd8")
 pattern_source = 7
 helper_bullets_amount = 7
+helper_aimed_target_group = &"player"
 helper_aimed_spread = 1.0
 shooting_enabled = false
 shoot_interval_sec = 0.9

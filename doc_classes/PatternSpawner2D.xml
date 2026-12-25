@@ -427,6 +427,12 @@
 				Returns the shared aimed target (Aimed cone and Corridor wall), or null when unset.
 			</description>
 		</method>
+		<method name="get_helper_aimed_target_group" qualifiers="const">
+			<return type="StringName" />
+			<description>
+				Getter of [member BulletSpawner2D.helper_aimed_target_group] and [member LaserSpawner2D.helper_aimed_target_group].
+			</description>
+		</method>
 		<method name="get_helper_aimed_target_path" qualifiers="const">
 			<return type="NodePath" />
 			<description>
@@ -2482,6 +2488,12 @@
 				Resets the spin angle to zero (a random phase with [member BulletSpawner2D.spin_random_start_phase]); the next shot and the preview use it at once.
 			</description>
 		</method>
+		<method name="resolve_aimed_target" qualifiers="const">
+			<return type="Node2D" />
+			<description>
+				Returns the node an aimed shot would aim at right now: the assigned target ([member BulletSpawner2D.helper_aimed_target]) while it lives, else the nearest member of [member BulletSpawner2D.helper_aimed_target_group], or [code]null[/code] when there is nobody.
+			</description>
+		</method>
 		<method name="resolve_graze_targets" qualifiers="const">
 			<return type="Array" />
 			<description>
@@ -2791,6 +2803,13 @@
 			<param index="0" name="target" type="Variant" />
 			<description>
 				Assigns the shared aimed target (Aimed cone and Corridor wall) directly. Pass null to clear it.
+			</description>
+		</method>
+		<method name="set_helper_aimed_target_group">
+			<return type="void" />
+			<param index="0" name="value" type="StringName" />
+			<description>
+				Setter of [member BulletSpawner2D.helper_aimed_target_group] and [member LaserSpawner2D.helper_aimed_target_group].
 			</description>
 		</method>
 		<method name="set_helper_aimed_target_path">
@@ -5120,7 +5139,7 @@
 		<signal name="volley_skipped">
 			<param index="0" name="reason" type="StringName" />
 			<description>
-				Fired whenever a shot does not produce a volley, with the reason: "no_factory", "no_spawn_data", "no_transforms" (empty pattern), "over_budget" (max_live_bullets), "outside_despawn_bounds" (the muzzle is outside the factory's despawn bounds, see [member BulletSpawner2D.shoot_outside_despawn_bounds]), "outside_fire_arc" (homing fire arc), "factory_refused" (the factory rejected the spawn) or "dropped" (a handler freed or took over the volley before it was configured). Games can fall back on these instead of reading the log.
+				Fired whenever a shot does not produce a volley, with the reason: "no_factory", "no_spawn_data", "no_transforms" (empty pattern), "no_aimed_target" (nobody in [member BulletSpawner2D.helper_aimed_target_group]), "over_budget" (max_live_bullets), "outside_despawn_bounds" (the muzzle is outside the factory's despawn bounds, see [member BulletSpawner2D.shoot_outside_despawn_bounds]), "outside_fire_arc" (homing fire arc), "factory_refused" (the factory rejected the spawn) or "dropped" (a handler freed or took over the volley before it was configured). Games can fall back on these instead of reading the log.
 			</description>
 		</signal>
 		<signal name="volley_telegraphed">

@@ -238,6 +238,9 @@ void PatternSpawner2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_helper_aimed_target_path", "path"), &PatternSpawner2D::set_helper_aimed_target_path);
 	ClassDB::bind_method(D_METHOD("get_helper_aimed_target"), &PatternSpawner2D::get_helper_aimed_target);
 	ClassDB::bind_method(D_METHOD("set_helper_aimed_target", "target"), &PatternSpawner2D::set_helper_aimed_target_script);
+	ClassDB::bind_method(D_METHOD("get_helper_aimed_target_group"), &PatternSpawner2D::get_helper_aimed_target_group);
+	ClassDB::bind_method(D_METHOD("set_helper_aimed_target_group", "value"), &PatternSpawner2D::set_helper_aimed_target_group);
+	ClassDB::bind_method(D_METHOD("resolve_aimed_target"), &PatternSpawner2D::resolve_aimed_target);
 	ClassDB::bind_method(D_METHOD("get_helper_custom_transforms"), &PatternSpawner2D::get_helper_custom_transforms);
 	ClassDB::bind_method(D_METHOD("set_helper_custom_transforms", "value"), &PatternSpawner2D::set_helper_custom_transforms);
 	ClassDB::bind_method(D_METHOD("get_helper_path2d_path"), &PatternSpawner2D::get_helper_path2d_path);

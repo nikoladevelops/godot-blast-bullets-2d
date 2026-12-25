@@ -57,6 +57,7 @@ shape = SubResource("CircleShape2D_ubke5")
 spawn_data = SubResource("BulletVolleyData2D_p868i")
 pattern_source = 7
 helper_bullets_amount = 3
+helper_aimed_target_group = &"player"
 helper_aimed_spread = 0.5
 shooting_enabled = false
 shoot_interval_sec = 1.3

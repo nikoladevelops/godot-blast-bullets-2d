@@ -72,6 +72,7 @@ PATTERN_KNOB(int64_t, int, INT, helper_line_slot_offset, NONE, 0, 0, "", NONE, 0
 PATTERN_KNOB(double, double, FLOAT, helper_line_start_offset, FINITE_GE, 0.0, 0, "must be finite and >= 0", NONE, 0, 0, "", false, PROPERTY_HINT_NONE, "")
 PATTERN_SUBGROUP("Aimed", "helper_aimed_")
 PATTERN_PROPERTY(NODE_PATH, helper_aimed_target, PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node2D", set_helper_aimed_target_path, get_helper_aimed_target_path)
+PATTERN_PROPERTY(STRING_NAME, helper_aimed_target_group, PROPERTY_HINT_NONE, "", set_helper_aimed_target_group, get_helper_aimed_target_group)
 PATTERN_KNOB(double, double, FLOAT, helper_aimed_spread, FINITE, 0, 0, "must be finite", NONE, 0, 0, "", false, PROPERTY_HINT_NONE, "")
 PATTERN_KNOB(double, double, FLOAT, helper_aimed_step_offset, FINITE, 0, 0, "must be finite", NONE, 0, 0, "", false, PROPERTY_HINT_NONE, "")
 PATTERN_KNOB(bool, bool, BOOL, helper_aimed_centered, NONE, 0, 0, "", NONE, 0, 0, "", false, PROPERTY_HINT_NONE, "")

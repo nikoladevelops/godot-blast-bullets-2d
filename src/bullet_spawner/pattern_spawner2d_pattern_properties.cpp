@@ -126,6 +126,49 @@ void PatternSpawner2D::set_helper_aimed_target(Node2D *target) {
 	on_pattern_changed();
 }
 
+StringName PatternSpawner2D::get_helper_aimed_target_group() const { return helper_aimed_target_group; }
+
+void PatternSpawner2D::set_helper_aimed_target_group(const StringName &value) {
+	if (value == helper_aimed_target_group) {
+		return;
+	}
+	on_config_changed();
+	helper_aimed_target_group = value;
+	on_pattern_changed();
+}
+
+Node2D *PatternSpawner2D::resolve_aimed_target() const {
+	if (Node2D *assigned = get_helper_aimed_target()) {
+		return assigned;
+	}
+	if (helper_aimed_target_group.is_empty() || !is_inside_tree()) {
+		return nullptr;
+	}
+	Node2D *generator = get_effective_generator();
+	const Vector2 from = shot_pose_active ? shot_pose.get_origin() : (generator != nullptr && generator->is_inside_tree() ? generator->get_global_position() : get_global_position());
+	const World2D *world = target_world();
+	const TypedArray<Node> members = get_tree()->get_nodes_in_group(helper_aimed_target_group);
+	Node2D *nearest = nullptr;
+	double nearest_distance = 0.0;
+	for (int64_t i = 0; i < members.size(); ++i) {
+		Node2D *node = Object::cast_to<Node2D>((Object *)members[i]);
+		Vector2 position;
+		// The spawner and whoever carries it are never aimed at (an enemy's
+		// gun aiming at the group its own enemy is in).
+		if (!target_node_usable2d(node, world, position) || node == this || node->is_ancestor_of(const_cast<PatternSpawner2D *>(this))) {
+			continue;
+		}
+		const double dx = (double)position.x - (double)from.x;
+		const double dy = (double)position.y - (double)from.y;
+		const double distance = dx * dx + dy * dy;
+		if (nearest == nullptr || distance < nearest_distance) {
+			nearest = node;
+			nearest_distance = distance;
+		}
+	}
+	return nearest;
+}
+
 // New danmaku helper setters: same finite/range contract as the existing
 // helpers (reject + keep old, rebuild preview on success).
 TypedArray<Transform2D> PatternSpawner2D::get_helper_custom_transforms() const { return helper_custom_transforms; }

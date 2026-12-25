@@ -6,6 +6,7 @@
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/user_code_scope2d.hpp"
+#include "core/warn_once2d.hpp"
 #include "patterns/pattern_frame_scale2d.hpp"
 #include "patterns/pattern_pose2d.hpp"
 #include "patterns/patterns_internal.hpp"
@@ -17,6 +18,9 @@
 using namespace godot;
 
 namespace BlastBullets2D {
+
+// The WarnOnce2D code of "nobody to aim at in group ...", keyed by the name.
+static constexpr uint32_t kAimGroupSeen = 34;
 
 bool PatternSpawner2D::supports_outline_layout(PatternSource source) {
 	return pattern_shape_supports_outline2d((int)source);
@@ -100,7 +104,7 @@ static_assert((int)PatternSpawner2D::PATH2D_FACING_ALONG_PATH == (int)BulletPatt
 // somewhere the volley never flies.
 Vector2 PatternSpawner2D::predict_target_pos(Node2D *target) const {
 	Vector2 aim_pos = target->get_global_transform().get_origin();
-	if (helper_aimed_prediction > 0.0 && helper_aimed_prediction_time > 0.0 && aim_velocity_snapshot_valid) {
+	if (helper_aimed_prediction > 0.0 && helper_aimed_prediction_time > 0.0 && aim_velocity_snapshot_valid && target->get_instance_id() == aim_velocity_snapshot_id) {
 		aim_pos += aim_velocity_snapshot * (real_t)(helper_aimed_prediction_time * helper_aimed_prediction);
 	}
 	return aim_pos;
@@ -111,10 +115,11 @@ bool PatternSpawner2D::snapshot_aim_velocity() const {
 	if (pattern_source != PATTERN_FROM_HELPER_AIMED || !(helper_aimed_prediction > 0.0 && helper_aimed_prediction_time > 0.0)) {
 		return true;
 	}
-	Node2D *target = get_helper_aimed_target();
+	Node2D *target = resolve_aimed_target();
 	if (target == nullptr || !target->has_method("get_velocity")) {
 		return true;
 	}
+	aim_velocity_snapshot_id = target->get_instance_id();
 	PatternSpawner2D *self = const_cast<PatternSpawner2D *>(this); // the guard state is bookkeeping
 	Variant v;
 	guarded_user_call2d(self, emit_guard, [&]() { v = target->call("get_velocity"); });
@@ -136,13 +141,17 @@ bool PatternSpawner2D::snapshot_aim_velocity() const {
 // the static aim direction when no target is assigned. Callers validate the
 // fallback themselves, exactly as before.
 Vector2 PatternSpawner2D::resolve_corridor_aim(const Vector2 &fallback, const Vector2 &origin) const {
-	if (Node2D *target = get_helper_aimed_target()) {
+	if (Node2D *target = resolve_aimed_target()) {
 		const Vector2 to_target = target->get_global_transform().get_origin() - origin;
 		if (to_target.is_finite() && to_target.length_squared() > 0.0) {
 			return to_target.normalized();
 		}
 	}
 	return fallback;
+}
+
+void PatternSpawner2D::warn_nobody_to_aim_at() const {
+	WarnOnce2D::warn((uint64_t)String(helper_aimed_target_group).hash(), kAimGroupSeen, 0, 0, String(get_class()) + ": nobody to aim at in group \"" + String(helper_aimed_target_group) + "\" (helper_aimed_target_group), aimed shots are skipped until a Node2D joins it (reported once per group).");
 }
 
 TypedArray<Transform2D> PatternSpawner2D::collect_spawn_transforms() const {
@@ -179,12 +188,25 @@ PatternSlots2D PatternSpawner2D::generate_raw_pattern(Node2D *base, const Transf
 			in.children = &children;
 			break;
 		case PATTERN_FROM_HELPER_AIMED:
-			if (Node2D *target = get_helper_aimed_target()) {
+			aim_group_empty = false;
+			if (Node2D *target = resolve_aimed_target()) {
+				if (!quiet && !helper_aimed_target_group.is_empty()) {
+					// A group that had a member is no typo: never warned about.
+					WarnOnce2D::first((uint64_t)String(helper_aimed_target_group).hash(), kAimGroupSeen);
+				}
 				in.has_aim_target = true;
 				in.aim_position = predict_target_pos(target);
 				if (aim_unmap.active) {
 					in.aim_position = pattern_unmap_point2d(in.aim_position, marker.get_origin(), aim_unmap.map); // faces it after the node scale
 				}
+			} else if (!helper_aimed_target_group.is_empty()) {
+				// Nobody in the group is a moment of the game (the player just
+				// died), not a mistake: no bullets, no error.
+				aim_group_empty = true;
+				if (!quiet) {
+					warn_nobody_to_aim_at();
+				}
+				return PatternSlots2D();
 			}
 			break;
 		case PATTERN_FROM_HELPER_CORRIDOR:

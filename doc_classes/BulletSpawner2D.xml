@@ -348,7 +348,10 @@
 			Spacing between aimed origins so bullets do not stack.
 		</member>
 		<member name="helper_aimed_target" type="NodePath" setter="set_helper_aimed_target_path" getter="get_helper_aimed_target_path" default="NodePath(&quot;&quot;)">
-			Node the aimed cone points at (also steers the Corridor wall when one is assigned). No target means no bullets in Aimed mode; Corridor falls back to helper_corridor_aim_direction.
+			Node the aimed cone points at (also steers the Corridor wall when one is assigned). Without one, [member helper_aimed_target_group] names who to aim at. No target means no bullets in Aimed mode; Corridor falls back to helper_corridor_aim_direction.
+		</member>
+		<member name="helper_aimed_target_group" type="StringName" setter="set_helper_aimed_target_group" getter="get_helper_aimed_target_group" default="&amp;&quot;&quot;">
+			Without an assigned [member helper_aimed_target] (or once it is gone), aimed shots and the Corridor wall aim at the member of this group nearest to where the shot leaves, found again at every shot: an enemy scene aims at a player it never knew, without a line of code. Only live [Node2D]s of the same world count, never this spawner, the node that carries it or anything inside a [BulletFactory2D]. While nobody is in the group an Aimed shot is skipped ([signal PatternSpawner2D.volley_skipped] with "no_aimed_target", no error; a group nobody ever joined is named in one warning) and Corridor uses [member helper_corridor_aim_direction]. Empty by default.
 		</member>
 		<member name="helper_bullets_amount" type="int" setter="set_helper_bullets_amount" getter="get_helper_bullets_amount" default="10">
 			Bullet count for helper patterns (0 is refused: a spawner that should fire nothing turns [member shooting_enabled] off): every generated pattern draws exactly this many bullets, each on its own spot (Fill Inside, Corridor and Ellipse Wall included). Limited to 1 to [method BulletPatterns2D.get_max_bullets_per_pattern] (default 20000, a project setting): one volley fans out to transforms, instance buffers and physics shapes, so an unlimited value would freeze on a typo. Children, Self and Custom take their count from the markers or the array instead.

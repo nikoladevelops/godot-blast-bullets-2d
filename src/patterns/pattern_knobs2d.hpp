@@ -91,6 +91,8 @@ struct PatternKnobs2D {
 	// helper_aimed_target_id pairs with it (same dangling guard).
 	mutable Node2D *helper_aimed_target = nullptr;
 	mutable uint64_t helper_aimed_target_id = 0;
+	// Without an assigned target: the nearest member of this group is aimed at.
+	StringName helper_aimed_target_group;
 	double helper_aimed_spread = 0.3;
 	double helper_aimed_step_offset = 0.0;
 	bool helper_aimed_centered = true;

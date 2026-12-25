@@ -582,7 +582,7 @@ void PatternSpawner2D::snapshot_preview_sources() {
 	preview.tracked_target_id = 0;
 	preview.tracked_has_target_origin = false;
 	if (pattern_source == PATTERN_FROM_HELPER_AIMED || pattern_source == PATTERN_FROM_HELPER_CORRIDOR) {
-		Node2D *target = get_helper_aimed_target();
+		Node2D *target = resolve_aimed_target();
 		if (target != nullptr) {
 			preview.tracked_target_id = target->get_instance_id();
 			preview.tracked_target_origin = target->get_global_transform();
@@ -996,7 +996,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 				track_path_pts = sample_path2d_polyline(true);
 				track_in.path_points = &track_path_pts;
 			} else if (pattern_source == PATTERN_FROM_HELPER_AIMED) {
-				if (Node2D *target = get_helper_aimed_target()) {
+				if (Node2D *target = resolve_aimed_target()) {
 					track_in.has_aim_target = true;
 					track_in.aim_position = predict_target_pos(target);
 					if (track_node_scaled) {
@@ -1214,7 +1214,7 @@ bool PatternSpawner2D::preview_sources_dirty() {
 		set_preview_pose(spin.angle_deg);
 	}
 	if (pattern_source == PATTERN_FROM_HELPER_AIMED || pattern_source == PATTERN_FROM_HELPER_CORRIDOR) {
-		Node2D *target = get_helper_aimed_target();
+		Node2D *target = resolve_aimed_target();
 		const uint64_t target_id = target != nullptr ? target->get_instance_id() : 0;
 		if (target_id != preview.tracked_target_id) {
 			return true;

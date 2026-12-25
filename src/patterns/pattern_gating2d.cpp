@@ -25,9 +25,9 @@ bool PatternKnobs2D::is_knob_relevant(int source, const String &property_name) c
 	if (property_name == "helper_skip_indices") {
 		return is_helper_shape_source(source);
 	}
-	if (property_name == "helper_aimed_target") {
-		// The corridor wall reuses the aimed target when one is set, so the
-		// shared target knob stays visible in both modes.
+	if (property_name == "helper_aimed_target" || property_name == "helper_aimed_target_group") {
+		// The corridor wall reuses the aimed target when there is one, so the
+		// shared target knobs stay visible in both modes.
 		return source == PATTERN_SHAPE_AIMED || source == PATTERN_SHAPE_CORRIDOR;
 	}
 	if (property_name.begins_with("helper_outline_")) {

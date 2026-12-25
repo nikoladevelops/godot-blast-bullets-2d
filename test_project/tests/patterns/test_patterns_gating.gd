@@ -14,7 +14,7 @@ const CORNER_SHAPES := ["Square", "Rectangle", "Triangle", "Diamond", "Trapezoid
 # Read nodes or user arrays, so the bake cache always regenerates them.
 const EXTERNAL_SHAPES := ["From Children", "Path2D", "Aimed", "Custom", "Corridor"]
 # Knobs shared across shapes (gated by their own rules below).
-const SHARED_KNOBS := ["helper_bullets_amount", "helper_skip_indices", "helper_aimed_target"]
+const SHARED_KNOBS := ["helper_bullets_amount", "helper_skip_indices", "helper_aimed_target", "helper_aimed_target_group"]
 # Shape knobs with a sub-rule: hidden at some default setting of their shape.
 const SUB_RULED := ["helper_flower_petals", "helper_flower_petal_spread", "helper_flower_petal_sharpness", "helper_flower_inner_radius_scale", "helper_flower_spiro_roller", "helper_flower_spiro_pen", "helper_flower_super_lobes", "helper_flower_super_fullness", "helper_ellipse_gap_count", "helper_ellipse_gap_width", "helper_triangle_size_b", "helper_path2d_spacing", "helper_path2d_overflow", "helper_path2d_anchor"]
 
@@ -232,6 +232,7 @@ func test_shared_amount_skip_and_aimed_target() -> void:
 			problems.append("amount under %s" % s["name"])
 		if vis.has("helper_skip_indices") != helper_shape:
 			problems.append("skip indices under %s" % s["name"])
-		if vis.has("helper_aimed_target") != (s["name"] == "Aimed" or s["name"] == "Corridor"):
-			problems.append("aimed target under %s" % s["name"])
+		for knob in ["helper_aimed_target", "helper_aimed_target_group"]:
+			if vis.has(knob) != (s["name"] == "Aimed" or s["name"] == "Corridor"):
+				problems.append("%s under %s" % [knob, s["name"]])
 	assert_eq(problems, [], "shared knobs: amount everywhere but Children/Self/Custom, skip everywhere but Children/Self, the aimed target in Aimed + Corridor")

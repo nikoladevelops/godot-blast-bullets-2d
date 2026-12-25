@@ -149,6 +149,7 @@ sway_speed = 0.9
 spawn_data = SubResource("BulletVolleyData2D_lywh2")
 pattern_source = 7
 helper_bullets_amount = 5
+helper_aimed_target_group = &"player"
 helper_aimed_spread = 0.8
 shooting_enabled = false
 shoot_interval_sec = 0.8

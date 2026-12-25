@@ -36,10 +36,6 @@ var _progress := 0.0
 
 func _ready() -> void:
 	health.died.connect(die)
-	var player := get_tree().get_first_node_in_group(&"player") as Node2D
-	for gun in guns():
-		if player != null and gun is BulletSpawner2D and gun.pattern_source == BulletSpawner2D.PATTERN_FROM_HELPER_AIMED:
-			gun.helper_aimed_target = gun.get_path_to(player)
 
 
 ## Every spawner of this enemy (bullets and lasers, at any depth).

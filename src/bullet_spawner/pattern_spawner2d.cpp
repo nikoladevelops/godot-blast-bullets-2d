@@ -732,8 +732,8 @@ PackedStringArray PatternSpawner2D::_get_configuration_warnings() const {
 		out.push_back("bullet_factory_path does not point to a BulletFactory2D.");
 	}
 	append_payload_warnings(out);
-	if ((pattern_source == PATTERN_FROM_HELPER_AIMED || pattern_source == PATTERN_FROM_HELPER_CORRIDOR) && helper_aimed_target_path.is_empty()) {
-		out.push_back(pattern_source == PATTERN_FROM_HELPER_AIMED ? "Aimed pattern needs helper_aimed_target (the node to aim at)." : "Corridor pattern aims at helper_aimed_target (falls back to the static aim direction without one).");
+	if ((pattern_source == PATTERN_FROM_HELPER_AIMED || pattern_source == PATTERN_FROM_HELPER_CORRIDOR) && helper_aimed_target_path.is_empty() && helper_aimed_target_group.is_empty()) {
+		out.push_back(pattern_source == PATTERN_FROM_HELPER_AIMED ? "Aimed pattern needs helper_aimed_target (the node to aim at) or helper_aimed_target_group." : "Corridor pattern aims at helper_aimed_target or helper_aimed_target_group (falls back to the static aim direction without one).");
 	}
 	if (pattern_source == PATTERN_FROM_HELPER_PATH2D && helper_path2d_path.is_empty()) {
 		out.push_back("Path2D pattern needs helper_path2d_path (a Path2D with a curve).");
@@ -869,6 +869,9 @@ bool PatternSpawner2D::shoot_once() {
 		// The aimed target's get_velocity (user code) freed this spawner:
 		// the free waits for the shot, which reports nothing.
 		return fail_early(String(), StringName("dropped"), false);
+	}
+	if (shot_transforms.empty() && nobody_to_aim_at()) {
+		return fail_early(String(), StringName("no_aimed_target"), true);
 	}
 	if (shot_transforms.empty()) {
 		// Fail loud with the mode name: the generic factory "no transforms"
@@ -1682,6 +1685,11 @@ void PatternSpawner2D::begin_telegraph(bool auto_started) {
 		return; // the aimed target's get_velocity freed this spawner
 	}
 	if (cadence_before != cadence.serial || burst != cadence.burst_serial || !telegraph_wanted()) {
+		return;
+	}
+	if (nobody_to_aim_at()) { // no telegraph for a shot at nobody
+		warn_nobody_to_aim_at();
+		emit_on2d(this, "volley_skipped", StringName("no_aimed_target"));
 		return;
 	}
 	cadence.telegraph_pending = true;

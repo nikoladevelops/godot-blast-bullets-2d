@@ -324,6 +324,7 @@ Every snippet assumes `spawner` is a `BulletSpawner2D`, `factory` your `BulletFa
 ```gdscript
 spawner.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_AIMED
 spawner.helper_aimed_target = spawner.get_path_to(player)   # aims a cone at where the player is now (helper_aimed_prediction leads a target that has get_velocity())
+spawner.helper_aimed_target_group = "player"                 # or by group, no wiring: the nearest member at every shot (set it in the enemy scene's inspector)
 spawner.spin_enabled = true                                # turn the whole pattern while firing
 spawner.spin_speed_deg_per_sec = 90.0
 spawner.burst_enabled = true                               # 3 quick shots, then a pause

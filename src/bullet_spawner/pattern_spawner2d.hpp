@@ -930,6 +930,12 @@ public:
 
 	Node2D *get_helper_aimed_target() const;
 	void set_helper_aimed_target(Node2D *target);
+	StringName get_helper_aimed_target_group() const;
+	void set_helper_aimed_target_group(const StringName &value);
+	// The node an aimed shot aims at right now: the assigned target, else the
+	// member of helper_aimed_target_group nearest to where the shot leaves
+	// (null: nobody). One group scan per call.
+	Node2D *resolve_aimed_target() const;
 
 	// Collects one global transform per volley bullet: the Node2D children
 	// of the transforms generator (else the generator itself, else this).
@@ -1444,6 +1450,13 @@ protected:
 	bool snapshot_aim_velocity() const;
 	mutable Vector2 aim_velocity_snapshot;
 	mutable bool aim_velocity_snapshot_valid = false;
+	mutable uint64_t aim_velocity_snapshot_id = 0; // whose velocity: a group may name another target after the call
+	// The last collect found nobody in helper_aimed_target_group: a shot (or
+	// telegraph) without a target is skipped, never an error.
+	mutable bool aim_group_empty = false;
+	// One warning per group name, never for a group that once had a member.
+	void warn_nobody_to_aim_at() const;
+	bool nobody_to_aim_at() const { return pattern_source == PATTERN_FROM_HELPER_AIMED && aim_group_empty; }
 	// Corridor aim resolution, shared by the corridor volley and its
 	// preview wall: live aimed target when usable, else the fallback.
 	Vector2 resolve_corridor_aim(const Vector2 &fallback, const Vector2 &origin) const;
