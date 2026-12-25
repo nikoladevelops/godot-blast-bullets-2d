@@ -50,6 +50,7 @@ func before_each() -> void:
 	# The per-call bullet limit is process-wide: every test starts from the default.
 	BulletPatterns2D.set_max_bullets_per_pattern(20000)
 	factory = BulletFactory2D.new()
+	factory.debug_set_collision_culling_verify(true)
 	# The whole suite with every bullet culled: BLAST_COLLISION_CULLING=1.
 	if OS.get_environment("BLAST_COLLISION_CULLING") == "1":
 		factory.collision_culling_enabled = true

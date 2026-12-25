@@ -144,6 +144,16 @@ void BulletCrowd2D::list_areas(const BulletFactory2D &factory) {
 	});
 }
 
+TypedArray<RID> BulletCrowd2D::list_awake_areas(const BulletFactory2D &factory) const {
+	TypedArray<RID> awake;
+	each_volley(factory, [&awake](const BulletVolley2D &volley) {
+		if (volley.area.is_valid() && volley.all_bullets_enabled_set.size() > volley.shapes_asleep) {
+			awake.push_back(volley.area);
+		}
+	});
+	return awake;
+}
+
 Rect2 BulletCrowd2D::piece_box(const Vector2 &a, const Vector2 &b, real_t half_width) {
 	const Vector2 lo(Math::min(a.x, b.x) - half_width, Math::min(a.y, b.y) - half_width);
 	const Vector2 hi(Math::max(a.x, b.x) + half_width, Math::max(a.y, b.y) + half_width);

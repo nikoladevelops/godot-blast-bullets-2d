@@ -1199,6 +1199,8 @@ public:
 	Dictionary debug_get_collision_culling_stats() const { return collision_cull.get_stats(*this); }
 	// Culls also where it does not pay (tests).
 	void debug_set_collision_culling_always(bool value) { collision_cull.always = value; }
+	// Asks Godot again about every cell a culling map calls clear (tests).
+	void debug_set_collision_culling_verify(bool value) { collision_cull.verify = value; }
 
 private:
 	// Every sleeping shape back in the space, and no map until the next sweep.

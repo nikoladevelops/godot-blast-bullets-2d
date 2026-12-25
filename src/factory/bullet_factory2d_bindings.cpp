@@ -383,6 +383,7 @@ void BulletFactory2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "collision_culling_margin", PROPERTY_HINT_RANGE, "0,512,1,or_greater,suffix:px"), "set_collision_culling_margin", "get_collision_culling_margin");
 	ClassDB::bind_method(D_METHOD("debug_get_collision_culling_stats"), &BulletFactory2D::debug_get_collision_culling_stats);
 	ClassDB::bind_method(D_METHOD("debug_set_collision_culling_always", "value"), &BulletFactory2D::debug_set_collision_culling_always);
+	ClassDB::bind_method(D_METHOD("debug_set_collision_culling_verify", "value"), &BulletFactory2D::debug_set_collision_culling_verify);
 
 	// Bullet world: speed of time, play-field bounds, area clears.
 	ADD_GROUP("Time", "time_");

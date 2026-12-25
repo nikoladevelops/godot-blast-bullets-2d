@@ -570,6 +570,165 @@ func test_a_target_among_thousands_of_other_shapes_is_never_overlooked() -> void
 	assert_eq(_texts(factory), _texts(plain), "culled ones too")
 
 
+## Every shape Godot has, turned, stretched and skewed: BlastTest asks Godot
+## again about each cell a map calls clear (debug_set_collision_culling_verify)
+## and an internal error fails the test. `most` is the share of the map one
+## shape may mark: a map that marks everything would never fail either.
+const SHAPE_KINDS := {
+	"circle": 0.35, "rectangle": 0.35, "capsule": 0.35, "segment": 0.35, "separation ray": 0.35, "convex": 0.35,
+	"crossed convex": 0.45, "concave": 0.35, "boundary": 1.0,
+}
+
+
+func _shape_of(kind: String, size: float) -> Shape2D:
+	match kind:
+		"circle": return H.make_circle_shape(size)
+		"rectangle":
+			var r := RectangleShape2D.new()
+			r.size = Vector2(size * 2.0, rng.randf_range(1.0, size))
+			return r
+		"capsule":
+			var c := CapsuleShape2D.new()
+			c.radius = size * rng.randf_range(0.1, 0.9)
+			c.height = size * 2.0
+			return c
+		"segment":
+			var s := SegmentShape2D.new()
+			s.a = Vector2(rng.randf_range(-size, 0.0), 0.0)
+			s.b = Vector2(size, rng.randf_range(-size, size))
+			return s
+		"separation ray":
+			var ray := SeparationRayShape2D.new()
+			ray.length = size * 2.0
+			return ray
+		"boundary":
+			var b := WorldBoundaryShape2D.new()
+			b.normal = Vector2.from_angle(rng.randf() * TAU)
+			b.distance = rng.randf_range(-size, size)
+			return b
+	var points := PackedVector2Array()
+	for i in 7:
+		points.append(Vector2.from_angle(TAU * i / 7.0) * size)
+	if kind == "crossed convex": # Godot complains and takes it
+		points = PackedVector2Array([points[0], points[3], points[1], points[5]])
+	if kind != "concave":
+		var convex := ConvexPolygonShape2D.new()
+		convex.points = points
+		if kind == "crossed convex":
+			expect_errors_containing("Concave polygon is assigned to ConvexPolygonShape2D", 1)
+		return convex
+	var segments := PackedVector2Array()
+	for i in 7:
+		segments.append_array([points[i], points[(i + 1) % 7] * 0.5])
+	var concave := ConcavePolygonShape2D.new()
+	concave.segments = segments
+	return concave
+
+
+func test_the_maps_mark_every_kind_of_shape(kind: String = use_parameters(SHAPE_KINDS.keys())) -> void:
+	rng.seed = hash(kind)
+	var d := _sleepers(4)
+	d.collision_mask = 6
+	d.transforms = [Transform2D(0.0, Vector2(0, 0)), Transform2D(0.0, Vector2(3000, 0)), Transform2D(0.0, Vector2(0, 2400)), Transform2D(0.0, Vector2(3000, 2400))]
+	handle_events(factory)
+	factory.spawn_volley(d)
+	var marked_at_all := 0
+	for k in 40:
+		var size: float = [3.0, 40.0, 300.0][k % 3]
+		var t := _target(k % 4 if kind != "separation ray" else 3, Vector2(rng.randf_range(0, 3000), rng.randf_range(0, 2400)), [2, 4][k % 2], _shape_of(kind, size), true)
+		t.rotation = rng.randf() * TAU
+		var shape: CollisionShape2D = t.get_child(0)
+		shape.transform = Transform2D(rng.randf() * TAU, Vector2(rng.randf_range(0.3, 2.0), rng.randf_range(-2.0, -0.3)), rng.randf_range(-0.8, 0.8), Vector2(rng.randf_range(-50, 50), 0.0))
+		if k % 5 == 0:
+			t.scale = Vector2(1.5, 0.7)
+		if kind == "separation ray": # Godot shows a query only rays that enter its box
+			t.transform = Transform2D(0.0, Vector2(t.position.x, -3000.0))
+			shape.transform = Transform2D(0.0, Vector2(1.0, rng.randf_range(3500.0, 5000.0) / (size * 2.0)), rng.randf_range(-0.2, 0.2), Vector2.ZERO)
+		await idle(2)
+		var stats := _stats()
+		assert_true(stats["painted"], "%d: painted, never asked" % k)
+		marked_at_all += int(stats["marked_cells"] > 0)
+		assert_lte(float(stats["marked_cells"]), SHAPE_KINDS[kind] * int(stats["cells"]), "%d: only near the shape (size %s)" % [k, size])
+		t.free()
+	assert_gt(marked_at_all, 30, "the shapes were on the map")
+
+
+func test_the_maps_see_the_tiles_of_a_tile_map() -> void:
+	_log_hits(factory)
+	_log_hits(plain)
+	var tiles := TileSet.new()
+	tiles.tile_size = Vector2i(16, 16)
+	tiles.add_physics_layer()
+	tiles.set_physics_layer_collision_layer(0, 4)
+	var source := TileSetAtlasSource.new()
+	source.texture = ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_RGBA8))
+	source.texture_region_size = Vector2i(16, 16)
+	source.create_tile(Vector2i.ZERO)
+	tiles.add_source(source, 0)
+	var tile := source.get_tile_data(Vector2i.ZERO, 0)
+	tile.add_collision_polygon(0)
+	tile.set_collision_polygon_points(0, 0, PackedVector2Array([Vector2(-8, -8), Vector2(8, -8), Vector2(8, 8), Vector2(-8, 8)]))
+	var level := TileMapLayer.new()
+	level.tile_set = tiles
+	level.rotation = 0.3
+	for i in 60: # a wall across the bullets' way, and a floor far below
+		level.set_cell(Vector2i(20, i - 60), 0, Vector2i.ZERO)
+		level.set_cell(Vector2i(i, 80), 0, Vector2i.ZERO)
+	add(level)
+	await idle(3)
+	var d := _sleepers()
+	d.monitorable = true # (Godot pairs static bodies with monitorable areas only)
+	d.collision_layer = 0 # no area looks for them
+	_spawn_twins(d, 1)
+	var slept := 0
+	for frame in 400:
+		await idle(1)
+		slept += _stats()["asleep"]
+		if _texts(factory) != _texts(plain):
+			break
+	assert_true(_stats()["painted"], "painted")
+	assert_gte(_texts(plain).size(), 8, "every bullet met the wall")
+	assert_eq(_texts(factory), _texts(plain), "culled ones too, in the same frames")
+	assert_gt(slept, 400, "they slept on their way")
+
+
+## Past what one look at the world can vouch for, the maps ask box by box, and
+## painting rests longer each time it gives up.
+func test_a_crowded_world_is_asked_box_by_box(crowd: String = use_parameters(["other shapes", "targets", "corners"])) -> void:
+	var body := StaticBody2D.new()
+	body.collision_layer = 1 << 7 if crowd == "other shapes" else 4
+	var circle := H.make_circle_shape(2.0)
+	if crowd == "corners":
+		var level := ConcavePolygonShape2D.new()
+		var segments := PackedVector2Array()
+		segments.resize(9000)
+		for i in 9000:
+			segments[i] = Vector2(i % 90, i / 90.0) * 3.0
+		level.segments = segments
+		body.shape_owner_add_shape(body.create_shape_owner(body), level)
+	else:
+		for i in 1100:
+			var id := body.create_shape_owner(body)
+			body.shape_owner_set_transform(id, Transform2D(0.0, Vector2(5 * (i % 33), 5 * floori(i / 33.0))))
+			body.shape_owner_add_shape(id, circle)
+	add(body)
+	var d := _sleepers(2)
+	d.transforms = [Transform2D(0.0, Vector2(-600, -600)), Transform2D(0.0, Vector2(900, 900))]
+	d.shared_bullet_speed_data = H.make_speed(0.0)
+	factory.spawn_volley(d)
+	await idle(3)
+	var asked := _stats()
+	assert_false(asked["painted"], "it cannot vouch for a painted map")
+	assert_eq(int(asked["marked_cells"]) > 0, crowd != "other shapes", "the asked map marks the targets")
+	assert_eq(asked["asleep"], 2, "and clears the rest")
+	body.free()
+	await idle(100)
+	assert_false(_stats()["painted"], "painting rests for a while")
+	await idle(30)
+	assert_true(_stats()["painted"], "and is tried again")
+	assert_eq([_stats()["marked_cells"], _stats()["asleep"]], [0, 2], "nothing left to hit")
+
+
 func test_bullets_other_areas_look_for_never_sleep() -> void:
 	var d := _sleepers()
 	d.monitorable = true

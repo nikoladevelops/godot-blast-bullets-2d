@@ -1742,11 +1742,14 @@ project's `.so`). For quick numeric comparisons load two
 
 - Where the frame really goes: at 50k bullets in flight `move_bullets` is ~21%
   and Godot's 2D broadphase ~60% (it re-sorts every enabled shape every step).
-  Collision culling (§34) attacks the 60%. Frame p50 off -> on, interleaved runs
-  of one build: `volley_10k_flight` 0.61 -> 0.21 ms, `multi_spawner_pooled_8x`
-  1.19 -> 0.52, `emitter_storm` 4.6 -> 2.6, `culling_battle_10k` (24 moving
-  targets, walls) 1.36 -> 0.93, `mass_expiry_10k` 0.84 -> 0.25; `bounce_box_2k`
-  and `hit_handlers_2k` (something near every bullet) unchanged.
+  Collision culling (§34) attacks the 60%. Frame p50 off -> on, one build:
+  `volley_10k_flight` 0.59 -> 0.21 ms, `multi_spawner_pooled_8x` 1.16 -> 0.56,
+  `emitter_storm` 3.5 -> 2.05, `culling_battle_10k` (24 moving targets, walls)
+  0.96 -> 0.67, `kitchen_sink` 0.50 -> 0.26; `bounce_box_2k` and
+  `hit_handlers_2k` (something near every bullet) unchanged. Painting the maps
+  (three queries and arithmetic) instead of asking box by box (~300 queries) took
+  them from 0.8 to 0.15 ms in a 10k battle; Godot's own physics is ~0.1 ms there,
+  so an own collision solver would win nothing.
 - An area that joins the space inserts its enabled shapes into the broadphase
   AT ONCE (`area_set_space`); a shape enabled or moved later is queued until the
   step, or until any `body_test_motion` (`move_and_slide`). So a shape that must
@@ -2804,7 +2807,10 @@ behavior change).
 
 | Piece | Where | Notes |
 |---|---|---|
-| Maps | `factory/collision_cull2d.*` | `begin_sweep` (before anything moves, no user code) measures one map per collision mask (8 at most, the last one shared): cells of 128 px over where the bullets were, marked when a box query (cell + margin + the largest bullet) finds something. Coarse boxes first, quarters where something is; at most 512 queries, the rest counts as marked. Boxes over 320 px that found nothing also count what stands there on every layer (Godot looks at 2048 shapes per query). Everything goes through `BulletCrowd2D` |
+| Maps | `factory/collision_cull2d.*` | `begin_sweep` (before anything moves, no user code) measures one map per collision mask (8 at most, the last one shared): cells of 128 px over where the bullets were, marked when something on the mask is within the margin + the largest bullet |
+| Painting | `paint` / `paint_piece`, `factory/shape_footprint2d.*` | the normal way (0.15 ms where asking took 0.8): two `intersect_shape` over the area of all maps (bodies, areas; awake bullet areas excluded) list the shapes on any mask, `ShapeFootprint2D` reads each one's `shape_get_data` and marks the cells it is near. A `collide_shape` on every layer counts what stands there: contacts + awake bullets must stay under the 2048 shapes Godot looks at per query, else (or past 512 shapes / 8192 corners) the maps are ASKED and painting rests 120 sweeps, twice as long each time. An area with more than 1024 awake bullets is cut into up to 8 pieces |
+| Asking | `ask` / `something_in` | the fallback: box queries, coarse boxes first, quarters where something is; at most 512, the rest counts as marked. Boxes over 320 px that found nothing also count what stands there on every layer. Goes through `BulletCrowd2D` |
+| Proof | `debug_set_collision_culling_verify` | on for every test (BlastTest): asks Godot again about every clear cell, an answer is an internal error |
 | Per bullet | `place_culled_shape` (tick), `put_shape_to_sleep` / `wake_shape` | one table lookup on the hitbox center; a sleeping bullet writes nothing to the server, a waking one writes its pose and enables |
 | New bullets | `cull_newborn_shapes` (end of `set_up_bullet_instances`, before the area joins) | asleep until their first tick when a sweep still comes before the next step (`judges_before_step`); spawned after the sweep of a physics frame they are judged at once, by the sweep's map or one measured for them |
 | Wakes | `sync_shape_transform_from_instance`, mask / layer / monitorable setters, `enable_bullet`, `stop_collision_culling` | a write by hand never leaves a bullet asleep at its new place. A pause, the switch, leaving the tree and a sweep that did not come wake every bullet |
@@ -2815,6 +2821,13 @@ Contract: the same hits and bounces in the same frames as a plain factory
 (`integration/test_collision_culling.gd`, a seeded twin comparison;
 `CULL_SEEDS=<n>` soaks). One documented exception: a target that moved farther
 than the margin in one step, or just appeared, is hit one tick later.
+
+Shape facts the painter relies on (4.5 to 4.8 alike): a capsule's `get_data` is
+(height, radius) while its `set_data` reads (radius, height); a segment's Rect2
+is (a, b); Godot tests a SKEWED rectangle or capsule along the wrong axes and
+reports hits out to its bounding box, so those are painted as boxes; a
+separation ray inside a query's box is never reported (only one that enters
+it): a ray farther than the margin from its body's other shapes is not seen.
 `BLAST_COLLISION_CULLING=1` turns it on for every factory of a test run or a
 benchmark: run the FULL suite that way after touching any of this.
 

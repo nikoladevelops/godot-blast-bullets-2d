@@ -287,7 +287,7 @@
 		<method name="debug_get_collision_culling_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				Returns what collision culling did in the last physics tick: [code]running[/code], [code]awake[/code] and [code]asleep[/code] (bullets with and without a hitbox in the physics space), [code]maps[/code] (one per collision mask: [code]mask[/code], [code]area[/code], [code]cell_size[/code], [code]marked_cells[/code]), [code]cells[/code], [code]marked_cells[/code], [code]queries[/code], [code]switches[/code] (hitboxes put to sleep or woken), [code]resting[/code] (it did not pay off here and pauses for a few seconds) and [code]usec[/code] (time spent on the maps). See [member collision_culling_enabled].
+				Returns what collision culling did in the last physics tick: [code]running[/code], [code]awake[/code] and [code]asleep[/code] (bullets with and without a hitbox in the physics space), [code]maps[/code] (one per collision mask: [code]mask[/code], [code]area[/code], [code]cell_size[/code], [code]marked_cells[/code]), [code]cells[/code], [code]marked_cells[/code], [code]painted[/code] (whether a few queries over the whole area listed everything; otherwise the maps are asked box by box), [code]found[/code] (shapes on the masks), [code]queries[/code], [code]switches[/code] (hitboxes put to sleep or woken), [code]resting[/code] (it did not pay off here and pauses for a few seconds) and [code]usec[/code] (time spent on the maps). See [member collision_culling_enabled].
 			</description>
 		</method>
 		<method name="debug_get_debugger_meshes" qualifiers="const">
@@ -470,6 +470,13 @@
 			<param index="0" name="value" type="bool" />
 			<description>
 				For tests: when [param value] is [code]true[/code], collision culling also runs where it costs more than it saves.
+			</description>
+		</method>
+		<method name="debug_set_collision_culling_verify">
+			<return type="void" />
+			<param index="0" name="value" type="bool" />
+			<description>
+				For tests: when [param value] is [code]true[/code], Godot is asked again about every map cell collision culling calls clear, and one that is not pushes an error. Slow.
 			</description>
 		</method>
 		<method name="debug_set_effect_log_enabled">
@@ -1001,11 +1008,12 @@
 	</methods>
 	<members>
 		<member name="collision_culling_enabled" type="bool" setter="set_collision_culling_enabled" getter="get_collision_culling_enabled" default="false">
-			Takes bullets that have nothing to hit nearby out of Godot's physics until something is. With thousands of bullets on screen the physics server spends most of the frame sorting their hitboxes; culling usually cuts the whole frame by a fifth to two thirds. Hits and bounces stay the same.
+			Takes bullets that have nothing to hit nearby out of Godot's physics until something is. With thousands of bullets on screen the physics server spends most of the frame sorting their hitboxes; culling usually cuts the whole frame by a third to two thirds. Hits and bounces stay the same.
 			A few things to know before you turn it on:
 			- A target that moves farther than [member collision_culling_margin] in one physics tick (a teleport), or that was just added or enabled, can be hit one physics tick later.
 			- Other areas and your own space queries that look for bullets on their collision layer miss the sleeping ones. Volleys that are [code]monitorable[/code] and on a collision layer are therefore never culled: set [member BulletVolleyData2D.collision_layer] to no layer when nothing looks for your bullets.
 			- Bullets that reach farther than 128 px keep their hitbox.
+			- A [SeparationRayShape2D] farther than the margin from every other shape of its body is not noticed (Godot does not report it to queries).
 			- It starts at [member collision_culling_min_bullets] bullets and pauses by itself where it does not pay off (targets everywhere).
 		</member>
 		<member name="collision_culling_margin" type="float" setter="set_collision_culling_margin" getter="get_collision_culling_margin" default="64.0">

@@ -50,6 +50,9 @@ public:
 	// next query counts again once they are many.
 	static void note_new_shapes(int amount) { new_shapes += (uint64_t)amount; }
 
+	// The areas of the volleys with awake bullets (a query's exclude list).
+	TypedArray<RID> list_awake_areas(const BulletFactory2D &factory) const;
+
 	// Whether a query box / ray surely sees everything it touches.
 	bool fits(const Rect2 &box) const { return total <= SAFE_SHAPES || count_in_box(box) <= SAFE_SHAPES; }
 	bool fits_line(const Vector2 &from, const Vector2 &to) const { return total <= SAFE_SHAPES || count_on_line(from, to) <= SAFE_SHAPES; }
