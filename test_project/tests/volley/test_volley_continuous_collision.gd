@@ -202,3 +202,55 @@ func test_a_hyperspeed_bullet_still_stops_on_a_thin_target(per_tick: float = use
 		await physics(1)
 	assert_eq(hits.size(), 1, "%d radii per tick: the target is hit" % per_tick)
 	assert_false(v.is_volley_active(), "the hit took it")
+
+
+func _thin(target: CollisionObject2D) -> CollisionObject2D:
+	var box := RectangleShape2D.new()
+	box.size = Vector2(8, 200)
+	var shape := CollisionShape2D.new()
+	shape.shape = box
+	target.add_child(shape)
+	target.collision_layer = 4
+	target.collision_mask = 0
+	target.position = Vector2(150, 0)
+	if target is RigidBody2D:
+		(target as RigidBody2D).gravity_scale = 0.0
+	add(target)
+	return target
+
+
+## A fast bullet stops at exactly what a slow one hits: Godot reports a moving
+## body (an enemy) to every volley, a static one to a monitorable volley, and an
+## area only while it is monitorable itself.
+func test_a_fast_bullet_stops_at_exactly_what_a_slow_one_hits(monitorable: bool = use_parameters([false, true])) -> void:
+	handle_events(factory)
+	var wrong := []
+	for kind: Object in [Area2D, StaticBody2D, AnimatableBody2D, CharacterBody2D, RigidBody2D, null]:
+		var target := _thin(kind.new() if kind != null else Area2D.new())
+		if kind == null:
+			(target as Area2D).monitorable = false
+		await idle(2)
+		var seen := []
+		for shot in ["slow", "fast", "fast without it"]:
+			var hits := []
+			var on_hit := func(_target, _volley, _bullet) -> void: hits.append(1)
+			factory.area_entered.connect(on_hit)
+			factory.body_entered.connect(on_hit)
+			var v := _shot(600.0 if shot == "slow" else FAST, shot != "fast without it", 0)
+			v.set_monitorable(monitorable)
+			var path := []
+			for i in 30 if shot == "slow" else 6:
+				await idle(1)
+				path.append(v.get_bullet_transform(0).origin.x)
+			seen.append([hits.size(), path])
+			factory.area_entered.disconnect(on_hit)
+			factory.body_entered.disconnect(on_hit)
+			factory.clear_active_bullets()
+			await idle(2)
+		var is_target: bool = seen[0][0] == 1
+		var stopped: bool = seen[1][1] != seen[2][1]
+		if seen[1][0] != seen[0][0] or stopped != is_target or seen[2][0] != 0:
+			wrong.append("%s: slow %d, fast %d hits, stopped %s" % [target.get_class() + (" (hidden)" if kind == null else ""), seen[0][0], seen[1][0], stopped])
+		target.free()
+		await idle(2)
+	assert_eq(wrong, [], "volley monitorable: %s" % monitorable)

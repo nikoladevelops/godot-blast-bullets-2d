@@ -31,19 +31,20 @@ constexpr int CCD_MAX_NARROW_STEPS = 32; // halvings of a very long path before 
 } // namespace
 
 // Adds the targets (instance ids, never 0: other bullet volleys' areas carry
-// no instance) the query shape touches. A target queued for deletion (or
-// inside one) is gone (the drain drops its hits too), so it never stops a
-// bullet.
-static void ccd_collect2d(BulletFactory2D &factory, PhysicsDirectSpaceState2D *space, const Ref<PhysicsShapeQueryParameters2D> &query, std::vector<uint64_t> &r_ids) {
-	BulletCrowd2D &crowd = factory.bullet_crowd();
-	TypedArray<Dictionary> hits = crowd.intersect_shape(factory, space, query, CCD_FIRST_RESULTS);
+// no instance) the query shape touches. What Godot reports no hit with, and a
+// target queued for deletion (or inside one: the drain drops its hits too),
+// never stops a bullet.
+void BulletVolley2D::ccd_collect(PhysicsDirectSpaceState2D *space, std::vector<uint64_t> &r_ids) {
+	BulletCrowd2D &crowd = bullet_factory->bullet_crowd();
+	TypedArray<Dictionary> hits = crowd.intersect_shape(*bullet_factory, space, ccd_query, CCD_FIRST_RESULTS);
 	if (hits.size() >= CCD_FIRST_RESULTS) {
-		hits = crowd.intersect_shape(factory, space, query, BulletCrowd2D::QUERY_LIMIT);
+		hits = crowd.intersect_shape(*bullet_factory, space, ccd_query, BulletCrowd2D::QUERY_LIMIT);
 	}
 	for (int64_t k = 0; k < hits.size(); ++k) {
 		const Dictionary hit = hits[k];
 		const uint64_t id = (uint64_t)(int64_t)hit.get("collider_id", 0);
-		if (id == 0 || hit_target_gone2d(ObjectDB::get_instance(ObjectID(id)))) {
+		Object *target = id != 0 ? ObjectDB::get_instance(ObjectID(id)) : nullptr;
+		if (target == nullptr || hit_target_gone2d(target) || !is_reported_target(target, hit.get("rid", RID()))) {
 			continue;
 		}
 		if (std::find(r_ids.begin(), r_ids.end(), id) == r_ids.end()) {
@@ -57,7 +58,7 @@ bool BulletVolley2D::ccd_overlaps(PhysicsDirectSpaceState2D *space, const Vector
 	ccd_query->set_shape(ccd_circle);
 	ccd_query->set_transform(Transform2D(0.0, at));
 	std::vector<uint64_t> ids;
-	ccd_collect2d(*bullet_factory, space, ccd_query, ids);
+	ccd_collect(space, ids);
 	if (r_found != nullptr) {
 		*r_found = ids;
 	}
@@ -87,7 +88,7 @@ void BulletVolley2D::continuous_collision_pass() {
 	}
 	ccd_query->set_collision_mask((uint32_t)get_collision_mask());
 	ccd_query->set_collide_with_areas(true);
-	ccd_query->set_collide_with_bodies(monitorable); // a volley only reports bodies while monitorable
+	ccd_query->set_collide_with_bodies(true);
 	TypedArray<RID> exclude;
 	exclude.push_back(area);
 	ccd_query->set_exclude(exclude);
@@ -101,7 +102,7 @@ void BulletVolley2D::continuous_collision_pass() {
 			ccd_box->set_size(Vector2((to - from).length(), r * (real_t)2.0));
 			ccd_query->set_shape(ccd_box);
 			ccd_query->set_transform(Transform2D(angle, (from + to) * (real_t)0.5));
-			ccd_collect2d(*bullet_factory, space, ccd_query, r_ids);
+			ccd_collect(space, r_ids);
 		});
 	};
 	for (int i : all_bullets_enabled_set.get_active_indexes()) {
