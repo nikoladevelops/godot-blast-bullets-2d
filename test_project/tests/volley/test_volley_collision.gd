@@ -189,6 +189,7 @@ func test_flipping_the_mask_mid_flight_selects_the_new_masks_wall() -> void:
 ## AFTER it joined is never re-paired (Godot's broadphase), which is why the
 ## flag is read at spawn.
 func test_a_resting_bullets_monitorable_flag_decides_who_sees_it() -> void:
+	factory.collision_culling_enabled = false # (a woken shape is a new one: seen at once)
 	var observer := make_area(Vector2(0, 0), Vector2(400, 400), 0)
 	observer.name = "Observer"
 	observer.collision_mask = 2 # the volley's layer

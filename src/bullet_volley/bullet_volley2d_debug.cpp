@@ -261,6 +261,9 @@ Transform2D BulletVolley2D::debug_get_bullet_shape_transform(int bullet_index) c
 	if (!validate_bullet_index(bullet_index, "debug_get_bullet_shape_transform") || physics_server == nullptr || !area.is_valid() || bullet_index >= area_shape_count) {
 		return Transform2D();
 	}
+	if (shape_sleeps(bullet_index)) {
+		return all_cached_shape_transforms[bullet_index]; // the pose it wakes with
+	}
 	return physics_server->area_get_shape_transform(area, bullet_index);
 }
 
@@ -698,6 +701,26 @@ String BulletVolley2D::debug_check_invariants() const {
 		}
 		if (emitter_config != nullptr && (emit_next_at.size() != n || emit_shots.size() != n)) {
 			return "emitter clocks do not cover the bullets";
+		}
+	}
+	int asleep = 0;
+	for (size_t i = 0; i < shape_asleep.size(); ++i) {
+		if (shape_asleep[i] != 0) {
+			++asleep;
+			if (!all_bullets_enabled_set.contains((int)i)) {
+				return "a bullet that is out still has a sleeping shape";
+			}
+		}
+	}
+	if (asleep != shapes_asleep) {
+		return "sleeping shape counter (" + String::num_int64(shapes_asleep) + ") != sleeping shapes (" + String::num_int64(asleep) + ")";
+	}
+	// Culled volleys: every awake hitbox stands where its bullet is.
+	if (asleep > 0 && physics_server != nullptr && area.is_valid()) {
+		for (int i : all_bullets_enabled_set.get_active_indexes()) {
+			if (i < area_shape_count && !shape_sleeps(i) && physics_server->area_get_shape_transform(area, i) != all_cached_shape_transforms[i]) {
+				return "an awake hitbox is not where its bullet is";
+			}
 		}
 	}
 	int orbiting = 0;

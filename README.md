@@ -116,8 +116,9 @@ Godot's nodes are built to be flexible, so every node pays for notifications, a 
 - **You pay only for what you use.** A feature that is switched off costs one check per tick, not one per bullet: plain bullets run the plain loop.
 - **Patterns are computed once.** A spawner generates its pattern when a setting changes and only moves and turns it for each shot (one small matrix multiply per bullet). Spinning or moving a spawner never rebuilds its editor preview.
 - **Smart features, not brute force.** Graze is plain math in the tick (no extra physics areas), and with many targets each bullet only tests those near its path. Flocking finds neighbors through a spatial grid. Bullet-vs-bullet clashes sort bullets into grid cells and test each pair once. Laser hits test groups of beam segments with one box first. The sound mixer plays only the nearest few of thousands of events, within the voice limits you set.
+- **Collision culling.** Turn on `collision_culling_enabled` on the factory and bullets with nothing to hit nearby leave Godot's physics until something is. With 10,000 bullets it cut the frame time by 20 to 30% in a busy battle and by about two thirds in open space, with the same hits.
 - **Smooth without extra work.** Physics interpolation is built in: bullets move at the physics rate and are drawn between two ticks every rendered frame, so a 144 Hz screen gets 144 smooth frames, and a bullet that only moves does a single interpolation per frame.
-- **Measured, not guessed.** Every optimization was measured before and after on 43 benchmark scenarios (a regression gate rejects a slowdown), and soak tests check that memory stays flat over long play sessions.
+- **Measured, not guessed.** Every optimization was measured before and after on 44 benchmark scenarios (a regression gate rejects a slowdown), and soak tests check that memory stays flat over long play sessions.
 
 ## Runs everywhere
 
@@ -740,6 +741,7 @@ The plugin is fast by default ([How it is so fast](#how-it-is-so-fast)); these h
 
 - **Fewer, bigger volleys beat many tiny ones.** One volley is one draw call and one physics area; a pattern of 200 bullets is one volley.
 - **Keep volley sizes steady.** The pool reuses volleys with the exact same bullet count and shape. Pre-warm a size at load time: `factory.populate_bullets_pool(factory.debug_expected_pool_key(data), data, 5)`.
+- **Thousands of bullets on screen? Turn on `collision_culling_enabled`** (factory, *Collision Culling*). Godot's physics sorts every hitbox every tick, and that costs more than moving the bullets; culling leaves out the ones with nothing to hit within `collision_culling_margin` px. Hits stay the same. Know this first: an enemy that teleports farther than the margin, or just appeared, can be hit one physics tick later, and your own areas and space queries do not find sleeping bullets on their collision layer (volleys that are `monitorable` and on a layer are never culled). Try it in `test_project/stress/stress_test.tscn` with the K key.
 - **Use `Area2D` hurtboxes** for players and enemies. Physics bodies need `monitorable` on and cost more.
 - **Smooth motion on 120 Hz+ screens:** turn on *Project Settings → Physics → Common → Physics Interpolation*; the factory follows it (`physics_interpolation`).
 - **Measure:** the factory registers live monitors (*Debugger → Monitors → BlastBullets2D*) and `factory.get_frame_stats()` returns the same numbers. Tick `is_debugger_enabled` on the factory to see every hitbox.
@@ -753,7 +755,7 @@ Know these before you build a game around the plugin:
 - **Collision shapes:** `CircleShape2D`, `RectangleShape2D` and `CapsuleShape2D` (one shape per volley; each bullet's scale applies). Other shapes fall back to a circle with an error.
 - **Bullets behave like `Area2D`s:** they detect and bounce, but they are not rigid bodies (no impulses). Bullets touch other bullets and laser beams only through the Clash group ([`BulletClash2D`](#recipes)), which measures them as circles (each shape's bounding radius).
 - **Very fast bullets** move in steps of one physics tick. A bullet that travels further than its own size in one tick can step over a thin target unless its spawn data turns on `continuous_collision` (Collision group): then it stops at the first target its path crossed and hits or bounces as usual, for one shape query per fast bullet per tick.
-- **Bullets per volley:** up to `max_bullets_per_pattern` (project setting, default 20,000). Many large volleys stacked on one spot can still overload Godot's physics broadphase; spread out, 100,000 bullets run fine.
+- **Bullets per volley:** up to `max_bullets_per_pattern` (project setting, default 20,000). Many large volleys stacked on one spot can overload Godot's physics broadphase (past about 35,000 tightly packed shapes it can even abort the game); spread out, 100,000 bullets run fine. With `collision_culling_enabled` only the bullets near something they can hit count.
 - **No built-in save/load or network sync** of bullets in flight (see [Multiplayer status](#multiplayer-status)).
 - **C#** works through `Call` / `Set` / `Connect` (see [C#](#c)): Godot generates no C# bindings for GDExtensions, so there is no IntelliSense.
 - **2D only.**

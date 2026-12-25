@@ -6,6 +6,7 @@
 #include "bullet_spawner/bullet_spawner2d.hpp"
 #include "core/physics_flush2d.hpp"
 #include "core/safe_callable2d.hpp"
+#include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
@@ -97,6 +98,7 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 	if (!Math::is_finite(delta) || delta < 0.0) {
 		return true;
 	}
+	collision_cull.begin_sweep(*this); // before anything moves (no user code)
 	snapshot_active_volleys();
 	// Flocks steer by where every member stood before this sweep moved any
 	// of them (no user code runs between the snapshot and the pass).
@@ -272,6 +274,39 @@ void BulletFactory2D::flush_physics_sync() {
 
 void BulletFactory2D::on_scene_physics_frame() {
 	PhysicsFlush2D::note_scene_physics_frame();
+	// No sweep in the last frame (the factory's processing was switched off):
+	// its bullets rest, and what walks into them must find them.
+	if (collision_cull.may_sleep() && sweep_physics_frame + 1 < Engine::get_singleton()->get_physics_frames()) {
+		stop_collision_culling();
+	}
+}
+
+void BulletFactory2D::stop_collision_culling() {
+	collision_cull.wake_all(*this);
+	collision_cull.forget();
+}
+
+void BulletFactory2D::set_collision_culling_enabled(bool value) {
+	collision_culling = value;
+	if (!value) {
+		stop_collision_culling();
+	}
+}
+
+void BulletFactory2D::set_collision_culling_min_bullets(int value) {
+	if (value < 0) {
+		UtilityFunctions::push_error("BulletFactory2D: collision_culling_min_bullets must be >= 0, keeping the old value.");
+		return;
+	}
+	collision_culling_min_bullets = value;
+}
+
+void BulletFactory2D::set_collision_culling_margin(double value) {
+	if (!is_finite_real2d(value) || value < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D: collision_culling_margin must be a finite number >= 0, keeping the old value.");
+		return;
+	}
+	collision_culling_margin = value;
 }
 
 void BulletFactory2D::_notification(int p_what) {
@@ -332,6 +367,9 @@ void BulletFactory2D::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_EXIT_TREE) {
 		free_world_draw_items(); // a re-entry may land on another canvas
+		if (!is_queued_for_deletion() && !is_tearing_down) {
+			stop_collision_culling(); // no sweep out of the tree
+		}
 		factories_in_tree.erase(std::remove(factories_in_tree.begin(), factories_in_tree.end(), this), factories_in_tree.end());
 		const Callable on_frame = callable_mp_safe(this, &BulletFactory2D::on_scene_physics_frame);
 		if (get_tree()->is_connected("physics_frame", on_frame)) {
@@ -639,6 +677,11 @@ void BulletFactory2D::set_is_factory_processing_bullets(bool is_processing_enabl
 	const bool resuming = is_processing_enabled && !is_factory_processing_bullets;
 	is_factory_processing_bullets = is_processing_enabled;
 	sound_mixer.set_paused(!is_processing_enabled);
+	// Paused bullets keep taking overlaps (parked until the resume). A busy
+	// factory only stops for the length of a call.
+	if (!is_processing_enabled && !is_factory_busy) {
+		stop_collision_culling();
+	}
 
 	// Overlaps that started during the pause were parked by the volleys;
 	// queue them now so the next tick drains them (exactly once).

@@ -96,6 +96,34 @@ func test_a_diagonal_laser_hits_across_a_screen_full_of_bullets(count: int = use
 	assert_eq(hits, ["Near", "Far"], "bullets on another layer hide nothing (%d of them)" % count)
 
 
+## The bullets are counted once per sweep: the ones a handler spawns later in
+## the same sweep, before the lasers tick, count too.
+func test_a_laser_hits_across_bullets_spawned_in_the_same_sweep(count: int = use_parameters([0, CROWD, 6000])) -> void:
+	_named(make_area(Vector2(200, 200), Vector2(40, 40)), "Near")
+	_named(make_wall(Vector2(700, 700), Vector2(40, 40)), "Far")
+	var fast := H.make_volley_data(1, 9000.0, 5.0)
+	fast.transforms = [Transform2D(0.0, Vector2(-9000, -3000))]
+	fast.continuous_collision = true # its query counts first
+	factory.spawn_volley(fast)
+	var spent := H.make_volley_data(1, 0.0, 0.1)
+	spent.transforms = [Transform2D(0.0, Vector2(-3000, 0))]
+	spent.is_life_time_over_signal_enabled = true
+	factory.spawn_volley(spent)
+	var laser := _fire(H.make_laser(0.0, 0.0, 5.0, 0.0, 1400.0), PI) # at nothing
+	var hits := _laser_hits()
+	var turned := [false]
+	factory.life_time_over.connect(func(_v: BulletVolley2D, _indexes: Array) -> void:
+		if count > 0:
+			_cloud(count, _spread(1000.0, 60.0, count), 2)
+		laser.set_beam_angle(0, PI / 4.0)
+		turned[0] = true)
+	for i in 12:
+		await idle(1)
+		if turned[0]:
+			break
+	assert_eq(hits, ["Near", "Far"], "%d new bullets hide nothing" % count)
+
+
 func test_a_wall_stops_a_beam_behind_a_line_of_bullets(count: int = use_parameters([0, CROWD])) -> void:
 	if count > 0:
 		_cloud(count, _line(Vector2(20, 0), Vector2(470, 0), count), 2)

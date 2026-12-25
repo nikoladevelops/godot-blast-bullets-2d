@@ -284,6 +284,12 @@
 				The last clash pass at a glance: [code]{armed_volleys, bullets, pairs_tested, contacts, bounces, destroyed, reports, pass_usec}[/code] (see [BulletClash2D]).
 			</description>
 		</method>
+		<method name="debug_get_collision_culling_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns what collision culling did in the last physics tick: [code]running[/code], [code]awake[/code] and [code]asleep[/code] (bullets with and without a hitbox in the physics space), [code]maps[/code] (one per collision mask: [code]mask[/code], [code]area[/code], [code]cell_size[/code], [code]marked_cells[/code]), [code]cells[/code], [code]marked_cells[/code], [code]queries[/code], [code]switches[/code] (hitboxes put to sleep or woken), [code]resting[/code] (it did not pay off here and pauses for a few seconds) and [code]usec[/code] (time spent on the maps). See [member collision_culling_enabled].
+			</description>
+		</method>
 		<method name="debug_get_debugger_meshes" qualifiers="const">
 			<return type="Array" />
 			<description>
@@ -457,6 +463,13 @@
 			<param index="0" name="enabled" type="bool" />
 			<description>
 				Test helper: turns the bullet event log ([method debug_get_bullet_event_log]) on or off. Turning it off clears it. Off by default; while off, a bullet state change costs one check.
+			</description>
+		</method>
+		<method name="debug_set_collision_culling_always">
+			<return type="void" />
+			<param index="0" name="value" type="bool" />
+			<description>
+				For tests: when [param value] is [code]true[/code], collision culling also runs where it costs more than it saves.
 			</description>
 		</method>
 		<method name="debug_set_effect_log_enabled">
@@ -987,6 +1000,20 @@
 		</method>
 	</methods>
 	<members>
+		<member name="collision_culling_enabled" type="bool" setter="set_collision_culling_enabled" getter="get_collision_culling_enabled" default="false">
+			Takes bullets that have nothing to hit nearby out of Godot's physics until something is. With thousands of bullets on screen the physics server spends most of the frame sorting their hitboxes; culling usually cuts the whole frame by a fifth to two thirds. Hits and bounces stay the same.
+			A few things to know before you turn it on:
+			- A target that moves farther than [member collision_culling_margin] in one physics tick (a teleport), or that was just added or enabled, can be hit one physics tick later.
+			- Other areas and your own space queries that look for bullets on their collision layer miss the sleeping ones. Volleys that are [code]monitorable[/code] and on a collision layer are therefore never culled: set [member BulletVolleyData2D.collision_layer] to no layer when nothing looks for your bullets.
+			- Bullets that reach farther than 128 px keep their hitbox.
+			- It starts at [member collision_culling_min_bullets] bullets and pauses by itself where it does not pay off (targets everywhere).
+		</member>
+		<member name="collision_culling_margin" type="float" setter="set_collision_culling_margin" getter="get_collision_culling_margin" default="64.0">
+			How far around the bullets [member collision_culling_enabled] looks for something to hit, in pixels on top of the size of the bullets. A target may move this far in one physics tick without being hit a tick later. Raise it for very fast enemies; a smaller margin lets more bullets sleep.
+		</member>
+		<member name="collision_culling_min_bullets" type="int" setter="set_collision_culling_min_bullets" getter="get_collision_culling_min_bullets" default="1000">
+			The number of live bullets from which [member collision_culling_enabled] works. With fewer bullets there is little to save.
+		</member>
 		<member name="debugger_color" type="Color" setter="set_debugger_color" getter="get_debugger_color" default="Color(0, 0, 1, 0.8)">
 			The color of the debug collision shapes drawn for every volley while [member is_debugger_enabled] is on. Can be set before the factory enters the tree (it applies on ready).
 		</member>

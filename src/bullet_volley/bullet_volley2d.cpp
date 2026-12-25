@@ -265,6 +265,7 @@ void BulletVolley2D::release_life() {
 	// A dead factory (freed from an attachment callback) must never be touched:
 	// the scope only holds it to toggle the busy flag.
 	FactoryBusyScope2D busy(factory_alive() ? bullet_factory : nullptr);
+	forget_all_shape_sleep();
 	const uint64_t self_id = get_instance_id();
 	for (int i = 0; i < (int)attachments.size(); ++i) {
 		if (attachments[i] != nullptr) {
@@ -892,6 +893,8 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
 		return;
 	}
+	// The pose too: a bullet taken out while its shape slept left an old one.
+	physics_server->area_set_shape_transform(area, bullet_index, all_cached_shape_transforms[bullet_index]);
 	write_shape_disabled(bullet_index, false);
 	// Woken bullets must not lerp from a stale pre-disable position.
 	update_bullet_previous_transform_for_interpolation(bullet_index);
@@ -978,6 +981,7 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 	ReentrancyGuard bullet_disable_guard(_bullet_enable_depth, this);
 
 	all_bullets_enabled_set.disable_data(bullet_index);
+	forget_shape_sleep(bullet_index);
 	--active_bullets_counter;
 	if (active_bullets_counter < 0) {
 		active_bullets_counter = 0;
@@ -1086,7 +1090,9 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 				r_disabled->push_back(i);
 			}
 			hide_trail_instances(i);
-			if (!defer_shapes) {
+			if (shape_sleeps(i)) {
+				forget_shape_sleep(i); // its shape is out already
+			} else if (!defer_shapes) {
 				physics_server->area_set_shape_disabled(area, i, true);
 			}
 			if (i < (int)attachments.size() && attachments[i] != nullptr) {

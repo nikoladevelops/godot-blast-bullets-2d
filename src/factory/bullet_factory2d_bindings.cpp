@@ -371,6 +371,19 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_sound_max_voices", "value"), &BulletFactory2D::set_sound_max_voices);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "sound_max_voices", PROPERTY_HINT_RANGE, "1,256,1"), "set_sound_max_voices", "get_sound_max_voices");
 
+	ADD_GROUP("Collision Culling", "collision_culling_");
+	ClassDB::bind_method(D_METHOD("get_collision_culling_enabled"), &BulletFactory2D::get_collision_culling_enabled);
+	ClassDB::bind_method(D_METHOD("set_collision_culling_enabled", "value"), &BulletFactory2D::set_collision_culling_enabled);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "collision_culling_enabled"), "set_collision_culling_enabled", "get_collision_culling_enabled");
+	ClassDB::bind_method(D_METHOD("get_collision_culling_min_bullets"), &BulletFactory2D::get_collision_culling_min_bullets);
+	ClassDB::bind_method(D_METHOD("set_collision_culling_min_bullets", "value"), &BulletFactory2D::set_collision_culling_min_bullets);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "collision_culling_min_bullets", PROPERTY_HINT_RANGE, "0,20000,1,or_greater"), "set_collision_culling_min_bullets", "get_collision_culling_min_bullets");
+	ClassDB::bind_method(D_METHOD("get_collision_culling_margin"), &BulletFactory2D::get_collision_culling_margin);
+	ClassDB::bind_method(D_METHOD("set_collision_culling_margin", "value"), &BulletFactory2D::set_collision_culling_margin);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "collision_culling_margin", PROPERTY_HINT_RANGE, "0,512,1,or_greater,suffix:px"), "set_collision_culling_margin", "get_collision_culling_margin");
+	ClassDB::bind_method(D_METHOD("debug_get_collision_culling_stats"), &BulletFactory2D::debug_get_collision_culling_stats);
+	ClassDB::bind_method(D_METHOD("debug_set_collision_culling_always", "value"), &BulletFactory2D::debug_set_collision_culling_always);
+
 	// Bullet world: speed of time, play-field bounds, area clears.
 	ADD_GROUP("Time", "time_");
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &BulletFactory2D::get_time_scale);

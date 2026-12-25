@@ -62,6 +62,8 @@ func run() -> Dictionary:
 	rng.seed = 1234567
 	factory = BulletFactory2D.new()
 	factory.name = "BenchFactory"
+	# Any scenario with collision culling on: BLAST_COLLISION_CULLING=1.
+	factory.collision_culling_enabled = OS.get_environment("BLAST_COLLISION_CULLING") == "1"
 	add_child(factory)
 	await get_tree().process_frame
 	await get_tree().process_frame

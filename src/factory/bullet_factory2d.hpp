@@ -38,6 +38,7 @@
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/bullet_crowd2d.hpp"
 #include "factory/clash_pair_set2d.hpp"
+#include "factory/collision_cull2d.hpp"
 #include "factory/emit_queue2d.hpp"
 #include "factory/flock_solver2d.hpp"
 #include "factory/graze_detector2d.hpp"
@@ -95,6 +96,7 @@ private:
 	friend class FactoryOperationGuard;
 	friend class BulletVolley2D; // note_volley_spawned from enable_volley
 	friend class BulletCrowd2D; // reads the volleys it counts
+	friend class CollisionCull2D; // reads (and wakes) the volleys it culls
 
 public:
 	// Refuses a release-build free() while this node emits (core/emit_guard2d.hpp).
@@ -1185,8 +1187,25 @@ public:
 		query_crowd.refresh(*this);
 		return query_crowd;
 	}
+	// Bullets with nothing to hit near them leave the physics broadphase
+	// (factory/collision_cull2d.hpp).
+	CollisionCull2D collision_cull;
+	bool get_collision_culling_enabled() const { return collision_culling; }
+	void set_collision_culling_enabled(bool value);
+	int get_collision_culling_min_bullets() const { return collision_culling_min_bullets; }
+	void set_collision_culling_min_bullets(int value);
+	double get_collision_culling_margin() const { return collision_culling_margin; }
+	void set_collision_culling_margin(double value);
+	Dictionary debug_get_collision_culling_stats() const { return collision_cull.get_stats(*this); }
+	// Culls also where it does not pay (tests).
+	void debug_set_collision_culling_always(bool value) { collision_cull.always = value; }
 
 private:
+	// Every sleeping shape back in the space, and no map until the next sweep.
+	void stop_collision_culling();
+	bool collision_culling = false;
+	int collision_culling_min_bullets = 1000;
+	double collision_culling_margin = 64.0;
 	FlockSolver2D flock_solver;
 	int flock_armed_volleys = 0;
 	// ---- Clashes (bullet_factory2d_clash.cpp).

@@ -114,6 +114,7 @@ void BulletVolley2D::graze_arm(const Ref<GrazeZone2D> *armed, int slots, const s
 }
 
 void BulletVolley2D::note_bullet_basis_grew(const Transform2D &pose) {
+	shape_reach = -1.0f; // measured again by the next culled tick
 	if (graze_zone_slots <= 0) {
 		return; // measured at arming
 	}

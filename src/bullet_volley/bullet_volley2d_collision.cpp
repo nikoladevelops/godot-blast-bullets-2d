@@ -402,6 +402,8 @@ void BulletVolley2D::set_up_area(const int collision_layer, const int collision_
 	// physics step about with the square of their bullets.
 	physics_server->area_set_collision_layer(area, collision_layer);
 	physics_server->area_set_collision_mask(area, collision_mask);
+	shape_mask = (uint32_t)collision_mask;
+	shape_layer = (uint32_t)collision_layer;
 	if (area_space.is_valid()) {
 		write_monitorable();
 	} else {
@@ -521,7 +523,7 @@ void BulletVolley2D::set_all_physics_shapes_enabled_for_area(bool enable) {
 	for (int i = 0; i < amount_bullets && i < area_shape_count; ++i) {
 		// Same clamp as apply_physics_sync: the server only holds
 		// area_shape_count shapes; a desynced amount must not write past them.
-		physics_server->area_set_shape_disabled(area, i, !enable);
+		physics_server->area_set_shape_disabled(area, i, !enable || shape_sleeps(i));
 	}
 }
 
@@ -534,6 +536,129 @@ void BulletVolley2D::write_shape_disabled(int bullet_index, bool disabled) {
 		return; // defensive: never write a shape index the server does not hold
 	}
 	physics_server->area_set_shape_disabled(area, bullet_index, disabled);
+}
+
+real_t BulletVolley2D::shape_corner_radius() const {
+	if (cached_effective_shape_type == PhysicsServer2D::SHAPE_RECTANGLE) {
+		return cached_rect_size.length() * (real_t)0.5;
+	}
+	if (cached_effective_shape_type == PhysicsServer2D::SHAPE_CAPSULE) {
+		return Math::max(cached_capsule_height * (real_t)0.5, cached_capsule_radius);
+	}
+	return cached_circle_radius;
+}
+
+void BulletVolley2D::measure_shape_reach() {
+	// The longest basis of the volley; a skewed one stretches a shape by no
+	// more than both its axes together.
+	real_t stretch_squared = 0.0;
+	for (const Transform2D &shape : all_cached_shape_transforms) {
+		const Vector2 &a = shape.columns[0];
+		const Vector2 &b = shape.columns[1];
+		const real_t aa = a.x * a.x + a.y * a.y;
+		const real_t bb = b.x * b.x + b.y * b.y;
+		const real_t ab = a.x * b.x + a.y * b.y;
+		const bool square = ab * ab <= (real_t)0.0001 * aa * bb;
+		stretch_squared = MAX(stretch_squared, square ? MAX(aa, bb) * (real_t)1.01 : aa + bb);
+	}
+	// Spawned shrunk (scale-in): its full size.
+	const double full = scale_in_active && scale_in_applied > 0.0 ? 1.0 / scale_in_applied : 1.0;
+	const double reach = (double)shape_corner_radius() * Math::sqrt((double)stretch_squared) * full;
+	shape_reach = Math::is_finite(reach) && reach >= 0.0 && reach < 1e30 ? (float)reach : 1e30f;
+}
+
+bool BulletVolley2D::prepare_shape_cull(CollisionCull2D::View &r_view) {
+	const bool on = bullet_factory != nullptr && bullet_factory->collision_cull.is_running() && !shapes_are_sought();
+	if (on) {
+		if ((int)shape_asleep.size() != amount_bullets) {
+			forget_all_shape_sleep();
+			shape_asleep.assign((size_t)amount_bullets, 0);
+		}
+		if (shape_reach < 0.0f) {
+			measure_shape_reach();
+		}
+		const CollisionCull2D::View view = bullet_factory->collision_cull.view_for(*this);
+		if (view.is_set() && shape_reach <= view.max_reach) {
+			r_view = view;
+		}
+	}
+	if (!r_view.is_set()) {
+		wake_all_shapes();
+	}
+	return on;
+}
+
+void BulletVolley2D::cull_newborn_shapes() {
+	forget_all_shape_sleep();
+	shape_reach = -1.0f;
+	if (bullet_factory != nullptr && factory_alive() && bullet_factory->get_collision_culling_enabled() && !shapes_are_sought() && (int)all_cached_shape_transforms.size() >= amount_bullets) {
+		measure_shape_reach();
+		CollisionCull2D::Bounds bounds;
+		for (const Transform2D &shape : all_cached_shape_transforms) {
+			bounds.add((float)shape.columns[2].x, (float)shape.columns[2].y);
+		}
+		CollisionCull2D &cull = bullet_factory->collision_cull;
+		cull.note_newborn(shape_mask, bounds, shape_reach);
+		// Asleep until their first tick decides, when it comes before the next
+		// physics step: a cold volley's shapes otherwise enter the broadphase
+		// the moment its area joins the space.
+		const bool judged_first = cull.judges_before_step(*bullet_factory, *this, shape_reach);
+		const CollisionCull2D::View view = judged_first ? CollisionCull2D::View() : cull.view_for_newborn(*bullet_factory, *this, bounds, shape_reach);
+		if (judged_first || view.is_set()) {
+			shape_asleep.assign((size_t)amount_bullets, 0);
+			for (int i = 0; i < amount_bullets; ++i) {
+				const Vector2 &at = all_cached_shape_transforms[i].columns[2];
+				if (judged_first || view.clear_at((float)at.x, (float)at.y)) {
+					put_shape_to_sleep(i);
+				}
+			}
+			cull.note_volley(shape_mask, CollisionCull2D::Bounds(), 0.0f, shapes_asleep, 0);
+		}
+	}
+	BulletCrowd2D::note_new_shapes(amount_bullets - shapes_asleep);
+}
+
+void BulletVolley2D::put_shape_to_sleep(int bullet_index) {
+	if (bullet_index >= area_shape_count) {
+		return;
+	}
+	shape_asleep[(size_t)bullet_index] = 1;
+	++shapes_asleep;
+	if (area_space.is_valid()) {
+		write_shape_disabled(bullet_index, true);
+	} else {
+		// Outside every space the server takes it, inside its flush too.
+		physics_server->area_set_shape_disabled(area, bullet_index, true);
+	}
+}
+
+void BulletVolley2D::wake_shape(int bullet_index) {
+	forget_shape_sleep(bullet_index);
+	physics_server->area_set_shape_transform(area, bullet_index, all_cached_shape_transforms[bullet_index]);
+	write_shape_disabled(bullet_index, false);
+	BulletCrowd2D::note_new_shapes(1);
+}
+
+void BulletVolley2D::forget_shape_sleep(int bullet_index) {
+	if (shape_sleeps(bullet_index)) {
+		shape_asleep[(size_t)bullet_index] = 0;
+		--shapes_asleep;
+	}
+}
+
+void BulletVolley2D::forget_all_shape_sleep() {
+	if (shapes_asleep > 0) {
+		std::fill(shape_asleep.begin(), shape_asleep.end(), (uint8_t)0);
+		shapes_asleep = 0;
+	}
+}
+
+void BulletVolley2D::wake_all_shapes() {
+	for (int i = 0; shapes_asleep > 0 && i < (int)shape_asleep.size(); ++i) {
+		if (shape_asleep[(size_t)i] != 0) {
+			wake_shape(i);
+		}
+	}
 }
 
 void BulletVolley2D::write_monitorable() {
@@ -563,7 +688,7 @@ void BulletVolley2D::apply_physics_sync() {
 		return;
 	}
 	for (int i = 0; i < amount_bullets && i < area_shape_count; ++i) {
-		physics_server->area_set_shape_disabled(area, i, !all_bullets_enabled_set.contains(i));
+		physics_server->area_set_shape_disabled(area, i, !all_bullets_enabled_set.contains(i) || shape_sleeps(i));
 	}
 	physics_server->area_set_monitorable(area, monitorable);
 }
@@ -590,6 +715,10 @@ void BulletVolley2D::set_collision_layer(int new_collision_layer) {
 		return;
 	}
 	physics_server->area_set_collision_layer(area, new_collision_layer);
+	shape_layer = (uint32_t)new_collision_layer;
+	if (shapes_are_sought()) {
+		wake_all_shapes();
+	}
 }
 
 void BulletVolley2D::set_collision_layer_from_array(const TypedArray<int> &numbers) {
@@ -598,6 +727,10 @@ void BulletVolley2D::set_collision_layer_from_array(const TypedArray<int> &numbe
 		return;
 	}
 	physics_server->area_set_collision_layer(area, bitmask);
+	shape_layer = (uint32_t)bitmask;
+	if (shapes_are_sought()) {
+		wake_all_shapes();
+	}
 }
 
 int64_t BulletVolley2D::get_collision_mask() const {
@@ -612,6 +745,8 @@ void BulletVolley2D::set_collision_mask(int new_collision_mask) {
 		return;
 	}
 	physics_server->area_set_collision_mask(area, new_collision_mask);
+	shape_mask = (uint32_t)new_collision_mask;
+	wake_all_shapes(); // the map looked for the old mask
 }
 
 void BulletVolley2D::set_collision_mask_from_array(const TypedArray<int> &numbers) {
@@ -620,6 +755,8 @@ void BulletVolley2D::set_collision_mask_from_array(const TypedArray<int> &number
 		return;
 	}
 	physics_server->area_set_collision_mask(area, bitmask);
+	shape_mask = (uint32_t)bitmask;
+	wake_all_shapes(); // the map looked for the old mask
 }
 
 bool BulletVolley2D::get_monitorable() const {
@@ -632,6 +769,9 @@ void BulletVolley2D::set_monitorable(bool value) {
 	}
 	monitorable = value;
 	write_monitorable();
+	if (shapes_are_sought()) {
+		wake_all_shapes();
+	}
 }
 
 void BulletVolley2D::set_collision_shape_runtime(const Ref<Shape2D> &new_shape) {
@@ -669,6 +809,7 @@ void BulletVolley2D::set_collision_shape_runtime(const Ref<Shape2D> &new_shape) 
 	}
 	// Same-type resize: one data push for the whole volley.
 	apply_volley_shape_data();
+	shape_reach = -1.0f; // (the poses below wake every sleeping shape)
 	for (int i = 0; i < amount_bullets; ++i) {
 		// Push the new size/type data to the server shape. The returned transform
 		// is intentionally discarded: the cached shape transform below is derived

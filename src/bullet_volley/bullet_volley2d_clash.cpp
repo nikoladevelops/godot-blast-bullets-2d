@@ -84,13 +84,7 @@ real_t BulletVolley2D::get_crowd_reach() const {
 		return 0.0;
 	}
 	const Vector2 scale = all_cached_instance_transforms[live[0]].get_scale().abs();
-	real_t bound = cached_circle_radius;
-	if (cached_effective_shape_type == PhysicsServer2D::SHAPE_RECTANGLE) {
-		bound = cached_rect_size.length() * (real_t)0.5; // the corner
-	} else if (cached_effective_shape_type == PhysicsServer2D::SHAPE_CAPSULE) {
-		bound = Math::max(cached_capsule_height * (real_t)0.5, cached_capsule_radius);
-	}
-	const real_t reach = bound * Math::max(scale.x, scale.y) + cache_collision_shape_offset.length();
+	const real_t reach = shape_corner_radius() * Math::max(scale.x, scale.y) + cache_collision_shape_offset.length();
 	return Math::is_finite(reach) && reach > (real_t)0.0 ? reach : (real_t)0.0;
 }
 

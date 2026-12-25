@@ -524,7 +524,9 @@ _ALWAYS_INLINE_ void BulletVolley2D::sync_shape_transform_from_instance(int bull
 		rotated_offset = cache_collision_shape_offset.rotated(shape_transf.get_rotation());
 	}
 	shape_transf.set_origin(instance_origin + rotated_offset);
-	if (physics_server) {
+	if (shape_sleeps(bullet_index)) {
+		wake_shape(bullet_index); // placed by hand: maybe next to a target (writes the pose too)
+	} else if (physics_server) {
 		physics_server->area_set_shape_transform(area, bullet_index, shape_transf);
 	}
 }

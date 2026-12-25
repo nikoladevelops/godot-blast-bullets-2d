@@ -172,6 +172,10 @@ struct BulletVolley2D::MoveTick2D {
 	real_t strip_cos = 1.0;
 	real_t strip_sin = 0.0;
 	bool has_shape_offset = false;
+	// Collision culling (CollisionCull2D) runs: this volley's map (nothing
+	// marked = every bullet keeps its shape).
+	bool cull_on = false;
+	CollisionCull2D::View cull;
 	// Graze: some zone has a live target this tick (prepare_graze_tick).
 	bool graze = false;
 	int graze_zone_slots = 0;
@@ -212,6 +216,10 @@ struct BulletVolley2D::BulletStep2D {
 	const BulletCurvesData2D *curves = nullptr; // per-bullet curves, null when none
 	Vector2 velocity_delta; // this tick's displacement
 	Vector2 pre_homing; // the heading before step_homing (flocking volleys only)
+	// Culling only: every hitbox placed so far, and how many left or joined
+	// the space.
+	CollisionCull2D::Bounds cull_bounds;
+	int cull_switches = 0;
 
 	void begin(int index, Transform2D &instance_transf, Vector2 &heading) {
 		i = index;
@@ -268,10 +276,15 @@ void BulletVolley2D::move_bullets(double delta) {
 		step_scale_in(delta);
 	}
 
+	CollisionCull2D::View cull_view;
+	const bool cull_on = prepare_shape_cull(cull_view);
+
 	// Everything the loop reads but never changes, computed once.
 	const MoveTick2D t = [&]() {
 		MoveTick2D t;
 		t.delta = delta;
+		t.cull_on = cull_on;
+		t.cull = cull_view;
 		if (shared_bullet_curves_data.is_valid() || !all_bullet_curves_data.empty()) {
 			const double scale = delta * (double)Engine::get_singleton()->get_physics_ticks_per_second();
 			t.curve_add_scale = Math::abs(scale - 1.0) < 1e-6 ? (real_t)1.0 : (real_t)scale;
@@ -503,6 +516,9 @@ void BulletVolley2D::move_bullets(double delta) {
 			step_speed(t, b);
 		}
 	} // tick_inverse_scope
+	if (cull_on) {
+		bullet_factory->collision_cull.note_volley(shape_mask, b.cull_bounds, shape_reach, shapes_asleep, b.cull_switches);
+	}
 	if (!is_using_physics_interpolation) {
 		batch_flush_instance_transforms();
 	}
@@ -1110,7 +1126,11 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2
 	}
 	shape.set_origin(origin + rotated_offset);
 
-	physics_server->area_set_shape_transform(area, i, shape);
+	if (t.cull_on) {
+		place_culled_shape(t, b, shape);
+	} else {
+		physics_server->area_set_shape_transform(area, i, shape);
+	}
 	move_bullet_attachment(b.velocity_delta, i);
 	write_trail_instances(i);
 
@@ -1121,6 +1141,29 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2
 		// Records the reach only (dispatch_homing_events emits after the
 		// loop): no user code here, so no per-bullet liveness check either.
 		try_to_emit_bullet_homing_target_reached_signal(*b.steering_deque, b.steering_deque == &shared_homing_deque, i, pre_move_origin, b.target_pos, b.velocity_delta);
+	}
+}
+
+// 8a. The physics write while collision culling runs: a hitbox with nothing on
+// its mask near needs no shape in the space this step.
+_ALWAYS_INLINE_ void BulletVolley2D::place_culled_shape(const MoveTick2D &t, BulletStep2D &b, const Transform2D &shape) {
+	const int i = b.i;
+	const float x = (float)shape.columns[2].x;
+	const float y = (float)shape.columns[2].y;
+	b.cull_bounds.add(x, y);
+	const bool asleep = shape_asleep[(size_t)i] != 0;
+	if (t.cull.is_set() && t.cull.clear_at(x, y)) {
+		if (!asleep) {
+			put_shape_to_sleep(i);
+			++b.cull_switches;
+		}
+		return;
+	}
+	if (asleep) {
+		wake_shape(i);
+		++b.cull_switches;
+	} else {
+		physics_server->area_set_shape_transform(area, i, shape);
 	}
 }
 

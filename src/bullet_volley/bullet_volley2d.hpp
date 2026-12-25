@@ -1833,6 +1833,40 @@ protected:
 	// bullet i is not enabled, plus monitorable). A sync reads the state at
 	// apply time, so later writes in between never fight it.
 	void write_shape_disabled(int bullet_index, bool disabled);
+	// Out of the broadphase while nothing it can hit is near (CollisionCull2D);
+	// its shape pose is written again when it wakes.
+	void put_shape_to_sleep(int bullet_index);
+	void wake_shape(int bullet_index);
+	void forget_shape_sleep(int bullet_index);
+	void forget_all_shape_sleep();
+	// New bullets in a clear cell start asleep: called with the shapes posed.
+	void cull_newborn_shapes();
+	// Whether this tick's bullets are culled, and by which map (unset: none,
+	// whatever slept is awake again).
+	bool prepare_shape_cull(CollisionCull2D::View &r_view);
+	void measure_shape_reach();
+	// The shape's farthest point from its center, unscaled.
+	real_t shape_corner_radius() const;
+
+public:
+	// Sleeping shapes (BulletFactory2D.collision_culling): one byte per
+	// bullet, only ever set on enabled ones.
+	std::vector<uint8_t> shape_asleep;
+	int shapes_asleep = 0;
+	uint32_t shape_mask = 0; // the area's collision mask
+	uint32_t shape_layer = 0; // and its layer
+	// Other areas may look for these bullets (their own masks are not known):
+	// they always keep their shapes.
+	bool shapes_are_sought() const { return monitorable && shape_layer != 0; }
+	// How far a hitbox reaches from its own center (the largest of this life);
+	// negative: not measured yet.
+	float shape_reach = -1.0f;
+	bool shape_sleeps(int bullet_index) const { return shapes_asleep > 0 && shape_asleep[(size_t)bullet_index] != 0; }
+	void wake_all_shapes();
+	uint32_t get_shape_mask() const { return shape_mask; }
+	RID get_shape_space() const { return pending_area_space.is_valid() ? pending_area_space : area_space; }
+
+protected:
 	void write_monitorable();
 	void request_physics_sync();
 	bool physics_sync_pending = false;
@@ -2377,6 +2411,7 @@ public:
 	_ALWAYS_INLINE_ void step_orbit(const MoveTick2D &t, BulletStep2D &b);
 	// Runs no user code (the reach is only recorded).
 	_ALWAYS_INLINE_ void step_place(const MoveTick2D &t, BulletStep2D &b);
+	_ALWAYS_INLINE_ void place_culled_shape(const MoveTick2D &t, BulletStep2D &b, const Transform2D &shape);
 	_ALWAYS_INLINE_ void step_speed(const MoveTick2D &t, BulletStep2D &b);
 	// velocity = direction x speed + inherited offset + fall speed.
 	_ALWAYS_INLINE_ void refresh_cached_velocity(int bullet_index);

@@ -38,6 +38,8 @@ inline bool has_bullet_area(const TypedArray<Dictionary> &hits) {
 }
 } // namespace
 
+uint64_t BulletCrowd2D::new_shapes = 0;
+
 template <typename Visit>
 void BulletCrowd2D::each_volley(const BulletFactory2D &factory, const Visit &visit) {
 	for (const BulletFactory2D *other : BulletFactory2D::factories_in_tree) {
@@ -54,23 +56,30 @@ void BulletCrowd2D::each_volley(const BulletFactory2D &factory, const Visit &vis
 }
 
 void BulletCrowd2D::refresh(const BulletFactory2D &factory) {
-	if (counted_sweep == factory.sweep_counter) {
+	// Again within a sweep when handlers spawned many since: Godot shows a new
+	// area's shapes to queries at once, and queued ones as soon as any body
+	// moves (move_and_slide).
+	if (counted_sweep == factory.sweep_counter && new_shapes - counted_new_shapes <= NEW_SHAPES) {
 		return;
 	}
 	counted_sweep = factory.sweep_counter;
+	counted_new_shapes = new_shapes;
 	areas_listed = false;
 	cell_center_x.clear();
 	cell_center_y.clear();
 	cell_bullets.clear();
 	total = 0;
 	reach = 0.0;
+	// A sleeping bullet (CollisionCull2D) has no shape a query could meet.
 	each_volley(factory, [this](const BulletVolley2D &volley) {
-		total += volley.all_bullets_enabled_set.size();
-		reach = Math::max(reach, volley.get_crowd_reach());
+		total += volley.all_bullets_enabled_set.size() - volley.shapes_asleep;
 	});
 	if (total <= SAFE_SHAPES) {
 		return; // bullets alone never cut a query off: nothing to count
 	}
+	each_volley(factory, [this](const BulletVolley2D &volley) {
+		reach = Math::max(reach, volley.get_crowd_reach());
+	});
 	cell_size = 32.0;
 	while (!count_cells(factory)) {
 		cell_size *= (real_t)2.0; // bullets all over a large world: coarser cells
@@ -106,7 +115,7 @@ bool BulletCrowd2D::count_cells(const BulletFactory2D &factory) {
 			if (occupied > CROWD_MAX_CELLS) {
 				return;
 			}
-			if (i < 0 || i >= (int)positions.size() || !Math::is_finite(positions[i].x) || !Math::is_finite(positions[i].y)) {
+			if (i < 0 || i >= (int)positions.size() || volley.shape_sleeps(i) || !Math::is_finite(positions[i].x) || !Math::is_finite(positions[i].y)) {
 				continue;
 			}
 			const int32_t x = crowd_coord(positions[i].x, inv_cell);

@@ -46,6 +46,7 @@ is not an explanation; skipping a step is.
 |  |  | 31 | Rules for automated bug hunters (other models): Godot facts, false-positive traps, report format |
 |  |  | 32 | The showcase: asset kit, examples, games, launcher, look checks |
 |  |  | 33 | Clashes (BulletClash2D: bullets against bullets and beams), hit-stop, apply_settings |
+|  |  | 34 | Collision culling (sleeping hitboxes), and why the simulation is not on the GPU |
 
 ## 0. Golden rules
 
@@ -920,6 +921,7 @@ src/
   factory/bullet_factory2d_clash.cpp      the clash pass (bullets against bullets and beams) + debug_get_clash_stats (§33)
   factory/flock_solver2d.cpp              FlockSolver2D: gather, exact spatial hash grid, one steering vector per bullet; FlockConfig2D, FlockView2D
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
+  factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
   factory/bullet_factory2d_lasers.cpp     spawn_laser(+_span), the laser list and pool, tick_lasers, redraws, clears (§27)
   factory/bullet_factory2d_emitter.cpp    the emitter-bullet queue and flush_emits (§28); factory/emit_queue2d.hpp its plain data
   factory/bullet_factory2d_bindings.cpp   _bind_methods
@@ -1389,7 +1391,9 @@ replayed once on resume.
 | A split child that user code inside its spawn (`node_added`, attachment callbacks) detached or handed to another spawner is not aimed or tracked by the old owner (it falls back to the parent's homing) | `spawner/test_spawner_split` |
 | The owner spawner's homing-reach forward skips a bullet the volley's own reached handler took out | `volley/test_volley_signal_timing` |
 | A factory follows a World2D swapped under it (a SubViewport given a new `world_2d`): checked once per sweep and at every bullet / laser spawn, so no spawn hands the server the freed space and flying volleys move along | `factory/test_factory_world` |
-| The plugin's own physics queries (laser hits, group boxes, tips and walls, continuous collision, sound occlusion) never lose a target behind the plugin's own bullets: Godot looks at 2048 shapes per query, picked BEFORE the mask, and a bullet area on the query's mask takes a result slot (33 default bullets once hid every target from a default laser). `BulletCrowd2D` (`factory/bullet_crowd2d.*`) counts the bullets per cell once per sweep past 1024 of them, cuts a crowded query into pieces and excludes bullet areas once they fill the results. EVERY new space query goes through `factory->bullet_crowd()`. Godot's own limit stays: more than 2048 bullets stacked within ~16 px | `integration/test_crowded_queries` |
+| The plugin's own physics queries (laser hits, group boxes, tips and walls, continuous collision, sound occlusion) never lose a target behind the plugin's own bullets: Godot looks at 2048 shapes per query, picked BEFORE the mask, and a bullet area on the query's mask takes a result slot (33 default bullets once hid every target from a default laser). `BulletCrowd2D` (`factory/bullet_crowd2d.*`) counts the bullets per cell once per sweep past 1024 of them (again once 512 new shapes entered the space since: Godot shows a new area's shapes to queries at once, a pooled volley's as soon as any body moves), cuts a crowded query into pieces and excludes bullet areas once they fill the results. EVERY new space query goes through `factory->bullet_crowd()`. Godot's own limit stays: more than 2048 bullets stacked within ~16 px | `integration/test_crowded_queries` |
+| `collision_culling_enabled` (off by default) never changes a hit or a bounce: same hits, same frames as a plain factory, except a target that moved farther than `collision_culling_margin` in one step or just appeared (one tick later). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; every write that moves, grows, re-masks or re-enables a bullet wakes it; a pause, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
+| A pre-populated volley's shapes are disabled BEFORE its area joins the space (40000 bullets: 166 ms -> 17 ms) | measured (`populate_bullets_pool`) |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
   broken SpriteFrames, homing that cannot steer) goes through `WarnOnce2D`
@@ -1581,7 +1585,7 @@ replayed once on resume.
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 43 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 44 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -1717,6 +1721,20 @@ project's `.so`). For quick numeric comparisons load two
   child volleys) ticks ~1.7 ms, about 1 us per volley per tick on top of the
   per-bullet cost; a few big volleys (`volley_10k_flight`) are far cheaper
   per bullet. `colors_10k_flight` (stride 12) ticks like `volley_10k_flight`.
+
+- Where the frame really goes: at 50k bullets in flight `move_bullets` is ~21%
+  and Godot's 2D broadphase ~60% (it re-sorts every enabled shape every step).
+  Collision culling (§34) attacks the 60%. Frame p50 off -> on, interleaved runs
+  of one build: `volley_10k_flight` 0.61 -> 0.21 ms, `multi_spawner_pooled_8x`
+  1.19 -> 0.52, `emitter_storm` 4.6 -> 2.6, `culling_battle_10k` (24 moving
+  targets, walls) 1.36 -> 0.93, `mass_expiry_10k` 0.84 -> 0.25; `bounce_box_2k`
+  and `hit_handlers_2k` (something near every bullet) unchanged.
+- An area that joins the space inserts its enabled shapes into the broadphase
+  AT ONCE (`area_set_space`); a shape enabled or moved later is queued until the
+  step, or until any `body_test_motion` (`move_and_slide`). So a shape that must
+  not be there is disabled BEFORE the join: pre-warming 40000 bullets went from
+  166 to 17 ms, and three 20000-bullet rings on one spot from aborting Godot to
+  2 ms frames (culling on).
 
 ## 16. Inspector groups and serialization locks
 
@@ -2760,3 +2778,36 @@ change of a name records its old value (containers copied);
 rebuilds once per call. Pinned by `spawner/test_spawner_apply_settings.gd`;
 the gallery (`13_pattern_gallery`) and the boss (`06_boss_phases`) use it.
 
+## 34. Collision culling (`BulletFactory2D.collision_culling_*`)
+
+Bullets with nothing on their mask nearby are ASLEEP: their shape is disabled,
+so Godot's broadphase never sorts it. Off by default (a feature, never a
+behavior change).
+
+| Piece | Where | Notes |
+|---|---|---|
+| Maps | `factory/collision_cull2d.*` | `begin_sweep` (before anything moves, no user code) measures one map per collision mask (8 at most, the last one shared): cells of 128 px over where the bullets were, marked when a box query (cell + margin + the largest bullet) finds something. Coarse boxes first, quarters where something is; at most 512 queries, the rest counts as marked. Boxes over 320 px that found nothing also count what stands there on every layer (Godot looks at 2048 shapes per query). Everything goes through `BulletCrowd2D` |
+| Per bullet | `place_culled_shape` (tick), `put_shape_to_sleep` / `wake_shape` | one table lookup on the hitbox center; a sleeping bullet writes nothing to the server, a waking one writes its pose and enables |
+| New bullets | `cull_newborn_shapes` (end of `set_up_bullet_instances`, before the area joins) | asleep until their first tick when a sweep still comes before the next step (`judges_before_step`); spawned after the sweep of a physics frame they are judged at once, by the sweep's map or one measured for them |
+| Wakes | `sync_shape_transform_from_instance`, mask / layer / monitorable setters, `enable_bullet`, `stop_collision_culling` | a write by hand never leaves a bullet asleep at its new place. A pause, the switch, leaving the tree and a sweep that did not come wake every bullet |
+| Never culled | `shapes_are_sought()` | monitorable volleys on a layer: other areas look for them with masks we do not know. Bullets reaching over 128 px |
+| Pay-off | `pays()` | counted (bullets asleep against queries and switches), never timed: the same game culls the same way on every machine. 16 sweeps judged, then 240 at rest if it lost |
+
+Contract: the same hits and bounces in the same frames as a plain factory
+(`integration/test_collision_culling.gd`, a seeded twin comparison;
+`CULL_SEEDS=<n>` soaks). One documented exception: a target that moved farther
+than the margin in one step, or just appeared, is hit one tick later.
+`BLAST_COLLISION_CULLING=1` turns it on for every factory of a test run or a
+benchmark: run the FULL suite that way after touching any of this.
+
+A new place that writes a bullet's shape (`area_set_shape_transform`,
+`area_set_shape_disabled`) must wake the bullet or go through
+`write_shape_disabled`; `debug_check_invariants` compares the books after every
+test.
+
+**Why the simulation is not on the GPU** (asked and measured): bullet math is a
+fifth of the frame. Hits, graze, homing targets, signals and every script
+readout need the positions on the CPU in the same tick, so a compute pass would
+wait for a readback, and compute shaders do not exist in the Compatibility
+renderer (web, old phones). The GPU already does what it is best at: one
+instanced draw per volley. SIMD was measured in flocking (§15.3) and lost.

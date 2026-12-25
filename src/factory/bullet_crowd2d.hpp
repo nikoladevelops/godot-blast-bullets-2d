@@ -46,6 +46,9 @@ public:
 
 	// Counts the bullets in `factory`'s physics space unless this sweep did.
 	void refresh(const BulletFactory2D &factory);
+	// Bullet shapes that entered the space just now (spawned or woken up): the
+	// next query counts again once they are many.
+	static void note_new_shapes(int amount) { new_shapes += (uint64_t)amount; }
 
 	// Whether a query box / ray surely sees everything it touches.
 	bool fits(const Rect2 &box) const { return total <= SAFE_SHAPES || count_in_box(box) <= SAFE_SHAPES; }
@@ -81,6 +84,9 @@ private:
 		int count = 0; // 0 = a free slot of the table
 	};
 
+	static constexpr uint64_t NEW_SHAPES = 512; // that many may go uncounted
+	static uint64_t new_shapes; // since the start, of every factory
+	uint64_t counted_new_shapes = 0;
 	uint64_t counted_sweep = UINT64_MAX;
 	int total = 0;
 	real_t cell_size = 32.0;

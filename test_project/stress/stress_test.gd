@@ -13,6 +13,8 @@ extends "res://examples/common/example.gd"
 ##   O              overdrive for your gun (a 96-bullet fan, 20 shots a second)
 ##   H              targets on / off (bullets that hit something cost more)
 ##   C              the plugin's collision shape debugger on / off
+##   K              collision culling on / off: bullets with nothing to hit
+##                  nearby leave Godot's physics until something is
 ##   I              physics interpolation: Follow Project / Off
 ##   V              VSync on / off (off shows the real frame time)
 ##
@@ -43,7 +45,7 @@ var _readout_in := 0.0
 
 func _ready() -> void:
 	super()
-	hud.set_hint("Up/Down spawners   Left/Right bullets per shot   G ramp   O overdrive   H targets   C collision shapes   I interpolation   V vsync")
+	hud.set_hint("Up/Down spawners   Left/Right bullets per shot   G ramp   O overdrive   H targets   K collision culling   C collision shapes   I interpolation   V vsync")
 	factory.area_entered.connect(_on_bullet_hit)
 	_rebuild()
 	_show()
@@ -84,6 +86,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				target.set_deferred(&"monitorable", targets_on)
 		KEY_C:
 			factory.is_debugger_enabled = not factory.is_debugger_enabled
+		KEY_K:
+			factory.collision_culling_enabled = not factory.collision_culling_enabled
 		KEY_I:
 			var follow := factory.physics_interpolation == BulletFactory2D.INTERPOLATION_FOLLOW_PROJECT
 			factory.physics_interpolation = BulletFactory2D.INTERPOLATION_OFF if follow else BulletFactory2D.INTERPOLATION_FOLLOW_PROJECT
@@ -182,7 +186,8 @@ func _show() -> void:
 	hud.set_counter("pool", "Pool", "%s hits   %s misses" % [_thousands(stats.pool_hits), _thousands(stats.pool_misses)])
 	hud.set_counter("load", "Load", "%d spawners x %d bullets, twice a second  =  %s in the air" % [spawner_count, bullets_per_shot, _thousands(expected_bullets())])
 	hud.set_counter("hits", "Hits handled", _thousands(hits))
-	var modes := "%s%s%s%s" % ["RAMP  " if ramping else "", "OVERDRIVE  " if overdrive else "", "SHAPES  " if factory.is_debugger_enabled else "",
+	var modes := "%s%s%s%s%s" % ["RAMP  " if ramping else "", "OVERDRIVE  " if overdrive else "", "SHAPES  " if factory.is_debugger_enabled else "",
+			"CULLING  " if factory.collision_culling_enabled else "",
 			"interpolation off  " if not factory.is_physics_interpolation_active() else ""]
 	hud.set_counter("modes", "Modes", modes if modes != "" else "-")
 	factory.reset_frame_stats()
