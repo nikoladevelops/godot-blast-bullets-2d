@@ -149,13 +149,21 @@ int BulletSpawner2D::get_active_live_bullet_count() const {
 }
 
 void BulletSpawner2D::arm_retarget_countdown() {
-	if (homing_retarget_phase > 0.0) {
-		homing_retarget_time_left = homing_retarget_phase;
-	} else if (homing_retarget_interval_sec > 0.0) {
-		homing_retarget_time_left = Math::fposmod((double)get_instance_id() * 0.137, homing_retarget_interval_sec);
-	} else {
-		homing_retarget_time_left = 0.0;
+	homing_retarget_time_left = homing_retarget_phase;
+	if (homing_retarget_phase > 0.0 || !homing_retarget_active()) {
+		return;
 	}
+	// Spread over the interval by the order the spawners came to their
+	// factory: the same in every run of a level (instance ids are not: Godot's
+	// loader threads take some in between).
+	BulletFactory2D *factory = get_bullet_factory();
+	const uint64_t factory_id = factory != nullptr ? (uint64_t)factory->get_instance_id() : 0;
+	if (homing_turn == 0 || homing_turn_factory_id != factory_id) {
+		homing_turn = factory != nullptr ? factory->next_homing_turn() : 0;
+		homing_turn_factory_id = factory_id;
+	}
+	constexpr double GOLDEN_RATIO = 0.6180339887498949; // even gaps, however many
+	homing_retarget_time_left = Math::fposmod((double)homing_turn * GOLDEN_RATIO, 1.0) * homing_retarget_interval_sec;
 }
 
 void BulletSpawner2D::apply_volley_graze(BulletVolley2D *volley) {
@@ -509,6 +517,9 @@ bool BulletSpawner2D::process_owned(double delta) {
 	// stays off.
 	if (homing_retarget_active()) {
 		homing_retarget_time_left -= delta;
+		if (homing_retarget_time_left <= 0.0 && homing_turn == 0 && homing_retarget_phase <= 0.0) {
+			arm_retarget_countdown(); // it was here before its factory
+		}
 		if (homing_retarget_time_left <= 0.0) {
 			const int retargeted = retarget_live_volleys();
 			homing_retarget_time_left = homing_retarget_interval_sec;

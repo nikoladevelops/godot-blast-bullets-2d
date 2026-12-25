@@ -329,6 +329,9 @@ void BulletFactory2D::reset(const Ref<VolleyPoolKey2D> &key) {
 		return; // an attachment callback freed this factory
 	}
 	clear_graze_cache();
+	if (key.is_null()) {
+		homing_spawners_seen = 0;
+	}
 	sound_mixer.clear(); // full or scoped: voices stop, channels forgotten
 	// Finished means finished: the guard has restored processing and the
 	// debuggers, so a handler can spawn the next wave right away (emitting

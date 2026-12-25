@@ -631,6 +631,10 @@ protected:
 	// tick": arming (or reset_shooting) always re-arms to due-now so the
 	// first pass never waits a full interval.
 	double homing_retarget_time_left = 0.0;
+	// This spawner's turn at its factory (next_homing_turn; 0 = no factory
+	// yet), and that factory.
+	uint32_t homing_turn = 0;
+	uint64_t homing_turn_factory_id = 0;
 	// Warn-once latch for empty target resolution (mutable: used by the
 	// const resolve_homing_targets). One warning per homing target
 	// configuration: shots resolve non-quietly, so a typo'd group or a

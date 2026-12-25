@@ -306,7 +306,7 @@ func test_runtime_phase_zero_keeps_the_stagger() -> void:
 	sp.set_homing_retarget_phase(0.5)
 	await idle(2)
 	sp.set_homing_retarget_phase(0.0)
-	var expected_frames: float = fposmod(float(sp.get_instance_id()) * 0.137, 1.0) * 60.0
+	var expected_frames := 0.618034 * 60.0 # the first homing spawner of its factory: the golden ratio of the interval
 	var frames := -1
 	for i in 90:
 		await idle(1)

@@ -430,8 +430,12 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
 - NEVER `free()` nodes you `watch_signals()` on: freeing several watched
   nodes hangs GUT at the end of the test (plain Node2Ds too; the runner's
   per-file timeout then reports a CRASH). Let autofree take them.
-- A spawner's first homing retarget pass is staggered by its instance id
-  (`fposmod(id * 0.137, interval)`), and ids differ between machines: a test
+- A spawner's first homing retarget pass is spread over the interval by the
+  order the homing spawners came to their factory (`next_homing_turn`, golden
+  ratio; a full `reset()` starts over), so a level plays the same in every run.
+  It once went by instance id, which differs from run to run (Godot's loader
+  threads take ids in between): nothing in the simulation may read an id's
+  VALUE (comparing two for age is fine, `spawner/test_spawner_tree_reentry`). A test
   that counts reach events or depends on the queue for a few frames sets
   `homing_retarget_phase` (every pass re-pushes the targets and a bullet on
   one reports the reach again, unless `homing_retarget_keeps_same_targets`). One passed locally and failed in CI (`test_volley_signal_timing`).
@@ -2287,8 +2291,8 @@ checked by an oracle instead of hand-picked expectations.
 Knobs: `MIX_SEEDS=<n>` soaks n cover seeds (~10 s per seed per file),
 `MIX_ONLY=<seed>:<index>` reruns one mix, `MIX_SKIP=<f,g>` bisects. To find
 where two runs part ways set `record_trace = true` on both and diff the
-traces (a divergence is usually something keyed by instance id, e.g. the
-default retarget stagger: mixes fix `homing_retarget_phase`).
+traces (a divergence is usually something keyed by instance id; mixes also
+fix `homing_retarget_phase`).
 
 Add a feature: a `FEATURES` entry (+ `NEEDS`), its setup, actions and
 evidence; run the solo suite (the evidence must hold alone), then the cover

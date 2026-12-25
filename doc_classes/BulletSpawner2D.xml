@@ -89,7 +89,7 @@
 		<method name="debug_get_retarget_countdown" qualifiers="const">
 			<return type="float" />
 			<description>
-				Seconds until the next interval retarget pass. Deterministically staggered per spawner so N spawners never group-scan on the same tick.
+				Seconds until the next interval retarget pass. Spread over the interval by the order the spawners came to their factory, so N spawners never group-scan on the same tick.
 			</description>
 		</method>
 		<method name="forget_tracked_volleys">
@@ -1107,7 +1107,7 @@
 			0 leaves flying volleys alone, On Interval re-resolves and replaces their queues every interval. On by default so group, name, and children tracking stays live as members spawn and die.
 		</member>
 		<member name="homing_retarget_phase" type="float" setter="set_homing_retarget_phase" getter="get_homing_retarget_phase" default="0.0">
-			Explicit time to the first retarget pass. 0 (default) staggers it per spawner automatically, so many spawners never scene-scan on the same tick. The period stays homing_retarget_interval_sec. Must be finite and 0 or more.
+			Explicit time to the first retarget pass. 0 (default) spreads the homing spawners of a factory over the interval by the order they came to it, so many spawners never scene-scan on the same tick and a level plays the same in every run (replays, seeded levels). A full [method BulletFactory2D.reset] starts that order over. The period stays homing_retarget_interval_sec. Must be finite and 0 or more.
 		</member>
 		<member name="homing_retarget_previous_volleys" type="bool" setter="set_homing_retarget_previous_volleys" getter="get_homing_retarget_previous_volleys" default="true">
 			Retargeting re-aims every tracked live volley. Turn off to re-aim only the newest volley, letting older ones fly at whatever they chased last.

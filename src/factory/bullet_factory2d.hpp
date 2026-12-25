@@ -1390,6 +1390,10 @@ private:
 
 public:
 	uint64_t get_sweep_counter() const { return sweep_counter; }
+	// The homing spawners that came to this factory (since its last full
+	// reset), in order: each one's turn in the first round of retarget passes.
+	uint32_t homing_spawners_seen = 0;
+	uint32_t next_homing_turn() { return ++homing_spawners_seen; }
 
 private:
 	// Pool reuse counters. Incremented only on spawn pop/allocate

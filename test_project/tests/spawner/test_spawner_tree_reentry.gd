@@ -160,6 +160,77 @@ func test_spawners_enabling_homing_together_stay_staggered() -> void:
 	assert_eq(a.debug_get_retarget_countdown(), 0.2, "an explicit phase is used verbatim")
 
 
+## One level: three guns fire, an enemy joins the group later and the bullets
+## turn to it at each gun's next retarget pass. Returns where they flew.
+func _play_homing_level(level: Node2D, objects_before: int, factory_last: bool) -> Array:
+	var junk := []
+	for i in objects_before: # (they shift every later instance id)
+		junk.append(RefCounted.new())
+	var world := BulletFactory2D.new()
+	var guns: Array[BulletSpawner2D] = []
+	if not factory_last:
+		level.add_child(world)
+	for i in 3:
+		var gun := BulletSpawner2D.new()
+		gun.shooting_enabled = false
+		gun.spawn_data = H.make_volley_data(4, 200.0, 10.0)
+		gun.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_RING
+		gun.helper_bullets_amount = 4
+		gun.homing_enabled = true
+		gun.homing_node_group = "late_enemy"
+		gun.homing_warn_when_no_target = false
+		gun.homing_retarget_interval_sec = 0.7
+		gun.position = Vector2(100 * i, 0)
+		level.add_child(gun)
+		guns.append(gun)
+	if factory_last:
+		level.add_child(world)
+	await idle(1)
+	for gun in guns:
+		assert_true(gun.shoot_once(), "fires")
+	await idle(5)
+	var waits := guns.map(func(gun: BulletSpawner2D) -> int: return roundi(gun.debug_get_retarget_countdown() * 60.0))
+	assert_eq([waits.count(waits[0]), waits.count(waits[1])], [1, 1], "each gun has a frame of its own: %s" % [waits])
+	var enemy := Node2D.new()
+	enemy.position = Vector2(300, 900)
+	enemy.add_to_group("late_enemy")
+	level.add_child(enemy)
+	var flown := []
+	for i in 60:
+		await idle(1)
+		for v: BulletVolley2D in world.get_active_volleys():
+			flown.append(origins(v))
+	return flown
+
+
+## The first retarget pass is spread over the interval by the order the guns
+## come to their factory, never by instance ids (they differ from run to run:
+## a seeded or replayed game parted at the first homing bullet).
+func test_homing_plays_the_same_in_every_run(factory_last: bool = use_parameters([false, true])) -> void:
+	var runs := []
+	for objects: int in [0, 1, 137]:
+		var level := Node2D.new()
+		add_in_own_world(level)
+		runs.append(await _play_homing_level(level, objects, factory_last))
+		level.free()
+		await idle(1)
+	assert_eq(runs[0].size(), 180, "three volleys, every tick")
+	assert_true(runs[1] == runs[0], "a second run flies the same way")
+	assert_true(runs[2] == runs[0], "however many objects the game made before")
+
+
+func test_a_full_reset_starts_the_retarget_order_over() -> void:
+	var turns := []
+	for level in 2:
+		var gun := make_spawner()
+		gun.homing_retarget_interval_sec = 0.5
+		gun.homing_enabled = true
+		turns.append(gun.debug_get_retarget_countdown())
+		gun.free()
+		factory.reset()
+	assert_almost_eq(turns[1], turns[0], 0.000001, "the next level's first gun gets the same turn")
+
+
 func test_shooting_enabled_while_out_of_tree_fires_after_reentry() -> void:
 	# A pooled enemy: asleep in the tree, taken out, switched to shooting,
 	# put back. The process flag was only refreshed inside the tree, so the
