@@ -143,13 +143,13 @@
 			How many walls a beam (or a bolt or curvy head) reflects off before the next wall stops it. Each one is a ray per tick. 0 to 256. Read live for every type: raising it while a bolt or curvy head flies lets that head reflect off the next wall (a head counts the walls it already reflected off).
 		</member>
 		<member name="speed" type="float" setter="set_speed" getter="get_speed" default="600.0">
-			Bolts and curvy lasers: how fast the head flies, in px/s. Must be finite and &gt;= 0.
+			Bolts and curvy lasers: how fast the head flies, in px/s. Must be finite and &gt;= 0. A head hits everything on its way at any speed, also when it flies farther in one tick than the laser is long, and keeps its speed through every reflection.
 		</member>
 		<member name="sweep_arc_degrees" type="float" setter="set_sweep_arc_degrees" getter="get_sweep_arc_degrees" default="0.0">
 			Beams: 0 keeps the sweep turning; &gt; 0 swings it back and forth inside this arc around its aim.
 		</member>
 		<member name="sweep_speed_degrees" type="float" setter="set_sweep_speed_degrees" getter="get_sweep_speed_degrees" default="0.0">
-			Beams: how fast the beam turns around its muzzle, in degrees per second (negative turns the other way). 0 = no sweep.
+			Beams: how fast the beam turns around its muzzle, in degrees per second (negative turns the other way). 0 = no sweep. A beam hits what it passes between two ticks, however fast it sweeps, tracks or is carried by its spawner. It never hits what lies between when it jumps: [method LaserVolley2D.set_beam_angle], [method PatternSpawner2D.teleport], a new target with [member turn_rate_degrees] 0, an anchor that turned more than 90 degrees or moved more than 200 px in one tick.
 		</member>
 		<member name="tip_look" type="LaserSpriteLook2D" setter="set_tip_look" getter="get_tip_look">
 			Drawn at the end of each beam (the head of a bolt or curvy laser) while it fires, playing from the growing start. Its [member LaserSpriteLook2D.show_when] decides whether it also draws where the end hits nothing (an impact sparkle: [constant LaserSpriteLook2D.SHOW_WHEN_HITTING]).

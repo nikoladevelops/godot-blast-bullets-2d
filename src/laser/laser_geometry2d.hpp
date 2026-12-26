@@ -147,4 +147,34 @@ inline bool segment_touches_rect2d(const Vector2 &a, const Vector2 &b, const Rec
 	return true;
 }
 
+// Cuts a -> b to its part inside `r` (normalized, edges included); false when
+// there is none.
+inline bool clip_segment_to_rect2d(Vector2 &a, Vector2 &b, const Rect2 &r) {
+	double t0 = 0.0;
+	double t1 = 1.0;
+	const Vector2 end = r.position + r.size;
+	for (int axis = 0; axis < 2; ++axis) {
+		const double from = a[axis];
+		const double way = (double)b[axis] - from;
+		const double lo = (double)r.position[axis] - from;
+		const double hi = (double)end[axis] - from;
+		if (way == 0.0) {
+			if (lo > 0.0 || hi < 0.0) {
+				return false;
+			}
+			continue;
+		}
+		t0 = Math::max(t0, (way > 0.0 ? lo : hi) / way);
+		t1 = Math::min(t1, (way > 0.0 ? hi : lo) / way);
+	}
+	if (!(t0 <= t1)) {
+		return false;
+	}
+	const Vector2 start = a;
+	const Vector2 way = b - a;
+	a = start + way * (real_t)t0;
+	b = start + way * (real_t)t1;
+	return true;
+}
+
 } // namespace BlastBullets2D

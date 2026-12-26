@@ -719,17 +719,13 @@ Ref<BulletClash2D> LaserVolley2D::get_clash() const {
 	return clash_rules() != nullptr ? clash_config->clash : Ref<BulletClash2D>();
 }
 
-bool LaserVolley2D::clash_beam(int beam_index, const std::vector<Vector2> *&r_points, real_t &r_half_width) const {
+const LaserVolley2D::Beam *LaserVolley2D::clash_beam(int beam_index, real_t &r_half_width) const {
 	if (!active || pooled || phase == PHASE_FINISHED || !hitting_phase() || beam_index < 0 || beam_index >= (int)beams.size()) {
-		return false;
+		return nullptr;
 	}
 	const Beam &b = beams[beam_index];
-	if (b.spent || b.points.size() < 2) {
-		return false;
-	}
-	r_points = &b.points;
 	r_half_width = get_current_width() * (real_t)0.5;
-	return Math::is_finite(r_half_width) && r_half_width >= (real_t)0.0;
+	return !b.spent && b.points.size() >= 2 && Math::is_finite(r_half_width) && r_half_width >= (real_t)0.0 ? &b : nullptr;
 }
 
 #define LASER_BEAM_INDEX_OR(FN, FALLBACK)                                                                                                                                           \
@@ -1113,6 +1109,8 @@ void LaserVolley2D::shift_with_owner(const Vector2 &jump, bool carry) {
 		for (Contact &c : b.contacts) {
 			c.position += jump;
 		}
+		b.way.clear(); // the jump is no way
+		b.pass_count = 0;
 		snap_beam_history(b);
 		moved = true;
 	}
@@ -1162,16 +1160,20 @@ bool LaserVolley2D::touches_zone(const ZoneLook2D &look) const {
 		return false; // it ends already
 	}
 	const double half = (double)get_current_width() * 0.5;
+	bool touches = false;
 	for (const ZoneShape2D &zone : look.stops()) {
 		for (const Beam &b : beams) {
-			for (size_t k = 1; !b.spent && k < b.points.size(); ++k) {
-				if (zone.first_touch(zone.to_local(b.points[k - 1]), zone.to_local(b.points[k]), half) >= 0.0) {
-					return true;
-				}
+			if (b.spent || touches) {
+				continue;
 			}
+			b.each_line([&](const std::vector<Vector2> &line) {
+				for (size_t k = 1; !touches && k < line.size(); ++k) {
+					touches = zone.first_touch(zone.to_local(line[k - 1]), zone.to_local(line[k]), half) >= 0.0;
+				}
+			});
 		}
 	}
-	return false;
+	return touches;
 }
 
 bool LaserVolley2D::graze_armed_alike(const Array &zones, const std::shared_ptr<GrazeDetector2D> &detector) const {

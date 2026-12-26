@@ -239,6 +239,8 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 		pose.columns[2] += anchor_offset_now;
 	}
 	const real_t pattern_angle = (real_t)pose.columns[0].angle();
+	const real_t aim_was = b.aim;
+	bool turns = false; // toward its target at the turn rate
 	const bool is_beam = d->type == LaserData2D::LASER_BEAM;
 	if (is_beam || !b.launched) {
 		b.muzzle = pose.columns[2];
@@ -260,6 +262,7 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 				} else if (delta > 0.0) {
 					b.aim = turn_toward(b.aim, desired, max_step); // a zero-delta tick never turns
 				}
+				turns = d->turn_rate_degrees > 0.0;
 			} else if (!has_target && tracking_now) {
 				// Still aiming at a target that is gone (a following beam
 				// falls back to the anchor's direction while it may aim).
@@ -277,17 +280,17 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 			b.aim = pattern_angle;
 			break;
 	}
+	// A snapping aim is on a new target (or none) at once: no way between.
+	const uint64_t aimed_at = !has_target ? 0 : (b.target_is_point ? 1 : b.target_id);
+	if (aimed_at != b.aimed_at && !turns && b.aim != aim_was) {
+		b.jumped = true;
+	}
+	b.aimed_at = aimed_at;
 	// Sweep (beams): around the muzzle, swinging inside the arc.
 	if (is_beam && d->sweep_speed_degrees != 0.0 && phase != PHASE_FINISHED) {
 		b.sweep += (real_t)Math::deg_to_rad(d->sweep_speed_degrees * delta) * b.sweep_dir;
 		if (d->sweep_arc_degrees > 0.0) {
-			const real_t half = (real_t)Math::deg_to_rad(d->sweep_arc_degrees * 0.5);
-			for (int k = 0; k < 4 && Math::abs(b.sweep) > half; ++k) {
-				const real_t edge = b.sweep > 0 ? half : -half;
-				b.sweep = edge - (b.sweep - edge);
-				b.sweep_dir = -b.sweep_dir;
-			}
-			b.sweep = Math::clamp(b.sweep, -half, half);
+			fold_sweep(b.sweep, b.sweep_dir, (real_t)Math::deg_to_rad(d->sweep_arc_degrees * 0.5));
 		} else {
 			b.sweep = wrap_angle_pi2d(b.sweep);
 		}
@@ -353,6 +356,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 	if (b.spent) {
 		return;
 	}
+	b.way.assign(1, b.head);
 	if (!b.pinned) {
 		// Tracking stops on ACTIVE when keep_tracking_when_active is off: the
 		// bolt/curvy head then flies straight, like a beam that froze its aim
@@ -371,24 +375,19 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 		// Curvy: a sideways wave on top of the heading (the body follows the
 		// exact path the head took).
 		b.wave_clock += delta;
-		real_t move_angle = b.heading;
+		real_t wave = 0.0;
 		if (curvy && d->wave_amplitude > 0.0 && d->wave_frequency > 0.0 && d->speed > 0.0) {
 			const double omega = Math::TAU * d->wave_frequency;
 			// The lateral velocity of A sin(wt) is A w cos(wt): turn the move by it.
-			move_angle += (real_t)Math::atan2(d->wave_amplitude * omega * Math::cos(omega * b.wave_clock), d->speed);
+			wave = (real_t)Math::atan2(d->wave_amplitude * omega * Math::cos(omega * b.wave_clock), d->speed);
 		}
-		const Vector2 move = dir_of(move_angle) * (real_t)(d->speed * delta) + b.drift * (real_t)delta;
-		Vector2 to = b.head + move;
-		if (!to.is_finite()) {
-			to = b.head;
-		}
-		// One wall ray per move: reflect off it (reflections) or stop in it.
-		if (d->wall_mask != 0 && factory != nullptr && to != b.head) {
+		PhysicsDirectSpaceState2D *space = nullptr;
+		if (d->wall_mask != 0 && factory != nullptr) {
 			RID space_rid = factory->physics_space;
 			if (!space_rid.is_valid() && is_inside_tree() && get_world_2d().is_valid()) {
 				space_rid = get_world_2d()->get_space();
 			}
-			PhysicsDirectSpaceState2D *space = space_rid.is_valid() ? PhysicsServer2D::get_singleton()->space_get_direct_state(space_rid) : nullptr;
+			space = space_rid.is_valid() ? PhysicsServer2D::get_singleton()->space_get_direct_state(space_rid) : nullptr;
 			if (space != nullptr) {
 				if (ray_query.is_null()) {
 					ray_query.instantiate();
@@ -397,36 +396,55 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 				ray_query->set_collide_with_bodies(true);
 				ray_query->set_collide_with_areas(false);
 				ray_query->set_hit_from_inside(false);
-				const Dictionary hit = factory->bullet_crowd().intersect_ray(space, ray_query, b.head, to);
-				if (!hit.is_empty()) {
-					const Vector2 q = hit["position"];
-					Vector2 n = hit["normal"];
-					if (q.is_finite() && n.is_finite() && n.length_squared() > (real_t)0.0) {
-						n = n.normalized();
-						if (q.distance_squared_to(b.head) > (real_t)1e-8) {
-							b.trail.push_back(q);
-							b.head_extendable = false; // the wall point stays a corner
-						}
-						// The live reflections value decides each wall (like a beam's
-						// trace): an edit in flight reaches the head.
-						if (b.bounces_used < d->reflections) {
-							++b.bounces_used;
-							const Vector2 h = dir_of(b.heading);
-							b.heading = (real_t)(h - n * ((real_t)2.0 * (h.x * n.x + h.y * n.y))).angle();
-							b.drift -= n * ((real_t)2.0 * (b.drift.x * n.x + b.drift.y * n.y)); // the drift bounces too
-							to = q + dir_of(b.heading) * (real_t)0.01;
-						} else {
-							b.pinned = true;
-							b.blocked = true;
-							b.wall_point = q;
-							b.wall_normal = n;
-							b.impacts.assign(1, q);
-							b.impact_ids.assign(1, (uint64_t)(int64_t)hit["collider_id"]);
-							to = q;
-						}
-					}
-				}
 			}
+		}
+		// The flight of this tick: one wall ray, and one more for the rest of
+		// the way after every reflection.
+		Vector2 from = b.head;
+		Vector2 to = b.head;
+		double left = 1.0; // of this tick's flight
+		while (true) {
+			to = from + (dir_of(b.heading + wave) * (real_t)(d->speed * delta) + b.drift * (real_t)delta) * (real_t)left;
+			if (!to.is_finite()) {
+				to = from;
+			}
+			if (space == nullptr || to == from) {
+				break;
+			}
+			const Dictionary hit = factory->bullet_crowd().intersect_ray(space, ray_query, from, to);
+			if (hit.is_empty()) {
+				break;
+			}
+			const Vector2 q = hit["position"];
+			Vector2 n = hit["normal"];
+			if (!q.is_finite() || !n.is_finite() || !(n.length_squared() > (real_t)0.0)) {
+				break;
+			}
+			n = n.normalized();
+			if (q.distance_squared_to(b.trail.back()) > (real_t)1e-8) {
+				b.trail.push_back(q);
+				b.way.push_back(q);
+			}
+			b.head = q;
+			b.head_extendable = false; // the wall point stays a corner
+			// The live reflections value decides each wall (like a beam's
+			// trace): an edit in flight reaches the head.
+			if (b.bounces_used >= d->reflections) {
+				b.pinned = true;
+				b.blocked = true;
+				b.wall_point = q;
+				b.wall_normal = n;
+				b.impacts.assign(1, q);
+				b.impact_ids.assign(1, (uint64_t)(int64_t)hit["collider_id"]);
+				to = q;
+				break;
+			}
+			++b.bounces_used;
+			const Vector2 h = dir_of(b.heading);
+			b.heading = (real_t)(h - n * ((real_t)2.0 * (h.x * n.x + h.y * n.y))).angle();
+			b.drift -= n * ((real_t)2.0 * (b.drift.x * n.x + b.drift.y * n.y)); // the drift bounces too
+			left *= 1.0 - Math::clamp((double)segment_length2d(from, q) / (double)segment_length2d(from, to), 0.0, 1.0);
+			from = q + dir_of(b.heading) * (real_t)0.01; // off the wall, never the same hit again
 		}
 		if (to.distance_squared_to(b.head) > (real_t)1e-8) {
 			// A still head adds nothing (no zero-length runs). While the newest
@@ -444,6 +462,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 			} else {
 				b.trail.push_back(b.head);
 			}
+			b.way.push_back(b.head);
 			b.head_extendable = true;
 		}
 	}
@@ -476,6 +495,10 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 	}
 	b.length_now = total;
 	b.muzzle = b.points.front();
+	const bool bounded = !d->ignore_despawn_bounds && factory != nullptr && factory->get_despawn_bounds_enabled();
+	const Rect2 bounds = bounded ? factory->get_despawn_bounds_rect() : Rect2();
+	b.leaving = bounded && !bounds.has_point(b.points.front()) && !bounds.has_point(b.points.back());
+	keep_way(b, (real_t)d->length, &bounds);
 }
 
 // ---- Contacts -----------------------------------------------------------------------------
@@ -553,7 +576,8 @@ void LaserVolley2D::measure_tip_contacts() {
 bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t life) {
 	const LaserData2D *d = data.ptr();
 	Beam &b = beams[beam_index];
-	if (d == nullptr || b.points.size() < 2 || factory == nullptr || b.spent) {
+	b.tested_at = tick_count;
+	if (d == nullptr || b.points.size() < 2 || factory == nullptr || b.spent || (b.leaving && b.way.empty())) {
 		return true;
 	}
 	const bool is_beam = d->type == LaserData2D::LASER_BEAM;
@@ -579,126 +603,8 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 	shape_query->set_collide_with_areas(d->collide_with_areas);
 	shape_query->set_margin(0.0);
 	// Every target along the beam (nearest projection), walls excluded.
-	struct Found {
-		uint64_t id;
-		Vector2 pos;
-		real_t dist;
-	};
-	std::vector<Found> found;
-	std::vector<uint64_t> segment_ids;
-	BulletCrowd2D &crowd = factory->bullet_crowd();
-	real_t offset = 0.0;
-	// A polyline (reflections, a bolt or curvy body) tests its segments in
-	// groups of 8 with one box first (the group's point bounds + the half
-	// width: it holds every segment's box) and queries the segments of a group
-	// only when that box touches something. Exact, and 8x fewer queries
-	// wherever the beam crosses empty space.
-	constexpr size_t group_segments = 8;
-	const size_t point_count = b.points.size();
-	const bool grouped = point_count > 3;
-	size_t group_end = 0; // the segments before it passed their group box
-	for (size_t k = 1; k < point_count; ++k) {
-		if (grouped && k >= group_end) {
-			const size_t last = Math::min(k + group_segments - 1, point_count - 1);
-			Vector2 lo = b.points[k - 1];
-			Vector2 hi = lo;
-			for (size_t q = k; q <= last; ++q) {
-				const Vector2 &p = b.points[q];
-				lo = Vector2(Math::min(lo.x, p.x), Math::min(lo.y, p.y));
-				hi = Vector2(Math::max(hi.x, p.x), Math::max(hi.y, p.y));
-			}
-			group_end = last + 1;
-			if (Math::is_finite(lo.x) && Math::is_finite(lo.y) && Math::is_finite(hi.x) && Math::is_finite(hi.y)) {
-				const real_t pad = half_width + (real_t)1.0; // 1 px more: a touch at the edge is never lost
-				ps->shape_set_data(query_shape, (hi - lo) * (real_t)0.5 + Vector2(pad, pad));
-				shape_query->set_transform(Transform2D(0.0, (lo + hi) * (real_t)0.5));
-				// (A group box in a crowd may miss a target: its segments are asked.)
-				if (crowd.fits(Rect2(lo - Vector2(pad, pad), hi - lo + Vector2(pad, pad) * (real_t)2.0)) && space->intersect_shape(shape_query, 1).is_empty()) {
-					for (size_t q = k; q <= last; ++q) {
-						const real_t seg = segment_length2d(b.points[q - 1], b.points[q]);
-						if (seg > (real_t)0.0) {
-							offset += seg;
-						}
-					}
-					k = last;
-					continue;
-				}
-			}
-		}
-		const Vector2 a = b.points[k - 1];
-		const Vector2 c = b.points[k];
-		const real_t seg = segment_length2d(a, c);
-		if (!(seg > (real_t)0.0)) {
-			continue;
-		}
-		const Vector2 axis = (c - a) / seg;
-		Transform2D box_pose;
-		Vector2 box_extents;
-		if (!laser_query_box2d(a, c, seg, half_width, box_pose, box_extents)) {
-			// A huge but finite segment: no box the server could test (see
-			// laser_query_box2d). Its length does not advance the walk either:
-			// it is INF and the rest of the beam keeps finite distances.
-			continue;
-		}
-		// One query for the whole segment; in a crowd of bullets, pieces of it
-		// (BulletCrowd2D). A target two pieces touch is found once, and
-		// max_hits_per_beam stays the segment's limit.
-		segment_ids.clear();
-		crowd.for_pieces(a, c, half_width, [&](const Vector2 &from, const Vector2 &to) {
-			if (from != a || to != c) {
-				if (!laser_query_box2d(from, to, segment_length2d(from, to), half_width, box_pose, box_extents)) {
-					return;
-				}
-			}
-			ps->shape_set_data(query_shape, box_extents);
-			shape_query->set_transform(box_pose);
-			const TypedArray<Dictionary> hits = crowd.intersect_shape(*factory, space, shape_query, d->max_hits_per_beam);
-			for (int h = 0; h < hits.size(); ++h) {
-				const Dictionary hit = hits[h];
-				const uint64_t id = (uint64_t)(int64_t)hit["collider_id"];
-				// A bullet volley's area carries no instance (collider null): bullets
-				// are never laser targets (pinned in test_laser_pierce).
-				Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(id)));
-				if (node == nullptr || hit_target_gone2d(node)) {
-					continue;
-				}
-				if (d->wall_mask != 0 && Object::cast_to<Area2D>(node) == nullptr) {
-					const CollisionObject2D *co = Object::cast_to<CollisionObject2D>(node);
-					if (co != nullptr && (co->get_collision_layer() & (uint32_t)d->wall_mask) != 0) {
-						continue; // a wall (a body on wall_mask) stops the beam, it is never a target
-					}
-				}
-				if (std::find(segment_ids.begin(), segment_ids.end(), id) != segment_ids.end()) {
-					continue; // another shape of it, or another piece found it
-				}
-				if ((int)segment_ids.size() >= d->max_hits_per_beam) {
-					break;
-				}
-				segment_ids.push_back(id);
-				const Vector2 at = node->get_global_position();
-				const real_t along = Math::clamp((at - a).x * axis.x + (at - a).y * axis.y, (real_t)0.0, seg);
-				const real_t dist = offset + along;
-				bool known = false;
-				for (Found &f : found) {
-					if (f.id == id) {
-						known = true;
-						if (dist < f.dist) {
-							f.dist = dist;
-							f.pos = a + axis * along;
-						}
-						break;
-					}
-				}
-				if (!known) {
-					found.push_back({ id, a + axis * along, dist });
-				}
-			}
-		});
-		offset += seg;
-	}
-	std::sort(found.begin(), found.end(), [](const Found &x, const Found &y) {
-		return x.dist < y.dist || (x.dist == y.dist && x.id < y.id);
-	});
+	std::vector<LaserTarget2D> found;
+	find_targets_on(*d, space, b.tested(), half_width, found);
 	// pierce_limit: a beam stops at the last target it may hit; a bolt or
 	// curvy laser hits that many targets over its life, then it is spent.
 	if (is_beam) {
@@ -709,13 +615,18 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 			cut_beam(b, found.back().dist);
 		}
 	}
+	// ... and what it passed since the last tick, each line on its own.
+	if (b.pass_count > 0) {
+		find_targets_between(*d, space, b, 0, b.pass_count - 1, half_width, found);
+		std::sort(found.begin(), found.end(), nearer_target);
+	}
 	// Diff against the last tick: ended, started (+ its first hit), repeats.
 	for (Contact &c : b.contacts) {
 		c.seen = false;
 	}
 	std::vector<Contact> next;
 	next.reserve(found.size());
-	for (const Found &f : found) {
+	for (const LaserTarget2D &f : found) {
 		Contact c;
 		bool existed = false;
 		for (const Contact &old : b.contacts) {
@@ -895,21 +806,23 @@ void LaserVolley2D::append_debug_boxes(std::vector<LaserDebugBox2D> &r_boxes) co
 		if (b.spent) {
 			continue;
 		}
-		for (size_t k = 1; k < b.points.size(); ++k) {
-			const Vector2 a = b.points[k - 1];
-			const Vector2 c = b.points[k];
-			const real_t seg = segment_length2d(a, c);
-			if (!(seg > (real_t)0.0)) {
-				continue;
+		b.each_line([&](const std::vector<Vector2> &line) {
+			for (size_t k = 1; k < line.size(); ++k) {
+				const Vector2 a = line[k - 1];
+				const Vector2 c = line[k];
+				const real_t seg = segment_length2d(a, c);
+				if (!(seg > (real_t)0.0)) {
+					continue;
+				}
+				LaserDebugBox2D box;
+				if (!laser_query_box2d(a, c, seg, half_width, box.pose, box.extents)) {
+					continue; // no finite box for this segment: never draw a NaN/INF rect
+				}
+				box.laser_id = id;
+				box.beam = i;
+				r_boxes.push_back(box);
 			}
-			LaserDebugBox2D box;
-			if (!laser_query_box2d(a, c, seg, half_width, box.pose, box.extents)) {
-				continue; // no finite box for this segment: never draw a NaN/INF rect
-			}
-			box.laser_id = id;
-			box.beam = i;
-			r_boxes.push_back(box);
-		}
+		});
 	}
 }
 
@@ -1063,17 +976,19 @@ bool LaserVolley2D::update_graze(uint64_t self_id, uint32_t life) {
 		real_t best = Math::INF;
 		uint64_t best_id = 0;
 		Vector2 best_at;
-		if (list != nullptr && !b.spent && b.points.size() >= 2 && reach >= (real_t)0.0) {
-			real_t min_x = b.points[0].x;
+		if (list != nullptr && !b.spent && b.tested().size() >= 2 && reach >= (real_t)0.0) {
+			real_t min_x = b.tested()[0].x;
 			real_t max_x = min_x;
-			real_t min_y = b.points[0].y;
+			real_t min_y = b.tested()[0].y;
 			real_t max_y = min_y;
-			for (const Vector2 &p : b.points) {
-				min_x = Math::min(min_x, p.x);
-				max_x = Math::max(max_x, p.x);
-				min_y = Math::min(min_y, p.y);
-				max_y = Math::max(max_y, p.y);
-			}
+			b.each_line([&](const std::vector<Vector2> &line) {
+				for (const Vector2 &p : line) {
+					min_x = Math::min(min_x, p.x);
+					max_x = Math::max(max_x, p.x);
+					min_y = Math::min(min_y, p.y);
+					max_y = Math::max(max_y, p.y);
+				}
+			});
 			// A hair wider than the reach: every boundary case takes the exact test.
 			const real_t pad = reach * (real_t)1.001 + (real_t)0.001;
 			min_x -= pad;
@@ -1087,7 +1002,8 @@ bool LaserVolley2D::update_graze(uint64_t self_id, uint32_t life) {
 				if (owner_spawner_id != 0 && t.id == owner_spawner_id) {
 					continue; // the owner spawner never grazes its own lasers (a shared factory list holds it)
 				}
-				const real_t d = distance_to_polyline2d(t.position, b.points);
+				real_t d = Math::INF;
+				b.each_line([&](const std::vector<Vector2> &line) { d = Math::min(d, distance_to_polyline2d(t.position, line)); });
 				if (d < best) {
 					best = d;
 					best_id = t.id;
@@ -1262,13 +1178,21 @@ void LaserVolley2D::tick(double delta) {
 	sync_anchor_frame();
 	const bool moving = d->type != LaserData2D::LASER_BEAM && phase >= PHASE_GROWING && phase <= PHASE_FADING;
 	for (Beam &b : beams) {
+		b.way.clear();
+		b.pass_count = 0;
+		b.leaving = false;
 		if (moving) {
 			// The launch tick: the muzzle where the anchor is now, no turn (the
 			// head below turns once for this tick).
 			update_beam_geometry(b, b.launched ? delta : 0.0);
 			step_head(b, delta);
 		} else {
+			const BeamPose2D was = { b.muzzle, b.aim, b.sweep, b.sweep_dir, b.reach };
+			b.jumped = b.snap_history;
 			update_beam_geometry(b, delta);
+			if (d->type == LaserData2D::LASER_BEAM && !b.jumped && b.tested_at + 1 == tick_count && hitting_phase()) {
+				lay_out_passes(b, was, delta);
+			}
 		}
 		// Each impact keeps the clock it appeared at while it lasts (its
 		// animation), a new one starts now.
@@ -1288,39 +1212,12 @@ void LaserVolley2D::tick(double delta) {
 		}
 	}
 	geometry_ticked = true;
-	// Bolts and curvy lasers fully outside the despawn bounds are spent
-	// there (On Despawn, then laser_despawned; its contacts end below).
-	if (d->type != LaserData2D::LASER_BEAM && !d->ignore_despawn_bounds && factory->get_despawn_bounds_enabled()) {
-		const Rect2 bounds = factory->get_despawn_bounds_rect();
-		for (int i = 0; i < (int)beams.size(); ++i) {
-			Beam &b = beams[i];
-			if (b.spent || !b.launched || b.points.empty() || bounds.has_point(b.points.front()) || bounds.has_point(b.points.back())) {
-				continue;
-			}
-			b.spent = true;
-			const Vector2 at = b.points.back();
-			fire_event(LaserSoundData2D::LASER_SOUND_ON_DESPAWN, at, i);
-			Object *emitter = resolve_emitter();
-			if (emitter == nullptr) {
-				continue;
-			}
-			factory->note_user_code();
-			emit_on2d(route_emitter(emitter, CachedStringNames2D::get().laser_despawned), CachedStringNames2D::get().laser_despawned, this, i, at);
-			if (!alive_after_user_code(self_id, life)) {
-				return;
-			}
-			d = data.ptr();
-			if (d == nullptr) {
-				return;
-			}
-		}
-	}
 	// Hits while the phase hits; every contact ends when it stops.
 	if (hitting_phase()) {
 		if (!sound_effects.empty() || !d->effects.is_empty()) {
 			for (int i = 0; i < (int)beams.size(); ++i) {
 				const Beam &b = beams[i];
-				if (!b.spent && !b.points.empty()) {
+				if (!b.spent && !b.leaving && !b.points.empty()) {
 					fire_event(LaserSoundData2D::LASER_SOUND_ON_ACTIVE, b.points.back(), i);
 				}
 			}
@@ -1338,6 +1235,26 @@ void LaserVolley2D::tick(double delta) {
 			measure_tip_contacts();
 		}
 		if (hitting_phase() && !update_graze(self_id, life)) {
+			return;
+		}
+	}
+	// Bolts and curvy lasers fully outside the despawn bounds are spent there
+	// (On Despawn, then laser_despawned; their contacts end below).
+	for (int i = 0; i < (int)beams.size() && phase != PHASE_FINISHED; ++i) {
+		Beam &b = beams[i];
+		if (!b.leaving || b.spent) {
+			continue;
+		}
+		b.spent = true;
+		const Vector2 at = b.points.back();
+		fire_event(LaserSoundData2D::LASER_SOUND_ON_DESPAWN, at, i);
+		Object *emitter = resolve_emitter();
+		if (emitter == nullptr) {
+			continue;
+		}
+		factory->note_user_code();
+		emit_on2d(route_emitter(emitter, CachedStringNames2D::get().laser_despawned), CachedStringNames2D::get().laser_despawned, this, i, at);
+		if (!alive_after_user_code(self_id, life)) {
 			return;
 		}
 	}

@@ -79,6 +79,7 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	// ---- Gather (no user code).
 	clash_entries.clear();
 	real_t max_radius = 0.0;
+	real_t min_radius = Math::INF;
 	for (int index : volley_set.get_active_indexes()) {
 		if (index < 0 || index >= (int)all_volleys.size()) {
 			continue;
@@ -122,6 +123,7 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 			e.rules.with_same_spawner = rules->with_same_spawner;
 			clash_entries.push_back(e);
 			max_radius = MAX(max_radius, r);
+			min_radius = MIN(min_radius, r);
 		}
 	}
 	clash_stats.bullets = (int)clash_entries.size();
@@ -317,16 +319,14 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		const uint64_t laser_owner = laser->owner_spawner_id;
 		const uint32_t laser_life = (uint32_t)laser->get_life_id();
 		for (int beam = 0; beam < laser->get_beam_count(); ++beam) {
-			const std::vector<Vector2> *points = nullptr;
 			real_t half = 0.0;
-			if (!laser->clash_beam(beam, points, half)) {
+			const LaserVolley2D::Beam *shown = laser->clash_beam(beam, half);
+			if (shown == nullptr) {
 				continue;
 			}
-			for (size_t s = 1; s < points->size(); ++s) {
-				const Vector2 p0 = (*points)[s - 1];
-				const Vector2 p1 = (*points)[s];
+			const auto cut = [&](const Vector2 &p0, const Vector2 &p1) {
 				if (!p0.is_finite() || !p1.is_finite()) {
-					continue;
+					return;
 				}
 				const real_t grow = half + max_radius;
 				const int64_t x0 = clash_cell_coord(MIN(p0.x, p1.x) - grow, inv_cell);
@@ -379,7 +379,14 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 						}
 					}
 				}
-			}
+			};
+			// Where it is and what it passed since the last sweep.
+			const auto cut_line = [&](const std::vector<Vector2> &line) {
+				for (size_t s = 1; s < line.size(); ++s) {
+					cut(line[s - 1], line[s]);
+				}
+			};
+			shown->each_line(cut_line, min_radius * (real_t)2.0);
 		}
 	}
 	clash_previous_pairs.swap(clash_current_pairs);

@@ -11,6 +11,7 @@
 #include "zone/zone_look2d.hpp"
 
 #include <godot_cpp/classes/node2d.hpp>
+#include <godot_cpp/classes/physics_direct_space_state2d.hpp>
 #include <godot_cpp/classes/physics_ray_query_parameters2d.hpp>
 #include <godot_cpp/classes/physics_shape_query_parameters2d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
@@ -70,6 +71,23 @@ public:
 		// false for a contact that started this tick.
 		Vector2 prev_position;
 		bool has_prev = false;
+	};
+
+	// A target on a line a laser tests.
+	struct LaserTarget2D {
+		uint64_t id = 0;
+		Vector2 pos; // projected onto the line
+		real_t dist = 0.0; // along the line
+	};
+	static bool nearer_target(const LaserTarget2D &x, const LaserTarget2D &y) { return x.dist < y.dist || (x.dist == y.dist && x.id < y.id); }
+
+	// Where a beam pointed, and how far.
+	struct BeamPose2D {
+		Vector2 muzzle;
+		real_t aim = 0.0;
+		real_t sweep = 0.0;
+		real_t sweep_dir = 1.0;
+		real_t reach = 0.0;
 	};
 
 	struct Beam {
@@ -132,6 +150,29 @@ public:
 		// of adding one, so a slow head keeps at most one point per pixel flown
 		// (it kept one per tick: a bolt at 1 px/s piled up 36000 of them).
 		bool head_extendable = false;
+		// What this tick passed (laser_volley2d_sweep.cpp): a head's flight
+		// when it is longer than its body (else empty), a beam's lines between
+		// its last pose and this one (the first pass_count of them).
+		std::vector<Vector2> way;
+		std::vector<std::vector<Vector2>> passes;
+		int pass_count = 0;
+		real_t pass_gap = 1.0; // px between two of them at the far end
+		real_t pass_width = 1.0; // the width they were laid out for
+		uint64_t tested_at = UINT64_MAX; // tick_count of its last hit test
+		uint64_t aimed_at = 0; // what its aim was on (0: nothing, 1: a point, else a node)
+		bool jumped = false; // it did not turn to where it points now
+		bool leaving = false; // a head past the despawn bounds: this tick is its last
+		// The line it is tested on, and every line it is: as many passes as it
+		// takes not to miss something `size` px wide.
+		const std::vector<Vector2> &tested() const { return way.empty() ? points : way; }
+		template <typename Line>
+		void each_line(const Line &line, real_t size = 0.0) const {
+			line(tested());
+			const int stride = (int)Math::clamp((pass_width + size) / pass_gap, (real_t)1.0, (real_t)1024.0);
+			for (int i = stride - 1; i < pass_count; i += stride) {
+				line(passes[(size_t)i]);
+			}
+		}
 	};
 
 	// Everything the draw places on a beam at `fraction`: the polyline and
@@ -196,9 +237,9 @@ public:
 	void clash_leave();
 	Ref<BulletClash2D> get_clash() const;
 	bool is_clashing() const { return clash_rules() != nullptr; }
-	// The beam's clash geometry: its points and half width (false while it
-	// cannot hit: charging, fading, spent or pooled).
-	bool clash_beam(int beam_index, const std::vector<Vector2> *&r_points, real_t &r_half_width) const;
+	// The beam to clash with and its half width (null while it cannot hit:
+	// charging, fading, spent or pooled).
+	const Beam *clash_beam(int beam_index, real_t &r_half_width) const;
 	Vector2 get_beam_start(int beam_index) const;
 	Vector2 get_beam_end(int beam_index) const;
 	// A beam a followed sound voice may ride (in range, laser active, not
@@ -528,6 +569,23 @@ private:
 	void update_beam_geometry(Beam &b, double delta);
 	void trace_walls(Beam &b, const Vector2 &from, real_t direction, real_t length);
 	void cut_beam(Beam &b, real_t length);
+	// The sweep offset after swinging inside +-half (dir: the way it swings).
+	static void fold_sweep(real_t &sweep, real_t &dir, real_t half);
+	// Fills b.passes: the lines between `was` and now, none for a jump or
+	// while it moved no farther than it is wide.
+	void lay_out_passes(Beam &b, const BeamPose2D &was, double delta);
+	Beam pass_scratch;
+	// Empties b.way while the body (`length` px) covers it; a leaving head
+	// keeps what it flew over inside the bounds.
+	void keep_way(Beam &b, real_t length, const Rect2 *bounds) const;
+	// Targets on a line, nearest first, walls excluded (no user code; the
+	// queries are set up by update_contacts).
+	static bool is_target(const LaserData2D &d, uint64_t id);
+	void find_targets_on(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const std::vector<Vector2> &line, real_t half_width, std::vector<LaserTarget2D> &r_found);
+	// Adds what the passes first..last meet, halving wherever a box around
+	// them holds a target not found yet: empty space costs one query.
+	void find_targets_between(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, int first, int last, real_t half_width, std::vector<LaserTarget2D> &r_found);
+	bool passes_meet_nothing_new(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, int first, int last, real_t half_width, const std::vector<LaserTarget2D> &found);
 	// Contacts (shape queries along the beam), pierce_limit cut, signals.
 	bool update_contacts(int beam_index, uint64_t self_id, uint32_t life);
 	// Ends the contacts of every beam (only_spent: of the spent ones).
