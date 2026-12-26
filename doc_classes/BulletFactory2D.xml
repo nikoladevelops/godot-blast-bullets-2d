@@ -947,8 +947,13 @@
 			<return type="int" />
 			<param index="0" name="layer" type="EffectLayerData2D" />
 			<param index="1" name="at" type="Transform2D" />
+			<param index="2" name="scale" type="float" default="1.0" />
+			<param index="3" name="modulate" type="Color" default="Color(1, 1, 1, 1)" />
 			<description>
-				Manual one-shot hatch: plays any layer once at a global pose (the position and rotation of [param at]; its scale is ignored: the size comes from the layer's [member EffectLayerData2D.scale] and random scale range, so a bigger blast is a copy of the layer with a larger scale), owned by the factory (survives volleys). Distinct layers coexist without a cap; a layer's bake is released once its effects have played out and nothing else holds the layer. Returns the slot index, or -1 when the layer is inert.
+				Manual one-shot hatch: plays any layer once at a global pose (the position and rotation of [param at]; its scale is ignored), owned by the factory (survives volleys). [param scale] multiplies the layer's [member EffectLayerData2D.scale] and offset for this one play, and [param modulate] multiplies its colors (its color ramp and [member EffectLayerData2D.self_modulate] included; above 1 glows with HDR 2D), so one explosion layer serves every size and color and all of them are drawn in one batch. Distinct layers coexist without a cap; a layer's bake is released once its effects have played out and nothing else holds the layer. While [member EffectLayerData2D.max_instances] is 0 a burst never cuts off an effect that is still playing. Returns the slot index, or -1 when the layer is inert or [param scale] (finite, above 0) or [param modulate] (finite) is refused.
+				[codeblock]
+				factory.spawn_layer_effect(EXPLOSION, Transform2D(0.0, at), 2.5, Color(1.0, 0.4, 0.2))
+				[/codeblock]
 			</description>
 		</method>
 		<method name="spawn_pickups">

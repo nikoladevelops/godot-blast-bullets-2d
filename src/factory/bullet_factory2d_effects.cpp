@@ -26,11 +26,20 @@ static double fx_clamp01(double v) {
 // Ring size for one-shot bakes: explicit caps win, 0 means auto (one slot
 // per bullet plus margin, 32 floor). Clamped hard: a misconfigured layer
 // can never preallocate unbounded memory.
+static constexpr int FX_MAX_RING_SIZE = 4096;
 static int fx_ring_size_for_layer(const Ref<EffectLayerData2D> &layer, int amount_bullets) {
 	if (layer.is_valid() && layer->max_instances > 0) {
-		return (int)Math::clamp((double)layer->max_instances, 1.0, 4096.0);
+		return Math::clamp(layer->max_instances, 1, FX_MAX_RING_SIZE);
 	}
-	return (int)Math::clamp((double)Math::max(32, 2 * amount_bullets), 1.0, 4096.0);
+	return Math::clamp(Math::max(32, 2 * Math::min(amount_bullets, FX_MAX_RING_SIZE)), 1, FX_MAX_RING_SIZE);
+}
+
+// A manual bake on the auto size (max_instances 0) has nothing to size its
+// ring by: it starts at this many slots and doubles while the oldest slot is
+// still playing, so a burst of explosions never cuts off running ones.
+static constexpr int FX_MANUAL_RING_START = 64;
+static int fx_manual_ring_start(const Ref<EffectLayerData2D> &layer) {
+	return fx_ring_size_for_layer(layer, FX_MANUAL_RING_START / 2);
 }
 
 // Continuous spin: rewrites the slot transform every frame from the fixed
@@ -51,7 +60,8 @@ static void fx_apply_slot_spin(BulletFactory2D::FXOneShotBake &bake, int slot_in
 	if (!slot.fixed.is_finite()) {
 		return;
 	}
-	Transform2D spun = slot.fixed.rotated_local(Math::fposmod(bake.layer->spin_degrees_per_sec * Math::PI / 180.0 * age, Math::TAU));
+	const float spin = (float)Math::fposmod(bake.layer->spin_degrees_per_sec * Math::PI / 180.0 * age, Math::TAU);
+	Transform2D spun = slot.fixed.rotated_local(spin);
 	if (!spun.get_origin().is_finite()) {
 		return;
 	}
@@ -66,6 +76,7 @@ static void fx_apply_slot_spin(BulletFactory2D::FXOneShotBake &bake, int slot_in
 		return;
 	}
 	bake.shard_multimesh(slot.last_shard)->set_instance_transform_2d(slot_index, local);
+	slot.spin = spin;
 	slot.last_angle = spun.get_rotation();
 	slot.angle_shard = slot.last_shard;
 }
@@ -76,7 +87,8 @@ static void fx_apply_slot_spin(BulletFactory2D::FXOneShotBake &bake, int slot_in
 // Trails never reach here with fades (their layers ignore the knobs, so a
 // trail tick stays the pure ramp path it always was). `fresh`: the slot just
 // started on its shard (a fire, a frame change): without a ramp or fade it
-// is written white, never the tint an earlier effect left in that instance.
+// is written its own modulate (white unless spawn_layer_effect got one),
+// never the tint an earlier effect left in that instance.
 static void fx_refresh_slot_color(BulletFactory2D::FXOneShotBake &bake, int slot_index, double age, bool fresh = false) {
 	if (bake.layer.is_null()) {
 		return;
@@ -93,12 +105,12 @@ static void fx_refresh_slot_color(BulletFactory2D::FXOneShotBake &bake, int slot
 	if (!slot.active || slot.last_shard < 0 || slot.last_shard >= (int)bake.shards.size() || bake.shards[slot.last_shard] == nullptr) {
 		return;
 	}
-	Color tint(1, 1, 1, 1);
+	Color tint = slot.modulate;
 	if (has_ramp) {
 		const Color sampled = bake.layer->color_ramp->sample((float)fx_clamp01(age / bake.anim.total));
 		// A NaN/Inf ramp point would land in the instance color: white stands.
 		if (color_is_finite2d(sampled)) {
-			tint = sampled;
+			tint *= sampled;
 		}
 	}
 	if (has_fade) {
@@ -275,8 +287,10 @@ void BulletFactory2D::fx_unregister_all_bakes() {
 
 // Shared fire path for volley triggers and the manual hatch: chance gate,
 // ring allocate (recycling the oldest slot), pose compose with layer
-// offset plus randomization, first-frame write. Returns the slot index.
-int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at) {
+// offset plus randomization, first-frame write. `scale` and `modulate` belong
+// to this one play (spawn_layer_effect): the scale grows the offset with the
+// art. Returns the slot index.
+int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate) {
 	if (bake.layer.is_null() || bake.anim.empty() || bake.shards.empty() || bake.slots.empty() || !(bake.anim.total > 0.0)) {
 		return -1;
 	}
@@ -297,7 +311,7 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 	} else if (!slot.active) {
 		++bake.active_count;
 	}
-	Transform2D t(at.get_rotation(), at.get_origin() + layer->offset.rotated(at.get_rotation()));
+	Transform2D t(at.get_rotation(), at.get_origin() + (layer->offset * scale).rotated(at.get_rotation()));
 	if (Math::is_finite(layer->rotation_degrees) && layer->rotation_degrees != 0.0) {
 		t = t.rotated_local(layer->rotation_degrees * Math::PI / 180.0);
 	}
@@ -316,10 +330,12 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 			s *= mul;
 		}
 	}
+	s *= scale;
 	if (s.is_finite()) {
 		t = t.scaled_local(s);
 	}
 	slot.fixed = t;
+	slot.modulate = modulate;
 	slot.birth = fx_clock;
 	slot.birth_sweep = sweep_counter;
 	slot.birth_needs_rebase = (fx_aged_sweep != sweep_counter);
@@ -331,8 +347,10 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 	// Spin starts at the slot's own age (usually 0): the written pose is
 	// the base spun forward, and last_angle mirrors it for debug.
 	Transform2D spun = t;
+	slot.spin = 0.0f;
 	if (layer->spin_degrees_per_sec != 0.0 && Math::is_finite(layer->spin_degrees_per_sec) && Math::is_finite(slot.start_age)) {
-		spun = spun.rotated_local(Math::fposmod(layer->spin_degrees_per_sec * Math::PI / 180.0 * slot.start_age, Math::TAU));
+		slot.spin = (float)Math::fposmod(layer->spin_degrees_per_sec * Math::PI / 180.0 * slot.start_age, Math::TAU);
+		spun = spun.rotated_local(slot.spin);
 	}
 	slot.last_angle = spun.is_finite() ? spun.get_rotation() : t.get_rotation();
 	if (frame >= 0 && frame < (int)bake.shards.size() && bake.shards[frame] != nullptr) {
@@ -360,6 +378,55 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 		}
 	}
 	return slot_index;
+}
+
+// Doubles a manual bake's ring: the shards' MultiMeshes are resized (which
+// empties them), every playing slot keeps its index and is written back at
+// its pose, spin and tint. O(slots x frames), amortized O(1) per effect.
+void BulletFactory2D::fx_grow_manual_ring(FXOneShotBake &bake) {
+	const int old_size = (int)bake.slots.size();
+	const int new_size = Math::min(old_size * 2, FX_MAX_RING_SIZE);
+	if (new_size <= old_size) {
+		return;
+	}
+	for (size_t f = 0; f < bake.shards.size(); ++f) {
+		MultiMesh *mm = bake.shards[f] != nullptr ? bake.shard_multimesh((int)f) : nullptr;
+		if (mm == nullptr) {
+			continue;
+		}
+		mm->set_instance_count(new_size);
+		for (int i = 0; i < new_size; ++i) {
+			mm->set_instance_transform_2d(i, FX_HIDDEN_TRANSF);
+			mm->set_instance_color(i, Color(1, 1, 1, 1));
+		}
+	}
+	bake.slots.resize(new_size);
+	Transform2D to_container;
+	if (const Node2D *container = sprite_effects_container.get()) {
+		const Transform2D node_global = container->get_global_transform();
+		if (BulletVolley2D::is_transform_invertible_safe(node_global)) {
+			to_container = node_global.affine_inverse();
+		}
+	}
+	for (int i = 0; i < old_size; ++i) {
+		const FXOneShotSlot &slot = bake.slots[i];
+		if (!slot.active || slot.last_shard < 0 || slot.last_shard >= (int)bake.shards.size() || bake.shards[slot.last_shard] == nullptr) {
+			continue;
+		}
+		const Transform2D shown = to_container * slot.fixed.rotated_local(slot.spin);
+		if (shown.get_origin().is_finite()) {
+			bake.shard_multimesh(slot.last_shard)->set_instance_transform_2d(i, shown);
+			bake.shard_multimesh(slot.last_shard)->set_instance_color(i, slot.tint);
+		}
+	}
+	bake.ring_cursor = old_size; // the first new slot
+}
+
+int BulletFactory2D::fx_fire_manual(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate) {
+	if (bake.layer->max_instances <= 0 && !bake.slots.empty() && bake.slots[bake.ring_cursor].active) {
+		fx_grow_manual_ring(bake);
+	}
+	return fx_fire_into_bake(bake, at, scale, modulate);
 }
 
 void BulletFactory2D::fx_fire(uint64_t volley_id, int layer_index, const Transform2D &at) {
@@ -516,7 +583,9 @@ int BulletFactory2D::get_active_effect_count() const {
 // the same snapshot, BulletVolley2D::FXLayerSnapshot): an edit of any of it
 // since the bake rebuilds the bake.
 static bool fx_shards_match_layer(const BulletFactory2D::FXOneShotBake &bake, const Ref<EffectLayerData2D> &layer) {
-	if ((int)bake.slots.size() != fx_ring_size_for_layer(layer, 32)) {
+	// An auto-sized ring may have grown past its start (fx_grow_manual_ring).
+	const int ring = fx_manual_ring_start(layer);
+	if (layer->max_instances > 0 ? (int)bake.slots.size() != ring : (int)bake.slots.size() < ring) {
 		return false;
 	}
 	for (const std::unique_ptr<FXShard2D> &shard : bake.shards) {
@@ -527,12 +596,20 @@ static bool fx_shards_match_layer(const BulletFactory2D::FXOneShotBake &bake, co
 	return true;
 }
 
-int BulletFactory2D::spawn_layer_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at) {
+int BulletFactory2D::spawn_layer_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, double scale, const Color &modulate) {
 	if (layer.is_null() || !layer->enabled) {
 		UtilityFunctions::push_error("BulletFactory2D.spawn_layer_effect: layer is null or disabled.");
 		return -1;
 	}
-	return fx_spawn_manual(layer, at, "BulletFactory2D.spawn_layer_effect");
+	if (!is_finite_float2d(scale) || !(scale > 0.0)) {
+		UtilityFunctions::push_error("BulletFactory2D.spawn_layer_effect: scale must be a finite number > 0, nothing spawned.");
+		return -1;
+	}
+	if (!color_is_finite2d(modulate)) {
+		UtilityFunctions::push_error("BulletFactory2D.spawn_layer_effect: modulate must be finite, nothing spawned.");
+		return -1;
+	}
+	return fx_spawn_manual(layer, at, "BulletFactory2D.spawn_layer_effect", nullptr, (float)scale, modulate);
 }
 
 bool BulletFactory2D::fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at) {
@@ -580,7 +657,7 @@ bool BulletFactory2D::fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, 
 	return true;
 }
 
-int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable) {
+int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable, float scale, const Color &modulate) {
 	for (size_t i = 0; i < fx_manual_bakes.size(); ++i) {
 		// Same resource, edited content: the stored generation trails the
 		// layer's, so drop the stale bake and rebuild below. Same when a
@@ -591,7 +668,7 @@ int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const 
 			break;
 		}
 		if (fx_manual_bakes[i].layer == layer) {
-			return fx_fire_into_bake(fx_manual_bakes[i], at);
+			return fx_fire_manual(fx_manual_bakes[i], at, scale, modulate);
 		}
 	}
 	// Baked first: a layer that cannot play once never builds shards nor
@@ -622,7 +699,7 @@ int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const 
 	bake.layer_index = -1;
 	bake.layer = layer;
 	bake.layer_version = layer->get_bake_version();
-	const int ring = fx_ring_size_for_layer(layer, 32);
+	const int ring = fx_manual_ring_start(layer);
 	bake.slots.assign(ring, FXOneShotSlot());
 	const std::vector<Ref<Texture2D>> &frames = bake.anim.frames;
 	// Shards are canvas items: building them runs no user code.
@@ -631,7 +708,7 @@ int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const 
 		bake.add_shard(fx_create_shard(container, frames[f], fx_quad_size_for_texture(frames[f]), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, ring, true));
 	}
 	fx_manual_bakes.push_back(std::move(bake));
-	return fx_fire_into_bake(fx_manual_bakes[fx_manual_bakes.size() - 1], at);
+	return fx_fire_manual(fx_manual_bakes[fx_manual_bakes.size() - 1], at, scale, modulate);
 }
 
 void BulletFactory2D::clear_sprite_effects() {

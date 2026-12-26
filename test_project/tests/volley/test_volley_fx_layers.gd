@@ -1529,6 +1529,96 @@ func test_manual_hatch_rebuilds_on_look_edits() -> void:
 		assert_eq(l, [Color(1, 0, 0, 1), 9, true, 7], "every shard carries the new look")
 
 
+## One layer plays at every size and tint: `scale` grows the art and its
+## offset, `modulate` multiplies the ramp, both belong to that one play and
+## every play shares the layer's single bake.
+func test_a_manual_effect_takes_its_own_size_and_tint() -> void:
+	await _preamble()
+	await _settle(factory)
+	var layer := _make_layer(3, 4) # 4 frames at 10 fps
+	layer.scale = Vector2(2, 1)
+	layer.offset = Vector2(10, 0)
+	assert_gte(factory.spawn_layer_effect(layer, Transform2D(0.0, Vector2(100, 0))), 0, "plain")
+	assert_gte(factory.spawn_layer_effect(layer, Transform2D(PI / 2.0, Vector2(200, 0)), 3.0, Color(2.0, 0.5, 0.25, 0.5)), 0, "three times the size, tinted")
+	var rows := _manual_slots()
+	assert_eq(rows.size(), 2, "both play")
+	assert_eq(int(factory.debug_get_effect_state()["manual_bakes"]), 1, "one batch for every size and tint")
+	assert_eq((rows[0]["fixed"] as Transform2D).get_scale(), Vector2(2, 1), "the layer's own size")
+	assert_eq((rows[0]["fixed"] as Transform2D).origin, Vector2(110, 0), "and offset")
+	assert_eq(rows[0]["tint"], Color(1, 1, 1, 1), "no tint")
+	var big: Transform2D = rows[1]["fixed"]
+	assert_almost_eq(big.get_scale(), Vector2(6, 3), Vector2(0.001, 0.001), "grown by this play's scale")
+	assert_almost_eq(big.origin, Vector2(200, 30), Vector2(0.001, 0.001), "the offset grows along, turned with the pose")
+	assert_eq(rows[1]["tint"], Color(2.0, 0.5, 0.25, 0.5), "its own (HDR) tint")
+	var shards := {}
+	for i in 20: # through frame changes
+		await physics()
+		for row in _manual_slots():
+			if int(row["slot"]) == int(rows[1]["slot"]):
+				shards[int(row["shard"])] = true
+				assert_eq(row["tint"], Color(2.0, 0.5, 0.25, 0.5), "kept on every frame")
+	assert_gt(shards.size(), 1, "it changed frames")
+	await _settle(factory)
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.5, 1, 1, 1))
+	ramp.set_color(1, Color(0.5, 1, 1, 1))
+	layer.color_ramp = ramp
+	assert_gte(factory.spawn_layer_effect(layer, Transform2D.IDENTITY, 1.0, Color(2, 1, 1, 0.5)), 0, "with a ramp")
+	assert_true(_manual_tint().is_equal_approx(Color(1, 1, 1, 0.5)), "ramp x tint, got %s" % _manual_tint())
+
+
+func test_a_manual_effect_refuses_a_broken_size_or_tint() -> void:
+	await _preamble()
+	await _settle(factory)
+	var layer := _make_layer(3, 2)
+	for bad: float in [0.0, -1.0, NAN, INF, 1e300]:
+		assert_eq(factory.spawn_layer_effect(layer, Transform2D.IDENTITY, bad), -1, "scale %s" % bad)
+		expect_error_sequence(["BulletFactory2D.spawn_layer_effect: scale must be a finite number > 0, nothing spawned."])
+	assert_eq(factory.spawn_layer_effect(layer, Transform2D.IDENTITY, 1.0, Color(NAN, 1, 1)), -1, "tint")
+	expect_error_sequence(["BulletFactory2D.spawn_layer_effect: modulate must be finite, nothing spawned."])
+	assert_eq(int(factory.debug_get_effect_state()["manual_active"]), 0, "nothing plays")
+
+
+## max_instances 0 (auto): a burst never cuts off a playing effect, the ring
+## grows and every playing effect keeps its slot, pose and tint. An explicit
+## max_instances still recycles the oldest.
+func test_an_auto_sized_manual_ring_grows_and_keeps_what_plays() -> void:
+	await _preamble()
+	await _settle(factory)
+	var layer := _make_layer(3, 8)
+	layer.spin_degrees_per_sec = 90.0
+	for i in 200:
+		assert_eq(factory.spawn_layer_effect(layer, Transform2D(0.0, Vector2(i * 10, 0)), 1.0 + i * 0.01, Color(1, 1, 1, 0.5)), i, "its own slot")
+	var state := factory.debug_get_effect_state()
+	assert_eq(int(state["manual_active"]), 200, "all of them play")
+	assert_eq(int(state["manual"][0]["slots"]), 256, "the ring doubled twice (64, 128, 256)")
+	for draw in effect_shard_draws():
+		assert_eq((draw["multimesh"] as MultiMesh).instance_count, 256, "every frame's batch grew along")
+	var wrong: Array = []
+	for row in _manual_slots():
+		var i: int = row["slot"]
+		var fixed: Transform2D = row["fixed"]
+		if fixed.origin != Vector2(i * 10, 0) or absf(fixed.get_scale().x - (1.0 + i * 0.01)) > 0.001 or row["tint"] != Color(1, 1, 1, 0.5):
+			wrong.append(i)
+	assert_eq(wrong, [], "each kept its pose, size and tint")
+	assert_gte(factory.spawn_layer_effect(layer, Transform2D.IDENTITY), 0, "the grown ring is reused, not rebuilt")
+	assert_eq(int(factory.debug_get_effect_state()["manual_active"]), 201, "and keeps playing the others")
+	await _settle(factory)
+	assert_eq(int(factory.debug_get_effect_state()["manual_active"]), 0, "they all play out")
+	layer.max_instances = 3
+	for i in 10:
+		assert_gte(factory.spawn_layer_effect(layer, Transform2D.IDENTITY), 0, "fires")
+	assert_eq(int(factory.debug_get_effect_state()["manual_active"]), 3, "an explicit max_instances recycles the oldest")
+
+
+## The live slot rows of every manual bake.
+func _manual_slots() -> Array:
+	var rows: Array = []
+	for b in factory.debug_get_effect_state().get("manual", []):
+		rows.append_array(b.get("live_slots", []))
+	return rows
+
+
 ## The tint of the manual hatch's first live slot (Color(-1...) when none).
 func _manual_tint() -> Color:
 	for b in factory.debug_get_effect_state().get("manual", []):

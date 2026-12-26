@@ -445,6 +445,11 @@ public:
 		// Last written instance tint (multimesh color readback is as
 		// unreliable headless as transform readback: debug reads this).
 		Color tint = Color(1, 1, 1, 1);
+		// This play's own tint (spawn_layer_effect): the ramp and the fades
+		// multiply it.
+		Color modulate = Color(1, 1, 1, 1);
+		// The spin (radians) the shown pose adds to `fixed`.
+		float spin = 0.0f;
 		// Last written rotation in radians (base pose plus spin at the
 		// slot's age): debug mirror for spin verification.
 		float last_angle = 0.0f;
@@ -506,11 +511,14 @@ public:
 	std::vector<FXOneShotBake> fx_bakes;
 	// Manual-hatch bakes (spawn_layer_effect): owned by the factory itself,
 	// keyed separately so volley teardown never touches them. One bake per
-	// distinct layer (capped, oldest dropped) so mixed manual effects
-	// coexist instead of rebaking each other away.
+	// distinct layer so mixed manual effects coexist instead of rebaking
+	// each other away; every size and tint of a layer shares its bake.
 	std::vector<FXOneShotBake> fx_manual_bakes;
 	// spawn_layer_effect's body; `caller` names the hatch in its errors.
-	int fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable = nullptr);
+	int fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable = nullptr, float scale = 1.0f, const Color &modulate = Color(1, 1, 1, 1));
+	// Fires into a manual bake, growing its ring first when it is full.
+	int fx_fire_manual(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate);
+	void fx_grow_manual_ring(FXOneShotBake &bake);
 	// Laser effect layers that could not play, by instance id: the bake
 	// version that failed (fx_play_laser_effect tries again after an edit).
 	std::unordered_map<uint64_t, uint64_t> fx_failed_laser_layers;
@@ -579,11 +587,11 @@ public:
 	// Single-bake aging shared by the volley bakes and the manual bake.
 	void age_fx_bake(FXOneShotBake &bake);
 	// Shared fire path for volley triggers and the manual hatch.
-	int fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at);
+	int fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at, float scale = 1.0f, const Color &modulate = Color(1, 1, 1, 1));
 	int get_active_effect_count() const;
 	// Manual one-shot hatch: plays any layer once at a pose, owned by the
 	// factory (survives volleys). Returns the slot index, or -1 when inert.
-	int spawn_layer_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at);
+	int spawn_layer_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, double scale = 1.0, const Color &modulate = Color(1, 1, 1, 1));
 	// The laser effect hatch (LaserVolley2D::fire_event): plays `layer` once
 	// at `at` through the same manual bakes, silently skipping a missing,
 	// disabled or trail layer; a layer that cannot play reports once per edit
