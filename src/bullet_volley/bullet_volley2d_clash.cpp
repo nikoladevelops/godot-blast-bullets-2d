@@ -6,6 +6,7 @@
 #include "core/graze_targets2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d.hpp"
+#include "factory/clash_solver2d.hpp"
 
 using namespace godot;
 
@@ -88,7 +89,42 @@ real_t BulletVolley2D::get_crowd_reach() const {
 	return Math::is_finite(reach) && reach > (real_t)0.0 ? reach : (real_t)0.0;
 }
 
-bool BulletVolley2D::clash_bounce(int bullet_index, const Vector2 &normal, real_t strength, real_t push) {
+void BulletVolley2D::clash_gather(ClashSolver2D &solver, uint64_t sweep) {
+	const BulletClash2D *rules = clash_rules();
+	ClashGroup2D group;
+	group.volley = this;
+	group.volley_id = get_cached_instance_id();
+	group.owner_id = owner_spawner_id;
+	group.life = (uint32_t)get_life_id();
+	group.rules.clash_layer = rules->clash_layer;
+	group.rules.clash_mask = rules->clash_mask;
+	group.rules.response = (int)rules->response;
+	group.rules.durability = rules->durability;
+	group.rules.bounce_strength = rules->bounce_strength;
+	group.rules.with_same_volley = rules->with_same_volley;
+	group.rules.with_same_spawner = rules->with_same_spawner;
+	ClashBody2D body;
+	body.group = solver.add_group(group);
+	const size_t bullets = all_cached_instance_origin.size();
+	const Vector2 *starts = clash_way.noted_in(sweep) ? clash_way.starts(volley_generation, bullets) : nullptr;
+	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
+		if (i < 0 || i >= amount_bullets || i >= (int)bullets || !all_cached_instance_origin[(size_t)i].is_finite()) {
+			continue;
+		}
+		body.radius = clash_bullet_radius(i) * rules->radius_scale;
+		if (!Math::is_finite(body.radius)) {
+			continue;
+		}
+		body.at = all_cached_instance_origin[(size_t)i];
+		body.from = starts != nullptr ? starts[i] : body.at;
+		body.bullet = i;
+		body.hits_left = rules->durability - (i < (int)clash_hits.size() ? clash_hits[(size_t)i] : 0);
+		solver.add_body(body);
+	}
+	clash_way.end();
+}
+
+bool BulletVolley2D::clash_bounce(int bullet_index, const Vector2 &normal, real_t strength, const Vector2 &to) {
 	if (bullet_index < 0 || bullet_index >= amount_bullets || bullet_index >= (int)all_cached_direction.size() || bullet_index >= (int)all_cached_speed.size() || bullet_index >= (int)all_cached_velocity.size() || bullet_index >= (int)all_cached_instance_origin.size() || bullet_index >= (int)all_cached_instance_transforms.size()) {
 		return false;
 	}
@@ -136,9 +172,10 @@ bool BulletVolley2D::clash_bounce(int bullet_index, const Vector2 &normal, real_
 	}
 	const Vector2 stored_dir = reversed ? -new_dir : new_dir;
 	const real_t stored_speed = reversed ? -new_speed : new_speed;
-	if (!commit_reflection(bullet_index, n, new_dir, new_speed, stored_dir, stored_speed, strength, all_cached_instance_origin[bullet_index] + n * (Math::is_finite(push) && push > 0.0 ? push : (real_t)0.0))) {
+	if (!commit_reflection(bullet_index, n, new_dir, new_speed, stored_dir, stored_speed, strength, to.is_finite() ? to : all_cached_instance_origin[bullet_index])) {
 		return false;
 	}
+	show_moved_bullet(bullet_index);
 	sound_fire(BulletSoundData2D::SOUND_ON_BOUNCE, bullet_index, all_cached_instance_transforms[bullet_index].get_origin());
 	fx_fire_oneshot(EFFECT_ON_BOUNCE, bullet_index, all_cached_instance_transforms[bullet_index]);
 	return true;

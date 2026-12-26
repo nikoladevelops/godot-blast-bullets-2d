@@ -719,13 +719,34 @@ Ref<BulletClash2D> LaserVolley2D::get_clash() const {
 	return clash_rules() != nullptr ? clash_config->clash : Ref<BulletClash2D>();
 }
 
-const LaserVolley2D::Beam *LaserVolley2D::clash_beam(int beam_index, real_t &r_half_width) const {
-	if (!active || pooled || phase == PHASE_FINISHED || !hitting_phase() || beam_index < 0 || beam_index >= (int)beams.size()) {
-		return nullptr;
+void LaserVolley2D::clash_meet(ClashSolver2D &solver) {
+	const real_t half = get_current_width() * (real_t)0.5;
+	if (!active || pooled || phase == PHASE_FINISHED || !hitting_phase() || !Math::is_finite(half) || half < (real_t)0.0) {
+		return;
 	}
-	const Beam &b = beams[beam_index];
-	r_half_width = get_current_width() * (real_t)0.5;
-	return !b.spent && b.points.size() >= 2 && Math::is_finite(r_half_width) && r_half_width >= (real_t)0.0 ? &b : nullptr;
+	ClashBeam2D beam;
+	beam.laser = this;
+	beam.laser_id = get_instance_id();
+	beam.owner_id = owner_spawner_id;
+	beam.life = (uint32_t)get_life_id();
+	beam.clash_layer = clash_rules()->clash_layer;
+	beam.half = half;
+	for (int i = 0; i < (int)beams.size(); ++i) {
+		const Beam &b = beams[(size_t)i];
+		if (b.spent || b.points.size() < 2) {
+			continue;
+		}
+		beam.beam = i;
+		solver.begin_beam(beam);
+		// Where it is and what it passed since the last sweep.
+		b.each_line_in_time([&solver](const std::vector<Vector2> &line, double since, double until) {
+			for (size_t k = 1; k < line.size(); ++k) {
+				solver.meet_segment(line[k - 1], line[k], since, until);
+			}
+		},
+				solver.get_smallest_radius() * (real_t)2.0);
+		solver.end_beam();
+	}
 }
 
 #define LASER_BEAM_INDEX_OR(FN, FALLBACK)                                                                                                                                           \

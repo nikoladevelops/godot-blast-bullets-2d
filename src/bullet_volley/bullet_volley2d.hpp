@@ -3,6 +3,7 @@
 #include "attachments/bullet_attachment2d.hpp"
 #include "attachments/bullet_attachment_object_pool2d.hpp"
 #include "bullet_volley/bullet_movement_pattern_data2d.hpp"
+#include "bullet_volley/bullet_way2d.hpp"
 #include "bullet_volley/homing_target_deque.hpp"
 #include "bullet_volley/paused_overlaps2d.hpp"
 #include "bullet_volley/target_stops2d.hpp"
@@ -3397,11 +3398,7 @@ public:
 	// ZONES (src/zone/, bullet_volley2d_zone.cpp; the factory drives it, no
 	// user code inside). Where every bullet was when a zone pass last looked,
 	// noted at the start of a sweep while some zone answers bullets.
-	std::vector<Vector2> zone_origins;
-	int zone_origins_life = 0;
-	uint64_t zone_origins_sweep = 0; // the last one they were noted (or kept) in
-	bool zone_origins_pending = false; // no pass has looked at this way yet
-	void zone_note_origins(uint64_t sweep);
+	BulletWay2D zone_way;
 	// A script put the bullet somewhere else: no way of its own.
 	void note_jump(int bullet_index); // put somewhere by hand: no way led there
 	const Vector2 *zone_way_starts() const; // null: none are known
@@ -3419,7 +3416,7 @@ public:
 	bool zone_mirror(int bullet_index, const Vector2 &normal, real_t speed_scale, const Vector2 &at);
 	// ... or with its whole flight (heading, fall, drift) turned to `heading`.
 	bool zone_turn(int bullet_index, const Vector2 &heading, real_t speed_scale, const Vector2 &at);
-	void zone_place(int bullet_index, const Vector2 &at);
+	void put_on_way(int bullet_index, const Vector2 &at);
 	void show_moved_bullet(int bullet_index);
 	void zone_fire_reflect_triggers(int bullet_index);
 
@@ -3452,10 +3449,14 @@ public:
 	// callbacks of a destroyed bullet's disable). clash_bounce reflects the
 	// bullet's flight off `normal` (pointing away from what it touched) and
 	// moves it `push` px along it; false = refused (nothing changed).
-	bool clash_bounce(int bullet_index, const Vector2 &normal, real_t strength, real_t push);
+	bool clash_bounce(int bullet_index, const Vector2 &normal, real_t strength, const Vector2 &to);
 	// One clash toward durability; true when it destroyed the bullet. The
 	// caller re-checks the volley by id afterwards (attachment callbacks).
 	bool clash_hit(int bullet_index, int durability);
+	// The way of this sweep, noted while the volley is armed, and what the
+	// factory's clash pass reads of every live bullet.
+	BulletWay2D clash_way;
+	void clash_gather(ClashSolver2D &solver, uint64_t sweep);
 	// The bullet's clash size: its shape's bounding radius times its scale.
 	real_t clash_bullet_radius(int bullet_index) const;
 	// How far a bullet's hitbox reaches from its origin (the first live one's

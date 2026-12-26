@@ -7,6 +7,7 @@
 #include "data/laser_sound_data2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/clash_config2d.hpp"
+#include "factory/clash_solver2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
 #include "zone/zone_look2d.hpp"
 
@@ -167,10 +168,17 @@ public:
 		const std::vector<Vector2> &tested() const { return way.empty() ? points : way; }
 		template <typename Line>
 		void each_line(const Line &line, real_t size = 0.0) const {
-			line(tested());
+			each_line_in_time([&](const std::vector<Vector2> &points, double, double) { line(points); }, size);
+		}
+		// The same with the part of the tick (0..1) each line stands for: it
+		// was there at the end of it.
+		template <typename Line>
+		void each_line_in_time(const Line &line, real_t size = 0.0) const {
 			const int stride = (int)Math::clamp((pass_width + size) / pass_gap, (real_t)1.0, (real_t)1024.0);
+			const double part = 1.0 / (double)(pass_count + 1);
+			line(tested(), (double)(pass_count / stride * stride) * part, 1.0);
 			for (int i = stride - 1; i < pass_count; i += stride) {
-				line(passes[(size_t)i]);
+				line(passes[(size_t)i], (double)(i + 1 - stride) * part, (double)(i + 1) * part);
 			}
 		}
 	};
@@ -237,9 +245,8 @@ public:
 	void clash_leave();
 	Ref<BulletClash2D> get_clash() const;
 	bool is_clashing() const { return clash_rules() != nullptr; }
-	// The beam to clash with and its half width (null while it cannot hit:
-	// charging, fading, spent or pooled).
-	const Beam *clash_beam(int beam_index, real_t &r_half_width) const;
+	// Hands every beam that can hit to the clash pass.
+	void clash_meet(ClashSolver2D &solver);
 	Vector2 get_beam_start(int beam_index) const;
 	Vector2 get_beam_end(int beam_index) const;
 	// A beam a followed sound voice may ride (in range, laser active, not

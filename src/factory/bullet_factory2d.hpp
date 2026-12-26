@@ -37,7 +37,7 @@
 #include "data/laser_data2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/bullet_crowd2d.hpp"
-#include "factory/clash_pair_set2d.hpp"
+#include "factory/clash_solver2d.hpp"
 #include "factory/collision_cull2d.hpp"
 #include "factory/emit_queue2d.hpp"
 #include "factory/flock_solver2d.hpp"
@@ -1298,45 +1298,6 @@ private:
 	int flock_armed_volleys = 0;
 	// ---- Clashes (bullet_factory2d_clash.cpp).
 	int clash_armed_volleys = 0;
-	struct ClashEntry2D {
-		BulletVolley2D *volley = nullptr;
-		uint64_t volley_id = 0;
-		uint64_t owner_id = 0;
-		uint32_t life = 0;
-		int bullet = 0;
-		Vector2 position;
-		real_t radius = 0.0;
-		// The rules' VALUES at gather time: a handler may replace or free the
-		// resource during the pass (and an edit applies from the next tick).
-		struct Rules {
-			uint32_t clash_layer = 0;
-			uint32_t clash_mask = 0;
-			int response = 0;
-			int durability = 1;
-			real_t bounce_strength = 1.0;
-			bool with_same_volley = false;
-			bool with_same_spawner = true;
-			bool reacts_to(uint32_t layer) const { return (clash_mask & layer) != 0; }
-		};
-		Rules rules;
-		int64_t cx = 0;
-		int64_t cy = 0;
-	};
-	struct ClashCell2D {
-		int64_t key = 0;
-		int entry = 0;
-	};
-	struct ClashContact2D {
-		int self = 0; // the reacting entry
-		int other = -1; // the other bullet's entry (-1: a beam)
-		LaserVolley2D *laser = nullptr;
-		uint64_t laser_id = 0;
-		int beam = -1;
-		Vector2 normal; // away from what it touched
-		real_t push = 0.0; // how far it moves out
-		Vector2 point; // where they touch
-		bool fresh = false; // they started touching this pass
-	};
 	struct ClashStats2D {
 		int armed_volleys = 0;
 		int bullets = 0;
@@ -1347,16 +1308,7 @@ private:
 		int reports = 0;
 		uint64_t pass_usec = 0;
 	};
-	std::vector<ClashEntry2D> clash_entries;
-	std::vector<ClashCell2D> clash_order;
-	std::unordered_map<int64_t, std::pair<int, int>> clash_cells;
-	// Fresh contacts only (the signals and Destroy read nothing else), in
-	// the order the pass found them; a Bounce bullet's deepest contact of the
-	// pass (self = -1: none) is kept per entry instead of every contact.
-	std::vector<ClashContact2D> clash_contacts;
-	std::vector<ClashContact2D> clash_bounce_best;
-	ClashPairSet2D clash_previous_pairs;
-	ClashPairSet2D clash_current_pairs;
+	ClashSolver2D clash_solver;
 	ClashStats2D clash_stats;
 	Ref<BulletFlock2D> default_flock; // get_default_flock (made on first use)
 	// Splitting: the recorded splits (swapped out by each flush, so splits
@@ -1453,6 +1405,7 @@ private:
 	void run_flock_pass(double delta);
 	// The clash pass (after the lasers ticked): false = stop the sweep (user code freed the factory).
 	bool run_clash_pass(const bool &alive);
+	void note_clash_ways(); // before the volleys move
 	double graze_clock = 0.0;
 	uint64_t user_code_epoch = 0;
 	// _process runs for the interpolation pass (processing + interpolation)

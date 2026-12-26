@@ -26,27 +26,17 @@ bool out_of_reach(const ZoneVolley2D &seen, const ZoneShape2D &zone, double reac
 
 } // namespace
 
-void BulletVolley2D::zone_note_origins(uint64_t sweep) {
-	// A handler ended the last sweep before any zone looked: both ways are one.
-	const bool goes_on = zone_way_starts() != nullptr && zone_origins_sweep + 1 == sweep;
-	zone_origins_sweep = sweep;
-	if (goes_on) {
-		return;
-	}
-	zone_origins = all_cached_instance_origin;
-	zone_origins_life = volley_generation;
-	zone_origins_pending = true;
-}
-
 void BulletVolley2D::note_jump(int bullet_index) {
 	note_new_place(bullet_index);
-	if (zone_origins_pending && bullet_index < (int)zone_origins.size()) {
-		zone_origins[(size_t)bullet_index] = all_cached_instance_origin[(size_t)bullet_index];
+	if (bullet_index >= 0 && bullet_index < (int)all_cached_instance_origin.size()) {
+		const Vector2 &place = all_cached_instance_origin[(size_t)bullet_index];
+		zone_way.jump(bullet_index, place);
+		clash_way.jump(bullet_index, place);
 	}
 }
 
 const Vector2 *BulletVolley2D::zone_way_starts() const {
-	return zone_origins_pending && zone_origins_life == volley_generation && zone_origins.size() == all_cached_instance_origin.size() ? zone_origins.data() : nullptr;
+	return zone_way.starts(volley_generation, all_cached_instance_origin.size());
 }
 
 ZoneVolley2D BulletVolley2D::zone_measure() {
@@ -188,7 +178,7 @@ bool BulletVolley2D::zone_cannot_turn(int bullet_index) const {
 	return bullet_index < (int)all_orbiting_status.size() && bullet_index < (int)all_orbiting_data.size() && all_orbiting_status[bullet_index] && all_orbiting_data[bullet_index].is_locked_orbiting && all_orbiting_data[bullet_index].lock_policy == StayLocked;
 }
 
-void BulletVolley2D::zone_place(int bullet_index, const Vector2 &at) {
+void BulletVolley2D::put_on_way(int bullet_index, const Vector2 &at) {
 	nudge_bullet(bullet_index, at);
 	show_moved_bullet(bullet_index);
 }
@@ -233,7 +223,7 @@ bool BulletVolley2D::zone_turn(int bullet_index, const Vector2 &heading, real_t 
 		scale_curve_speed(bullet_index, speed_scale);
 	}
 	turn_bullet(bullet_index, flight.x * heading.x + flight.y * heading.y, flight.x * heading.y - flight.y * heading.x);
-	zone_place(bullet_index, at);
+	put_on_way(bullet_index, at);
 	zone_fire_reflect_triggers(bullet_index);
 	return true;
 }

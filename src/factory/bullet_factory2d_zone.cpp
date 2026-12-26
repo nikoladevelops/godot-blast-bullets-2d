@@ -122,7 +122,7 @@ void BulletFactory2D::prepare_zones() {
 	if (looks) {
 		for (const VolleyIterationEntry &entry : iteration_scratch) {
 			if (entry.volley != nullptr) {
-				entry.volley->zone_note_origins(sweep_counter);
+				entry.volley->zone_way.begin(entry.volley->all_cached_instance_origin, entry.volley->volley_generation, sweep_counter);
 			}
 		}
 	}
@@ -171,7 +171,7 @@ bool BulletFactory2D::run_zone_pass() {
 	}
 	for (BulletVolley2D *volley : all_volleys) {
 		if (volley != nullptr) {
-			volley->zone_origins_pending = false;
+			volley->zone_way.end();
 		}
 	}
 	return true;
@@ -433,7 +433,7 @@ void BulletFactory2D::zone_reflect(BulletZone2D &zone, const ZoneShape2D &shape,
 			}
 			if (r.kind == Reflection::HOLD_OUT) {
 				if (!stays_put) {
-					volley->zone_place(touch.bullet, touch.at);
+					volley->put_on_way(touch.bullet, touch.at);
 				}
 				continue;
 			}

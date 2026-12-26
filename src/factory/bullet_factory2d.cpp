@@ -120,6 +120,9 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 	if (!BulletZone2D::zones_in_tree.empty()) {
 		prepare_zones();
 	}
+	if (clash_armed_volleys > 0) {
+		note_clash_ways();
+	}
 	const uint64_t snapshot_epoch = volley_free_epoch;
 	for (const VolleyIterationEntry &entry : iteration_scratch) {
 		BulletVolley2D *volley = volley_free_epoch == snapshot_epoch ? entry.volley : resolve_iteration_entry(entry.id, entry.volley);
