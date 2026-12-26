@@ -13,6 +13,8 @@
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "laser/laser_geometry2d.hpp"
+#include "laser/laser_mesh2d.hpp"
+#include "laser/lightning_arc2d.hpp"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -235,20 +237,6 @@ void LaserVolley2D::build_draw_frame(const Beam &b, double fraction, BeamDrawFra
 	}
 }
 
-// The bodies of one laser, built on the CPU and handed over in one call.
-struct LaserBodyMesh2D {
-	std::vector<Vector2> points;
-	std::vector<Vector2> uvs;
-	std::vector<Color> colors;
-	std::vector<int32_t> indices;
-	void clear() {
-		points.clear();
-		uvs.clear();
-		colors.clear();
-		indices.clear();
-	}
-};
-
 namespace {
 
 struct BodyStyle2D {
@@ -269,7 +257,7 @@ struct BodyStyle2D {
 // faded to alpha 0 half a feather beyond each edge and an inner one half a
 // feather inside, so the drawn width stays the beam's and its edges blend
 // over a screen pixel (hard edges crawl in whole pixels and stair-step).
-void append_body_strip(LaserBodyMesh2D &m, const std::vector<Vector2> &pts, const BodyStyle2D &s) {
+void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const BodyStyle2D &s) {
 	real_t total = 0.0;
 	for (size_t k = 1; k < pts.size(); ++k) {
 		total += segment_length2d(pts[k - 1], pts[k]);
@@ -394,9 +382,14 @@ void append_body_strip(LaserBodyMesh2D &m, const std::vector<Vector2> &pts, cons
 }
 
 // Main thread only; plain C++ storage (no Godot type outlives the engine).
-LaserBodyMesh2D &body_mesh_scratch() {
-	static LaserBodyMesh2D mesh;
+LaserMesh2D &body_mesh_scratch() {
+	static LaserMesh2D mesh;
 	return mesh;
+}
+
+LightningArc2D &arc_scratch() {
+	static LightningArc2D arc;
+	return arc;
 }
 
 std::vector<LaserVolley2D::BeamDrawFrame2D> &draw_frames_scratch() {
@@ -411,7 +404,7 @@ std::vector<LaserVolley2D::LookMark2D> &look_marks_scratch() {
 
 } // namespace
 
-void LaserVolley2D::build_body_mesh(double fraction, LaserBodyMesh2D &r_mesh, std::vector<BeamDrawFrame2D> *r_frames) const {
+void LaserVolley2D::build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::vector<BeamDrawFrame2D> *r_frames) const {
 	r_mesh.clear();
 	if (r_frames != nullptr) {
 		r_frames->clear();
@@ -424,7 +417,6 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserBodyMesh2D &r_mesh, st
 	Texture2D *body = anim_body.texture_at(clock - grow_started);
 	// The scroll runs on the interpolated clock: a tiled body flows between
 	// ticks instead of stepping each tick.
-	const double draw_clock = clock - (1.0 - Math::clamp(fraction, 0.0, 1.0)) * last_tick_delta;
 	BodyStyle2D style;
 	style.data = d;
 	// In double, then into a range the strip math keeps finite: width and
@@ -441,7 +433,7 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserBodyMesh2D &r_mesh, st
 	// second, so an unchecked `u` reached the GPU as INF. A UV one texture
 	// width off samples the same texel (the body repeats), so the wrap is the
 	// same picture; a non-finite product scrolls nothing.
-	const double scroll_d = -d->body_scroll_speed * (draw_clock - grow_started);
+	const double scroll_d = -d->body_scroll_speed * (draw_clock(fraction) - grow_started);
 	style.scroll = Math::is_finite(scroll_d) ? (real_t)Math::fposmod(scroll_d, (double)style.tex_w) : (real_t)0.0;
 	style.feather = 0.0;
 	style.end_fade = (real_t)d->body_end_fade;
@@ -453,7 +445,7 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserBodyMesh2D &r_mesh, st
 			style.feather = (real_t)1.0 / scale;
 		}
 	}
-	const bool bodies = style.half > (real_t)0.0;
+	const bool bodies = style.half > (real_t)0.0 && (lightning_layer.look.is_null() || lightning_layer.look->get_settings().keep_body);
 	BeamDrawFrame2D local;
 	for (const Beam &b : beams) {
 		if (b.spent && (r_frames == nullptr || b.impacts.empty())) {
@@ -468,6 +460,34 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserBodyMesh2D &r_mesh, st
 			append_body_strip(r_mesh, frame.points, style);
 		}
 	}
+}
+
+void LaserVolley2D::build_lightning(double fraction, const std::vector<BeamDrawFrame2D> &frames, LightningArc2D &r_arc) const {
+	const LaserData2D &d = *data.ptr();
+	const bool is_beam = d.type == LaserData2D::LASER_BEAM;
+	r_arc.begin(lightning_layer.look->get_settings(), d.modulate, d.color_ramp, draw_width(fraction), d.width, draw_clock(fraction) - grow_started, lightning_layer.seed);
+	size_t at = 0;
+	for (int i = 0; i < (int)beams.size(); ++i) {
+		if (beams[i].spent && beams[i].impacts.empty()) {
+			continue; // no frame of its own (build_body_mesh)
+		}
+		if (at >= frames.size()) {
+			break;
+		}
+		const BeamDrawFrame2D &frame = frames[at++];
+		if (beams[i].spent || frame.points.size() < 2) {
+			continue;
+		}
+		r_arc.add_beam(frame.points, i, !is_beam);
+		if (is_beam) {
+			r_arc.add_flare(frame.points.front(), i);
+		}
+		r_arc.add_flare(frame.points.back(), i);
+		for (const DrawMark2D &m : frame.pierces) {
+			r_arc.add_flare(m.position, i);
+		}
+	}
+	r_arc.finish();
 }
 
 Texture2D *LaserVolley2D::look_texture(int slot, double t) const {
@@ -556,7 +576,7 @@ void LaserVolley2D::_draw() {
 		return;
 	}
 	const double fraction = draw_fraction();
-	LaserBodyMesh2D &mesh = body_mesh_scratch();
+	LaserMesh2D &mesh = body_mesh_scratch();
 	std::vector<BeamDrawFrame2D> &frames = draw_frames_scratch();
 	std::vector<LookMark2D> &marks = look_marks_scratch();
 	if (phase == PHASE_CHARGING) {
@@ -581,21 +601,13 @@ void LaserVolley2D::_draw() {
 	} else {
 		build_body_mesh(fraction, mesh, &frames);
 	}
-	if (!mesh.indices.empty()) {
-		PackedInt32Array indices;
-		PackedVector2Array points;
-		PackedColorArray colors;
-		PackedVector2Array uvs;
-		indices.resize((int64_t)mesh.indices.size());
-		points.resize((int64_t)mesh.points.size());
-		colors.resize((int64_t)mesh.colors.size());
-		uvs.resize((int64_t)mesh.uvs.size());
-		std::memcpy(indices.ptrw(), mesh.indices.data(), mesh.indices.size() * sizeof(int32_t));
-		std::memcpy(points.ptrw(), mesh.points.data(), mesh.points.size() * sizeof(Vector2));
-		std::memcpy(colors.ptrw(), mesh.colors.data(), mesh.colors.size() * sizeof(Color));
-		std::memcpy(uvs.ptrw(), mesh.uvs.data(), mesh.uvs.size() * sizeof(Vector2));
-		Texture2D *body = anim_body.texture_at(clock - grow_started);
-		RenderingServer::get_singleton()->canvas_item_add_triangle_array(get_canvas_item(), indices, points, colors, uvs, PackedInt32Array(), PackedFloat32Array(), body != nullptr ? body->get_rid() : RID());
+	Texture2D *body = anim_body.texture_at(clock - grow_started);
+	mesh.draw_on(get_canvas_item(), body != nullptr ? body->get_rid() : RID());
+	if (lightning_layer.look.is_valid() && !frames.empty()) {
+		LightningArc2D &arc = arc_scratch();
+		build_lightning(fraction, frames, arc);
+		arc.glow.draw_on(lightning_layer.item, RID());
+		arc.arcs.draw_on(lightning_layer.item, lightning_layer.texture.is_valid() ? lightning_layer.texture->get_rid() : RID());
 	}
 	collect_look_marks(fraction, frames, marks);
 	if (!marks.empty()) {
@@ -617,7 +629,7 @@ void LaserVolley2D::_draw() {
 Array LaserVolley2D::debug_get_look_draws(double fraction) const {
 	Array out;
 	const double f = fraction < 0.0 ? draw_fraction() : fraction;
-	LaserBodyMesh2D mesh;
+	LaserMesh2D mesh;
 	std::vector<BeamDrawFrame2D> frames;
 	if (phase != PHASE_CHARGING) {
 		build_body_mesh(f, mesh, &frames);
@@ -652,29 +664,26 @@ Array LaserVolley2D::debug_get_look_layers() const {
 }
 
 Dictionary LaserVolley2D::debug_get_body_mesh(double fraction) const {
-	LaserBodyMesh2D mesh;
+	LaserMesh2D mesh;
 	build_body_mesh(fraction < 0.0 ? draw_fraction() : fraction, mesh, nullptr);
-	PackedVector2Array points;
-	PackedVector2Array uvs;
-	PackedColorArray colors;
-	PackedInt32Array indices;
-	points.resize((int64_t)mesh.points.size());
-	uvs.resize((int64_t)mesh.uvs.size());
-	colors.resize((int64_t)mesh.colors.size());
-	indices.resize((int64_t)mesh.indices.size());
-	if (!mesh.points.empty()) {
-		std::memcpy(points.ptrw(), mesh.points.data(), mesh.points.size() * sizeof(Vector2));
-		std::memcpy(uvs.ptrw(), mesh.uvs.data(), mesh.uvs.size() * sizeof(Vector2));
-		std::memcpy(colors.ptrw(), mesh.colors.data(), mesh.colors.size() * sizeof(Color));
-	}
-	if (!mesh.indices.empty()) {
-		std::memcpy(indices.ptrw(), mesh.indices.data(), mesh.indices.size() * sizeof(int32_t));
-	}
+	return mesh.describe();
+}
+
+Dictionary LaserVolley2D::debug_get_lightning(double fraction) const {
 	Dictionary out;
-	out["points"] = points;
-	out["uvs"] = uvs;
-	out["colors"] = colors;
-	out["indices"] = indices;
+	if (data.is_null() || lightning_layer.look.is_null()) {
+		return out;
+	}
+	const double f = fraction < 0.0 ? draw_fraction() : fraction;
+	LaserMesh2D mesh;
+	std::vector<BeamDrawFrame2D> frames;
+	build_body_mesh(f, mesh, &frames);
+	LightningArc2D arc;
+	build_lightning(f, frames, arc);
+	out["glow"] = arc.glow.describe();
+	out["arcs"] = arc.arcs.describe();
+	out["texture"] = lightning_layer.texture;
+	out["material"] = lightning_layer.material;
 	return out;
 }
 

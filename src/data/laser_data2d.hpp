@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/variant_enum_cast2d.hpp"
+#include "data/laser_lightning2d.hpp"
 #include "data/laser_sprite_look2d.hpp"
 #include <godot_cpp/classes/gradient.hpp>
 #include <godot_cpp/classes/material.hpp>
@@ -87,6 +88,7 @@ public:
 	// Looks.
 	Color modulate = Color(1, 1, 1, 1);
 	Ref<Gradient> color_ramp; // along the length
+	Ref<LaserLightning2D> lightning; // drawn as lightning instead of the plain body
 	Ref<SpriteFrames> body_frames;
 	BodyMode body_mode = BODY_STRETCH;
 	double body_scroll_speed = 0.0;
@@ -177,6 +179,8 @@ public:
 	void set_modulate(const Color &value);
 	Ref<Gradient> get_color_ramp() const { return color_ramp; }
 	void set_color_ramp(const Ref<Gradient> &value);
+	Ref<LaserLightning2D> get_lightning() const { return lightning; }
+	void set_lightning(const Ref<LaserLightning2D> &value);
 	Ref<SpriteFrames> get_body_frames() const { return body_frames; }
 	void set_body_frames(const Ref<SpriteFrames> &value);
 	BodyMode get_body_mode() const { return body_mode; }

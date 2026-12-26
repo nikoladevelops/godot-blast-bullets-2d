@@ -513,6 +513,12 @@ func render_data_problems(root: Node, bound := 1.0e30) -> Array:
 				if not p.is_finite() or absf(p.x) > bound or absf(p.y) > bound:
 					out.append("LaserVolley2D %s: body vertex %s" % [n.name, p])
 					break
+			var lightning := laser.debug_get_lightning(1.0)
+			for part in ["glow", "arcs"] if not lightning.is_empty() else []:
+				for p in (lightning[part]["points"] as PackedVector2Array):
+					if not p.is_finite() or absf(p.x) > bound or absf(p.y) > bound:
+						out.append("LaserVolley2D %s: lightning %s vertex %s" % [n.name, part, p])
+						break
 			for m in laser.debug_get_look_draws(1.0):
 				if not (m["transform"] as Transform2D).is_finite():
 					out.append("LaserVolley2D %s: %s look pose %s" % [n.name, m["slot"], m["transform"]])

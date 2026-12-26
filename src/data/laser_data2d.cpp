@@ -265,6 +265,23 @@ void LaserData2D::set_body_frames(const Ref<SpriteFrames> &value) {
 	changed_with_menu();
 }
 
+void LaserData2D::set_lightning(const Ref<LaserLightning2D> &value) {
+	const Ref<LaserLightning2D> old = lightning; // dropped last: a script's own may run code
+	if (!assign_if_changed2d(lightning, value)) {
+		return;
+	}
+	const Callable on_changed = callable_mp_safe(this, &LaserData2D::_on_look_changed);
+	const StringName changed("changed");
+	if (old.is_valid() && old->is_connected(changed, on_changed)) {
+		old->disconnect(changed, on_changed);
+	}
+	if (value.is_valid() && !value->is_connected(changed, on_changed)) {
+		value->connect(changed, on_changed);
+	}
+	++looks_serial;
+	changed_with_menu();
+}
+
 void LaserData2D::set_body_material(const Ref<Material> &value) {
 	if (!assign_if_changed2d(body_material, value)) {
 		return;
@@ -536,6 +553,7 @@ void LaserData2D::_bind_methods() {
 	ADD_GROUP("Looks", "");
 	LASER_BIND(modulate, COLOR, PROPERTY_HINT_NONE, "")
 	LASER_BIND(color_ramp, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "Gradient")
+	LASER_BIND(lightning, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "LaserLightning2D")
 	LASER_BIND(body_frames, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "SpriteFrames")
 	LASER_BIND(body_mode, INT, PROPERTY_HINT_ENUM, "Stretch,Tile")
 	LASER_BIND(body_scroll_speed, FLOAT, PROPERTY_HINT_RANGE, "-2000,2000,1,or_less,or_greater,suffix:px/s")

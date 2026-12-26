@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LaserLightning2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Draws a laser as lightning: a jagged arc with a hot core, forks and a glow, in ready-made colors, shapes and textures.
+	</brief_description>
+	<description>
+		Assign one to [member LaserData2D.lightning] and every laser fired with that data (beams, bolts and curvy lasers, reflections included) draws as an electric arc instead of a plain body. Pick a [member color_preset] and a [member shape_preset] in the inspector (they mix freely), switch the [member texture_style], then tune whatever you like. From code:
+		[codeblock]
+		laser_data.lightning = LaserLightning2D.create(LaserLightning2D.COLOR_RED, LaserLightning2D.SHAPE_TESLA)
+		[/codeblock]
+		Only the picture changes: hits, graze and walls follow the laser itself, and the arc touches it at both ends and at every corner. The arc rolls anew [member flicker_rate] times a second on the laser's own clock (slow motion slows it, a pause holds it), and never touches the game's random numbers, so seeded games stay the same.
+		Widths are multiples of the laser's current width: an arc grows in and fades out with its laser. [member LaserData2D.modulate] and [member LaserData2D.color_ramp] tint it, and the point looks ([member LaserData2D.muzzle_look] and the others) draw over it. Lasers may share one resource; edits reach lasers in flight. In a project with HDR 2D and glow, a [member brightness] above 1 blooms.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create" qualifiers="static">
+			<return type="LaserLightning2D" />
+			<param index="0" name="color" type="int" enum="LaserLightning2D.ColorPreset" default="1" />
+			<param index="1" name="shape" type="int" enum="LaserLightning2D.ShapePreset" default="1" />
+			<description>
+				Returns a new look in one of the ready-made colors and shapes. The [code]Custom[/code] entries leave the defaults (blue, storm).
+			</description>
+		</method>
+		<method name="create_texture" qualifiers="static">
+			<return type="ImageTexture" />
+			<param index="0" name="style" type="int" enum="LaserLightning2D.TextureStyle" />
+			<description>
+				Returns a new texture of the given style: white, 256x64, its light in the alpha, repeating along x without a seam. For your own effects, or as a start for a [member custom_texture].
+			</description>
+		</method>
+		<method name="get_matching_color_preset" qualifiers="const">
+			<return type="int" enum="LaserLightning2D.ColorPreset" />
+			<description>
+				The color preset that [member color] and [member core_color] match, or [constant COLOR_CUSTOM].
+			</description>
+		</method>
+		<method name="get_matching_shape_preset" qualifiers="const">
+			<return type="int" enum="LaserLightning2D.ShapePreset" />
+			<description>
+				The shape preset the current texture, arc, fork and flicker settings match, or [constant SHAPE_CUSTOM].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="arc_width_scale" type="float" setter="set_arc_width_scale" getter="get_arc_width_scale" default="2.0">
+			The width of the colored arc, as a multiple of the laser's width. The texture's soft edges are part of it.
+		</member>
+		<member name="bend_length" type="float" setter="set_bend_length" getter="get_bend_length" default="20.0">
+			About how far apart the bends are, in px. A very long laser spreads them out: a strand has at most 1024.
+		</member>
+		<member name="blend" type="int" setter="set_blend" getter="get_blend" enum="LaserLightning2D.Blend" default="0">
+			How the arc meets what is behind it. Add shines on dark backgrounds; pick Mix on bright ones, where added light turns white. Hidden while a [member material] decides.
+		</member>
+		<member name="brightness" type="float" setter="set_brightness" getter="get_brightness" default="1.0">
+			Multiplies both colors. Above 1 the arc blooms in a project with HDR 2D and glow.
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(0.2, 0.5, 1, 1)">
+			The color of the arc, its forks and its glow.
+		</member>
+		<member name="color_preset" type="int" setter="apply_color_preset" getter="get_color_preset" enum="LaserLightning2D.ColorPreset" default="1">
+			Editor menu that writes one of the ready-made colors. Shows Custom once you tune them. Never saved: the colors it writes are.
+		</member>
+		<member name="core_color" type="Color" setter="set_core_color" getter="get_core_color" default="Color(0.85, 0.95, 1, 1)">
+			The color of the hot core along the middle of the arc. Usually close to white.
+		</member>
+		<member name="core_width_scale" type="float" setter="set_core_width_scale" getter="get_core_width_scale" default="0.9">
+			The width of the hot core, as a multiple of the laser's width. 0 = no core.
+		</member>
+		<member name="custom_texture" type="Texture2D" setter="set_custom_texture" getter="get_custom_texture">
+			Your own texture along the arc instead of a [member texture_style]: x runs along the arc and repeats every [member texture_length] px, y runs across it. Make it white, with soft edges in the alpha, and seamless along x. An [AtlasTexture] draws its region.
+		</member>
+		<member name="flare_scale" type="float" setter="set_flare_scale" getter="get_flare_scale" default="6.0">
+			The size of the round flares at the muzzle, at the end and at what the laser strikes, as a multiple of the laser's width. 0 = none.
+		</member>
+		<member name="flicker_dimming" type="float" setter="set_flicker_dimming" getter="get_flicker_dimming" default="0.35">
+			How much the light varies from roll to roll: 0 = always full, 1 = down to nothing.
+		</member>
+		<member name="flicker_rate" type="float" setter="set_flicker_rate" getter="get_flicker_rate" default="18.0">
+			How many times a second the arc rolls a new shape. 0 = it stands still.
+		</member>
+		<member name="flowing" type="bool" setter="set_flowing" getter="get_flowing" default="false">
+			On: each shape flows into the next one. Off (default): it jumps, like a real flash.
+		</member>
+		<member name="fork_angle_degrees" type="float" setter="set_fork_angle_degrees" getter="get_fork_angle_degrees" default="38.0">
+			How far a fork turns away from the arc at most, in degrees.
+		</member>
+		<member name="fork_chance" type="float" setter="set_fork_chance" getter="get_fork_chance" default="0.16">
+			The chance (0 to 1) of every bend to grow a fork.
+		</member>
+		<member name="fork_length" type="float" setter="set_fork_length" getter="get_fork_length" default="90.0">
+			The longest a fork gets, in px. Each one is 45 to 100 percent of it, and may branch once more.
+		</member>
+		<member name="fork_width_scale" type="float" setter="set_fork_width_scale" getter="get_fork_width_scale" default="0.6">
+			The width of a fork, as a multiple of the arc's. It runs out into a point.
+		</member>
+		<member name="halo_strength" type="float" setter="set_halo_strength" getter="get_halo_strength" default="0.4">
+			How bright the glow around the arc is. 0 = none.
+		</member>
+		<member name="halo_width_scale" type="float" setter="set_halo_width_scale" getter="get_halo_width_scale" default="8.0">
+			The width of the soft glow around the arc, as a multiple of the laser's width.
+		</member>
+		<member name="jaggedness" type="float" setter="set_jaggedness" getter="get_jaggedness" default="8.0">
+			How far each sharp bend may leave the arc's course, in px. 0 with some [member sway] gives smooth waves.
+		</member>
+		<member name="keep_body" type="bool" setter="set_keep_body" getter="get_keep_body" default="false">
+			On: the laser's plain body ([member LaserData2D.body_frames] or the solid color) draws under the arc. Off (default): the arc replaces it.
+		</member>
+		<member name="material" type="Material" setter="set_material" getter="get_material">
+			Your own material for the arc ([CanvasItemMaterial] or [ShaderMaterial]) instead of the one [member blend] picks.
+		</member>
+		<member name="shape_preset" type="int" setter="apply_shape_preset" getter="get_shape_preset" enum="LaserLightning2D.ShapePreset" default="1">
+			Editor menu that writes one of the ready-made shapes: texture, arc, forks and flicker, never the colors. Shows Custom once you tune them. Never saved: the settings it writes are.
+		</member>
+		<member name="strands" type="int" setter="set_strands" getter="get_strands" default="2">
+			How many arcs wind around the laser. The first one carries the forks and the halo, the others are thinner and fainter.
+		</member>
+		<member name="sway" type="float" setter="set_sway" getter="get_sway" default="9.0">
+			How far the arc swings to either side of its laser in long waves, in px.
+		</member>
+		<member name="sway_length" type="float" setter="set_sway_length" getter="get_sway_length" default="75.0">
+			How long one of those waves is, in px.
+		</member>
+		<member name="texture_length" type="float" setter="set_texture_length" getter="get_texture_length" default="160.0">
+			How many px of the arc one repeat of the texture covers.
+		</member>
+		<member name="texture_scroll_speed" type="float" setter="set_texture_scroll_speed" getter="get_texture_scroll_speed" default="0.0">
+			How fast the texture runs along the arc, in px per second: positive toward its end, negative back to the muzzle.
+		</member>
+		<member name="texture_style" type="int" setter="set_texture_style" getter="get_texture_style" enum="LaserLightning2D.TextureStyle" default="0">
+			The ready-made texture along the arc. Hidden while a [member custom_texture] is set.
+		</member>
+	</members>
+	<constants>
+		<constant name="BLEND_ADD" value="0" enum="Blend">
+			Adds its light to what is behind it.
+		</constant>
+		<constant name="BLEND_MIX" value="1" enum="Blend">
+			Draws over what is behind it.
+		</constant>
+		<constant name="TEXTURE_GLOW" value="0" enum="TextureStyle">
+			A soft line, bright in the middle.
+		</constant>
+		<constant name="TEXTURE_SHARP" value="1" enum="TextureStyle">
+			A solid line with a crisp edge, for drawn or pixel looks.
+		</constant>
+		<constant name="TEXTURE_PLASMA" value="2" enum="TextureStyle">
+			Rolling clouds of light.
+		</constant>
+		<constant name="TEXTURE_FILAMENTS" value="3" enum="TextureStyle">
+			Thin threads winding around each other.
+		</constant>
+		<constant name="TEXTURE_PULSES" value="4" enum="TextureStyle">
+			Beads of light: with a [member texture_scroll_speed] they travel along the arc.
+		</constant>
+		<constant name="TEXTURE_FRAYED" value="5" enum="TextureStyle">
+			A line with torn edges.
+		</constant>
+		<constant name="COLOR_CUSTOM" value="0" enum="ColorPreset">
+			None of the presets.
+		</constant>
+		<constant name="COLOR_BLUE" value="1" enum="ColorPreset">
+			Electric blue (the default).
+		</constant>
+		<constant name="COLOR_RED" value="2" enum="ColorPreset">
+			Blood red.
+		</constant>
+		<constant name="COLOR_GREEN" value="3" enum="ColorPreset">
+			Toxic green.
+		</constant>
+		<constant name="COLOR_PURPLE" value="4" enum="ColorPreset">
+			Arcane purple.
+		</constant>
+		<constant name="COLOR_GOLD" value="5" enum="ColorPreset">
+			Holy gold.
+		</constant>
+		<constant name="COLOR_CYAN" value="6" enum="ColorPreset">
+			Icy cyan.
+		</constant>
+		<constant name="COLOR_ORANGE" value="7" enum="ColorPreset">
+			Fiery orange.
+		</constant>
+		<constant name="COLOR_PINK" value="8" enum="ColorPreset">
+			Hot pink.
+		</constant>
+		<constant name="COLOR_WHITE" value="9" enum="ColorPreset">
+			White with a hint of blue.
+		</constant>
+		<constant name="SHAPE_CUSTOM" value="0" enum="ShapePreset">
+			None of the presets.
+		</constant>
+		<constant name="SHAPE_STORM" value="1" enum="ShapePreset">
+			A lightning bolt: sharp bends and a few long forks (the default).
+		</constant>
+		<constant name="SHAPE_TESLA" value="2" enum="ShapePreset">
+			Many thin, restless arcs, like a tesla coil.
+		</constant>
+		<constant name="SHAPE_PLASMA" value="3" enum="ShapePreset">
+			A thick stream of plasma, slowly flowing.
+		</constant>
+		<constant name="SHAPE_WHIP" value="4" enum="ShapePreset">
+			Long, smooth waves that swing around the laser.
+		</constant>
+		<constant name="SHAPE_STATIC" value="5" enum="ShapePreset">
+			Crackling static: small bends, short forks everywhere.
+		</constant>
+		<constant name="SHAPE_ZAP" value="6" enum="ShapePreset">
+			A comic-book bolt: a few big bends with hard edges, no glow.
+		</constant>
+	</constants>
+</class>

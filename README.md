@@ -83,7 +83,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Flocking (boids)** | Swarms that chase together but keep their distance | Flocking, `BulletFlock2D` |
 | **Splitting** | Bullets that burst into children on death, a hit, a bounce or a timer, generation after generation | Splitting, `BulletSplitData2D` |
 | **Bullets that shoot** | Every flying bullet fires another spawner's whole pattern (fireworks, mines, carriers) | Emitter Bullets |
-| **Lasers** | Charging and sweeping beams, bolts, curvy snakes; walls, reflections, piercing, lock-on, presets | `LaserSpawner2D`, `LaserData2D` |
+| **Lasers** | Charging and sweeping beams, bolts, curvy snakes; walls, reflections, piercing, lock-on, presets; **lightning** in ready-made colors, shapes and textures (`LaserLightning2D`) | `LaserSpawner2D`, `LaserData2D` |
 | **Bullet vs bullet** | Shots that cancel enemy bullets, beams that cut them, bullets that bounce off each other, shields and bombs | Clash, `BulletClash2D` |
 | **Pickups** | A bomb turns every bullet into coins or gems that burst out and fly to the player | `BulletPickupData2D` |
 | **Art and effects** | `Texture2D` or animated `SpriteFrames` bullets, per-bullet colors, scale-in, trails, spawn / hit / death / bounce effects, any scene (particles, lights) riding a bullet | Appearance, Sprite Effects, Attachments |

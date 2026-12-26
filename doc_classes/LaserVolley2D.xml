@@ -42,6 +42,13 @@
 				Returns, per beam, exactly what the next draw uses at [param fraction] (-1 = the interpolation fraction now, 1 = this tick): [code]points[/code], [code]width[/code] (the hit width), [code]body_width[/code] (drawn), [code]color[/code], [code]warning[/code], the [code]charge[/code] / [code]body[/code] / [code]muzzle[/code] / [code]tip[/code] frames (no tip where [member LaserSpriteLook2D.show_when] leaves it out), [code]tip_hitting[/code] ([method is_beam_tip_hitting]), [code]pierces[/code] ([position, frame, angle] per mark), [code]impacts[/code] ([position, frame, angle, drawn] per mark: [code]drawn[/code] is false once a spent head's impact finished playing) and [code]spent[/code].
 			</description>
 		</method>
+		<method name="debug_get_lightning" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="fraction" type="float" default="-1.0" />
+			<description>
+				What the laser's [member LaserData2D.lightning] draws at [param fraction] of the way from the last tick to this one (-1 = where the engine's physics interpolation is now): [code]glow[/code] (halos and flares) and [code]arcs[/code], each a [Dictionary] with [code]points[/code], [code]uvs[/code], [code]colors[/code] and [code]indices[/code], plus the [code]texture[/code] and [code]material[/code] in use. Empty without lightning.
+			</description>
+		</method>
 		<method name="debug_get_look_draws" qualifiers="const">
 			<return type="Array" />
 			<param index="0" name="fraction" type="float" default="-1.0" />

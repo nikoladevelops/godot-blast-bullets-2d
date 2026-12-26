@@ -13,6 +13,7 @@
 #include "bullet_spawner/laser_spawner2d.hpp"
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "core/cached_string_names2d.hpp"
+#include "core/cosmetic_rng2d.hpp"
 #include "core/node_baseline2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -81,6 +82,10 @@ static void bake_laser_animation(const Ref<SpriteFrames> &sprite_frames, const S
 	}
 }
 
+FrameTextureCache2D *LaserVolley2D::live_frame_cache() const {
+	return factory != nullptr && factory_life != nullptr && *factory_life ? &factory->frame_cache : nullptr;
+}
+
 // The looks of `d` on this laser: the body and the five point animations
 // (baked again only when a look changed: LaserData2D::looks_serial), each
 // look's canvas item (z order, material), the body material, the draw order
@@ -98,23 +103,22 @@ bool LaserVolley2D::apply_looks(const LaserData2D &d, bool force) {
 		// before every bake (release_life does the same).
 		const uint64_t self_id = get_instance_id();
 		const uint32_t life = life_id;
-		auto frame_cache_now = [this]() -> FrameTextureCache2D * {
-			return factory != nullptr && factory_life != nullptr && *factory_life ? &factory->frame_cache : nullptr;
-		};
 		guarded_user_call2d(this, emit_guard, [&]() {
 			if (looks_changed) {
 				applied_looks_serial = d.looks_serial;
-				bake_laser_animation(d.body_frames, StringName(), 0, "body_frames", frame_cache_now(), anim_body);
+				bake_laser_animation(d.body_frames, StringName(), 0, "body_frames", live_frame_cache(), anim_body);
 				for (int slot = 0; slot < LaserData2D::LOOK_SLOT_COUNT; ++slot) {
 					LookLayer2D &layer = look_layers[slot];
 					layer.look = d.looks[slot];
 					if (layer.look.is_valid()) {
-						bake_laser_animation(layer.look->frames, layer.look->animation, slot + 1, LaserData2D::look_property(slot), frame_cache_now(), layer.anim);
+						bake_laser_animation(layer.look->frames, layer.look->animation, slot + 1, LaserData2D::look_property(slot), live_frame_cache(), layer.anim);
 					} else {
 						layer.anim.clear();
 					}
 				}
 				configure_look_layers();
+				lightning_layer.look = d.lightning;
+				configure_lightning();
 			}
 			if (material_changed) {
 				applied_material = d.body_material;
@@ -165,18 +169,62 @@ void LaserVolley2D::configure_look_layers() {
 		layer.material = look != nullptr ? look->material : Ref<Material>();
 		rs->canvas_item_set_z_index(layer.item, layer.z_index);
 		rs->canvas_item_set_z_as_relative_to_parent(layer.item, layer.z_as_relative);
-		rs->canvas_item_set_material(layer.item, layer.material.is_valid() ? layer.material->get_rid() : RID());
-		rs->canvas_item_set_light_mask(layer.item, get_light_mask());
-		rs->canvas_item_set_visibility_layer(layer.item, get_visibility_layer());
+		configure_canvas_item(layer.item, layer.material);
 		rs->canvas_item_set_default_texture_filter(layer.item, filter == TEXTURE_FILTER_PARENT_NODE ? RenderingServer::CANVAS_ITEM_TEXTURE_FILTER_DEFAULT : (RenderingServer::CanvasItemTextureFilter)filter);
 	}
 }
 
+void LaserVolley2D::configure_canvas_item(const RID &item, const Ref<Material> &material) const {
+	RenderingServer *rs = RenderingServer::get_singleton();
+	rs->canvas_item_set_material(item, material.is_valid() ? material->get_rid() : RID());
+	rs->canvas_item_set_light_mask(item, get_light_mask());
+	rs->canvas_item_set_visibility_layer(item, get_visibility_layer());
+}
+
+void LaserVolley2D::configure_lightning() {
+	LightningLayer2D &layer = lightning_layer;
+	if (layer.look.is_null()) {
+		layer.texture.unref();
+		layer.material.unref();
+		if (layer.item.is_valid()) {
+			configure_canvas_item(layer.item, Ref<Material>());
+		}
+		return;
+	}
+	layer.texture = layer.look->texture_in_use();
+	FrameTextureCache2D *cache = live_frame_cache();
+	if (cache != nullptr && layer.texture.is_valid()) {
+		// An AtlasTexture draws its region here too, never its whole sheet.
+		FrameImageReader2D reader;
+		const Ref<Texture2D> drawable = cache->drawable(layer.texture, reader);
+		if (drawable.is_valid()) {
+			layer.texture = drawable;
+		}
+	}
+	layer.material = layer.look->material_in_use();
+	RenderingServer *rs = RenderingServer::get_singleton();
+	if (!layer.item.is_valid()) {
+		layer.item = rs->canvas_item_create();
+		rs->canvas_item_set_parent(layer.item, get_canvas_item());
+		rs->canvas_item_set_draw_index(layer.item, -1); // the looks are at 0
+		// Long arcs repeat their texture, thin ones show it many times smaller.
+		rs->canvas_item_set_default_texture_repeat(layer.item, RenderingServer::CANVAS_ITEM_TEXTURE_REPEAT_ENABLED);
+		rs->canvas_item_set_default_texture_filter(layer.item, RenderingServer::CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS);
+	}
+	configure_canvas_item(layer.item, layer.material);
+	if (layer.seed == 0) {
+		layer.seed = ((uint64_t)CosmeticRng2D::next_u32() << 32) | CosmeticRng2D::next_u32() | 1u;
+	}
+}
+
 void LaserVolley2D::clear_look_layers() {
+	RenderingServer *rs = RenderingServer::get_singleton();
+	if (lightning_layer.item.is_valid()) {
+		rs->canvas_item_clear(lightning_layer.item);
+	}
 	if (!look_layers[0].item.is_valid()) {
 		return;
 	}
-	RenderingServer *rs = RenderingServer::get_singleton();
 	for (const LookLayer2D &layer : look_layers) {
 		rs->canvas_item_clear(layer.item);
 	}
@@ -184,6 +232,10 @@ void LaserVolley2D::clear_look_layers() {
 
 void LaserVolley2D::free_look_layers() {
 	RenderingServer *rs = RenderingServer::get_singleton();
+	if (lightning_layer.item.is_valid()) {
+		rs->free_rid(lightning_layer.item);
+	}
+	lightning_layer = LightningLayer2D();
 	for (LookLayer2D &layer : look_layers) {
 		if (layer.item.is_valid()) {
 			rs->free_rid(layer.item);
@@ -316,6 +368,9 @@ void LaserVolley2D::release_life() {
 			layer.look.unref();
 		}
 		configure_look_layers(); // the pooled laser keeps no look's material alive
+		lightning_layer.look.unref();
+		lightning_layer.seed = 0;
+		configure_lightning();
 		clear_look_layers();
 		++graze_generation;
 		graze_zones.clear();
@@ -1386,6 +1441,7 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("debug_get_body_mesh", "fraction"), &LaserVolley2D::debug_get_body_mesh, DEFVAL(-1.0));
 	ClassDB::bind_method(D_METHOD("debug_get_look_draws", "fraction"), &LaserVolley2D::debug_get_look_draws, DEFVAL(-1.0));
 	ClassDB::bind_method(D_METHOD("debug_get_look_layers"), &LaserVolley2D::debug_get_look_layers);
+	ClassDB::bind_method(D_METHOD("debug_get_lightning", "fraction"), &LaserVolley2D::debug_get_lightning, DEFVAL(-1.0));
 	ClassDB::bind_method(D_METHOD("get_inherited_velocity"), &LaserVolley2D::get_inherited_velocity);
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &LaserVolley2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "time_scale"), &LaserVolley2D::set_time_scale);

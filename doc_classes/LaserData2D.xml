@@ -121,6 +121,9 @@
 		<member name="length" type="float" setter="set_length" getter="get_length" default="600.0">
 			The beam's length (a beam reaching out of its muzzle, a bolt's segment, a curvy laser's body), in px. Must be finite and &gt; 0.
 		</member>
+		<member name="lightning" type="LaserLightning2D" setter="set_lightning" getter="get_lightning">
+			Draws these lasers as lightning (see [LaserLightning2D]): an electric arc in ready-made or your own colors, shapes and textures. It replaces the body unless [member LaserLightning2D.keep_body] is on. Only the picture: hits stay on the laser. Empty = the plain body. Edits, and assigning or clearing it, reach lasers in flight.
+		</member>
 		<member name="max_hits_per_beam" type="int" setter="set_max_hits_per_beam" getter="get_max_hits_per_beam" default="32">
 			The most targets one physics query of a beam segment reports (1 to 4096). Raise it when more targets than this can stand in one beam.
 		</member>

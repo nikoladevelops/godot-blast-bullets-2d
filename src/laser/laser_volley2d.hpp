@@ -35,7 +35,8 @@ class LaserSpawner2D;
 // owner LaserSpawner2D while that lives (each on the factory while nothing is
 // connected to it there: core/signal_route2d.hpp), else on the factory (never both).
 // Lasers read their LaserData2D every tick: edits reach lasers firing now.
-struct LaserBodyMesh2D;
+struct LaserMesh2D;
+class LightningArc2D;
 
 class LaserVolley2D : public Node2D {
 	GDCLASS(LaserVolley2D, Node2D)
@@ -325,6 +326,9 @@ public:
 	// The canvas item of every look slot: {created, z_index, z_as_relative,
 	// material, visible} (visible = a look is assigned and visible).
 	Array debug_get_look_layers() const;
+	// The arcs drawn at `fraction` ({} without lightning): {glow, arcs,
+	// texture, material}, each mesh {points, uvs, colors, indices}.
+	Dictionary debug_get_lightning(double fraction = -1.0) const;
 	String debug_check_invariants() const;
 
 	// ---- C++ (factory) ----
@@ -471,6 +475,8 @@ private:
 	// False when a dropped look's PREDELETE freed or queued this laser (or
 	// freed the factory): stop touching it.
 	bool apply_looks(const LaserData2D &d, bool force);
+	// The factory's frame textures (null once the factory is gone).
+	FrameTextureCache2D *live_frame_cache() const;
 	// Baked looks (per life).
 	// The LaserData2D animations, baked per shot under the shared SpriteFrames
 	// rules (sprite/sprite_anim2d.hpp) and sampled on the laser's own clocks.
@@ -490,6 +496,18 @@ private:
 		Ref<Material> material;
 	};
 	LookLayer2D look_layers[LaserData2D::LOOK_SLOT_COUNT];
+	// LaserData2D::lightning as applied: its canvas item (under the looks, over
+	// the body), what it is drawn with, and the seed of its rolls.
+	struct LightningLayer2D {
+		Ref<LaserLightning2D> look;
+		Ref<Texture2D> texture;
+		Ref<Material> material;
+		RID item;
+		uint64_t seed = 0;
+	};
+	LightningLayer2D lightning_layer;
+	void configure_lightning();
+	void configure_canvas_item(const RID &item, const Ref<Material> &material) const;
 	void configure_look_layers();
 	void clear_look_layers();
 	void free_look_layers();
@@ -610,7 +628,11 @@ private:
 	mutable std::vector<Vector2> interp_path_scratch; // main thread only
 	// Every unspent beam's body strip (none while charging or at width 0) and,
 	// when asked, what its point animations need.
-	void build_body_mesh(double fraction, LaserBodyMesh2D &r_mesh, std::vector<BeamDrawFrame2D> *r_frames) const;
+	void build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::vector<BeamDrawFrame2D> *r_frames) const;
+	// The arcs of LaserData2D::lightning along the bodies of these frames.
+	void build_lightning(double fraction, const std::vector<BeamDrawFrame2D> &frames, LightningArc2D &r_arc) const;
+	// This laser's clock at `fraction` between the last tick and this one.
+	double draw_clock(double fraction) const { return clock - (1.0 - Math::clamp(fraction, 0.0, 1.0)) * last_tick_delta; }
 	// The frame of a look slot `t` seconds into its clock (its speed_scale
 	// applied); null without a look or frames.
 	Texture2D *look_texture(int slot, double t) const;
