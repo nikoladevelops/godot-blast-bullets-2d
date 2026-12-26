@@ -425,6 +425,29 @@ int BulletSpawner2D::aim_live_volleys_at(const Vector2 &position) {
 	return done;
 }
 
+int BulletSpawner2D::turn_live_volleys(double radians) {
+	if (!is_finite_real2d(radians)) {
+		UtilityFunctions::push_error(String(get_class()) + "::turn_live_volleys: radians must be finite, nothing changed.");
+		return 0;
+	}
+	BulletFactory2D *factory = get_bullet_factory();
+	if (factory == nullptr) {
+		return 0;
+	}
+	const uint64_t self_id = get_instance_id();
+	const std::vector<OwnedVolley2D> owned = snapshot_owned2d(factory, self_id);
+	int done = 0;
+	for (const OwnedVolley2D &entry : owned) {
+		BulletVolley2D *volley = still_owned2d(entry, self_id);
+		if (volley == nullptr) {
+			continue;
+		}
+		volley->all_bullets_turn((real_t)radians);
+		++done;
+	}
+	return done;
+}
+
 int BulletSpawner2D::set_live_volleys_speed(double speed) {
 	if (!is_finite_real2d(speed)) {
 		UtilityFunctions::push_error(String(get_class()) + "::set_live_volleys_speed: speed must be finite, nothing changed.");

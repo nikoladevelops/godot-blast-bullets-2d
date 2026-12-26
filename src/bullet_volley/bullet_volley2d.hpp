@@ -418,6 +418,13 @@ public:
 	void set_bullet_direction(int bullet_index, const Vector2 &new_direction);
 	TypedArray<Vector2> all_bullets_get_direction(int bullet_index_start = 0, int bullet_index_end_inclusive = -1) const;
 	void all_bullets_set_direction(const Vector2 &new_direction, int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
+
+	// Turns how a bullet flies by an angle, everything at once: its heading,
+	// its fall speed, its share of the inherited drift, its direction curves
+	// (through the bounce frame), its sprite and its hitbox (also with
+	// rotate_only_textures). PI sends it back the way it came.
+	void bullet_turn(int bullet_index, real_t radians);
+	void all_bullets_turn(real_t radians, int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
 	void set_bullet_direction_towards_position(int bullet_index, const Vector2 &target_position);
 	void all_bullets_set_direction_towards_position(const Vector2 &target_position, int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
 	void set_bullet_direction_towards_node2d(int bullet_index, const Node2D *target_node);
@@ -2333,6 +2340,8 @@ protected:
 			all_bounce_frame.assign((size_t)MAX(amount_bullets, 0), BounceFrame2D());
 		}
 	}
+	// Turns bullet i by a unit rotation (cos, sin): bullet_turn's body.
+	void turn_bullet(int bullet_index, real_t cos_a, real_t sin_a);
 	// Out of line: keeps the per-bullet loop of volleys that never bounced
 	// as small as before (an inlined frame apply cost split_storm ~15%).
 	_NO_INLINE_ Vector2 bounce_frame_drift(int bullet_index) const { return bullet_drift(bullet_index); }

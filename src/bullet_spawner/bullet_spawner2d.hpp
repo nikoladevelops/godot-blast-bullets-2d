@@ -557,6 +557,7 @@ public:
 	// Every bullet turns to fly toward `position` (direction curves keep
 	// theirs, with one warning per volley).
 	int aim_live_volleys_at(const Vector2 &position);
+	int turn_live_volleys(double radians);
 	// Every bullet's speed along its direction (a capped max_speed rises;
 	// speed curves keep theirs with a warning). Must be finite.
 	int set_live_volleys_speed(double speed);

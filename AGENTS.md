@@ -1235,6 +1235,7 @@ replayed once on resume.
 | Every orbiting bullet circles its own front target; a zero-delta tick moves nothing | `test_volley_orbit_own_center` |
 | `get_bullet_velocity` = direction x speed + inherited + fall speed, in the tick AND right after every setter; `bullet_set_velocity` sets the exact total | `test_volley_velocity_composition` |
 | Direction setters under a direction curve refuse with one direction-worded warning | `test_volley_core` |
+| `bullet_turn` / `all_bullets_turn` / `turn_live_volleys` turn the whole flight (heading, fall speed, drift and direction curves through the bounce frame, sprite, hitbox even with `rotate_only_textures`): from then on exactly the untouched twin's path, rotated; the turn moves nothing and the drawn position keeps gliding | `volley/test_volley_turn` |
 | Public surface: one `spawn_volley`, no `BulletType`, shared signal names/payloads, exact stats keys | `test_factory_api_surface` |
 | A pooled volley reused for plain data matches a cold volley field by field | `pooling/test_pool_reuse_neutrality` |
 | A one-bullet volley behaves like bullet 0 of any volley | `test_volley_single_bullet` |
@@ -2425,7 +2426,7 @@ A flying bullet fires a template spawner's whole pattern (any
   replaced only when its front changes; the spawner's implicit updates (retargets, LIVE_HOMING, the wake arming) skip it, its explicit `home_live_volleys_to` / `clear_live_volleys_homing` end it) complete it.
 - `BulletSpawner2D.apply_to_live_volleys(LiveVolleyGroup flags)` re-applies
   homing / graze / sound / flock / split / emitter to what it already fired;
-  `home_live_volleys_to`, `aim_live_volleys_at`, `set/scale_live_volleys_speed`.
+  `home_live_volleys_to`, `aim_live_volleys_at`, `turn_live_volleys`, `set/scale_live_volleys_speed`.
   `LaserSpawner2D.apply_to_live_lasers` re-applies graze / sound / homing to its
   flying lasers through a (laser, id) snapshot with a spawner re-check after
   every resource PREDELETE.

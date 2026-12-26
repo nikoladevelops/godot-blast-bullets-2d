@@ -104,6 +104,8 @@ void BulletVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_bullet_direction", "bullet_index", "new_direction"), &BulletVolley2D::set_bullet_direction);
 	ClassDB::bind_method(D_METHOD("all_bullets_get_direction", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_get_direction, DEFVAL(0), DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("all_bullets_set_direction", "new_direction", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_set_direction, DEFVAL(0), DEFVAL(-1));
+	ClassDB::bind_method(D_METHOD("bullet_turn", "bullet_index", "radians"), &BulletVolley2D::bullet_turn);
+	ClassDB::bind_method(D_METHOD("all_bullets_turn", "radians", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_turn, DEFVAL(0), DEFVAL(-1));
 
 	ClassDB::bind_method(D_METHOD("set_bullet_direction_towards_position", "bullet_index", "target_position"), &BulletVolley2D::set_bullet_direction_towards_position);
 	ClassDB::bind_method(D_METHOD("all_bullets_set_direction_towards_position", "target_position", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_set_direction_towards_position, DEFVAL(0), DEFVAL(-1));

@@ -407,6 +407,7 @@ void BulletSpawner2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("apply_to_live_volleys", "groups"), &BulletSpawner2D::apply_to_live_volleys, DEFVAL(LIVE_ALL));
 	ClassDB::bind_method(D_METHOD("home_live_volleys_to", "target"), &BulletSpawner2D::home_live_volleys_to);
 	ClassDB::bind_method(D_METHOD("aim_live_volleys_at", "position"), &BulletSpawner2D::aim_live_volleys_at);
+	ClassDB::bind_method(D_METHOD("turn_live_volleys", "radians"), &BulletSpawner2D::turn_live_volleys);
 	ClassDB::bind_method(D_METHOD("set_live_volleys_speed", "speed"), &BulletSpawner2D::set_live_volleys_speed);
 	ClassDB::bind_method(D_METHOD("scale_live_volleys_speed", "factor"), &BulletSpawner2D::scale_live_volleys_speed);
 	// Need this in order to expose the enum constants to Godot Engine

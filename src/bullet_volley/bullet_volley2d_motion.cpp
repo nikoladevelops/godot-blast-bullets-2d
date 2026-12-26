@@ -628,6 +628,77 @@ void BulletVolley2D::all_bullets_set_direction(const Vector2 &new_direction, int
 	for_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_set_direction", [&](int i) { set_bullet_direction(i, new_direction); });
 }
 
+void BulletVolley2D::turn_bullet(int bullet_index, real_t cos_a, real_t sin_a) {
+	if (bullet_index >= (int)all_cached_direction.size() || bullet_index >= (int)all_cached_velocity.size() || bullet_index >= (int)all_cached_speed.size() || bullet_index >= (int)all_cached_instance_transforms.size()) {
+		return;
+	}
+	auto turned = [&](const Vector2 &v) { return Vector2(v.x * cos_a - v.y * sin_a, v.x * sin_a + v.y * cos_a); };
+	// The frame a bounce mirrors turns too: the inherited drift and the
+	// direction curves work in it. Volleys with neither keep the fast path.
+	const BulletCurvesData2D *own = find_bullet_curves_data_ptr(bullet_index);
+	const bool curved = (own != nullptr && (own->x_direction_curve.is_valid() || own->y_direction_curve.is_valid())) || (shared_bullet_curves_data.is_valid() && (shared_bullet_curves_data->x_direction_curve.is_valid() || shared_bullet_curves_data->y_direction_curve.is_valid()));
+	if (bounce_frames_active || curved || inherited_velocity_offset != Vector2(0, 0)) {
+		ensure_bounce_frames();
+		BounceFrame2D &frame = all_bounce_frame[bullet_index];
+		frame.x_axis = turned(frame.x_axis);
+		frame.y_axis = turned(frame.y_axis);
+		bounce_frames_active = true;
+	}
+	if (bullet_index < (int)all_gravity_velocity.size()) {
+		all_gravity_velocity[bullet_index] = turned(all_gravity_velocity[bullet_index]);
+	}
+	if (bullet_index < (int)bounce_visual_target.size()) {
+		bounce_visual_target[bullet_index] = turned(bounce_visual_target[bullet_index]);
+	}
+	all_cached_direction[bullet_index] = safe_normalized2d(turned(all_cached_direction[bullet_index]));
+	refresh_cached_velocity(bullet_index);
+
+	Transform2D &pose = all_cached_instance_transforms[bullet_index];
+	pose.columns[0] = turned(pose.columns[0]);
+	pose.columns[1] = turned(pose.columns[1]);
+	// rotate_only_textures freezes the hitbox's rotation against spins; a turn
+	// is the whole bullet flying another way, so its hitbox turns along.
+	if (rotate_only_textures && bullet_index < (int)all_cached_shape_transforms.size()) {
+		Transform2D &shape = all_cached_shape_transforms[bullet_index];
+		shape.columns[0] = turned(shape.columns[0]);
+		shape.columns[1] = turned(shape.columns[1]);
+	}
+	// Only the rotation snaps: the drawn position keeps gliding between the
+	// ticks (a turn moves nothing).
+	const bool has_previous = bullet_index < (int)all_previous_instance_transf.size();
+	const Vector2 previous_origin = has_previous ? all_previous_instance_transf[bullet_index].get_origin() : Vector2();
+	present_bullet_transform(bullet_index, Vector2(0, 0));
+	if (has_previous && bullet_index < (int)all_previous_instance_transf.size()) {
+		all_previous_instance_transf[bullet_index].set_origin(previous_origin);
+	}
+}
+
+void BulletVolley2D::bullet_turn(int bullet_index, real_t radians) {
+	if (!validate_bullet_index(bullet_index, "bullet_turn")) {
+		return;
+	}
+	if (!Math::is_finite(radians)) {
+		UtilityFunctions::push_error("bullet_turn: radians must be finite, keeping the old direction.");
+		return;
+	}
+	turn_bullet(bullet_index, Math::cos(radians), Math::sin(radians));
+}
+
+void BulletVolley2D::all_bullets_turn(real_t radians, int bullet_index_start, int bullet_index_end_inclusive) {
+	if (!ensure_indexes_match_amount_bullets_range(bullet_index_start, bullet_index_end_inclusive, "all_bullets_turn")) {
+		return;
+	}
+	if (!Math::is_finite(radians)) {
+		UtilityFunctions::push_error("all_bullets_turn: radians must be finite, keeping the old directions.");
+		return;
+	}
+	const real_t cos_a = Math::cos(radians);
+	const real_t sin_a = Math::sin(radians);
+	for (int i = bullet_index_start; i <= bullet_index_end_inclusive; ++i) {
+		turn_bullet(i, cos_a, sin_a);
+	}
+}
+
 real_t BulletVolley2D::get_bullet_texture_rotation_radians(int bullet_index) const {
 	if (!validate_bullet_index(bullet_index, "get_bullet_texture_rotation_radians")) {
 		return 0.0;

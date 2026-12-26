@@ -183,6 +183,13 @@
 				Every bullet this spawner fired flies at [param speed] along its direction (see [method BulletVolley2D.set_bullet_speed]: a capped [member BulletSpeedData2D.max_speed] rises, speed curves keep theirs with a warning). Returns how many volleys changed.
 			</description>
 		</method>
+		<method name="turn_live_volleys">
+			<return type="int" />
+			<param index="0" name="radians" type="float" />
+			<description>
+				Turns every live volley this spawner fired by [param radians] (see [method BulletVolley2D.all_bullets_turn]). Returns how many volleys turned; 0 with an error for a non-finite angle.
+			</description>
+		</method>
 	</methods>
 	<members>
 		<member name="bullet_color_cycle_shots" type="int" setter="set_bullet_color_cycle_shots" getter="get_bullet_color_cycle_shots" default="6">

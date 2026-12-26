@@ -799,6 +799,19 @@
 				Splits every live bullet in the range right now (cause [constant SPLIT_CAUSE_MANUAL]) and returns how many split. Needs a stage for this volley's generation; its triggers, [member BulletSplitStage2D.chance] and [member BulletSplitStage2D.max_splits_per_bullet] are ignored. The bullets leave like a clear (On Clear effects), or keep flying with [member BulletSplitStage2D.parent_survives]. The children spawn after the next factory sweep.
 			</description>
 		</method>
+		<method name="all_bullets_turn">
+			<return type="void" />
+			<param index="0" name="radians" type="float" />
+			<param index="1" name="bullet_index_start" type="int" default="0" />
+			<param index="2" name="bullet_index_end_inclusive" type="int" default="-1" />
+			<description>
+				Turns the way these bullets fly by [param radians] (see [method bullet_turn]). With a timer a volley becomes a boomerang:
+				[codeblock]
+				volley.attach_time_based_function(1.5, func(): volley.all_bullets_turn(PI))
+				[/codeblock]
+				If you want this to apply to all bullets, don't change the default [param bullet_index_start] and [param bullet_index_end_inclusive].
+			</description>
+		</method>
 		<method name="attach_time_based_function">
 			<return type="void" />
 			<param index="0" name="time" type="float" />
@@ -1362,6 +1375,14 @@
 			<param index="1" name="wobble_data" type="BulletWobbleData2D" />
 			<description>
 				Seeds wobble live for one bullet (null clears it back to the shared fallback, or inactive when unset). Invalid data errors and clears to the fallback. Example: [code]bullets.bullet_set_wobble_data(1, my_wobble); print(bullets.debug_get_wobble_info(1)["active"])[/code].
+			</description>
+		</method>
+		<method name="bullet_turn">
+			<return type="void" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="radians" type="float" />
+			<description>
+				Turns the way a bullet flies by [param radians], everything at once: its direction, the speed it falls with, its share of the inherited velocity, its direction curves, its sprite and its hitbox (also with [member BulletVolleyData2D.rotate_only_textures]). From then on it flies the path it would have flown, rotated around where it is: [code]PI[/code] sends it back the way it came. The turn itself moves nothing, and gravity and homing go on pulling the way they did (a homing bullet steers back to its target, a bullet on a locked orbit keeps circling). A non-finite angle is refused.
 			</description>
 		</method>
 		<method name="clash_join">
