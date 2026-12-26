@@ -95,6 +95,12 @@
 				Stops every active sprite visual. Volley bakes keep their configs (triggers keep working); the manual hatch bakes are dropped entirely.
 			</description>
 		</method>
+		<method name="clear_time_scales_for_masks">
+			<return type="void" />
+			<description>
+				Ends every slow motion started with [method set_time_scale_for_mask].
+			</description>
+		</method>
 		<method name="convert_all_bullets_to_pickups">
 			<return type="Array" />
 			<param index="0" name="pickup" type="BulletPickupData2D" />
@@ -788,6 +794,13 @@
 				Get the physics world space in which the bullets interact.
 			</description>
 		</method>
+		<method name="get_time_scale_for_mask" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="can_hit_mask" type="int" />
+			<description>
+				Returns the time scale set for exactly this [param can_hit_mask] with [method set_time_scale_for_mask], [code]1.0[/code] when there is none.
+			</description>
+		</method>
 		<method name="get_volleys_owned_by" qualifiers="const">
 			<return type="BulletVolley2D[]" />
 			<param index="0" name="spawner" type="Variant" />
@@ -932,6 +945,18 @@
 			<param index="0" name="new_physics_space" type="RID" />
 			<description>
 				Sets the world physics space that the bullets interact in. Set it before spawning: it applies to subsequently spawned bullets, already spawned areas stay in their space. Invalid RIDs are rejected with an error. Without a call here the factory uses its World2D's space and follows the factory into another world (a SubViewport): the bullets already flying move with it, like an [Area2D]'s. A space set here is kept through such moves.
+			</description>
+		</method>
+		<method name="set_time_scale_for_mask">
+			<return type="void" />
+			<param index="0" name="can_hit_mask" type="int" />
+			<param index="1" name="time_scale" type="float" />
+			<description>
+				Slow motion for one side: everything whose collision mask shares a layer with [param can_hit_mask] runs at [param time_scale] ([code]0[/code] stops it, [code]1[/code] ends the slow motion): its bullets and lasers, whoever fired them and the new ones from their first tick, and the clocks (shots, spin, movement) of the spawners that fire them. The player's own shots, and pickups, keep their speed:
+				[codeblock]
+				factory.set_time_scale_for_mask(PLAYER_LAYER, 0.25) # everything that can hit the player
+				[/codeblock]
+				It counts once, on top of [member time_scale] and every spawner's, volley's and laser's own time scale. A bullet that gets another mask in flight leaves or joins the slow motion at once. Each mask has its own entry; the entries a bullet matches multiply. [method reset] keeps them.
 			</description>
 		</method>
 		<method name="spawn_laser">

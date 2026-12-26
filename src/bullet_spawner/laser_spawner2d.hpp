@@ -137,6 +137,7 @@ public:
 	}
 	const char *shot_noun() const override { return "laser"; }
 	bool shots_ignore_despawn_bounds() const override { return laser_data.is_valid() && laser_data->ignore_despawn_bounds; }
+	int64_t shot_collision_mask() const override { return laser_data.is_valid() ? (int64_t)(uint32_t)laser_data->get_collision_mask() : 0; }
 	bool apply_payload_override(const Variant &value) override;
 
 	void _validate_property(PropertyInfo &p_property) const;

@@ -31,6 +31,9 @@ double BulletFactory2D::laser_time_factor(const LaserVolley2D &laser) const {
 			factor *= spawner->get_fired_time_factor();
 		}
 	}
+	if (!mask_time_scales.empty() && laser.data.is_valid()) {
+		factor *= mask_time_factor(laser.data->get_collision_mask());
+	}
 	return Math::is_finite(factor) && factor > 0.0 ? factor : 0.0;
 }
 

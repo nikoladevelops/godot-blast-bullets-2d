@@ -2110,7 +2110,7 @@
 		<method name="get_process_time_scale" qualifiers="const">
 			<return type="float" />
 			<description>
-				The factor the spawner's clock currently runs at: [member BulletSpawner2D.time_scale] times [member BulletFactory2D.time_scale] of its factory (1 with no factory), or 0 when the product is not a finite positive number.
+				The factor the spawner's clock currently runs at: [member BulletSpawner2D.time_scale] times [member BulletFactory2D.time_scale] of its factory (1 with no factory) and every [method BulletFactory2D.set_time_scale_for_mask] its shots match, or 0 when the product is not a finite positive number.
 			</description>
 		</method>
 		<method name="get_reload_jitter_sec" qualifiers="const">

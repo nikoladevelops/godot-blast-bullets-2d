@@ -396,6 +396,9 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("cancel_hit_stop"), &BulletFactory2D::cancel_hit_stop);
 	ClassDB::bind_method(D_METHOD("is_hit_stopping"), &BulletFactory2D::is_hit_stopping);
 	ClassDB::bind_method(D_METHOD("get_hit_stop_time_left"), &BulletFactory2D::get_hit_stop_time_left);
+	ClassDB::bind_method(D_METHOD("set_time_scale_for_mask", "can_hit_mask", "time_scale"), &BulletFactory2D::set_time_scale_for_mask);
+	ClassDB::bind_method(D_METHOD("get_time_scale_for_mask", "can_hit_mask"), &BulletFactory2D::get_time_scale_for_mask);
+	ClassDB::bind_method(D_METHOD("clear_time_scales_for_masks"), &BulletFactory2D::clear_time_scales_for_masks);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "time_scale", PROPERTY_HINT_RANGE, "0,4,0.01,or_greater"), "set_time_scale", "get_time_scale");
 
 	ADD_GROUP("Despawn Bounds", "despawn_bounds_");

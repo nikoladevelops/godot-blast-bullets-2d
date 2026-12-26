@@ -65,6 +65,50 @@ void BulletFactory2D::advance_hit_stop(double real_delta) {
 	}
 }
 
+void BulletFactory2D::set_time_scale_for_mask(int64_t can_hit_mask, double scale) {
+	if (can_hit_mask <= 0 || can_hit_mask > (int64_t)UINT32_MAX) {
+		UtilityFunctions::push_error("set_time_scale_for_mask: can_hit_mask must be between 1 and 4294967295 (time_scale slows everything), nothing changed.");
+		return;
+	}
+	if (!Math::is_finite(scale) || scale < 0.0) {
+		UtilityFunctions::push_error("set_time_scale_for_mask: time_scale must be a finite number >= 0, keeping the old value.");
+		return;
+	}
+	for (size_t i = 0; i < mask_time_scales.size(); ++i) {
+		if (mask_time_scales[i].can_hit_mask != (uint32_t)can_hit_mask) {
+			continue;
+		}
+		if (scale == 1.0) {
+			mask_time_scales.erase(mask_time_scales.begin() + (int64_t)i);
+		} else {
+			mask_time_scales[i].scale = scale;
+		}
+		return;
+	}
+	if (scale != 1.0) {
+		mask_time_scales.push_back({ (uint32_t)can_hit_mask, scale });
+	}
+}
+
+double BulletFactory2D::get_time_scale_for_mask(int64_t can_hit_mask) const {
+	for (const MaskTimeScale2D &entry : mask_time_scales) {
+		if ((int64_t)entry.can_hit_mask == can_hit_mask) {
+			return entry.scale;
+		}
+	}
+	return 1.0;
+}
+
+double BulletFactory2D::mask_time_factor(int64_t collision_mask) const {
+	double factor = 1.0;
+	for (const MaskTimeScale2D &entry : mask_time_scales) {
+		if ((collision_mask & (int64_t)entry.can_hit_mask) != 0) {
+			factor *= entry.scale;
+		}
+	}
+	return factor;
+}
+
 void BulletFactory2D::set_despawn_bounds_enabled(bool value) {
 	despawn_bounds_enabled = value;
 	refresh_despawn_bounds_preview();

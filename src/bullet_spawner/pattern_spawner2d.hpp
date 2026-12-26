@@ -1178,6 +1178,9 @@ public:
 	// True when what this spawner fires never culls at the despawn bounds
 	// (the muzzle check then never refuses a shot).
 	virtual bool shots_ignore_despawn_bounds() const { return false; }
+	// The collision mask of what a shot fires (0 = nothing assigned):
+	// BulletFactory2D.set_time_scale_for_mask slows this spawner by it.
+	virtual int64_t shot_collision_mask() const { return 0; }
 	// The pattern-list / shoot_once_with entry key that swaps what the
 	// spawner fires (nullptr = none), its class for the error text, and the
 	// swap (false = wrong type, nothing changed).

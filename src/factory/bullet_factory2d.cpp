@@ -91,6 +91,10 @@ double BulletFactory2D::volley_time_factor(const BulletVolley2D &volley) const {
 			factor *= spawner->get_fired_time_factor();
 		}
 	}
+	// Pickups are collected, never dodged: they keep the world's speed.
+	if (!mask_time_scales.empty() && !volley.is_pickup_volley()) {
+		factor *= mask_time_factor(volley.get_collision_mask());
+	}
 	return Math::is_finite(factor) && factor > 0.0 ? factor : 0.0;
 }
 

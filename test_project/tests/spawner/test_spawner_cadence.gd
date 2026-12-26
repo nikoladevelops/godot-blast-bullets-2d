@@ -572,7 +572,7 @@ func _stream_gaps(sp: BulletSpawner2D, frames: int, start := Callable(), each_fr
 ## tick that passed before the change flies at the old scale (scaling it by
 ## the new one stacked two shots on one spot at 0.01 s).
 func test_streams_stay_evenly_spaced_across_a_time_scale_change(mode: int = use_parameters([BulletSpawner2D.PROCESS_PHYSICS, BulletSpawner2D.PROCESS_IDLE])) -> void:
-	for change in ["write", "hit_stop"]:
+	for change in ["write", "hit_stop", "mask"]:
 		var sp := make_spawner(H.make_volley_data(1, 300.0, 60.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
 		sp.process_callback = (mode as BulletSpawner2D.SpawnerProcessCallback)
 		sp.shoot_interval_sec = 0.01
@@ -582,7 +582,9 @@ func test_streams_stay_evenly_spaced_across_a_time_scale_change(mode: int = use_
 			if change == "write" and i == 8:
 				factory.time_scale = 1.0
 			if change == "hit_stop" and i == 4:
-				factory.hit_stop(0.1, 0.25))
+				factory.hit_stop(0.1, 0.25)
+			if change == "mask" and i in [4, 8]:
+				factory.set_time_scale_for_mask(sp.spawn_data.collision_mask, 0.25 if i == 4 else 1.0))
 		assert_gte(gaps.size(), 10, "a stream")
 		assert_true(gaps.all(func(g): return absf(g - 3.0) < 0.05), "mode %d, %s: every gap 3 px: %s" % [mode, change, gaps])
 		factory.time_scale = 1.0

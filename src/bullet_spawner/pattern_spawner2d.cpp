@@ -1295,6 +1295,9 @@ double PatternSpawner2D::get_process_time_scale() const {
 	const BulletFactory2D *factory = get_bullet_factory();
 	if (factory != nullptr) {
 		scale *= factory->get_time_scale();
+		if (factory->has_mask_time_scales()) {
+			scale *= factory->mask_time_factor(shot_collision_mask());
+		}
 	}
 	return (Math::is_finite(scale) && scale > 0.0) ? scale : 0.0;
 }

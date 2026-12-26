@@ -257,6 +257,16 @@ public:
 	bool is_hit_stopping() const { return hit_stop_left > 0.0; }
 	double get_hit_stop_time_left() const { return hit_stop_left; }
 	void advance_hit_stop(double real_delta);
+	// Slow motion for one side: everything that can hit the layers of
+	// `can_hit_mask` runs at `scale` on top of every other scale: bullets and
+	// lasers (whoever owns them, new ones from their first tick) and the
+	// clocks of the spawners that fire them. 1 removes the entry.
+	void set_time_scale_for_mask(int64_t can_hit_mask, double scale);
+	double get_time_scale_for_mask(int64_t can_hit_mask) const; // that entry's, 1 when none
+	void clear_time_scales_for_masks() { mask_time_scales.clear(); }
+	bool has_mask_time_scales() const { return !mask_time_scales.empty(); }
+	// The product of the entries `collision_mask` can hit.
+	double mask_time_factor(int64_t collision_mask) const;
 	// Bullets outside the rect (global space) and not heading back in are
 	// silently disabled each tick while enabled.
 	bool get_despawn_bounds_enabled() const { return despawn_bounds_enabled; }
@@ -1103,6 +1113,11 @@ private:
 	// Set when the factory enters the scene tree. Editor runs of getters/setters only
 	// fill the cached values below; the real ones apply in _ready() once nodes exist.
 	double time_scale = 1.0;
+	struct MaskTimeScale2D {
+		uint32_t can_hit_mask = 0;
+		double scale = 1.0;
+	};
+	std::vector<MaskTimeScale2D> mask_time_scales; // set_time_scale_for_mask, one entry per mask
 	double hit_stop_left = 0.0;
 	double hit_stop_restore_scale = 1.0;
 	bool pickup_conversion_running = false;
