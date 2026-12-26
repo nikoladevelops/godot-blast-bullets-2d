@@ -236,7 +236,7 @@ func test_random_data_generators_reject_counts_above_the_limit() -> void:
 ## drag past the end printed an error and kept the old value).
 func test_every_open_range_hint_accepts_a_value_past_its_end() -> void:
 	var problems := []
-	for cls in CLASSES + ["BulletSpawner2D", "LaserSpawner2D", "BulletFactory2D"]:
+	for cls in CLASSES + ["BulletSpawner2D", "LaserSpawner2D", "BulletFactory2D", "BulletFormation2D"]:
 		var obj: Object = ClassDB.instantiate(cls)
 		for p in obj.get_property_list():
 			if p["hint"] != PROPERTY_HINT_RANGE or not (p["usage"] & PROPERTY_USAGE_EDITOR) or not (p["type"] in [TYPE_INT, TYPE_FLOAT]):

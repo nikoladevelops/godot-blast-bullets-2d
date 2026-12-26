@@ -1115,6 +1115,9 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		}
 	}
 	if (bounce_decision == 1) {
+		if (formation != nullptr && same_live_bullet()) {
+			formation_on_hit(bullet_index);
+		}
 		return;
 	}
 	if (!same_live_bullet()) {
@@ -1199,9 +1202,12 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		fx_fire_oneshot(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		// Split on a hit it survived, at the impact pose (a consumed bounce
 		// already had its chance to split as a bounce).
-		if (split_config != nullptr) {
-			split_on_event(bullet_index, SPLIT_CAUSE_NON_LETHAL_HIT, impact_transf);
+		if (split_config != nullptr && split_on_event(bullet_index, SPLIT_CAUSE_NON_LETHAL_HIT, impact_transf)) {
+			return; // its children replaced it (user code ran: nothing of this volley is read)
 		}
+	}
+	if (formation != nullptr) {
+		formation_on_hit(bullet_index);
 	}
 }
 

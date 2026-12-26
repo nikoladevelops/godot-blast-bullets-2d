@@ -696,6 +696,13 @@ String BulletVolley2D::debug_check_invariants() const {
 		for (const double span : own_life_span) {
 			own += span >= 0.0 ? 1 : 0;
 		}
+		int seats = 0;
+		for (const FormationSeat2D &seat : formation_seats) {
+			seats += seat.phase != FORMATION_PHASE_NONE ? 1 : 0;
+		}
+		if (seats != formation_members || (!formation_seats.empty() && formation_seats.size() != n) || (seats > 0 && formation == nullptr)) {
+			return "the formation seats drifted";
+		}
 		if (own != own_life_count) {
 			return "the per-bullet lifetime count drifted";
 		}

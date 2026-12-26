@@ -28,6 +28,7 @@
 #include "factory/bullet_factory2d.hpp"
 #include "factory/clash_config2d.hpp"
 #include "factory/flock_solver2d.hpp"
+#include "formation/formation_state2d.hpp"
 #include "godot_cpp/classes/curve.hpp"
 #include "godot_cpp/classes/curve2d.hpp"
 #include "godot_cpp/classes/node2d.hpp"
@@ -81,6 +82,7 @@ using namespace godot;
 
 class VolleyPool;
 class BulletSpawner2D;
+class BulletFormation2D;
 
 // One volley: N bullets drawn by a single MultiMeshInstance2D, collided by
 // one physics area (one shared shape) and moved by one per-bullet loop
@@ -2445,6 +2447,10 @@ public:
 	_ALWAYS_INLINE_ void step_place(const MoveTick2D &t, BulletStep2D &b);
 	_ALWAYS_INLINE_ void place_culled_shape(const MoveTick2D &t, BulletStep2D &b, const Transform2D &shape);
 	_ALWAYS_INLINE_ void step_speed(const MoveTick2D &t, BulletStep2D &b);
+	// A bullet its formation holds: the way to its slot, or the slot's motion.
+	_NO_INLINE_ void step_held(const MoveTick2D &t, BulletStep2D &b);
+	// A launched member: due back?
+	_NO_INLINE_ void step_launched(const MoveTick2D &t, const BulletStep2D &b);
 	// velocity = direction x speed + inherited offset + fall speed.
 	_ALWAYS_INLINE_ void refresh_cached_velocity(int bullet_index);
 	// The same, for a bullet whose caches may be unsized (setters, resets).
@@ -3318,6 +3324,48 @@ public:
 	Dictionary debug_get_bullet_flock_info(int bullet_index) const;
 	// True when the last pass gathered this volley in its current life.
 	bool flock_view_current() const;
+
+	// FORMATION (bullet_volley2d_formation.cpp; the slots are
+	// FormationState2D's, src/formation/). A volley with a member holds its
+	// BulletFormation2D's shared state; formation_seats says per bullet which
+	// slot it has and what it is doing (sized while the volley has a member,
+	// dropped by leave_formation and at release_life).
+	std::shared_ptr<FormationState2D> formation;
+	std::vector<FormationSeat2D> formation_seats;
+	int formation_members = 0; // seats in use, frozen bullets included
+	// Makes `state` this volley's formation (it has no member of another one).
+	void formation_enter(const std::shared_ptr<FormationState2D> &state);
+	void formation_drop();
+	// Every member flies on, frozen ones included.
+	void formation_release_all();
+	// Tells the formation's slot table about every live member; whether the
+	// formation moves any of them.
+	bool formation_report();
+	// The checks of a script call naming bullets of this volley (one error).
+	bool rejects_formation_call(int bullet_index, const char *function_name) const;
+	// The bullet flies to its slot (or back to it) and is moved by the
+	// formation; its lifetime stands still with hold_life_time.
+	void formation_hold_bullet(int bullet_index, bool returning, bool hold_life_time);
+	// Off along `heading` as an ordinary bullet that stays a member.
+	void formation_launch_bullet(int bullet_index, const Vector2 &heading, const FormationSettings2D &settings);
+	// No member any more: it flies on the way it faces.
+	void formation_release_bullet(int bullet_index);
+	// Records a signal of the formation (emitted after the sweep's ticks).
+	void formation_note(int bullet_index, int slot, bool launched, bool returned);
+	// A frozen member woke: another bullet may have its slot by now.
+	void formation_on_wake(int bullet_index, bool fresh_life);
+	// The bullet the event is about still flies, in the same life.
+	bool formation_event_current(const FormationEvent2D &event) const;
+	// A hit or a bounce the bullet survived: return_on_hit.
+	void formation_on_hit(int bullet_index);
+	bool formation_holds(int bullet_index) const {
+		return bullet_index < (int)formation_seats.size() && formation_seats[(size_t)bullet_index].held();
+	}
+	// The formation this volley's bullets belong to, null when none does.
+	BulletFormation2D *get_formation() const;
+	void leave_formation(int bullet_index = -1);
+	int bullet_get_formation_slot(int bullet_index) const;
+	int bullet_get_formation_phase(int bullet_index) const;
 
 	// CLASHES (bullet_volley2d_clash.cpp; the detection is the factory's
 	// clash pass, bullet_factory2d_clash.cpp). An armed volley holds a

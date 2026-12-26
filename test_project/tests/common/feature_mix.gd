@@ -30,7 +30,7 @@ const FEATURES := [
 	"speed_curve", "accel_speed", "rotation_spin", "rotation_curve", "direction_curve", "wobble",
 	"gravity", "movement_pattern", "texture_rotation", "inherited_velocity", "time_scale",
 	# steering
-	"homing", "orbit", "flock", "retarget", "aimed", "follow",
+	"homing", "orbit", "flock", "retarget", "aimed", "follow", "formation",
 	# collision
 	"bounce", "hits", "graze", "clash",
 	# lifecycle
@@ -80,6 +80,7 @@ var t1: Node2D
 var t2: Node2D
 var path: Path2D
 var pickup: BulletPickupData2D
+var formation: BulletFormation2D
 var volleys: Array = [] # every volley seen (fired, split, converted)
 var lasers: Array = [] # every laser the emitter feature fired
 var parked: Array = []
@@ -274,6 +275,21 @@ func _configure() -> void:
 		sp.clash = rules
 		sp.clash_enabled = true
 		sp.bullet_clashed.connect(func(_v, _i, _o, _oi, _at) -> void: _stat("clashes"))
+	if has("formation"):
+		# The first shots orbit the muzzle, leave one by one and come back once.
+		formation = BulletFormation2D.new()
+		formation.slot_count = 14
+		formation.radius = 34.0
+		formation.travel_speed = 900.0
+		formation.auto_launch = BulletFormation2D.AUTO_LAUNCH_INTERVAL
+		formation.auto_launch_interval_sec = 0.1
+		formation.return_after_sec = 0.2
+		formation.max_returns = 1
+		formation.bullet_seated.connect(func(_v, _i, _slot, returned) -> void: _stat("returned" if returned else "seated"))
+		formation.bullet_launched.connect(func(_v, _i, _slot) -> void: _stat("launched"))
+		world.add_child(formation)
+		sp.formation_path = sp.get_path_to(formation)
+		sp.formation_fill_only = seed_value % 2 == 0
 	if has("retarget"):
 		sp.homing_retarget_interval_sec = 0.2
 		sp.retarget_applied.connect(func(_n) -> void: _stat("retargets"))
@@ -652,6 +668,8 @@ func _evidence(f: String) -> String:
 			ok = int(stats.get("pattern_lists", 0)) > 0
 		"spawner_movement":
 			ok = float(_samples.get("spawner_moved", 0.0)) > 1.0
+		"formation":
+			ok = int(stats.get("seated", 0)) > 0 and int(stats.get("launched", 0)) > 0 and int(stats.get("returned", 0)) > 0
 		"modifiers":
 			ok = int(stats.get("upgraded_shots", 0)) > 0
 		"max_live_bullets":
@@ -881,6 +899,8 @@ func run() -> Array[String]:
 		spawner.stop_pattern_list()
 		spawner.burst_enabled = false
 		spawner.telegraph_enabled = false
+	if formation != null:
+		formation.release_all() # held bullets do not age
 	var left := -1
 	for frame in WIND_DOWN_FRAMES:
 		await t.physics(1)
@@ -1020,6 +1040,9 @@ static func _with_needs(combo: Array) -> Array:
 
 ## The cover seeds of this run: MIX_SEEDS=<n> (seeds 1..n) or 1.
 static func seeds() -> Array:
+	var only := OS.get_environment("MIX_ONLY")
+	if only != "":
+		return [int(only.get_slice(":", 0))] # an empty list would hang GUT
 	var env := OS.get_environment("MIX_SEEDS")
 	if env == "":
 		return [1]

@@ -44,6 +44,7 @@
 #include "factory/graze_detector2d.hpp"
 #include "factory/sound_mixer2d.hpp"
 #include "factory/split_queue2d.hpp"
+#include "formation/formation_state2d.hpp"
 #include "godot_cpp/core/math.hpp"
 #include "godot_cpp/variant/dictionary.hpp"
 #include "godot_cpp/variant/packed_float32_array.hpp"
@@ -956,6 +957,18 @@ public:
 	// pass_usec} of the last pass, plus armed_volleys.
 	Dictionary debug_get_flock_stats() const;
 
+	// ---- Formations (src/formation/, bullet_factory2d_formation.cpp) ----
+	// Makes this the factory whose bullets `state` holds; false while it still
+	// holds bullets of another one.
+	bool formation_bind(const std::shared_ptr<FormationState2D> &state);
+	// Every member flies on (no signals, no user code) ...
+	void formation_release_members(FormationState2D &state);
+	// ... and the formation is no longer this factory's.
+	void formation_unbind(FormationState2D &state);
+	// Rebuilds the slot table from the live bullets: an API call reads and
+	// changes what is true now, whatever happened since the last step.
+	void formation_sync(FormationState2D &state);
+
 	// ---- Splitting (split_queue2d.hpp, bullet_factory2d_split.cpp) ----
 	// Volleys record the splits of dying bullets here (C++ only, no user
 	// code); flush_splits spawns them once per sweep, after the timers and
@@ -1206,6 +1219,10 @@ private:
 	// from a pointer that may be freed.
 	std::vector<VolleyIterationEntry> snapshot_volley_entries() const;
 	std::vector<VolleyIterationEntry> timer_iteration_scratch;
+	// The formations with bullets of this factory (their nodes may be gone).
+	std::vector<std::shared_ptr<FormationState2D>> formations;
+	void run_formation_pass(double delta); // no user code
+	bool dispatch_formation_events(const bool &alive); // false: the sweep stops
 	GrazeDetector2D graze_default_detector{ 0 };
 	SoundMixer2D sound_mixer;
 	// The plugin's own physics queries go through it (factory/bullet_crowd2d.hpp).

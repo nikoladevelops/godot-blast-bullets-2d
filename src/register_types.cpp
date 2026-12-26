@@ -28,6 +28,7 @@
 #include "data/laser_effect_data2d.hpp"
 #include "data/laser_sound_data2d.hpp"
 #include "data/laser_sprite_look2d.hpp"
+#include "formation/bullet_formation2d.hpp"
 #include "laser/laser_volley2d.hpp"
 #include "pooling/volley_pool_key2d.hpp"
 #include "targets/bullet_targets2d.hpp"
@@ -150,6 +151,7 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	// its static methods and enums are what GDScript uses.
 	GDREGISTER_ABSTRACT_CLASS(BulletPatterns2D)
 	GDREGISTER_CLASS(BulletFactory2D)
+	GDREGISTER_CLASS(BulletFormation2D)
 
 	// Debugger
 	GDREGISTER_CLASS(BulletVolleyDebugger2D)

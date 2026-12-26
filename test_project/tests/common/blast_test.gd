@@ -407,6 +407,25 @@ func step_factory(n: int = 1, delta: float = 1.0 / 60.0) -> void:
 
 
 ## Every bullet's position (disabled bullets included), in index order.
+func make_formation(slots := 4, at := Vector2(300, 200)) -> BulletFormation2D:
+	var f := BulletFormation2D.new()
+	f.position = at
+	f.slot_count = slots
+	add(f)
+	return f
+
+
+## `n` bullets of one volley, all seated in `f` (extras fly on).
+func seat_volley(f: BulletFormation2D, n: int, data: BulletVolleyData2D = null) -> BulletVolley2D:
+	var v: BulletVolley2D = factory.spawn_volley(data if data != null else H.make_volley_data(n, 200.0, 30.0))
+	assert_eq(f.join(v), mini(n, f.get_capacity()), "every free slot got a bullet")
+	for i in 600:
+		step_factory()
+		if f.get_seated_count() >= mini(n, f.get_capacity()):
+			break
+	return v
+
+
 func origins(v: BulletVolley2D) -> Array:
 	var out: Array = []
 	for i in v.get_amount_bullets():

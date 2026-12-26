@@ -113,6 +113,9 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 		flock_solver.begin(sweep_counter);
 		stats_last_flock_usec = 0;
 	}
+	if (!formations.empty()) {
+		run_formation_pass(delta);
+	}
 	const uint64_t snapshot_epoch = volley_free_epoch;
 	for (const VolleyIterationEntry &entry : iteration_scratch) {
 		BulletVolley2D *volley = volley_free_epoch == snapshot_epoch ? entry.volley : resolve_iteration_entry(entry.id, entry.volley);
@@ -782,6 +785,10 @@ void BulletFactory2D::native_physics_process(double delta) {
 		return;
 	}
 	if (!tick_volleys(delta, alive) || !sweep_may_continue(alive) || sweep_paused()) {
+		return;
+	}
+	// Bullets that reached or left their slots this step (user code).
+	if (!formations.empty() && (!dispatch_formation_events(alive) || !sweep_may_continue(alive) || sweep_paused())) {
 		return;
 	}
 	// One-shot sprite effects age on the same clock as bullets (pausing the

@@ -5,6 +5,7 @@
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/live_object2d.hpp"
+#include "formation/bullet_formation2d.hpp"
 
 using namespace godot;
 
@@ -30,6 +31,13 @@ void BulletSpawner2D::_validate_property(PropertyInfo &p_property) const {
 			show = bullet_color_mode == COLOR_MODE_GRADIENT_PER_SHOT;
 		}
 		if (!show) {
+			p_property.usage &= ~PROPERTY_USAGE_EDITOR;
+		}
+		return;
+	}
+
+	if (property_name == "formation_fill_only") {
+		if (formation_path.is_empty()) {
 			p_property.usage &= ~PROPERTY_USAGE_EDITOR;
 		}
 		return;
@@ -429,6 +437,15 @@ void BulletSpawner2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(HOMING_SELECT_DISTRIBUTE);
 	BIND_ENUM_CONSTANT(HOMING_RETARGET_OFF);
 	BIND_ENUM_CONSTANT(HOMING_RETARGET_ON_INTERVAL);
+	// Formation (bullet_spawner2d_formation.cpp): fired bullets take slots.
+	ClassDB::bind_method(D_METHOD("get_formation_path"), &BulletSpawner2D::get_formation_path);
+	ClassDB::bind_method(D_METHOD("set_formation_path", "value"), &BulletSpawner2D::set_formation_path);
+	ClassDB::bind_method(D_METHOD("get_formation_fill_only"), &BulletSpawner2D::get_formation_fill_only);
+	ClassDB::bind_method(D_METHOD("set_formation_fill_only", "value"), &BulletSpawner2D::set_formation_fill_only);
+	ClassDB::bind_method(D_METHOD("get_formation"), &BulletSpawner2D::get_formation);
+	ADD_GROUP("Formation", "");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "formation_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "BulletFormation2D"), "set_formation_path", "get_formation_path");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "formation_fill_only"), "set_formation_fill_only", "get_formation_fill_only");
 	// Flocking (bullet_spawner2d_flock.cpp): fired volleys join flock.
 	ClassDB::bind_method(D_METHOD("get_flock_enabled"), &BulletSpawner2D::get_flock_enabled);
 	ClassDB::bind_method(D_METHOD("set_flock_enabled", "value"), &BulletSpawner2D::set_flock_enabled);

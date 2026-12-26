@@ -116,6 +116,12 @@
 				Returns the template spawner [member emitter_spawner_path] names now, or [code]null[/code] when it is empty, missing or not a [PatternSpawner2D].
 			</description>
 		</method>
+		<method name="get_formation" qualifiers="const">
+			<return type="BulletFormation2D" />
+			<description>
+				The [BulletFormation2D] that [member formation_path] points at, or null.
+			</description>
+		</method>
 		<method name="get_live_volley_count" qualifiers="const">
 			<return type="int" />
 			<description>
@@ -289,6 +295,12 @@
 		</member>
 		<member name="flock_scope" type="int" setter="set_flock_scope" getter="get_flock_scope" enum="BulletFlock2D.Scope" default="0">
 			Who flies together: Per Spawner (this spawner's bullets, every shot of it, the default), Shared (every spawner and volley using the same [member flock] resource with Shared: several enemies form one swarm), Per Volley (each shot is its own flock: waves pass through each other). Reaches bullets in flight. Serialized ids: never renumbered.
+		</member>
+		<member name="formation_fill_only" type="bool" setter="set_formation_fill_only" getter="get_formation_fill_only" default="true">
+			Fires only as many bullets as the formation has free slots, and nothing while it is full ([signal PatternSpawner2D.volley_skipped] with [code]"formation_full"[/code]): auto fire then refills a shield bullet by bullet. A formation that launches its oldest bullets ([member BulletFormation2D.when_full]) always has room. Off: the whole pattern is fired and [member BulletFormation2D.when_full] decides about the bullets that find no slot.
+		</member>
+		<member name="formation_path" type="NodePath" setter="set_formation_path" getter="get_formation_path" default="NodePath(&quot;&quot;)">
+			A [BulletFormation2D] every fired bullet joins before [signal BulletSpawner2D.pre_shoot]: orbiting shields, wingmen, options. The bullets appear on the pattern as usual and fly to their slots from there. Empty = none. A path that leads to no formation is a setup warning and the bullets fly on their own.
 		</member>
 		<member name="graze_children_parent_path" type="NodePath" setter="set_graze_children_parent_path" getter="get_graze_children_parent_path" default="NodePath(&quot;&quot;)">
 			Node Children source: the node whose [Node2D] children are the graze targets (e.g. an "Enemies" container). Resolved from this spawner; never this spawner or anything under it (a parent inside this spawner finds nothing), a [BulletFactory2D] or anything inside one. After the spawner is freed its volleys keep using the node this path pointed to.

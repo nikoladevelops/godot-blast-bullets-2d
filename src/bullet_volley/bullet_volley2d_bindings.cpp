@@ -4,6 +4,7 @@
 #include "bullet_spawner/bullet_spawner2d.hpp"
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/live_object2d.hpp"
+#include "formation/bullet_formation2d.hpp"
 
 using namespace godot;
 
@@ -789,6 +790,12 @@ void BulletVolley2D::_bind_methods() {
 	BIND_CONSTANT(SPLIT_CAUSE_NON_LETHAL_HIT);
 	BIND_CONSTANT(SPLIT_CAUSE_HOMING_REACHED);
 	BIND_CONSTANT(SPLIT_CAUSE_GRAZE);
+
+	// Formation (bullet_volley2d_formation.cpp; the slots are BulletFormation2D's).
+	ClassDB::bind_method(D_METHOD("get_formation"), &BulletVolley2D::get_formation);
+	ClassDB::bind_method(D_METHOD("leave_formation", "bullet_index"), &BulletVolley2D::leave_formation, DEFVAL(-1));
+	ClassDB::bind_method(D_METHOD("bullet_get_formation_slot", "bullet_index"), &BulletVolley2D::bullet_get_formation_slot);
+	ClassDB::bind_method(D_METHOD("bullet_get_formation_phase", "bullet_index"), &BulletVolley2D::bullet_get_formation_phase);
 
 	// Flocking (bullet_volley2d_flock.cpp; the pass is the factory's).
 	ClassDB::bind_method(D_METHOD("flock_join", "flock", "scope"), &BulletVolley2D::flock_join, DEFVAL(BulletFlock2D::SCOPE_SHARED));

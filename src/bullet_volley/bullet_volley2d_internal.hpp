@@ -53,6 +53,32 @@
 namespace BlastBullets2D {
 using namespace godot;
 
+// The heading a homing bullet must fly so that its GROUND velocity (own
+// heading x speed + drift) points along diff: the drift component across the
+// line of sight is cancelled, the rest of the speed closes in (the crab angle
+// of a missile in a crosswind). A bullet too slow to cancel the drift leans
+// fully against it. No drift, or no own speed: diff itself.
+inline Vector2 homing_aim_through_drift(const Vector2 &diff, const Vector2 &drift, real_t speed) {
+	if (!(speed > 0.0) || (drift.x == 0.0 && drift.y == 0.0)) {
+		return diff;
+	}
+	// Safe: a finite but huge diff squares to INF (diff / INF would aim the
+	// bullet against the drift instead of at the target).
+	const Vector2 los = safe_normalized2d(diff);
+	if (los.x == 0.0 && los.y == 0.0) {
+		return diff;
+	}
+	const Vector2 own_across = (los * drift.dot(los) - drift) / speed;
+	const real_t across_sq = own_across.length_squared();
+	if (!Math::is_finite(across_sq)) {
+		return diff;
+	}
+	if (across_sq >= 1.0) {
+		return own_across;
+	}
+	return los * Math::sqrt(1.0 - across_sq) + own_across;
+}
+
 // The documented velocity composition: direction x speed + inherited
 // offset + the integrated fall speed (zero while gravity never acted).
 _ALWAYS_INLINE_ void BulletVolley2D::refresh_cached_velocity(int bullet_index) {

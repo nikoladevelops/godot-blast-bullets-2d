@@ -76,6 +76,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Spin and movement** | Turning or swinging patterns; a spawner that travels a `Path2D` with easing while it fires, bullets inheriting its motion | Spin, Movement |
 | **Bullet motion** | Speed, acceleration, speed and direction curves, gravity, wobble, spin, `Path2D` movement patterns, per-bullet lifetimes | `BulletVolleyData2D` |
 | **Homing and orbiting** | Bullets that chase a group, a node, the mouse or a point, with turn rate, delay and range; bullets that circle a target | Homing, Orbiting |
+| **Formations** | Bullets that fly into slots around a node, ride along as a shield, wingmen or a tail, leave on command as a salvo and come back like boomerangs | `BulletFormation2D`, Formation |
 | **Bounce and ricochet** | Bullets that bounce off walls and bodies (round or flat), with sparks, sounds and the wall's normal | Bounce and Ricochet |
 | **Graze** | Points for near misses: up to four rings around the player | Graze, `GrazeZone2D` |
 | **Flocking (boids)** | Swarms that chase together but keep their distance | Flocking, `BulletFlock2D` |
@@ -138,7 +139,7 @@ It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4
 
 ## Learn from the examples
 
-Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, sixteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, seventeen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
 ### Three small games ([`test_project/examples/games/`](test_project/examples/games))
 
@@ -149,7 +150,7 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 
 The games are built the way a Godot game usually is: every enemy, boss, creep, tower, level and piece of UI is a scene of its own, set up in the inspector. A boss scene holds its phases as nodes and each attack as a spawner node; a level is a tree of stages, waves and spawn points; health and hurtboxes are small reusable components. One hit handler on the factory serves every bullet, hit-stop goes through `BulletFactory2D.hit_stop`, and pausing the tree pauses the bullet world with it.
 
-### Sixteen examples ([`test_project/examples/`](test_project/examples))
+### Seventeen examples ([`test_project/examples/`](test_project/examples))
 
 Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
@@ -171,6 +172,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `14_curves_and_wobble` | motion from resources alone: a speed curve, wobble, acceleration and spin, per-bullet colors |
 | `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
 | `16_bullet_clash` | bullets against bullets and beams (`BulletClash2D`): your shots and a sweeping laser cancel enemy orbs |
+| `17_formation` | slots around a node (`BulletFormation2D`): a ring of blades that shields you, flies out at the cursor and comes back, and a turret halo that launches itself |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
@@ -482,6 +484,28 @@ var nearest := factory.get_nearest_bullet(player.global_position, 300.0, PLAYER_
 if not nearest.is_empty():
 	print("closest danger at ", nearest["position"])
 ```
+</details>
+
+<details>
+<summary><b>Shields, wingmen and boomerangs</b> (Formation)</summary>
+
+A `BulletFormation2D` holds bullets in slots: put it under the player or a boss, and point a spawner's **Formation Path** at it. The spawner then fills the free slots and pauses while they are all taken.
+
+```gdscript
+# Six blades around the player. They hurt what they touch, and a key throws them.
+var ring := BulletFormation2D.new()
+ring.slot_count = 6
+ring.radius = 90.0
+ring.return_after_distance = 400.0   # they come back by themselves
+player.add_child(ring)
+player_gun.formation_path = player_gun.get_path_to(ring)   # player_gun: a BulletSpawner2D that fires blades
+
+ring.launch(0, get_global_mouse_position())   # everybody, at the mouse
+ring.launch(1)                                # or one, along launch_aim
+ring.recall()                                 # back to the slots
+```
+
+Layouts: Ring (several rings, arcs), Line, Wings, Grid, Trail (a tail on the path you flew) and your own points. Seated bullets hit, graze and animate like any other; launched ones home, bounce and split again. The signals `bullet_seated`, `bullet_launched`, `formation_filled` and `formation_emptied` tell you what happened, and the editor draws the slots.
 </details>
 
 <details>
@@ -842,7 +866,7 @@ Yes: turn on *Project Settings → Physics → Common → Physics Interpolation*
 
 - **In-editor docs:** every class (<kbd>F1</kbd> → `BulletSpawner2D`, `BulletFactory2D`, `BulletVolley2D`, `LaserSpawner2D`...).
 - **[QUICKSTART.md](QUICKSTART.md):** one page of common bullet-hell recipes.
-- **Examples:** [`test_project/examples/`](test_project/examples), sixteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
+- **Examples:** [`test_project/examples/`](test_project/examples), seventeen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
 - **Arcane Barrage:** the full game project, for [Ko-fi](https://ko-fi.com/realnikich) and [Patreon](https://patreon.com/realnikich) supporters.
 
 <details>

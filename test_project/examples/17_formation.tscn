@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/17_formation.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_shard_cyan.tres" id="e7"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="e8"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark_cyan.tres" id="e9"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e10"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e11"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e12"]
+
+[sub_resource type="BulletSpeedData2D" id="blade_speed"]
+speed = 620.0
+max_speed = 620.0
+
+[sub_resource type="CircleShape2D" id="blade_shape"]
+radius = 9.0
+
+[sub_resource type="BulletVolleyData2D" id="blade"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(40, 40)
+max_life_time = 12.0
+scale_in_sec = 0.2
+shared_bullet_speed_data = SubResource("blade_speed")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("blade_shape")
+bullet_max_collision_count = 4
+effect_layers = Array[EffectLayerData2D]([ExtResource("e9")])
+
+[sub_resource type="BulletClash2D" id="blade_clash"]
+clash_mask = 0
+radius_scale = 1.6
+
+[sub_resource type="BulletSpeedData2D" id="orb_speed"]
+speed = 260.0
+max_speed = 260.0
+
+[sub_resource type="CircleShape2D" id="orb_shape"]
+radius = 7.0
+
+[sub_resource type="BulletVolleyData2D" id="orb"]
+sprite_frames = ExtResource("e8")
+texture_size = Vector2(28, 28)
+max_life_time = 7.0
+scale_in_sec = 0.2
+shared_bullet_speed_data = SubResource("orb_speed")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("orb_shape")
+
+[sub_resource type="BulletClash2D" id="orb_clash"]
+response = 1
+clash_layer = 2
+clash_mask = 1
+
+[node name="Formation" type="Node2D"]
+script = ExtResource("e1")
+title = "17  Formations"
+tip = "Slots that bullets fly into, leave and come back to (BulletFormation2D). The blades shield you and cancel orbs; throw them with the right mouse button. The turret's halo fills up and launches by itself."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 500)
+
+[node name="Blades" type="BulletFormation2D" parent="Player"]
+radius = 74.0
+orbit_speed_degrees = 200.0
+travel_speed = 900.0
+facing = 2
+launch_interval_sec = 0.04
+return_after_distance = 420.0
+
+[node name="BladeGun" type="BulletSpawner2D" parent="Player"]
+spawn_data = SubResource("blade")
+pattern_source = 3
+helper_bullets_amount = 1
+helper_ring_radius = 0.0
+shoot_interval_sec = 0.35
+formation_path = NodePath("../Blades")
+clash_enabled = true
+clash = SubResource("blade_clash")
+
+[node name="Turret" parent="." instance=ExtResource("e6")]
+position = Vector2(576, 170)
+
+[node name="Halo" type="BulletFormation2D" parent="Turret"]
+slot_count = 18
+radius = 66.0
+ring_count = 2
+ring_spacing = 30.0
+orbit_speed_degrees = 120.0
+alternate_rings = true
+pulse_amount = 0.12
+launch_aim = 3
+launch_target_group = &"player"
+launch_interval_sec = 0.07
+auto_launch = 2
+auto_launch_interval_sec = 0.6
+auto_launch_count = 0
+
+[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 3
+helper_bullets_amount = 3
+helper_ring_radius = 20.0
+shoot_interval_sec = 0.3
+formation_path = NodePath("../Halo")
+clash_enabled = true
+clash = SubResource("orb_clash")
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e10")])
+
+[node name="LiveInspector" parent="." instance=ExtResource("e11")]
+
+[node name="HUD" parent="." instance=ExtResource("e12")]

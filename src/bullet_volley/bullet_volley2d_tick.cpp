@@ -185,6 +185,8 @@ struct BulletVolley2D::MoveTick2D {
 	int graze_zone_slots = 0;
 	const GrazeTickZone2D *graze_zones = nullptr;
 	const GrazeTickTargets2D *graze_targets = nullptr;
+	// Formation: some bullet of this volley is a member (step_held).
+	const FormationState2D *formation = nullptr;
 	// Flocking: this volley's slice of the factory's pass (null = no turn).
 	const Vector2 *flock_steer = nullptr;
 	const float *flock_crowd = nullptr; // 0..1 per bullet: separation's priority over homing
@@ -271,6 +273,9 @@ void BulletVolley2D::move_bullets(double delta) {
 	const bool is_using_physics_interpolation = bullet_factory != nullptr && bullet_factory->use_physics_interpolation;
 	if (is_using_physics_interpolation) {
 		update_all_previous_transforms_for_interpolation();
+	}
+	if (formation != nullptr && !formation->alive) {
+		formation_release_all(); // its node is gone: everyone flies on
 	}
 	// Scale-in window: every bullet grows by this tick's step before it moves
 	// (the placement below carries the new size to shape and buffer), after
@@ -440,6 +445,7 @@ void BulletVolley2D::move_bullets(double delta) {
 		t.graze_zone_slots = graze_zone_slots;
 		t.graze_zones = graze_tick_zones;
 		t.graze_targets = &graze_tick_targets;
+		t.formation = formation_members > 0 ? formation.get() : nullptr;
 		if (flock_config != nullptr && flock_config->enabled && flock_config->flock.is_valid() && flock_view_current()) {
 			t.flock_steer = bullet_factory->get_flock_solver().steer_data() + flock_view.base;
 			t.flock_crowd = bullet_factory->get_flock_solver().crowding_data() + flock_view.base;
@@ -489,6 +495,14 @@ void BulletVolley2D::move_bullets(double delta) {
 				continue;
 			}
 			b.begin(i, all_cached_instance_transforms[i], all_cached_direction[i]);
+			if (t.formation != nullptr && formation_holds(i)) {
+				step_held(t, b);
+				step_place(t, b);
+				if (t.graze) {
+					step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
+				}
+				continue;
+			}
 			// Steering first (homing, curves, wobble, rotation), then the
 			// displacement (pattern, wind, gravity, orbit), then the write
 			// (transform, shape, attachment, trail, reached signal), then
@@ -519,6 +533,9 @@ void BulletVolley2D::move_bullets(double delta) {
 				step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
 			}
 			step_speed(t, b);
+			if (t.formation != nullptr) {
+				step_launched(t, b);
+			}
 		}
 	} // tick_inverse_scope
 	if (cull_on) {
@@ -526,6 +543,91 @@ void BulletVolley2D::move_bullets(double delta) {
 	}
 	if (!is_using_physics_interpolation) {
 		batch_flush_instance_transforms();
+	}
+}
+
+// A HELD BULLET (BulletFormation2D). Its formation moves it instead of the
+// stages below: toward its slot at travel_speed while the slot's own motion
+// carries it along (more and more over swing_in_sec), then rigidly in the
+// slot. Whatever moves it off the slot (a bounce, a stop at a wall, a slot
+// that moved because the settings or the ranks changed) is one more way back.
+_NO_INLINE_ void BulletVolley2D::step_held(const MoveTick2D &t, BulletStep2D &b) {
+	const size_t i = (size_t)b.i;
+	const FormationState2D &f = *t.formation;
+	const FormationSettings2D &settings = f.settings;
+	FormationSeat2D &seat = formation_seats[i];
+	b.velocity_delta = Vector2();
+	all_cached_velocity[i] = Vector2();
+	seat.time += (float)t.delta;
+	if (settings.hold_life_time && !own_life_span.empty() && own_life_span[i] >= 0.0) {
+		own_life_deadline[i] += t.delta; // as far off as before this tick
+	}
+	if (i < all_bullet_curves_data.size() && all_bullet_curves_data[i].is_valid()) {
+		b.curves = all_bullet_curves_data[i].ptr();
+	}
+	const bool spins = is_rotation_data_active || t.shared_rotation || (b.curves != nullptr && b.curves->rotation_speed_curve.is_valid());
+	if (spins) {
+		step_rotation(t, b); // the sprite keeps spinning; the heading is set below
+	}
+	if (seat.slot < 0 || seat.slot >= f.get_placed_count()) {
+		return; // its slot comes with the next sweep
+	}
+	const bool seated = seat.phase == FORMATION_PHASE_SEATED;
+	const Vector2 &origin = all_cached_instance_origin[i];
+	const Vector2 &goal = f.slot_position(seat.slot);
+	const real_t share = seated || !((double)seat.time < settings.swing_in_sec) ? (real_t)1.0 : (real_t)((double)seat.time / settings.swing_in_sec);
+	const Vector2 carried = f.slot_shift(seat.slot) * share;
+	const double way_x = (double)goal.x - carried.x - origin.x;
+	const double way_y = (double)goal.y - carried.y - origin.y;
+	const double way = std::hypot(way_x, way_y);
+	const double step = settings.travel_speed * t.delta;
+	Vector2 face;
+	if (way <= MAX(step, 0.01 + 1e-6 * (Math::abs((double)goal.x) + Math::abs((double)goal.y)))) {
+		b.velocity_delta = goal - origin; // exactly: no error adds up over the turns
+		face = f.slot_facing(seat.slot);
+		if (!seated) {
+			const bool returned = seat.phase == FORMATION_PHASE_RETURNING;
+			seat.returns += returned && seat.returns < INT32_MAX ? 1 : 0;
+			seat.phase = FORMATION_PHASE_SEATED;
+			seat.time = 0.0f;
+			formation_note(b.i, seat.slot, false, returned);
+		}
+	} else {
+		b.velocity_delta = carried + Vector2((real_t)(way_x / way * step), (real_t)(way_y / way * step));
+		if (seated) {
+			face = f.slot_facing(seat.slot);
+		} else if (settings.facing != FORMATION_FACE_KEEP) {
+			face = Vector2((real_t)(way_x / way), (real_t)(way_y / way));
+		}
+	}
+	if (t.delta > 0.0) {
+		const Vector2 velocity = b.velocity_delta / (real_t)t.delta;
+		if (velocity.is_finite()) {
+			all_cached_velocity[i] = velocity;
+		}
+	}
+	if (face == Vector2()) {
+		return;
+	}
+	*b.direction = face;
+	const double turn = settings.facing_turn_speed_degrees > 0.0 ? MIN(Math::deg_to_rad(settings.facing_turn_speed_degrees) * t.delta, Math::TAU) : Math::TAU;
+	if (!spins && turn > 0.0) {
+		rotate_to_target(b.i, face, (real_t)turn, false);
+	}
+}
+
+_NO_INLINE_ void BulletVolley2D::step_launched(const MoveTick2D &t, const BulletStep2D &b) {
+	const size_t i = (size_t)b.i;
+	if (i >= formation_seats.size() || formation_seats[i].phase != FORMATION_PHASE_LAUNCHED) {
+		return;
+	}
+	const FormationSettings2D &settings = t.formation->settings;
+	FormationSeat2D &seat = formation_seats[i];
+	seat.time += (float)t.delta;
+	seat.traveled += (float)std::hypot((double)b.velocity_delta.x, (double)b.velocity_delta.y);
+	const bool due = (settings.return_after_sec > 0.0 && (double)seat.time + FORMATION_TIMER_SLACK >= settings.return_after_sec) || (settings.return_after_distance > 0.0 && (double)seat.traveled >= settings.return_after_distance);
+	if (due && (settings.max_returns == 0 || seat.returns < settings.max_returns)) {
+		formation_hold_bullet(b.i, true, settings.hold_life_time);
 	}
 }
 
@@ -1640,32 +1742,6 @@ _ALWAYS_INLINE_ void BulletVolley2D::orbit_stamp_lock(OrbitingData &orbiting_dat
 	orbiting_data.last_center = center;
 	orbiting_data.locked_target_type = deque.get_current_target_type();
 	orbiting_data.locked_target_identity = orbit_target_identity(deque);
-}
-
-// The heading a homing bullet must fly so that its GROUND velocity (own
-// heading x speed + drift) points along diff: the drift component across the
-// line of sight is cancelled, the rest of the speed closes in (the crab angle
-// of a missile in a crosswind). A bullet too slow to cancel the drift leans
-// fully against it. No drift, or no own speed: diff itself.
-static _ALWAYS_INLINE_ Vector2 homing_aim_through_drift(const Vector2 &diff, const Vector2 &drift, real_t speed) {
-	if (!(speed > 0.0) || (drift.x == 0.0 && drift.y == 0.0)) {
-		return diff;
-	}
-	// Safe: a finite but huge diff squares to INF (diff / INF would aim the
-	// bullet against the drift instead of at the target).
-	const Vector2 los = safe_normalized2d(diff);
-	if (los.x == 0.0 && los.y == 0.0) {
-		return diff;
-	}
-	const Vector2 own_across = (los * drift.dot(los) - drift) / speed;
-	const real_t across_sq = own_across.length_squared();
-	if (!Math::is_finite(across_sq)) {
-		return diff;
-	}
-	if (across_sq >= 1.0) {
-		return own_across;
-	}
-	return los * Math::sqrt(1.0 - across_sq) + own_across;
 }
 
 _ALWAYS_INLINE_ void BulletVolley2D::update_homing(HomingTargetDeque &homing_deque, int bullet_index, double delta, Vector2 &bullet_pos, Vector2 &target_pos) {

@@ -35,7 +35,7 @@ const TARGET_GROUP := &"chaos_targets"
 ## explanation, never a failure): orphaned hits nobody hears, empty homing
 ## or graze sources while targets are freed, the per-sweep children cap, the
 ## emitter queue cap (a storm of emitter bullets: the documented drop).
-const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "emitter_spawner_path is empty"]
+const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "emitter_spawner_path is empty", "formation_path does not point"]
 
 var rng := RandomNumberGenerator.new()
 var spawners: Array = []
@@ -65,6 +65,8 @@ var lasers_seen: Array = [] # every laser fired (for the stale-handle writes)
 var emitter_template: BulletSpawner2D # never emits itself: no emitter chain can loop
 var upgrades: Array[BulletModifiers2D] = []
 var laser_datas: Array = []
+var formations: Array = []
+var formation_rng := RandomNumberGenerator.new() # its own rolls: the other operations replay unchanged
 
 ## User code the plugin runs outside its signals: a bouncing wall's _get
 ## (read in the physics flush and in the drain), a target's get_velocity
@@ -113,7 +115,7 @@ func before_each() -> void:
 	zones.clear()
 	skipped_ops = Array(OS.get_environment("CHAOS_SKIP").split(",", false)).map(func(x): return int(x))
 	passive_handlers = OS.get_environment("CHAOS_SKIP_HANDLERS") == "1"
-	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0}
+	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0}
 
 
 ## A spawn data template: `n` bullets of a random shape, features on by roll.
@@ -252,6 +254,7 @@ func _build_world() -> void:
 		_add_target()
 	flock = H.make_flock(rng.randf_range(0.0, 10.0), rng.randf_range(0.0, 2.0), rng.randf_range(0.0, 2.0))
 	clashes = []
+	formations = []
 	for k in 3:
 		clashes.append(_chaos_clash())
 	zones = [H.make_graze_zone([rng.randf_range(10.0, 60.0), rng.randf_range(60.0, 120.0)])]
@@ -387,12 +390,70 @@ func _add_spawner() -> void:
 	if n % 3 == 0: # no extra roll: seeds replay unchanged
 		upgrades.append(_chaos_modifiers(n))
 		sp.modifiers = upgrades.slice(-2) # shared with the spawner before
+	if n % 4 == 0:
+		_add_formation()
+		sp.formation_path = sp.get_path_to(formations.back())
+		sp.formation_fill_only = n % 8 == 0
 	if rng.randf() < 0.3:
 		sp.shoot_interval_sec = rng.randf_range(0.03, 0.3)
 		sp.shooting_enabled = true
 	ledger.watch_spawner(sp) # first: before the chaos handlers
 	_connect_handlers(sp)
 	spawners.append(sp)
+
+
+func _add_formation() -> void:
+	var f := make_formation(formation_rng.randi_range(1, 40), Vector2(formation_rng.randf_range(-300, 300), formation_rng.randf_range(-300, 300)))
+	f.auto_launch = formation_rng.randi_range(0, 2) as BulletFormation2D.AutoLaunch
+	f.auto_launch_interval_sec = 0.1
+	f.return_after_sec = 0.3
+	f.launch_target_group = TARGET_GROUP
+	f.bullet_seated.connect(_formation_handler.bind(f).unbind(4))
+	f.bullet_launched.connect(_formation_handler.bind(f).unbind(3))
+	f.formation_filled.connect(_formation_handler.bind(f))
+	f.formation_emptied.connect(_formation_handler.bind(f))
+	formations.append(f)
+
+
+func _formation_handler(f: Variant) -> void:
+	stats["formation_signals"] += 1
+	if formation_rng.randf() < 0.05 and not passive_handlers:
+		match formation_rng.randi_range(0, 5):
+			0: BulletFactory2D.debug_free_like_release(f)
+			1: factory.clear_bullets_in_circle(f.global_position, 60.0)
+			2: f.launch()
+			3: f.release_all()
+			4: factory.free_active_bullets_deferred()
+			5: f.join(factory.spawn_volley(datas[formation_rng.randi() % datas.size()]))
+
+
+## Everything a game does to a formation, at an idle point.
+func _operate_formation() -> void:
+	formations = formations.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
+	if formations.is_empty():
+		_add_formation()
+	var f: BulletFormation2D = formations[formation_rng.randi() % formations.size()]
+	var live := volleys.filter(func(v): return is_instance_valid(v) and v.debug_get_life_state() == "active")
+	var v: BulletVolley2D = null if live.is_empty() else live[formation_rng.randi() % live.size()]
+	match formation_rng.randi_range(0, 11):
+		0, 1, 2:
+			if v != null:
+				f.join(v)
+		3: f.launch(formation_rng.randi_range(0, 5))
+		4: f.recall()
+		5: f.layout = formation_rng.randi_range(0, 5) as BulletFormation2D.Layout
+		6: f.slot_count = formation_rng.randi_range(1, 60)
+		7: f.position = Vector2(formation_rng.randf_range(-300, 300), formation_rng.randf_range(-300, 300))
+		8: f.launch_aim = formation_rng.randi_range(0, 4) as BulletFormation2D.LaunchAim
+		9:
+			if v != null and v.get_formation() != null:
+				v.leave_formation(-1)
+		10: f.when_full = formation_rng.randi_range(0, 1) as BulletFormation2D.WhenFull
+		11:
+			for sp in spawners:
+				if is_instance_valid(sp) and sp.get_formation() == f:
+					sp.formation_path = ^""
+			f.queue_free()
 
 
 ## Upgrades read off `n`, some of them absurd.
@@ -1208,6 +1269,7 @@ func _check(where: String) -> Array:
 
 func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds())) -> void:
 	rng.seed = chaos_seed
+	formation_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1229,6 +1291,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			break
 		for k in rng.randi_range(1, 3):
 			_operate()
+		if step % 3 == 0:
+			_operate_formation()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)

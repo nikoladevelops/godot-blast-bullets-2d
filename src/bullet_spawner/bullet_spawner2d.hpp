@@ -375,6 +375,19 @@ public:
 	// is off: the children then chase their parent's target.
 	bool split_configure_child_homing(BulletVolley2D *child);
 
+	// FORMATION (bullet_spawner2d_formation.cpp). Every bullet fired flies
+	// into a slot of the BulletFormation2D at formation_path. With
+	// formation_fill_only a shot fires only the bullets that get one, and
+	// none (volley_skipped "formation_full") while there is no slot.
+	NodePath formation_path;
+	bool formation_fill_only = true;
+	NodePath get_formation_path() const { return formation_path; }
+	void set_formation_path(const NodePath &value);
+	bool get_formation_fill_only() const { return formation_fill_only; }
+	void set_formation_fill_only(bool value);
+	// The formation the path names now, null when it names none.
+	BulletFormation2D *get_formation() const;
+
 	// EMITTER BULLETS (bullet_spawner2d_emitter.cpp). Every volley fired
 	// while emitter_enabled is on fires the pattern of the spawner at
 	// emitter_spawner_path (any PatternSpawner2D, normally with its own
@@ -773,6 +786,11 @@ protected:
 	// (created on first arm); setters push into it.
 	std::shared_ptr<SplitConfig2D> split_shared;
 	void apply_split_config();
+	// Formation: how many bullets a shot may fire, the arming of a fresh
+	// volley (no user code) and its one warning per formation_path.
+	int formation_room() const;
+	void apply_volley_formation(BulletVolley2D *volley);
+	bool formation_problem_reported = false;
 	// Emitter Bullets: the config shared with every volley armed by this
 	// spawner, the default timing, the cycle latch (one error per config).
 	std::shared_ptr<EmitterConfig2D> emitter_shared;

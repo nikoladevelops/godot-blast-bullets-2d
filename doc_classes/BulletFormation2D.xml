@@ -1,0 +1,397 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletFormation2D" inherits="Node2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Slots around a node that bullets fly into, ride in, leave on command and come back to.
+	</brief_description>
+	<description>
+		A formation holds bullets in slots: a ring of blades around the player that becomes a salvo, wingmen, a tail of orbs, a boss's shield, boomerangs. Place the node where the formation belongs (usually as a child of the player or the boss) and give it bullets with [method join] or with [member BulletSpawner2D.formation_path].
+		A bullet goes through these phases ([enum BulletPhase]):
+		- [b]Flying in[/b]: it flies to its slot at [member travel_speed] while the slot's own motion carries it along more and more ([member swing_in_sec]), so it catches a fast slot too.
+		- [b]Seated[/b]: it stands exactly in its slot, however the node moves and the slots turn. Its speed, homing, orbiting, gravity, wobble, curves and flocking wait; its hits, bounces, graze, animation, trail and attachment go on. Hits spend it as usual, which makes a shield.
+		- [b]Launched[/b]: an ordinary bullet again, with its own speed, homing and lifetime. It remembers its formation.
+		- [b]Returning[/b]: on its way back into a slot, after [method recall] or by itself ([member return_after_sec], [member return_after_distance], [member return_on_hit]).
+		Bullets keep the volley they were fired in: handlers, pooling, graze, sounds and splits work as before. A bullet that dies, is frozen or cleared frees its slot. When the formation node is freed its bullets fly on; while it is out of the tree its slots stay where they were. A volley's bullets belong to one formation at a time, and all bullets of a formation to one [BulletFactory2D].
+		Difference to homing orbits ([member BulletSpawner2D.orbiting_enabled]): an orbit is steering, each bullet circles its own target at its own speed. A formation gives every bullet a place of its own and lets you call it out and back.
+		Cost: one pass over the slots per physics frame and one step per held bullet (2000 bullets in 20 turning formations take about 0.2 ms on a laptop). Slots are limited only by [method BulletPatterns2D.set_max_bullets_per_pattern].
+		[codeblock]
+		# A ring of blades around the player: the next shots fill it, a key throws it.
+		@onready var ring: BulletFormation2D = $Player/Ring
+		@onready var gun: BulletSpawner2D = $Player/BladeGun
+
+		func _ready() -&gt; void:
+		ring.slot_count = 6
+		ring.return_after_sec = 0.8 # they come back like boomerangs
+		gun.formation_path = gun.get_path_to(ring) # fires only while slots are free
+		ring.formation_filled.connect(func() -&gt; void: print("full"))
+
+		func _unhandled_input(event: InputEvent) -&gt; void:
+		if event.is_action_pressed(&amp;"ui_accept"):
+		ring.launch(0, get_global_mouse_position()) # all of them, at the mouse
+		elif event.is_action_pressed(&amp;"ui_cancel"):
+		ring.recall()
+		[/codeblock]
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="debug_get_preview" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The preview for tests: [code]{alive, visible, slots, draws}[/code].
+			</description>
+		</method>
+		<method name="get_capacity" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many slots there are: [member slot_count], or the size of [member custom_slots] with the Custom layout.
+			</description>
+		</method>
+		<method name="get_free_slot_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many slots no bullet has. A slot a bullet is flying to, or that waits for a launched one ([member reserve_slots]), is not free.
+			</description>
+		</method>
+		<method name="get_member_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many live bullets belong to the formation: flying in, seated, launched and returning.
+			</description>
+		</method>
+		<method name="get_seated_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many bullets are in their slot right now.
+			</description>
+		</method>
+		<method name="get_setup_warnings" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The setup warnings the editor shows on the node, for scripts and tests.
+			</description>
+		</method>
+		<method name="get_slot_bullet" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="slot" type="int" />
+			<description>
+				Whose slot it is: [code]{"volley": BulletVolley2D, "bullet_index": int, "phase": BulletPhase}[/code], or an empty dictionary for a free slot.
+			</description>
+		</method>
+		<method name="get_slot_positions" qualifiers="const">
+			<return type="PackedVector2Array" />
+			<description>
+				The global position of every slot, in slot order.
+			</description>
+		</method>
+		<method name="get_slot_transform" qualifiers="const">
+			<return type="Transform2D" />
+			<param index="0" name="slot" type="int" />
+			<description>
+				Where [param slot] is right now, in global coordinates: its position and the way [member facing] turns it.
+			</description>
+		</method>
+		<method name="is_full" qualifiers="const">
+			<return type="bool" />
+			<description>
+				True while no slot is free.
+			</description>
+		</method>
+		<method name="join">
+			<return type="int" />
+			<param index="0" name="volley" type="Variant" />
+			<param index="1" name="bullet_index" type="int" default="-1" />
+			<description>
+				Gives the flying bullets of [param volley] (or only [param bullet_index]) a slot each and returns how many joined. Bullets that are members already, frozen or dead are skipped; when the slots run out [member when_full] decides. They stop flying on their own at once and head for their slots with the next physics frame. A volley of another formation leaves that one first. Refused with an error: a pooled or freed volley, a wrong index, a volley of another [BulletFactory2D] while the formation still holds bullets.
+			</description>
+		</method>
+		<method name="launch">
+			<return type="int" />
+			<param index="0" name="count" type="int" default="0" />
+			<param index="1" name="at" type="Variant" default="null" />
+			<description>
+				Launches [param count] seated bullets (0 = all) in [member launch_order] and returns how many leave. [param at] is where to: a [Vector2] or a [Node2D] every bullet aims at, or null for [member launch_aim]. With [member launch_interval_sec] the first leaves at once and the others one by one (they count too; [method recall] and [method release_all] call the rest off). Bullets still flying in, or seated for less than [member launch_min_hold_sec], stay. Returns 0 when the aim is a target and nobody is there.
+			</description>
+		</method>
+		<method name="launch_slot">
+			<return type="bool" />
+			<param index="0" name="slot" type="int" />
+			<param index="1" name="at" type="Variant" default="null" />
+			<description>
+				Launches the bullet seated in [param slot] at [param at] (see [method launch]). Returns false when no seated bullet is there or nobody can be aimed at.
+			</description>
+		</method>
+		<method name="recall">
+			<return type="int" />
+			<description>
+				Calls every launched bullet that still flies back into a slot and returns how many turn around. [member when_full] decides about the ones that find no free slot. [member max_returns] does not limit it.
+			</description>
+		</method>
+		<method name="release_all">
+			<return type="int" />
+			<description>
+				Lets every bullet go: they stop being members and fly on by themselves from where they are. Returns how many there were.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="alternate_rings" type="bool" setter="set_alternate_rings" getter="get_alternate_rings" default="false">
+			Every second ring turns the other way.
+		</member>
+		<member name="arc_degrees" type="float" setter="set_arc_degrees" getter="get_arc_degrees" default="360.0">
+			Ring: the part of the circle the slots share. 360 = the whole circle, evenly; less = an arc centered on the node's right side, with a slot at each end.
+		</member>
+		<member name="auto_launch" type="int" setter="set_auto_launch" getter="get_auto_launch" enum="BulletFormation2D.AutoLaunch" default="0">
+			Launches without a script. See [enum AutoLaunch].
+		</member>
+		<member name="auto_launch_count" type="int" setter="set_auto_launch_count" getter="get_auto_launch_count" default="1">
+			How many bullets an automatic launch sends. 0 = every seated one.
+		</member>
+		<member name="auto_launch_interval_sec" type="float" setter="set_auto_launch_interval_sec" getter="get_auto_launch_interval_sec" default="1.0">
+			Interval: the time between two automatic launches. When Full: how long the full formation waits before it launches. It runs on the bullets' time, so slow motion slows it.
+		</member>
+		<member name="close_ranks" type="bool" setter="set_close_ranks" getter="get_close_ranks" default="false">
+			The bullets that are there share the whole layout: a ring of eight with three bullets left becomes an even triangle, and closes further with every one that goes. Off: every slot stays where it is and gaps stay gaps.
+		</member>
+		<member name="columns" type="int" setter="set_columns" getter="get_columns" default="4">
+			Grid: how many slots stand in one row.
+		</member>
+		<member name="custom_slots" type="PackedVector2Array" setter="set_custom_slots" getter="get_custom_slots" default="PackedVector2Array()">
+			Custom: the slots, relative to the node. One entry is one slot. Every point must be finite.
+		</member>
+		<member name="facing" type="int" setter="set_facing" getter="get_facing" enum="BulletFormation2D.Facing" default="0">
+			Which way seated bullets look. See [enum Facing]. Bullets with rotation data keep spinning.
+		</member>
+		<member name="facing_turn_speed_degrees" type="float" setter="set_facing_turn_speed_degrees" getter="get_facing_turn_speed_degrees" default="1080.0">
+			How fast a held bullet turns to look that way, in degrees per second. 0 = at once.
+		</member>
+		<member name="follow_rotation" type="bool" setter="set_follow_rotation" getter="get_follow_rotation" default="true">
+			The slots turn with the node's rotation too. Off: a formation on a ship that turns keeps pointing the same way.
+		</member>
+		<member name="follow_smoothing_sec" type="float" setter="set_follow_smoothing_sec" getter="get_follow_smoothing_sec" default="0.0">
+			How lazily the formation follows its node: after this many seconds it made up about two thirds of the way. 0 = it sticks to the node.
+		</member>
+		<member name="hold_life_time" type="bool" setter="set_hold_life_time" getter="get_hold_life_time" default="true">
+			A bullet does not age while it flies in, sits or returns: it leaves with the lifetime it came with. Off: it can expire in its slot (the slot is free again).
+		</member>
+		<member name="launch_aim" type="int" setter="set_launch_aim" getter="get_launch_aim" enum="BulletFormation2D.LaunchAim" default="0">
+			Where launched bullets go when [method launch] names no point, and for automatic launches. See [enum LaunchAim].
+		</member>
+		<member name="launch_interval_sec" type="float" setter="set_launch_interval_sec" getter="get_launch_interval_sec" default="0.0">
+			The time between two bullets of one launch: a salvo that leaves one by one. 0 = all at once.
+		</member>
+		<member name="launch_min_hold_sec" type="float" setter="set_launch_min_hold_sec" getter="get_launch_min_hold_sec" default="0.0">
+			How long a bullet stays seated before it may leave.
+		</member>
+		<member name="launch_order" type="int" setter="set_launch_order" getter="get_launch_order" enum="BulletFormation2D.LaunchOrder" default="0">
+			Who leaves first when not everybody does. See [enum LaunchOrder].
+		</member>
+		<member name="launch_speed" type="float" setter="set_launch_speed" getter="get_launch_speed" default="0.0">
+			The speed of launched bullets. 0 = the speed they had. Bullets whose speed follows a speed curve go back to the curve.
+		</member>
+		<member name="launch_target_group" type="StringName" setter="set_launch_target_group" getter="get_launch_target_group" default="&amp;&quot;&quot;">
+			Target: every launch aims at the group member nearest to the formation (a [Node2D] in the bullets' world; never the formation or a node that carries it). While nobody is there nothing launches.
+		</member>
+		<member name="launched_life_time_sec" type="float" setter="set_launched_life_time_sec" getter="get_launched_life_time_sec" default="0.0">
+			The lifetime a bullet gets when it leaves. 0 = what is left of its own.
+		</member>
+		<member name="layout" type="int" setter="set_layout" getter="get_layout" enum="BulletFormation2D.Layout" default="0">
+			How the slots stand around the node. See [enum Layout].
+		</member>
+		<member name="max_returns" type="int" setter="set_max_returns" getter="get_max_returns" default="0">
+			How often one bullet comes back by itself; after that it stays out. 0 = no limit.
+		</member>
+		<member name="orbit_speed_degrees" type="float" setter="set_orbit_speed_degrees" getter="get_orbit_speed_degrees" default="90.0">
+			How fast the slots turn around the center, in degrees per second. Negative = counterclockwise, 0 = they stand. A Trail does not turn.
+		</member>
+		<member name="preview_color" type="Color" setter="set_preview_color" getter="get_preview_color" default="Color(0.45, 0.85, 1, 0.9)">
+			The color of the drawn slots.
+		</member>
+		<member name="preview_during_runtime" type="bool" setter="set_preview_during_runtime" getter="get_preview_during_runtime" default="false">
+			Draws them in the running game too, where the slots really are.
+		</member>
+		<member name="preview_enabled" type="bool" setter="set_preview_enabled" getter="get_preview_enabled" default="true">
+			Draws the slots in the editor (never saved, never a node).
+		</member>
+		<member name="preview_z_as_relative" type="bool" setter="set_preview_z_as_relative" getter="get_preview_z_as_relative" default="true">
+			Whether [member preview_z_index] is added to the node's own z index.
+		</member>
+		<member name="preview_z_index" type="int" setter="set_preview_z_index" getter="get_preview_z_index" default="4000">
+			The z index the slots are drawn at.
+		</member>
+		<member name="pulse_amount" type="float" setter="set_pulse_amount" getter="get_pulse_amount" default="0.0">
+			The slots breathe in and out by this share of their distance from the center (0.2 = 20 %). 0 = off. Not for a Trail.
+		</member>
+		<member name="pulse_period_sec" type="float" setter="set_pulse_period_sec" getter="get_pulse_period_sec" default="2.0">
+			How long one breath takes.
+		</member>
+		<member name="radius" type="float" setter="set_radius" getter="get_radius" default="80.0">
+			Ring: the radius of the (first) ring. 0 puts every slot on the node: one slot at radius 0 is a boomerang's hand.
+		</member>
+		<member name="reserve_slots" type="bool" setter="set_reserve_slots" getter="get_reserve_slots" default="true">
+			A launched bullet that will come back by itself keeps its slot meanwhile. Off: others may take the slot, and a returning bullet looks for a free one.
+		</member>
+		<member name="return_after_distance" type="float" setter="set_return_after_distance" getter="get_return_after_distance" default="0.0">
+			A launched bullet turns back after flying this far. 0 = never.
+		</member>
+		<member name="return_after_sec" type="float" setter="set_return_after_sec" getter="get_return_after_sec" default="0.0">
+			A launched bullet turns back after flying for this long. 0 = never. The first of [member return_after_sec], [member return_after_distance] and [member return_on_hit] that happens counts.
+		</member>
+		<member name="return_on_hit" type="bool" setter="set_return_on_hit" getter="get_return_on_hit" default="false">
+			A launched bullet turns back when it hits something and survives (piercing bullets, or [member BulletVolleyData2D.bullet_max_collision_count] 0) or bounces. A hit that ends the bullet ends it here too.
+		</member>
+		<member name="ring_count" type="int" setter="set_ring_count" getter="get_ring_count" default="1">
+			Ring: how many concentric rings share the slots, the inner ring first. What does not divide evenly goes to the outer rings.
+		</member>
+		<member name="ring_spacing" type="float" setter="set_ring_spacing" getter="get_ring_spacing" default="32.0">
+			Ring: how much further out every next ring is. Negative: further in.
+		</member>
+		<member name="slot_choice" type="int" setter="set_slot_choice" getter="get_slot_choice" enum="BulletFormation2D.SlotChoice" default="0">
+			Which free slot a bullet gets. See [enum SlotChoice].
+		</member>
+		<member name="slot_count" type="int" setter="set_slot_count" getter="get_slot_count" default="8">
+			How many slots there are, so how many bullets fit. Fewer slots than bullets: the bullets of the slots that went get the free ones, the others are handled by [member when_full]. At least 1, at most [method BulletPatterns2D.set_max_bullets_per_pattern]. The Custom layout has one slot per entry of [member custom_slots] instead.
+		</member>
+		<member name="slots_offset" type="Vector2" setter="set_slots_offset" getter="get_slots_offset" default="Vector2(0, 0)">
+			Moves the center of the slots away from the node (turning with it while [member follow_rotation] is on). Not for a Trail.
+		</member>
+		<member name="spacing" type="float" setter="set_spacing" getter="get_spacing" default="32.0">
+			The distance between neighboring slots of a Line, Wings, Grid or Trail.
+		</member>
+		<member name="swing_in_sec" type="float" setter="set_swing_in_sec" getter="get_swing_in_sec" default="0.3">
+			How long a bullet takes to pick up the formation's own motion while it flies in: it swings into a turning ring instead of being dragged along at once. 0 = at once.
+		</member>
+		<member name="travel_speed" type="float" setter="set_travel_speed" getter="get_travel_speed" default="500.0">
+			How fast bullets fly to their slot, when they join, return or change slots. It is on top of the slot's own motion, so they always arrive.
+		</member>
+		<member name="when_full" type="int" setter="set_when_full" getter="get_when_full" enum="BulletFormation2D.WhenFull" default="0">
+			What happens to bullets that find no free slot. See [enum WhenFull].
+		</member>
+		<member name="wing_angle_degrees" type="float" setter="set_wing_angle_degrees" getter="get_wing_angle_degrees" default="45.0">
+			Wings: how far each wing opens from straight behind the node. 90 = a straight line across it, more = swept forward, 0 = both wings on one line behind it (their slots then stand on each other).
+		</member>
+	</members>
+	<signals>
+		<signal name="bullet_launched">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="slot" type="int" />
+			<description>
+				A bullet left [param slot].
+			</description>
+		</signal>
+		<signal name="bullet_seated">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="slot" type="int" />
+			<param index="3" name="returned" type="bool" />
+			<description>
+				A bullet reached its slot. [param returned]: it had been launched before. Like every signal of the formation it comes once per physics frame after all bullets moved, and never for a bullet that is gone by then. The handler may launch, join, clear or free anything.
+			</description>
+		</signal>
+		<signal name="formation_emptied">
+			<description>
+				The last slot became free: everybody was launched (and keeps no slot), let go or destroyed.
+			</description>
+		</signal>
+		<signal name="formation_filled">
+			<description>
+				Every slot has its bullet seated in it.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="LAYOUT_RING" value="0" enum="Layout">
+			On a circle or an arc, or on several rings ([member radius], [member arc_degrees], [member ring_count]).
+		</constant>
+		<constant name="LAYOUT_LINE" value="1" enum="Layout">
+			In a line across the node, [member spacing] apart: the bullets stand side by side facing the node's right side.
+		</constant>
+		<constant name="LAYOUT_WINGS" value="2" enum="Layout">
+			Left and right of the node and behind it, like geese ([member spacing], [member wing_angle_degrees]).
+		</constant>
+		<constant name="LAYOUT_GRID" value="3" enum="Layout">
+			In rows of [member columns].
+		</constant>
+		<constant name="LAYOUT_TRAIL" value="4" enum="Layout">
+			One behind the other on the path the node flew, [member spacing] apart: options, a snake's tail.
+		</constant>
+		<constant name="LAYOUT_CUSTOM" value="5" enum="Layout">
+			Where [member custom_slots] says.
+		</constant>
+		<constant name="SLOT_FIRST_FREE" value="0" enum="SlotChoice">
+			The free slot with the lowest number: the layout fills in order.
+		</constant>
+		<constant name="SLOT_NEAREST" value="1" enum="SlotChoice">
+			The free slot nearest to the bullet: short ways, less crossing.
+		</constant>
+		<constant name="FULL_FLY_ON" value="0" enum="WhenFull">
+			They do not join and fly on.
+		</constant>
+		<constant name="FULL_LAUNCH_OLDEST" value="1" enum="WhenFull">
+			The bullet seated longest is launched and the new one takes its slot.
+		</constant>
+		<constant name="FACE_OUTWARD" value="0" enum="Facing">
+			Away from the center.
+		</constant>
+		<constant name="FACE_INWARD" value="1" enum="Facing">
+			Toward the center.
+		</constant>
+		<constant name="FACE_TRAVEL" value="2" enum="Facing">
+			The way the slot moves: along the circle while the formation turns, else the way the node flies.
+		</constant>
+		<constant name="FACE_FORWARD" value="3" enum="Facing">
+			The way the node looks (its right side).
+		</constant>
+		<constant name="FACE_KEEP" value="4" enum="Facing">
+			The way it looked when it joined.
+		</constant>
+		<constant name="LAUNCH_OUTWARD" value="0" enum="LaunchAim">
+			Away from the center.
+		</constant>
+		<constant name="LAUNCH_FORWARD" value="1" enum="LaunchAim">
+			The way the node looks (its right side).
+		</constant>
+		<constant name="LAUNCH_TRAVEL" value="2" enum="LaunchAim">
+			The way the slot moves: bullets fly off a turning ring like from a sling.
+		</constant>
+		<constant name="LAUNCH_AT_TARGET" value="3" enum="LaunchAim">
+			At the nearest member of [member launch_target_group].
+		</constant>
+		<constant name="LAUNCH_KEEP" value="4" enum="LaunchAim">
+			The way each bullet looks.
+		</constant>
+		<constant name="ORDER_SLOT" value="0" enum="LaunchOrder">
+			Slot 0 first.
+		</constant>
+		<constant name="ORDER_OLDEST" value="1" enum="LaunchOrder">
+			The bullet seated longest first.
+		</constant>
+		<constant name="ORDER_NEAREST" value="2" enum="LaunchOrder">
+			The bullet nearest to the point it is launched at first; without a point, the one furthest ahead of the node.
+		</constant>
+		<constant name="AUTO_LAUNCH_OFF" value="0" enum="AutoLaunch">
+			Only [method launch] launches.
+		</constant>
+		<constant name="AUTO_LAUNCH_INTERVAL" value="1" enum="AutoLaunch">
+			[member auto_launch_count] bullets every [member auto_launch_interval_sec].
+		</constant>
+		<constant name="AUTO_LAUNCH_WHEN_FULL" value="2" enum="AutoLaunch">
+			[member auto_launch_count] bullets, [member auto_launch_interval_sec] after every slot has its bullet.
+		</constant>
+		<constant name="PHASE_NONE" value="0" enum="BulletPhase">
+			Not a member of a formation.
+		</constant>
+		<constant name="PHASE_FLYING_IN" value="1" enum="BulletPhase">
+			On its way to its slot for the first time.
+		</constant>
+		<constant name="PHASE_SEATED" value="2" enum="BulletPhase">
+			In its slot.
+		</constant>
+		<constant name="PHASE_LAUNCHED" value="3" enum="BulletPhase">
+			Launched, flying by itself.
+		</constant>
+		<constant name="PHASE_RETURNING" value="4" enum="BulletPhase">
+			On its way back to a slot.
+		</constant>
+	</constants>
+</class>

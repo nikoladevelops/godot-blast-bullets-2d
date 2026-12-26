@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/editor_smoke/formation_preview_probe.gd" id="1_probe"]
+
+[node name="FormationPreviewSmoke" type="Node2D"]
+
+[node name="BulletFormation2D" type="BulletFormation2D" parent="."]
+slot_count = 6
+
+[node name="Probe" type="Node" parent="."]
+script = ExtResource("1_probe")

@@ -302,6 +302,7 @@ void BulletVolley2D::release_life() {
 		follow_detector.reset(); // homing_follow's targets
 		flock_set_config(nullptr); // the flock (and the factory's armed count)
 		clash_set_config(nullptr); // the clash rules (and the factory's armed count)
+		formation_drop();
 		split_arm(nullptr, Ref<BulletVolleyData2D>(), 0); // the chain and the spawn data copy
 		split_counts.clear(); // what this life spent (split_arm keeps it across re-arming)
 		split_timer_fired_chain = 0;
@@ -891,6 +892,7 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 	const bool fresh_life = wake_is_fresh_life(bullet_index);
 	own_life_on_wake(bullet_index);
 	emitter_on_wake(bullet_index, fresh_life);
+	formation_on_wake(bullet_index, fresh_life);
 	// A woken bullet splits again (max_splits_per_bullet counts one life).
 	if (bullet_index < (int)split_counts.size()) {
 		split_counts[bullet_index] = 0;
@@ -1219,6 +1221,7 @@ void BulletVolley2D::reset_bullet_runtime_state(int bullet_index) {
 	if (bullet_index < (int)clash_hits.size()) {
 		clash_hits[bullet_index] = 0;
 	}
+	formation_release_bullet(bullet_index);
 	// The fall speed and the bounce frame (drift) are gone: report it at once.
 	refresh_velocity_if_cached(bullet_index);
 }

@@ -16,7 +16,7 @@ const PLUGIN_CLASSES: Array[StringName] = [
 	&"BulletWobbleData2D", &"VolleyPoolKey2D", &"BulletAttachment2D", &"BulletPatterns2D",
 	&"BulletFactory2D", &"BulletVolleyDebugger2D", &"BulletVolleyData2D", &"BulletVolley2D",
 	&"BulletSpawner2D", &"GrazeZone2D",
-	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D",
+	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D", &"BulletFormation2D",
 	&"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"BulletModifiers2D", &"LaserData2D", &"LaserVolley2D", &"LaserSpawner2D",
 ]
 const AMOUNTS := [-1, 0, 1, 2, 7, 24, 10001]
@@ -74,6 +74,7 @@ func _ready() -> void:
 		"sound": _snap_sound,
 		"flock": _snap_flock,
 		"split": _snap_split,
+		"formation": _snap_formation,
 		"lasers": _snap_lasers,
 	}
 	for section_name in sections:
@@ -600,6 +601,9 @@ func _snap_setters(section: String) -> void:
 	sp.set_shooting_enabled(false)
 	_probe_setters(section, "BulletSpawner2D", sp)
 	sp.free()
+	var formation := BulletFormation2D.new()
+	_probe_setters(section, "BulletFormation2D", formation)
+	formation.free()
 	var factory := BulletFactory2D.new()
 	add_child(factory)
 	await get_tree().process_frame
@@ -1203,6 +1207,53 @@ func _flock_run(section: String, factory: BulletFactory2D, label: String, volley
 	_rec(section, label + "#stats", factory.debug_get_flock_stats().keys())
 	factory.free_active_bullets()
 	cap.take()
+
+
+## Formations: every layout, facing and launch aim over a deterministic life
+## (join, orbit, launch two, come back), poses, slots and phases per bullet.
+func _snap_formation(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cases := {}
+	for layout in 6:
+		cases["layout_%d" % layout] = {"layout": layout, "custom_slots": PackedVector2Array([Vector2(10, 0), Vector2(-20, 8), Vector2(0, 40)])}
+	for facing in 5:
+		cases["facing_%d" % facing] = {"facing": facing}
+	for aim in 5:
+		cases["aim_%d" % aim] = {"launch_aim": aim, "launch_target_group": &"snap_formation"}
+	cases["rings"] = {"ring_count": 2, "alternate_rings": true, "pulse_amount": 0.4}
+	cases["ranks"] = {"close_ranks": true, "slot_choice": 1}
+	var target := Node2D.new()
+	target.position = Vector2(400, 90)
+	target.add_to_group(&"snap_formation")
+	add_child(target)
+	for label: String in cases:
+		var f := BulletFormation2D.new()
+		f.slot_count = 6
+		f.return_after_distance = 60.0
+		for knob: String in cases[label]:
+			f.set(knob, cases[label][knob])
+		add_child(f)
+		var v: BulletVolley2D = factory.spawn_volley(H.make_flight_data(_flock_cloud(6, 7), 120.0, 60.0))
+		f.join(v)
+		for step in 90:
+			f.position.x += 1.0
+			factory.debug_advance_time(TRACE_STEP)
+			if step == 40:
+				f.launch(2)
+			if step == 60:
+				v.clear_bullet(3)
+			if step % 15 == 14:
+				_rec(section, "%s#t%d" % [label, step + 1], [_volley_state(v),
+						range(6).map(func(i: int) -> Array: return [v.bullet_get_formation_slot(i), v.bullet_get_formation_phase(i)]), Array(f.get_slot_positions())])
+		v.clear_all_bullets()
+		f.free()
+	target.free()
+	factory.reset()
+	factory.queue_free()
+	await get_tree().process_frame
 
 
 func _snap_flock(section: String) -> void:

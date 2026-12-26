@@ -397,6 +397,9 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 			if (volley->clash_config != nullptr || !volley->clash_hits.empty()) {
 				return fail("pooled volley still clashes" + at);
 			}
+			if (volley->formation != nullptr || !volley->formation_seats.empty()) {
+				return fail("pooled volley still belongs to a formation" + at);
+			}
 			if (volley->split_config != nullptr || volley->split_spawn_data.is_valid() || volley->split_arming_cache != nullptr || !volley->split_counts.empty()) {
 				return fail("pooled volley still splits" + at);
 			}

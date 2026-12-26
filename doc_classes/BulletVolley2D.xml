@@ -953,6 +953,20 @@
 				Integrated fall speed magnitude for the specified bullet. 0 when gravity never integrated there.
 			</description>
 		</method>
+		<method name="bullet_get_formation_phase" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				What the bullet is doing for its [BulletFormation2D]: see [enum BulletFormation2D.BulletPhase].
+			</description>
+		</method>
+		<method name="bullet_get_formation_slot" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				The slot of the bullet in its [BulletFormation2D], or -1: it belongs to none, or it was launched and keeps none.
+			</description>
+		</method>
 		<method name="bullet_get_gravity" qualifiers="const">
 			<return type="Vector2" />
 			<param index="0" name="bullet_index" type="int" />
@@ -1975,6 +1989,12 @@
 				Base tint the fade tick multiplies. Snapshotted from spawn data on every spawn/enable; change it here at runtime (not through the CanvasItem setter, which the next fade tick would overwrite while any fade is configured).
 			</description>
 		</method>
+		<method name="get_formation" qualifiers="const">
+			<return type="BulletFormation2D" />
+			<description>
+				The [BulletFormation2D] this volley's bullets belong to, or null.
+			</description>
+		</method>
 		<method name="get_graze_zones" qualifiers="const">
 			<return type="Array" />
 			<description>
@@ -2230,6 +2250,13 @@
 			<return type="bool" />
 			<description>
 				Returns [code]true[/code] while this volley has a live life: spawned (or woken) and holding at least one bullet. False once it is parked ([method is_parked]) or pooled ([method is_pooled]): check it before acting on a handle you kept.
+			</description>
+		</method>
+		<method name="leave_formation">
+			<return type="void" />
+			<param index="0" name="bullet_index" type="int" default="-1" />
+			<description>
+				Takes one bullet (or with -1 all of them) out of its [BulletFormation2D]: it flies on by itself from where it is and its slot is free. Nothing happens to bullets that belong to none.
 			</description>
 		</method>
 		<method name="play_effect_animation">

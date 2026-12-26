@@ -238,6 +238,9 @@ ShotRefusal2D BulletSpawner2D::shot_preflight(BulletFactory2D *factory) {
 	if (max_live_bullets > 0 && get_active_live_bullet_count() >= max_live_bullets) {
 		return ShotRefusal2D::refuse(String(), StringName("over_budget"), true);
 	}
+	if (formation_room() <= 0) {
+		return ShotRefusal2D::refuse(String(), StringName("formation_full"), true);
+	}
 	return ShotRefusal2D();
 }
 
@@ -312,6 +315,13 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	};
 	const Ref<BulletVolleyData2D> volley_data = shot_volley_data;
 	BulletFactory2D *factory = nullptr;
+	const int room = formation_room();
+	if (room <= 0) { // user code of the pattern (get_velocity) filled it
+		return refuse_shot(String(), StringName("formation_full"), true);
+	}
+	if (transforms.size() > (size_t)room) {
+		transforms.resize((size_t)room);
+	}
 	// The per-bullet speed roll, after the placement rolls (same draw order).
 	if (speed_roll_active()) {
 		roll_speed_factors(transforms.size());
@@ -418,6 +428,7 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	apply_volley_clash(bullets);
 	apply_volley_split(bullets, volley_data);
 	apply_volley_emitter(bullets);
+	apply_volley_formation(bullets);
 	// Last-chance hook on the freshly spawned, stamped volley (before the
 	// muzzle offset, homing and orbit are configured): handlers may tweak the
 	// live instance (speeds, custom data) or drop it via queue_free().
@@ -680,6 +691,9 @@ void BulletSpawner2D::append_setup_warnings(PackedStringArray &out) const {
 				out.push_back("split_data can turn one fired bullet into " + amount + " bullets over its generations (more than five full patterns): expect heavy frames. Lower the stage counts or max_depth, or spread the spawns with BulletFactory2D.split_max_children_per_sweep.");
 			}
 		}
+	}
+	if (!formation_path.is_empty() && is_inside_tree() && get_formation() == nullptr) {
+		out.push_back("formation_path does not point at a BulletFormation2D: the bullets fly on their own.");
 	}
 	if (emitter_enabled) {
 		const PatternSpawner2D *tpl = get_emitter_template();

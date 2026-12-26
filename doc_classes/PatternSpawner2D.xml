@@ -5139,7 +5139,7 @@
 		<signal name="volley_skipped">
 			<param index="0" name="reason" type="StringName" />
 			<description>
-				Fired whenever a shot does not produce a volley, with the reason: "no_factory", "no_spawn_data", "no_transforms" (empty pattern), "no_aimed_target" (nobody in [member BulletSpawner2D.helper_aimed_target_group]), "over_budget" (max_live_bullets), "outside_despawn_bounds" (the muzzle is outside the factory's despawn bounds, see [member BulletSpawner2D.shoot_outside_despawn_bounds]), "outside_fire_arc" (homing fire arc), "factory_refused" (the factory rejected the spawn) or "dropped" (a handler freed or took over the volley before it was configured). Games can fall back on these instead of reading the log.
+				Fired whenever a shot does not produce a volley, with the reason: "no_factory", "no_spawn_data", "no_transforms" (empty pattern), "no_aimed_target" (nobody in [member BulletSpawner2D.helper_aimed_target_group]), "over_budget" (max_live_bullets), "formation_full" (every slot of [member BulletSpawner2D.formation_path] is taken), "outside_despawn_bounds" (the muzzle is outside the factory's despawn bounds, see [member BulletSpawner2D.shoot_outside_despawn_bounds]), "outside_fire_arc" (homing fire arc), "factory_refused" (the factory rejected the spawn) or "dropped" (a handler freed or took over the volley before it was configured). Games can fall back on these instead of reading the log.
 			</description>
 		</signal>
 		<signal name="volley_telegraphed">

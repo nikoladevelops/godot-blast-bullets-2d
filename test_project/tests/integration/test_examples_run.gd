@@ -415,6 +415,28 @@ func test_the_flock_switch_reaches_bullets_in_flight() -> void:
 	await idle(2)
 
 
+func test_the_blades_fill_fly_out_and_come_back() -> void:
+	var scene := await _play("res://examples/17_formation.tscn")
+	var blades: BulletFormation2D = scene.get_node("Player/Blades")
+	for i in 400:
+		await idle(1)
+		if blades.is_full() and blades.get_seated_count() == 8:
+			break
+	assert_eq(blades.get_seated_count(), 8, "the gun filled the ring")
+	watch_signals(blades)
+	watch_signals(scene.get_node("Turret/Halo"))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	_viewport.push_input(click)
+	for i in 300:
+		await idle(1)
+	assert_signal_emit_count(blades, "bullet_launched", 8, "one click throws all eight")
+	assert_gt(blades.get_seated_count(), 5, "and they are back (or replaced)")
+	assert_signal_emitted(scene.get_node("Turret/Halo"), "formation_filled", "the halo fills up")
+	assert_gt(get_signal_emit_count(scene.get_node("Turret/Halo"), "bullet_launched"), 10, "and launches by itself")
+
+
 func test_bullets_bounce_off_the_walls() -> void:
 	var scene := await _play("res://examples/12_bounce_and_sound.tscn")
 	for i in 400:
