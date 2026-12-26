@@ -75,18 +75,6 @@
 				Ends the laser: fading ([param fade]) or at once. Its contacts end and the phase is announced on the next tick (at once when the laser finishes inside the current tick: every phase it entered is announced before [signal BulletFactory2D.laser_finished]). Safe from handlers.
 			</description>
 		</method>
-		<method name="get_active_time_left" qualifiers="const">
-			<return type="float" />
-			<description>
-				Seconds of the active phase left (its whole length before it started, 0 when it lasts until ended or is over).
-			</description>
-		</method>
-		<method name="get_anchor" qualifiers="const">
-			<return type="Node2D" />
-			<description>
-				Returns the node the muzzles follow, or [code]null[/code].
-			</description>
-		</method>
 		<method name="get_beam_angle" qualifiers="const">
 			<return type="float" />
 			<param index="0" name="beam_index" type="int" />
@@ -175,12 +163,6 @@
 				Returns the width drawn now: the warning width while charging, else [member LaserData2D.width] scaled by the growing or fading phase.
 			</description>
 		</method>
-		<method name="get_custom_data" qualifiers="const">
-			<return type="Variant" />
-			<description>
-				The game data of this laser: [member LaserData2D.custom_data], or what [method set_custom_data] stored since (null when none). Readable in every laser signal handler.
-			</description>
-		</method>
 		<method name="get_graze_zones" qualifiers="const">
 			<return type="Array" />
 			<description>
@@ -203,12 +185,6 @@
 			<return type="Vector2" />
 			<description>
 				The velocity this laser's shot handed to it (px/s): its [LaserSpawner2D]'s movement velocity times [member LaserSpawner2D.movement_velocity_inherit_factor] while [member LaserSpawner2D.inherit_movement_velocity] is on, or the emitting bullet's velocity for an emitter shot; zero for [method BulletFactory2D.spawn_laser] and on a pooled laser. Bolt and curvy heads drift with it (each bounces its own copy at reflections); beams ignore it.
-			</description>
-		</method>
-		<method name="get_laser_data" qualifiers="const">
-			<return type="LaserData2D" />
-			<description>
-				Returns the laser's data.
 			</description>
 		</method>
 		<method name="get_life_id" qualifiers="const">
@@ -240,12 +216,6 @@
 			<param index="0" name="beam_index" type="int" />
 			<description>
 				Returns the targets beam [param beam_index] touches now, nearest first.
-			</description>
-		</method>
-		<method name="get_time_scale" qualifiers="const">
-			<return type="float" />
-			<description>
-				This laser's own clock factor (see [method set_time_scale]).
 			</description>
 		</method>
 		<method name="graze_clear">
@@ -325,20 +295,6 @@
 				Whether [method track] steers this laser's targets.
 			</description>
 		</method>
-		<method name="set_active_time_left">
-			<return type="void" />
-			<param index="0" name="seconds" type="float" />
-			<description>
-				Sets the seconds of the active phase left (before it started: its length). 0 = until ended. Must be finite and &gt;= 0.
-			</description>
-		</method>
-		<method name="set_anchor">
-			<return type="void" />
-			<param index="0" name="anchor" type="Variant" />
-			<description>
-				Makes the muzzles follow [param anchor] from where they are now ([code]null[/code] = stay); a running sweep goes on unchanged. An anchor outside the tree is ridden once it enters, from where the beams are then. A freed node is refused with an error.
-			</description>
-		</method>
 		<method name="set_beam_angle">
 			<return type="void" />
 			<param index="0" name="beam_index" type="int" />
@@ -355,25 +311,11 @@
 				Sets the target of beam [param beam_index] for Track and Lock On: a [Node2D], a [Vector2] position, or [code]null[/code] (no target).
 			</description>
 		</method>
-		<method name="set_custom_data">
-			<return type="void" />
-			<param index="0" name="value" type="Variant" />
-			<description>
-				Stores any value with this laser (damage, team, an owner dictionary...) for signal handlers to read, in place of the [member LaserData2D.custom_data] it was fired with. The pool drops it when the laser finishes, together with metadata, groups and child nodes a script added (child nodes are freed); a finished laser refuses it (a stale handle).
-			</description>
-		</method>
 		<method name="set_targets">
 			<return type="void" />
 			<param index="0" name="targets" type="Array" />
 			<description>
 				Sets every beam's target: beam [code]i[/code] takes [code]targets[i % size][/code] (a [Node2D] or a [Vector2]). An empty array clears them. Targets steer only a laser whose [member LaserData2D.aim] is Track or Lock On: on a Pattern laser they are kept (for a later aim change) and the first one per life warns.
-			</description>
-		</method>
-		<method name="set_time_scale">
-			<return type="void" />
-			<param index="0" name="time_scale" type="float" />
-			<description>
-				Sets this laser's own clock factor (1 = normal, 0 = frozen alone): it multiplies [member BulletFactory2D.time_scale] and the owner spawner's [member LaserSpawner2D.time_scale], so its phases, heads, sweeps, hit intervals and followed sounds run on it. Finite and &gt;= 0, else one error and the old value is kept; refused on a pooled or never-fired laser. Every new life starts at 1.
 			</description>
 		</method>
 		<method name="sound_get_effects" qualifiers="const">
@@ -420,6 +362,23 @@
 			</description>
 		</method>
 	</methods>
+	<members>
+		<member name="active_time_left" type="float" setter="set_active_time_left" getter="get_active_time_left">
+			Seconds until the laser stops hitting and fades. 0 = until ended.
+		</member>
+		<member name="anchor" type="Node2D" setter="set_anchor" getter="get_anchor">
+			The node the beams ride (null: they stay where they were fired, or the node is gone). Setting it keeps every beam where it is now.
+		</member>
+		<member name="custom_data" type="Variant" setter="set_custom_data" getter="get_custom_data">
+			Anything of yours: its damage, who fired it. Starts as [member LaserData2D.custom_data] and is dropped when the laser goes back to the pool.
+		</member>
+		<member name="laser_data" type="LaserData2D" setter="" getter="get_laser_data">
+			The data the laser was fired with (read only). It is shared: a change reaches every laser that uses it.
+		</member>
+		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale">
+			How fast this laser lives: 0.5 = half speed, 0 = frozen. On top of the factory's and the spawner's time scales. Every life starts with 1.
+		</member>
+	</members>
 	<constants>
 		<constant name="PHASE_CHARGING" value="0" enum="LaserPhase">
 			The warning line: no hits.

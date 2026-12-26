@@ -2085,12 +2085,6 @@
 				Cached SpriteFrames source of the playing animation. The bake is a snapshot: later edits to the resource need a replay via [method play_sprite_animation] or [method play_sprite_animation_name]. Playing on a pooled (inactive) instance applies immediately but is discarded by the next pool-reuse bake.
 			</description>
 		</method>
-		<method name="get_time_scale" qualifiers="const">
-			<return type="float" />
-			<description>
-				This volley's own clock factor (see [method set_time_scale]).
-			</description>
-		</method>
 		<method name="graze_clear">
 			<return type="void" />
 			<description>
@@ -2584,13 +2578,6 @@
 				Seeks the sprite animation to [param frame] like [member AnimatedSprite2D.frame]: the frame shows at once for its full duration and the animation plays on from there. A stopped animation stays stopped on the chosen frame; a finished one plays again and emits [signal sprite_animation_finished] again when it ends. Out of range, or no animation baked, is refused with an error and returns false.
 			</description>
 		</method>
-		<method name="set_time_scale">
-			<return type="void" />
-			<param index="0" name="time_scale" type="float" />
-			<description>
-				Sets this volley's own clock factor (1 = normal, 0 = frozen alone): it multiplies [member BulletFactory2D.time_scale] and the owner spawner's [member BulletSpawner2D.time_scale], so its ticks, lifetime, custom timers, attachments and followed sounds run on it. Finite and &gt;= 0, else one error and the old value is kept; refused on a pooled volley. Every new life starts at 1.
-			</description>
-		</method>
 		<method name="shared_homing_deque_check_current_target_type" qualifiers="const">
 			<return type="int" enum="BulletVolley2D.HomingType" />
 			<description>
@@ -3003,6 +2990,9 @@
 		</member>
 		<member name="shared_movement_pattern_repeat" type="bool" setter="set_shared_movement_pattern_repeat" getter="get_shared_movement_pattern_repeat" default="true">
 			Whether the shared movement pattern repeats instead of stopping at the end of the curve.
+		</member>
+		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale">
+			How fast this volley lives: 0.5 = half speed, 0 = frozen. On top of the factory's and the spawner's time scales. Every life starts with 1.
 		</member>
 	</members>
 	<signals>

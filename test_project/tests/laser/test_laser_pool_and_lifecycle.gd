@@ -525,3 +525,28 @@ func test_area_enders_skip_a_queued_laser() -> void:
 	l.queue_free()
 	assert_eq(factory.end_lasers_in_circle(Vector2(100, 0), 5.0, false), 0, "a queued laser is not ended again")
 	assert_eq(factory.end_lasers_in_rect(Rect2(90, -5, 20, 10), false), 0, "nor by the rect")
+
+
+## What a script reads and writes on a flying laser or volley are properties
+## too (laser.time_scale = 0.5), never saved and not in the inspector.
+func test_flying_lasers_and_volleys_have_properties_for_scripts() -> void:
+	var t: Array[Transform2D] = [Transform2D()]
+	var d := H.make_laser(0.0, 0.0, 5.0)
+	var l := factory.spawn_laser(d, t)
+	l.time_scale = 0.5
+	l.custom_data = {"damage": 3}
+	l.active_time_left = 0.25
+	assert_eq([l.laser_data, l.time_scale, l.custom_data["damage"]], [d, 0.5, 3], "read back")
+	assert_null(l.anchor, "rides nothing yet")
+	var ship: Node2D = add(Node2D.new())
+	l.anchor = ship
+	assert_eq(l.get_anchor(), ship, "the setter behind it")
+	step_factory(9, 0.0625) # 0.28 s of its own time
+	assert_false(l.is_hitting(), "ended after the 0.25 s it had left")
+	var v := quick_volley()
+	v.time_scale = 0.25
+	assert_eq(v.get_time_scale(), 0.25, "the volley's twin")
+	for node: Object in [l, v]:
+		for p in node.get_property_list():
+			if p.name in ["laser_data", "anchor", "time_scale", "active_time_left", "custom_data"]:
+				assert_eq(p.usage & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_EDITOR), 0, "%s is for scripts" % p.name)

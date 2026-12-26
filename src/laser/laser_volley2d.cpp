@@ -1471,6 +1471,13 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_sound_armed"), &LaserVolley2D::is_sound_armed);
 	ClassDB::bind_method(D_METHOD("sound_set_effects", "effects", "listener_group"), &LaserVolley2D::sound_set_effects, DEFVAL(Variant()));
 
+	// For scripts only: a laser is made by its factory, never saved or edited.
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "laser_data", PROPERTY_HINT_RESOURCE_TYPE, "LaserData2D", PROPERTY_USAGE_NONE), "", "get_laser_data");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "anchor", PROPERTY_HINT_NODE_TYPE, "Node2D", PROPERTY_USAGE_NONE), "set_anchor", "get_anchor");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "time_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_time_scale", "get_time_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "active_time_left", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_active_time_left", "get_active_time_left");
+	ADD_PROPERTY(PropertyInfo(Variant::NIL, "custom_data", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NIL_IS_VARIANT), "set_custom_data", "get_custom_data");
+
 	BIND_ENUM_CONSTANT(PHASE_CHARGING);
 	BIND_ENUM_CONSTANT(PHASE_GROWING);
 	BIND_ENUM_CONSTANT(PHASE_ACTIVE);
