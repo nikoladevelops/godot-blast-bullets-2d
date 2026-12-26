@@ -267,7 +267,7 @@ BulletZone2D::Sight *BulletZone2D::sight_of(uint64_t factory_id) {
 	return nullptr;
 }
 
-bool BulletZone2D::begin_look(uint64_t factory_id, uint64_t pass, ZoneLook2D &r_look) {
+bool BulletZone2D::begin_look(uint64_t factory_id, uint64_t pass, double longest_way, ZoneLook2D &r_look) {
 	ZoneShape2D now;
 	if (!read_shape(now)) {
 		sights.clear();
@@ -286,7 +286,7 @@ bool BulletZone2D::begin_look(uint64_t factory_id, uint64_t pass, ZoneLook2D &r_
 	}
 	const bool moved_here = follows && !sight->jumped && sight->shape.circle == now.circle;
 	sight->jumped = false;
-	r_look.set_path(moved_here ? sight->shape : now, now);
+	r_look.set_path(moved_here ? sight->shape : now, now, longest_way);
 	r_look.swept = true;
 	r_look.count_bullet_size = settings.count_bullet_size;
 	r_look.solid = settings.response == RESPONSE_REFLECT;

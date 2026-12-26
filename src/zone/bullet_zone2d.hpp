@@ -131,7 +131,7 @@ public:
 	bool read_field(ZoneFieldRules2D &r_rules) const;
 	// This pass's look for one factory (false: nothing to look with), the
 	// marks it keeps on that factory's volleys, and the end of the look.
-	bool begin_look(uint64_t factory_id, uint64_t pass, ZoneLook2D &r_look);
+	bool begin_look(uint64_t factory_id, uint64_t pass, double longest_way, ZoneLook2D &r_look);
 	const ZoneMarks2D *find_marks(uint64_t factory_id, const ZoneVolley2D &seen, uint64_t pass);
 	ZoneMarks2D &marks_for(uint64_t factory_id, const ZoneVolley2D &seen, uint64_t pass);
 	void end_look(uint64_t factory_id, uint64_t pass);

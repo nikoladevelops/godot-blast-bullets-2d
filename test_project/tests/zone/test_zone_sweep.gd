@@ -129,6 +129,33 @@ func _run(s: int) -> int:
 	return met
 
 
+## Seen from a zone that turns, a fast bullet flies a curve: the faster it is
+## and the more the zone turns, the farther from the straight line.
+func test_a_zone_that_turns_a_little_meets_the_fastest_bullets(turn: float = use_parameters([0.0199, -0.0199, 0.3])) -> void:
+	var zone := make_zone(Vector2.ZERO, 0.0, BulletZone2D.RESPONSE_LET_THROUGH)
+	zone.shape = BulletZone2D.SHAPE_RECTANGLE
+	zone.size = Vector2(20, 100)
+	zone.count_bullet_size = false
+	var spots := range(400).map(func(i: int) -> Vector2: return Vector2(-490, 35.0 + i * 0.05)) # the edge is at 50
+	var v: BulletVolley2D = factory.spawn_volley(H.make_flight_data(H.transforms_at(spots), 0.0))
+	var met := {}
+	zone.bullets_entered.connect(func(_v: BulletVolley2D, bullets: PackedInt32Array, _at: PackedVector2Array) -> void:
+		for i in bullets: met[i] = true)
+	step_factory()
+	v.all_bullets_set_speed(58800.0)
+	zone.rotation = turn
+	step_factory()
+	var way := {"circle": false, "half": zone.size * 0.5, "from": Vector2.ZERO, "to": Vector2.ZERO, "angle_from": 0.0, "angle_to": turn}
+	var wrong: Array[String] = []
+	var now := origins(v)
+	for i in 400:
+		var gap := _closest(way, spots[i], now[i])
+		if absf(gap) > 0.1 and met.has(i) != (gap < 0.0):
+			wrong.append("y %.2f: %.2f px, met: %s" % [spots[i].y, gap, met.has(i)])
+	assert_eq(wrong.size(), 0, "\n".join(wrong.slice(0, 5)))
+	assert_between(met.size(), 100, 390, "some fly past it")
+
+
 func test_a_fast_bullet_never_skips_a_thin_wall() -> void:
 	var wall := make_zone(Vector2(500, 0))
 	wall.shape = BulletZone2D.SHAPE_RECTANGLE

@@ -76,7 +76,8 @@ struct ZoneLook2D {
 	bool count_bullet_size = true;
 	bool solid = false; // also the bullets that are in the zone still
 
-	void set_path(const ZoneShape2D &p_before, const ZoneShape2D &p_now);
+	// longest_way: of any bullet it may meet.
+	void set_path(const ZoneShape2D &p_before, const ZoneShape2D &p_now, double longest_way);
 	// The zone along its way, close enough that nothing fits between two.
 	std::vector<ZoneShape2D> stops() const;
 	std::vector<ZoneShape2D> poses(int steps) const;

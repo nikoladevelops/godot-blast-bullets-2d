@@ -151,10 +151,14 @@ bool BulletFactory2D::run_zone_pass() {
 	if (!zones.empty()) {
 		measure_volleys_for_zones(seen);
 	}
+	double longest_way = 0.0;
+	for (const ZoneVolley2D &entry : seen) {
+		longest_way = MAX(longest_way, entry.longest_way);
+	}
 	for (const uint64_t id : zones) {
 		BulletZone2D *zone = zone_by_id(id);
 		ZoneLook2D look;
-		if (zone == nullptr || !zone->is_on() || !zone_is_here(*zone) || !zone->has_answer() || !zone->begin_look(self_id, zone_passes, look)) {
+		if (zone == nullptr || !zone->is_on() || !zone_is_here(*zone) || !zone->has_answer() || !zone->begin_look(self_id, zone_passes, longest_way, look)) {
 			continue;
 		}
 		int answered = 0;
@@ -182,7 +186,7 @@ int BulletFactory2D::zone_pulse(BulletZone2D &zone) {
 	if (!zone.is_usable() || !zone.read_shape(look.now)) {
 		return 0;
 	}
-	look.set_path(look.now, look.now);
+	look.set_path(look.now, look.now, 0.0);
 	look.count_bullet_size = zone.get_settings().count_bullet_size;
 	look.solid = zone.get_settings().response == BulletZone2D::RESPONSE_REFLECT;
 	std::vector<ZoneVolley2D> seen;
