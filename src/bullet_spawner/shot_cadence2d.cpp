@@ -37,7 +37,7 @@ double ShotCadence2D::next_shoot_interval() const {
 	// in _process absorbs the rest instead of hot-looping).
 	const double base_interval = roll_range(shoot_interval_sec, shoot_interval_max_sec, 1);
 	if (reload_jitter_sec <= 0.0 || !Math::is_finite(reload_jitter_sec)) {
-		return base_interval;
+		return at_fire_rate(base_interval);
 	}
 	RandomNumberGenerator &r = rng();
 	if (reload_jitter_seed != 0) {
@@ -53,7 +53,7 @@ double ShotCadence2D::next_shoot_interval() const {
 		jitter_rng_randomized = true;
 	}
 	const double jitter = r.randf_range(-reload_jitter_sec, reload_jitter_sec);
-	return Math::max(0.001, base_interval + jitter);
+	return at_fire_rate(Math::max(0.001, base_interval + jitter));
 }
 
 } // namespace BlastBullets2D

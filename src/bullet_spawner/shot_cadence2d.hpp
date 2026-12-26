@@ -55,6 +55,10 @@ struct ShotCadence2D {
 	double reload_jitter_sec = 0.0;
 	int reload_jitter_seed = 0;
 
+	// How much faster the trigger is than the settings above say (a spawner's
+	// modifiers): divides the shoot and burst intervals.
+	double fire_rate = 1.0;
+
 	// ---- Auto fire state -----------------------------------------------------
 	// Countdown to the next volley.
 	double shoot_time_left = 0.0;
@@ -158,7 +162,7 @@ struct ShotCadence2D {
 	// the settings can still roll (interval, its max, the reload jitter): the
 	// same values never cut a rolled wait. The initial delay is not an interval.
 	void clamp_wait_to_settings() {
-		const double longest = Math::max(shoot_interval_sec, shoot_interval_max_sec) + Math::max(reload_jitter_sec, 0.0);
+		const double longest = at_fire_rate(Math::max(shoot_interval_sec, shoot_interval_max_sec) + Math::max(reload_jitter_sec, 0.0));
 		if (!shoot_initial_wait && shoot_time_left > longest) {
 			shoot_time_left = longest;
 		}
@@ -175,10 +179,12 @@ struct ShotCadence2D {
 	// The next auto wait: the interval (range) +/- the reload jitter,
 	// floored at 1 ms.
 	double next_shoot_interval() const;
-	double next_burst_interval() const { return roll_range(burst_interval_sec, burst_interval_max_sec, 2); }
+	double next_burst_interval() const { return at_fire_rate(roll_range(burst_interval_sec, burst_interval_max_sec, 2)); }
 	double next_telegraph() const { return roll_range(telegraph_sec, telegraph_max_sec, 3); }
 
 private:
+	// Floored at 1 ms like the jittered interval.
+	double at_fire_rate(double sec) const { return fire_rate == 1.0 ? sec : Math::max(0.001, sec / fire_rate); }
 	RandomNumberGenerator &rng() const;
 };
 

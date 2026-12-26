@@ -2,6 +2,7 @@
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "bullet_spawner/volley_tracker2d.hpp"
+#include "data/bullet_modifiers2d.hpp"
 
 #include <unordered_set>
 
@@ -37,6 +38,8 @@ public:
 	Ref<BulletVolleyData2D> spawn_data;
 
 	Ref<BulletVolleyData2D> get_spawn_data() const;
+	TypedArray<BulletModifiers2D> get_modifiers() const;
+	void set_modifiers(const Array &value);
 	void set_spawn_data(const Ref<BulletVolleyData2D> &new_spawn_data);
 
 	// PERFORMANCE / REPRODUCIBILITY.
@@ -589,7 +592,9 @@ public:
 	void append_setup_warnings(PackedStringArray &r_warnings) const override;
 	real_t preview_collision_ring_radius() const override;
 	bool shots_ignore_despawn_bounds() const override;
-	int64_t shot_collision_mask() const override { return spawn_data.is_valid() ? (int64_t)(uint32_t)spawn_data->get_collision_mask() : 0; }
+	int64_t shot_collision_mask() const override { return spawn_data.is_valid() ? modifier_sum.collision_mask((int64_t)(uint32_t)spawn_data->get_collision_mask()) : 0; }
+	bool pattern_modified() const override { return modifier_sum.changes_pattern(); }
+	void modify_pattern(PatternKnobs2D &knobs) const override { modifier_sum.apply_to_pattern(knobs); }
 	String shot_signal_names() const override { return "pre_shoot, homing_targets_resolved, volley_homing_configured, volley_fired, volley_skipped"; }
 	const char *payload_key() const override { return "spawn_data"; }
 	String payload_class_name() const override { return "BulletVolleyData2D"; }
@@ -612,6 +617,19 @@ protected:
 	// spawn_data whose transforms each shot overwrites.
 	Ref<BulletVolleyData2D> shot_volley_data;
 	bool speed_roll_active() const;
+	// ---- Modifiers (bullet_spawner2d_modifiers.cpp) ----
+	TypedArray<BulletModifiers2D> modifiers;
+	BulletModifierSum2D modifier_sum; // what the list adds up to right now
+	enum : uint32_t {
+		MODIFIED_PATTERN = 1,
+		MODIFIED_SIZE = 2
+	};
+	// Sums the list up again; returns which parts changed. No user code.
+	uint32_t sum_modifiers();
+	void sum_modifiers_for_shot();
+	void connect_modifiers(bool connect);
+	void _on_modifiers_changed();
+	void apply_size_modifier(std::vector<Transform2D> &transforms) const;
 	// apply_to_live_volleys, one group each (ids of the volleys changed).
 	void graze_live_volleys(std::unordered_set<uint64_t> &r_changed);
 	void sound_live_volleys(std::unordered_set<uint64_t> &r_changed);
@@ -675,6 +693,7 @@ protected:
 	// Mutable: shoot_once() is non-const but resolve paths also touch it.
 	mutable Ref<BulletVolleyData2D> cached_volley_template;
 	mutable uint64_t cached_spawn_data_id = 0;
+	BulletModifierSum2D cached_template_sum; // the modifiers worked into the template
 	void _on_spawn_data_changed();
 
 	// Retarget clock: an explicit phase verbatim, else a per-instance

@@ -557,6 +557,13 @@ void PatternSpawner2D::set_preview_pose(double spin_angle_degrees) {
 // pointer: everything is freshly resolved from paths here.
 // Deferred flush for editor-coalesced rebuilds (see rebuild_preview): runs
 // the build synchronously exactly once, bypassing re-queue.
+void PatternSpawner2D::queue_preview_rebuild() {
+	if (!preview.rebuild_queued) {
+		preview.rebuild_queued = true;
+		callable_mp_safe(this, &PatternSpawner2D::_do_queued_preview_rebuild).call_deferred();
+	}
+}
+
 void PatternSpawner2D::_do_queued_preview_rebuild() {
 	preview.rebuild_queued = false;
 	if (!preview_allowed_here()) {
@@ -689,10 +696,7 @@ void PatternSpawner2D::rebuild_preview_body() {
 	// The bypass flag below lets the deferred flush build immediately
 	// instead of re-queuing forever.
 	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && !preview.rebuild_in_progress && !preview.sync_rebuild) {
-		if (!preview.rebuild_queued) {
-			preview.rebuild_queued = true;
-			callable_mp_safe(this, &PatternSpawner2D::_do_queued_preview_rebuild).call_deferred();
-		}
+		queue_preview_rebuild();
 		return;
 	}
 	// Nested entry (user code inside the collect, undo/redo bursts,
@@ -1035,7 +1039,13 @@ void PatternSpawner2D::rebuild_preview_body() {
 			};
 			sink.track = &track;
 			sink.closed = &track_closed;
-			build_preview_track(track_in, sink);
+			if (pattern_modified()) {
+				PatternKnobs2D knobs = *this;
+				modify_pattern(knobs);
+				knobs.build_preview_track(track_in, sink);
+			} else {
+				build_preview_track(track_in, sink);
+			}
 			// Extra outline-layer rings: scaled copies of the base track
 			// about the loop center, so every ring is the same figure the
 			// volley uses (the factory scales identically around the same

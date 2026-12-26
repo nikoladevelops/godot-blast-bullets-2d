@@ -229,6 +229,7 @@ void BulletSpawner2D::roll_speed_factors(size_t count) {
 }
 
 ShotRefusal2D BulletSpawner2D::shot_preflight(BulletFactory2D *factory) {
+	sum_modifiers_for_shot();
 	if (spawn_data.is_null()) {
 		return ShotRefusal2D::refuse("BulletSpawner2D::shoot_once: no spawn_data assigned.", StringName("no_spawn_data"), true);
 	}
@@ -242,12 +243,14 @@ ShotRefusal2D BulletSpawner2D::shot_preflight(BulletFactory2D *factory) {
 
 ShotRefusal2D BulletSpawner2D::shot_prepare() {
 	// A spawn reads the data once (the transforms ride the span) and never
-	// writes it, so the user's resource goes straight to the factory. Only a
-	// split chain keeps the data for later (the children of every split): a
-	// splitting shot arms it with a spawner-owned copy, so an edit made after
-	// the shot never reaches bullets already flying. The copy is cached until
-	// an in-place edit (_on_spawn_data_changed) or a swap (set_spawn_data):
-	// duplicating cost ~30 us per shot after every edit.
+	// writes it, so the user's resource goes straight to the factory. Two
+	// kinds of shot carry a spawner-owned copy instead: a splitting one (the
+	// chain keeps the data for the children of every split, and an edit made
+	// after the shot must not reach bullets already flying) and one whose
+	// modifiers change the data (hits, bounces, lifetime, custom data). The
+	// copy is cached until the modifiers change, an in-place edit
+	// (_on_spawn_data_changed) or a swap (set_spawn_data): duplicating cost
+	// ~30 us per shot.
 	// Replacing a held Ref may drop the last one of a scripted resource whose
 	// PREDELETE frees this spawner: the drop runs as user code (queued), and
 	// a spawner gone that way fires nothing.
@@ -261,7 +264,12 @@ ShotRefusal2D BulletSpawner2D::shot_prepare() {
 		run_user_code2d([&]() { old.unref(); });
 		return !user_code_freed2d(this, self_id);
 	};
-	if (!split_enabled || split_data.is_null()) {
+	if ((!split_enabled || split_data.is_null()) && !modifier_sum.changes_data()) {
+		// A copy worked over by modifiers that are gone would keep their
+		// custom data alive.
+		if (cached_volley_template.is_valid() && cached_template_sum.changes_data() && !replace(cached_volley_template, Ref<BulletVolleyData2D>())) {
+			return ShotRefusal2D::refuse(String(), StringName("dropped"), false);
+		}
 		if (!replace(shot_volley_data, spawn_data)) {
 			return ShotRefusal2D::refuse(String(), StringName("dropped"), false);
 		}
@@ -269,13 +277,18 @@ ShotRefusal2D BulletSpawner2D::shot_prepare() {
 	}
 	Ref<BulletVolleyData2D> volley_data;
 	const uint64_t spawn_id = spawn_data->get_instance_id();
-	if (cached_volley_template.is_valid() && cached_spawn_data_id == spawn_id) {
+	if (cached_volley_template.is_valid() && cached_spawn_data_id == spawn_id && cached_template_sum.same_data(modifier_sum)) {
 		volley_data = cached_volley_template;
 	} else {
 		run_user_code2d([&]() { volley_data = Ref<BulletVolleyData2D>(Object::cast_to<BulletVolleyData2D>(spawn_data->duplicate().ptr())); });
 		if (volley_data.is_null()) {
 			return ShotRefusal2D::refuse("BulletSpawner2D::shoot_once: could not duplicate spawn_data.", StringName("no_spawn_data"), true);
 		}
+		if (user_code_freed2d(this, self_id)) { // a scripted resource's _init
+			return ShotRefusal2D::refuse(String(), StringName("dropped"), false);
+		}
+		modifier_sum.apply_to_data(**volley_data);
+		cached_template_sum = modifier_sum;
 		if (!replace(cached_volley_template, volley_data)) {
 			return ShotRefusal2D::refuse(String(), StringName("dropped"), false);
 		}
@@ -305,6 +318,13 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	} else if (!shot_speed_factors.empty()) {
 		shot_speed_factors.clear();
 	}
+	if (modifier_sum.speed_scale != 1.0) {
+		shot_speed_factors.resize(transforms.size(), 1.0f);
+		for (real_t &factor : shot_speed_factors) {
+			factor *= (real_t)modifier_sum.speed_scale;
+		}
+	}
+	apply_size_modifier(transforms);
 	if (life_time_roll_active()) {
 		roll_life_time_factors(transforms.size());
 	} else if (!shot_life_factors.empty()) {
@@ -582,6 +602,11 @@ void BulletSpawner2D::append_payload_warnings(PackedStringArray &out) const {
 	} else if (spawn_data->shown_frames().is_null() && spawn_data->mesh.is_null()) {
 		out.push_back("spawn_data has no sprite_frames (or mesh): bullets will be invisible.");
 	}
+	for (int64_t i = 0; i < modifiers.size(); ++i) {
+		if (live_object2d<BulletModifiers2D>(modifiers[i]) == nullptr) {
+			out.push_back("modifiers[" + String::num_int64(i) + "] is empty.");
+		}
+	}
 }
 
 void BulletSpawner2D::append_half_configured(uint32_t &r_bits, std::vector<String> &r_texts) const {
@@ -693,7 +718,7 @@ real_t BulletSpawner2D::preview_collision_ring_radius() const {
 			ring_r = 0.5f * h;
 		}
 	}
-	return ring_r;
+	return ring_r * (real_t)modifier_sum.size_scale;
 }
 
 bool BulletSpawner2D::shots_ignore_despawn_bounds() const {

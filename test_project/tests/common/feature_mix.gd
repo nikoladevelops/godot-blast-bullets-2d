@@ -41,7 +41,7 @@ const FEATURES := [
 	# audio
 	"sound",
 	# spawner
-	"burst", "telegraph", "spin", "muzzle_offset", "pattern_list", "spawner_movement", "max_live_bullets",
+	"burst", "telegraph", "spin", "muzzle_offset", "pattern_list", "spawner_movement", "max_live_bullets", "modifiers",
 ]
 ## A feature that only works with others on.
 const NEEDS := {"orbit": ["homing"], "retarget": ["homing"], "inherited_velocity": ["spawner_movement"]}
@@ -344,6 +344,20 @@ func _configure() -> void:
 		sp.bullet_life_time_scale_max = 1.4
 		if sp.bullet_random_seed == 0:
 			sp.bullet_random_seed = seed_value + 29
+	if has("modifiers"):
+		# Two upgrades: more, bigger, faster, longer lived, piercing.
+		var bigger := BulletModifiers2D.new()
+		bigger.extra_bullets = 3
+		bigger.size_scale = 1.25
+		bigger.extra_hits = 1
+		var faster := BulletModifiers2D.new()
+		faster.speed_scale = 1.2
+		faster.life_time_scale = 1.1
+		faster.fire_rate_scale = 1.5
+		if has("bounce"):
+			faster.extra_bounces = 1
+			faster.bounce_mask = 8
+		sp.modifiers = [bigger, faster]
 	if has("scale_in"):
 		d.scale_in_sec = 0.2
 		d.scale_in_from = 0.3
@@ -445,6 +459,8 @@ func _seen(v: Object) -> void:
 
 func _on_fired(v: BulletVolley2D, _n: int) -> void:
 	_stat("fired")
+	if v.get_amount_bullets() == N + 3:
+		_stat("upgraded_shots")
 	_seen(v)
 	if has("movement_pattern"):
 		var c := Curve2D.new()
@@ -636,6 +652,8 @@ func _evidence(f: String) -> String:
 			ok = int(stats.get("pattern_lists", 0)) > 0
 		"spawner_movement":
 			ok = float(_samples.get("spawner_moved", 0.0)) > 1.0
+		"modifiers":
+			ok = int(stats.get("upgraded_shots", 0)) > 0
 		"max_live_bullets":
 			ok = int(stats.get("skipped:over_budget", 0)) > 0
 	return "" if ok else "%s did nothing (stats %s, counts %s, samples %s)" % [f, stats, c, _samples]

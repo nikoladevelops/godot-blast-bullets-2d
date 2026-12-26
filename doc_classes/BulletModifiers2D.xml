@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletModifiers2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Upgrades for a bullet spawner: more, bigger, faster, piercing or bouncing bullets and a faster trigger.
+	</brief_description>
+	<description>
+		Changes the shots of every [BulletSpawner2D] that lists it in [member BulletSpawner2D.modifiers], without touching the spawner's own settings or its spawn data: a weapon upgrade, a timed power-up, a curse, a difficulty setting. Take it out of the list (or switch [member enabled] off) and the plain gun is back.
+		Several modifiers stack: scales multiply, extras add up, the widest [member min_bullet_angle_degrees] and the last [member custom_data] win. The same resource twice counts twice, and several spawners may share one.
+		A shot carries what the list said when it was fired: an edit counts from the next shot, bullets in flight keep what they have. The spawner's preview draws the modified pattern. Split children of a modified shot that fly with their parent's data inherit its hits, bounces, life time, custom data and size; children with their own [member BulletSplitStage2D.child_data] do not.
+		Every accepted change emits [signal Resource.changed]. Cost: none while the list is empty; with modifiers that change hits, bounces, life time or custom data the spawner fires a private copy of its spawn data, made again only when something changed.
+		[codeblock]
+		var triple_shot := BulletModifiers2D.new()
+		triple_shot.extra_bullets = 2
+		triple_shot.min_bullet_angle_degrees = 6.0
+
+		func pick_up_triple_shot() -&gt; void:
+		$Gun.modifiers.append(triple_shot)
+
+		func lose_triple_shot() -&gt; void:
+		$Gun.modifiers.erase(triple_shot)
+		[/codeblock]
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="bounce_mask" type="int" setter="set_bounce_mask" getter="get_bounce_mask" default="0">
+			The physics layers that bullets with [member extra_bounces] bounce off, on top of their own [member BulletVolleyData2D.bounce_mask]; they are added to the collision mask too. Counts only while [member extra_bounces] is above 0. Must be between 0 and 4294967295.
+		</member>
+		<member name="bullets_scale" type="float" setter="set_bullets_scale" getter="get_bullets_scale" default="1.0">
+			Multiplies [member BulletSpawner2D.helper_bullets_amount] (rounded, before [member extra_bullets] is added). At least one bullet is always left and a pattern never grows past [method BulletPatterns2D.set_max_bullets_per_pattern]. Sources whose bullets come from nodes, a list or the spawner itself (Self, Children, Custom) keep their own number. Must be finite and &gt; 0.
+		</member>
+		<member name="custom_data" type="Resource" setter="set_custom_data" getter="get_custom_data">
+			Replaces the shared custom data of the bullets ([member BulletVolleyData2D.shared_bullets_custom_data]): the damage, element or owner your hit handler reads. The last modifier in the list that has one wins; empty = the spawn data's own.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Off, this modifier counts for nothing, as if it were not in the list.
+		</member>
+		<member name="extra_bounces" type="int" setter="set_extra_bounces" getter="get_extra_bounces" default="0">
+			How many more times a bullet bounces ([member BulletVolleyData2D.bounce_max_count]), off the layers in [member bounce_mask] and the ones it already bounced off. A bullet that bounces forever still does. Bouncing off static walls needs [member BulletVolleyData2D.monitorable], like any hit on them. Must be &gt;= 0.
+		</member>
+		<member name="extra_bullets" type="int" setter="set_extra_bullets" getter="get_extra_bullets" default="0">
+			Added to the pattern's number of bullets after [member bullets_scale]; negative takes bullets away, down to one. The bullets spread over the same shape (a ring stays even, a fan keeps its angle): see [member min_bullet_angle_degrees] for a fan that opens with every bullet.
+		</member>
+		<member name="extra_hits" type="int" setter="set_extra_hits" getter="get_extra_hits" default="0">
+			How many more hits a bullet takes before it is gone ([member BulletVolleyData2D.bullet_max_collision_count]): piercing shots. Negative takes hits away, down to one. A bullet whose count is 0 (no hit ever ends it) stays that way.
+		</member>
+		<member name="fire_rate_scale" type="float" setter="set_fire_rate_scale" getter="get_fire_rate_scale" default="1.0">
+			Multiplies how often the spawner fires: the shoot interval (with its random range and reload jitter) and the burst interval are divided by it, never below a millisecond. A change counts at once, also in the middle of a wait. The telegraph and the gaps of pattern lists keep their length: they are part of the pattern. Must be finite and &gt; 0.
+		</member>
+		<member name="life_time_scale" type="float" setter="set_life_time_scale" getter="get_life_time_scale" default="1.0">
+			Multiplies [member BulletVolleyData2D.max_life_time] and [member BulletVolleyData2D.all_bullet_life_times]. Bullets that live forever still do. Must be finite and &gt; 0.
+		</member>
+		<member name="min_bullet_angle_degrees" type="float" setter="set_min_bullet_angle_degrees" getter="get_min_bullet_angle_degrees" default="0.0">
+			The smallest angle between two neighboring bullets of a Fan or Aimed pattern: a pattern that is narrower opens until they are this far apart (never past an even circle), a wider one stays as it is. It turns a gun with one straight bullet into a spread gun as soon as [member extra_bullets] adds some. The widest value in the list wins. 0 = off. Must be between 0 and 360.
+		</member>
+		<member name="size_scale" type="float" setter="set_size_scale" getter="get_size_scale" default="1.0">
+			Multiplies the size of every bullet: its look, its hitbox, its graze and flock reach. Must be finite and &gt; 0.
+		</member>
+		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
+			Multiplies every bullet's speed, top speed and acceleration, like the spawner's speed randomization. A bullet whose speed follows a speed curve keeps the curve's speed. Must be finite and &gt; 0.
+		</member>
+		<member name="spread_scale" type="float" setter="set_spread_scale" getter="get_spread_scale" default="1.0">
+			Multiplies the angle a Fan or Aimed pattern opens ([member BulletSpawner2D.helper_fan_spread], [member BulletSpawner2D.helper_aimed_spread]). Other patterns have no such angle and ignore it. Must be finite and &gt; 0.
+		</member>
+	</members>
+</class>

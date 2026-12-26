@@ -1181,6 +1181,11 @@ public:
 	// The collision mask of what a shot fires (0 = nothing assigned):
 	// BulletFactory2D.set_time_scale_for_mask slows this spawner by it.
 	virtual int64_t shot_collision_mask() const { return 0; }
+	// The pattern is generated (and previewed) from a copy of the knobs that
+	// modify_pattern changed (a bullet spawner's modifiers), never from an
+	// edited knob.
+	virtual bool pattern_modified() const { return false; }
+	virtual void modify_pattern(PatternKnobs2D &knobs) const {}
 	// The pattern-list / shoot_once_with entry key that swaps what the
 	// spawner fires (nullptr = none), its class for the error text, and the
 	// swap (false = wrong type, nothing changed).
@@ -1277,6 +1282,7 @@ protected:
 	void queue_preview_redraw();
 	void _flush_preview_redraw();
 	void _do_queued_preview_rebuild();
+	void queue_preview_rebuild(); // one deferred rebuild per frame
 
 	bool auto_shooting_active() const;
 	// Advances spin_angle_deg by delta according to spin_mode.

@@ -1108,6 +1108,7 @@ const SPAWNER_DROP_PROPS := [
 	["BulletSpawner2D", "flock", "BulletFlock2D", "flock_enabled"],
 	["BulletSpawner2D", "split_data", "BulletSplitData2D", "split_enabled"],
 	["BulletSpawner2D", "emitter", "BulletEmitterData2D", "emitter_enabled"],
+	["BulletSpawner2D", "modifiers", "BulletModifiers2D", ""],
 	["BulletSpawner2D", "graze_zones", "GrazeZone2D", "graze_enabled"],
 	["BulletSpawner2D", "sound_effects", "BulletSoundData2D", "sound_enabled"],
 	["LaserSpawner2D", "laser_data", "LaserData2D", ""],
@@ -1149,9 +1150,11 @@ func test_every_spawner_resource_property_survives_a_predelete_that_frees_the_sp
 				hostile.texture_size = Vector2(8, 8)
 			if hostile is LaserData2D:
 				hostile.active_sec = 0.5
+			if hostile is BulletModifiers2D:
+				hostile.extra_hits = 1
 			if hostile is BulletEmitterData2D:
 				sp.set("emitter_spawner_path", sp.get_path_to(tpl))
-			var is_array: bool = row[1] in ["graze_zones", "sound_effects"]
+			var is_array: bool = row[1] in ["graze_zones", "sound_effects", "modifiers"]
 			sp.set(row[1], [hostile] if is_array else hostile)
 			if row[3] != "":
 				sp.set(row[3], true)

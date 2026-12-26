@@ -63,6 +63,7 @@ var watched_animations := {} # volley id -> true (sprite_animation_finished conn
 var laser_spawners: Array = []
 var lasers_seen: Array = [] # every laser fired (for the stale-handle writes)
 var emitter_template: BulletSpawner2D # never emits itself: no emitter chain can loop
+var upgrades: Array[BulletModifiers2D] = []
 var laser_datas: Array = []
 
 ## User code the plugin runs outside its signals: a bouncing wall's _get
@@ -383,12 +384,32 @@ func _add_spawner() -> void:
 	if rng.randf() < 0.15:
 		sp.spawn_position_offset = Vector2(rng.randf_range(-20, 20), rng.randf_range(-20, 20))
 		sp.spawn_position_offset_space = ((rng.randi() % 2) as PatternSpawner2D.SpawnOffsetSpace)
+	if n % 3 == 0: # no extra roll: seeds replay unchanged
+		upgrades.append(_chaos_modifiers(n))
+		sp.modifiers = upgrades.slice(-2) # shared with the spawner before
 	if rng.randf() < 0.3:
 		sp.shoot_interval_sec = rng.randf_range(0.03, 0.3)
 		sp.shooting_enabled = true
 	ledger.watch_spawner(sp) # first: before the chaos handlers
 	_connect_handlers(sp)
 	spawners.append(sp)
+
+
+## Upgrades read off `n`, some of them absurd.
+func _chaos_modifiers(n: int) -> BulletModifiers2D:
+	var m := BulletModifiers2D.new()
+	m.extra_bullets = n % 9 - 2
+	m.spread_scale = 0.5 + n % 4
+	m.min_bullet_angle_degrees = 3.0 * (n % 5)
+	m.fire_rate_scale = [0.5, 1.0, 3.0][n % 3]
+	m.size_scale = [1.0, 0.25, 2.5, 1e4][n % 4]
+	m.speed_scale = [1.0, 0.0001, 1.7][n % 3]
+	m.life_time_scale = [1.0, 0.3, 1.5][n % 3]
+	m.extra_hits = n % 5 - 1
+	m.extra_bounces = n % 3
+	m.bounce_mask = 8
+	m.custom_data = Resource.new() if n % 2 == 0 else null
+	return m
 
 
 ## The Randomization group, seeded or not.
@@ -1042,6 +1063,14 @@ func _operate() -> void:
 			if sp != null:
 				sp.bullet_color_mode = rng.randi() % 4
 				sp.bullet_life_time_scale_max = rng.randf_range(0.5, 2.0)
+				if not sp.modifiers.is_empty(): # live edits: a setter, or the array in place
+					var turn := volleys.size() % 3
+					if turn == 0:
+						sp.modifiers.clear()
+					elif turn == 1:
+						sp.modifiers.append(upgrades[volleys.size() % upgrades.size()])
+					else:
+						sp.modifiers[0].enabled = not sp.modifiers[0].enabled
 		46:
 			# A write through a stale (pooled) laser handle: refused with its
 			# one stale-handle error, which is claimed here; nothing else.
