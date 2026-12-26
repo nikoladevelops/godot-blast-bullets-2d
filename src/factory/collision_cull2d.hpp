@@ -151,6 +151,8 @@ public:
 	bool is_known(const BulletVolley2D &volley, int bullet, const RID &target, int target_shape) {
 		return !known.empty() && forget_known(volley, bullet, target, target_shape);
 	}
+	// deliver_late reported that overlap, and the two still touch.
+	bool has_reported(const BulletVolley2D &volley, int bullet, uint64_t target_id) const;
 	// Godot reports that a contact ended. When it did because the bullet fell
 	// asleep, and the look found the two touching all the same (continuous
 	// collision stopped the bullet there again, the target jumped after it), it

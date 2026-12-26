@@ -254,3 +254,410 @@ func test_a_fast_bullet_stops_at_exactly_what_a_slow_one_hits(monitorable: bool 
 		target.free()
 		await idle(2)
 	assert_eq(wrong, [], "volley monitorable: %s" % monitorable)
+
+
+## Counts hits per target name (areas and bodies).
+func _count_hits() -> Dictionary:
+	var hits := {}
+	factory.area_entered.connect(func(target, _v, _i) -> void: hits[str(target.name)] = hits.get(str(target.name), 0) + 1)
+	factory.body_entered.connect(func(target, _v, _i) -> void: hits[str(target.name)] = hits.get(str(target.name), 0) + 1)
+	return hits
+
+
+func _enemy(kind: String, at: Vector2, size := Vector2(40, 40)) -> CollisionObject2D:
+	if kind == "area":
+		return make_area(at, size)
+	if kind == "wall":
+		return make_wall(at, size)
+	var body := CharacterBody2D.new()
+	body.position = at
+	body.collision_layer = 4
+	body.collision_mask = 0
+	var col := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = size
+	col.shape = box
+	body.add_child(col)
+	add(body)
+	return body
+
+
+## Point blank: bullets fired from inside their targets hit them, however fast
+## they leave (the place a bullet appears at was never tested: from 100 px per
+## tick on it hit nothing, with continuous collision as well). One hit takes
+## the older target, a piercing bullet hits both, each once.
+func test_a_bullet_spawned_on_top_of_two_enemies_hits_them_at_any_speed(p: Array = use_parameters([
+	["area", false], ["area", true], ["character", false], ["character", true], ["wall", false], ["wall", true]])) -> void:
+	var kind: String = p[0]
+	var hits := _count_hits()
+	var wrong: Array[String] = []
+	for speed: float in [0.0, 600.0, FAST, 60000.0]:
+		for max_hits: int in [1, 2, 0]:
+			for timing: String in ["idle", "physics"]:
+				var enemies := [_enemy(kind, Vector2(0, 0)), _enemy(kind, Vector2(4, 0))]
+				enemies[0].name = "A"
+				enemies[1].name = "B"
+				await idle(2)
+				hits.clear()
+				if timing == "physics":
+					await physics(1)
+				var d := H.make_volley_data(1, speed, 5.0)
+				d.transforms = [Transform2D(0.0, Vector2.ZERO)]
+				d.collision_shape = H.make_circle_shape(4.0)
+				d.set_collision_mask_from_array([3])
+				d.bullet_max_collision_count = max_hits
+				d.continuous_collision = p[1]
+				d.monitorable = kind == "wall"
+				_uncap(d)
+				var v := factory.spawn_volley(d)
+				await idle(7)
+				var want := {"A": 1} if max_hits == 1 else {"A": 1, "B": 1}
+				if hits != want:
+					wrong.append("%s px/s, max %d, %s: %s" % [speed, max_hits, timing, hits])
+				if max_hits == 0 and speed > 0.0 and v.is_volley_active() and v.get_bullet_transform(0).origin.x < speed / 60.0 * 3.0 - 1.0:
+					wrong.append("%s px/s, max %d, %s: held at %s" % [speed, max_hits, timing, v.get_bullet_transform(0).origin])
+				factory.clear_active_bullets()
+				for e in enemies:
+					e.free()
+				await idle(1)
+	assert_eq("\n".join(wrong), "", "every target it appeared on, once")
+
+
+## A fast bullet never flies through an enemy that walks into it: what it
+## touches after an enemy moved is no old news, and the physics step tests a
+## body where it stood before its move (5 to 30 of 100 such shots hit nothing).
+func test_a_fast_bullet_hits_every_enemy_that_moves(p: Array = use_parameters([
+	["area", Vector2(-1, 0)], ["character", Vector2(-1, 0)], ["character", Vector2(1, 0)], ["character", Vector2(0, 1)], ["character", Vector2(0, -1)]])) -> void:
+	var hits := _count_hits()
+	var missed: Array[String] = []
+	for enemy_speed: float in [120.0, 300.0, 900.0]:
+		for speed: float in [1500.0, 3000.0, FAST]:
+			for k in 12:
+				var way: Vector2 = p[1]
+				var x := 400.0 + k * 7.3
+				# A sideways walker stands within 5 px of the line when the bullet comes.
+				var meets := way * enemy_speed * ((x - 12.0) / speed) - Vector2(0, (k % 3 - 1) * 5.0)
+				var enemy := _enemy(p[0], Vector2(x, -meets.y), Vector2(16, 60))
+				enemy.name = "E"
+				await idle(2)
+				hits.clear()
+				_shot(speed, true)
+				for f in 90:
+					await physics(1)
+					if p[0] == "area":
+						enemy.position += way * enemy_speed / 60.0
+					else:
+						(enemy as CharacterBody2D).velocity = way * enemy_speed
+						(enemy as CharacterBody2D).move_and_slide()
+					if not hits.is_empty():
+						break
+				await idle(2)
+				if hits != {"E": 1}:
+					missed.append("enemy %s px/s, bullet %s px/s, shot %d: %s" % [enemy_speed, speed, k, hits])
+				factory.clear_active_bullets()
+				enemy.free()
+				await idle(1)
+	assert_eq("\n".join(missed), "", "every shot hits its enemy exactly once")
+
+
+## The bullet stops where its own hitbox touches, not a circle around it: a
+## long thin bullet flies past what is beside it and hits what is ahead, one that
+## flies upright meets both (a circle stopped short, was never reported there,
+## and the bullet then flew through).
+func test_a_long_thin_bullet_stops_with_its_own_shape(shape: String = use_parameters(["capsule", "rectangle"])) -> void:
+	var beside := make_area(Vector2(300, 22), Vector2(20, 20))
+	beside.name = "Beside"
+	var ahead := make_area(Vector2(700, 0), Vector2(6, 60))
+	ahead.name = "Ahead"
+	await idle(2)
+	var hits := _count_hits()
+	var wrong: Array[String] = []
+	for k in 20:
+		hits.clear()
+		var d := H.make_volley_data(1, FAST, 5.0)
+		d.transforms = [Transform2D(0.0, Vector2(k * 5.3, 0))]
+		if shape == "capsule":
+			var capsule := CapsuleShape2D.new() # upright: across its flight, it meets both
+			capsule.radius = 3.0
+			capsule.height = 60.0
+			d.collision_shape = capsule
+		else:
+			var box := RectangleShape2D.new()
+			box.size = Vector2(60, 6)
+			d.collision_shape = box
+		d.continuous_collision = true
+		d.set_collision_mask_from_array([3])
+		_uncap(d)
+		factory.spawn_volley(d)
+		await idle(12)
+		var want := {"Ahead": 1} if shape == "rectangle" else {"Beside": 1}
+		if hits != want:
+			wrong.append("start %s: %s" % [k * 5.3, hits])
+		factory.clear_active_bullets()
+		await idle(1)
+	assert_eq("\n".join(wrong), "", "exactly what the hitbox meets first")
+
+
+## Teleported or woken onto an enemy, a fast bullet hits it as well.
+func test_a_fast_bullet_put_onto_an_enemy_hits_it(p: Array = use_parameters([["teleport", false], ["teleport", true], ["wake", false], ["wake", true], ["transform", false], ["transform", true]])) -> void:
+	var enemy := make_area(Vector2(5000, 0), Vector2(40, 40))
+	enemy.name = "E"
+	await idle(2)
+	var hits := _count_hits()
+	var d := H.make_volley_data(2, FAST, 5.0)
+	d.transforms = [Transform2D(PI, Vector2(0, 0)), Transform2D(PI, Vector2(0, 100))]
+	d.collision_shape = H.make_circle_shape(4.0)
+	d.set_collision_mask_from_array([3])
+	d.continuous_collision = p[1]
+	_uncap(d)
+	var v := factory.spawn_volley(d)
+	await idle(3)
+	match p[0]:
+		"teleport":
+			v.teleport_bullet(0, Vector2(5000, 0))
+		"transform":
+			v.set_bullet_transform(0, Transform2D(PI, Vector2(5000, 0)))
+		"wake":
+			v.disable_bullet(0)
+			await idle(2)
+			v.teleport_bullet(0, Vector2(5000, 0))
+			v.enable_bullet(0)
+	await idle(4)
+	assert_eq(hits, {"E": 1}, "one hit")
+
+
+## Godot does not notice an enemy whose layer changed while the two already
+## touch (its i-frames end with the bullet inside). A fast bullet does: one hit,
+## no second one when Godot finds the pair later, and it flies on at once.
+func test_an_enemy_that_can_be_hit_again_under_a_fast_bullet_is_hit_once(kind: String = use_parameters(["area", "character"])) -> void:
+	var hits := _count_hits()
+	var enemy := _enemy(kind, Vector2.ZERO, Vector2(500, 500))
+	enemy.name = "E"
+	enemy.collision_layer = 8
+	await idle(2)
+	var d := H.make_volley_data(1, 1.0, 5.0)
+	d.transforms = [Transform2D(0.0, Vector2.ZERO)]
+	d.collision_shape = H.make_circle_shape(4.0)
+	d.set_collision_mask_from_array([3])
+	d.continuous_collision = true
+	d.bullet_max_collision_count = 0
+	_uncap(d)
+	var v := factory.spawn_volley(d)
+	await idle(3)
+	enemy.collision_layer = 4
+	v.bullet_set_velocity(0, Vector2(FAST, 0))
+	await idle(5)
+	assert_eq(hits, {"E": 1}, "hit once")
+	assert_gt(v.get_bullet_transform(0).origin.x, 250.0, "and it flew on")
+	await idle(10)
+	assert_eq(hits, {"E": 1}, "never twice")
+
+
+## An enemy that dashes across the path stands on it for one tick only, and is
+## gone again when the physics step looks: it was hit all the same.
+func test_a_fast_bullet_hits_an_enemy_that_dashes_across_its_path(kind: String = use_parameters(["area", "character"])) -> void:
+	var hits := _count_hits()
+	var wrong: Array[String] = []
+	for dash: float in [12.0, 30.0, 60.0, -90.0]: # px per tick
+		for max_hits: int in [1, 0]:
+			for on_line_after in [0, 1, 2, 3, 4]:
+				var enemy := _enemy(kind, Vector2(250, dash * -on_line_after), Vector2(40, 8))
+				enemy.name = "E"
+				await idle(2)
+				hits.clear()
+				_shot(FAST, true, max_hits) # 100 px per tick: the third one crosses x = 250
+				for f in range(1, 10):
+					await physics(1)
+					enemy.position.y = dash * (f - on_line_after)
+				await idle(1)
+				var want := {"E": 1} if on_line_after == 2 else {}
+				if hits != want:
+					wrong.append("%s px per tick, on the line after tick %d, max %d: %s" % [dash, on_line_after, max_hits, hits])
+				factory.clear_active_bullets()
+				enemy.free()
+				await idle(1)
+	assert_eq("\n".join(wrong), "", "hit where it stood when the bullet came past, once")
+
+
+## What happens to a bullet or its target while it waits at it counts: a target
+## that is gone, hidden or on another layer by then is not hit, nor is one by a
+## bullet that was taken out or put elsewhere.
+func test_a_hit_nobody_reported_needs_both_of_them(how: String = use_parameters(["", "freed", "queued", "hidden", "layer", "disabled", "teleported", "cleared", "paused"])) -> void:
+	handle_events(factory)
+	var hits := _count_hits()
+	var enemy := make_area(Vector2(250, 0), Vector2(40, 8))
+	enemy.name = "E"
+	await idle(2)
+	var v := _shot(FAST, true, 0)
+	await idle(2)
+	await physics(1)
+	enemy.position.y = 500.0 # the step will not see it there any more
+	await idle(1)
+	assert_almost_eq(v.get_bullet_transform(0).origin.x, 226.0, 1.0, "stopped at it")
+	match how:
+		"freed": enemy.free()
+		"queued": enemy.queue_free()
+		"hidden": enemy.monitorable = false
+		"layer": enemy.collision_layer = 8
+		"disabled": v.disable_bullet(0)
+		"teleported": v.teleport_bullet(0, Vector2(0, 900))
+		"cleared": factory.clear_active_bullets()
+		"paused":
+			factory.is_factory_processing_bullets = false
+			await idle(4)
+			factory.is_factory_processing_bullets = true
+	await idle(6)
+	assert_eq(hits, {"E": 1} if how in ["", "paused"] else {}, how)
+
+
+## The swallowed duplicate lasts as long as the touch: an enemy that left and
+## comes back is hit again.
+func test_an_enemy_that_dashed_on_and_comes_back_is_hit_again(kind: String = use_parameters(["area", "character"])) -> void:
+	var hits := _count_hits()
+	var enemy := _enemy(kind, Vector2(250, 0), Vector2(40, 8))
+	enemy.name = "E"
+	await idle(2)
+	var v := _shot(FAST, true, 0)
+	await idle(2)
+	await physics(1)
+	enemy.position.y = 500.0
+	await idle(2)
+	assert_eq(hits, {"E": 1}, "hit in passing")
+	v.bullet_set_velocity(0, Vector2.ZERO)
+	await idle(4)
+	enemy.position = v.get_bullet_transform(0).origin
+	await idle(4)
+	assert_eq(hits, {"E": 2}, "and again")
+
+
+## Two enemies at the same spot are both hit in passing, and with shape-level
+## hits every shape of an enemy counts.
+func test_everything_touched_at_the_stop_counts(by_object: bool = use_parameters([true, false])) -> void:
+	var hits := _count_hits()
+	var enemies: Array[Area2D] = []
+	for id in ["A", "B"]:
+		var enemy := make_area(Vector2(250, 0), Vector2(40, 8))
+		enemy.name = id
+		var second := CollisionShape2D.new()
+		second.shape = (enemy.get_child(0) as CollisionShape2D).shape
+		enemy.add_child(second)
+		enemies.append(enemy)
+	await idle(2)
+	var v := _shot(FAST, true, 0)
+	v.collision_dedup_by_object = by_object
+	await idle(2)
+	await physics(1)
+	for enemy in enemies:
+		enemy.position.y = 500.0
+	await idle(4)
+	assert_eq(hits, {"A": 1, "B": 1} if by_object else {"A": 2, "B": 2}, "both, once per %s" % ("target" if by_object else "shape"))
+
+
+func _seeds() -> Array:
+	var out := []
+	var first := int(OS.get_environment("CCD_FROM")) if OS.has_environment("CCD_FROM") else 1
+	var count := int(OS.get_environment("CCD_SEEDS")) if OS.has_environment("CCD_SEEDS") else 12
+	for k in count:
+		out.append(first + k)
+	return out
+
+
+func _random_shape(rng: RandomNumberGenerator, grow := 0.0) -> Shape2D:
+	var a := rng.randf_range(3.0, 30.0) + grow
+	var b := rng.randf_range(3.0, 30.0) + grow
+	match rng.randi() % 3:
+		0:
+			var circle := CircleShape2D.new()
+			circle.radius = a
+			return circle
+		1:
+			var box := RectangleShape2D.new()
+			box.size = Vector2(a, b) * 2.0
+			return box
+	var capsule := CapsuleShape2D.new()
+	capsule.radius = minf(a, b)
+	capsule.height = maxf(a, b) * 2.0
+	return capsule
+
+
+## Any hitbox, size, turn and speed through a field of targets of every kind: a
+## piercing bullet hits exactly what a walk along its path in half-pixel steps
+## touches, each once (what the walk only grazes by less than a pixel may go
+## either way).
+func test_a_piercing_bullet_hits_exactly_what_lies_on_its_path(seed_value: int = use_parameters(_seeds())) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var targets: Array[CollisionObject2D] = []
+	var hidden: Array[String] = []
+	for k in 40:
+		var kind := rng.randi() % 4
+		var target: CollisionObject2D = [Area2D, Area2D, CharacterBody2D, StaticBody2D][kind].new()
+		target.name = "T%d" % k
+		target.position = Vector2(rng.randf_range(-20, 3000), rng.randf_range(-90, 90))
+		target.rotation = rng.randf() * TAU
+		target.collision_layer = 4
+		target.collision_mask = 0
+		if kind == 0 and rng.randf() < 0.3:
+			(target as Area2D).monitorable = false
+			hidden.append(str(target.name))
+		var col := CollisionShape2D.new()
+		col.shape = _random_shape(rng)
+		target.add_child(col)
+		add(target)
+		targets.append(target)
+	var hits := _count_hits()
+	await idle(2)
+	var wrong: Array[String] = []
+	for shot in 6:
+		hits.clear()
+		var speed: float = [900.0, 3000.0, FAST, 20000.0, 60000.0][rng.randi() % 5]
+		var size := Vector2.ONE * rng.randf_range(0.4, 2.0)
+		var turn := rng.randf_range(-0.05, 0.05)
+		var d := H.make_volley_data(1, speed, 5.0)
+		d.transforms = [Transform2D(turn, size, 0.0, Vector2.ZERO)]
+		var state := rng.state
+		d.collision_shape = _random_shape(rng)
+		rng.state = state
+		var thin := _random_shape(rng, -1.0 / size.x)
+		rng.state = state
+		var thick := _random_shape(rng, 1.0 / size.x)
+		d.collision_shape_offset = Vector2(rng.randf_range(-15, 15), rng.randf_range(-15, 15)) if rng.randf() < 0.4 else Vector2.ZERO
+		d.set_collision_mask_from_array([3])
+		d.bullet_max_collision_count = 0
+		d.continuous_collision = true
+		d.monitorable = rng.randf() < 0.5
+		_uncap(d)
+		var v := factory.spawn_volley(d)
+		var hitbox := v.debug_get_bullet_shape_transform(0)
+		for f in 240:
+			await idle(1)
+			if v.get_bullet_transform(0).origin.x > 3200.0:
+				break
+		await idle(2)
+		var must := _on_the_way(thin, hitbox, turn)
+		var may := _on_the_way(thick, hitbox, turn)
+		for t in targets:
+			var id := str(t.name)
+			var seen: bool = id not in hidden and (t is not StaticBody2D or d.monitorable)
+			var got: int = hits.get(id, 0)
+			if got > 1 or (got == 1 and not (seen and id in may)) or (got == 0 and seen and id in must):
+				wrong.append("shot %d (%s px/s, %s, size %.2f): %s %s at %s hit %d times" % [shot, speed, d.collision_shape.get_class(), size.x, t.get_class(), id, t.position, got])
+		factory.clear_active_bullets()
+		await idle(1)
+	assert_eq("\n".join(wrong), "", "seed %d" % seed_value)
+
+
+func _on_the_way(shape: Shape2D, hitbox: Transform2D, turn: float) -> Array[String]:
+	var out: Array[String] = []
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = 4
+	query.collide_with_areas = true
+	var space := factory.get_world_2d().direct_space_state
+	for step in 6200:
+		query.transform = Transform2D(hitbox.x, hitbox.y, hitbox.origin + Vector2.from_angle(turn) * step * 0.5)
+		for hit in space.intersect_shape(query, 64):
+			var id := str((hit["collider"] as Node).name)
+			if id not in out:
+				out.append(id)
+	return out

@@ -362,7 +362,7 @@ void CollisionCull2D::deliver_late(BulletFactory2D &factory) {
 			continue;
 		}
 		known.push_back(o);
-		o.volley->note_overlap(o.is_area ? BulletVolley2D::CollisionType::AREA : BulletVolley2D::CollisionType::BODY, PhysicsServer2D::AREA_BODY_ADDED, (int64_t)o.target_id, o.target_shape, o.bullet);
+		o.volley->note_late_overlap(o.is_area ? BulletVolley2D::CollisionType::AREA : BulletVolley2D::CollisionType::BODY, (int64_t)o.target_id, o.target_shape, o.bullet);
 		if (watch.died()) {
 			return;
 		}
@@ -498,6 +498,10 @@ void CollisionCull2D::drop_parted(BulletFactory2D &factory, PhysicsDirectSpaceSt
 
 bool CollisionCull2D::is_same_life(const Overlap &o) {
 	return ObjectDB::get_instance(ObjectID(o.volley_id)) == o.volley && o.volley->volley_generation == o.life && o.volley->all_bullets_enabled_set.contains(o.bullet);
+}
+
+bool CollisionCull2D::has_reported(const BulletVolley2D &volley, int bullet, uint64_t target_id) const {
+	return std::any_of(known.begin(), known.end(), [&](const Overlap &o) { return o.volley == &volley && o.life == volley.volley_generation && o.bullet == bullet && o.target_id == target_id; });
 }
 
 bool CollisionCull2D::forget_known(const BulletVolley2D &volley, int bullet, const RID &target, int target_shape) {

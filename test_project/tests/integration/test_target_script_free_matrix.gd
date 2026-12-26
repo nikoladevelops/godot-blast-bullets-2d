@@ -331,3 +331,36 @@ func test_a_homing_target_freed_by_the_volleys_own_handler_is_forwarded_null() -
 	assert_eq(seen.size(), 1, "the spawner forward fired once")
 	assert_eq(seen[0], null, "a target freed by the volley's handler reaches the spawner as null")
 	expect_no_errors()
+
+
+## A fast bullet stopped at an enemy that dashed on before the physics step saw
+## the two together: the volley records the hit itself at the start of its next
+## tick, and reads the enemy's velocity for the bounce there.
+func test_a_getter_that_frees_while_the_volley_records_its_own_hit(p: Array = use_parameters([["volley", "free"], ["volley", "release"], ["factory", "free"], ["factory", "release"], ["clear", "free"], ["nothing", "free"]])) -> void:
+	handle_events(factory)
+	var enemy: CollisionObject2D = _hostile_target("area", &"linear_velocity", 1)
+	enemy.position = Vector2(250, 0)
+	(enemy.get_child(0) as CollisionShape2D).shape.size = Vector2(40, 8)
+	await idle(2)
+	var d := _bounce_data(1)
+	d.all_bullet_speed_data = [H.make_speed(6000.0, 100000.0)]
+	d.continuous_collision = true
+	d.transforms = [Transform2D(0.0, Vector2.ZERO)]
+	var v := factory.spawn_volley(d)
+	enemy.action = func() -> void:
+		match p[0]:
+			"volley": _free_now(v, p[1])
+			"factory": _free_now(factory, p[1])
+			"clear": factory.clear_active_bullets()
+	await idle(2)
+	await physics(1)
+	enemy.position.y = 500.0 # the step will not see it there any more
+	await idle(1)
+	assert_eq(enemy.reads, 0, "nobody reported the touch")
+	await idle(3)
+	assert_gt(enemy.reads, 0, "the volley recorded it")
+	assert_eq(is_instance_valid(factory), p[0] != "factory", "the factory")
+	if p[0] == "nothing":
+		assert_ne(v.get_bullet_velocity(0).y, 0.0, "bounced off it")
+	else:
+		assert_true(not is_instance_valid(v) or not v.is_bullet_status_enabled(0), "the bullet is gone")

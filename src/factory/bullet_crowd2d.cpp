@@ -64,15 +64,11 @@ void BulletCrowd2D::refresh(const BulletFactory2D &factory) {
 	}
 	counted_sweep = factory.sweep_counter;
 	counted_new_shapes = new_shapes;
+	counted_factory = &factory;
 	areas_listed = false;
-	cell_center_x.clear();
-	cell_center_y.clear();
-	cell_bullets.clear();
-	huge_x.clear();
-	huge_y.clear();
-	huge_reach.clear();
+	cells_counted = false;
+	volley_boxes.clear();
 	total = 0;
-	reach = 0.0;
 	// A sleeping bullet (CollisionCull2D) has no shape a query could meet.
 	each_volley(factory, [this](const BulletVolley2D &volley) {
 		total += volley.all_bullets_enabled_set.size() - volley.shapes_asleep;
@@ -80,6 +76,54 @@ void BulletCrowd2D::refresh(const BulletFactory2D &factory) {
 	if (total <= SAFE_SHAPES) {
 		return; // bullets alone never cut a query off: nothing to count
 	}
+	each_volley(factory, [this](const BulletVolley2D &volley) {
+		VolleyBox box;
+		box.count = volley.all_bullets_enabled_set.size() - volley.shapes_asleep;
+		if (box.count <= 0) {
+			return;
+		}
+		box.lo = Vector2(Math::INF, Math::INF);
+		box.hi = -box.lo;
+		const std::vector<Vector2> &positions = volley.all_cached_instance_origin;
+		for (int i : volley.all_bullets_enabled_set.get_active_indexes()) {
+			if (i >= 0 && i < (int)positions.size()) {
+				const Vector2 &p = positions[(size_t)i];
+				box.lo.x = p.x < box.lo.x ? p.x : box.lo.x;
+				box.lo.y = p.y < box.lo.y ? p.y : box.lo.y;
+				box.hi.x = p.x > box.hi.x ? p.x : box.hi.x;
+				box.hi.y = p.y > box.hi.y ? p.y : box.hi.y;
+			}
+		}
+		const real_t grow = volley.get_crowd_reach() + MOVED;
+		box.lo -= Vector2(grow, grow);
+		box.hi += Vector2(grow, grow);
+		volley_boxes.push_back(box);
+	});
+}
+
+int BulletCrowd2D::count_volleys(const Rect2 &box) const {
+	const Vector2 end = box.position + box.size;
+	int count = 0;
+	for (const VolleyBox &v : volley_boxes) {
+		const bool apart = v.lo.x > end.x || v.hi.x < box.position.x || v.lo.y > end.y || v.hi.y < box.position.y;
+		count += apart ? 0 : v.count;
+	}
+	return count;
+}
+
+void BulletCrowd2D::ensure_cells() {
+	if (cells_counted) {
+		return;
+	}
+	cells_counted = true;
+	const BulletFactory2D &factory = *counted_factory;
+	cell_center_x.clear();
+	cell_center_y.clear();
+	cell_bullets.clear();
+	huge_x.clear();
+	huge_y.clear();
+	huge_reach.clear();
+	reach = 0.0;
 	each_volley(factory, [this](const BulletVolley2D &volley) {
 		const real_t volley_reach = volley.get_crowd_reach();
 		if (volley_reach <= MAX_CELL_REACH) {
@@ -176,7 +220,8 @@ Rect2 BulletCrowd2D::piece_box(const Vector2 &a, const Vector2 &b, real_t half_w
 	return Rect2(lo, hi - lo);
 }
 
-int BulletCrowd2D::count_in_box(const Rect2 &box) const {
+int BulletCrowd2D::count_in_box(const Rect2 &box) {
+	ensure_cells();
 	int count = 0;
 	const Vector2 middle = box.position + box.size * (real_t)0.5;
 	const float mx = (float)middle.x, my = (float)middle.y, bx = (float)(box.size.x * (real_t)0.5), by = (float)(box.size.y * (real_t)0.5);
@@ -212,7 +257,8 @@ int BulletCrowd2D::count_in_box(const Rect2 &box) const {
 	return count;
 }
 
-int BulletCrowd2D::count_on_line(const Vector2 &from, const Vector2 &to) const {
+int BulletCrowd2D::count_on_line(const Vector2 &from, const Vector2 &to) {
+	ensure_cells();
 	const float length = (float)segment_length2d(from, to);
 	if (!(length > 0.0f)) {
 		return 0;
@@ -243,7 +289,7 @@ int BulletCrowd2D::count_on_line(const Vector2 &from, const Vector2 &to) const {
 	return count;
 }
 
-Dictionary BulletCrowd2D::intersect_ray(PhysicsDirectSpaceState2D *space, const Ref<PhysicsRayQueryParameters2D> &query, const Vector2 &from, const Vector2 &to) const {
+Dictionary BulletCrowd2D::intersect_ray(PhysicsDirectSpaceState2D *space, const Ref<PhysicsRayQueryParameters2D> &query, const Vector2 &from, const Vector2 &to) {
 	if (!fits_line(from, to) && segment_length2d(from, to) > MIN_PIECE) {
 		const Vector2 mid = from + (to - from) * (real_t)0.5;
 		if (mid.is_finite() && mid != from && mid != to) {

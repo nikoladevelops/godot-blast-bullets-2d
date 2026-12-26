@@ -400,6 +400,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	orphaned_spawner_path = String();
 	inherited_velocity_offset = new_inherited_velocity_offset;
 	own_time_scale = 1.0;
+	target_stops.reset();
 	reset_bounce_frames();
 	// Runtime-only knobs spawn data never seeds start from their defaults.
 	reset_pooling_flags_to_default();
@@ -884,6 +885,7 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 	// A wake is a new slot life: records queued before the disable must not
 	// fire now (same-overlap double count).
 	bump_collision_epoch_for_bullet(bullet_index);
+	note_new_place(bullet_index);
 	if (bullet_factory != nullptr && factory_alive() && bullet_factory->debug_bullet_event_log_enabled) {
 		bullet_factory->debug_log_bullet_event("wake", "", get_instance_id(), get_life_id(), bullet_index, collision_epoch_for_bullet(bullet_index));
 	}

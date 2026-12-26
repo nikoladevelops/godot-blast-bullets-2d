@@ -44,6 +44,7 @@
 #include "factory/graze_detector2d.hpp"
 #include "factory/sound_mixer2d.hpp"
 #include "factory/split_queue2d.hpp"
+#include "factory/sweep_query2d.hpp"
 #include "formation/formation_state2d.hpp"
 #include "godot_cpp/core/math.hpp"
 #include "godot_cpp/variant/dictionary.hpp"
@@ -1265,6 +1266,7 @@ private:
 	SoundMixer2D sound_mixer;
 	// The plugin's own physics queries go through it (factory/bullet_crowd2d.hpp).
 	BulletCrowd2D query_crowd;
+	SweepQuery2D sweep_query; // shared by the volleys (bullet_volley2d_ccd.cpp)
 
 public:
 	BulletCrowd2D &bullet_crowd() {

@@ -46,7 +46,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::orbit_reflect_teleport(int bullet_index) {
 void BulletVolley2D::teleport_bullet_to(int bullet_index, const Vector2 &new_origin, const Vector2 &delta) {
 	auto &curr_bullet_transf = all_cached_instance_transforms[bullet_index];
 	all_cached_instance_origin[bullet_index] = new_origin;
-	zone_note_jump(bullet_index);
+	note_jump(bullet_index);
 	curr_bullet_transf.set_origin(new_origin);
 
 	sync_shape_transform_from_instance(bullet_index, curr_bullet_transf);

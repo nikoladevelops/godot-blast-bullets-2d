@@ -5,6 +5,7 @@
 #include "bullet_volley/bullet_movement_pattern_data2d.hpp"
 #include "bullet_volley/homing_target_deque.hpp"
 #include "bullet_volley/paused_overlaps2d.hpp"
+#include "bullet_volley/target_stops2d.hpp"
 #include "core/cached_string_names2d.hpp"
 #include "core/collision_shape_helper2d.hpp"
 #include "core/dynamic_sparse_set.hpp"
@@ -1241,17 +1242,37 @@ public:
 
 	// Saves whether the bullets can detect bodies or not
 	bool monitorable = false;
-	// Continuous collision (bullet_volley2d_ccd.cpp): a bullet that moved
-	// farther than its own radius in a tick is placed at the first target its
-	// path crossed, so the physics step reports the hit it would have skipped.
+	// Stops at targets (bullet_volley2d_ccd.cpp): a bullet that would leave a
+	// place no physics step has tested while it touches a target there, and with
+	// continuous_collision one whose path crosses a target, is placed where the
+	// next physics step reports the hit it would have skipped.
 	bool continuous_collision = false;
-	std::vector<Vector2> ccd_prev_origin;
-	Ref<PhysicsShapeQueryParameters2D> ccd_query;
-	Ref<CircleShape2D> ccd_circle;
-	Ref<RectangleShape2D> ccd_box;
-	void continuous_collision_pass();
-	void ccd_collect(PhysicsDirectSpaceState2D *space, std::vector<uint64_t> &r_ids); // what ccd_query touches
-	bool ccd_overlaps(PhysicsDirectSpaceState2D *space, const Vector2 &at, real_t radius, const std::vector<uint64_t> &among, std::vector<uint64_t> *r_found);
+	TargetStops2D target_stops;
+	struct CcdPath2D {
+		int bullet = 0;
+		bool sweeps = false; // else only the place it leaves counts
+		bool is_news = false; // what it touches and was not reported never was before
+		Vector2 offset; // hitbox center - instance origin
+		Vector2 from; // hitbox centers
+		Vector2 to;
+		real_t step = 0.0; // the shape's smallest half size
+		real_t reach = 0.0; // its largest
+	};
+	std::vector<CcdPath2D> ccd_paths; // scratch
+	std::vector<TargetStops2D::Touch> ccd_touched;
+	std::vector<TargetStops2D::Touch> ccd_at_stop;
+	std::vector<uint64_t> ccd_crossed;
+	void note_new_place(int bullet_index); // spawned, woken or put there
+	void settle_stops(); // a tick begins: the hits no report came for (user code: the targets' getters)
+	bool prepare_target_stops(); // before the move: false = nobody can miss a target
+	void stop_at_targets();
+	void stop_group(PhysicsDirectSpaceState2D *space, size_t begin, size_t end);
+	void stop_bullet(PhysicsDirectSpaceState2D *space, const CcdPath2D &path);
+	void place_at_stop(int bullet_index, const Vector2 &stop);
+	void end_own_reports(PhysicsDirectSpaceState2D *space);
+	void ccd_collect(PhysicsDirectSpaceState2D *space, std::vector<TargetStops2D::Touch> &r_touches); // what the query shape touches
+	bool ccd_touches(PhysicsDirectSpaceState2D *space, const Transform2D &shape, const Vector2 &at, const std::vector<uint64_t> &among, std::vector<TargetStops2D::Touch> &r_touches);
+	real_t shape_inner_radius(const Transform2D &pose) const;
 	bool get_continuous_collision() const { return continuous_collision; }
 	void set_continuous_collision(bool value) { continuous_collision = value; }
 	Ref<Shape2D> cached_collision_shape;
@@ -1766,6 +1787,7 @@ public:
 	void server_overlap_changed(CollisionType type, PhysicsServer2D::AreaBodyStatus status, const RID &target, int64_t target_id, int target_shape, int bullet_index);
 	// Queues (or parks) one overlap that began or ended.
 	void note_overlap(CollisionType type, PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int target_shape, int bullet_index);
+	void note_late_overlap(CollisionType type, int64_t target_id, int target_shape, int bullet_index); // the collision culling found it
 	// Whether Godot reports this area or body when a bullet touches it. (A
 	// shape query finds more than that.)
 	bool is_reported_target(Object *target, const RID &target_rid) const;
@@ -3381,7 +3403,7 @@ public:
 	bool zone_origins_pending = false; // no pass has looked at this way yet
 	void zone_note_origins(uint64_t sweep);
 	// A script put the bullet somewhere else: no way of its own.
-	void zone_note_jump(int bullet_index);
+	void note_jump(int bullet_index); // put somewhere by hand: no way led there
 	const Vector2 *zone_way_starts() const; // null: none are known
 	// The forces of the zones around each bullet, this sweep's only.
 	std::vector<ZoneField2D> zone_fields;

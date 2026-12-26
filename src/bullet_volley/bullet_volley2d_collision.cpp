@@ -204,6 +204,9 @@ void BulletVolley2D::server_overlap_changed(CollisionType type, PhysicsServer2D:
 	if (!factory_alive()) {
 		return; // a volley outliving its factory (detached at its teardown) records nothing
 	}
+	if (continuous_collision) {
+		target_stops.note_overlap(bullet_index, (uint64_t)target_id, status == PhysicsServer2D::AREA_BODY_ADDED);
+	}
 	if (bullet_factory != nullptr) {
 		CollisionCull2D &cull = bullet_factory->collision_cull;
 		if (status != PhysicsServer2D::AREA_BODY_ADDED) {
@@ -211,6 +214,9 @@ void BulletVolley2D::server_overlap_changed(CollisionType type, PhysicsServer2D:
 		} else if (cull.is_known(*this, bullet_index, target, target_shape)) {
 			return; // collision culling reported it already, a step ago
 		}
+	}
+	if (status == PhysicsServer2D::AREA_BODY_ADDED && target_stops.is_own(bullet_index, (uint64_t)target_id, target_shape)) {
+		return; // a bullet that stopped at it counted the hit already
 	}
 	note_overlap(type, status, target_id, target_shape, bullet_index);
 }
@@ -225,7 +231,20 @@ bool BulletVolley2D::is_reported_target(Object *target, const RID &target_rid) c
 	return monitorable || physics_server->body_get_mode(target_rid) != PhysicsServer2D::BODY_MODE_STATIC;
 }
 
+void BulletVolley2D::note_late_overlap(CollisionType type, int64_t target_id, int target_shape, int bullet_index) {
+	if (target_stops.is_own(bullet_index, (uint64_t)target_id, target_shape)) {
+		return;
+	}
+	note_overlap(type, PhysicsServer2D::AREA_BODY_ADDED, target_id, target_shape, bullet_index);
+}
+
 void BulletVolley2D::note_overlap(CollisionType type, PhysicsServer2D::AreaBodyStatus status, int64_t target_id, int target_shape, int bullet_index) {
+	if (status == PhysicsServer2D::AREA_BODY_ADDED) {
+		target_stops.note_report(bullet_index, (uint64_t)target_id, target_shape);
+		if (continuous_collision || target_stops.has_new()) {
+			target_stops.note_fresh_report(bullet_index, (uint64_t)target_id);
+		}
+	}
 	// Paused factory stops draining (no _physics_process) but the physics
 	// server keeps firing: park (deduplicated, no cap) instead of queueing.
 	if (bullet_factory != nullptr && bullet_factory->is_bullet_processing_paused()) {

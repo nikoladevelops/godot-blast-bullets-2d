@@ -34,6 +34,13 @@ void BulletVolley2D::tick(double delta) {
 	if (bounce_enabled()) {
 		bounce_last_delta = delta;
 	}
+	// 0. Bullets that stopped at a target the physics server never reported.
+	if (target_stops.has_waits()) {
+		settle_stops();
+		if (!tick_may_continue(self_id) || !is_active) {
+			return;
+		}
+	}
 	// 1. Hits first: the records were queued by the physics server for the
 	// pose it just tested (the current cached pose), so handlers, bounce
 	// normals and hit effects all see the impact pose, and a killed bullet
@@ -55,15 +62,16 @@ void BulletVolley2D::tick(double delta) {
 	}
 	// 2. Integration (no user code runs inside; homing reaches and grazes
 	// are queued).
-	const bool ccd = continuous_collision && area_space.is_valid();
-	if (ccd) {
-		ccd_prev_origin.assign(all_cached_instance_origin.begin(), all_cached_instance_origin.end());
-	}
+	const bool may_miss = prepare_target_stops();
 	move_bullets(delta);
-	// 2a. Continuous collision: a bullet that crossed a target in one step
+	// 2a. A bullet that would leave a target before a physics step saw it there
 	// stops at it (no user code: physics queries only).
-	if (ccd) {
-		continuous_collision_pass();
+	if (may_miss) {
+		stop_at_targets();
+	}
+	// Drawn at the end of the tick, or between two ticks by the interpolation.
+	if (bullet_factory == nullptr || !bullet_factory->use_physics_interpolation) {
+		batch_flush_instance_transforms();
 	}
 	// 2b. Flight sounds: one offer per live bullet at its current pose, only
 	// when armed (one mask bit, otherwise zero per-bullet cost).
@@ -548,9 +556,6 @@ void BulletVolley2D::move_bullets(double delta) {
 	} // tick_inverse_scope
 	if (cull_on) {
 		bullet_factory->collision_cull.note_volley(shape_mask, b.cull_bounds, shape_reach, shapes_asleep, b.cull_switches);
-	}
-	if (!is_using_physics_interpolation) {
-		batch_flush_instance_transforms();
 	}
 }
 

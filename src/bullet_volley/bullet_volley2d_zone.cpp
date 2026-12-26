@@ -38,7 +38,8 @@ void BulletVolley2D::zone_note_origins(uint64_t sweep) {
 	zone_origins_pending = true;
 }
 
-void BulletVolley2D::zone_note_jump(int bullet_index) {
+void BulletVolley2D::note_jump(int bullet_index) {
+	note_new_place(bullet_index);
 	if (zone_origins_pending && bullet_index < (int)zone_origins.size()) {
 		zone_origins[(size_t)bullet_index] = all_cached_instance_origin[(size_t)bullet_index];
 	}
