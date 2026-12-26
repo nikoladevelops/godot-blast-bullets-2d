@@ -200,7 +200,9 @@ bool BulletZone2D::contains_point(const Vector2 &position) const {
 }
 
 void BulletZone2D::reset_sweep() {
-	jumped = true;
+	for (Sight &sight : sights) {
+		sight.jumped = true;
+	}
 }
 
 void BulletZone2D::refill() {
@@ -282,7 +284,8 @@ bool BulletZone2D::begin_look(uint64_t factory_id, uint64_t pass, ZoneLook2D &r_
 	if (!follows) {
 		sight->volleys.clear(); // it was away for a while: everyone is new to it
 	}
-	const bool moved_here = follows && !jumped && sight->shape.circle == now.circle;
+	const bool moved_here = follows && !sight->jumped && sight->shape.circle == now.circle;
+	sight->jumped = false;
 	r_look.set_path(moved_here ? sight->shape : now, now);
 	r_look.swept = true;
 	r_look.count_bullet_size = settings.count_bullet_size;
@@ -329,7 +332,6 @@ void BulletZone2D::end_look(uint64_t factory_id, uint64_t pass) {
 			it = it->second.pass != pass || it->second.inside <= 0 ? sight->volleys.erase(it) : std::next(it);
 		}
 	}
-	jumped = false;
 }
 
 Node2D *BulletZone2D::collector() const {

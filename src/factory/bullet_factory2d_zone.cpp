@@ -401,6 +401,11 @@ void BulletFactory2D::zone_reflect(BulletZone2D &zone, const ZoneShape2D &shape,
 	const uint64_t zone_id = (uint64_t)zone.get_instance_id();
 	const LifeWatch watch = watch_life();
 	for (const ZoneCatch2D &found : catches) {
+		// `data` of the last round may have been the last Ref: a script's
+		// PREDELETE is user code.
+		if (watch.died() || user_code_freed2d(&zone, zone_id)) {
+			return;
+		}
 		BulletVolley2D *volley = same_volley(found.seen);
 		if (volley == nullptr) {
 			continue;

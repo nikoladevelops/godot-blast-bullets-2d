@@ -165,6 +165,21 @@ func test_a_zone_answers_the_bullets_of_every_factory_of_its_world() -> void:
 	assert_eq(zone.pulse(), 2)
 
 
+func test_a_jump_counts_for_every_factory_of_its_world() -> void:
+	var other := BulletFactory2D.new()
+	add(other)
+	var zone := make_zone(Vector2(-400.0, 0.0), 50.0)
+	var volleys: Array[BulletVolley2D] = [factory.spawn_volley(H.make_still_data(1)), other.spawn_volley(H.make_still_data(1))]
+	await idle(3)
+	zone.position.x = 400.0
+	zone.reset_sweep()
+	await idle(3)
+	assert_eq(volleys.map(func(v: BulletVolley2D) -> int: return v.get_active_bullet_count()), [1, 1], "put there, not moved there")
+	zone.position.x = -400.0
+	await idle(3)
+	assert_eq(volleys.map(func(v: BulletVolley2D) -> int: return v.get_active_bullet_count()), [0, 0], "moved there")
+
+
 func test_leaving_the_tree_and_coming_back_starts_over() -> void:
 	var zone := make_zone(Vector2.ZERO, 100.0, BulletZone2D.RESPONSE_LET_THROUGH)
 	watch_signals(zone)
@@ -326,3 +341,33 @@ func test_a_last_resource_ref_may_free_the_zone() -> void:
 		zone.set(property, null)
 		await idle(1)
 		assert_true(freed_or_going(zone), "%s: freed, after the write" % property)
+
+
+## A handler replaces the data of the shield while it turns bullets: the old
+## one dies between two volleys and takes the zone along.
+func test_the_replaced_data_of_a_shield_may_free_it_between_two_volleys() -> void:
+	var zone := make_zone(Vector2.ZERO, 100.0, BulletZone2D.RESPONSE_REFLECT)
+	zone.reflect_mode = BulletZone2D.REFLECT_OUTWARD
+	var script := GDScript.new()
+	script.source_code = "extends BulletVolleyData2D\nvar victim: Object\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and is_instance_valid(victim): BulletFactory2D.debug_free_like_release(victim)\n"
+	script.reload()
+	var template := H.make_volley_data(1, 100.0, 30.0)
+	var data: BulletVolleyData2D = script.new()
+	data.texture = PlaceholderTexture2D.new()
+	data.shared_bullet_speed_data = template.shared_bullet_speed_data
+	data.set("victim", zone)
+	zone.reflected_data = data
+	data = null
+	var turned := [0]
+	zone.bullets_reflected.connect(func(_v: BulletVolley2D, _i: PackedInt32Array) -> void:
+		turned[0] += 1
+		zone.reflected_data = null)
+	var volleys: Array[BulletVolley2D] = []
+	for i in 3:
+		var flying := H.make_volley_data(1, 100.0, 30.0)
+		flying.transforms = [Transform2D(PI, Vector2(101.0, 0.0))] as Array[Transform2D]
+		volleys.append(factory.spawn_volley(flying))
+	step_factory(3)
+	assert_true(freed_or_going(zone), "the data took the zone along")
+	assert_eq(turned[0], 1, "nothing is answered for a zone that is gone")
+	assert_eq(volleys[2].get_active_bullet_count(), 1)

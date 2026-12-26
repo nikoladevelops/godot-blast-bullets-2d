@@ -152,6 +152,7 @@ private:
 	struct Sight {
 		uint64_t factory_id = 0;
 		uint64_t pass = 0;
+		bool jumped = false; // reset_sweep(): where it was says nothing
 		ZoneShape2D shape;
 		std::unordered_map<uint64_t, ZoneMarks2D> volleys;
 	};
@@ -162,7 +163,6 @@ private:
 	std::vector<Sight> sights;
 	int taken = 0;
 	bool refused = false;
-	bool jumped = false; // reset_sweep()
 	bool destroying = false;
 	NodePreview2D preview{ Color(0.55f, 1.0f, 0.65f, 0.9f) };
 	int preview_points = 0;
