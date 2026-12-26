@@ -94,6 +94,7 @@ public:
 	double body_end_fade = 0.0; // px: the body fades out toward both ends over this length (0 = square ends)
 	bool antialiased = true; // soft body edges: a one-screen-pixel fade on each side
 	Ref<Material> body_material; // the body and the warning line
+	Ref<Resource> custom_data; // game data every fired laser starts with
 	// The point animations, each on its own canvas item (z order relative
 	// to the laser by default, own material). Null = not drawn.
 	enum LookSlot : int {
@@ -188,6 +189,8 @@ public:
 	void set_body_end_fade(double value);
 	bool get_antialiased() const { return antialiased; }
 	void set_antialiased(bool value);
+	Ref<Resource> get_custom_data() const { return custom_data; }
+	void set_custom_data(const Ref<Resource> &value);
 	Ref<Material> get_body_material() const { return body_material; }
 	void set_body_material(const Ref<Material> &value);
 	Array get_effects() const { return effects; }

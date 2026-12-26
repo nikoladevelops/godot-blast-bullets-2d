@@ -272,6 +272,13 @@ void LaserData2D::set_body_material(const Ref<Material> &value) {
 	changed_with_menu();
 }
 
+void LaserData2D::set_custom_data(const Ref<Resource> &value) {
+	if (!assign_if_changed2d(custom_data, value)) {
+		return;
+	}
+	emit_changed();
+}
+
 void LaserData2D::set_effects(const Array &value) {
 	for (int64_t i = 0; i < value.size(); ++i) {
 		const Variant &entry = value[i];
@@ -524,6 +531,7 @@ void LaserData2D::_bind_methods() {
 	LASER_BIND(pierce_limit, INT, PROPERTY_HINT_RANGE, "0,16,1,or_greater")
 	LASER_BIND(hit_interval_sec, FLOAT, PROPERTY_HINT_RANGE, "0,2,0.01,or_greater,suffix:s")
 	LASER_BIND(max_hits_per_beam, INT, PROPERTY_HINT_RANGE, "1,256,1,or_greater")
+	LASER_BIND(custom_data, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "Resource")
 
 	ADD_GROUP("Looks", "");
 	LASER_BIND(modulate, COLOR, PROPERTY_HINT_NONE, "")

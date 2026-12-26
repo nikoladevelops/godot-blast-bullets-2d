@@ -88,6 +88,9 @@
 		<member name="color_ramp" type="Gradient" setter="set_color_ramp" getter="get_color_ramp">
 			Tints the body along its length (multiplied with [member modulate]): its start at the muzzle (the tail of a bolt), its end at the tip.
 		</member>
+		<member name="custom_data" type="Resource" setter="set_custom_data" getter="get_custom_data">
+			Your own data (damage, an element, a team), like [member BulletVolleyData2D.shared_bullets_custom_data] for bullets: every laser fired with this data starts with it, so [method LaserVolley2D.get_custom_data] returns it in every laser signal, from [signal LaserSpawner2D.laser_fired] and the first [signal LaserSpawner2D.laser_hit] on. One laser's own value set with [method LaserVolley2D.set_custom_data] replaces it for that laser only.
+		</member>
 		<member name="effects" type="Array" setter="set_effects" getter="get_effects" default="[]">
 			One-shot effects on laser events ([LaserEffectData2D] entries; nulls are skipped, anything else is refused with one error). Read at every event: edits reach lasers that are firing.
 		</member>

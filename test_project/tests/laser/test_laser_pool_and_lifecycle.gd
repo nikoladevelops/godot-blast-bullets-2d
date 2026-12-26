@@ -207,6 +207,37 @@ func test_the_laser_container_survives_a_script_freeing_it() -> void:
 	assert_not_null(_fire(H.make_laser()), "a new container for the next laser")
 
 
+## LaserData2D.custom_data: every laser fired with the data starts with it,
+## readable from laser_fired on, and one laser's own never reaches another.
+func test_the_data_hands_its_custom_data_to_every_laser() -> void:
+	await _scene()
+	var damage := Resource.new()
+	damage.set_meta(&"amount", 7)
+	var d := H.make_laser(0.0, 0.0, 0.125, 0.0)
+	d.custom_data = damage
+	var sp := LaserSpawner2D.new()
+	sp.shooting_enabled = false
+	sp.laser_data = d
+	add(sp)
+	var at_fire: Array = []
+	var at_hit: Array = []
+	sp.laser_fired.connect(func(laser: LaserVolley2D, _n: int) -> void: at_fire.append(laser.get_custom_data()))
+	sp.laser_hit.connect(func(_t, laser: LaserVolley2D, _b, _p) -> void: at_hit.append(laser.get_custom_data()))
+	assert_true(sp.shoot_once(), "fires")
+	step_factory(1, DT)
+	assert_eq(at_fire, [damage], "there in laser_fired")
+	assert_gt(at_hit.size(), 0, "it hits")
+	assert_eq(at_hit[0], damage, "and in laser_hit")
+	var first := _fire(d)
+	first.set_custom_data("its own")
+	var second := _fire(d)
+	assert_eq([first.get_custom_data(), second.get_custom_data(), d.custom_data], ["its own", damage, damage], "one laser's own data stays its own")
+	step_factory(6, DT)
+	assert_true(first.is_pooled() and second.is_pooled(), "finished")
+	assert_eq([first.get_custom_data(), second.get_custom_data()], [null, null], "the pool drops it")
+	assert_eq(_fire(H.make_laser(0.0, 0.0, 0.125, 0.0)).get_custom_data(), null, "data without custom data gives none")
+
+
 func test_custom_data_is_readable_in_signals_and_dropped_by_the_pool() -> void:
 	await _scene()
 	var l := _fire(H.make_laser(0.0, 0.0, 0.125, 0.0))

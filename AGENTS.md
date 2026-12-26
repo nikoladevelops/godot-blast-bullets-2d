@@ -1258,6 +1258,7 @@ replayed once on resume.
 | disable_bullet freezes; opt-in reset; parked vs pooled; pooled wake refused | `test_volley_freeze_contract` |
 | Every clock restarts per life, holds while parked/paused, finite under hitches | `test_volley_clock_audit` |
 | Custom data per bullet and shared, readable in every callback, never leaks through the pool | `test_volley_custom_data_contract` |
+| `LaserData2D.custom_data` is every fired laser's custom data from `laser_fired` on; `set_custom_data` replaces it for one laser | `laser/test_laser_pool_and_lifecycle` |
 | orphaned_volleys policies; unhandled hits warn once | `test_spawner_orphan_policy` |
 | Every setter round-trips or rejects loudly and keeps the old value | `integration/test_accessor_contract` |
 | Homing aims through inherited spawner momentum | `test_volley_homing_drift` |

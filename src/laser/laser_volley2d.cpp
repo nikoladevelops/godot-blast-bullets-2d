@@ -255,6 +255,10 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 		// A fresh or pooled laser holds no look of its own yet (release_life
 		// dropped them), so nothing user-owned drops here.
 		apply_looks(*d, true);
+		// Readable from the first signal on; set_custom_data replaces it.
+		if (d->custom_data.is_valid()) {
+			custom_data = d->custom_data;
+		}
 	}
 	anchor_frame_now = relative ? anchor_frame : Transform2D();
 	// The first frame (before the first tick) already shows where it aims.
