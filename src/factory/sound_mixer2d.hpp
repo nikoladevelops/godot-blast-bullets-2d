@@ -125,6 +125,7 @@ private:
 	};
 	struct Channel {
 		uint64_t sound_id = 0;
+		uint64_t serial = 0; // channels play in the order they were first heard
 		double last_play_clock = -1e30;
 		// Bounded per-sweep slots: 1 when min_interval_sec > 0, else up to
 		// max_voices. Reserved once: offers never allocate after warmup.
@@ -253,6 +254,7 @@ private:
 	Node2D *live_voices_container() const;
 
 	std::unordered_map<uint64_t, Channel> channels;
+	uint64_t channel_serial = 0;
 	// Bumped by clear(): a flush that ran user code (a new voice's
 	// add_child) stops when its channels were dropped meanwhile.
 	uint64_t channels_epoch = 0;

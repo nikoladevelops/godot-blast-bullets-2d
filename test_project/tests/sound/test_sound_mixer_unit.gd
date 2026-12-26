@@ -631,3 +631,20 @@ func test_each_play_runs_on_its_entry_bus_and_a_reused_voice_switches() -> void:
 	assert_true(factory.play_sound(sfx, Vector2(10, 0)), "plays again")
 	await physics(2)
 	expect_warning_sequence([]) # warned once per name, not per play
+
+
+func test_sounds_of_one_tick_start_in_the_order_they_were_first_heard() -> void:
+	# Which of them gets the last free voice must not depend on object ids.
+	godot_listener_at(Vector2.ZERO)
+	factory.debug_set_sound_log_enabled(true)
+	var made: Array[BulletSoundData2D] = []
+	for i in 12:
+		made.append(H.make_sound(BulletSoundData2D.SOUND_ON_SHOT))
+	var order := [7, 2, 11, 0, 5, 9, 1, 10, 3, 8, 4, 6]
+	for k: int in order:
+		assert_true(factory.play_sound(made[k], Vector2(k, 0)), "sound %d offered" % k)
+	await physics(2)
+	var heard := []
+	for entry: Dictionary in factory.debug_get_sound_log():
+		heard.append(made.find(instance_from_id(entry["sound"])))
+	assert_eq(heard, order, "first heard, first started")

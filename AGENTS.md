@@ -2093,6 +2093,7 @@ emits `GRAZE_POINT_TARGET_BIT | index` ids and belongs in
 - Zero cost until armed: a trigger site tests one mask bit; an unarmed volley makes no offers.
 - Audibility (distance, camera view) is judged at offer AND again at `flush` against the listener as it stands then, so a listener moved by a handler mid-sweep silences that sweep. The per-sweep offer cache is only an optimization of the offer-time check.
 - Offers never play inside the sweep: `flush` plays the winners after every volley, effect and timer of the sweep (at most one tick of latency).
+- The entries of one sweep start in the order they were first heard, never in the channel map's order (it follows object ids: the last free voice went to another sound in another run).
 - A channel's `min_interval_sec` and `max_voices` are shared by every spawner and volley using the resource. Nearest wins each sweep.
 - Fading voices hold their pool slot but never count toward `max_voices` and are never restarted. A full pool steals the oldest fading voice first, then starts the oldest live voice's fade (that one play waits one sweep).
 - `pitch_scale` / `pitch_min` / `pitch_max` stop at 1000: Godot's audio mixer never finishes a looping stream at ~1e8x speed (plain AudioStreamPlayer2D nodes too), a typo like 1e9 froze the game for tens of seconds (pinned in `test_sound_data_contract`).

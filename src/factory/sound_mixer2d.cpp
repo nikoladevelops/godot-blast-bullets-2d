@@ -331,6 +331,7 @@ SoundMixer2D::Channel &SoundMixer2D::channel_for(uint64_t sound_id, size_t cap) 
 	}
 	Channel channel;
 	channel.sound_id = sound_id;
+	channel.serial = ++channel_serial;
 	channel.cap = cap;
 	channel.candidates.reserve(cap);
 	channels[sound_id] = channel;
@@ -986,6 +987,11 @@ void SoundMixer2D::flush(BulletFactory2D &factory) {
 			flush_channel_ids.push_back(entry.first);
 		}
 	}
+	// Never in the map's order: it follows the object ids, and the last free
+	// voice would go to another sound in another run.
+	std::sort(flush_channel_ids.begin(), flush_channel_ids.end(), [this](uint64_t a, uint64_t b) {
+		return channels.find(a)->second.serial < channels.find(b)->second.serial;
+	});
 	const BulletFactory2D::LifeWatch watch = factory.watch_life();
 	const uint64_t epoch = channels_epoch;
 	for (const uint64_t channel_key : flush_channel_ids) {
