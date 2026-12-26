@@ -183,6 +183,37 @@ func test_a_handler_that_ends_the_laser_stops_the_hits_of_that_tick() -> void:
 
 ## The same from laser_pierce_ended, which runs before the tick's hits: a
 ## repeat due on a staying target and a new contact neither hit nor start.
+func test_a_crowd_in_the_beam_never_hides_the_nearest() -> void:
+	for i in 60:
+		_target("near%d" % i, 330.0 + i * 2.0)
+	await idle(2)
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 600.0)
+	d.pierce_limit = 2
+	d.max_hits_per_beam = 4 # the physics server names any 4 of the 63
+	var from_the_right: Array[Transform2D] = [Transform2D(PI, Vector2(500, 0))]
+	var l := factory.spawn_laser(d, from_the_right)
+	_step(1)
+	assert_eq(_kinds(), ["start:near59", "hit:near59", "start:near58", "hit:near58"], "the two nearest")
+	assert_almost_eq(l.get_beam_length(0), 54.0, 0.01, "it ends at the second")
+
+
+## The end a beam's hits gave it is drawn from the first tick on (it once
+## flashed through its target from its full length) and kept while it fades (it
+## shot through the target it had stopped at).
+func test_a_beam_stopped_by_pierce_limit_never_shows_farther_than_its_target() -> void:
+	var d := H.make_laser(0.0, 0.0, 0.25, 0.25, 600.0)
+	d.pierce_limit = 2
+	var t: Array[Transform2D] = [Transform2D()]
+	var l := factory.spawn_laser(d, t)
+	var farthest := []
+	for i in 7:
+		step_factory(1, 0.0625)
+		for f in [0.0, 0.5, 1.0]:
+			farthest.append(roundi(l.debug_get_draw_state(f)[0]["points"][-1].x))
+	assert_eq(l.get_phase(), LaserVolley2D.PHASE_FADING, "seen fading too")
+	assert_eq(farthest.max(), 200, "never past it")
+
+
 func test_a_pierce_ended_handler_that_ends_the_laser_stops_the_hits_of_that_tick() -> void:
 	var d := H.make_laser(0.0, 0.0, 0.0, 0.25)
 	d.hit_interval_sec = DT # a repeat every tick

@@ -42,7 +42,8 @@ public:
 		PRESET_REFLECTING_BEAM = 4,
 		PRESET_BOLT = 5,
 		PRESET_HOMING_CURVY = 6,
-		PRESET_LOCK_ON = 7
+		PRESET_LOCK_ON = 7,
+		PRESET_CHAIN_LIGHTNING = 8
 	};
 
 	// Shape.
@@ -84,6 +85,10 @@ public:
 	bool collide_with_areas = true;
 	int pierce_limit = 0; // targets hit at most per beam, it stops at the last (0 = all)
 	double hit_interval_sec = 0.0; // 0 = one hit per contact, > 0 = repeats
+	// Beams: it stops at the first target and jumps on to the nearest others
+	// (laser_volley2d_chain.cpp). 0 = a plain beam.
+	int chain_jumps = 0;
+	double chain_range = 180.0; // px a jump may reach
 	int max_hits_per_beam = 32; // physics query results per beam segment
 	// Looks.
 	Color modulate = Color(1, 1, 1, 1);
@@ -173,6 +178,10 @@ public:
 	void set_pierce_limit(int value);
 	double get_hit_interval_sec() const { return hit_interval_sec; }
 	void set_hit_interval_sec(double value);
+	int get_chain_jumps() const { return chain_jumps; }
+	void set_chain_jumps(int value);
+	double get_chain_range() const { return chain_range; }
+	void set_chain_range(double value);
 	int get_max_hits_per_beam() const { return max_hits_per_beam; }
 	void set_max_hits_per_beam(int value);
 	Color get_modulate() const { return modulate; }
@@ -220,7 +229,7 @@ public:
 	void set_z_index(int value);
 
 	// Ready-made lasers (apply_preset writes the behavior knobs, never the
-	// looks; the editor-only `preset` property is never saved).
+	// looks, but Chain Lightning fills an empty `lightning`; the editor-only `preset` property is never saved).
 	void apply_preset(Preset preset);
 	static Ref<LaserData2D> create_preset(Preset preset);
 	Preset get_matching_preset() const;

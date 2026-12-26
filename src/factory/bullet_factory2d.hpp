@@ -142,10 +142,14 @@ public:
 	// One LaserVolley2D per call: a beam per transform (its origin is the
 	// muzzle, its x axis the direction), following `anchor` while
 	// LaserData2D.follow_spawner is on. Factory-owned: its signals fire here.
-	LaserVolley2D *spawn_laser(const Ref<LaserData2D> &data, const TypedArray<Transform2D> &transforms, Node2D *anchor = nullptr);
+	LaserVolley2D *spawn_laser(const Ref<LaserData2D> &data, const TypedArray<Transform2D> &transforms, Node2D *anchor = nullptr, const char *caller = "spawn_laser");
 	// Script entries of the methods taking an object (bound): the Variant is
 	// read by id, a freed or wrong object is refused (core/live_object2d.hpp).
 	LaserVolley2D *spawn_laser_script(const Ref<LaserData2D> &data, const TypedArray<Transform2D> &transforms, const Variant &anchor);
+	// One beam from `from` exactly to `to`, each a point or a Node2D it stays
+	// on. No data: get_default_strike(), a harmless flash of lightning.
+	LaserVolley2D *strike_lightning(const Variant &from, const Variant &to, const Ref<LaserData2D> &data = Ref<LaserData2D>());
+	Ref<LaserData2D> get_default_strike();
 	void free_volley_deferred_script(const Variant &volley);
 	static void debug_free_like_release_script(const Variant &object);
 	Ref<VolleyPoolKey2D> debug_get_pool_bucket_script(const Variant &volley);
@@ -1311,6 +1315,7 @@ private:
 	ClashSolver2D clash_solver;
 	ClashStats2D clash_stats;
 	Ref<BulletFlock2D> default_flock; // get_default_flock (made on first use)
+	Ref<LaserData2D> default_strike; // get_default_strike (made on first use)
 	// Splitting: the recorded splits (swapped out by each flush, so splits
 	// recorded during a flush wait for the next sweep) and reused scratch.
 	std::vector<SplitRequest2D> pending_splits;

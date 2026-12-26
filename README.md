@@ -447,7 +447,28 @@ lasers.laser_hit.connect(func(target, laser_volley, beam_index, hit_position):
 	if target.has_method("take_damage"):
 		target.take_damage(2))
 ```
-Presets: instant beam, charged sweep, wall beam, reflecting beam, bolt, homing curvy laser, lock-on.
+Presets: instant beam, charged sweep, wall beam, reflecting beam, bolt, homing curvy laser, lock-on, chain lightning.
+</details>
+
+<details>
+<summary><b>Lightning</b> (tesla towers, chain lightning, storms)</summary>
+
+Any laser can be drawn as lightning: give its data a `LaserLightning2D` and pick a color, a shape and a texture preset in the inspector, or in code:
+
+```gdscript
+var tesla := LaserData2D.create_preset(LaserData2D.PRESET_CHAIN_LIGHTNING)
+tesla.collision_mask = 2                # what it hurts
+tesla.chain_jumps = 4                   # from target to target, the nearest one each time
+tesla.chain_range = 200.0
+tesla.lightning = LaserLightning2D.create(LaserLightning2D.COLOR_RED, LaserLightning2D.SHAPE_STORM)
+
+factory.strike_lightning(player, boss, tesla)                          # from one node to another
+factory.strike_lightning(Vector2(400, 0), player.global_position)      # no data: a flash that hurts nobody
+factory.laser_hit.connect(func(target, laser_volley, beam_index, hit_position):
+	var jump: int = laser_volley.get_hit_order(beam_index, target)   # 0 = the first target
+	target.take_damage(20.0 * pow(0.7, jump)))
+```
+The same data works in a `LaserSpawner2D`: every beam of the pattern chains on its own.
 </details>
 
 <details>

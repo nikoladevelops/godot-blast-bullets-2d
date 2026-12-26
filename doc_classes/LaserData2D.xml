@@ -70,6 +70,13 @@
 		<member name="body_width_scale" type="float" setter="set_body_width_scale" getter="get_body_width_scale" default="1.0">
 			The drawn width of the body as a multiple of [member width] (hits, graze and the end-of-laser bombs keep [member width]). 0 draws no body. Finite and &gt;= 0.
 		</member>
+		<member name="chain_jumps" type="int" setter="set_chain_jumps" getter="get_chain_jumps" default="0">
+			Beams only. Above 0 the beam is chain lightning: it stops at the first target it meets (with [constant LASER_AIM_LOCK_ON] at the target it locked on to) and jumps on from there, up to this many times, each time to the nearest target within [member chain_range] that is not part of the chain yet. The jumps belong to the beam: they are drawn, hit, graze and clash like the rest of it. 0 (default): no jumps.
+			Targets behind a wall ([member wall_mask]) are skipped, [member pierce_limit] counts the whole chain, and with [member extend_speed] the arc travels from target to target. While the laser fades it stays on its targets. [method LaserVolley2D.get_hit_order] tells which jump hit a target, for damage that falls off.
+		</member>
+		<member name="chain_range" type="float" setter="set_chain_range" getter="get_chain_range" default="180.0">
+			How far one jump of [member chain_jumps] may be, in pixels, from the last target to the edge of the next one's shape.
+		</member>
 		<member name="charge_look" type="LaserSpriteLook2D" setter="set_charge_look" getter="get_charge_look">
 			Drawn at each muzzle while the laser charges, playing from the shot. Null draws nothing.
 		</member>
@@ -251,6 +258,9 @@
 		</constant>
 		<constant name="PRESET_LOCK_ON" value="7" enum="Preset">
 			Warns, then ends right on its target.
+		</constant>
+		<constant name="PRESET_CHAIN_LIGHTNING" value="8" enum="Preset">
+			A Lock On beam that strikes at once and jumps to 3 more targets within 180 px. Also fills an empty [member lightning].
 		</constant>
 	</constants>
 </class>

@@ -225,6 +225,17 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 	}
 }
 
+void LaserVolley2D::keep_untested_ends() {
+	if (phase == PHASE_CHARGING) {
+		return; // the warning shows the whole line
+	}
+	for (Beam &b : beams) {
+		if (b.tested_at != tick_count && (b.cut_at >= (real_t)0.0 || !b.chain.empty())) {
+			keep_end(b);
+		}
+	}
+}
+
 void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 	const LaserData2D *d = data.ptr();
 	if (d == nullptr) {
@@ -247,12 +258,20 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 	}
 	// Aim.
 	Vector2 target;
-	const bool has_target = target_position(b, target);
+	bool has_target = target_position(b, target);
+	if (strikes && !b.target_is_point) {
+		if (has_target) {
+			b.target_point = target;
+		} else {
+			target = b.target_point; // it stays where the target was last
+			has_target = true;
+		}
+	}
 	// Keep tracking through CHARGING/GROWING only when the switch is off:
 	// ACTIVE and FADING hold the line the beam fired with (`phase != ACTIVE`
 	// made a fading beam track again and snap back when its target died).
 	const bool tracking_now = phase < PHASE_ACTIVE || d->keep_tracking_when_active;
-	switch (d->aim) {
+	switch (strikes ? LaserData2D::LASER_AIM_LOCK_ON : d->aim) {
 		case LaserData2D::LASER_AIM_TRACK: {
 			if (has_target && tracking_now && (target - b.muzzle).length_squared() > (real_t)0.0001) {
 				const real_t desired = (real_t)(target - b.muzzle).angle();
@@ -309,8 +328,8 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 		return;
 	}
 	// Extension: the warning line shows the whole path; the beam grows into it.
-	real_t max_length = (real_t)d->length;
-	if (d->aim == LaserData2D::LASER_AIM_LOCK_ON) {
+	real_t max_length = strikes ? std::numeric_limits<real_t>::max() : (real_t)d->length;
+	if (locks_on()) {
 		if (tracking_now) {
 			b.lock_length = has_target ? Math::min(max_length, segment_length2d(b.muzzle, target)) : (real_t)-1.0;
 			max_length = has_target ? b.lock_length : max_length;
@@ -326,6 +345,9 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 		return;
 	}
 	if (d->extend_speed > 0.0) {
+		if (!b.chain.empty()) {
+			b.chain_reach = Math::min((real_t)1.0e9, b.chain_reach + (real_t)(d->extend_speed * delta));
+		}
 		b.reach = Math::min(max_length, b.reach + (real_t)(d->extend_speed * delta));
 	} else {
 		b.reach = max_length;
@@ -576,6 +598,7 @@ void LaserVolley2D::measure_tip_contacts() {
 bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t life) {
 	const LaserData2D *d = data.ptr();
 	Beam &b = beams[beam_index];
+	const bool was_hitting = b.tested_at + 1 == tick_count;
 	b.tested_at = tick_count;
 	if (d == nullptr || b.points.size() < 2 || factory == nullptr || b.spent || (b.leaving && b.way.empty())) {
 		return true;
@@ -608,12 +631,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 	// pierce_limit: a beam stops at the last target it may hit; a bolt or
 	// curvy laser hits that many targets over its life, then it is spent.
 	if (is_beam) {
-		if (d->pierce_limit > 0 && (int)found.size() > d->pierce_limit) {
-			found.resize((size_t)d->pierce_limit);
-		}
-		if (d->pierce_limit > 0 && (int)found.size() == d->pierce_limit && !found.empty() && found.back().dist < b.length_now) {
-			cut_beam(b, found.back().dist);
-		}
+		end_at_targets(*d, space, b, was_hitting, found);
 	}
 	// ... and what it passed since the last tick, each line on its own.
 	if (b.pass_count > 0) {
@@ -1212,6 +1230,9 @@ void LaserVolley2D::tick(double delta) {
 		}
 	}
 	geometry_ticked = true;
+	if (!hitting_phase()) {
+		keep_untested_ends();
+	}
 	// Hits while the phase hits; every contact ends when it stops.
 	if (hitting_phase()) {
 		if (!sound_effects.empty() || !d->effects.is_empty()) {
@@ -1230,6 +1251,7 @@ void LaserVolley2D::tick(double delta) {
 				break; // a handler ended the laser: the rest end below
 			}
 		}
+		keep_untested_ends();
 		const Ref<LaserSpriteLook2D> &tip = d->looks[LaserData2D::LOOK_TIP];
 		if (tip_hits_wanted || (tip.is_valid() && tip->show_when != LaserSpriteLook2D::SHOW_ALWAYS)) {
 			measure_tip_contacts();

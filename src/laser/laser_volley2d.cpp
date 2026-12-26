@@ -355,6 +355,7 @@ void LaserVolley2D::release_life() {
 		owner_spawner_id = 0;
 		inherited_velocity = Vector2();
 		own_time_scale = 1.0;
+		strikes = false;
 		track_detector.reset();
 		track_interval = 0.0;
 		track_time_left = 0.0;
@@ -445,6 +446,10 @@ void LaserVolley2D::_notification(int p_what) {
 		if (query_shape.is_valid()) {
 			PhysicsServer2D::get_singleton()->free_rid(query_shape);
 			query_shape = RID();
+		}
+		if (chain_shape.is_valid()) {
+			PhysicsServer2D::get_singleton()->free_rid(chain_shape);
+			chain_shape = RID();
 		}
 		// Untracked by its factory (when it still lives): a free from user
 		// code never leaves a dangling pointer in the factory's lists.
@@ -992,6 +997,18 @@ Array LaserVolley2D::get_pierced_targets(int beam_index) const {
 	return out;
 }
 
+int LaserVolley2D::get_hit_order(int beam_index, const Variant &target) const {
+	LASER_BEAM_INDEX_OR("get_hit_order", -1)
+	const Object *object = live_object2d<Object>(target);
+	const std::vector<Contact> &contacts = beams[beam_index].contacts;
+	for (size_t k = 0; object != nullptr && k < contacts.size(); ++k) {
+		if (contacts[k].id == (uint64_t)object->get_instance_id()) {
+			return (int)k;
+		}
+	}
+	return -1;
+}
+
 real_t LaserVolley2D::get_current_width() const {
 	const LaserData2D *d = data.ptr();
 	if (d == nullptr || !active) {
@@ -1068,14 +1085,14 @@ void LaserVolley2D::set_beam_target(int beam_index, const Variant &target) {
 		UtilityFunctions::push_error("set_beam_target: target must be a Node2D, a Vector2 or null, the beam has no target now.");
 	}
 	const LaserData2D *d = data.ptr();
-	if (!geometry_ticked && active && d != nullptr && d->aim != LaserData2D::LASER_AIM_PATTERN) {
+	if (!geometry_ticked && active && d != nullptr && (strikes || d->aim != LaserData2D::LASER_AIM_PATTERN)) {
 		// Not ticked yet: the frame before the first tick (and the first tick's
 		// interpolation) must already show the aim at this target.
 		update_beam_geometry(b, 0.0);
 		snap_beam_history(b);
 		queue_redraw();
 	}
-	if (b.has_target && !pattern_target_warned && d != nullptr && d->aim == LaserData2D::LASER_AIM_PATTERN) {
+	if (b.has_target && !strikes && !pattern_target_warned && d != nullptr && d->aim == LaserData2D::LASER_AIM_PATTERN) {
 		pattern_target_warned = true;
 		UtilityFunctions::push_warning("LaserVolley2D: laser_data aims along the pattern, so a target steers nothing (kept for a Track or Lock On aim).");
 	}
@@ -1422,6 +1439,7 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_beam_wall_point", "beam_index"), &LaserVolley2D::get_beam_wall_point);
 	ClassDB::bind_method(D_METHOD("get_beam_wall_normal", "beam_index"), &LaserVolley2D::get_beam_wall_normal);
 	ClassDB::bind_method(D_METHOD("get_pierced_targets", "beam_index"), &LaserVolley2D::get_pierced_targets);
+	ClassDB::bind_method(D_METHOD("get_hit_order", "beam_index", "target"), &LaserVolley2D::get_hit_order);
 	ClassDB::bind_method(D_METHOD("get_current_width"), &LaserVolley2D::get_current_width);
 	ClassDB::bind_method(D_METHOD("clash_join", "clash"), &LaserVolley2D::clash_join);
 	ClassDB::bind_method(D_METHOD("clash_leave"), &LaserVolley2D::clash_leave);

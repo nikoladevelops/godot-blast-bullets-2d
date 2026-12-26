@@ -18,6 +18,7 @@
 #include <godot_cpp/classes/physics_server2d.hpp>
 
 #include <algorithm>
+#include <utility>
 
 using namespace godot;
 
@@ -127,7 +128,9 @@ bool LaserVolley2D::is_target(const LaserData2D &d, uint64_t id) {
 void LaserVolley2D::find_targets_on(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const std::vector<Vector2> &line, real_t half_width, std::vector<LaserTarget2D> &r_found) {
 	PhysicsServer2D *ps = PhysicsServer2D::get_singleton();
 	std::vector<uint64_t> segment_ids;
+	std::vector<std::pair<Vector2, Vector2>> pieces;
 	BulletCrowd2D &crowd = factory->bullet_crowd();
+	const bool nearest_only = d.type == LaserData2D::LASER_BEAM && targets_per_line(d) > 0;
 	real_t offset = 0.0;
 	// A polyline (reflections, a bolt or curvy body) tests its segments in
 	// groups of 8 with one box first (the group's point bounds + the half
@@ -185,15 +188,21 @@ void LaserVolley2D::find_targets_on(const LaserData2D &d, PhysicsDirectSpaceStat
 		// (BulletCrowd2D). A target two pieces touch is found once, and
 		// max_hits_per_beam stays the segment's limit.
 		segment_ids.clear();
-		crowd.for_pieces(a, c, half_width, [&](const Vector2 &from, const Vector2 &to) {
+		const auto ask = [&](const Vector2 &from, const Vector2 &to) {
+			if ((int)segment_ids.size() >= d.max_hits_per_beam) {
+				return true;
+			}
 			if (from != a || to != c) {
 				if (!laser_query_box2d(from, to, segment_length2d(from, to), half_width, box_pose, box_extents)) {
-					return;
+					return true;
 				}
 			}
 			ps->shape_set_data(query_shape, box_extents);
 			shape_query->set_transform(box_pose);
 			const TypedArray<Dictionary> hits = crowd.intersect_shape(*factory, space, shape_query, d.max_hits_per_beam);
+			if (nearest_only && hits.size() >= d.max_hits_per_beam && segment_length2d(from, to) > (real_t)1.0) {
+				return false;
+			}
 			for (int h = 0; h < hits.size(); ++h) {
 				const Dictionary hit = hits[h];
 				const uint64_t id = (uint64_t)(int64_t)hit["collider_id"];
@@ -223,6 +232,21 @@ void LaserVolley2D::find_targets_on(const LaserData2D &d, PhysicsDirectSpaceStat
 				}
 				if (!known) {
 					r_found.push_back({ id, a + axis * along, dist });
+				}
+			}
+			return true;
+		};
+		crowd.for_pieces(a, c, half_width, [&](const Vector2 &from, const Vector2 &to) {
+			// A full answer names any so many targets, not the nearest: a beam
+			// that ends at one asks its nearer half first, then the other.
+			pieces.assign(1, { from, to });
+			while (!pieces.empty()) {
+				const std::pair<Vector2, Vector2> piece = pieces.back();
+				pieces.pop_back();
+				if (!ask(piece.first, piece.second)) {
+					const Vector2 mid = piece.first.lerp(piece.second, 0.5);
+					pieces.push_back({ mid, piece.second });
+					pieces.push_back({ piece.first, mid });
 				}
 			}
 		});
@@ -291,8 +315,9 @@ void LaserVolley2D::find_targets_between(const LaserData2D &d, PhysicsDirectSpac
 	}
 	std::vector<LaserTarget2D> here;
 	find_targets_on(d, space, b.passes[(size_t)first], half_width, here);
-	if (d.pierce_limit > 0 && (int)here.size() > d.pierce_limit) {
-		here.resize((size_t)d.pierce_limit);
+	const int limit = targets_per_line(d);
+	if (limit > 0 && (int)here.size() > limit) {
+		here.resize((size_t)limit);
 	}
 	for (const LaserTarget2D &t : here) {
 		const auto same = [&t](const LaserTarget2D &f) { return f.id == t.id; };

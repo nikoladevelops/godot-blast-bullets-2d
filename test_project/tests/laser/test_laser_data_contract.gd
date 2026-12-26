@@ -74,7 +74,7 @@ func test_inspector_groups_and_gating() -> void:
 
 
 func test_presets_write_behavior_and_keep_the_looks() -> void:
-	var names := {LaserData2D.PRESET_INSTANT_BEAM: LaserData2D.LASER_BEAM, LaserData2D.PRESET_CHARGED_SWEEP: LaserData2D.LASER_BEAM, LaserData2D.PRESET_WALL_BEAM: LaserData2D.LASER_BEAM, LaserData2D.PRESET_REFLECTING_BEAM: LaserData2D.LASER_BEAM, LaserData2D.PRESET_BOLT: LaserData2D.LASER_BOLT, LaserData2D.PRESET_HOMING_CURVY: LaserData2D.LASER_CURVY, LaserData2D.PRESET_LOCK_ON: LaserData2D.LASER_BEAM}
+	var names := {LaserData2D.PRESET_INSTANT_BEAM: LaserData2D.LASER_BEAM, LaserData2D.PRESET_CHARGED_SWEEP: LaserData2D.LASER_BEAM, LaserData2D.PRESET_WALL_BEAM: LaserData2D.LASER_BEAM, LaserData2D.PRESET_REFLECTING_BEAM: LaserData2D.LASER_BEAM, LaserData2D.PRESET_BOLT: LaserData2D.LASER_BOLT, LaserData2D.PRESET_HOMING_CURVY: LaserData2D.LASER_CURVY, LaserData2D.PRESET_LOCK_ON: LaserData2D.LASER_BEAM, LaserData2D.PRESET_CHAIN_LIGHTNING: LaserData2D.LASER_BEAM}
 	for p in names:
 		var d := LaserData2D.create_preset(p)
 		assert_eq(d.type, names[p], "preset %d type" % p)

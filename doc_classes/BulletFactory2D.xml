@@ -721,6 +721,12 @@
 				The flock an empty flock slot stands for: a spawner with [member BulletSpawner2D.flock_enabled] on and no [member BulletSpawner2D.flock], and [method BulletVolley2D.flock_join] with null. One per factory, made on first use with the default rules ([constant BulletFlock2D.PRESET_SWARM]). Edit it to tune every such flock of this factory at once, e.g. [code]$BulletFactory2D.get_default_flock().separation = 15.0[/code].
 			</description>
 		</method>
+		<method name="get_default_strike">
+			<return type="LaserData2D" />
+			<description>
+				The laser data [method strike_lightning] uses when it gets none: a short blue storm bolt that hurts nobody. Made on first use and shared by every such strike, so changing it changes them all.
+			</description>
+		</method>
 		<method name="get_frame_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
@@ -1028,6 +1034,23 @@
 			<return type="void" />
 			<description>
 				Stops every voice at once (channels kept). reset() also forgets the channels.
+			</description>
+		</method>
+		<method name="strike_lightning">
+			<return type="LaserVolley2D" />
+			<param index="0" name="from" type="Variant" />
+			<param index="1" name="to" type="Variant" />
+			<param index="2" name="data" type="LaserData2D" default="null" />
+			<description>
+				Fires one laser beam exactly from [param from] to [param to] and returns it (null when refused, with an error). Each end is a [Vector2] or a [Node2D] in the scene tree: a node is followed while the strike lasts, and when it is freed the strike stays where it was last. [member LaserData2D.length] and [member LaserData2D.aim] do not matter.
+				[param data] must be a Beam ([constant LaserData2D.LASER_BEAM]) and brings everything else: its lightning, its hits, its chain. Leave it out for a flash that hurts nobody ([method get_default_strike]).
+				[codeblock]
+				factory.strike_lightning(tower, enemy)          # only the picture
+				var tesla := LaserData2D.create_preset(LaserData2D.PRESET_CHAIN_LIGHTNING)
+				tesla.collision_mask = 2
+				factory.strike_lightning(tower, enemy, tesla)   # hits the enemy, jumps on to 3 more
+				[/codeblock]
+				The laser belongs to the factory: its hits arrive in [signal laser_hit].
 			</description>
 		</method>
 		<method name="teleport_shift_all_bullets">

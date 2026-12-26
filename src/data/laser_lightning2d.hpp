@@ -109,7 +109,7 @@ public:
 	// The preset the settings are right now (Custom: none).
 	ColorPreset get_matching_color_preset() const;
 	ShapePreset get_matching_shape_preset() const;
-	static Ref<LaserLightning2D> create(ColorPreset color, ShapePreset shape);
+	static Ref<LaserLightning2D> create(ColorPreset color = COLOR_BLUE, ShapePreset shape = SHAPE_STORM);
 	// A ready-made texture for the game's own use.
 	static Ref<ImageTexture> create_texture(TextureStyle style);
 

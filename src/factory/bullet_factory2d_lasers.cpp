@@ -5,6 +5,7 @@
 // work itself (laser/laser_volley2d*.cpp).
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
+#include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/spawn_report2d.hpp"
 #include "core/user_code_scope2d.hpp"
@@ -37,13 +38,13 @@ double BulletFactory2D::laser_time_factor(const LaserVolley2D &laser) const {
 	return Math::is_finite(factor) && factor > 0.0 ? factor : 0.0;
 }
 
-LaserVolley2D *BulletFactory2D::spawn_laser(const Ref<LaserData2D> &data, const TypedArray<Transform2D> &transforms, Node2D *anchor) {
+LaserVolley2D *BulletFactory2D::spawn_laser(const Ref<LaserData2D> &data, const TypedArray<Transform2D> &transforms, Node2D *anchor, const char *caller) {
 	std::vector<Transform2D> slots;
 	slots.reserve((size_t)transforms.size());
 	for (int i = 0; i < transforms.size(); ++i) {
 		const Variant entry = transforms[i];
 		if (entry.get_type() != Variant::TRANSFORM2D) {
-			UtilityFunctions::push_error("spawn_laser: every transform must be finite and invertible, nothing fired.");
+			UtilityFunctions::push_error(String(caller) + ": every transform must be finite and invertible, nothing fired.");
 			return nullptr;
 		}
 		slots.push_back((Transform2D)entry);
@@ -61,7 +62,7 @@ LaserVolley2D *BulletFactory2D::spawn_laser(const Ref<LaserData2D> &data, const 
 	}
 	// An anchor outside the tree: the beams fire from their global poses and
 	// ride it once it enters (no jump by its transform).
-	return spawn_laser_span(data, slots.data(), (int)slots.size(), 0, anchor_id, frame, "spawn_laser", offset, anchor != nullptr && !in_tree);
+	return spawn_laser_span(data, slots.data(), (int)slots.size(), 0, anchor_id, frame, caller, offset, anchor != nullptr && !in_tree);
 }
 
 LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset, bool anchor_frame_pending, const Vector2 &inherited_velocity) {
@@ -142,6 +143,66 @@ LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, c
 	laser->begin_life(this, data, transforms, count, owner_id, anchor_id, anchor_frame, anchor_offset.is_finite() ? anchor_offset : Vector2(), anchor_frame_pending, inherited_velocity.is_finite() ? inherited_velocity : Vector2());
 	if (watch.died() || ObjectDB::get_instance(ObjectID(laser_id)) != (Object *)laser || laser->is_queued_for_deletion()) {
 		return nullptr;
+	}
+	return laser;
+}
+
+namespace {
+
+// One end of a strike: a point, or a node (r_node) and where it is now.
+bool read_strike_end(const Variant &value, const char *name, Vector2 &r_at, Node2D *&r_node) {
+	r_node = nullptr;
+	if (value.get_type() == Variant::VECTOR2) {
+		r_at = value;
+	} else {
+		r_node = live_object2d<Node2D>(value);
+		if (r_node == nullptr || !r_node->is_inside_tree()) {
+			UtilityFunctions::push_error(String("strike_lightning: ") + name + " must be a Vector2 or a Node2D in the scene tree, nothing fired.");
+			return false;
+		}
+		r_at = r_node->get_global_position();
+	}
+	if (!r_at.is_finite()) {
+		UtilityFunctions::push_error(String("strike_lightning: ") + name + " must be at a finite position, nothing fired.");
+		return false;
+	}
+	return true;
+}
+
+} // namespace
+
+Ref<LaserData2D> BulletFactory2D::get_default_strike() {
+	if (default_strike.is_null()) {
+		default_strike.instantiate();
+		default_strike->set_collision_mask(0);
+		default_strike->set_width(8.0);
+		default_strike->set_charge_sec(0.0);
+		default_strike->set_grow_sec(0.0);
+		default_strike->set_active_sec(0.15);
+		default_strike->set_fade_sec(0.2);
+		default_strike->set_lightning(LaserLightning2D::create());
+	}
+	return default_strike;
+}
+
+LaserVolley2D *BulletFactory2D::strike_lightning(const Variant &from, const Variant &to, const Ref<LaserData2D> &data) {
+	Vector2 start;
+	Vector2 end;
+	Node2D *start_node = nullptr;
+	Node2D *end_node = nullptr;
+	if (!read_strike_end(from, "from", start, start_node) || !read_strike_end(to, "to", end, end_node)) {
+		return nullptr;
+	}
+	if (data.is_valid() && data->get_type() != LaserData2D::LASER_BEAM) {
+		UtilityFunctions::push_error("strike_lightning: data must be a Beam (LaserData2D.type), nothing fired.");
+		return nullptr;
+	}
+	const uint64_t end_id = end_node != nullptr ? (uint64_t)end_node->get_instance_id() : 0;
+	TypedArray<Transform2D> slot;
+	slot.push_back(Transform2D((end - start).angle(), start));
+	LaserVolley2D *laser = spawn_laser(data.is_valid() ? data : get_default_strike(), slot, start_node, "strike_lightning");
+	if (laser != nullptr) {
+		laser->strike_at(end, end_id);
 	}
 	return laser;
 }

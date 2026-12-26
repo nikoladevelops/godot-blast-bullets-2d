@@ -83,6 +83,20 @@ public:
 		piece(from, to);
 	}
 
+	// Runs tile(box) over the parts of `box`: all of it at once, or quarters
+	// of quarters while one is too crowded.
+	template <typename Tile>
+	void for_tiles(const Rect2 &box, const Tile &tile) {
+		if (Math::min(box.size.x, box.size.y) > MIN_PIECE && !fits(box)) {
+			const Vector2 half = box.size * (real_t)0.5;
+			for (int k = 0; k < 4; ++k) {
+				for_tiles(Rect2(box.position + Vector2(k & 1 ? half.x : (real_t)0.0, k & 2 ? half.y : (real_t)0.0), half), tile);
+			}
+			return;
+		}
+		tile(box);
+	}
+
 private:
 	struct Cell {
 		int32_t x = 0;

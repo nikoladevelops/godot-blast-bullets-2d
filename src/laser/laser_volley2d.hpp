@@ -83,6 +83,12 @@ public:
 	};
 	static bool nearer_target(const LaserTarget2D &x, const LaserTarget2D &y) { return x.dist < y.dist || (x.dist == y.dist && x.id < y.id); }
 
+	// A target the beam jumped to, and where it stood.
+	struct ChainLink2D {
+		uint64_t id = 0;
+		Vector2 at;
+	};
+
 	// Where a beam pointed, and how far.
 	struct BeamPose2D {
 		Vector2 muzzle;
@@ -118,6 +124,12 @@ public:
 		Vector2 wall_point;
 		Vector2 wall_normal;
 		std::vector<Contact> contacts;
+		// laser_volley2d_chain.cpp: where its last hits ended it (px along it,
+		// < 0: nowhere), the targets it jumps along (the first one included)
+		// and how far past the first one it got.
+		real_t cut_at = -1.0;
+		std::vector<ChainLink2D> chain;
+		real_t chain_reach = 0.0;
 		// Last tick's geometry (the interpolation pass lerps from it).
 		Vector2 prev_muzzle;
 		real_t prev_angle = 0.0;
@@ -221,6 +233,11 @@ public:
 	double get_time_scale() const { return own_time_scale; }
 	void set_time_scale(double value);
 	double own_time_scale = 1.0;
+	// Every beam ends exactly at its target, however far, and stays there when
+	// the target is gone (BulletFactory2D.strike_lightning).
+	bool strikes = false;
+	// Beam 0 goes to `at`, or to the node `target_id` that stands there.
+	void strike_at(const Vector2 &at, uint64_t target_id);
 	bool is_laser_active() const { return active; }
 	bool is_pooled() const { return pooled; }
 	// The live LaserSpawner2D that fired this laser (or adopted it), else
@@ -277,6 +294,7 @@ public:
 	Vector2 get_beam_wall_point(int beam_index) const;
 	Vector2 get_beam_wall_normal(int beam_index) const;
 	Array get_pierced_targets(int beam_index) const;
+	int get_hit_order(int beam_index, const Variant &target) const;
 	// The width drawn now (phase-scaled; the warning width while charging).
 	real_t get_current_width() const;
 	// Turns beam i so it points along `radians` now (PATTERN aim).
@@ -553,6 +571,7 @@ private:
 	bool ended_early = false;
 	// Physics queries (one shape, reused every tick).
 	RID query_shape;
+	RID chain_shape; // the circle around a target a beam jumps on from
 	Ref<PhysicsShapeQueryParameters2D> shape_query;
 	Ref<PhysicsRayQueryParameters2D> ray_query;
 
@@ -600,6 +619,20 @@ private:
 	// while it moved no farther than it is wide.
 	void lay_out_passes(Beam &b, const BeamPose2D &was, double delta);
 	Beam pass_scratch;
+	// How many targets end one line of a beam (0 = none does).
+	static int targets_per_line(const LaserData2D &d);
+	bool locks_on() const;
+	// Cuts the beam at its last target and adds the jumps to it and to
+	// r_found. was_hitting: it hit last tick too.
+	void end_at_targets(const LaserData2D &d, PhysicsDirectSpaceState2D *space, Beam &b, bool was_hitting, std::vector<LaserTarget2D> &r_found);
+	void jump_on(const LaserData2D &d, PhysicsDirectSpaceState2D *space, Beam &b, std::vector<LaserTarget2D> &r_found);
+	static void add_link(Beam &b, const ChainLink2D &link);
+	bool find_next_link(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, uint64_t followed_by, ChainLink2D &r_next);
+	// False when there may be more than it found.
+	bool find_targets_around(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, const Vector2 &from, real_t range, std::vector<LaserTarget2D> &r_near);
+	// A tick without hits: the end stays where the last ones put it.
+	void keep_end(Beam &b);
+	void keep_untested_ends();
 	// Empties b.way while the body (`length` px) covers it; a leaving head
 	// keeps what it flew over inside the bounds.
 	void keep_way(Beam &b, real_t length, const Rect2 *bounds) const;

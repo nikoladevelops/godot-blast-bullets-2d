@@ -28,6 +28,8 @@ struct LaserPresetRow {
 	int64_t wall_mask;
 	int reflections, pierce_limit;
 	double hit_interval;
+	int chain_jumps = 0;
+	double chain_range = 180.0;
 };
 
 const LaserPresetRow LASER_PRESETS[] = {
@@ -45,6 +47,8 @@ const LaserPresetRow LASER_PRESETS[] = {
 	{ LaserData2D::LASER_CURVY, 240.0, 10.0, 0.0, 0.0, 0.0, 3.0, 0.3, LaserData2D::LASER_AIM_TRACK, 180.0, 0.0, 0.0, 500.0, 0.0, 0, 0, 1, 0.0 },
 	// Lock-On: warns, then ends right on its target.
 	{ LaserData2D::LASER_BEAM, 900.0, 10.0, 0.0, 0.6, 0.1, 1.0, 0.2, LaserData2D::LASER_AIM_LOCK_ON, 90.0, 0.0, 0.0, 600.0, 0.0, 0, 0, 0, 0.1 },
+	// Chain Lightning: strikes its target at once and jumps on to three more.
+	{ LaserData2D::LASER_BEAM, 500.0, 10.0, 0.0, 0.0, 0.0, 0.3, 0.2, LaserData2D::LASER_AIM_LOCK_ON, 90.0, 0.0, 0.0, 600.0, 0.0, 0, 0, 0, 0.0, 3, 180.0 },
 };
 
 } // namespace
@@ -82,6 +86,7 @@ LASER_DOUBLE_SETTER(wave_amplitude, value >= 0.0, ">= 0")
 LASER_DOUBLE_SETTER(wave_frequency, value >= 0.0, ">= 0")
 LASER_DOUBLE_SETTER(hit_interval_sec, value >= 0.0, ">= 0 (0 = one hit per contact)")
 LASER_DOUBLE_SETTER(body_scroll_speed, true, "a number")
+LASER_DOUBLE_SETTER(chain_range, value >= 0.0, ">= 0")
 LASER_DOUBLE_SETTER(body_width_scale, value >= 0.0, ">= 0")
 LASER_DOUBLE_SETTER(body_end_fade, value >= 0.0, ">= 0 (0 = square ends)")
 
@@ -203,6 +208,21 @@ void LaserData2D::set_collision_mask(int64_t value) {
 	}
 	if (!assign_if_changed2d(collision_mask, value)) {
 		return;
+	}
+	changed_with_menu();
+}
+
+void LaserData2D::set_chain_jumps(int value) {
+	if (value < 0) {
+		UtilityFunctions::push_error("LaserData2D: chain_jumps must be >= 0 (0 = the beam does not jump), keeping the old value.");
+		return;
+	}
+	const bool gates = (value == 0) != (chain_jumps == 0); // chain_range
+	if (!assign_if_changed2d(chain_jumps, value)) {
+		return;
+	}
+	if (gates) {
+		notify_property_list_changed();
 	}
 	changed_with_menu();
 }
@@ -430,7 +450,7 @@ void LaserData2D::apply_preset(Preset preset) {
 	if (preset == PRESET_CUSTOM) {
 		return; // the editor's "Custom" entry: nothing to write
 	}
-	if (preset < PRESET_INSTANT_BEAM || preset > PRESET_LOCK_ON) {
+	if (preset < PRESET_INSTANT_BEAM || preset > PRESET_CHAIN_LIGHTNING) {
 		UtilityFunctions::push_error("LaserData2D: preset must be one of the Preset values, nothing changed.");
 		return;
 	}
@@ -453,8 +473,14 @@ void LaserData2D::apply_preset(Preset preset) {
 	reflections = r.reflections;
 	pierce_limit = r.pierce_limit;
 	hit_interval_sec = r.hit_interval;
+	chain_jumps = r.chain_jumps;
+	chain_range = r.chain_range;
 	notify_property_list_changed();
-	changed_with_menu();
+	if (preset == PRESET_CHAIN_LIGHTNING && lightning.is_null()) {
+		set_lightning(LaserLightning2D::create()); // reports the change
+	} else {
+		changed_with_menu();
+	}
 }
 
 Ref<LaserData2D> LaserData2D::create_preset(Preset preset) {
@@ -465,9 +491,9 @@ Ref<LaserData2D> LaserData2D::create_preset(Preset preset) {
 }
 
 LaserData2D::Preset LaserData2D::get_matching_preset() const {
-	for (int p = PRESET_INSTANT_BEAM; p <= PRESET_LOCK_ON; ++p) {
+	for (int p = PRESET_INSTANT_BEAM; p <= PRESET_CHAIN_LIGHTNING; ++p) {
 		const LaserPresetRow &r = LASER_PRESETS[p - PRESET_INSTANT_BEAM];
-		if (type == r.type && length == r.length && width == r.width && extend_speed == r.extend_speed && charge_sec == r.charge && grow_sec == r.grow && active_sec == r.active && fade_sec == r.fade && aim == r.aim && turn_rate_degrees == r.turn_rate && sweep_speed_degrees == r.sweep_speed && sweep_arc_degrees == r.sweep_arc && speed == r.speed && wave_amplitude == r.wave_amplitude && wall_mask == r.wall_mask && reflections == r.reflections && pierce_limit == r.pierce_limit && hit_interval_sec == r.hit_interval) {
+		if (type == r.type && length == r.length && width == r.width && extend_speed == r.extend_speed && charge_sec == r.charge && grow_sec == r.grow && active_sec == r.active && fade_sec == r.fade && aim == r.aim && turn_rate_degrees == r.turn_rate && sweep_speed_degrees == r.sweep_speed && sweep_arc_degrees == r.sweep_arc && speed == r.speed && wave_amplitude == r.wave_amplitude && wall_mask == r.wall_mask && reflections == r.reflections && pierce_limit == r.pierce_limit && hit_interval_sec == r.hit_interval && chain_jumps == r.chain_jumps && chain_range == r.chain_range) {
 			return (Preset)p;
 		}
 	}
@@ -487,6 +513,10 @@ void LaserData2D::_validate_property(PropertyInfo &p_property) const {
 		show = aim == LASER_AIM_TRACK;
 	} else if (name == "keep_tracking_when_active") {
 		show = aim != LASER_AIM_PATTERN;
+	} else if (name == "chain_jumps") {
+		show = type == LASER_BEAM;
+	} else if (name == "chain_range") {
+		show = type == LASER_BEAM && chain_jumps > 0;
 	} else if (name == "reflections") {
 		show = wall_mask != 0;
 	} else if (name == "body_scroll_speed") {
@@ -508,7 +538,7 @@ void LaserData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_preset"), &LaserData2D::get_preset);
 	ClassDB::bind_static_method("LaserData2D", D_METHOD("create_preset", "preset"), &LaserData2D::create_preset);
 	// Editor only (never saved): picking a preset writes the behavior knobs.
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "preset", PROPERTY_HINT_ENUM, "Custom,Instant Beam,Charged Sweep,Wall Beam,Reflecting Beam,Bolt,Homing Curvy,Lock On", PROPERTY_USAGE_EDITOR), "apply_preset", "get_preset");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "preset", PROPERTY_HINT_ENUM, "Custom,Instant Beam,Charged Sweep,Wall Beam,Reflecting Beam,Bolt,Homing Curvy,Lock On,Chain Lightning", PROPERTY_USAGE_EDITOR), "apply_preset", "get_preset");
 
 	ADD_GROUP("Laser", "");
 	LASER_BIND(type, INT, PROPERTY_HINT_ENUM, "Beam,Bolt,Curvy")
@@ -547,6 +577,8 @@ void LaserData2D::_bind_methods() {
 	LASER_BIND(collide_with_areas, BOOL, PROPERTY_HINT_NONE, "")
 	LASER_BIND(pierce_limit, INT, PROPERTY_HINT_RANGE, "0,16,1,or_greater")
 	LASER_BIND(hit_interval_sec, FLOAT, PROPERTY_HINT_RANGE, "0,2,0.01,or_greater,suffix:s")
+	LASER_BIND(chain_jumps, INT, PROPERTY_HINT_RANGE, "0,10,1,or_greater")
+	LASER_BIND(chain_range, FLOAT, PROPERTY_HINT_RANGE, "0,1000,1,or_greater,suffix:px")
 	LASER_BIND(max_hits_per_beam, INT, PROPERTY_HINT_RANGE, "1,256,1,or_greater")
 	LASER_BIND(custom_data, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "Resource")
 
@@ -594,6 +626,7 @@ void LaserData2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(PRESET_BOLT);
 	BIND_ENUM_CONSTANT(PRESET_HOMING_CURVY);
 	BIND_ENUM_CONSTANT(PRESET_LOCK_ON);
+	BIND_ENUM_CONSTANT(PRESET_CHAIN_LIGHTNING);
 }
 
 #undef LASER_BIND
