@@ -154,7 +154,7 @@ public:
 	int get_active_laser_count() const;
 	// Ends every firing laser (fading, or at once). Safe from handlers.
 	// Returns how many it ended.
-	int clear_active_lasers(bool fade = true);
+	int clear_active_lasers(bool fade = true, int64_t can_hit_mask = 0);
 	// Ends every laser whose live body touches the area (edges included,
 	// negative rects normalized). No user code: safe inside handlers.
 	int end_lasers_in_circle(const Vector2 &center, real_t radius, bool fade = true, int64_t can_hit_mask = 0);
@@ -199,7 +199,7 @@ public:
 	// layers fire and the emptied volleys park in the pool instead of being
 	// freed. Returns how many bullets were cleared. reset()/free_* stay
 	// silent teardown and never fire effect layers.
-	int clear_active_bullets(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>());
+	int clear_active_bullets(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>(), int64_t can_hit_mask = 0);
 
 	// ---- Bullet world: time scale, despawn bounds, area clears/counts
 	// (bullet_factory2d_world.cpp) ----
@@ -391,7 +391,7 @@ public:
 	// the factory is tearing down.
 	void reset_deferred(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>());
 	void free_active_bullets_deferred(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>());
-	void clear_active_bullets_deferred(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>());
+	void clear_active_bullets_deferred(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>(), int64_t can_hit_mask = 0);
 	void free_disabled_bullets_deferred(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>());
 	void free_bullets_pool_deferred(const Ref<VolleyPoolKey2D> &key = Ref<VolleyPoolKey2D>());
 	void populate_bullets_pool_deferred(const Ref<VolleyPoolKey2D> &key, const Ref<BulletVolleyData2D> &spawn_data, int instance_count);

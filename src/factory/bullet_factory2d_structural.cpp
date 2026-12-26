@@ -366,7 +366,10 @@ void BulletFactory2D::free_active_bullets(const Ref<VolleyPoolKey2D> &key) {
 	free_active_volleys(key_ptr);
 }
 
-int BulletFactory2D::clear_active_bullets(const Ref<VolleyPoolKey2D> &key) {
+int BulletFactory2D::clear_active_bullets(const Ref<VolleyPoolKey2D> &key, int64_t can_hit_mask) {
+	if (!can_hit_mask_valid("clear_active_bullets", can_hit_mask)) {
+		return 0;
+	}
 	if (is_factory_busy) {
 		UtilityFunctions::push_error("Error when trying to clear active bullets. BulletFactory2D is currently busy. Ignoring the request");
 		return 0;
@@ -421,6 +424,9 @@ int BulletFactory2D::clear_active_bullets(const Ref<VolleyPoolKey2D> &key) {
 			continue;
 		}
 		if (key_ptr != nullptr && !(volley->get_pool_key() == *key_ptr)) {
+			continue;
+		}
+		if (can_hit_mask != 0 && !can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue;
 		}
 		Announcement note;
@@ -759,12 +765,15 @@ void BulletFactory2D::free_active_bullets_deferred(const Ref<VolleyPoolKey2D> &k
 	queue_structural_call([this, key]() { free_active_bullets(key); });
 }
 
-void BulletFactory2D::clear_active_bullets_deferred(const Ref<VolleyPoolKey2D> &key) {
+void BulletFactory2D::clear_active_bullets_deferred(const Ref<VolleyPoolKey2D> &key, int64_t can_hit_mask) {
 	if (is_tearing_down) {
 		UtilityFunctions::push_error("clear_active_bullets_deferred: BulletFactory2D is being freed. Ignoring the request.");
 		return;
 	}
-	queue_structural_call([this, key]() { clear_active_bullets(key); });
+	if (!can_hit_mask_valid("clear_active_bullets_deferred", can_hit_mask, ", nothing queued.")) {
+		return;
+	}
+	queue_structural_call([this, key, can_hit_mask]() { clear_active_bullets(key, can_hit_mask); });
 }
 
 void BulletFactory2D::free_disabled_bullets_deferred(const Ref<VolleyPoolKey2D> &key) {

@@ -392,6 +392,28 @@ func test_clear_active_bullets_with_a_key_announces_only_that_bucket() -> void:
 	assert_eq(cleared_log[0]["positions"].size(), 2, "for that volley")
 
 
+## "Clear what can hit the player": the player's own shots fly on.
+func test_clear_active_bullets_with_a_mask_spares_the_rest() -> void:
+	var at_player := _volley_at([Vector2(0, 0), Vector2(10, 0)])
+	at_player.set_collision_mask(1)
+	var at_both := _volley_at([Vector2(5, 0)])
+	at_both.set_collision_mask(1 | 4)
+	var at_enemy := _volley_at([Vector2(0, 0)])
+	at_enemy.set_collision_mask(4)
+	factory.bullets_cleared.connect(_on_bullets_cleared)
+	assert_eq(factory.clear_active_bullets(null, 1), 3, "every bullet that can hit layer 1")
+	assert_eq(at_enemy.get_active_bullet_count(), 1, "the other side keeps its bullet")
+	assert_eq(cleared_log.size(), 2, "one signal per cleared volley")
+	factory.clear_active_bullets_deferred(null, 4)
+	assert_eq(at_enemy.get_active_bullet_count(), 1, "queued")
+	await idle(2)
+	assert_eq(factory.get_active_bullet_count(), 0, "cleared")
+	assert_eq(factory.clear_active_bullets(null, -1), 0, "nothing")
+	expect_error_sequence(["clear_active_bullets: can_hit_mask must be between 0 and 4294967295 (0 matches everything)."])
+	factory.clear_active_bullets_deferred(null, 1 << 32)
+	expect_error_sequence(["clear_active_bullets_deferred: can_hit_mask must be between 0 and 4294967295 (0 matches everything), nothing queued."])
+
+
 func test_nothing_to_clear_announces_nothing() -> void:
 	factory.bullets_cleared.connect(_on_bullets_cleared)
 	assert_eq(factory.clear_active_bullets(), 0, "empty factory")

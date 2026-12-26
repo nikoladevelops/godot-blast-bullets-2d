@@ -129,3 +129,18 @@ func test_can_hit_mask_ends_only_lasers_that_can_hit_it() -> void:
 	step_factory(1, DT)
 	assert_eq([at_player.get_phase(), at_enemies.get_phase()], [LaserVolley2D.PHASE_FADING, LaserVolley2D.PHASE_ACTIVE], "only the matching laser fades")
 	assert_eq(factory.end_lasers_in_rect(Rect2(50, -10, 20, 20), false, 4 | 8), 1, "rect: the enemy-bound one")
+
+
+func test_clear_active_lasers_with_a_mask_spares_the_rest() -> void:
+	var at_player_data := H.make_laser(0.0, 0.0, 0.0, 0.25, 200.0)
+	at_player_data.collision_mask = 2
+	var at_enemies_data := H.make_laser(0.0, 0.0, 0.0, 0.25, 200.0)
+	at_enemies_data.collision_mask = 4
+	var at_player := _fire(Transform2D(0.0, Vector2(0, 0)), at_player_data)
+	var at_enemies := _fire(Transform2D(0.0, Vector2(0, 4)), at_enemies_data)
+	step_factory(1, DT)
+	assert_eq(factory.clear_active_lasers(true, 2), 1, "the one that can hit the player")
+	step_factory(1, DT)
+	assert_eq([at_player.get_phase(), at_enemies.get_phase()], [LaserVolley2D.PHASE_FADING, LaserVolley2D.PHASE_ACTIVE], "the player's own beam burns on")
+	assert_eq(factory.clear_active_lasers(true, 1 << 32), 0, "nothing")
+	expect_error_sequence(["clear_active_lasers: can_hit_mask must be between 0 and 4294967295 (0 matches everything)."])

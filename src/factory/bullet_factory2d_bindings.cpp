@@ -118,13 +118,13 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("free_attachments_pool_for_scene", "attachment_scene"), &BulletFactory2D::free_attachments_pool_for_scene);
 
 	ClassDB::bind_method(D_METHOD("free_active_bullets", "key"), &BulletFactory2D::free_active_bullets, DEFVAL(Ref<VolleyPoolKey2D>()));
-	ClassDB::bind_method(D_METHOD("clear_active_bullets", "key"), &BulletFactory2D::clear_active_bullets, DEFVAL(Ref<VolleyPoolKey2D>()));
+	ClassDB::bind_method(D_METHOD("clear_active_bullets", "key", "can_hit_mask"), &BulletFactory2D::clear_active_bullets, DEFVAL(Ref<VolleyPoolKey2D>()), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("free_disabled_bullets", "key"), &BulletFactory2D::free_disabled_bullets, DEFVAL(Ref<VolleyPoolKey2D>()));
 
 	// Deferred structural wrappers: safe from physics callbacks / sweeps.
 	ClassDB::bind_method(D_METHOD("reset_deferred", "key"), &BulletFactory2D::reset_deferred, DEFVAL(Ref<VolleyPoolKey2D>()));
 	ClassDB::bind_method(D_METHOD("free_active_bullets_deferred", "key"), &BulletFactory2D::free_active_bullets_deferred, DEFVAL(Ref<VolleyPoolKey2D>()));
-	ClassDB::bind_method(D_METHOD("clear_active_bullets_deferred", "key"), &BulletFactory2D::clear_active_bullets_deferred, DEFVAL(Ref<VolleyPoolKey2D>()));
+	ClassDB::bind_method(D_METHOD("clear_active_bullets_deferred", "key", "can_hit_mask"), &BulletFactory2D::clear_active_bullets_deferred, DEFVAL(Ref<VolleyPoolKey2D>()), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("free_disabled_bullets_deferred", "key"), &BulletFactory2D::free_disabled_bullets_deferred, DEFVAL(Ref<VolleyPoolKey2D>()));
 	ClassDB::bind_method(D_METHOD("free_bullets_pool_deferred", "key"), &BulletFactory2D::free_bullets_pool_deferred, DEFVAL(Ref<VolleyPoolKey2D>()));
 	ClassDB::bind_method(D_METHOD("populate_bullets_pool_deferred", "key", "spawn_data", "instance_count"), &BulletFactory2D::populate_bullets_pool_deferred);
@@ -277,7 +277,7 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_active_lasers"), &BulletFactory2D::get_active_lasers);
 	ClassDB::bind_method(D_METHOD("get_lasers_owned_by", "spawner"), &BulletFactory2D::get_lasers_owned_by);
 	ClassDB::bind_method(D_METHOD("get_active_laser_count"), &BulletFactory2D::get_active_laser_count);
-	ClassDB::bind_method(D_METHOD("clear_active_lasers", "fade"), &BulletFactory2D::clear_active_lasers, DEFVAL(true));
+	ClassDB::bind_method(D_METHOD("clear_active_lasers", "fade", "can_hit_mask"), &BulletFactory2D::clear_active_lasers, DEFVAL(true), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("end_lasers_in_circle", "center", "radius", "fade", "can_hit_mask"), &BulletFactory2D::end_lasers_in_circle, DEFVAL(true), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("get_lasers_in_circle", "center", "radius", "can_hit_mask"), &BulletFactory2D::get_lasers_in_circle, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("get_lasers_in_rect", "rect", "can_hit_mask"), &BulletFactory2D::get_lasers_in_rect, DEFVAL(0));

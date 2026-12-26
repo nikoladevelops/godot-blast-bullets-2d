@@ -52,13 +52,15 @@
 		<method name="clear_active_bullets">
 			<return type="int" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
+			<param index="1" name="can_hit_mask" type="int" default="0" />
 			<description>
-				Clears every live bullet with dismissal visuals (and announces each volley that lost bullets with [signal bullets_cleared], positions included, after the factory is no longer busy): runs each active volley's [method BulletVolley2D.clear_all_bullets], so On Clear effect layers fire, and emptied volleys go back to the pool. Returns how many bullets were cleared. Pass [code]null[/code] (default) for every bucket, or a [VolleyPoolKey2D] for one exact bucket. Allowed inside collision and lifetime handlers. Unlike [method free_active_bullets] (silent deletion) and [method reset] (silent teardown), this is the wave-clear path that reads on screen.
+				Clears every live bullet with dismissal visuals (and announces each volley that lost bullets with [signal bullets_cleared], positions included, after the factory is no longer busy): runs each active volley's [method BulletVolley2D.clear_all_bullets], so On Clear effect layers fire, and emptied volleys go back to the pool. Returns how many bullets were cleared. Pass [code]null[/code] (default) for every bucket, or a [VolleyPoolKey2D] for one exact bucket. With a [param can_hit_mask] only bullets whose collision mask shares a layer with it are cleared: [code]clear_active_bullets(null, PLAYER_LAYER)[/code] clears what can hit the player and spares the player's own shots (0 clears both). Allowed inside collision and lifetime handlers. Unlike [method free_active_bullets] (silent deletion) and [method reset] (silent teardown), this is the wave-clear path that reads on screen.
 			</description>
 		</method>
 		<method name="clear_active_bullets_deferred">
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
+			<param index="1" name="can_hit_mask" type="int" default="0" />
 			<description>
 				Deferred [method clear_active_bullets]: safe from any callback.
 			</description>
@@ -66,8 +68,9 @@
 		<method name="clear_active_lasers">
 			<return type="int" />
 			<param index="0" name="fade" type="bool" default="true" />
+			<param index="1" name="can_hit_mask" type="int" default="0" />
 			<description>
-				Ends every firing laser, fading ([param fade]) or at once. Safe from handlers. Returns how many it ended.
+				Ends every firing laser, fading ([param fade]) or at once. With a [param can_hit_mask] only lasers whose [member LaserData2D.collision_mask] shares a layer with it end (0 ends all of them). Safe from handlers. Returns how many it ended.
 			</description>
 		</method>
 		<method name="clear_bullets_in_circle">

@@ -428,10 +428,13 @@ int BulletFactory2D::debug_get_laser_pool_amount() const {
 	return n;
 }
 
-int BulletFactory2D::clear_active_lasers(bool fade) {
+int BulletFactory2D::clear_active_lasers(bool fade, int64_t can_hit_mask) {
+	if (!can_hit_mask_valid("clear_active_lasers", can_hit_mask)) {
+		return 0;
+	}
 	int n = 0;
 	for (LaserVolley2D *laser : all_lasers) {
-		if (laser_listed(laser) && laser->phase != LaserVolley2D::PHASE_FINISHED) {
+		if (laser_listed(laser) && laser->phase != LaserVolley2D::PHASE_FINISHED && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask())))) {
 			laser->end_laser(fade);
 			++n;
 		}
