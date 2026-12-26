@@ -16,6 +16,7 @@
 #include <godot_cpp/classes/physics_ray_query_parameters2d.hpp>
 #include <godot_cpp/classes/physics_shape_query_parameters2d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/templates/hash_set.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
 #include <cstdint>
@@ -627,9 +628,13 @@ private:
 	void end_at_targets(const LaserData2D &d, PhysicsDirectSpaceState2D *space, Beam &b, bool was_hitting, std::vector<LaserTarget2D> &r_found);
 	void jump_on(const LaserData2D &d, PhysicsDirectSpaceState2D *space, Beam &b, std::vector<LaserTarget2D> &r_found);
 	static void add_link(Beam &b, const ChainLink2D &link);
-	bool find_next_link(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, uint64_t followed_by, ChainLink2D &r_next);
+	// r_look: the circle that was right for the last jump.
+	bool find_next_link(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, uint64_t followed_by, real_t &r_look, ChainLink2D &r_next);
+	bool jump_is_free(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Vector2 &from, const Vector2 &to);
 	// False when there may be more than it found.
-	bool find_targets_around(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, const Vector2 &from, real_t range, std::vector<LaserTarget2D> &r_near);
+	bool find_targets_around(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Vector2 &from, real_t range, int most, std::vector<LaserTarget2D> &r_near);
+	HashSet<uint64_t> chain_ids; // who is part of the chain that jumps on now
+	std::vector<LaserTarget2D> chain_near; // scratch: whom a jump may go to
 	// A tick without hits: the end stays where the last ones put it.
 	void keep_end(Beam &b);
 	void keep_untested_ends();

@@ -192,7 +192,7 @@
 			<param index="0" name="beam_index" type="int" />
 			<param index="1" name="target" type="Variant" />
 			<description>
-				The place of [param target] among everything the beam is hitting now: 0 for the first target on it, 1 for the next one or the first jump of a chain ([member LaserData2D.chain_jumps]), and so on. -1 when the beam does not hit it.
+				The place of [param target] among everything the beam is hitting now: 0 for the first target on it, 1 for the next one or the first jump of a chain ([member LaserData2D.chain_jumps]), and so on. -1 when the beam does not hit it. A target freed by a handler keeps its place until the next hits, so the others do not move up in the middle of a chain.
 				[codeblock]
 				factory.laser_hit.connect(func(target, laser, beam_index, hit_position):
 				target.take_damage(20.0 * pow(0.7, laser.get_hit_order(beam_index, target))))

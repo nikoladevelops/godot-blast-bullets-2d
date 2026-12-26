@@ -193,6 +193,32 @@ func test_a_full_answer_of_the_physics_server_never_hides_the_nearest() -> void:
 	assert_eq(_names(log_entries), ["a", "near"], "401 targets around")
 
 
+func test_a_boss_that_reaches_closer_is_not_nearer_than_its_minion() -> void:
+	_target("a", Vector2(100, 0), 4.0)
+	_target("boss", Vector2(100, 160), 300.0) # its edge is 10 px away, its middle 160
+	_target("minion", Vector2(100, -40), 4.0)
+	for i in 100: # and so many around that the search has to narrow
+		_target("far%d" % i, Vector2(100, 0) + Vector2.from_angle(PI + 0.3 + i * 2.5 / 100.0) * 45.0, 3.0)
+	await idle(2)
+	var d := _chain(1, 200.0, 120.0)
+	d.aim = LaserData2D.LASER_AIM_LOCK_ON
+	_fire(d).set_beam_target(0, get_tree().root.find_child("a", true, false))
+	step_factory(1, DT)
+	assert_eq(_names(log_entries), ["a", "minion"], "by the middle, like every nearest target")
+
+
+func test_a_chain_without_limits_among_hundreds_stays_fast() -> void:
+	for i in 500:
+		_target("t%d" % i, Vector2(100 + (i % 25) * 12, floori(i / 25.0) * 12), 4.0)
+	await idle(2)
+	var d := _chain(1_000_000, 10_000.0)
+	_fire(d)
+	var start := work_msec()
+	step_factory(5, DT)
+	assert_lt(work_msec() - start, time_budget_ms(400), "5 ticks (0.6 s each once: every jump asked for everybody)")
+	assert_eq(log_entries.size(), 500, "everybody is hit")
+
+
 func test_thousands_of_bullets_never_hide_a_target() -> void:
 	handle_events(factory)
 	_target("a", Vector2(100, 0))
@@ -346,7 +372,8 @@ func test_random_battles_chain_like_a_plain_search() -> void:
 		var targets := []
 		var nodes := []
 		var half := 5.0
-		for i in dice.randi_range(1, 40):
+		var crowd := n % 10 == 9 # more than one answer of the physics server
+		for i in dice.randi_range(1, 40) if not crowd else 250:
 			var t := _target("t%d" % i, Vector2(dice.randf_range(60, 460), dice.randf_range(-200, 200)), half * 2.0)
 			targets.append(t)
 			nodes.append(t)
@@ -360,6 +387,9 @@ func test_random_battles_chain_like_a_plain_search() -> void:
 			nodes.append(make_wall(at, size, 16))
 		await idle(2)
 		var d := _chain(dice.randi_range(1, 12), dice.randf_range(20, 220), 500.0)
+		if crowd:
+			d.chain_jumps = dice.randi_range(10, 80)
+			d.chain_range = dice.randf_range(20, 2000)
 		d.width = 4.0
 		d.wall_mask = 16
 		d.max_hits_per_beam = [2, 8, 32][dice.randi() % 3]

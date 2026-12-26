@@ -18,7 +18,9 @@ extends BlastTest
 ## The bullets also carry speed / rotation / direction curves, rotation
 ## data, multi-frame animations, every effect trigger and trails; spawners
 ## telegraph, spin, randomize and offset their muzzle; operations teleport
-## bullets, run pattern lists, give flying volleys movement patterns, wake
+## bullets, run pattern lists, strike lightning (chains, random shapes, from
+## inside hits too), sweep beams many turns a second, switch continuous
+## collision, give flying volleys movement patterns, wake
 ## parked volleys and retarget.
 ## A failure names its seed and step; CHAOS_SEEDS=<n> (environment) runs n
 ## seeds instead of the default set (CHAOS_SEEDS=<a>,<b> runs exactly
@@ -69,6 +71,7 @@ var formations: Array = []
 var formation_rng := RandomNumberGenerator.new() # its own rolls: the other operations replay unchanged
 var bullet_zones: Array = []
 var zone_rng := RandomNumberGenerator.new() # the same
+var storm_rng := RandomNumberGenerator.new() # the same
 
 ## User code the plugin runs outside its signals: a bouncing wall's _get
 ## (read in the physics flush and in the drain), a target's get_velocity
@@ -117,7 +120,7 @@ func before_each() -> void:
 	zones.clear()
 	skipped_ops = Array(OS.get_environment("CHAOS_SKIP").split(",", false)).map(func(x): return int(x))
 	passive_handlers = OS.get_environment("CHAOS_SKIP_HANDLERS") == "1"
-	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0, "zone_signals": 0}
+	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0, "zone_signals": 0, "strikes": 0, "chained": 0}
 
 
 ## A spawn data template: `n` bullets of a random shape, features on by roll.
@@ -495,6 +498,71 @@ func _zone_handler(zone: Variant) -> void:
 
 
 ## Everything a game does to a zone, at an idle point.
+## Lightning, chains and strikes, and what is fast: beams that sweep turns a
+## second, continuous collision switched in flight.
+func _operate_storm() -> void:
+	var d: LaserData2D = laser_datas[storm_rng.randi() % laser_datas.size()]
+	match storm_rng.randi_range(0, 13):
+		0, 1, 2: _strike()
+		3: d.lightning = _chaos_lightning()
+		4: d.lightning = null
+		5:
+			if d.lightning != null: # edited while it is drawn
+				d.lightning.apply_shape_preset(storm_rng.randi_range(1, 6) as LaserLightning2D.ShapePreset)
+				d.lightning.apply_color_preset(storm_rng.randi_range(1, 9) as LaserLightning2D.ColorPreset)
+		6:
+			d.chain_jumps = [0, 1, 3, 40][storm_rng.randi() % 4]
+			d.chain_range = [0.0, 60.0, 250.0, 1.0e30][storm_rng.randi() % 4]
+		7: d.pierce_limit = storm_rng.randi_range(0, 4)
+		8: d.extend_speed = [0.0, 500.0, 1.0e7][storm_rng.randi() % 3]
+		9:
+			d.sweep_speed_degrees = [0.0, 90.0, 5000.0, -1.0e6][storm_rng.randi() % 4]
+			d.sweep_arc_degrees = [0.0, 120.0][storm_rng.randi() % 2]
+		10: (datas[storm_rng.randi() % datas.size()] as BulletVolleyData2D).continuous_collision = storm_rng.randf() < 0.5
+		11:
+			var live := volleys.filter(func(v): return is_instance_valid(v) and v.debug_get_life_state() == "active")
+			if not live.is_empty():
+				live[storm_rng.randi() % live.size()].set_continuous_collision(storm_rng.randf() < 0.7)
+		12:
+			d.max_hits_per_beam = [1, 2, 32][storm_rng.randi() % 3]
+			d.width = [0.01, 0.5, 20.0, 300.0][storm_rng.randi() % 4]
+		13:
+			for l in factory.get_active_lasers():
+				if (l as LaserVolley2D).get_beam_count() > 0:
+					var hits: Array = (l as LaserVolley2D).get_pierced_targets(0)
+					stats["chained"] = maxi(stats["chained"], hits.size())
+					for k in hits.size():
+						assert_eq((l as LaserVolley2D).get_hit_order(0, hits[k]), k, "seed %d: the order of the hits" % storm_rng.seed)
+
+
+func _strike() -> void:
+	stats["strikes"] += 1
+	var ends := []
+	for k in 2:
+		var nodes := targets + spawners + volleys
+		var node: Variant = nodes[storm_rng.randi() % nodes.size()] if not nodes.is_empty() else null
+		if storm_rng.randf() < 0.5 or not is_instance_valid(node) or not node.is_inside_tree() or not node.global_position.is_finite():
+			ends.append(Vector2(storm_rng.randf_range(-400, 400), storm_rng.randf_range(-400, 400)))
+		else:
+			ends.append(node)
+	var data: LaserData2D = null
+	if storm_rng.randf() < 0.7:
+		data = laser_datas[storm_rng.randi() % laser_datas.size()]
+		if data.type != LaserData2D.LASER_BEAM:
+			data = null
+	var l := factory.strike_lightning(ends[0], ends[1], data)
+	if l != null:
+		lasers_seen.append(l)
+
+
+func _chaos_lightning() -> LaserLightning2D:
+	var l := LaserLightning2D.create(storm_rng.randi_range(1, 9) as LaserLightning2D.ColorPreset, storm_rng.randi_range(1, 6) as LaserLightning2D.ShapePreset)
+	l.keep_body = storm_rng.randf() < 0.3
+	if storm_rng.randf() < 0.3:
+		l.bend_length = [1.0, 3.0, 5000.0][storm_rng.randi() % 3]
+	return l
+
+
 func _operate_bullet_zone() -> void:
 	bullet_zones = bullet_zones.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
 	if bullet_zones.size() < 3:
@@ -741,6 +809,8 @@ func _connect_laser_handlers(emitter: Object) -> void:
 
 func _laser_handler(l: Object) -> void:
 	stats["laser_hits"] += 1
+	if not passive_handlers and storm_rng.randf() < 0.02:
+		_strike()
 	if passive_handlers or rng.randf() > 0.05 or not is_instance_valid(l):
 		return
 	stats["handler_actions"] += 1
@@ -1335,6 +1405,7 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	rng.seed = chaos_seed
 	formation_rng.seed = chaos_seed
 	zone_rng.seed = chaos_seed
+	storm_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1360,6 +1431,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_formation()
 		if step % 3 == 1:
 			_operate_bullet_zone()
+		if step % 2 == 0:
+			_operate_storm()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)

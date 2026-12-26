@@ -77,13 +77,14 @@ void LaserVolley2D::jump_on(const LaserData2D &d, PhysicsDirectSpaceState2D *spa
 		return;
 	}
 	b.chain.push_back({ r_found.front().id, r_found.front().pos });
+	chain_ids.clear();
+	chain_ids.insert(r_found.front().id);
+	real_t look = (real_t)d.chain_range;
 	const size_t first = b.points.size() - 1;
 	const int jumps = d.pierce_limit > 0 ? Math::min(d.chain_jumps, d.pierce_limit - 1) : d.chain_jumps;
 	real_t left = d.extend_speed > 0.0 ? b.chain_reach : std::numeric_limits<real_t>::max();
 	while ((int)b.chain.size() <= jumps && left > (real_t)0.0) {
-		// Who came after this one last tick stays the next one while it can:
-		// a chain that always took the nearest would flicker between two.
-		uint64_t followed_by = 0;
+		uint64_t followed_by = 0; // who came after this one last tick
 		for (size_t k = 0; k + 1 < before.size(); ++k) {
 			if (before[k].id == b.chain.back().id) {
 				followed_by = before[k + 1].id;
@@ -91,7 +92,7 @@ void LaserVolley2D::jump_on(const LaserData2D &d, PhysicsDirectSpaceState2D *spa
 			}
 		}
 		ChainLink2D next;
-		if (!find_next_link(d, space, b, followed_by, next)) {
+		if (!find_next_link(d, space, b, followed_by, look, next)) {
 			break;
 		}
 		const Vector2 from = b.points.back();
@@ -103,6 +104,7 @@ void LaserVolley2D::jump_on(const LaserData2D &d, PhysicsDirectSpaceState2D *spa
 		}
 		left -= way;
 		add_link(b, next);
+		chain_ids.insert(next.id);
 		r_found.push_back({ next.id, next.at, b.length_now });
 	}
 	// Another target in one's place: the jump is there at once, it never slid
@@ -127,48 +129,75 @@ void LaserVolley2D::add_link(Beam &b, const ChainLink2D &link) {
 	b.blocked = false; // it went on from there
 }
 
-bool LaserVolley2D::find_next_link(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, uint64_t followed_by, ChainLink2D &r_next) {
-	const Vector2 from = b.points.back();
-	std::vector<LaserTarget2D> near;
-	// The physics server names any so many shapes, not the nearest ones: after
-	// a full answer, the smaller circle that names them all.
-	const real_t reach = (real_t)d.chain_range;
-	real_t complete = 0.0;
-	real_t too_many = reach;
-	real_t range = reach;
-	for (int k = 0; k < 12; ++k) {
-		const bool all = find_targets_around(d, space, b, from, range, near);
-		std::sort(near.begin(), near.end(), nearer_target);
-		if (all && (range == reach || (!near.empty() && near.front().dist <= range))) {
-			break;
-		}
-		(all ? complete : too_many) = range;
-		range = (complete + too_many) * (real_t)0.5;
-	}
-	const auto kept = std::find_if(near.begin(), near.end(), [followed_by](const LaserTarget2D &t) { return t.id == followed_by; });
-	if (kept != near.end()) {
-		std::rotate(near.begin(), kept, kept + 1);
-	}
-	for (const LaserTarget2D &t : near) {
-		if (d.wall_mask != 0 && t.pos != from) {
-			if (ray_query.is_null()) {
-				ray_query.instantiate();
-			}
-			ray_query->set_collision_mask((uint32_t)d.wall_mask);
-			ray_query->set_collide_with_bodies(true);
-			ray_query->set_collide_with_areas(false);
-			ray_query->set_hit_from_inside(false);
-			if (!factory->bullet_crowd().intersect_ray(space, ray_query, from, t.pos).is_empty()) {
-				continue; // behind a wall
-			}
-		}
-		r_next = { t.id, t.pos };
+bool LaserVolley2D::jump_is_free(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Vector2 &from, const Vector2 &to) {
+	if (d.wall_mask == 0 || from == to) {
 		return true;
+	}
+	if (ray_query.is_null()) {
+		ray_query.instantiate();
+	}
+	ray_query->set_collision_mask((uint32_t)d.wall_mask);
+	ray_query->set_collide_with_bodies(true);
+	ray_query->set_collide_with_areas(false);
+	ray_query->set_hit_from_inside(false);
+	return factory->bullet_crowd().intersect_ray(space, ray_query, from, to).is_empty();
+}
+
+bool LaserVolley2D::find_next_link(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, uint64_t followed_by, real_t &r_look, ChainLink2D &r_next) {
+	const Vector2 from = b.points.back();
+	const real_t reach = (real_t)d.chain_range;
+	const int many = 64 + (int)b.chain.size();
+	std::vector<LaserTarget2D> &near = chain_near;
+	// Who came after this one last tick stays the next one while it can: a
+	// chain that always took the nearest would flicker between two.
+	const Node2D *followed = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(followed_by)));
+	if (followed != nullptr && !chain_ids.has(followed_by) && followed->is_inside_tree()) {
+		const real_t way = segment_length2d(from, followed->get_global_position());
+		if (Math::is_finite(way)) {
+			find_targets_around(d, space, from, Math::min(reach, way + (real_t)1.0), 4096, near);
+			for (const LaserTarget2D &t : near) {
+				if (t.id == followed_by && jump_is_free(d, space, from, t.pos)) {
+					r_next = { t.id, t.pos };
+					return true;
+				}
+			}
+		}
+	}
+	// The nearest one. The physics server names any so many shapes, not the
+	// nearest: the circle shrinks after a full answer and grows after an empty
+	// one, from the size that was right for the last jump (r_look).
+	real_t searched = -1.0; // nobody who is free stands this near
+	real_t too_many = std::numeric_limits<real_t>::max();
+	real_t range = Math::min(reach, r_look);
+	for (int k = 0; k < 48; ++k) {
+		const bool all = find_targets_around(d, space, from, range, many, near);
+		if (!all && k < 40 && range > (real_t)0.01) {
+			too_many = range;
+			range = (Math::max(searched, (real_t)0.0) + range) * (real_t)0.5;
+			continue;
+		}
+		r_look = range;
+		std::sort(near.begin(), near.end(), nearer_target);
+		for (const LaserTarget2D &t : near) {
+			if (t.dist > range && range < reach) {
+				break; // it only reaches into the circle: another may be nearer
+			}
+			if (t.dist > searched && jump_is_free(d, space, from, t.pos)) {
+				r_next = { t.id, t.pos };
+				return true;
+			}
+		}
+		if (range >= reach) {
+			return false;
+		}
+		searched = range;
+		range = too_many < std::numeric_limits<real_t>::max() ? (range + too_many) * (real_t)0.5 : Math::min(reach, range * (real_t)2.0);
 	}
 	return false;
 }
 
-bool LaserVolley2D::find_targets_around(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Beam &b, const Vector2 &from, real_t range, std::vector<LaserTarget2D> &r_near) {
+bool LaserVolley2D::find_targets_around(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Vector2 &from, real_t range, int most, std::vector<LaserTarget2D> &r_near) {
+	r_near.clear();
 	if (!(range > (real_t)0.0)) {
 		return true;
 	}
@@ -178,16 +207,14 @@ bool LaserVolley2D::find_targets_around(const LaserData2D &d, PhysicsDirectSpace
 	if (!all.is_finite()) {
 		return true;
 	}
-	const int most = Math::max(d.max_hits_per_beam, 32) + (int)b.chain.size();
 	bool seen_all = true;
 	const auto take = [&]() {
 		const TypedArray<Dictionary> hits = crowd.intersect_shape(*factory, space, shape_query, most);
 		seen_all = seen_all && hits.size() < most;
 		for (int h = 0; h < hits.size(); ++h) {
 			const uint64_t id = (uint64_t)(int64_t)((Dictionary)hits[h])["collider_id"];
-			const auto same_link = [id](const ChainLink2D &link) { return link.id == id; };
 			const auto same_target = [id](const LaserTarget2D &t) { return t.id == id; };
-			if (std::find_if(b.chain.begin(), b.chain.end(), same_link) != b.chain.end() || std::find_if(r_near.begin(), r_near.end(), same_target) != r_near.end() || !is_target(d, id)) {
+			if (chain_ids.has(id) || std::find_if(r_near.begin(), r_near.end(), same_target) != r_near.end() || !is_target(d, id)) {
 				continue;
 			}
 			const Vector2 at = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(id)))->get_global_position();
