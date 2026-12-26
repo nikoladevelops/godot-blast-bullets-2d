@@ -913,6 +913,7 @@ void BulletVolley2D::set_bullet_transform(int bullet_index, const Transform2D &n
 	}
 	curr_bullet_transf = drawn;
 	curr_bullet_origin = new_transform.get_origin();
+	zone_note_jump(bullet_index);
 	note_bullet_basis_grew(drawn);
 	// rotate_only_textures keeps the hitbox's own (frozen) rotation: it takes
 	// the new scale like set_bullet_scale gives it (handedness kept).

@@ -77,6 +77,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Bullet motion** | Speed, acceleration, speed and direction curves, gravity, wobble, spin, `Path2D` movement patterns, per-bullet lifetimes | `BulletVolleyData2D` |
 | **Homing and orbiting** | Bullets that chase a group, a node, the mouse or a point, with turn rate, delay and range; bullets that circle a target | Homing, Orbiting |
 | **Formations** | Bullets that fly into slots around a node, ride along as a shield, wingmen or a tail, leave on command as a salvo and come back like boomerangs | `BulletFormation2D`, Formation |
+| **Zones** | Areas that answer the bullets they touch: shields that throw them back (as the player's own if you like), parries, bomb rings, bullets into pickups, black holes, wind and time bubbles; nothing is too fast for them | `BulletZone2D` |
 | **Bounce and ricochet** | Bullets that bounce off walls and bodies (round or flat), with sparks, sounds and the wall's normal | Bounce and Ricochet |
 | **Graze** | Points for near misses: up to four rings around the player | Graze, `GrazeZone2D` |
 | **Flocking (boids)** | Swarms that chase together but keep their distance | Flocking, `BulletFlock2D` |
@@ -139,7 +140,7 @@ It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4
 
 ## Learn from the examples
 
-Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, seventeen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, eighteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
 ### Three small games ([`test_project/examples/games/`](test_project/examples/games))
 
@@ -150,7 +151,7 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 
 The games are built the way a Godot game usually is: every enemy, boss, creep, tower, level and piece of UI is a scene of its own, set up in the inspector. A boss scene holds its phases as nodes and each attack as a spawner node; a level is a tree of stages, waves and spawn points; health and hurtboxes are small reusable components. One hit handler on the factory serves every bullet, hit-stop goes through `BulletFactory2D.hit_stop`, and pausing the tree pauses the bullet world with it.
 
-### Seventeen examples ([`test_project/examples/`](test_project/examples))
+### Eighteen examples ([`test_project/examples/`](test_project/examples))
 
 Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
@@ -173,6 +174,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
 | `16_bullet_clash` | bullets against bullets and beams (`BulletClash2D`): your shots and a sweeping laser cancel enemy orbs |
 | `17_formation` | slots around a node (`BulletFormation2D`): a ring of blades that shields you, flies out at the cursor and comes back, and a turret halo that launches itself |
+| `18_zones` | areas that answer bullets (`BulletZone2D`): a shield that returns orbs to their turret and breaks, a parry that turns them into gems, a black hole |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
@@ -506,6 +508,36 @@ ring.recall()                                 # back to the slots
 ```
 
 Layouts: Ring (several rings, arcs), Line, Wings, Grid, Trail (a tail on the path you flew) and your own points. Seated bullets hit, graze and animate like any other; launched ones home, bounce and split again. The signals `bullet_seated`, `bullet_launched`, `formation_filled` and `formation_emptied` tell you what happened, and the editor draws the slots.
+</details>
+
+<details>
+<summary><b>Shields, parries and black holes</b> (Zones)</summary>
+
+A `BulletZone2D` is an area that does something to every bullet it touches. Place it, choose a **Response** (Clear, Reflect, Pickups, Let Through), done: no physics layers and no hit handlers. The whole way of a bullet and of the zone is tested, so neither a very fast bullet nor a wall that rushes past misses.
+
+```gdscript
+# A shield that sends enemy bullets back at whoever fired them and breaks after 20.
+var shield := BulletZone2D.new()
+shield.radius = 70.0
+shield.response = BulletZone2D.RESPONSE_REFLECT
+shield.reflect_mode = BulletZone2D.REFLECT_AT_SHOOTER
+shield.can_hit_mask = 1   # only bullets that can hit layer 1, the player's
+shield.capacity = 20
+player.add_child(shield)
+shield.used_up.connect(func(): print("broken"))   # shield.refill() repairs it
+
+# A black hole: it bends and drags what flies past, and costs it speed.
+var hole := BulletZone2D.new()
+hole.radius = 160.0
+hole.response = BulletZone2D.RESPONSE_LET_THROUGH
+hole.pull = 600.0
+hole.speed_scale = 0.6
+add_child(hole)
+```
+
+- **As your own:** give it `reflected_data` and reflected bullets are replaced by bullets of that data: another look, another collision mask, another damage.
+- **Once:** `enabled = false` and `pulse()` make a parry or a bomb. A growing `radius` makes a shockwave that catches exactly what it passes.
+- **Signals:** `bullets_entered`, `bullets_exited`, `bullets_reflected`, `used_up`.
 </details>
 
 <details>
@@ -866,7 +898,7 @@ Yes: turn on *Project Settings → Physics → Common → Physics Interpolation*
 
 - **In-editor docs:** every class (<kbd>F1</kbd> → `BulletSpawner2D`, `BulletFactory2D`, `BulletVolley2D`, `LaserSpawner2D`...).
 - **[QUICKSTART.md](QUICKSTART.md):** one page of common bullet-hell recipes.
-- **Examples:** [`test_project/examples/`](test_project/examples), seventeen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
+- **Examples:** [`test_project/examples/`](test_project/examples), eighteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
 - **Arcane Barrage:** the full game project, for [Ko-fi](https://ko-fi.com/realnikich) and [Patreon](https://patreon.com/realnikich) supporters.
 
 <details>

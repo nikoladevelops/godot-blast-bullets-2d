@@ -1,0 +1,126 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/18_zones.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="e7"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_cyan.tres" id="e8"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/pickup_gem.tres" id="e9"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark_cyan.tres" id="e10"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e11"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/gem.tres" id="e12"]
+[ext_resource type="Texture2D" path="res://shared/art/bullets/ring_violet.png" id="e13"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e14"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e15"]
+
+[sub_resource type="BulletSpeedData2D" id="orb_speed"]
+speed = 210.0
+max_speed = 600.0
+
+[sub_resource type="CircleShape2D" id="orb_shape"]
+radius = 7.0
+
+[sub_resource type="BulletVolleyData2D" id="orb"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(30, 30)
+max_life_time = 8.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("orb_speed")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("orb_shape")
+
+[sub_resource type="BulletSpeedData2D" id="returned_speed"]
+speed = 520.0
+max_speed = 520.0
+
+[sub_resource type="BulletVolleyData2D" id="returned"]
+sprite_frames = ExtResource("e8")
+texture_size = Vector2(30, 30)
+max_life_time = 4.0
+shared_bullet_speed_data = SubResource("returned_speed")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("orb_shape")
+effect_layers = Array[EffectLayerData2D]([ExtResource("e10")])
+
+[sub_resource type="BulletPickupData2D" id="gem"]
+sprite_frames = ExtResource("e9")
+texture_size = Vector2(26, 26)
+scatter_speed_min = 80.0
+scatter_speed_max = 220.0
+magnet_delay_sec = 0.35
+magnet_acceleration = 2400.0
+magnet_max_speed = 1200.0
+collect_radius = 28.0
+collect_sound = ExtResource("e12")
+
+[node name="Zones" type="Node2D"]
+script = ExtResource("e1")
+title = "18  Zones"
+tip = "Areas that answer bullets by themselves (BulletZone2D). Your shield throws orbs back at the turret and breaks after 12; the right mouse button parries what is close into gems; the black hole bends what flies past."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="BlackHole" type="BulletZone2D" parent="."]
+position = Vector2(350, 320)
+radius = 130.0
+response = 3
+pull = 700.0
+swirl = 260.0
+preview_during_runtime = true
+preview_color = Color(0.72, 0.4, 1, 0.35)
+
+[node name="Swirl" type="Sprite2D" parent="BlackHole"]
+modulate = Color(1.3, 1.1, 1.6, 0.9)
+scale = Vector2(0.55, 0.4)
+texture = ExtResource("e13")
+
+[node name="Player" parent="." instance=ExtResource("e5")]
+position = Vector2(576, 520)
+
+[node name="Shield" type="BulletZone2D" parent="Player"]
+radius = 52.0
+can_hit_mask = 2
+response = 1
+reflect_mode = 3
+reflected_data = SubResource("returned")
+capacity = 12
+preview_during_runtime = true
+preview_color = Color(0.35, 1.2, 1.5, 0.8)
+
+[node name="Parry" type="BulletZone2D" parent="Player"]
+enabled = false
+radius = 120.0
+can_hit_mask = 2
+response = 2
+pickup = SubResource("gem")
+collector_path = NodePath("..")
+preview_during_runtime = true
+preview_color = Color(0.5, 1, 0.6, 0.2)
+
+[node name="Turret" parent="." instance=ExtResource("e6")]
+position = Vector2(576, 120)
+
+[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 4
+helper_bullets_amount = 9
+helper_fan_spread = 1.2
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 0.55
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("e11")])
+
+[node name="LiveInspector" parent="." instance=ExtResource("e14")]
+
+[node name="HUD" parent="." instance=ExtResource("e15")]

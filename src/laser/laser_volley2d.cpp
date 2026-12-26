@@ -1157,6 +1157,23 @@ bool LaserVolley2D::touches_area(bool circle, const Vector2 &center, real_t radi
 	return false;
 }
 
+bool LaserVolley2D::touches_zone(const ZoneLook2D &look) const {
+	if (!active || phase >= PHASE_FADING) {
+		return false; // it ends already
+	}
+	const double half = (double)get_current_width() * 0.5;
+	for (const ZoneShape2D &zone : look.stops()) {
+		for (const Beam &b : beams) {
+			for (size_t k = 1; !b.spent && k < b.points.size(); ++k) {
+				if (zone.first_touch(zone.to_local(b.points[k - 1]), zone.to_local(b.points[k]), half) >= 0.0) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 bool LaserVolley2D::graze_armed_alike(const Array &zones, const std::shared_ptr<GrazeDetector2D> &detector) const {
 	if (graze_detector != detector || !graze_target_group.is_empty()) {
 		return false;

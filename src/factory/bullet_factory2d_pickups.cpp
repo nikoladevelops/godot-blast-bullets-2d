@@ -268,7 +268,7 @@ size_t BulletFactory2D::spawn_pickup_batch(const Ref<BulletPickupData2D> &pickup
 	return spawned;
 }
 
-Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const Ref<BulletPickupData2D> &pickup, const Variant &target, const PickupSelection &selection) {
+Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const Ref<BulletPickupData2D> &pickup, const Variant &target, const PickupSelection &selection, int *r_converted) {
 	const String fn(function_name);
 	Array result;
 	if (pickup.is_null()) {
@@ -341,6 +341,12 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 			}
 			take(volley, picked);
 		}
+	} else if (selection.kind == PickupSelection::PICKED) {
+		for (const std::pair<BulletVolley2D *, std::vector<int>> &entry : selection.picked) {
+			if (eligible(entry.first)) {
+				take(entry.first, entry.second);
+			}
+		}
 	} else {
 		Rect2 normalized = selection.rect.abs();
 		for (BulletVolley2D *volley : all_volleys) {
@@ -396,6 +402,9 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 	const size_t spawned = spawn_pickup_batch(pickup, batch, resolved, watch, result);
 	if (watch.died()) {
 		return result;
+	}
+	if (r_converted != nullptr) {
+		*r_converted = (int)spawned;
 	}
 	if (spawned == 0) {
 		return result;

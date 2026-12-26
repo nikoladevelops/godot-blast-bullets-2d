@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletZone2D" inherits="Node2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		An area that clears, reflects, collects, slows or pulls the bullets it touches.
+	</brief_description>
+	<description>
+		A shield that throws bullets back, a bomb's growing circle, a parry, a black hole, a time bubble, a wall that eats shots: place the node, choose a shape and a [member response]. No physics layers and no signal handlers are needed.
+		Every [BulletFactory2D] of the zone's world looks at it once per physics frame, right after the bullets moved. The [b]whole way[/b] each bullet flew and the zone moved, grew and turned since the last look is tested, so a fast bullet never skips a thin wall and a wall that rushes past never misses a bullet. Put somewhere else instead of moved there, a zone should not sweep what lies between: call [method reset_sweep]. Bullets a script teleports do not sweep either.
+		- [b]Which bullets[/b]: all of them, or those that can hit a layer of [member can_hit_mask] (the player's layer = the enemies' bullets). Pickups are never touched.
+		- [b]Response[/b]: clear them, reflect them, turn them into pickups or let them through. Several zones answer in tree order.
+		- [b]Field[/b]: whatever the response, [member speed_scale], [member pull], [member swirl] and [member wind] act on the bullets inside.
+		- [b]Once instead of always[/b]: switch [member enabled] off and call [method pulse], for a parry or a bomb. [member capacity] makes a shield that breaks.
+		A zone never hurts anything but bullets (and lasers with [member ends_lasers]). For a single clear without a node see [method BulletFactory2D.clear_bullets_in_circle]; for bullets that stop each other see [BulletClash2D]; for walls with physics bodies see [member BulletVolleyData2D.bounce_mask].
+		Cost: per bullet near a zone one distance test per physics frame, for volleys farther away nothing but a box test per volley.
+		[codeblock]
+		# A shield around the player that breaks after 20 bullets and grows back.
+		@onready var shield: BulletZone2D = $Player/Shield
+
+		func _ready() -&gt; void:
+		shield.response = BulletZone2D.RESPONSE_REFLECT
+		shield.reflect_mode = BulletZone2D.REFLECT_AT_SHOOTER
+		shield.can_hit_mask = 1 # only bullets that can hit layer 1, the player
+		shield.capacity = 20
+		shield.used_up.connect(func() -&gt; void:
+		await get_tree().create_timer(5.0).timeout
+		shield.refill())
+		[/codeblock]
+		To send bullets back as the player's own (so that they hit enemies) set [member reflected_data].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="contains_point" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="position" type="Vector2" />
+			<description>
+				Whether a global [param position] lies in the area, its edge included.
+			</description>
+		</method>
+		<method name="count_bullets" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many bullets touch the area right now (those [member can_hit_mask] lets it touch), enabled or not.
+			</description>
+		</method>
+		<method name="debug_get_preview" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The preview for tests: [code]{alive, visible, points, draws}[/code].
+			</description>
+		</method>
+		<method name="get_setup_warnings" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The setup warnings the editor shows on the node, for scripts and tests.
+			</description>
+		</method>
+		<method name="get_taken_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many bullets it cleared, reflected or turned into pickups since the last [method refill].
+			</description>
+		</method>
+		<method name="is_used_up" qualifiers="const">
+			<return type="bool" />
+			<description>
+				True once [method get_taken_count] reached [member capacity]: the zone does nothing until [method refill].
+			</description>
+		</method>
+		<method name="pulse">
+			<return type="int" />
+			<description>
+				Answers every bullet in the area right now, once, whether the zone is [member enabled] or not, and returns how many it answered (with [member ends_lasers] the lasers too). Only what touches it now counts, not what flew past. Uses up [member capacity] like always. May be called from handlers; refused with an error outside the scene tree and while the factory is taking bullets out.
+			</description>
+		</method>
+		<method name="refill">
+			<return type="void" />
+			<description>
+				Sets [method get_taken_count] back to 0. A zone that was used up works again from the next physics frame on.
+			</description>
+		</method>
+		<method name="reset_sweep">
+			<return type="void" />
+			<description>
+				Call it after putting the zone somewhere else: what lies between the old place and the new one is not swept. [method Node.reset_physics_interpolation] does the same while the project uses physics interpolation.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="can_hit_mask" type="int" setter="set_can_hit_mask" getter="get_can_hit_mask" default="0">
+			Only bullets whose collision mask has one of these layers: with the player's layer the zone takes what could hit the player and leaves the player's own bullets alone. 0 = every bullet.
+		</member>
+		<member name="capacity" type="int" setter="set_capacity" getter="get_capacity" default="0">
+			How many bullets it clears, reflects or converts before it is used up (see [signal used_up] and [method refill]). 0 = endless.
+		</member>
+		<member name="collector_path" type="NodePath" setter="set_collector_path" getter="get_collector_path" default="NodePath(&quot;&quot;)">
+			Pickups: the node they fly to, usually the player. Empty: the zone itself.
+		</member>
+		<member name="count_bullet_size" type="bool" setter="set_count_bullet_size" getter="get_count_bullet_size" default="true">
+			A bullet touches the area with its edge (the bounding circle of its collision shape, at its own scale). Off: with its center.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Off: it touches nothing (its field included) until it is on again or [method pulse] is called. Hiding the node changes nothing.
+		</member>
+		<member name="ends_lasers" type="bool" setter="set_ends_lasers" getter="get_ends_lasers" default="false">
+			Clear: lasers whose beam touches the area fade out as well ([method LaserVolley2D.end_laser]). [member can_hit_mask] is compared with [member LaserData2D.collision_mask]; each laser counts as one toward [member capacity].
+		</member>
+		<member name="inner_radius" type="float" setter="set_inner_radius" getter="get_inner_radius" default="0.0">
+			Circle: above 0 the area is a ring with a hole of this radius. Bullets are met from both sides: a reflecting ring keeps those inside in and those outside out.
+		</member>
+		<member name="pickup" type="BulletPickupData2D" setter="set_pickup" getter="get_pickup">
+			Pickups: what the bullets become.
+		</member>
+		<member name="preview_color" type="Color" setter="set_preview_color" getter="get_preview_color" default="Color(0.55, 1, 0.65, 0.9)">
+			The color of the outline.
+		</member>
+		<member name="preview_during_runtime" type="bool" setter="set_preview_during_runtime" getter="get_preview_during_runtime" default="false">
+			Draws it in the running game too.
+		</member>
+		<member name="preview_enabled" type="bool" setter="set_preview_enabled" getter="get_preview_enabled" default="true">
+			Draws the outline of the area in the editor.
+		</member>
+		<member name="preview_z_as_relative" type="bool" setter="set_preview_z_as_relative" getter="get_preview_z_as_relative" default="true">
+			Whether [member preview_z_index] is relative to the node's own z index.
+		</member>
+		<member name="preview_z_index" type="int" setter="set_preview_z_index" getter="get_preview_z_index" default="4000">
+			The z index of the outline.
+		</member>
+		<member name="pull" type="float" setter="set_pull" getter="get_pull" default="0.0">
+			Accelerates the bullets inside toward the center: a black hole. Negative pushes them away. It bends their flight and changes their speed for good ([member BulletSpeedData2D.max_speed] still rules); a speed or direction curve keeps deciding what it decides.
+		</member>
+		<member name="radius" type="float" setter="set_radius" getter="get_radius" default="100.0">
+			Circle: its radius. The larger axis of the node's scale counts, so it stays a circle.
+		</member>
+		<member name="reflect_mode" type="int" setter="set_reflect_mode" getter="get_reflect_mode" enum="BulletZone2D.ReflectMode" default="0">
+			Where reflected bullets fly. See [enum ReflectMode].
+		</member>
+		<member name="reflect_speed_scale" type="float" setter="set_reflect_speed_scale" getter="get_reflect_speed_scale" default="1.0">
+			Multiplies the speed of a reflected bullet (its fall speed too), every time it is reflected.
+		</member>
+		<member name="reflected_data" type="BulletVolleyData2D" setter="set_reflected_data" getter="get_reflected_data">
+			Set: reflected bullets are replaced by bullets of this data, flying where the reflection sends them. This is how a shield turns the enemies' bullets into the player's: another look, another collision mask, another damage in its custom data. They belong to the factory (its signals report their hits). The data's own transforms are not used. Empty: the same bullets fly on.
+		</member>
+		<member name="response" type="int" setter="set_response" getter="get_response" enum="BulletZone2D.Response" default="0">
+			What happens to a bullet that touches the area. See [enum Response].
+		</member>
+		<member name="shape" type="int" setter="set_shape" getter="get_shape" enum="BulletZone2D.Shape" default="0">
+			The form of the area. It moves, turns and scales with the node. See [enum Shape].
+		</member>
+		<member name="size" type="Vector2" setter="set_size" getter="get_size" default="Vector2(200, 100)">
+			Rectangle: its width and height, centered on the node.
+		</member>
+		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
+			How fast the bullets inside get along: 0.3 = a time bubble, 0 = they hang still. Their speed is not changed, so [method BulletVolley2D.get_bullet_speed] and [method BulletVolley2D.get_bullet_velocity] report what they fly at outside. Overlapping zones multiply. Lifetimes, animations and homing keep their pace.
+		</member>
+		<member name="swirl" type="float" setter="set_swirl" getter="get_swirl" default="0.0">
+			Accelerates the bullets inside around the center, clockwise on screen. Negative: counterclockwise.
+		</member>
+		<member name="wind" type="Vector2" setter="set_wind" getter="get_wind" default="Vector2(0, 0)">
+			Accelerates the bullets inside along this direction. It turns with the node.
+		</member>
+	</members>
+	<signals>
+		<signal name="bullets_entered">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_indexes" type="PackedInt32Array" />
+			<param index="2" name="positions" type="PackedVector2Array" />
+			<description>
+				Bullets of one volley came into the area: once per visit, before the zone does anything with them. [param positions] holds where each touched the edge (or was when it started inside), in the order of [param bullet_indexes]. A handler that switches [member enabled] off spares them.
+			</description>
+		</signal>
+		<signal name="bullets_exited">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_indexes" type="PackedInt32Array" />
+			<description>
+				Bullets that were in the area left it. Only with the responses Reflect and Let Through; a bullet that dies or is frozen inside never exits.
+			</description>
+		</signal>
+		<signal name="bullets_reflected">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_indexes" type="PackedInt32Array" />
+			<description>
+				The zone sent bullets back. With [member reflected_data] [param volley] is the new volley that flies instead of them, otherwise theirs. Set its custom data or homing here.
+			</description>
+		</signal>
+		<signal name="used_up">
+			<description>
+				The [member capacity] is used up: play the shield's break here.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="SHAPE_CIRCLE" value="0" enum="Shape">
+			A circle of [member radius], or a ring with [member inner_radius].
+		</constant>
+		<constant name="SHAPE_RECTANGLE" value="1" enum="Shape">
+			A rectangle of [member size].
+		</constant>
+		<constant name="RESPONSE_CLEAR" value="0" enum="Response">
+			They are cleared like by [method BulletFactory2D.clear_bullets_in_circle]: On Clear effects, sounds and splits play and [signal BulletFactory2D.bullets_cleared] reports them.
+		</constant>
+		<constant name="RESPONSE_REFLECT" value="1" enum="Response">
+			They fly back out ([member reflect_mode]). The edge is solid: nothing that comes from outside gets in, however the shield moves. Bullets that start inside may leave freely. Bounce sounds and effects play. Bullets a [BulletFormation2D] holds and locked orbits stay where they are.
+		</constant>
+		<constant name="RESPONSE_PICKUPS" value="2" enum="Response">
+			They become pickups ([member pickup]) that fly to [member collector_path].
+		</constant>
+		<constant name="RESPONSE_LET_THROUGH" value="3" enum="Response">
+			Nothing: for the signals and the Field group.
+		</constant>
+		<constant name="REFLECT_MIRROR" value="0" enum="ReflectMode">
+			Like light off a mirror: off the side or the curve they touched, fall and drift included.
+		</constant>
+		<constant name="REFLECT_BACK" value="1" enum="ReflectMode">
+			The way they came: a thrown arc is flown backwards.
+		</constant>
+		<constant name="REFLECT_OUTWARD" value="2" enum="ReflectMode">
+			Straight away from the center (from the hole of a ring toward the center).
+		</constant>
+		<constant name="REFLECT_AT_SHOOTER" value="3" enum="ReflectMode">
+			At the spawner that fired them, where it is now. Without one (it is gone, or a script fired them) the way they came.
+		</constant>
+	</constants>
+</class>

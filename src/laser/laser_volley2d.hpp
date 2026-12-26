@@ -8,6 +8,7 @@
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/clash_config2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
+#include "zone/zone_look2d.hpp"
 
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/physics_ray_query_parameters2d.hpp>
@@ -246,6 +247,7 @@ public:
 	// Whether a live beam's body (half its current width included) touches
 	// the circle or the (normalized) rect, edges included.
 	bool touches_area(bool circle, const Vector2 &center, real_t radius, const Rect2 &rect) const;
+	bool touches_zone(const ZoneLook2D &look) const; // anywhere on its way since the last pass
 	// Armed exactly like this already (apply_to_live_lasers leaves it alone).
 	bool graze_armed_alike(const Array &zones, const std::shared_ptr<GrazeDetector2D> &detector) const;
 	bool sound_armed_alike(const Array &entries, const std::shared_ptr<GrazeDetector2D> &listeners, float volume_db) const;

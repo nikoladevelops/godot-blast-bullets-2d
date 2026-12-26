@@ -280,17 +280,6 @@ Dictionary BulletFactory2D::debug_get_despawn_bounds_preview() const {
 	return d;
 }
 
-namespace {
-struct AreaClearRecord {
-	uint64_t volley_id = 0;
-	BulletVolley2D *volley = nullptr;
-	int life_id = 0; // the volley's life when the bullets left: a reused volley is a different story
-	std::vector<int> indexes;
-	PackedVector2Array positions;
-};
-
-} // namespace
-
 // Shared with the clash bombs (bullet_factory2d_clash.cpp).
 bool area_args_valid(const char *function_name, bool circle, const Vector2 &center, real_t radius, const Rect2 &rect, Rect2 &r_normalized) {
 	if (circle) {
@@ -338,7 +327,7 @@ int BulletFactory2D::clear_bullets_in_area(const char *function_name, bool circl
 	// The callbacks may free any volley or this factory (life).
 	const std::vector<VolleyIterationEntry> snapshot = snapshot_volley_entries();
 	const std::shared_ptr<bool> life = alive_flag;
-	std::vector<AreaClearRecord> records;
+	std::vector<BulletsTaken2D> records;
 	int cleared = 0;
 	for (const VolleyIterationEntry &entry : snapshot) {
 		BulletVolley2D *volley = entry.volley;
@@ -346,51 +335,56 @@ int BulletFactory2D::clear_bullets_in_area(const char *function_name, bool circl
 		if (ObjectDB::get_instance(ObjectID(volley_id)) != volley || !volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue;
 		}
-		AreaClearRecord record;
+		std::vector<int> indexes;
 		if (circle) {
-			volley->collect_indexes_in_circle(center, radius, record.indexes);
+			volley->collect_indexes_in_circle(center, radius, indexes);
 		} else {
-			volley->collect_indexes_in_rect(normalized, record.indexes);
+			volley->collect_indexes_in_rect(normalized, indexes);
 		}
-		if (record.indexes.empty()) {
+		if (indexes.empty()) {
 			continue;
 		}
-		// Poses before the clear: the last cleared bullet releases the life.
-		record.positions.resize((int64_t)record.indexes.size());
-		for (size_t k = 0; k < record.indexes.size(); ++k) {
-			record.positions[(int64_t)k] = volley->all_cached_instance_transforms[record.indexes[k]].columns[2];
-		}
-		std::vector<int> taken;
-		const int done = volley->disable_bullets_bulk(record.indexes, EFFECT_ON_CLEAR, nullptr, SPLIT_CAUSE_CLEAR, false, "clear", &taken);
-		cleared += done;
+		cleared += clear_picked_bullets(volley, volley_id, indexes, nullptr, records);
 		if (!*life) {
 			return cleared; // a callback freed this factory
 		}
-		// A callback of the clear may have stopped it early (it freed the
-		// volley): announce exactly the bullets it took, in their order.
-		if (done > 0 && ObjectDB::get_instance(ObjectID(volley_id)) == volley) {
-			if (taken.size() != record.indexes.size()) {
-				PackedVector2Array positions;
-				size_t k = 0;
-				for (const int index : taken) {
-					while (k < record.indexes.size() && record.indexes[k] != index) {
-						++k;
-					}
-					if (k < record.indexes.size()) {
-						positions.push_back(record.positions[(int64_t)k]);
-					}
-				}
-				record.indexes = taken;
-				record.positions = positions;
-			}
-			record.volley_id = volley_id;
-			record.volley = volley;
-			record.life_id = volley->get_life_id();
-			records.push_back(std::move(record));
-		}
 	}
 	is_factory_busy = saved_busy;
-	for (const AreaClearRecord &record : records) {
+	announce_cleared_bullets(records);
+	return cleared;
+}
+
+int BulletFactory2D::clear_picked_bullets(BulletVolley2D *volley, uint64_t volley_id, const std::vector<int> &indexes, const std::vector<uint64_t> *epochs, std::vector<BulletsTaken2D> &r_records) {
+	// Poses before the clear: the last cleared bullet releases the life.
+	std::vector<Vector2> places;
+	places.reserve(indexes.size());
+	for (const int index : indexes) {
+		places.push_back(volley->all_cached_instance_transforms[index].columns[2]);
+	}
+	const std::shared_ptr<bool> life = alive_flag;
+	BulletsTaken2D record;
+	const int done = volley->disable_bullets_bulk(indexes, EFFECT_ON_CLEAR, epochs, SPLIT_CAUSE_CLEAR, false, "clear", &record.indexes);
+	// A callback of the clear may have stopped it early (it freed the
+	// volley): announce exactly the bullets it took, in their order.
+	if (done > 0 && *life && ObjectDB::get_instance(ObjectID(volley_id)) == volley) {
+		size_t k = 0;
+		for (const int index : record.indexes) {
+			while (indexes[k] != index) {
+				++k;
+			}
+			record.positions.push_back(places[k]);
+		}
+		record.volley_id = volley_id;
+		record.volley = volley;
+		record.life_id = volley->get_life_id();
+		r_records.push_back(std::move(record));
+	}
+	return done;
+}
+
+bool BulletFactory2D::announce_cleared_bullets(const std::vector<BulletsTaken2D> &records) {
+	const std::shared_ptr<bool> life = alive_flag;
+	for (const BulletsTaken2D &record : records) {
 		if (ObjectDB::get_instance(ObjectID(record.volley_id)) != record.volley || record.volley->get_life_id() != record.life_id || is_tearing_down) {
 			continue;
 		}
@@ -402,10 +396,10 @@ int BulletFactory2D::clear_bullets_in_area(const char *function_name, bool circl
 		note_user_code();
 		emit_on2d(this, "bullets_cleared", record.positions, record.volley, indexes);
 		if (!*life) {
-			return cleared;
+			return false;
 		}
 	}
-	return cleared;
+	return true;
 }
 
 int BulletFactory2D::clear_bullets_in_circle(const Vector2 &center, real_t radius, int64_t can_hit_mask) {

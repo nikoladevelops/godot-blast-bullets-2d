@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/editor_smoke/zone_preview_probe.gd" id="1_probe"]
+
+[node name="ZonePreviewSmoke" type="Node2D"]
+
+[node name="BulletZone2D" type="BulletZone2D" parent="."]
+radius = 60.0
+
+[node name="Probe" type="Node" parent="."]
+script = ExtResource("1_probe")

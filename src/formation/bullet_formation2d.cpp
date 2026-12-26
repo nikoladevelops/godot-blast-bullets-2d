@@ -1,14 +1,10 @@
 #include "formation/bullet_formation2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
-#include "core/assign_if_changed2d.hpp"
-#include "core/color_math2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
-#include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
-#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -22,7 +18,6 @@ namespace BlastBullets2D {
 BulletFormation2D::BulletFormation2D() :
 		state(new FormationState2D()) {
 	state->node_id = (uint64_t)get_instance_id();
-	preview_item.z_index = 4000;
 }
 
 BulletFormation2D::~BulletFormation2D() {
@@ -38,7 +33,7 @@ void BulletFormation2D::teardown() {
 		}
 		state->alive = false;
 	}
-	preview_item.free_item();
+	preview.item.free_item();
 }
 
 void BulletFormation2D::_notification(int p_what) {
@@ -49,25 +44,12 @@ void BulletFormation2D::_notification(int p_what) {
 			refresh_preview();
 			break;
 		case NOTIFICATION_EXIT_CANVAS:
-			preview_item.free_item(); // the next canvas gets its own
+			preview.item.free_item(); // the next canvas gets its own
 			break;
 		case NOTIFICATION_PREDELETE:
-			if (destroying) {
-				cancel_free();
-				return;
+			if (!refuse_free_in_user_code2d(this, emit_guard, destroying)) {
+				teardown();
 			}
-			if (emit_guard.depth > 0) {
-				cancel_free(); // a handler of its own signal: finished by the emit
-				emit_guard.refused_free = true;
-				queue_free();
-				return;
-			}
-			if (user_code_depth2d() > 0) {
-				cancel_free();
-				queue_free();
-				return;
-			}
-			teardown();
 			break;
 	}
 }
@@ -86,57 +68,20 @@ void BulletFormation2D::on_setting_changed(bool gates) {
 	}
 }
 
-#define FORMATION_REJECT(name, text) \
-	UtilityFunctions::push_error("BulletFormation2D: " #name " " text ", keeping the old value.")
-
-#define FORMATION_GROUP(title)
-#define FORMATION_ENUM(name, Enum, last_id, hint, gates)                     \
-	void BulletFormation2D::set_##name(Enum value) {                         \
-		if ((int)value < 0 || (int)value > (int)last_id) {                   \
-			FORMATION_REJECT(name, "must be one of its options (" hint ")"); \
-			return;                                                          \
-		}                                                                    \
-		if (assign_if_changed2d(state->settings.name, (int)value)) {         \
-			on_setting_changed(gates);                                       \
-		}                                                                    \
-	}
-#define FORMATION_BOOL(name, gates)                             \
-	void BulletFormation2D::set_##name(bool value) {            \
-		if (assign_if_changed2d(state->settings.name, value)) { \
-			on_setting_changed(gates);                          \
-		}                                                       \
-	}
-#define FORMATION_REAL(name, hint, ok, text)                \
-	void BulletFormation2D::set_##name(double v) {          \
-		if (!is_finite_real2d(v) || !(ok)) {                \
-			FORMATION_REJECT(name, text);                   \
-			return;                                         \
-		}                                                   \
-		if (assign_if_changed2d(state->settings.name, v)) { \
-			on_setting_changed(false);                      \
-		}                                                   \
-	}
-#define FORMATION_INT(name, hint, ok, text)                      \
-	void BulletFormation2D::set_##name(int64_t v) {              \
-		if (v > INT32_MAX || !(ok)) {                            \
-			FORMATION_REJECT(name, text);                        \
-			return;                                              \
-		}                                                        \
-		if (assign_if_changed2d(state->settings.name, (int)v)) { \
-			on_setting_changed(false);                           \
-		}                                                        \
-	}
-#define FORMATION_OWN(info, name)
-#include "formation/formation_properties2d.inc"
+#define PROPERTY_CLASS BulletFormation2D
+#define PROPERTY_TABLE "formation/formation_properties2d.inc"
+#define PROPERTY_FIELD(name) state->settings.name
+#include "core/property_table_accessors2d.inc"
+#undef PROPERTY_FIELD
 
 void BulletFormation2D::set_custom_slots(const PackedVector2Array &value) {
 	if (value.size() > pattern_max_bullets()) {
-		FORMATION_REJECT(custom_slots, "holds more slots than BulletPatterns2D.max_bullets_per_pattern");
+		reject_property2d<BulletFormation2D>("custom_slots", "holds more slots than BulletPatterns2D.max_bullets_per_pattern");
 		return;
 	}
 	for (int64_t i = 0; i < value.size(); ++i) {
 		if (!value[i].is_finite()) {
-			FORMATION_REJECT(custom_slots, "must hold finite positions");
+			reject_property2d<BulletFormation2D>("custom_slots", "must hold finite positions");
 			return;
 		}
 	}
@@ -147,7 +92,7 @@ void BulletFormation2D::set_custom_slots(const PackedVector2Array &value) {
 
 void BulletFormation2D::set_slots_offset(const Vector2 &value) {
 	if (!value.is_finite()) {
-		FORMATION_REJECT(slots_offset, "must be finite");
+		reject_property2d<BulletFormation2D>("slots_offset", "must be finite");
 		return;
 	}
 	if (assign_if_changed2d(state->settings.slots_offset, value)) {
@@ -424,46 +369,10 @@ void BulletFormation2D::emit_fill_state(bool filled) {
 
 // ---- Preview -----------------------------------------------------------------------
 
-void BulletFormation2D::set_preview_enabled(bool value) {
-	if (assign_if_changed2d(preview_enabled, value)) {
-		refresh_preview();
-	}
-}
-
-void BulletFormation2D::set_preview_during_runtime(bool value) {
-	if (assign_if_changed2d(preview_during_runtime, value)) {
-		refresh_preview();
-	}
-}
-
-void BulletFormation2D::set_preview_color(const Color &value) {
-	if (!color_is_finite2d(value)) {
-		FORMATION_REJECT(preview_color, "must be finite");
-		return;
-	}
-	if (assign_if_changed2d(preview_color, value)) {
-		refresh_preview();
-	}
-}
-
-void BulletFormation2D::set_preview_z_index(int64_t value) {
-	if (value < RenderingServer::CANVAS_ITEM_Z_MIN || value > RenderingServer::CANVAS_ITEM_Z_MAX) {
-		FORMATION_REJECT(preview_z_index, "must be between -4096 and 4096");
-		return;
-	}
-	preview_item.set_z((int)value, preview_item.z_as_relative);
-}
-
-void BulletFormation2D::set_preview_z_as_relative(bool value) {
-	preview_item.set_z(preview_item.z_index, value);
-}
-
-bool BulletFormation2D::preview_wanted() const {
-	return preview_enabled && (Engine::get_singleton()->is_editor_hint() || preview_during_runtime);
-}
+NODE_PREVIEW_ACCESSORS2D(BulletFormation2D)
 
 void BulletFormation2D::refresh_runtime_preview() {
-	if (preview_during_runtime) {
+	if (preview.during_runtime) {
 		refresh_preview();
 	}
 }
@@ -473,17 +382,9 @@ void BulletFormation2D::refresh_preview() {
 	if (destroying || !is_inside_tree()) {
 		return;
 	}
-	const bool wanted = preview_wanted();
-	if (is_transform_notification_enabled() != wanted) {
-		set_notify_transform(wanted);
-	}
-	if (!wanted) {
-		preview_item.hide();
+	if (!preview.begin(*this)) {
 		return;
 	}
-	preview_item.ensure(*this);
-	preview_item.sync(*this, true);
-	preview_item.begin_draw();
 	const FormationState2D &f = placed_state();
 	preview_slots = 0;
 	PackedVector2Array lines;
@@ -511,58 +412,24 @@ void BulletFormation2D::refresh_preview() {
 	if (preview_slots > 0 && center.is_finite()) {
 		line(center + Vector2(-size, 0), center + Vector2(size, 0));
 		line(center + Vector2(0, -size), center + Vector2(0, size));
-		RenderingServer::get_singleton()->canvas_item_add_multiline(preview_item.item, lines, PackedColorArray({ preview_color }), 1.5);
+		RenderingServer::get_singleton()->canvas_item_add_multiline(preview.item.item, lines, PackedColorArray({ preview.color }), 1.5);
 	}
 }
 
 Dictionary BulletFormation2D::debug_get_preview() const {
 	Dictionary info;
-	info["alive"] = preview_item.valid();
-	info["visible"] = preview_item.shown;
-	info["slots"] = preview_item.valid() ? preview_slots : 0;
-	info["draws"] = preview_item.draws;
+	info["alive"] = preview.item.valid();
+	info["visible"] = preview.item.shown;
+	info["slots"] = preview.item.valid() ? preview_slots : 0;
+	info["draws"] = preview.item.draws;
 	return info;
 }
 
 // ---- Binds -------------------------------------------------------------------------
 
 void BulletFormation2D::_bind_methods() {
-	const StringName cls = get_class_static();
-	auto property = [&cls](const PropertyInfo &info) {
-		ClassDB::add_property(cls, info, "set_" + String(info.name), "get_" + String(info.name));
-	};
-#define FORMATION_ACCESSORS(name)                                                 \
-	ClassDB::bind_method(D_METHOD("get_" #name), &BulletFormation2D::get_##name); \
-	ClassDB::bind_method(D_METHOD("set_" #name, "value"), &BulletFormation2D::set_##name)
-#define FORMATION_GROUP(title) ADD_GROUP(title, "");
-#define FORMATION_ENUM(name, Enum, last_id, hint, gates) \
-	FORMATION_ACCESSORS(name);                           \
-	property(PropertyInfo(Variant::INT, #name, PROPERTY_HINT_ENUM, hint));
-#define FORMATION_BOOL(name, gates) \
-	FORMATION_ACCESSORS(name);      \
-	property(PropertyInfo(Variant::BOOL, #name));
-#define FORMATION_REAL(name, hint, ok, text) \
-	FORMATION_ACCESSORS(name);               \
-	property(PropertyInfo(Variant::FLOAT, #name, PROPERTY_HINT_RANGE, hint));
-#define FORMATION_INT(name, hint, ok, text) \
-	FORMATION_ACCESSORS(name);              \
-	property(PropertyInfo(Variant::INT, #name, PROPERTY_HINT_RANGE, hint));
-#define FORMATION_OWN(info, name) \
-	FORMATION_ACCESSORS(name);    \
-	property(info);
-#include "formation/formation_properties2d.inc"
-
-	ADD_GROUP("Preview", "");
-	FORMATION_ACCESSORS(preview_enabled);
-	property(PropertyInfo(Variant::BOOL, "preview_enabled"));
-	FORMATION_ACCESSORS(preview_during_runtime);
-	property(PropertyInfo(Variant::BOOL, "preview_during_runtime"));
-	FORMATION_ACCESSORS(preview_color);
-	property(PropertyInfo(Variant::COLOR, "preview_color"));
-	FORMATION_ACCESSORS(preview_z_index);
-	property(PropertyInfo(Variant::INT, "preview_z_index", PROPERTY_HINT_RANGE, "-4096,4096,1"));
-	FORMATION_ACCESSORS(preview_z_as_relative);
-	property(PropertyInfo(Variant::BOOL, "preview_z_as_relative"));
+#include "core/property_table_binds2d.inc"
+	NODE_PREVIEW_BINDS2D(BulletFormation2D);
 
 	ClassDB::bind_method(D_METHOD("join", "volley", "bullet_index"), &BulletFormation2D::join, DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("launch", "count", "at"), &BulletFormation2D::launch, DEFVAL(0), DEFVAL(Variant()));

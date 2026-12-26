@@ -187,6 +187,8 @@ struct BulletVolley2D::MoveTick2D {
 	const GrazeTickTargets2D *graze_targets = nullptr;
 	// Formation: some bullet of this volley is a member (step_held).
 	const FormationState2D *formation = nullptr;
+	// Zones: what they do to each bullet this sweep (null = nothing).
+	const ZoneField2D *zone_field = nullptr;
 	// Flocking: this volley's slice of the factory's pass (null = no turn).
 	const Vector2 *flock_steer = nullptr;
 	const float *flock_crowd = nullptr; // 0..1 per bullet: separation's priority over homing
@@ -446,6 +448,9 @@ void BulletVolley2D::move_bullets(double delta) {
 		t.graze_zones = graze_tick_zones;
 		t.graze_targets = &graze_tick_targets;
 		t.formation = formation_members > 0 ? formation.get() : nullptr;
+		if (zone_fields_sweep != 0 && bullet_factory != nullptr && zone_fields_sweep == bullet_factory->get_sweep_counter() && (int)zone_fields.size() >= amount_bullets) {
+			t.zone_field = zone_fields.data();
+		}
 		if (flock_config != nullptr && flock_config->enabled && flock_config->flock.is_valid() && flock_view_current()) {
 			t.flock_steer = bullet_factory->get_flock_solver().steer_data() + flock_view.base;
 			t.flock_crowd = bullet_factory->get_flock_solver().crowding_data() + flock_view.base;
@@ -526,6 +531,9 @@ void BulletVolley2D::move_bullets(double delta) {
 			// so the offset would stretch the pattern step instead of adding
 			// world-space drift).
 			b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)delta;
+			if (t.zone_field != nullptr) {
+				step_zone_field(t, b);
+			}
 			step_pattern_and_forces(t, b);
 			step_orbit(t, b);
 			step_place(t, b);
@@ -991,6 +999,45 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_rotation(const MoveTick2D &t, BulletSt
 	}
 }
 
+// 5b. ZONES. Their pull bends and speeds the bullet's own flight (the drift
+// and the fall speed of the next stage stay what they are), the sprite turns
+// along; speed_scale shortens this tick's way, the speed itself is untouched.
+// A locked orbit owns the displacement.
+_NO_INLINE_ void BulletVolley2D::step_zone_field(const MoveTick2D &t, BulletStep2D &b) {
+	const int i = b.i;
+	const ZoneField2D &field = t.zone_field[i];
+	const bool orbit_locked = t.orbit_locked != nullptr && i < (int)t.orbit_locked->size() && (*t.orbit_locked)[i] && b.steering_deque != nullptr && !b.steering_deque->empty();
+	if (field.pull != Vector2() && t.delta > 0.0 && !orbit_locked) {
+		const Vector2 old_dir = *b.direction;
+		const double time = t.delta * (double)field.speed_scale;
+		const double x = (double)old_dir.x * all_cached_speed[i] + (double)field.pull.x * time;
+		const double y = (double)old_dir.y * all_cached_speed[i] + (double)field.pull.y * time;
+		const double speed = std::hypot(x, y);
+		if (is_finite_real2d(speed)) {
+			const bool backward = all_cached_speed[i] < 0.0;
+			all_cached_speed[i] = (real_t)(backward ? -speed : speed);
+			if (speed > 1e-6) {
+				const double sign = backward ? -1.0 : 1.0;
+				const Vector2 dir((real_t)(x / speed * sign), (real_t)(y / speed * sign));
+				*b.direction = dir;
+				const real_t cos_turn = old_dir.x * dir.x + old_dir.y * dir.y;
+				const real_t sin_turn = old_dir.x * dir.y - old_dir.y * dir.x;
+				const real_t length = Math::sqrt(cos_turn * cos_turn + sin_turn * sin_turn);
+				if (length > (real_t)1e-6) {
+					const real_t c = cos_turn / length;
+					const real_t s = sin_turn / length;
+					for (int k = 0; k < 2; ++k) {
+						const Vector2 axis = b.transf->columns[k];
+						b.transf->columns[k] = Vector2(axis.x * c - axis.y * s, axis.x * s + axis.y * c);
+					}
+				}
+			}
+			refresh_cached_velocity(i);
+		}
+	}
+	b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)(t.delta * (double)field.speed_scale);
+}
+
 // 6. MOVEMENT PATTERN, WIND, GRAVITY. The own pattern wins over the shared
 // one; a locked orbit owns the displacement (the pattern and its distance
 // ledger are skipped, so a non-repeating pattern cannot finish invisibly).
@@ -998,7 +1045,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_rotation(const MoveTick2D &t, BulletSt
 // integrates the fall speed (semi-implicit) inside its time window.
 _ALWAYS_INLINE_ void BulletVolley2D::step_pattern_and_forces(const MoveTick2D &t, BulletStep2D &b) {
 	const int i = b.i;
-	const double delta = t.delta;
+	const double delta = t.zone_field == nullptr ? t.delta : t.delta * (double)t.zone_field[i].speed_scale;
 	const bool orbit_locked = t.orbit_locked != nullptr && i < (int)t.orbit_locked->size() && (*t.orbit_locked)[i] && b.steering_deque != nullptr && !b.steering_deque->empty();
 	if (!orbit_locked) {
 		if (check_exists_bullet_movement_pattern_data(i)) {

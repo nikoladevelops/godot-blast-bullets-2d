@@ -36,6 +36,7 @@ func before_each() -> void:
 	for cls in ["BulletVolleyData2D", "BulletSpeedData2D", "BulletRotationData2D", "BulletCurvesData2D", "BulletWobbleData2D", "EffectLayerData2D", "GrazeZone2D", "BulletFlock2D", "BulletPickupData2D", "BulletSoundData2D", "LaserSoundData2D", "LaserSpriteLook2D", "LaserEffectData2D", "BulletTargets2D", "VolleyPoolKey2D", "LaserData2D", "BulletEmitterData2D", "BulletSplitData2D", "BulletSplitStage2D", "BulletClash2D", "BulletModifiers2D"]:
 		probes.append([cls, ClassDB.instantiate(cls)])
 	probes.append(["BulletFormation2D", make_formation()])
+	probes.append(["BulletZone2D", make_zone()])
 	var att: BulletAttachment2D = BulletAttachment2D.new()
 	add(att)
 	probes.append(["BulletAttachment2D", att])

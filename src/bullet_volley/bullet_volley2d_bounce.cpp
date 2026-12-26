@@ -312,15 +312,41 @@ void BulletVolley2D::apply_bounce_from_data(const BulletVolleyData2D &volley_dat
 	}
 }
 
-// The committed half of a bounce, shared by wall bounces (try_handle_bounce)
-// and bullet clashes (clash_bounce): stores the reflected flight (new_dir x
-// new_speed, stored as stored_dir x stored_speed in the bullet's own sign
-// convention), reflects gravity and the bounce frame across surface_n
-// scaled by strength, raises a capped max speed, nudges the bullet `nudge`
-// px along the normal and turns the sprite. False = refused (an overflowing
-// result): nothing was written.
-bool BulletVolley2D::commit_reflection(int bullet_index, const Vector2 &surface_n, const Vector2 &new_dir, real_t new_speed, const Vector2 &stored_dir, real_t stored_speed, real_t strength, real_t nudge) {
-	const Vector2 origin = all_cached_instance_origin[bullet_index];
+// A speed curve rewrites the speed every tick: this factor stays on top of it
+// for the rest of the bullet's life.
+void BulletVolley2D::scale_curve_speed(int bullet_index, real_t factor) {
+	if (bullet_index >= (int)all_bounce_speed_multiplier.size()) {
+		ensure_bounce_vectors();
+	}
+	if (bullet_index >= 0 && bullet_index < (int)all_bounce_speed_multiplier.size()) {
+		const real_t updated = all_bounce_speed_multiplier[bullet_index] * factor;
+		all_bounce_speed_multiplier[bullet_index] = Math::is_finite((double)updated) ? updated : (real_t)1.0;
+		bounce_speed_scaled = true;
+	}
+}
+
+// Moves a bullet the little way out of what it touched, so the next tick
+// starts clean (no immediate re-hit). Position continuity is preserved for
+// interpolation (prev untouched: the render lerps out of the wall).
+void BulletVolley2D::nudge_bullet(int bullet_index, const Vector2 &new_origin) {
+	if (!new_origin.is_finite()) {
+		return;
+	}
+	const Vector2 shift = new_origin - all_cached_instance_origin[bullet_index];
+	all_cached_instance_origin[bullet_index] = new_origin;
+	all_cached_instance_transforms[bullet_index].set_origin(new_origin);
+	sync_shape_transform_from_instance(bullet_index, all_cached_instance_transforms[bullet_index]);
+	carry_attachment_with_transform(bullet_index, all_cached_instance_transforms[bullet_index], shift);
+}
+
+// The committed half of a bounce, shared by wall bounces (try_handle_bounce),
+// bullet clashes (clash_bounce) and zones (zone_mirror): stores the reflected
+// flight (new_dir x new_speed, stored as stored_dir x stored_speed in the
+// bullet's own sign convention), reflects gravity and the bounce frame across surface_n
+// scaled by strength, raises a capped max speed, moves the bullet to
+// new_origin (out of what it touched) and turns the sprite. False = refused
+// (an overflowing result): nothing was written.
+bool BulletVolley2D::commit_reflection(int bullet_index, const Vector2 &surface_n, const Vector2 &new_dir, real_t new_speed, const Vector2 &stored_dir, real_t stored_speed, real_t strength, const Vector2 &new_origin) {
 	// Strength is uncapped by design: a strong bounce raises the cached
 	// ceiling instead of clamping back down, so the boost survives the
 	// next tick's acceleration clamp. The per-bullet multiplier carries
@@ -376,31 +402,12 @@ bool BulletVolley2D::commit_reflection(int bullet_index, const Vector2 &surface_
 	if (pending_ceiling_raise > 0.0 && bullet_index < (int)all_cached_max_speed.size()) {
 		all_cached_max_speed[bullet_index] = pending_ceiling_raise;
 	}
-	if (bullet_index >= 0) {
-		if (bullet_index >= (int)all_bounce_speed_multiplier.size()) {
-			ensure_bounce_vectors();
-		}
-		if (bullet_index < (int)all_bounce_speed_multiplier.size()) {
-			const real_t updated = all_bounce_speed_multiplier[bullet_index] * strength;
-			all_bounce_speed_multiplier[bullet_index] = Math::is_finite((double)updated) ? updated : (real_t)1.0;
-			bounce_speed_scaled = true;
-		}
-	}
+	scale_curve_speed(bullet_index, strength);
 	if (bullet_index < (int)all_gravity_velocity.size()) {
 		all_gravity_velocity[bullet_index] = commit_gravity;
 	}
 	all_cached_velocity[bullet_index] = commit_velocity;
-	// Nudge out of the overlap along the normal so the next tick starts
-	// clean (no immediate re-hit). Position continuity is preserved for
-	// interpolation (prev untouched: the render lerps out of the wall).
-	const Vector2 new_origin = origin + surface_n * nudge;
-	if (new_origin.is_finite()) {
-		const Vector2 shift = new_origin - origin;
-		all_cached_instance_origin[bullet_index] = new_origin;
-		all_cached_instance_transforms[bullet_index].set_origin(new_origin);
-		sync_shape_transform_from_instance(bullet_index, all_cached_instance_transforms[bullet_index]);
-		carry_attachment_with_transform(bullet_index, all_cached_instance_transforms[bullet_index], shift);
-	}
+	nudge_bullet(bullet_index, new_origin);
 	// Visual follows the reflection. Snap now (same contract as homing:
 	// prev synced so the sprite never lags a frame), or arm the smooth
 	// pursuit that the movement tick slews toward. adjust_direction owns
@@ -768,7 +775,7 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	if (!Math::is_finite((double)bound_radius) || bound_radius <= 0.0) {
 		bound_radius = 8.0;
 	}
-	if (!commit_reflection(bullet_index, surface_n, new_dir, new_speed, stored_dir, stored_speed, bounce_strength, bound_radius + 2.0)) {
+	if (!commit_reflection(bullet_index, surface_n, new_dir, new_speed, stored_dir, stored_speed, bounce_strength, all_cached_instance_origin[bullet_index] + surface_n * (real_t)(bound_radius + 2.0))) {
 		return 0;
 	}
 	if (bullet_index < (int)all_bounce_count.size()) {

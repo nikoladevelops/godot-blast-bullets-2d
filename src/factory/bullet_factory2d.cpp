@@ -9,6 +9,7 @@
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
+#include "zone/bullet_zone2d.hpp"
 
 using namespace godot;
 
@@ -115,6 +116,9 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 	}
 	if (!formations.empty()) {
 		run_formation_pass(delta);
+	}
+	if (!BulletZone2D::zones_in_tree.empty()) {
+		prepare_zones();
 	}
 	const uint64_t snapshot_epoch = volley_free_epoch;
 	for (const VolleyIterationEntry &entry : iteration_scratch) {
@@ -835,6 +839,12 @@ void BulletFactory2D::native_physics_process(double delta) {
 	}
 	refresh_laser_debug_layer();
 	is_iterating_bullets = false;
+
+	// Zones: every bullet that met one on its way answers for it (user code:
+	// the zones' signals, bullets_cleared, attachment callbacks).
+	if (!BulletZone2D::zones_in_tree.empty() && (!run_zone_pass() || !sweep_may_continue(alive) || sweep_paused())) {
+		return;
+	}
 
 	// Clashes: every armed bullet and beam where this sweep moved it (user
 	// code: the bullet_clashed signal, a destroyed bullet's callbacks).

@@ -303,6 +303,8 @@ void BulletVolley2D::release_life() {
 		flock_set_config(nullptr); // the flock (and the factory's armed count)
 		clash_set_config(nullptr); // the clash rules (and the factory's armed count)
 		formation_drop();
+		zone_origins_pending = false;
+		zone_fields_sweep = 0;
 		split_arm(nullptr, Ref<BulletVolleyData2D>(), 0); // the chain and the spawn data copy
 		split_counts.clear(); // what this life spent (split_arm keeps it across re-arming)
 		split_timer_fired_chain = 0;

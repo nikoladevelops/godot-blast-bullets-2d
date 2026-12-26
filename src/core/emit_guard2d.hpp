@@ -77,4 +77,20 @@ void emit_guarded2d(godot::Node *emitter, EmitGuardState2D &state, const godot::
 	guarded_user_call2d(emitter, state, [&]() { emitter->emit_signal(signal, args...); });
 }
 
+// The PREDELETE of a plugin node that holds nothing but its own state: true
+// when this free() is refused (and finished with queue_free()), because a
+// handler of its own signal or any other user code the plugin runs asked for
+// it (runtime model R2), or because its destructor already runs.
+inline bool refuse_free_in_user_code2d(godot::Node *node, EmitGuardState2D &state, bool destroying) {
+	if (!destroying && state.depth == 0 && user_code_depth2d() == 0) {
+		return false;
+	}
+	node->cancel_free();
+	if (!destroying) {
+		state.refused_free = state.refused_free || state.depth > 0;
+		node->queue_free();
+	}
+	return true;
+}
+
 } // namespace BlastBullets2D

@@ -56,6 +56,7 @@
 #include "godot_cpp/variant/vector2.hpp"
 #include "pooling/volley_pool_key2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
+#include "zone/zone_look2d.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -2451,6 +2452,8 @@ public:
 	_NO_INLINE_ void step_held(const MoveTick2D &t, BulletStep2D &b);
 	// A launched member: due back?
 	_NO_INLINE_ void step_launched(const MoveTick2D &t, const BulletStep2D &b);
+	// The zones around it: their pull on its flight, their share of its speed.
+	_NO_INLINE_ void step_zone_field(const MoveTick2D &t, BulletStep2D &b);
 	// velocity = direction x speed + inherited offset + fall speed.
 	_ALWAYS_INLINE_ void refresh_cached_velocity(int bullet_index);
 	// The same, for a bullet whose caches may be unsized (setters, resets).
@@ -2852,7 +2855,9 @@ public:
 	// later arm falls back to the drain's live read).
 	bool wants_queued_target_motion() const { return bounce_enabled(); }
 	static constexpr int BOUNCE_VOLLEY_GONE = -1;
-	bool commit_reflection(int bullet_index, const Vector2 &surface_n, const Vector2 &new_dir, real_t new_speed, const Vector2 &stored_dir, real_t stored_speed, real_t strength, real_t nudge);
+	bool commit_reflection(int bullet_index, const Vector2 &surface_n, const Vector2 &new_dir, real_t new_speed, const Vector2 &stored_dir, real_t stored_speed, real_t strength, const Vector2 &new_origin);
+	void nudge_bullet(int bullet_index, const Vector2 &new_origin);
+	void scale_curve_speed(int bullet_index, real_t factor);
 	int try_handle_bounce(CollisionType collision_type, int bullet_index, int64_t entered_instance_id, Vector2 queued_target_velocity, bool queued_velocity_valid, Vector2 queued_target_position, bool queue_position_valid, uint64_t queue_physics_frame = 0);
 
 	// Seeds the speed/direction/velocity SoA from a per-bullet array (shared
@@ -3366,6 +3371,35 @@ public:
 	void leave_formation(int bullet_index = -1);
 	int bullet_get_formation_slot(int bullet_index) const;
 	int bullet_get_formation_phase(int bullet_index) const;
+
+	// ZONES (src/zone/, bullet_volley2d_zone.cpp; the factory drives it, no
+	// user code inside). Where every bullet was when a zone pass last looked,
+	// noted at the start of a sweep while some zone answers bullets.
+	std::vector<Vector2> zone_origins;
+	int zone_origins_life = 0;
+	uint64_t zone_origins_sweep = 0; // the last one they were noted (or kept) in
+	bool zone_origins_pending = false; // no pass has looked at this way yet
+	void zone_note_origins(uint64_t sweep);
+	// A script put the bullet somewhere else: no way of its own.
+	void zone_note_jump(int bullet_index);
+	const Vector2 *zone_way_starts() const; // null: none are known
+	// The forces of the zones around each bullet, this sweep's only.
+	std::vector<ZoneField2D> zone_fields;
+	uint64_t zone_fields_sweep = 0;
+	void zone_add_field(const ZoneFieldRules2D &rules, const ZoneVolley2D &seen, uint64_t sweep);
+	ZoneVolley2D zone_measure();
+	// The bullets that met the zone or left it, by the marks it kept.
+	void zone_look(const ZoneLook2D &look, const ZoneVolley2D &seen, const ZoneMarks2D *marks, ZoneCatch2D &r_catch) const;
+	int zone_count(const ZoneShape2D &zone, bool count_bullet_size) const;
+	// A formation holds it, or a StayLocked orbit: nothing else moves it.
+	bool zone_cannot_turn(int bullet_index) const;
+	// On from `at`, mirrored by a surface with `normal` ...
+	bool zone_mirror(int bullet_index, const Vector2 &normal, real_t speed_scale, const Vector2 &at);
+	// ... or with its whole flight (heading, fall, drift) turned to `heading`.
+	bool zone_turn(int bullet_index, const Vector2 &heading, real_t speed_scale, const Vector2 &at);
+	void zone_place(int bullet_index, const Vector2 &at);
+	void show_moved_bullet(int bullet_index);
+	void zone_fire_reflect_triggers(int bullet_index);
 
 	// CLASHES (bullet_volley2d_clash.cpp; the detection is the factory's
 	// clash pass, bullet_factory2d_clash.cpp). An armed volley holds a

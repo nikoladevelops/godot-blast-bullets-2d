@@ -322,6 +322,15 @@ title = "17  Formations"
 about = "Blades that shield you, fly out and come back."
 scene = "res://examples/17_formation.tscn"
 
+[node name="Zones" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("8_dg77c")
+title = "18  Zones"
+about = "A shield, a parry and a black hole."
+scene = "res://examples/18_zones.tscn"
+
 [node name="ToolsHeading" type="Label" parent="Menu/Margin/Column/Scroll/Sections" unique_id=443813525]
 modulate = Color(1.6, 0.55, 1.1, 1)
 layout_mode = 2

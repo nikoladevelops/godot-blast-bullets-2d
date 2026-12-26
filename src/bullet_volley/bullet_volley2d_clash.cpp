@@ -136,7 +136,7 @@ bool BulletVolley2D::clash_bounce(int bullet_index, const Vector2 &normal, real_
 	}
 	const Vector2 stored_dir = reversed ? -new_dir : new_dir;
 	const real_t stored_speed = reversed ? -new_speed : new_speed;
-	if (!commit_reflection(bullet_index, n, new_dir, new_speed, stored_dir, stored_speed, strength, Math::is_finite(push) && push > 0.0 ? push : (real_t)0.0)) {
+	if (!commit_reflection(bullet_index, n, new_dir, new_speed, stored_dir, stored_speed, strength, all_cached_instance_origin[bullet_index] + n * (Math::is_finite(push) && push > 0.0 ? push : (real_t)0.0))) {
 		return false;
 	}
 	sound_fire(BulletSoundData2D::SOUND_ON_BOUNCE, bullet_index, all_cached_instance_transforms[bullet_index].get_origin());

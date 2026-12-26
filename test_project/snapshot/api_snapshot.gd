@@ -16,7 +16,7 @@ const PLUGIN_CLASSES: Array[StringName] = [
 	&"BulletWobbleData2D", &"VolleyPoolKey2D", &"BulletAttachment2D", &"BulletPatterns2D",
 	&"BulletFactory2D", &"BulletVolleyDebugger2D", &"BulletVolleyData2D", &"BulletVolley2D",
 	&"BulletSpawner2D", &"GrazeZone2D",
-	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D", &"BulletFormation2D",
+	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D", &"BulletFormation2D", &"BulletZone2D",
 	&"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"BulletModifiers2D", &"LaserData2D", &"LaserVolley2D", &"LaserSpawner2D",
 ]
 const AMOUNTS := [-1, 0, 1, 2, 7, 24, 10001]
@@ -75,6 +75,7 @@ func _ready() -> void:
 		"flock": _snap_flock,
 		"split": _snap_split,
 		"formation": _snap_formation,
+		"zone": _snap_zone,
 		"lasers": _snap_lasers,
 	}
 	for section_name in sections:
@@ -604,6 +605,9 @@ func _snap_setters(section: String) -> void:
 	var formation := BulletFormation2D.new()
 	_probe_setters(section, "BulletFormation2D", formation)
 	formation.free()
+	var zone := BulletZone2D.new()
+	_probe_setters(section, "BulletZone2D", zone)
+	zone.free()
 	var factory := BulletFactory2D.new()
 	add_child(factory)
 	await get_tree().process_frame
@@ -1559,5 +1563,43 @@ func _snap_lasers(section: String) -> void:
 		factory.clear_active_lasers(false)
 		factory.debug_advance_time(LASER_STEP)
 	world.queue_free()
+	factory.queue_free()
+	await get_tree().process_frame
+
+
+## Zones: every response, reflect mode and shape and the field over a cloud of
+## bullets crossing a zone that moves and turns; poses, velocities and signals.
+func _snap_zone(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cases := {"clear": {"response": 0}, "capacity": {"response": 0, "capacity": 5}, "through": {"response": 3}, "ring": {"response": 1, "inner_radius": 30.0},
+			"field": {"response": 3, "speed_scale": 0.4, "pull": 300.0, "swirl": -200.0, "wind": Vector2(0, 90)}, "replaced": {"response": 1, "reflected_data": H.make_volley_data(1, 260.0, 5.0)}}
+	for mode in 4:
+		for shape in 2:
+			cases["reflect_%d_%d" % [mode, shape]] = {"response": 1, "reflect_mode": mode, "shape": shape, "size": Vector2(90, 24), "reflect_speed_scale": 1.2}
+	for label: String in cases:
+		var zone := BulletZone2D.new()
+		zone.radius = 48.0
+		for knob: String in cases[label]:
+			zone.set(knob, cases[label][knob])
+		var events: Array = []
+		zone.bullets_entered.connect(func(_v: BulletVolley2D, bullets: PackedInt32Array, at: PackedVector2Array) -> void: events.append(["in", bullets, at]))
+		zone.bullets_exited.connect(func(_v: BulletVolley2D, bullets: PackedInt32Array) -> void: events.append(["out", bullets]))
+		zone.bullets_reflected.connect(func(_v: BulletVolley2D, bullets: PackedInt32Array) -> void: events.append(["back", bullets]))
+		zone.used_up.connect(func() -> void: events.append(["used up"]))
+		add_child(zone)
+		var v: BulletVolley2D = factory.spawn_volley(H.make_flight_data(_flock_cloud(16, 11), 240.0, 60.0))
+		for step in 60:
+			zone.position += Vector2(1.5, -0.5)
+			zone.rotation += 0.04
+			factory.debug_advance_time(TRACE_STEP)
+			if step % 12 == 11:
+				_rec(section, "%s#t%d" % [label, step + 1], [factory.get_active_volleys().map(func(x: BulletVolley2D) -> Variant: return _volley_state(x)), events.duplicate(), zone.get_taken_count(), zone.count_bullets()])
+		zone.free()
+		if is_instance_valid(v):
+			factory.clear_active_bullets()
+	factory.reset()
 	factory.queue_free()
 	await get_tree().process_frame

@@ -437,6 +437,33 @@ func test_the_blades_fill_fly_out_and_come_back() -> void:
 	assert_gt(get_signal_emit_count(scene.get_node("Turret/Halo"), "bullet_launched"), 10, "and launches by itself")
 
 
+func test_zones_shield_parry_and_bend() -> void:
+	var scene := await _play("res://examples/18_zones.tscn")
+	var shield: BulletZone2D = scene.get_node("Player/Shield")
+	watch_signals(shield)
+	watch_signals(scene.player)
+	for i in 900:
+		await idle(1)
+		if shield.is_used_up():
+			break
+	assert_true(shield.is_used_up(), "the shield took its 12 orbs")
+	assert_signal_not_emitted(scene.player, "was_hit")
+	assert_gt(scene.returned, 0, "the turret got some of them back")
+	var parry: BulletZone2D = scene.get_node("Player/Parry")
+	for i in 400:
+		await idle(1)
+		if parry.count_bullets() > 0:
+			break
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	_viewport.push_input(click)
+	assert_gt(scene.parried, 0, "the press turned them into gems")
+	for i in 240:
+		await idle(1)
+	assert_false(shield.is_used_up(), "the shield grew back")
+
+
 func test_bullets_bounce_off_the_walls() -> void:
 	var scene := await _play("res://examples/12_bounce_and_sound.tscn")
 	for i in 400:

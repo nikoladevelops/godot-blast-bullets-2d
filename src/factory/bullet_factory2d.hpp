@@ -53,6 +53,7 @@
 #include "godot_cpp/variant/vector2.hpp"
 #include "pooling/volley_pool2d.hpp"
 #include "sprite/frame_texture_cache2d.hpp"
+#include "zone/zone_look2d.hpp"
 
 namespace BlastBullets2D {
 using namespace godot;
@@ -63,6 +64,7 @@ class BulletVolleyDebugger2D;
 class BulletVolley2D;
 class LaserVolley2D;
 class BulletClash2D;
+class BulletZone2D;
 
 // Validates spawn data before any pool pop or memnew happens, so a bad resource can
 // never leave a half-set-up multimesh behind. Returns false with an error when invalid.
@@ -340,7 +342,8 @@ public:
 			OWNER,
 			CIRCLE,
 			RECT,
-			VOLLEY };
+			VOLLEY,
+			PICKED };
 		Kind kind = ALL;
 		uint64_t owner_spawner_id = 0;
 		Vector2 center;
@@ -348,12 +351,13 @@ public:
 		Rect2 rect;
 		BulletVolley2D *volley = nullptr; // VOLLEY: used immediately, never kept
 		const PackedInt32Array *indexes = nullptr; // VOLLEY: empty = every live bullet
+		std::vector<std::pair<BulletVolley2D *, std::vector<int>>> picked; // PICKED: used immediately, never kept
 		int64_t can_hit_mask = 0; // ALL / CIRCLE / RECT: only volleys whose collision_mask shares a bit (0 = all)
 	};
 	struct PickupTarget;
 	struct PickupBatch;
 	bool resolve_pickup_target(const String &fn, const char *tail, const Variant &target, PickupTarget &out) const;
-	Array convert_to_pickups_impl(const char *function_name, const Ref<BulletPickupData2D> &pickup, const Variant &target, const PickupSelection &selection);
+	Array convert_to_pickups_impl(const char *function_name, const Ref<BulletPickupData2D> &pickup, const Variant &target, const PickupSelection &selection, int *r_converted = nullptr);
 	int count_bullets_in_rect(const Rect2 &rect, int64_t can_hit_mask = 0) const;
 	// can_hit_mask of the area calls: 0 = everything, else what a collision_mask
 	// must share a bit with (bullets and lasers alike). Checked once per call.
@@ -969,6 +973,12 @@ public:
 	// changes what is true now, whatever happened since the last step.
 	void formation_sync(FormationState2D &state);
 
+	// ---- Zones (src/zone/, bullet_factory2d_zone.cpp) ----
+	bool zone_is_here(const BulletZone2D &zone) const; // ready, in its world
+	bool zone_may_take(const BulletZone2D &zone, const BulletVolley2D &volley) const;
+	int zone_pulse(BulletZone2D &zone); // BulletZone2D.pulse(); user code
+	int zone_count(const BulletZone2D &zone, const ZoneShape2D &shape) const;
+
 	// ---- Splitting (split_queue2d.hpp, bullet_factory2d_split.cpp) ----
 	// Volleys record the splits of dying bullets here (C++ only, no user
 	// code); flush_splits spawns them once per sweep, after the timers and
@@ -1157,6 +1167,20 @@ private:
 	// After the laser tick: the boxes every active laser queried, while the
 	// debugger is enabled (hidden and emptied otherwise). No user code.
 	void refresh_laser_debug_layer();
+	// Bullets a clear took out, for bullets_cleared.
+	struct BulletsTaken2D {
+		uint64_t volley_id = 0;
+		BulletVolley2D *volley = nullptr;
+		int life_id = 0; // the volley's life when they left: a reused volley is a different story
+		std::vector<int> indexes;
+		PackedVector2Array positions;
+	};
+	// Clears `indexes` (those still in the life `epochs` names, when given)
+	// like every clear and records what it took. The caller holds the busy
+	// latch, and tests its life watch after (attachment callbacks) ...
+	int clear_picked_bullets(BulletVolley2D *volley, uint64_t volley_id, const std::vector<int> &indexes, const std::vector<uint64_t> *epochs, std::vector<BulletsTaken2D> &r_records);
+	// ... then lets go of the latch and tells the game; false: factory gone.
+	bool announce_cleared_bullets(const std::vector<BulletsTaken2D> &records);
 	int clear_bullets_in_area(const char *function_name, bool circle, const Vector2 &center, real_t radius, const Rect2 &rect, int64_t can_hit_mask);
 	bool is_ready = false;
 
@@ -1222,6 +1246,20 @@ private:
 	// The formations with bullets of this factory (their nodes may be gone).
 	std::vector<std::shared_ptr<FormationState2D>> formations;
 	void run_formation_pass(double delta); // no user code
+
+	// Zones. Before the volleys move: the fields, and where every bullet is.
+	void prepare_zones(); // no user code
+	uint64_t zone_passes = 0;
+	// After they moved: every zone answers the bullets that met it (its
+	// signals, attachment callbacks: user code). False: this factory is gone.
+	bool run_zone_pass();
+	void measure_volleys_for_zones(std::vector<ZoneVolley2D> &r_seen);
+	bool answer_zone(BulletZone2D &zone, const ZoneLook2D &look, const std::vector<ZoneVolley2D> &seen, bool pulse, int &r_answered);
+	void zone_clear(BulletZone2D &zone, const ZoneLook2D &look, const std::vector<ZoneCatch2D> &catches, int &r_answered);
+	void zone_reflect(BulletZone2D &zone, const ZoneShape2D &shape, const std::vector<ZoneCatch2D> &catches, bool pulse, int &r_answered);
+	void zone_convert(BulletZone2D &zone, const std::vector<ZoneCatch2D> &catches, int &r_answered);
+	// The volley that flies instead of `turned`; null when it is refused or gone.
+	BulletVolley2D *replace_reflected_bullets(BulletZone2D &zone, const ZoneVolley2D &seen, const Ref<BulletVolleyData2D> &data, const std::vector<ZoneTouch2D> &turned, const std::vector<Transform2D> &poses);
 	bool dispatch_formation_events(const bool &alive); // false: the sweep stops
 	GrazeDetector2D graze_default_detector{ 0 };
 	SoundMixer2D sound_mixer;

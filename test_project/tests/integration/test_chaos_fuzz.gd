@@ -35,7 +35,7 @@ const TARGET_GROUP := &"chaos_targets"
 ## explanation, never a failure): orphaned hits nobody hears, empty homing
 ## or graze sources while targets are freed, the per-sweep children cap, the
 ## emitter queue cap (a storm of emitter bullets: the documented drop).
-const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "emitter_spawner_path is empty", "formation_path does not point"]
+const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "emitter_spawner_path is empty", "formation_path does not point", "collector_path does not point"]
 
 var rng := RandomNumberGenerator.new()
 var spawners: Array = []
@@ -67,6 +67,8 @@ var upgrades: Array[BulletModifiers2D] = []
 var laser_datas: Array = []
 var formations: Array = []
 var formation_rng := RandomNumberGenerator.new() # its own rolls: the other operations replay unchanged
+var bullet_zones: Array = []
+var zone_rng := RandomNumberGenerator.new() # the same
 
 ## User code the plugin runs outside its signals: a bouncing wall's _get
 ## (read in the physics flush and in the drain), a target's get_velocity
@@ -115,7 +117,7 @@ func before_each() -> void:
 	zones.clear()
 	skipped_ops = Array(OS.get_environment("CHAOS_SKIP").split(",", false)).map(func(x): return int(x))
 	passive_handlers = OS.get_environment("CHAOS_SKIP_HANDLERS") == "1"
-	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0}
+	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0, "zone_signals": 0}
 
 
 ## A spawn data template: `n` bullets of a random shape, features on by roll.
@@ -255,6 +257,7 @@ func _build_world() -> void:
 	flock = H.make_flock(rng.randf_range(0.0, 10.0), rng.randf_range(0.0, 2.0), rng.randf_range(0.0, 2.0))
 	clashes = []
 	formations = []
+	bullet_zones = []
 	for k in 3:
 		clashes.append(_chaos_clash())
 	zones = [H.make_graze_zone([rng.randf_range(10.0, 60.0), rng.randf_range(60.0, 120.0)])]
@@ -454,6 +457,67 @@ func _operate_formation() -> void:
 				if is_instance_valid(sp) and sp.get_formation() == f:
 					sp.formation_path = ^""
 			f.queue_free()
+
+
+## A zone of any kind somewhere on the battlefield.
+func _add_bullet_zone() -> void:
+	var zone := make_zone(_zone_spot(), zone_rng.randf_range(5.0, 150.0), zone_rng.randi_range(0, 3) as BulletZone2D.Response)
+	zone.pickup = BulletPickupData2D.new()
+	zone.reflect_mode = zone_rng.randi_range(0, 3) as BulletZone2D.ReflectMode
+	zone.capacity = zone_rng.randi_range(0, 40)
+	zone.ends_lasers = zone_rng.randf() < 0.3
+	if zone_rng.randf() < 0.4:
+		zone.reflected_data = datas[zone_rng.randi() % datas.size()]
+	zone.bullets_entered.connect(_zone_handler.bind(zone).unbind(3))
+	zone.bullets_exited.connect(_zone_handler.bind(zone).unbind(2))
+	zone.bullets_reflected.connect(_zone_handler.bind(zone).unbind(2))
+	zone.used_up.connect(_zone_handler.bind(zone))
+	bullet_zones.append(zone)
+
+
+func _zone_spot() -> Vector2:
+	return Vector2(zone_rng.randf_range(-300, 300), zone_rng.randf_range(-300, 300))
+
+
+func _zone_handler(zone: Variant) -> void:
+	stats["zone_signals"] += 1
+	if zone_rng.randf() < 0.05 and not passive_handlers and is_instance_valid(zone):
+		match zone_rng.randi_range(0, 8):
+			0: BulletFactory2D.debug_free_like_release(zone)
+			1: factory.clear_bullets_in_circle(zone.global_position, 80.0)
+			2: zone.pulse()
+			3: zone.refill()
+			4: zone.enabled = not zone.enabled
+			5: factory.free_active_bullets_deferred()
+			6: factory.spawn_volley(datas[zone_rng.randi() % datas.size()])
+			7: zone.response = zone_rng.randi_range(0, 3) as BulletZone2D.Response
+			8: zone.reflected_data = null
+
+
+## Everything a game does to a zone, at an idle point.
+func _operate_bullet_zone() -> void:
+	bullet_zones = bullet_zones.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
+	if bullet_zones.size() < 3:
+		_add_bullet_zone()
+	var zone: BulletZone2D = bullet_zones[zone_rng.randi() % bullet_zones.size()]
+	match zone_rng.randi_range(0, 12):
+		0, 1: zone.position = _zone_spot() # sweeps the whole way
+		2:
+			zone.position = _zone_spot()
+			zone.reset_sweep()
+		3: zone.rotation = zone_rng.randf_range(-TAU, TAU)
+		4: zone.scale = Vector2(zone_rng.randf_range(-2, 2), zone_rng.randf_range(0, 2))
+		5: zone.shape = zone_rng.randi_range(0, 1) as BulletZone2D.Shape
+		6: zone.inner_radius = zone_rng.randf_range(0.0, zone.radius * 1.2)
+		7: zone.speed_scale = [0.0, 0.3, 1.0, 1.0, 4.0][zone_rng.randi() % 5]
+		8:
+			zone.pull = zone_rng.randf_range(-900, 900)
+			zone.swirl = zone_rng.randf_range(-900, 900)
+			zone.wind = _zone_spot()
+		9: zone.pulse()
+		10: zone.refill()
+		11: zone.response = zone_rng.randi_range(0, 3) as BulletZone2D.Response
+		12: zone.queue_free()
 
 
 ## Upgrades read off `n`, some of them absurd.
@@ -1270,6 +1334,7 @@ func _check(where: String) -> Array:
 func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds())) -> void:
 	rng.seed = chaos_seed
 	formation_rng.seed = chaos_seed
+	zone_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1293,6 +1358,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate()
 		if step % 3 == 0:
 			_operate_formation()
+		if step % 3 == 1:
+			_operate_bullet_zone()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "core/canvas_draw_item2d.hpp"
 #include "core/emit_guard2d.hpp"
+#include "core/node_preview2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
 #include "formation/formation_state2d.hpp"
 #include "patterns/pattern_inputs2d.hpp"
@@ -80,21 +80,11 @@ public:
 	BulletFormation2D();
 	~BulletFormation2D();
 
-#define FORMATION_GROUP(title)
-#define FORMATION_ENUM(name, Enum, last_id, hint, gates)           \
-	Enum get_##name() const { return (Enum)state->settings.name; } \
-	void set_##name(Enum value);
-#define FORMATION_BOOL(name, gates)                          \
-	bool get_##name() const { return state->settings.name; } \
-	void set_##name(bool value);
-#define FORMATION_REAL(name, hint, ok, text)                   \
-	double get_##name() const { return state->settings.name; } \
-	void set_##name(double value);
-#define FORMATION_INT(name, hint, ok, text)                     \
-	int64_t get_##name() const { return state->settings.name; } \
-	void set_##name(int64_t value);
-#define FORMATION_OWN(info, name)
-#include "formation/formation_properties2d.inc"
+#define PROPERTY_TABLE "formation/formation_properties2d.inc"
+#define PROPERTY_FIELD(name) state->settings.name
+#include "core/property_table_declarations2d.inc"
+#undef PROPERTY_FIELD
+#undef PROPERTY_TABLE
 	PackedVector2Array get_custom_slots() const { return state->settings.custom_slots; }
 	void set_custom_slots(const PackedVector2Array &value);
 	Vector2 get_slots_offset() const { return state->settings.slots_offset; }
@@ -102,16 +92,7 @@ public:
 	StringName get_launch_target_group() const { return state->settings.launch_target_group; }
 	void set_launch_target_group(const StringName &value);
 
-	bool get_preview_enabled() const { return preview_enabled; }
-	void set_preview_enabled(bool value);
-	bool get_preview_during_runtime() const { return preview_during_runtime; }
-	void set_preview_during_runtime(bool value);
-	Color get_preview_color() const { return preview_color; }
-	void set_preview_color(const Color &value);
-	int get_preview_z_index() const { return preview_item.z_index; }
-	void set_preview_z_index(int64_t value);
-	bool get_preview_z_as_relative() const { return preview_item.z_as_relative; }
-	void set_preview_z_as_relative(bool value);
+	NODE_PREVIEW_DECLARATIONS2D()
 
 	// ---- Bullets in and out (each returns how many bullets it moved) ----
 	// Gives a volley's flying bullets (or one of them) slots while there are
@@ -164,10 +145,7 @@ protected:
 private:
 	std::shared_ptr<FormationState2D> state;
 	bool destroying = false;
-	bool preview_enabled = true;
-	bool preview_during_runtime = false;
-	Color preview_color = Color(0.45f, 0.85f, 1.0f, 0.9f);
-	CanvasDrawItem2D preview_item;
+	NodePreview2D preview{ Color(0.45f, 0.85f, 1.0f, 0.9f) };
 	int preview_slots = 0;
 
 	BulletFactory2D *factory() const;
@@ -180,7 +158,6 @@ private:
 	bool slot_valid(int slot, const char *function_name) const;
 	static bool read_aim(const Variant &at, const char *function_name, FormationAim2D &r_aim);
 	void on_setting_changed(bool gates);
-	bool preview_wanted() const;
 	void refresh_preview();
 	void teardown();
 };

@@ -406,13 +406,22 @@ func step_factory(n: int = 1, delta: float = 1.0 / 60.0) -> void:
 		assert_true(factory.debug_advance_time(delta), "factory tick %d advanced" % i)
 
 
-## Every bullet's position (disabled bullets included), in index order.
 func make_formation(slots := 4, at := Vector2(300, 200)) -> BulletFormation2D:
 	var f := BulletFormation2D.new()
 	f.position = at
 	f.slot_count = slots
 	add(f)
 	return f
+
+
+## A circle zone that answers the bullets of any mask.
+func make_zone(at := Vector2.ZERO, radius := 100.0, response := BulletZone2D.RESPONSE_CLEAR) -> BulletZone2D:
+	var zone := BulletZone2D.new()
+	zone.radius = radius
+	zone.response = response
+	zone.position = at
+	add(zone)
+	return zone
 
 
 ## `n` bullets of one volley, all seated in `f` (extras fly on).
@@ -426,6 +435,7 @@ func seat_volley(f: BulletFormation2D, n: int, data: BulletVolleyData2D = null) 
 	return v
 
 
+## Every bullet's position (disabled bullets included), in index order.
 func origins(v: BulletVolley2D) -> Array:
 	var out: Array = []
 	for i in v.get_amount_bullets():

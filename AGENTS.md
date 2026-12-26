@@ -48,6 +48,7 @@ is not an explanation; skipping a step is.
 |  |  | 33 | Clashes (BulletClash2D: bullets against bullets and beams), hit-stop, apply_settings |
 |  |  | 34 | Collision culling (sleeping hitboxes), and why the simulation is not on the GPU |
 |  |  | 35 | Formations (BulletFormation2D: slots, launch, return) |
+|  |  | 36 | Zones (BulletZone2D: clear, reflect, pickups, fields); property tables of plugin nodes |
 
 ## 0. Golden rules
 
@@ -101,7 +102,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 277 files / 3193 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 292 files / 3396 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -847,6 +848,7 @@ bullet_volley2d_graze.cpp      graze arming, per-tick zone snapshot (prepare_gra
 bullet_volley2d_flock.cpp      flock arming (flock_set_config = THE choke point), join/leave/get, readouts (§23)
 bullet_volley2d_colors.cpp     per-bullet colors: the 12-float MultiMesh format, seeding, get/set color API (§29)
 bullet_volley2d_formation.cpp  the bullets' seats in a BulletFormation2D: hold, launch, release, wake; the script API (§35)
+bullet_volley2d_zone.cpp       the bullets' side of BulletZone2D: which met a zone, turning one back, field forces (§36)
 bullet_volley2d_emitter.cpp    emitter arming (emitter_arm = THE choke point), the timer pass, emitter_set (§28)
 bullet_volley2d_readouts.cpp   script readouts (live count/indexes, life age, split/bounce/emitter per bullet, scale-in, pickup data)
 homing_target_deque.hpp        per-bullet/shared target queue (RingDeque2D: allocates nothing while empty)
@@ -932,7 +934,9 @@ src/
   factory/bullet_factory2d_clash.cpp      the clash pass (bullets against bullets and beams) + debug_get_clash_stats (§33)
   factory/flock_solver2d.cpp              FlockSolver2D: gather, exact spatial hash grid, one steering vector per bullet; FlockConfig2D, FlockView2D
   factory/bullet_factory2d_formation.cpp  the formation pass (after the flock pass), its signals after the volleys, bind / release (§35)
+  factory/bullet_factory2d_zone.cpp       the zone pass: fields before the volleys move, the answers after them, pulses (§36)
   formation/   BulletFormation2D (the node), FormationState2D (who has which slot), formation_layout2d (where the slots are), formation_properties2d.inc (§35)
+  zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
   factory/bullet_factory2d_lasers.cpp     spawn_laser(+_span), the laser list and pool, tick_lasers, redraws, clears (§27)
@@ -1432,6 +1436,9 @@ replayed once on resume.
 | One bullet per formation slot at every moment (a frozen bullet's slot may be given away: woken, it takes a free one or flies on), a seated bullet stands exactly on its slot, counts read from the bullets, and formation bullets hit exactly what plain Area2Ds at the same places hit | `formation/test_formation_chaos`, `formation/test_formation_collisions` |
 | Formation signals come once per physics frame after the volleys moved, never for a bullet that is gone or was woken since; a launch from a script is announced with the next sweep | `formation/test_formation_contract` |
 | A held bullet does not age (`hold_life_time`), fall, steer or leave through the despawn bounds; launched it is an ordinary bullet without its old fall speed and flies exactly at its aim (inherited drift made up for) | `formation/test_formation_motion`, `formation/test_formation_launch` |
+| A `BulletZone2D` meets exactly the bullets whose way since its last look touches the way it moved, grew and turned (any speed; checked against a brute-force walk); a teleport, a wake, a new life, `reset_sweep()` and a re-entered tree are no way | `zone/test_zone_sweep` |
+| Nothing that comes from outside is ever inside a Reflect zone after its look, however the zone moves and turns: a bullet flying in is turned by its TOTAL velocity (fall and drift included), one the edge catches up with is placed on it; bullets that begin inside leave freely | `zone/test_zone_reflect` (`SHIELD_SEEDS`) |
+| Zone signals come before the answer (a handler may spare or take bullets out), every answer names only bullets still in the life that met the zone; a refused `reflected_data` or pickup costs no bullet and reports once | `zone/test_zone_responses`, `zone/test_zone_contract` |
 | `collision_culling_enabled` (off by default) never changes a hit or a bounce: same hits, same order, same frames as a plain factory, also from a target that jumped onto sleeping bullets, just appeared, or hit them right before a pause (§34). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; a write by hand (teleport, scale, mask) never wakes a bullet itself: the next map covers it (`note_shape_placed`); a paused factory, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
 | A pre-populated volley's shapes are disabled BEFORE its area joins the space (40000 bullets: 166 ms -> 17 ms) | measured (`populate_bullets_pool`) |
 
@@ -1628,7 +1635,7 @@ replayed once on resume.
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 45 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 46 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -2741,7 +2748,7 @@ the editor: the script turns them into errors through a temporary
 | Piece | Where | Notes |
 |---|---|---|
 | Assets | `shared/kit/{frames,effects,sounds,ui,fonts}`, `shared/{art,background,sound,live_inspector}/` | finished art, sounds, music and the shared resources (SpriteFrames, effect layers, sound entries, the UI theme); edit them in the editor. Read a windowed screenshot before keeping a look change |
-| Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 17 examples (`16_bullet_clash`: shots and a beam cancel orbs; `17_formation`: blades that fly out and come back). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
+| Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 18 examples (`16_bullet_clash`: shots and a beam cancel orbs; `17_formation`: blades that fly out and come back; `18_zones`: a shield, a parry, a black hole). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
 | Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose); `games/common/shooter/`: `shooter_game.gd` (one hit handler, lives, bombs, graze, gems), `enemy.gd` (fly / follow / die, aimed guns find the player), `boss.gd` + `boss_phase.gd` (each child of `Phases` is a phase, each child of a phase one attack: a spawner or a node of spawners), `level.gd` / `stage.gd` / `wave.gd` / `enemy_spawn.gd` / `formation.gd` (a level is a node tree; a stage starts when the previous one is clear), enemy scenes under `enemies/`, bosses under `<game>/bosses/`. Neon Bastion: `creeps/`, `towers/`, `board/` (pads, road, range ring), `waves/` (wave and creep-group nodes), `ui/build_menu.tscn`. Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
 | Test lab | `test_lab/` | `test_lab.tscn` (sidebar UI `benchmark_ui.tscn`, player, enemy spawners, attachments, effects, data): nodes get the factory, player and spawners as exported references, enemies are handed them by their spawner, attachments follow the Z Index control through the `lab_attachments` group. No global registry. The enemy ship and turret show the code path (`spawn_volley`) with inspector-set data (`ship_bullets.tres`, `turret_bullets.tres`, duplicated per enemy: the lab edits the mask). `test_examples_run` presses every sidebar control |
 
@@ -2911,3 +2918,41 @@ row in the `.inc` + docs; new layout = the next enum id + a case in
 (`FORMATION_SEEDS=<n>` and `TWIN_SEEDS=<n>` soak), the `formation` feature of
 FeatureMix, the chaos fuzz. Cost (`formation_2k_orbit`): ~0.1 us per held
 bullet and tick; nothing for volleys without members (one hoisted pointer).
+
+## 36. Zones (`BulletZone2D`, `src/zone/`) and property tables
+
+Areas that answer the bullets they touch. Plain math in the factory, no
+physics; nothing armed = one empty loop per sweep.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Geometry | `zone/zone_shape2d.*` | `ZoneShape2D`: circle, ring (a hole is a side of its own) or rectangle in the zone's frame, double precision: `side_of`, `first_touch` (a disc's way against the shape, exact), `way_out` |
+| Plain data | `zone/zone_look2d.*` | `ZoneLook2D` (now, before and the path between: a turning rectangle in 0.02 rad steps), `ZoneMarks2D` (per volley: who is in the zone and from which side), `ZoneTouch2D`, `ZoneCatch2D`, `ZoneField2D` |
+| Bullets | `bullet_volley/bullet_volley2d_zone.cpp` | `zone_note_origins` before the move (`zone_note_jump` after a teleport), `zone_look` after it, `zone_mirror` (the bounce's own `commit_reflection`), `zone_turn` (`turn_bullet`: the whole flight, fall and drift included), `zone_place`; `step_zone_field` in the tick |
+| Pass | `factory/bullet_factory2d_zone.cpp` | `prepare_zones` (fields, origins) before the volleys, `run_zone_pass` once volleys and lasers moved, before clashes, splits and emitter shots; `answer_zone`: marks, signals, then the answer, `used_up` last. Volleys and zones are read again by id after user code; `note_refused` latches a setup error until a setting changes |
+| Node | `zone/bullet_zone2d.*`, `zone_properties2d.inc` | one `Sight` per factory (where it was, whom it knows); free inside user code acts like `queue_free()` (§12.3); the preview is a canvas item |
+
+- The "deeper than one step can explain" test (a bullet let in before the
+  zone became a shield) counts the zone's shift, growth AND turn: without the
+  turn a long shield that spins let slow bullets in.
+- Reflections come after the volley's buffer went out, so a turned bullet is
+  written alone: the headless buffer never shows it (§25).
+- `reset_physics_interpolation()` reaches a node only while the project's
+  physics interpolation is on: `reset_sweep()` always works.
+- Lasers: `LaserVolley2D::touches_zone` tests the beams along the zone's
+  stops; a laser that fades already is left alone.
+
+Cost (`zones_10k_flight`: 6 moving zones, ~3700 of 10000 bullets inside one):
+~0.38 ms on top of a 0.28 ms tick. A volley whose bounds are out of a zone's
+reach is skipped whole, then every bullet by one distance, only then exactly.
+
+Tests: `test_project/tests/zone/` (`ZONE_SEEDS`, `SHIELD_SEEDS` soak), the
+`zone` feature of FeatureMix, the chaos fuzz, `zones_10k_flight`.
+
+**Property tables** (`core/property_table2d.hpp` + `property_table_*2d.inc`):
+a plugin node lists its inspector properties in ONE `.inc` file
+(`ROW_BOOL`, `ROW_REAL`, `ROW_INT`, `ROW_ENUM`, `ROW_OWN` for a hand-written
+setter, `ROW_GROUP`: name, hint, check, refusal text) that expands into
+declarations, checked setters ("<Class>: <prop> ..., keeping the old value.",
+same value = no-op) and binds; `core/node_preview2d.hpp` holds the preview
+switches such a node shares. Formations and zones use them; a new node does too.
