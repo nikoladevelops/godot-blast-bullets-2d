@@ -464,6 +464,56 @@ func test_zones_shield_parry_and_bend() -> void:
 	assert_false(shield.is_used_up(), "the shield grew back")
 
 
+func test_lightning_chains_strikes_and_changes_its_look_live() -> void:
+	var scene := await _play("res://examples/19_lightning.tscn")
+	var coil: LaserSpawner2D = scene.get_node("Coil/Spawner")
+	var hit := {} # laser life -> the drones it jumped through
+	coil.laser_hit.connect(func(target: Object, laser: LaserVolley2D, _beam: int, _at: Vector2) -> void:
+		hit.get_or_add(laser.get_life_id(), {})[target] = true)
+	for i in 600:
+		await idle(1)
+		if scene.downed > 2:
+			break
+	assert_gt(scene.downed, 2, "the coil takes drones down")
+	var longest := 0
+	for drones: Dictionary in hit.values():
+		longest = maxi(longest, drones.size())
+	assert_between(longest, 3, 5, "one arc jumps from drone to drone")
+	for i in 200:
+		await idle(1)
+	var up: Array = scene.get_node("Drones").get_children().filter(func(drone: Node) -> bool: return drone.is_in_group(&"enemy"))
+	assert_gt(up.size(), 0, "and they come back")
+
+	coil.shooting_enabled = false
+	for i in 60:
+		await idle(1)
+	var drone: HurtboxComponent = up[0]
+	var before: int = drone.health.health
+	scene.strike_at(drone.global_position)
+	for i in 30:
+		await idle(1)
+	assert_true(drone.health.health < before or not drone.is_in_group(&"enemy"), "a strike hits the drone it was called on")
+
+	var looks: LaserLightning2D = scene.looks
+	assert_same(coil.laser_data.lightning, looks, "one look for every arc")
+	for i in LaserLightning2D.SHAPE_ZAP:
+		_key(KEY_E, true)
+		_key(KEY_E, false)
+		assert_eq(looks.get_matching_shape_preset(), (i + 1) % LaserLightning2D.SHAPE_ZAP + 1, "E goes through every shape")
+	_key(KEY_Q, true)
+	_key(KEY_Q, false)
+	assert_eq(looks.get_matching_shape_preset(), LaserLightning2D.SHAPE_ZAP, "Q goes back, around the start")
+	for i in 9:
+		_key((KEY_1 + i) as Key, true)
+		_key((KEY_1 + i) as Key, false)
+		assert_eq(looks.get_matching_color_preset(), scene.COLORS[i], "the number keys pick the color")
+	_key(KEY_T, true)
+	_key(KEY_T, false)
+	expect_no_errors()
+	scene.queue_free()
+	await idle(2)
+
+
 func test_bullets_bounce_off_the_walls() -> void:
 	var scene := await _play("res://examples/12_bounce_and_sound.tscn")
 	for i in 400:

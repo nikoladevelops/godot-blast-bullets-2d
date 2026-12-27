@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/actors/storm_drone.gd" id="1"]
+[ext_resource type="Texture2D" path="res://shared/art/enemy_drone/drone_01.png" id="2"]
+[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3"]
+
+[sub_resource type="CircleShape2D" id="shape"]
+radius = 24.0
+
+[node name="StormDrone" type="Area2D" node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1")
+health = NodePath("Health")
+flash_target = NodePath("Body")
+
+[node name="Body" type="Sprite2D" parent="."]
+rotation = 1.5707964
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("2")
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+shape = SubResource("shape")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3")
+max_health = 6

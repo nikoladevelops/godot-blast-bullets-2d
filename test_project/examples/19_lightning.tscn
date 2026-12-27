@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/19_lightning.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/pad.png" id="e6"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/tesla_3.png" id="e7"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="e8"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
+
+[sub_resource type="LaserLightning2D" id="looks"]
+brightness = 1.4
+
+[sub_resource type="LaserData2D" id="chain"]
+length = 420.0
+width = 7.0
+charge_sec = 0.0
+grow_sec = 0.0
+active_sec = 0.22
+fade_sec = 0.18
+aim = 2
+collision_mask = 4
+collide_with_bodies = false
+hit_interval_sec = 1.0
+chain_jumps = 4
+chain_range = 230.0
+lightning = SubResource("looks")
+
+[sub_resource type="LaserData2D" id="strike"]
+width = 12.0
+charge_sec = 0.0
+grow_sec = 0.0
+active_sec = 0.25
+fade_sec = 0.3
+collision_mask = 4
+collide_with_bodies = false
+hit_interval_sec = 0.08
+lightning = SubResource("looks")
+
+[node name="Lightning" type="Node2D"]
+script = ExtResource("e1")
+looks = SubResource("looks")
+strike = SubResource("strike")
+thunder = ExtResource("e8")
+title = "19  Lightning"
+tip = "Any laser becomes an electric arc with a LaserLightning2D in its data. The coil's arc jumps from drone to drone (Chain Jumps); a click calls one down from the sky (strike_lightning). Q / E, T and 1-9 go through the ready-made shapes, textures and colors."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Drones" type="Node2D" parent="."]
+
+[node name="Drone1" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(230, 300)
+
+[node name="Drone2" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(400, 170)
+
+[node name="Drone3" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(560, 250)
+
+[node name="Drone4" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(700, 140)
+
+[node name="Drone5" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(830, 290)
+
+[node name="Drone6" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(980, 200)
+
+[node name="Drone7" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(740, 400)
+
+[node name="CoilBase" type="Sprite2D" parent="."]
+position = Vector2(576, 500)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("e6")
+
+[node name="Coil" type="BulletTurret2D" parent="."]
+position = Vector2(576, 500)
+target_group = &"enemy"
+max_range = 420.0
+turn_speed_degrees = 540.0
+fire_angle_degrees = 15.0
+
+[node name="Head" type="Sprite2D" parent="Coil"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("e7")
+
+[node name="Spawner" type="LaserSpawner2D" parent="Coil"]
+laser_data = SubResource("chain")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_direction_angle = 0.0
+spawn_position_offset = Vector2(30, 0)
+spawn_position_offset_space = 1
+shoot_interval_sec = 0.75
+laser_target_source = 7
+sound_enabled = true
+sound_effects = Array[LaserSoundData2D]([ExtResource("e8")])
+
+[node name="LiveInspector" parent="." instance=ExtResource("e9")]
+
+[node name="HUD" parent="." instance=ExtResource("e10")]

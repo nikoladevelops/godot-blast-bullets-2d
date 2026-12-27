@@ -141,7 +141,7 @@ It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4
 
 ## Learn from the examples
 
-Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, eighteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, nineteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
 ### Three small games ([`test_project/examples/games/`](test_project/examples/games))
 
@@ -152,7 +152,7 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 
 The games are built the way a Godot game usually is: every enemy, boss, creep, tower, level and piece of UI is a scene of its own, set up in the inspector. A boss scene holds its phases as nodes and each attack as a spawner node; a level is a tree of stages, waves and spawn points; health and hurtboxes are small reusable components. One hit handler on the factory serves every bullet, hit-stop goes through `BulletFactory2D.hit_stop`, and pausing the tree pauses the bullet world with it.
 
-### Eighteen examples ([`test_project/examples/`](test_project/examples))
+### Nineteen examples ([`test_project/examples/`](test_project/examples))
 
 Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
@@ -176,6 +176,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `16_bullet_clash` | bullets against bullets and beams (`BulletClash2D`): your shots and a sweeping laser cancel enemy orbs |
 | `17_formation` | slots around a node (`BulletFormation2D`): a ring of blades that shields you, flies out at the cursor and comes back, and a turret halo that launches itself |
 | `18_zones` | areas that answer bullets (`BulletZone2D`): a shield that returns orbs to their turret and breaks, a parry that turns them into gems, a black hole |
+| `19_lightning` | lasers as electric arcs (`LaserLightning2D`): chain lightning that jumps from drone to drone, strikes called down with a click, every ready-made shape, texture and color on a key |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
@@ -946,7 +947,7 @@ Yes: turn on *Project Settings → Physics → Common → Physics Interpolation*
 
 - **In-editor docs:** every class (<kbd>F1</kbd> → `BulletSpawner2D`, `BulletFactory2D`, `BulletVolley2D`, `LaserSpawner2D`...).
 - **[QUICKSTART.md](QUICKSTART.md):** one page of common bullet-hell recipes.
-- **Examples:** [`test_project/examples/`](test_project/examples), eighteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
+- **Examples:** [`test_project/examples/`](test_project/examples), nineteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
 - **Arcane Barrage:** the full game project, for [Ko-fi](https://ko-fi.com/realnikich) and [Patreon](https://patreon.com/realnikich) supporters.
 
 <details>

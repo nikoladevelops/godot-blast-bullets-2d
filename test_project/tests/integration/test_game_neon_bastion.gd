@@ -55,6 +55,28 @@ func test_every_tower_type_hurts_creeps(kind: String = use_parameters(["gatling"
 	await _end(game)
 
 
+func test_the_tesla_arc_jumps_on_to_two_more_creeps() -> void:
+	var game := await _play()
+	game.gold = 1000
+	game.build(2, "tesla")
+	var creeps: Array = []
+	for i in 4:
+		var creep := _dummy(game, 2)
+		creep.progress += 40.0 * i # the last one is a third jump away
+		creeps.append(creep)
+	var tower: Node2D = game.tower_on(2)
+	watch_signals(tower.weapon)
+	for i in 600:
+		await physics(1)
+		if get_signal_emit_count(tower.weapon, "laser_hit") > 0:
+			break
+	await physics(2)
+	var hurt := creeps.filter(func(creep: Node) -> bool: return creep.health.health < creep.health.max_health)
+	assert_eq(hurt.size(), 3, "the creep it locked on to and two more")
+	expect_no_errors()
+	await _end(game)
+
+
 func test_build_upgrade_and_sell_move_the_gold() -> void:
 	var game := await _play()
 	game.gold = 300
