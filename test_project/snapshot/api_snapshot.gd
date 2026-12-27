@@ -174,6 +174,8 @@ func _snap_surface(section: String) -> void:
 				if int(p.get("usage", 0)) & (PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_CATEGORY):
 					continue
 				props.append(_prop_info(p))
+				var value: Variant = ClassDB.class_get_property_default_value(cls, p["name"])
+				_rec(section, "%s.default.%s" % [cls, p["name"]], (value as Object).get_class() if value is Object else var_to_str(value))
 		props.sort()
 		_rec(section, "%s.properties" % cls, props)
 		var sigs := PackedStringArray()
