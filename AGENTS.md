@@ -473,6 +473,8 @@ Sections:
 - `sound`: seeded sound flights (`debug_seed_cosmetic_rng`, `debug_advance_time`):
   rolled mix, followed hum, capped flight, three-level ducking, clear/expiry
   triggers; plays and busy voices named by entry index, never instance ids.
+- `zone`, `turret`: `BulletZone2D` (every response, reflect mode, shape, arcs, fields) and
+  `BulletTurret2D` (every pick, lead, turn speed, arc, range) over 60 frames.
 - `flock`: seeded flock flights (each rule alone, defaults, cap, turn cap,
   face_heading off, wide separation, a parting stack, Shared vs Per Volley,
   a homing swarm): poses, headings, steering vectors and neighbor counts.
@@ -2409,6 +2411,7 @@ lists, the sound mixer, the target filter, the emit guard).
 | Debugger | `debugger/laser_debug_layer2d.hpp` (the box data), `factory/bullet_factory2d_world.cpp` | while `is_debugger_enabled`, `refresh_laser_debug_layer` (after `tick_lasers`, no user code) collects `append_debug_boxes` of every listed laser into a canvas item on the factory's canvas (`CanvasDrawItem2D`, never a node); the boxes come from `laser_query_box2d` / `laser_query_half_width2d` (`laser/laser_geometry2d.hpp`), THE helpers of the contact query, so the overlay is what is tested; `debug_get_laser_debug_boxes` reads it |
 | Factory | `factory/bullet_factory2d_lasers.cpp`, `_world.cpp` | `spawn_laser` (script) / `spawn_laser_span` (C++), `tick_lasers` after the volley timers (each laser with its own time factor), `redraw_lasers` in the interpolation pass, `clear_active_lasers`, `end_lasers_in_circle` / `_rect` (bombs: the body, half its width included, touches the area; no user code, legal in handlers), `populate_lasers_pool` / `free_lasers_pool` (+ `_deferred`; idle only), `reset()` frees lasers, teardown detaches them; `debug_check_lasers` in `debug_assert_no_dangling` |
 | Handles | `laser_volley2d.cpp` | a pooled (or never fired) laser refuses EVERY write with one stale-handle error (`reject_stale_handle`, ClassDB-swept by `laser/test_laser_pooled_handle.gd`); the pool strips what a script added (`core/node_baseline2d.hpp`, shared with volleys: groups, metadata, node settings) and `custom_data`; graze dispatch stops when a handler re-arms or clears the zones (`graze_generation`); a vanished graze target hands its visit to another one inside; `set_beam_angle` restarts the draw history; bullet volleys are never laser targets (their areas carry no instance) |
+| One laser's own look | `laser_volley2d.cpp` | `width_scale` (hits, graze and drawing; never the warning line) and `lightning_color` (arc, forks, glow; the core keeps its color), script-only, back to the default at the next life (`forget_own_settings`); `strike_lightning(from, to, data, color, width_scale)` sets both |
 | Spawner | `bullet_spawner/laser_spawner2d.*` | Lasers (`laser_data`, `orphaned_lasers` Fade Out / Keep Firing / Hand To Factory / Remove, `max_live_lasers`), Laser Targeting (None / Node Group (nearest per beam) / Node Path / Mouse (every frame) / Global Position / Node Name / Node Children (the homing and graze scans, THE target filter), filter group, retarget interval); arms graze and sound at the shot, `apply_to_live_lasers(LIVE_GRAZE / LIVE_SOUND / LIVE_HOMING)` re-applies them to lasers in flight (armed alike = untouched); a teleport moves riding beams (and, with carry, the others); `shot_inherited_velocity()` (shared with bullets) hands the spawner's motion to bolt and curvy heads (`Beam::drift`, bounced at reflections), beams ignore it; a `shoot_from` shot never follows the template; the preview draws each slot as its beam (arrows at `LaserData2D.length`, redrawn on every `changed`: `debug_get_preview_arrows`, editor probe `laser_preview_smoke.tscn`) |
 
 Engine facts behind it (pinned in `integration/test_engine_facts.gd` and the
@@ -2614,6 +2617,7 @@ worth something only when it is REPRODUCED.
 | A `CharacterBody2D` / `AnimatableBody2D` that leaves the tree, is moved outside it and comes back is tested for ONE step where it left: areas there report it (a phantom hit on a pooled enemy that respawns elsewhere). `RigidBody2D`, `StaticBody2D` and `Area2D` are not. An Area2D hurtbox on a pooled enemy avoids it | plain nodes on 4.5.2 / 4.7.2 / 4.8, 2026-12-25 |
 | Static bodies are reported to a `monitorable` area only; moving bodies (kinematic, rigid) to every area | `volley/test_volley_continuous_collision` |
 | Godot 4.5 to 4.7 abort at exit when a GDScript built at runtime still holds a static lambda (fixed in 4.8) | plain nodes, 2026-12-25 |
+| A headless run may crash (signal 11) in the AUDIO thread, in `AudioServer::_driver_process` copying `AudioStreamPlaybackBusDetails`: Godot frees a playback's old bus volumes two main-thread frames after it replaced them, and with `--fixed-fps` two frames pass in microseconds. Rare (once in hundreds of suite runs on a busy machine); a game would have to stall its audio thread for two whole frames. A crash whose stack names anything of the plugin is NOT this one | 32 moving plain AudioStreamPlayer2D, no plugin: 2 of 240 runs on 4.8, the same addresses as the suite's crash, 2026-12-27 |
 | Godot 4.7's iOS `libgodot.a` links only with the iOS 26 SDK (Xcode 26): Xcode 16 fails on `MTLTensorDomain` / `CADynamicRange*` | 2026-12-08 |
 
 When your claim is "Godot does X", run Godot's OWN API through
@@ -2937,7 +2941,7 @@ physics; nothing armed = one empty loop per sweep.
 
 | Piece | Where | Notes |
 |---|---|---|
-| Geometry | `zone/zone_shape2d.*` | `ZoneShape2D`: circle, ring (a hole is a side of its own) or rectangle in the zone's frame, double precision: `side_of`, `first_touch` (a disc's way against the shape, exact), `way_out` |
+| Geometry | `zone/zone_shape2d.*` | `ZoneShape2D`: circle, ring (a hole is a side of its own), an arc of either or a rectangle in the zone's frame, double precision: `side_of`, `first_touch` (a disc's way against the shape, exact), `way_out` |
 | Plain data | `zone/zone_look2d.*` | `ZoneLook2D` (now, before and the path between: a turning rectangle in 0.02 rad steps), `ZoneMarks2D` (per volley: who is in the zone and from which side), `ZoneTouch2D`, `ZoneCatch2D`, `ZoneField2D` |
 | Bullets | `bullet_volley/bullet_volley2d_zone.cpp` | `zone_note_origins` before the move (`zone_note_jump` after a teleport), `zone_look` after it, `zone_mirror` (the bounce's own `commit_reflection`), `zone_turn` (`turn_bullet`: the whole flight, fall and drift included), `zone_place`; `step_zone_field` in the tick |
 | Pass | `factory/bullet_factory2d_zone.cpp` | `prepare_zones` (fields, origins) before the volleys, `run_zone_pass` once volleys and lasers moved, before clashes, splits and emitter shots; `answer_zone`: marks, signals, then the answer, `used_up` last. Volleys and zones are read again by id after user code; `note_refused` latches a setup error until a setting changes |
@@ -2946,6 +2950,11 @@ physics; nothing armed = one empty loop per sweep.
 - The "deeper than one step can explain" test (a bullet let in before the
   zone became a shield) counts the zone's shift, growth AND turn: without the
   turn a long shield that spins let slow bullets in.
+- Arcs (`arc_degrees` < 360; `ZoneShape2D::arc_*`): a bullet can get around
+  their ends, so its side is taken anew from where it stood a step ago
+  (`met_side`), and a way out must prove that it leads out of the WHOLE arc
+  (`offer`): out of one end of the gap may be into the other. Between two ends
+  that close in, a bullet moves farther than the zone did (`WayOut::leverage`).
 - Reflections come after the volley's buffer went out, so a turned bullet is
   written alone: the headless buffer never shows it (§25).
 - `reset_physics_interpolation()` reaches a node only while the project's

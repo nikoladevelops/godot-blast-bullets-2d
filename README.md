@@ -558,6 +558,7 @@ hole.speed_scale = 0.6
 add_child(hole)
 ```
 
+- **Only one side:** `arc_degrees` cuts the circle or ring down to an arc around the way the node points: a knight's curved shield (`inner_radius` 60, `radius` 75, `arc_degrees` 120), a freezing breath, a fan that blows bullets away. Turn the node and the shield turns.
 - **As your own:** give it `reflected_data` and reflected bullets are replaced by bullets of that data: another look, another collision mask, another damage.
 - **Once:** `enabled = false` and `pulse()` make a parry or a bomb. A growing `radius` makes a shockwave that catches exactly what it passes.
 - **Signals:** `bullets_entered`, `bullets_exited`, `bullets_reflected`, `used_up`.

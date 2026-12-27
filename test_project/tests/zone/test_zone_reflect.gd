@@ -185,6 +185,27 @@ func test_a_bullet_the_handler_took_out_is_not_reflected() -> void:
 	assert_signal_emitted_with_parameters(zone, "bullets_reflected", [v, PackedInt32Array([1])])
 
 
+## Half a ring in front of a knight: it covers his front, never his back, and
+## a bullet that comes in from behind meets its hollow side.
+func test_a_curved_shield_covers_only_its_arc() -> void:
+	var zone := _shield()
+	zone.inner_radius = 80.0
+	zone.arc_degrees = 120.0 # around the way it points: to the right
+	var v := _fire([Transform2D(PI, Vector2(200, 0)), Transform2D(0.0, Vector2(-200, 0)), Transform2D(PI / 2, Vector2(0, -200))])
+	watch_signals(zone)
+	step_factory(20) # 100 px
+	assert_eq(range(3).map(func(i: int) -> Vector2: return v.get_bullet_velocity(i).round()), [Vector2(300, 0), Vector2(300, 0), Vector2(0, 300)], "only the one in front is turned")
+	step_factory(40)
+	assert_signal_emit_count(zone, "bullets_reflected", 2)
+	var hollow := v.get_bullet_transform(1).origin
+	assert_lt(v.get_bullet_velocity(1).x, 0.0, "back out of the hollow side: %s" % hollow)
+	assert_eq(v.get_bullet_velocity(2).round(), Vector2(0, 300), "past the shield's end")
+	zone.rotation = PI
+	zone.arc_degrees = 361.0
+	expect_error_sequence(["BulletZone2D: arc_degrees must be between 0 and 360 (360 = all around), keeping the old value."])
+	assert_eq([zone.arc_degrees, zone.contains_point(Vector2(-90, 0)), zone.contains_point(Vector2(90, 0))], [120.0, true, false], "it turns with the node")
+
+
 ## A shield that moves, turns and pulses among bullets of every speed.
 ## SHIELD_SEEDS=<n> soaks.
 func test_nothing_from_outside_gets_through_a_shield() -> void:
@@ -202,6 +223,11 @@ func _storm(s: int) -> int:
 	var zone := _shield(Vector2.ZERO, rng.randf_range(30, 120), (s / 2) % 4 as BulletZone2D.ReflectMode)
 	zone.shape = s % 2 as BulletZone2D.Shape
 	zone.size = Vector2(rng.randf_range(60, 240), rng.randf_range(20, 60))
+	if s % 3 == 1:
+		zone.shape = BulletZone2D.SHAPE_CIRCLE
+		zone.inner_radius = zone.radius * rng.randf_range(0.0, 0.8)
+		zone.arc_degrees = rng.randf_range(20, 340)
+	var opens := rng.randf_range(-4, 4) if s % 2 == 0 else 0.0 # degrees a tick
 	var poses: Array = []
 	for i in 50:
 		var at := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(135, 420)
@@ -214,6 +240,8 @@ func _storm(s: int) -> int:
 	for tick in 90:
 		zone.position += drift * STEP
 		zone.rotation += spin * STEP
+		if zone.arc_degrees < 360.0:
+			zone.arc_degrees = clampf(zone.arc_degrees + opens, 20.0, 340.0)
 		if tick == 30:
 			drift = -drift
 		step_factory()
@@ -223,6 +251,14 @@ func _storm(s: int) -> int:
 			if zone.shape == BulletZone2D.SHAPE_RECTANGLE:
 				var q := p.abs() - zone.size * 0.5
 				gap = Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+			elif zone.arc_degrees < 360.0:
+				var way := Vector2.from_angle(deg_to_rad(zone.arc_degrees) * 0.5 * (-1.0 if p.y < 0.0 else 1.0))
+				var ends := p.distance_to(Geometry2D.get_closest_point_to_segment(p, way * zone.inner_radius, way * zone.radius))
+				gap = maxf(gap, zone.inner_radius - p.length())
+				if absf(p.angle()) > deg_to_rad(zone.arc_degrees) * 0.5:
+					gap = ends
+				elif gap < 0.0:
+					gap = maxf(gap, -ends)
 			if gap < RADIUS - 0.1:
 				fail_test("seed %d tick %d: bullet %d is %.2f px inside the shield (mode %d, shape %d)" % [s, tick, i, RADIUS - gap, zone.reflect_mode, zone.shape])
 				return 0

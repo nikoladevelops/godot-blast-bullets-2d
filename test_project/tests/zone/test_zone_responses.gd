@@ -272,6 +272,21 @@ func test_ends_lasers_ends_every_beam_it_touches() -> void:
 	assert_eq(other.get_phase(), LaserVolley2D.PHASE_FADING)
 
 
+func test_an_arc_ends_only_the_lasers_that_cross_it() -> void:
+	var zone := make_zone(Vector2(200, 0), 60.0)
+	zone.ends_lasers = true
+	zone.inner_radius = 50.0
+	zone.arc_degrees = 90.0 # open to the left, where these come from
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 200.0)
+	d.width = 4.0
+	var stops_inside := factory.spawn_laser(d, [Transform2D()] as Array[Transform2D])
+	d = d.duplicate()
+	d.length = 400.0
+	var crosses := factory.spawn_laser(d, [Transform2D()] as Array[Transform2D])
+	step_factory(2)
+	assert_eq([stops_inside.is_hitting(), crosses.is_hitting()], [true, false])
+
+
 func test_ends_lasers_goes_by_the_mask_and_the_capacity() -> void:
 	var zone := make_zone(Vector2.ZERO, 30.0)
 	zone.ends_lasers = true

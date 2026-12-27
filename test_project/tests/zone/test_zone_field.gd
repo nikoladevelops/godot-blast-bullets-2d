@@ -84,6 +84,18 @@ func test_wind_blows_along_the_zones_own_axes() -> void:
 	assert_almost_eq(v.get_bullet_velocity(0), Vector2(0, 50), Vector2.ONE * 0.05)
 
 
+## A fan, a freezing breath: what a cone does stays in the cone.
+func test_a_cone_blows_only_in_front_of_it() -> void:
+	var zone := make_zone(Vector2.ZERO, 200.0, BulletZone2D.RESPONSE_LET_THROUGH)
+	zone.arc_degrees = 60.0
+	zone.rotation = PI / 2 # down
+	zone.wind = Vector2(600, 0) # along the cone
+	var v: BulletVolley2D = factory.spawn_volley(H.make_flight_data(H.transforms_at([Vector2(0, 100), Vector2(90, 100), Vector2(0, -100), Vector2(100, 0)]), 0.0))
+	step_factory(10)
+	var pushed := range(4).map(func(i: int) -> bool: return v.get_bullet_velocity(i).y > 50.0)
+	assert_eq(pushed, [true, false, false, false])
+
+
 func test_max_speed_still_rules() -> void:
 	_bubble().wind = Vector2(9000, 0)
 	var data := H.make_flight_data([Transform2D(0.0, Vector2.ZERO)], 100.0)

@@ -16,7 +16,7 @@ const PLUGIN_CLASSES: Array[StringName] = [
 	&"BulletWobbleData2D", &"VolleyPoolKey2D", &"BulletAttachment2D", &"BulletPatterns2D",
 	&"BulletFactory2D", &"BulletVolleyDebugger2D", &"BulletVolleyData2D", &"BulletVolley2D",
 	&"BulletSpawner2D", &"GrazeZone2D",
-	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserLightning2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D", &"BulletFormation2D", &"BulletZone2D",
+	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserLightning2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D", &"BulletFormation2D", &"BulletZone2D", &"BulletTurret2D",
 	&"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"BulletModifiers2D", &"LaserData2D", &"LaserVolley2D", &"LaserSpawner2D",
 ]
 const AMOUNTS := [-1, 0, 1, 2, 7, 24, 10001]
@@ -76,6 +76,7 @@ func _ready() -> void:
 		"split": _snap_split,
 		"formation": _snap_formation,
 		"zone": _snap_zone,
+		"turret": _snap_turret,
 		"lasers": _snap_lasers,
 	}
 	for section_name in sections:
@@ -608,6 +609,9 @@ func _snap_setters(section: String) -> void:
 	var zone := BulletZone2D.new()
 	_probe_setters(section, "BulletZone2D", zone)
 	zone.free()
+	var turret := BulletTurret2D.new()
+	_probe_setters(section, "BulletTurret2D", turret)
+	turret.free()
 	var factory := BulletFactory2D.new()
 	add_child(factory)
 	await get_tree().process_frame
@@ -1567,6 +1571,51 @@ func _snap_lasers(section: String) -> void:
 	await get_tree().process_frame
 
 
+## Turrets: every pick, with and without lead, an arc and a turn speed, against
+## three nodes that move on: where it points, at whom, and what its gun fired.
+func _snap_turret(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	await get_tree().process_frame
+	var cases := {"keep": {"keep_target": true}, "no_lead": {"lead_target": false}, "slow": {"turn_speed_degrees": 90.0, "rotation": 2.5}, "arc": {"arc_degrees": 60.0, "rotation": 1.0}, "rest": {"max_range": 160.0, "turn_speed_degrees": 60.0, "return_to_rest": true, "rotation": -1.0},
+			"near_and_far": {"min_range": 120.0, "max_range": 260.0}, "free_guns": {"guns_need_target": false, "max_range": 1.0}}
+	for pick in 5: # all but Random
+		cases["pick_%d" % pick] = {"pick": pick, "pick_property": "z_index"}
+	for label: String in cases:
+		var foes: Array[Node2D] = []
+		for i in 3:
+			var foe := Node2D.new()
+			foe.position = Vector2(150.0 + 60.0 * i, 0.0).rotated(2.0 * i)
+			foe.z_index = [2, 7, 4][i]
+			foe.add_to_group(&"snapshot_foes")
+			add_child(foe)
+			foes.append(foe)
+		var turret := BulletTurret2D.new()
+		turret.target_group = &"snapshot_foes"
+		for knob: String in cases[label]:
+			turret.set(knob, cases[label][knob])
+		var gun := BulletSpawner2D.new()
+		gun.spawn_data = H.make_volley_data(1, 300.0, 2.0)
+		gun.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_FAN
+		gun.helper_bullets_amount = 1
+		gun.shoot_interval_sec = 0.2
+		turret.add_child(gun)
+		add_child(turret)
+		for frame in 60:
+			await get_tree().physics_frame
+			for i in 3:
+				foes[i].position += Vector2(2.0 - i, 1.5).rotated(i)
+			if frame % 12 == 11:
+				_rec(section, "%s#t%d" % [label, frame + 1], [turret.rotation, foes.find(turret.get_target()), turret.is_on_target(), turret.get_aim_position(), gun.get_volleys_fired()])
+		turret.free()
+		for foe in foes:
+			foe.free()
+		factory.clear_active_bullets()
+	factory.reset()
+	factory.queue_free()
+	await get_tree().process_frame
+
+
 ## Zones: every response, reflect mode and shape and the field over a cloud of
 ## bullets crossing a zone that moves and turns; poses, velocities and signals.
 func _snap_zone(section: String) -> void:
@@ -1579,6 +1628,8 @@ func _snap_zone(section: String) -> void:
 	for mode in 4:
 		for shape in 2:
 			cases["reflect_%d_%d" % [mode, shape]] = {"response": 1, "reflect_mode": mode, "shape": shape, "size": Vector2(90, 24), "reflect_speed_scale": 1.2}
+	cases["arc"] = {"response": 1, "inner_radius": 30.0, "arc_degrees": 130.0}
+	cases["cone"] = {"response": 3, "arc_degrees": 70.0, "speed_scale": 0.3}
 	for label: String in cases:
 		var zone := BulletZone2D.new()
 		zone.radius = 48.0

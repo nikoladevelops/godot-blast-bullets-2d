@@ -112,14 +112,16 @@ void BulletVolley2D::zone_look(const ZoneLook2D &look, const ZoneVolley2D &seen,
 				continue;
 			}
 			touch.fresh = false;
-			touch.side = mark->side;
+			// Around the ends of an arc a bullet gets from one side to the other.
+			touch.side = starts != nullptr ? zone.met_side(look.before.to_local(from), mark->side) : mark->side;
 			// Deeper than it can have come in one step: it was let in, or
 			// began inside. It is turned where it is, never thrown out.
 			const double way = std::hypot((double)at.x - from.x, (double)at.y - from.y) + look.shift + std::abs(look.turned) * here.length() + 1.0;
-			if (touch.side != ZoneShape2D::SIDE_INSIDE && zone.way_out(here, radius, touch.side).depth > way) {
+			ZoneShape2D::WayOut out = zone.way_out(here, radius, touch.side);
+			if (touch.side != ZoneShape2D::SIDE_INSIDE && out.depth > way * out.leverage) {
 				touch.side = ZoneShape2D::SIDE_INSIDE;
+				out = zone.way_out(here, radius, touch.side);
 			}
-			const ZoneShape2D::WayOut out = zone.way_out(here, radius, touch.side);
 			touch.normal = zone.turn_to_global(out.normal);
 			if (touch.side != ZoneShape2D::SIDE_INSIDE) {
 				touch.at = zone.to_global(ZoneShape2D::Point{ here.x + out.normal.x * out.depth, here.y + out.normal.y * out.depth });
@@ -149,7 +151,7 @@ void BulletVolley2D::zone_look(const ZoneLook2D &look, const ZoneVolley2D &seen,
 		if (!touches) {
 			continue;
 		}
-		touch.side = starts != nullptr ? look.before.side_of(look.before.to_local(from), radius) : ZoneShape2D::SIDE_INSIDE;
+		touch.side = starts != nullptr ? zone.met_side(met, look.before.side_of(look.before.to_local(from), radius)) : ZoneShape2D::SIDE_INSIDE;
 		const bool inside = touch.side == ZoneShape2D::SIDE_INSIDE;
 		const ZoneShape2D::WayOut out = zone.way_out(inside ? here : met, radius, touch.side);
 		touch.normal = zone.turn_to_global(out.normal);

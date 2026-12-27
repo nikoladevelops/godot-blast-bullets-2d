@@ -322,6 +322,9 @@ func test_the_preview_draws_the_edge_only_when_asked() -> void:
 	assert_eq([zone.debug_get_preview().visible, zone.debug_get_preview().points], [true, 65])
 	zone.inner_radius = 40.0
 	assert_eq(zone.debug_get_preview().points, 130)
+	zone.arc_degrees = 90.0
+	assert_eq(zone.debug_get_preview().points, 99, "one closed line around the arc")
+	zone.arc_degrees = 360.0
 	zone.shape = BulletZone2D.SHAPE_RECTANGLE
 	assert_eq(zone.debug_get_preview().points, 5)
 	zone.hide()

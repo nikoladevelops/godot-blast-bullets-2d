@@ -71,7 +71,7 @@ struct ZoneLook2D {
 	ZoneShape2D before; // where, and how large, it was in the last pass
 	std::vector<ZoneShape2D> path; // today's size along the way between the two
 	double shift = 0.0; // how far it moved and grew
-	double turned = 0.0; // and turned, in radians (circles: 0)
+	double turned = 0.0; // and turned, in radians (whole circles: 0)
 	bool swept = false; // the whole way of a bullet since the last pass counts
 	bool count_bullet_size = true;
 	bool solid = false; // also the bullets that are in the zone still

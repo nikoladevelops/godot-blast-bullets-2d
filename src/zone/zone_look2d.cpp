@@ -28,13 +28,13 @@ void ZoneMarks2D::clear(int bullet) {
 void ZoneLook2D::set_path(const ZoneShape2D &p_before, const ZoneShape2D &p_now, double longest_way) {
 	before = p_before;
 	now = p_now;
-	shift = std::hypot(now.center_x - before.center_x, now.center_y - before.center_y) + std::abs(now.reach() - before.reach());
+	shift = std::hypot(now.center_x - before.center_x, now.center_y - before.center_y) + std::abs(now.reach() - before.reach()) + (now.circle ? std::abs(now.half_arc - before.half_arc) * now.radius : 0.0);
 	// A bullet's way is straight in the frame of a zone that only moves. One
 	// that turns is followed in steps. Within one of them the curve leaves its
 	// chord by turn^2 x distance / 8 (a fiftieth of a radian: 0.05 px a thousand
 	// px from the center) and by turn x way / 4: kept under 0.025 px too.
 	double turn = 0.0;
-	if (!now.circle) {
+	if (!now.circle || now.is_arc()) {
 		turn = std::remainder(std::atan2(now.sin_angle, now.cos_angle) - std::atan2(before.sin_angle, before.cos_angle), 2.0 * 3.14159265358979323846);
 	}
 	turned = turn;
@@ -59,9 +59,8 @@ std::vector<ZoneShape2D> ZoneLook2D::poses(int steps) const {
 }
 
 std::vector<ZoneShape2D> ZoneLook2D::stops() const {
-	const double thickness = now.circle ? now.radius - now.inner_radius : std::min(now.half_x, now.half_y) * 2.0;
 	const double way = shift + std::abs(turned) * now.reach();
-	return poses((int)std::clamp(std::ceil(way / std::max(thickness, 1.0)), 1.0, 256.0));
+	return poses((int)std::clamp(std::ceil(way / std::max(now.thickness(), 1.0)), 1.0, 256.0));
 }
 
 } // namespace BlastBullets2D

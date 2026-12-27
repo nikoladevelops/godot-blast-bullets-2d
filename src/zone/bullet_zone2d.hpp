@@ -28,6 +28,7 @@ struct ZoneSettings2D {
 	int shape = 0;
 	double radius = 100.0;
 	double inner_radius = 0.0;
+	double arc_degrees = 360.0;
 	Vector2 size = Vector2(200, 100);
 	uint32_t can_hit_mask = 0;
 	bool count_bullet_size = true;

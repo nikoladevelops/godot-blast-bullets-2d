@@ -125,7 +125,7 @@ void BulletZone2D::set_wind(const Vector2 &value) {
 
 void BulletZone2D::_validate_property(PropertyInfo &property) const {
 	const String name = property.name;
-	const bool shown = name == "radius" || name == "inner_radius"								  ? settings.shape == SHAPE_CIRCLE
+	const bool shown = name == "radius" || name == "inner_radius" || name == "arc_degrees"		  ? settings.shape == SHAPE_CIRCLE
 			: name == "size"																	  ? settings.shape == SHAPE_RECTANGLE
 			: name == "reflect_mode" || name == "reflect_speed_scale" || name == "reflected_data" ? settings.response == RESPONSE_REFLECT
 			: name == "pickup" || name == "collector_path"										  ? settings.response == RESPONSE_PICKUPS
@@ -239,6 +239,7 @@ bool BulletZone2D::read_shape(ZoneShape2D &r_shape) const {
 	r_shape.circle = settings.shape == SHAPE_CIRCLE;
 	r_shape.radius = settings.radius;
 	r_shape.inner_radius = settings.inner_radius;
+	r_shape.half_arc = settings.arc_degrees * Math::PI / 360.0;
 	r_shape.half_x = (double)settings.size.x * 0.5;
 	r_shape.half_y = (double)settings.size.y * 0.5;
 	const Transform2D transform = is_inside_tree() ? get_global_transform() : get_transform();
@@ -363,6 +364,18 @@ void BulletZone2D::refresh_preview() {
 		for (const Vector2 &corner : { Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1) }) {
 			points.push_back(shape.to_global(ZoneShape2D::Point{ corner.x * shape.half_x, corner.y * shape.half_y }));
 		}
+		outline(points);
+		return;
+	}
+	if (shape.is_arc()) {
+		const int steps = 48;
+		for (int k = 0; k <= steps * 2 + 1; ++k) { // along the outer side and back along the inner one
+			const bool outer = k <= steps;
+			const double angle = shape.half_arc * (outer ? (double)k / steps * 2.0 - 1.0 : 1.0 - (double)(k - steps - 1) / steps * 2.0);
+			const double radius = outer ? shape.radius : shape.inner_radius;
+			points.push_back(shape.to_global(ZoneShape2D::Point{ std::cos(angle) * radius, std::sin(angle) * radius }));
+		}
+		points.push_back(points[0]);
 		outline(points);
 		return;
 	}

@@ -15,7 +15,18 @@ func _signed_distance(zone: Dictionary, share: float, at: Vector2) -> float:
 	var p := (at - center).rotated(-lerpf(zone.angle_from, zone.angle_to, share))
 	if zone.circle:
 		var d := p.length()
-		return maxf(d - zone.radius, zone.inner - d if zone.inner > 0.0 else -INF)
+		var ring := maxf(d - zone.radius, zone.inner - d if zone.inner > 0.0 else -INF)
+		var half: float = zone.arc * 0.5
+		if zone.arc >= TAU:
+			return ring
+		# An arc: outside its angle the nearest place is on one of its ends.
+		var ends := INF
+		for side: float in [-1.0, 1.0]:
+			var way := Vector2.from_angle(half * side)
+			ends = minf(ends, p.distance_to(Geometry2D.get_closest_point_to_segment(p, way * zone.inner, way * zone.radius)))
+		if absf(p.angle()) > half:
+			return ends
+		return ring if ring > 0.0 else maxf(ring, -ends)
 	var q := p.abs() - zone.half as Vector2
 	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
 
@@ -48,6 +59,10 @@ func _run(s: int) -> int:
 	zone.radius = rng.randf_range(2, 120)
 	zone.inner_radius = zone.radius * rng.randf_range(0.3, 0.95) if s % 4 == 0 else 0.0
 	zone.size = Vector2(rng.randf_range(2, 260), rng.randf_range(2, 60))
+	if s % 3 == 1: # a cone, a curved shield
+		zone.shape = BulletZone2D.SHAPE_CIRCLE
+		zone.inner_radius = zone.radius * [0.0, rng.randf_range(0.3, 0.95)][rng.randi() % 2]
+		zone.arc_degrees = [rng.randf_range(0, 360), 180.0, 90.0, 0.0][rng.randi() % 4]
 	zone.count_bullet_size = rng.randf() < 0.7
 	zone.position = Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100))
 	zone.rotation = rng.randf_range(-PI, PI)
@@ -90,7 +105,7 @@ func _run(s: int) -> int:
 		step_factory()
 		var after := origins(v)
 		var now := {
-			"circle": zone.shape == BulletZone2D.SHAPE_CIRCLE, "radius": zone.radius, "inner": zone.inner_radius,
+			"circle": zone.shape == BulletZone2D.SHAPE_CIRCLE, "radius": zone.radius, "inner": zone.inner_radius, "arc": deg_to_rad(zone.arc_degrees),
 			"half": zone.size * 0.5, "to": zone.global_position, "angle_to": zone.global_rotation,
 		}
 		now.from = last.get("to", now.to)
@@ -111,7 +126,7 @@ func _run(s: int) -> int:
 				var gap := _closest(now, before[i], after[i]) - r
 				# The samples of a far flight are apart: only a sure miss or a
 				# sure hit counts.
-				var blur: float = 0.05 + (before[i].distance_to(after[i]) + now.from.distance_to(now.to)) / SAMPLES
+				var blur: float = 0.05 + (before[i].distance_to(after[i]) + now.from.distance_to(now.to) + absf(now.angle_to - now.angle_from) * now.radius) / SAMPLES
 				if (gap < -0.05 and not entered.has(i)) or (gap > blur and entered.has(i)):
 					fail_test("%s: closest %.3f, entered: %s" % [where, gap, entered.has(i)])
 					return met
