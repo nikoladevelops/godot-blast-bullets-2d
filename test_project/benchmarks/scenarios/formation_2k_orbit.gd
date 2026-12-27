@@ -16,6 +16,7 @@ func setup() -> void:
 		f.ring_count = 3
 		f.radius = 60.0
 		f.travel_speed = 900.0
+		f.orbit_speed_degrees = 90.0
 		f.alternate_rings = true
 		f.auto_launch = BulletFormation2D.AUTO_LAUNCH_INTERVAL
 		f.auto_launch_interval_sec = 0.5

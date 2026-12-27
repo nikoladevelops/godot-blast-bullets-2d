@@ -217,6 +217,19 @@ func test_a_frozen_world_holds_the_formation_but_rides_the_node() -> void:
 	factory.time_scale = 1.0
 
 
+## Wings, lines and grids are not carousels: only who asks for it gets a turn.
+func test_a_formation_stands_still_until_told_to_turn(layout: BulletFormation2D.Layout = use_parameters([BulletFormation2D.LAYOUT_RING, BulletFormation2D.LAYOUT_LINE, BulletFormation2D.LAYOUT_WINGS, BulletFormation2D.LAYOUT_GRID])) -> void:
+	var f := BulletFormation2D.new()
+	f.layout = layout
+	f.slot_count = 4
+	add(f)
+	var before := f.get_slot_positions()
+	var v := seat_volley(f, 4)
+	step_factory(60)
+	assert_eq(f.get_slot_positions(), before)
+	assert_almost_eq(origins(v)[0], f.get_slot_transform(v.bullet_get_formation_slot(0)).origin, Vector2.ONE * 0.001)
+
+
 func test_the_formation_runs_on_its_bullets_clock() -> void:
 	var f := make_formation(2, Vector2.ZERO)
 	var v := seat_volley(f, 2)

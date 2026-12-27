@@ -20,6 +20,7 @@
 
 		func _ready() -&gt; void:
 		    ring.slot_count = 6
+		    ring.orbit_speed_degrees = 120.0 # they circle the player
 		    ring.return_after_sec = 0.8 # they come back like boomerangs
 		    gun.formation_path = gun.get_path_to(ring) # fires only while slots are free
 		    ring.formation_filled.connect(func() -&gt; void: print("full"))
@@ -143,8 +144,8 @@
 		<member name="auto_launch" type="int" setter="set_auto_launch" getter="get_auto_launch" enum="BulletFormation2D.AutoLaunch" default="0">
 			Launches without a script. See [enum AutoLaunch].
 		</member>
-		<member name="auto_launch_count" type="int" setter="set_auto_launch_count" getter="get_auto_launch_count" default="1">
-			How many bullets an automatic launch sends. 0 = every seated one.
+		<member name="auto_launch_count" type="int" setter="set_auto_launch_count" getter="get_auto_launch_count" default="0">
+			How many bullets an automatic launch sends. 0 (default) = every seated one, like [method launch] without a count.
 		</member>
 		<member name="auto_launch_interval_sec" type="float" setter="set_auto_launch_interval_sec" getter="get_auto_launch_interval_sec" default="1.0">
 			Interval: the time between two automatic launches. When Full: how long the full formation waits before it launches. It runs on the bullets' time, so slow motion slows it.
@@ -200,8 +201,8 @@
 		<member name="max_returns" type="int" setter="set_max_returns" getter="get_max_returns" default="0">
 			How often one bullet comes back by itself; after that it stays out. 0 = no limit.
 		</member>
-		<member name="orbit_speed_degrees" type="float" setter="set_orbit_speed_degrees" getter="get_orbit_speed_degrees" default="90.0">
-			How fast the slots turn around the center, in degrees per second. Negative = counterclockwise, 0 = they stand. A Trail does not turn.
+		<member name="orbit_speed_degrees" type="float" setter="set_orbit_speed_degrees" getter="get_orbit_speed_degrees" default="0.0">
+			How fast the slots turn around the center, in degrees per second. Negative = counterclockwise, 0 (default) = they stand. A Trail does not turn.
 		</member>
 		<member name="preview_color" type="Color" setter="set_preview_color" getter="get_preview_color" default="Color(0.45, 0.85, 1, 0.9)">
 			The color of the drawn slots.

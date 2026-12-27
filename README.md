@@ -521,6 +521,7 @@ A `BulletFormation2D` holds bullets in slots: put it under the player or a boss,
 var ring := BulletFormation2D.new()
 ring.slot_count = 6
 ring.radius = 90.0
+ring.orbit_speed_degrees = 120.0     # they circle the player
 ring.return_after_distance = 400.0   # they come back by themselves
 player.add_child(ring)
 player_gun.formation_path = player_gun.get_path_to(ring)   # player_gun: a BulletSpawner2D that fires blades

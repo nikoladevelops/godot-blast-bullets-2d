@@ -320,11 +320,18 @@ func _configure() -> void:
 		sp.bullet_clashed.connect(func(_v, _i, _o, _oi, _at) -> void: _stat("clashes"))
 	if has("zone"):
 		# A slanted shield on one side (every other seed with bullets of its
-		# own), a hole on the other, a slow field across the muzzle.
+		# own; every third one curved), a hole on the other, a slow field
+		# across the muzzle.
 		shield = _add_zone(Vector2(60, -90), BulletZone2D.RESPONSE_REFLECT)
 		shield.shape = BulletZone2D.SHAPE_RECTANGLE
 		shield.size = Vector2(170, 12)
 		shield.rotation = 0.3
+		if seed_value % 3 == 0:
+			shield.shape = BulletZone2D.SHAPE_CIRCLE
+			shield.radius = 100.0
+			shield.inner_radius = 86.0
+			shield.arc_degrees = 140.0
+			shield.rotation = 2.0
 		shield.reflect_mode = seed_value % 4 as BulletZone2D.ReflectMode
 		if seed_value % 2 == 0:
 			shield.reflected_data = B.make_volley_data(1, 200.0, 0.8)
@@ -339,11 +346,13 @@ func _configure() -> void:
 	if has("formation"):
 		# The first shots orbit the muzzle, leave one by one and come back once.
 		formation = BulletFormation2D.new()
+		formation.orbit_speed_degrees = 90.0
 		formation.slot_count = 14
 		formation.radius = 34.0
 		formation.travel_speed = 900.0
 		formation.auto_launch = BulletFormation2D.AUTO_LAUNCH_INTERVAL
 		formation.auto_launch_interval_sec = 0.1
+		formation.auto_launch_count = 1
 		formation.return_after_sec = 0.2
 		formation.max_returns = 1
 		formation.bullet_seated.connect(func(_v, _i, _slot, returned) -> void: _stat("returned" if returned else "seated"))
@@ -805,7 +814,10 @@ func _on_the_shield(v: BulletVolley2D, i: int) -> bool:
 	if not is_instance_valid(shield):
 		return false
 	var pose := v.get_bullet_transform(i)
-	var beyond := ((shield.global_transform.affine_inverse() * pose.origin).abs() - shield.size * 0.5).max(Vector2.ZERO)
+	var at := shield.global_transform.affine_inverse() * pose.origin
+	var beyond := (at.abs() - shield.size * 0.5).max(Vector2.ZERO)
+	if shield.shape == BulletZone2D.SHAPE_CIRCLE:
+		beyond = Vector2(at.length() - clampf(at.length(), shield.inner_radius, shield.radius), 0.0)
 	return beyond.length() < 16.0 * maxf(pose.x.length(), pose.y.length()) + 0.1 # the largest hitbox: the emitter's bullets
 
 

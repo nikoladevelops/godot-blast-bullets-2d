@@ -408,6 +408,7 @@ func step_factory(n: int = 1, delta: float = 1.0 / 60.0) -> void:
 
 func make_formation(slots := 4, at := Vector2(300, 200)) -> BulletFormation2D:
 	var f := BulletFormation2D.new()
+	f.orbit_speed_degrees = 90.0
 	f.position = at
 	f.slot_count = slots
 	add(f)

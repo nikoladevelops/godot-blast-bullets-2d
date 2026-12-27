@@ -479,6 +479,8 @@ func _add_bullet_zone() -> void:
 	zone.capacity = zone_rng.randi_range(0, 40)
 	zone.ends_lasers = zone_rng.randf() < 0.3
 	if zone_rng.randf() < 0.4:
+		zone.arc_degrees = zone_rng.randf_range(0, 360)
+	if zone_rng.randf() < 0.4:
 		zone.reflected_data = datas[zone_rng.randi() % datas.size()]
 	zone.bullets_entered.connect(_zone_handler.bind(zone).unbind(3))
 	zone.bullets_exited.connect(_zone_handler.bind(zone).unbind(2))
@@ -639,7 +641,7 @@ func _operate_bullet_zone() -> void:
 	if bullet_zones.size() < 3:
 		_add_bullet_zone()
 	var zone: BulletZone2D = bullet_zones[zone_rng.randi() % bullet_zones.size()]
-	match zone_rng.randi_range(0, 12):
+	match zone_rng.randi_range(0, 14):
 		0, 1: zone.position = _zone_spot() # sweeps the whole way
 		2:
 			zone.position = _zone_spot()
@@ -657,6 +659,7 @@ func _operate_bullet_zone() -> void:
 		10: zone.refill()
 		11: zone.response = zone_rng.randi_range(0, 3) as BulletZone2D.Response
 		12: zone.queue_free()
+		13, 14: zone.arc_degrees = [0.0, 40.0, 120.0, 181.0, 300.0, 359.5, 360.0][zone_rng.randi() % 7]
 
 
 ## Upgrades read off `n`, some of them absurd.

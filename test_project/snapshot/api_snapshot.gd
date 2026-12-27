@@ -1241,6 +1241,7 @@ func _snap_formation(section: String) -> void:
 		var f := BulletFormation2D.new()
 		f.slot_count = 6
 		f.return_after_distance = 60.0
+		f.orbit_speed_degrees = 90.0
 		for knob: String in cases[label]:
 			f.set(knob, cases[label][knob])
 		add_child(f)

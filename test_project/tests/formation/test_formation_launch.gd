@@ -168,6 +168,7 @@ func test_auto_launch_on_an_interval() -> void:
 	var f := make_formation(4)
 	var v := _seated(f, 4)
 	f.auto_launch_interval_sec = 0.5
+	f.auto_launch_count = 1
 	f.auto_launch = BulletFormation2D.AUTO_LAUNCH_INTERVAL
 	step_factory(29)
 	assert_eq(_launched(v).size(), 0)
@@ -181,7 +182,6 @@ func test_auto_launch_when_full_fires_the_whole_ring() -> void:
 	var f := make_formation(3)
 	f.auto_launch = BulletFormation2D.AUTO_LAUNCH_WHEN_FULL
 	f.auto_launch_interval_sec = 0.2
-	f.auto_launch_count = 0
 	watch_signals(f)
 	var v := quick_volley(2)
 	f.join(v)

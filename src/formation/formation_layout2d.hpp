@@ -74,7 +74,7 @@ struct FormationSettings2D {
 	int slot_choice = FORMATION_SLOT_FIRST_FREE;
 	int when_full = FORMATION_FULL_FLY_ON;
 	// Motion
-	double orbit_speed_degrees = 90.0;
+	double orbit_speed_degrees = 0.0;
 	bool alternate_rings = false;
 	bool follow_rotation = true;
 	double follow_smoothing_sec = 0.0;
@@ -96,7 +96,7 @@ struct FormationSettings2D {
 	double launched_life_time_sec = 0.0;
 	int auto_launch = FORMATION_AUTO_LAUNCH_OFF;
 	double auto_launch_interval_sec = 1.0;
-	int auto_launch_count = 1;
+	int auto_launch_count = 0;
 	// Returning
 	double return_after_sec = 0.0;
 	double return_after_distance = 0.0;
