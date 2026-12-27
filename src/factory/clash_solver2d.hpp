@@ -92,6 +92,30 @@ struct ClashContact2D {
 	bool passed = false;
 };
 
+// Who is there at all: whom nobody could clash with is never looked at.
+class ClashCensus2D {
+public:
+	void add(uint32_t layer, uint32_t mask) {
+		shared_layers |= layers & layer;
+		layers |= layer;
+		shared_masks |= masks & mask;
+		masks |= mask;
+	}
+	// `rules` was added too: only what somebody else brought counts, or its
+	// own volley with with_same_volley.
+	bool concerns(uint32_t layer, uint32_t mask, bool with_itself) const {
+		const uint32_t their_layers = shared_layers | (layers & ~layer);
+		const uint32_t their_masks = shared_masks | (masks & ~mask);
+		return (mask & their_layers) != 0 || (layer & their_masks) != 0 || (with_itself && (mask & layer) != 0);
+	}
+
+private:
+	uint32_t layers = 0;
+	uint32_t shared_layers = 0; // on two of them or more
+	uint32_t masks = 0;
+	uint32_t shared_masks = 0;
+};
+
 class ClashSolver2D {
 public:
 	void begin(int bounce_response, int destroy_response);

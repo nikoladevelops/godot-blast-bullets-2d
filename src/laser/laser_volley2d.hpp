@@ -275,6 +275,7 @@ public:
 	void clash_leave();
 	Ref<BulletClash2D> get_clash() const;
 	bool is_clashing() const { return clash_rules() != nullptr; }
+	bool can_clash() const; // armed, and its beams hit now
 	// Hands every beam that can hit to the clash pass.
 	void clash_meet(ClashSolver2D &solver);
 	Vector2 get_beam_start(int beam_index) const;

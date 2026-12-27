@@ -46,15 +46,30 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 
 	// ---- Gather, meet and settle (no user code).
 	clash_solver.begin(BulletClash2D::CLASH_BOUNCE, BulletClash2D::CLASH_DESTROY);
-	for (int index : volley_set.get_active_indexes()) {
-		if (index < 0 || index >= (int)all_volleys.size()) {
-			continue;
+	const auto each_armed_volley = [this](const auto &visit) {
+		for (int index : volley_set.get_active_indexes()) {
+			BulletVolley2D *volley = index >= 0 && index < (int)all_volleys.size() ? all_volleys[index] : nullptr;
+			if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion() && volley->clash_rules() != nullptr) {
+				visit(volley, *volley->clash_rules());
+			}
 		}
-		BulletVolley2D *volley = all_volleys[index];
-		if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion() && volley->clash_rules() != nullptr) {
-			volley->clash_gather(clash_solver, sweep_counter);
+	};
+	ClashCensus2D census;
+	each_armed_volley([&census](BulletVolley2D *, const BulletClash2D &rules) {
+		census.add(rules.clash_layer, rules.clash_mask);
+	});
+	for (const LaserVolley2D *laser : all_lasers) {
+		if (laser != nullptr && !laser->is_queued_for_deletion() && laser->can_clash()) {
+			census.add(laser->clash_rules()->clash_layer, 0); // beams never react
 		}
 	}
+	each_armed_volley([this, &census](BulletVolley2D *volley, const BulletClash2D &rules) {
+		if (census.concerns(rules.clash_layer, rules.clash_mask, rules.with_same_volley)) {
+			volley->clash_gather(clash_solver, sweep_counter);
+		} else {
+			volley->clash_way.end(); // looked at: the next one starts here
+		}
+	});
 	clash_stats.bullets = (int)clash_solver.get_bodies().size();
 	if (clash_solver.get_bodies().empty()) {
 		clash_solver.forget_pairs();
@@ -63,7 +78,7 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	}
 	clash_solver.meet_bodies();
 	for (LaserVolley2D *laser : all_lasers) {
-		if (laser != nullptr && !laser->is_queued_for_deletion() && laser->clash_rules() != nullptr) {
+		if (laser != nullptr && !laser->is_queued_for_deletion() && laser->can_clash()) {
 			laser->clash_meet(clash_solver);
 		}
 	}

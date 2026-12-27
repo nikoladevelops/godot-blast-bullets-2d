@@ -290,7 +290,7 @@
 		<method name="debug_get_clash_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				The last clash pass at a glance: [code]{armed_volleys, bullets, pairs_tested, contacts, bounces, destroyed, reports, pass_usec}[/code] (see [BulletClash2D]).
+				The last clash pass at a glance: [code]{armed_volleys, bullets, pairs_tested, contacts, bounces, destroyed, reports, pass_usec}[/code] (see [BulletClash2D]). [code]bullets[/code] counts the ones it looked at: armed bullets that nobody present could clash with are left out.
 			</description>
 		</method>
 		<method name="debug_get_collision_culling_stats" qualifiers="const">

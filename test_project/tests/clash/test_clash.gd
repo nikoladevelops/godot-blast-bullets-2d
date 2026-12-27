@@ -48,6 +48,66 @@ func test_nothing_clashes_by_default_and_the_pass_costs_nothing() -> void:
 	assert_eq(BulletClash2D.new().response, BulletClash2D.CLASH_BOUNCE, "a new resource bounces")
 
 
+## Armed bullets are looked at only while somebody is there who could clash with them.
+func test_armed_bullets_without_a_partner_cost_nothing() -> void:
+	var blade := BulletClash2D.new()
+	blade.clash_layer = 1
+	blade.clash_mask = 2
+	blade.response = BulletClash2D.CLASH_REPORT
+	var orb := BulletClash2D.new()
+	orb.clash_layer = 2
+	orb.clash_mask = 0
+	var stats := func() -> int:
+		_ticks(1)
+		return factory.debug_get_clash_stats().bullets
+	var first := quick_volley(5, 0.0)
+	first.clash_join(blade)
+	assert_eq(stats.call(), 0, "one volley alone")
+	var second := quick_volley(3, 0.0)
+	second.clash_join(blade)
+	assert_eq(stats.call(), 0, "two that do not look for each other")
+	var orbs := quick_volley(4, 0.0)
+	orbs.clash_join(orb)
+	assert_eq(stats.call(), 12, "something to cut: everybody")
+	var bystander := BulletClash2D.new()
+	bystander.clash_layer = 8
+	bystander.clash_mask = 16
+	quick_volley(7, 0.0).clash_join(bystander)
+	assert_eq(stats.call(), 12, "whom nobody looks for stays out")
+	orbs.clash_leave()
+	assert_eq(stats.call(), 0, "the orbs are gone")
+	blade.with_same_volley = true
+	assert_eq(stats.call(), 0, "they are not on their own mask")
+	blade.clash_mask = 3
+	assert_eq(stats.call(), 8, "among themselves")
+	second.clash_leave()
+	assert_eq(stats.call(), 5, "one volley against itself")
+	blade.with_same_volley = false
+	assert_eq(stats.call(), 0)
+
+
+## A volley that nobody looked for flew a way: the first partner that comes meets where it is, not that whole way.
+func test_a_partner_that_comes_late_never_meets_the_past() -> void:
+	var blade := BulletClash2D.new()
+	blade.clash_layer = 1
+	blade.clash_mask = 2
+	blade.response = BulletClash2D.CLASH_REPORT
+	var orb := BulletClash2D.new()
+	orb.clash_layer = 2
+	orb.clash_mask = 0
+	var events := []
+	factory.bullet_clashed.connect(func(_v, _i, _o, _oi, _at): events.append(1))
+	var d := H.make_volley_data(1, 600.0, 5.0)
+	d.transforms = [Transform2D.IDENTITY]
+	factory.spawn_volley(d).clash_join(blade)
+	_ticks(30) # 300 px on
+	var still := H.make_volley_data(1, 0.0, 5.0)
+	still.transforms = [Transform2D(0.0, Vector2(150, 0))]
+	factory.spawn_volley(still).clash_join(orb)
+	_ticks(5)
+	assert_eq(events.size(), 0)
+
+
 func test_bounce_reflects_both_bullets_away_from_each_other() -> void:
 	var clash := BulletClash2D.new()
 	var events := []

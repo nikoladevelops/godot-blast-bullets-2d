@@ -819,9 +819,13 @@ Ref<BulletClash2D> LaserVolley2D::get_clash() const {
 	return clash_rules() != nullptr ? clash_config->clash : Ref<BulletClash2D>();
 }
 
+bool LaserVolley2D::can_clash() const {
+	return clash_rules() != nullptr && active && !pooled && phase != PHASE_FINISHED && hitting_phase();
+}
+
 void LaserVolley2D::clash_meet(ClashSolver2D &solver) {
 	const real_t half = get_current_width() * (real_t)0.5;
-	if (!active || pooled || phase == PHASE_FINISHED || !hitting_phase() || !Math::is_finite(half) || half < (real_t)0.0) {
+	if (!Math::is_finite(half) || half < (real_t)0.0) {
 		return;
 	}
 	ClashBeam2D beam;
