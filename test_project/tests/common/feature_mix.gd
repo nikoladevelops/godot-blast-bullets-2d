@@ -545,7 +545,7 @@ func _on_fired(v: BulletVolley2D, _n: int) -> void:
 	if has("lightning"):
 		var bolt := LaserData2D.create_preset(LaserData2D.PRESET_CHAIN_LIGHTNING)
 		bolt.collision_mask = 16
-		lasers.append(factory.strike_lightning(spawner, coils[0], bolt))
+		lasers.append(factory.strike_lightning(spawner, coils[0], bolt, Color.RED, 2.0))
 	if v.get_amount_bullets() == N + 3:
 		_stat("upgraded_shots")
 	_seen(v)

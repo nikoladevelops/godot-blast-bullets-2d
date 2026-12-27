@@ -5,6 +5,7 @@
 // work itself (laser/laser_volley2d*.cpp).
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
+#include "core/color_math2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/spawn_report2d.hpp"
@@ -185,7 +186,7 @@ Ref<LaserData2D> BulletFactory2D::get_default_strike() {
 	return default_strike;
 }
 
-LaserVolley2D *BulletFactory2D::strike_lightning(const Variant &from, const Variant &to, const Ref<LaserData2D> &data) {
+LaserVolley2D *BulletFactory2D::strike_lightning(const Variant &from, const Variant &to, const Ref<LaserData2D> &data, const Color &color, double width_scale) {
 	Vector2 start;
 	Vector2 end;
 	Node2D *start_node = nullptr;
@@ -197,12 +198,22 @@ LaserVolley2D *BulletFactory2D::strike_lightning(const Variant &from, const Vari
 		UtilityFunctions::push_error("strike_lightning: data must be a Beam (LaserData2D.type), nothing fired.");
 		return nullptr;
 	}
+	if (!color_is_finite2d(color)) {
+		UtilityFunctions::push_error("strike_lightning: color must be finite, nothing fired.");
+		return nullptr;
+	}
+	if (!Math::is_finite(width_scale) || width_scale < 0.0) {
+		UtilityFunctions::push_error("strike_lightning: width_scale must be finite and >= 0, nothing fired.");
+		return nullptr;
+	}
 	const uint64_t end_id = end_node != nullptr ? (uint64_t)end_node->get_instance_id() : 0;
 	TypedArray<Transform2D> slot;
 	slot.push_back(Transform2D((end - start).angle(), start));
 	LaserVolley2D *laser = spawn_laser(data.is_valid() ? data : get_default_strike(), slot, start_node, "strike_lightning");
 	if (laser != nullptr) {
 		laser->strike_at(end, end_id);
+		laser->set_width_scale(width_scale);
+		laser->set_lightning_color(color);
 	}
 	return laser;
 }

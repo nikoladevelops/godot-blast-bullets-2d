@@ -374,7 +374,8 @@ func test_every_plugin_color_property_refuses_a_non_finite_color() -> void:
 		for p in ClassDB.class_get_property_list(cls, true):
 			if p["type"] != TYPE_COLOR:
 				continue
-			var obj: Object = ClassDB.instantiate(cls) # out of the tree: the setters validate there too
+			# Out of the tree: the setters validate there too (a laser must be a fired one).
+			var obj: Object = factory.spawn_laser(H.make_laser(), [Transform2D()] as Array[Transform2D]) if cls == "LaserVolley2D" else ClassDB.instantiate(cls)
 			var old: Color = obj.get(p["name"])
 			var before := get_errors().size()
 			obj.set(p["name"], Color(NAN, 0.5, 0.5, 1.0))

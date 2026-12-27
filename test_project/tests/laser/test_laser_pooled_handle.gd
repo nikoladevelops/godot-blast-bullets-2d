@@ -49,6 +49,8 @@ func _args(m: Dictionary) -> Array:
 				out.append(true)
 			TYPE_VECTOR2:
 				out.append(Vector2(10, 20))
+			TYPE_COLOR:
+				out.append(Color.RED)
 			TYPE_STRING_NAME, TYPE_STRING:
 				out.append(&"laser_handle_group")
 			TYPE_ARRAY:
@@ -152,6 +154,8 @@ func test_every_read_on_a_pooled_laser_matches_a_fresh_laser() -> void:
 	data.active_sec = 2.0
 	var l := _fire(data)
 	l.set_time_scale(3.0)
+	l.set_width_scale(3.0)
+	l.set_lightning_color(Color.RED)
 	step_factory(3, DT)
 	l.set_time_scale(1e300) # one capped tick runs every phase out, with a carry
 	step_factory(1, DT)

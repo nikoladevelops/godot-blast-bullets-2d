@@ -518,6 +518,40 @@ func test_a_queued_laser_is_never_listed_counted_or_ticked() -> void:
 	assert_true(factory.debug_assert_no_dangling().get("ok", false), "consistent books")
 
 
+## One laser as wide as a script likes: what it hits, grazes and draws, in this
+## life only and in every phase but the warning; the shared data stays.
+func test_width_scale_widens_one_laser() -> void:
+	make_area(Vector2(100, 40), Vector2(20, 20))
+	await idle(2)
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.25, 200.0)
+	d.width = 20.0
+	var t: Array[Transform2D] = [Transform2D()]
+	var thin := factory.spawn_laser(d, t)
+	var wide := factory.spawn_laser(d, t)
+	var hits: Array = []
+	factory.laser_hit.connect(func(_t, l: LaserVolley2D, _b, _at) -> void: hits.append(l))
+	step_factory(2, 0.0625)
+	assert_eq(hits, [], "both pass it")
+	wide.width_scale = 4.0
+	step_factory(1, 0.0625)
+	assert_eq(hits, [wide], "80 px wide it reaches")
+	assert_eq([thin.get_current_width(), wide.get_current_width()], [20.0, 80.0])
+	assert_eq(wide.debug_get_draw_state(1.0)[0]["width"], 80.0, "drawn that wide")
+	assert_eq(d.width, 20.0, "the data is shared")
+	wide.width_scale = NAN
+	wide.width_scale = -1.0
+	expect_error_sequence(["set_width_scale: width_scale must be finite and >= 0, keeping the old value.", "set_width_scale: width_scale must be finite and >= 0, keeping the old value."])
+	assert_eq(wide.width_scale, 4.0, "kept")
+	wide.end_laser()
+	step_factory(2, 0.0625) # half faded
+	assert_almost_eq(wide.get_current_width(), 40.0, 0.01, "fades from there")
+	step_factory(4, 0.0625)
+	assert_true(wide.is_pooled())
+	assert_eq(factory.spawn_laser(d, t), wide, "the same node, a new life")
+	step_factory(1, 0.0625)
+	assert_eq([wide.width_scale, wide.get_current_width()], [1.0, 20.0], "plain again")
+
+
 ## A laser a script queued for deletion is gone for the area enders too.
 func test_area_enders_skip_a_queued_laser() -> void:
 	var l := factory.spawn_laser(H.make_laser(0.0, 0.0, 0.0, 0.0, 200.0), [Transform2D(0.0, Vector2.ZERO)] as Array[Transform2D])
@@ -536,7 +570,9 @@ func test_flying_lasers_and_volleys_have_properties_for_scripts() -> void:
 	l.time_scale = 0.5
 	l.custom_data = {"damage": 3}
 	l.active_time_left = 0.25
-	assert_eq([l.laser_data, l.time_scale, l.custom_data["damage"]], [d, 0.5, 3], "read back")
+	l.width_scale = 2.0
+	l.lightning_color = Color.RED
+	assert_eq([l.laser_data, l.time_scale, l.custom_data["damage"], l.width_scale, l.lightning_color], [d, 0.5, 3, 2.0, Color.RED], "read back")
 	assert_null(l.anchor, "rides nothing yet")
 	var ship: Node2D = add(Node2D.new())
 	l.anchor = ship
@@ -548,5 +584,5 @@ func test_flying_lasers_and_volleys_have_properties_for_scripts() -> void:
 	assert_eq(v.get_time_scale(), 0.25, "the volley's twin")
 	for node: Object in [l, v]:
 		for p in node.get_property_list():
-			if p.name in ["laser_data", "anchor", "time_scale", "active_time_left", "custom_data"]:
+			if p.name in ["laser_data", "anchor", "time_scale", "active_time_left", "custom_data", "width_scale", "lightning_color"]:
 				assert_eq(p.usage & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_EDITOR), 0, "%s is for scripts" % p.name)

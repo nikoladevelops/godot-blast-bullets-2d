@@ -19,8 +19,9 @@ public:
 	LaserMesh2D arcs;
 
 	// A new drawing. `width` = the laser's width now, `full_width` = fully
-	// grown; `clock` = seconds it has been firing.
-	void begin(const LightningSettings2D &p_settings, const Color &tint, const Ref<Gradient> &p_ramp, double width, double full_width, double clock, uint64_t p_seed);
+	// grown; `clock` = seconds it has been firing; `own_color` replaces the
+	// settings' arc color unless its alpha is 0.
+	void begin(const LightningSettings2D &p_settings, const Color &own_color, const Color &tint, const Ref<Gradient> &p_ramp, double width, double full_width, double clock, uint64_t p_seed);
 	// The arc along `line`, beam number `beam` of the laser. It touches the
 	// line at both ends and at every corner: a turn of a few degrees, or with
 	// `flies` (a flown path, full of small turns) a sharp one.

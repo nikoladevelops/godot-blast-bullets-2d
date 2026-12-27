@@ -112,7 +112,7 @@ Vector2 across(const std::vector<Point> &line, size_t k) {
 
 } // namespace
 
-void LightningArc2D::begin(const LightningSettings2D &p_settings, const Color &tint, const Ref<Gradient> &p_ramp, double width, double full_width, double clock, uint64_t p_seed) {
+void LightningArc2D::begin(const LightningSettings2D &p_settings, const Color &own_color, const Color &tint, const Ref<Gradient> &p_ramp, double width, double full_width, double clock, uint64_t p_seed) {
 	glow.clear();
 	arcs.clear();
 	cores.clear();
@@ -121,7 +121,7 @@ void LightningArc2D::begin(const LightningSettings2D &p_settings, const Color &t
 	seed = p_seed;
 	// Growing in and fading out: thinner (the width) and fainter.
 	const double grown = full_width > 0.0 ? Math::clamp(width / full_width, 0.0, 1.0) : 0.0;
-	arc_color = lit(p_settings.color * tint, p_settings.brightness, grown);
+	arc_color = lit((own_color.a > 0.0f ? own_color : p_settings.color) * tint, p_settings.brightness, grown);
 	core_color = lit(p_settings.core_color * tint, p_settings.brightness, grown);
 	arc_half = (real_t)sized(width * p_settings.arc_width_scale * 0.5);
 	core_half = (real_t)sized(width * p_settings.core_width_scale * 0.5);

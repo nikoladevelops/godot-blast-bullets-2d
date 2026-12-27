@@ -429,6 +429,33 @@ func test_a_strike_goes_exactly_from_here_to_there() -> void:
 	assert_false(l.is_laser_active(), "gone by itself")
 
 
+## One data for flashes of every color and size: they belong to one strike.
+## The core keeps its own color, or a red bolt would lose its white heat.
+func test_a_strike_has_its_own_color_and_width() -> void:
+	var plain := factory.strike_lightning(Vector2.ZERO, Vector2(400, 0))
+	var red := factory.strike_lightning(Vector2.ZERO, Vector2(400, 0), null, Color(2.0, 0.1, 0.1), 3.0)
+	step_factory(2, DT)
+	assert_eq([red.lightning_color, red.width_scale], [Color(2.0, 0.1, 0.1), 3.0])
+	assert_eq([plain.get_current_width(), red.get_current_width()], [8.0, 24.0])
+	var colors := []
+	for l: LaserVolley2D in [plain, red]:
+		var arcs: PackedColorArray = l.debug_get_lightning(1.0)["arcs"]["colors"]
+		var glow: PackedColorArray = l.debug_get_lightning(1.0)["glow"]["colors"]
+		colors.append([arcs[0].r > arcs[0].b, glow[0].r > glow[0].b, arcs[-1].b > 0.5])
+	assert_eq(colors, [[false, false, true], [true, true, true]], "arc and glow are red, the core stays")
+	assert_eq(factory.get_default_strike().lightning.get_matching_color_preset(), LaserLightning2D.COLOR_BLUE, "the data stays")
+	red.lightning_color = Color(0, 0, 0, 0)
+	assert_eq(red.debug_get_lightning(1.0)["arcs"]["colors"][0].r > 0.5, false, "transparent = the data's color")
+	red.lightning_color = Color(NAN, 0, 0)
+	assert_null(factory.strike_lightning(Vector2.ZERO, Vector2.ONE, null, Color(INF, 0, 0)))
+	assert_null(factory.strike_lightning(Vector2.ZERO, Vector2.ONE, null, Color.RED, -1.0))
+	expect_error_sequence([
+		"set_lightning_color: lightning_color must be finite, keeping the old value.",
+		"strike_lightning: color must be finite, nothing fired.",
+		"strike_lightning: width_scale must be finite and >= 0, nothing fired.",
+	])
+
+
 func test_a_strike_stays_on_its_nodes_and_where_the_target_died() -> void:
 	var tower := Node2D.new()
 	add(tower)

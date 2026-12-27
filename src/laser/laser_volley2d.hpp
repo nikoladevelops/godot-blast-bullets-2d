@@ -234,6 +234,17 @@ public:
 	double get_time_scale() const { return own_time_scale; }
 	void set_time_scale(double value);
 	double own_time_scale = 1.0;
+	// This laser's own size and arc color, so that one data serves many: the
+	// width it hits, grazes and draws with is the data's times width_scale (the
+	// warning line is not); an alpha of 0 = the color of LaserData2D.lightning.
+	double get_width_scale() const { return own_width_scale; }
+	void set_width_scale(double value);
+	Color get_lightning_color() const { return own_lightning_color; }
+	void set_lightning_color(const Color &value);
+	double own_width_scale = 1.0;
+	Color own_lightning_color = Color(0.0f, 0.0f, 0.0f, 0.0f);
+	void forget_own_settings(); // every life starts with the defaults
+	double get_full_width() const; // fully grown
 	// Every beam ends exactly at its target, however far, and stays there when
 	// the target is gone (BulletFactory2D.strike_lightning).
 	bool strikes = false;

@@ -375,8 +375,14 @@
 		<member name="laser_data" type="LaserData2D" setter="" getter="get_laser_data">
 			The data the laser was fired with (read only). It is shared: a change reaches every laser that uses it.
 		</member>
+		<member name="lightning_color" type="Color" setter="set_lightning_color" getter="get_lightning_color">
+			The color of this one laser's lightning ([member LaserData2D.lightning]): its arcs, forks and glow, while the core keeps the resource's [member LaserLightning2D.core_color]. One [LaserData2D] then serves lightning of every color. Transparent (alpha 0, the default of every life) = the resource's own color. Values above 1 bloom like its brightness does. To tint a plain laser use [member CanvasItem.modulate].
+		</member>
 		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale">
 			How fast this laser lives: 0.5 = half speed, 0 = frozen. On top of the factory's and the spawner's time scales. Every life starts with 1.
+		</member>
+		<member name="width_scale" type="float" setter="set_width_scale" getter="get_width_scale">
+			Makes this one laser wider or thinner than its data says (2 = twice as wide): what it hits, what grazes it and how it draws, but not its warning line. A charged shot, a beam that swells while a button is held, flashes of every size from one [LaserData2D]. Applies at once, in every phase. Every life starts at 1. Must be finite and 0 or more.
 		</member>
 	</members>
 	<constants>

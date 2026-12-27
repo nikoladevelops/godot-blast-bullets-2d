@@ -465,7 +465,7 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::v
 void LaserVolley2D::build_lightning(double fraction, const std::vector<BeamDrawFrame2D> &frames, LightningArc2D &r_arc) const {
 	const LaserData2D &d = *data.ptr();
 	const bool is_beam = d.type == LaserData2D::LASER_BEAM;
-	r_arc.begin(lightning_layer.look->get_settings(), d.modulate, d.color_ramp, draw_width(fraction), d.width, draw_clock(fraction) - grow_started, lightning_layer.seed);
+	r_arc.begin(lightning_layer.look->get_settings(), own_lightning_color, d.modulate, d.color_ramp, draw_width(fraction), get_full_width(), draw_clock(fraction) - grow_started, lightning_layer.seed);
 	size_t at = 0;
 	for (int i = 0; i < (int)beams.size(); ++i) {
 		if (beams[i].spent && beams[i].impacts.empty()) {

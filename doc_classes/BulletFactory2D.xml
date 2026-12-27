@@ -1041,11 +1041,15 @@
 			<param index="0" name="from" type="Variant" />
 			<param index="1" name="to" type="Variant" />
 			<param index="2" name="data" type="LaserData2D" default="null" />
+			<param index="3" name="color" type="Color" default="Color(0, 0, 0, 0)" />
+			<param index="4" name="width_scale" type="float" default="1.0" />
 			<description>
 				Fires one laser beam exactly from [param from] to [param to] and returns it (null when refused, with an error). Each end is a [Vector2] or a [Node2D] in the scene tree: a node is followed while the strike lasts, and when it is freed the strike stays where it was last. [member LaserData2D.length] and [member LaserData2D.aim] do not matter.
 				[param data] must be a Beam ([constant LaserData2D.LASER_BEAM]) and brings everything else: its lightning, its hits, its chain. Leave it out for a flash that hurts nobody ([method get_default_strike]).
+				[param color] is the color of this strike's lightning (transparent = the one of [param data]) and [param width_scale] makes it wider or thinner: one [param data] serves flashes of every color and size (see [member LaserVolley2D.lightning_color], [member LaserVolley2D.width_scale]).
 				[codeblock]
 				factory.strike_lightning(tower, enemy)          # only the picture
+				factory.strike_lightning(tower, enemy, null, Color.RED, 2.0)
 				var tesla := LaserData2D.create_preset(LaserData2D.PRESET_CHAIN_LIGHTNING)
 				tesla.collision_mask = 2
 				factory.strike_lightning(tower, enemy, tesla)   # hits the enemy, jumps on to 3 more

@@ -274,7 +274,7 @@ void BulletFactory2D::_bind_methods() {
 	// Lasers (bullet_factory2d_lasers.cpp): factory-owned lasers signal here;
 	// a LaserSpawner2D's lasers signal on that spawner (the same signals).
 	ClassDB::bind_method(D_METHOD("spawn_laser", "data", "transforms", "anchor"), &BulletFactory2D::spawn_laser_script, DEFVAL(Variant()));
-	ClassDB::bind_method(D_METHOD("strike_lightning", "from", "to", "data"), &BulletFactory2D::strike_lightning, DEFVAL(Ref<LaserData2D>()));
+	ClassDB::bind_method(D_METHOD("strike_lightning", "from", "to", "data", "color", "width_scale"), &BulletFactory2D::strike_lightning, DEFVAL(Ref<LaserData2D>()), DEFVAL(Color(0.0f, 0.0f, 0.0f, 0.0f)), DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("get_default_strike"), &BulletFactory2D::get_default_strike);
 	ClassDB::bind_method(D_METHOD("get_active_lasers"), &BulletFactory2D::get_active_lasers);
 	ClassDB::bind_method(D_METHOD("get_lasers_owned_by", "spawner"), &BulletFactory2D::get_lasers_owned_by);

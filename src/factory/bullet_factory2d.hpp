@@ -148,7 +148,7 @@ public:
 	LaserVolley2D *spawn_laser_script(const Ref<LaserData2D> &data, const TypedArray<Transform2D> &transforms, const Variant &anchor);
 	// One beam from `from` exactly to `to`, each a point or a Node2D it stays
 	// on. No data: get_default_strike(), a harmless flash of lightning.
-	LaserVolley2D *strike_lightning(const Variant &from, const Variant &to, const Ref<LaserData2D> &data = Ref<LaserData2D>());
+	LaserVolley2D *strike_lightning(const Variant &from, const Variant &to, const Ref<LaserData2D> &data = Ref<LaserData2D>(), const Color &color = Color(0.0f, 0.0f, 0.0f, 0.0f), double width_scale = 1.0);
 	Ref<LaserData2D> get_default_strike();
 	void free_volley_deferred_script(const Variant &volley);
 	static void debug_free_like_release_script(const Variant &object);

@@ -13,6 +13,7 @@
 #include "bullet_spawner/laser_spawner2d.hpp"
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "core/cached_string_names2d.hpp"
+#include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/node_baseline2d.hpp"
 #include "core/signal_route2d.hpp"
@@ -25,6 +26,8 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+
+#include <limits>
 
 using namespace godot;
 
@@ -256,7 +259,7 @@ void LaserVolley2D::note_user_code() const {
 
 void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D> &p_data, const Transform2D *slots, int count, uint64_t owner_id, uint64_t p_anchor_id, const Transform2D &anchor_frame, const Vector2 &anchor_offset, bool p_anchor_frame_pending, const Vector2 &p_inherited_velocity) {
 	inherited_velocity = p_inherited_velocity;
-	own_time_scale = 1.0;
+	forget_own_settings();
 	factory = p_factory;
 	factory_life = p_factory != nullptr ? p_factory->life_token() : std::shared_ptr<bool>();
 	data = p_data;
@@ -354,7 +357,7 @@ void LaserVolley2D::release_life() {
 		data.unref();
 		owner_spawner_id = 0;
 		inherited_velocity = Vector2();
-		own_time_scale = 1.0;
+		forget_own_settings();
 		strikes = false;
 		track_detector.reset();
 		track_interval = 0.0;
@@ -473,6 +476,43 @@ void LaserVolley2D::set_time_scale(double value) {
 		return;
 	}
 	own_time_scale = value;
+}
+
+void LaserVolley2D::set_width_scale(double value) {
+	if (reject_stale_handle("set_width_scale")) {
+		return;
+	}
+	if (!Math::is_finite(value) || value < 0.0) {
+		UtilityFunctions::push_error("set_width_scale: width_scale must be finite and >= 0, keeping the old value.");
+		return;
+	}
+	own_width_scale = value;
+	if (phase != PHASE_CHARGING) {
+		prev_width = get_current_width(); // at once, not gliding there from the old one
+	}
+	queue_redraw();
+}
+
+void LaserVolley2D::set_lightning_color(const Color &value) {
+	if (reject_stale_handle("set_lightning_color")) {
+		return;
+	}
+	if (!color_is_finite2d(value)) {
+		UtilityFunctions::push_error("set_lightning_color: lightning_color must be finite, keeping the old value.");
+		return;
+	}
+	own_lightning_color = value;
+	queue_redraw();
+}
+
+void LaserVolley2D::forget_own_settings() {
+	own_time_scale = 1.0;
+	own_width_scale = 1.0;
+	own_lightning_color = Color(0.0f, 0.0f, 0.0f, 0.0f);
+}
+
+double LaserVolley2D::get_full_width() const {
+	return data.is_valid() ? Math::min(data->width * own_width_scale, (double)std::numeric_limits<float>::max()) : 0.0;
 }
 
 void LaserVolley2D::graze_arm(const Array &zones, const std::shared_ptr<GrazeDetector2D> &detector) {
@@ -1015,15 +1055,16 @@ real_t LaserVolley2D::get_current_width() const {
 		return 0.0;
 	}
 	const double len = phase_length(phase);
+	const double width = get_full_width();
 	switch (phase) {
 		case PHASE_CHARGING:
 			return (real_t)d->warning_width;
 		case PHASE_GROWING:
-			return (real_t)(d->width * (len > 0.0 ? Math::clamp(phase_time / len, 0.0, 1.0) : 1.0));
+			return (real_t)(width * (len > 0.0 ? Math::clamp(phase_time / len, 0.0, 1.0) : 1.0));
 		case PHASE_ACTIVE:
-			return (real_t)d->width;
+			return (real_t)width;
 		case PHASE_FADING:
-			return (real_t)(d->width * (len > 0.0 ? Math::clamp(1.0 - phase_time / len, 0.0, 1.0) : 0.0));
+			return (real_t)(width * (len > 0.0 ? Math::clamp(1.0 - phase_time / len, 0.0, 1.0) : 0.0));
 		default:
 			return 0.0;
 	}
@@ -1463,6 +1504,10 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_inherited_velocity"), &LaserVolley2D::get_inherited_velocity);
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &LaserVolley2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "time_scale"), &LaserVolley2D::set_time_scale);
+	ClassDB::bind_method(D_METHOD("get_width_scale"), &LaserVolley2D::get_width_scale);
+	ClassDB::bind_method(D_METHOD("set_width_scale", "width_scale"), &LaserVolley2D::set_width_scale);
+	ClassDB::bind_method(D_METHOD("get_lightning_color"), &LaserVolley2D::get_lightning_color);
+	ClassDB::bind_method(D_METHOD("set_lightning_color", "lightning_color"), &LaserVolley2D::set_lightning_color);
 	ClassDB::bind_method(D_METHOD("debug_check_invariants"), &LaserVolley2D::debug_check_invariants);
 	ClassDB::bind_method(D_METHOD("graze_set_zones", "zones", "target_group"), &LaserVolley2D::graze_set_zones);
 	ClassDB::bind_method(D_METHOD("graze_clear"), &LaserVolley2D::graze_clear);
@@ -1475,6 +1520,8 @@ void LaserVolley2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "laser_data", PROPERTY_HINT_RESOURCE_TYPE, "LaserData2D", PROPERTY_USAGE_NONE), "", "get_laser_data");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "anchor", PROPERTY_HINT_NODE_TYPE, "Node2D", PROPERTY_USAGE_NONE), "set_anchor", "get_anchor");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "time_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_time_scale", "get_time_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "width_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_width_scale", "get_width_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "lightning_color", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_lightning_color", "get_lightning_color");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "active_time_left", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_active_time_left", "get_active_time_left");
 	ADD_PROPERTY(PropertyInfo(Variant::NIL, "custom_data", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NIL_IS_VARIANT), "set_custom_data", "get_custom_data");
 

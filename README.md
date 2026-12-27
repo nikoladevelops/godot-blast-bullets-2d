@@ -465,6 +465,7 @@ tesla.lightning = LaserLightning2D.create(LaserLightning2D.COLOR_RED, LaserLight
 
 factory.strike_lightning(player, boss, tesla)                          # from one node to another
 factory.strike_lightning(Vector2(400, 0), player.global_position)      # no data: a flash that hurts nobody
+factory.strike_lightning(player, boss, null, Color.RED, 2.0)           # in any color and width
 factory.laser_hit.connect(func(target, laser_volley, beam_index, hit_position):
 	var jump: int = laser_volley.get_hit_order(beam_index, target)   # 0 = the first target
 	target.take_damage(20.0 * pow(0.7, jump)))
