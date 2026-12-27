@@ -104,6 +104,10 @@ void BulletVolley2D::homing_follow_pick(double delta) {
 	const GrazeTargetList2D *list = follow_detector->list(*bullet_factory);
 	const bool mouse = follow_detector->get_config().source == GrazeDetector2D::SOURCE_MOUSE;
 	const int n = MIN(amount_bullets, (int)all_cached_instance_transforms.size());
+	const bool nobody = list == nullptr || list->count() == 0;
+	if (nobody && (follow_mode == HOMING_FOLLOW_EACH_NEAREST ? active_homing_count <= 0 : !shared_homing_deque_check_has_homing_targets())) {
+		return; // nobody there, nobody to forget
+	}
 	if (follow_mode == HOMING_FOLLOW_EACH_NEAREST) {
 		for (int i = 0; i < n; ++i) {
 			if (!is_bullet_status_enabled(i)) {

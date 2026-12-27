@@ -361,6 +361,7 @@ void BulletFactory2D::_bind_methods() {
 			PropertyInfo(Variant::INT, "other_index"),
 			PropertyInfo(Variant::VECTOR2, "position")));
 	ClassDB::bind_method(D_METHOD("debug_get_clash_stats"), &BulletFactory2D::debug_get_clash_stats);
+	ClassDB::bind_method(D_METHOD("debug_get_zone_stats"), &BulletFactory2D::debug_get_zone_stats);
 	ClassDB::bind_method(D_METHOD("get_clash_armed_volleys"), &BulletFactory2D::get_clash_armed_volleys);
 	ClassDB::bind_method(D_METHOD("clash_bullets_in_circle", "center", "radius", "clash"), &BulletFactory2D::clash_bullets_in_circle);
 	ClassDB::bind_method(D_METHOD("clash_bullets_in_rect", "rect", "clash"), &BulletFactory2D::clash_bullets_in_rect);

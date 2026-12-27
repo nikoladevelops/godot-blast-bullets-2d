@@ -440,6 +440,12 @@
 				Returns how many volleys the factory tracks (active and pooled).
 			</description>
 		</method>
+		<method name="debug_get_zone_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The zones of the last sweep at a glance: [code]{zones, bullets, pass_usec}[/code] (see [BulletZone2D]). [code]zones[/code] counts the ones switched on in this factory's world, [code]bullets[/code] the bullets they had to look at: a volley that no zone may take ([member BulletZone2D.can_hit_mask]) is left out.
+			</description>
+		</method>
 		<method name="debug_in_user_code_scope" qualifiers="static">
 			<return type="bool" />
 			<description>

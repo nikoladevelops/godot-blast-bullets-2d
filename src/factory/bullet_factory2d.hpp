@@ -950,6 +950,8 @@ public:
 	// The last clash pass at a glance: {armed_volleys, bullets, pairs_tested,
 	// contacts, bounces, destroyed, reports, pass_usec}.
 	Dictionary debug_get_clash_stats() const;
+	// The zones of the last sweep: {zones, bullets, pass_usec}.
+	Dictionary debug_get_zone_stats() const;
 	// Clash-aware bombs and shields: every armed bullet in the area whose
 	// clash_mask holds clash.clash_layer reacts by its own response (Destroy,
 	// Bounce out of the area, Report) once per call. Returns how many reacted.
@@ -1258,7 +1260,14 @@ private:
 	// After they moved: every zone answers the bullets that met it (its
 	// signals, attachment callbacks: user code). False: this factory is gone.
 	bool run_zone_pass();
-	void measure_volleys_for_zones(std::vector<ZoneVolley2D> &r_seen);
+	bool any_zone_may_take(const std::vector<BulletZone2D *> &zones, const BulletVolley2D &volley) const;
+	void measure_volleys_for_zones(const std::vector<BulletZone2D *> &zones, std::vector<ZoneVolley2D> &r_seen) const;
+	struct ZoneStats2D {
+		int zones = 0;
+		int bullets = 0;
+		uint64_t pass_usec = 0;
+	};
+	ZoneStats2D zone_stats;
 	bool answer_zone(BulletZone2D &zone, const ZoneLook2D &look, const std::vector<ZoneVolley2D> &seen, bool pulse, int &r_answered);
 	void zone_clear(BulletZone2D &zone, const ZoneLook2D &look, const std::vector<ZoneCatch2D> &catches, int &r_answered);
 	void zone_reflect(BulletZone2D &zone, const ZoneShape2D &shape, const std::vector<ZoneCatch2D> &catches, bool pulse, int &r_answered);

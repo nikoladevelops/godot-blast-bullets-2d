@@ -9,11 +9,14 @@
 #include "laser/laser_volley2d.hpp"
 #include "zone/bullet_zone2d.hpp"
 
+#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/world2d.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <utility>
+#include <vector>
 
 using namespace godot;
 
@@ -99,39 +102,63 @@ bool BulletFactory2D::zone_may_take(const BulletZone2D &zone, const BulletVolley
 	return volley.is_active && !volley.is_pickup_volley() && !volley.is_queued_for_deletion() && can_hit(zone.get_settings().can_hit_mask, volley.get_collision_mask());
 }
 
+bool BulletFactory2D::any_zone_may_take(const std::vector<BulletZone2D *> &zones, const BulletVolley2D &volley) const {
+	return std::any_of(zones.begin(), zones.end(), [&](const BulletZone2D *zone) { return zone_may_take(*zone, volley); });
+}
+
+// A volley no zone may take costs one test here, whatever its size.
 void BulletFactory2D::prepare_zones() {
-	bool looks = false;
-	std::vector<ZoneVolley2D> seen; // measured for the first field
+	zone_stats = ZoneStats2D();
+	std::vector<BulletZone2D *> answering;
+	std::vector<std::pair<BulletZone2D *, ZoneFieldRules2D>> fields;
+	std::vector<BulletZone2D *> pulling;
 	for (BulletZone2D *zone : BulletZone2D::zones_in_tree) {
 		if (!zone->is_on() || !zone_is_here(*zone)) {
 			continue;
 		}
-		looks = looks || zone->has_answer();
+		++zone_stats.zones;
+		if (zone->has_answer()) {
+			answering.push_back(zone);
+		}
 		ZoneFieldRules2D rules;
 		if (zone->read_field(rules)) {
-			if (seen.empty()) {
-				measure_volleys_for_zones(seen);
-			}
-			for (const ZoneVolley2D &entry : seen) {
-				if (zone_may_take(*zone, *entry.volley)) {
-					entry.volley->zone_add_field(rules, entry, sweep_counter);
+			fields.emplace_back(zone, rules);
+			pulling.push_back(zone);
+		}
+	}
+	if (answering.empty() && fields.empty()) {
+		return;
+	}
+	const uint64_t started = Time::get_singleton()->get_ticks_usec();
+	for (const VolleyIterationEntry &entry : iteration_scratch) {
+		BulletVolley2D *volley = entry.volley;
+		if (volley == nullptr) {
+			continue;
+		}
+		const bool answered = any_zone_may_take(answering, *volley);
+		const bool pulled = any_zone_may_take(pulling, *volley);
+		if (answered) {
+			volley->zone_way.begin(volley->all_cached_instance_origin, volley->volley_generation, sweep_counter);
+		}
+		if (pulled) {
+			const ZoneVolley2D seen = volley->zone_measure();
+			for (const auto &[zone, rules] : fields) {
+				if (zone_may_take(*zone, *volley)) {
+					volley->zone_add_field(rules, seen, sweep_counter);
 				}
 			}
 		}
-	}
-	if (looks) {
-		for (const VolleyIterationEntry &entry : iteration_scratch) {
-			if (entry.volley != nullptr) {
-				entry.volley->zone_way.begin(entry.volley->all_cached_instance_origin, entry.volley->volley_generation, sweep_counter);
-			}
+		if (answered || pulled) {
+			zone_stats.bullets += volley->get_active_bullet_count();
 		}
 	}
+	zone_stats.pass_usec = Time::get_singleton()->get_ticks_usec() - started;
 }
 
-void BulletFactory2D::measure_volleys_for_zones(std::vector<ZoneVolley2D> &r_seen) {
+void BulletFactory2D::measure_volleys_for_zones(const std::vector<BulletZone2D *> &zones, std::vector<ZoneVolley2D> &r_seen) const {
 	r_seen.clear();
 	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->is_active && !volley->is_pickup_volley() && !volley->is_queued_for_deletion()) {
+		if (volley != nullptr && any_zone_may_take(zones, *volley)) {
 			r_seen.push_back(volley->zone_measure());
 		}
 	}
@@ -140,16 +167,19 @@ void BulletFactory2D::measure_volleys_for_zones(std::vector<ZoneVolley2D> &r_see
 bool BulletFactory2D::run_zone_pass() {
 	++zone_passes;
 	std::vector<uint64_t> zones;
+	std::vector<BulletZone2D *> answering; // until user code runs
 	for (BulletZone2D *zone : BulletZone2D::zones_in_tree) {
 		if (zone->is_on() && zone_is_here(*zone) && zone->has_answer()) {
 			zones.push_back((uint64_t)zone->get_instance_id());
+			answering.push_back(zone);
 		}
 	}
+	const uint64_t started = zones.empty() ? 0 : Time::get_singleton()->get_ticks_usec();
 	const LifeWatch watch = watch_life();
 	const uint64_t self_id = (uint64_t)get_instance_id();
 	std::vector<ZoneVolley2D> seen;
 	if (!zones.empty()) {
-		measure_volleys_for_zones(seen);
+		measure_volleys_for_zones(answering, seen);
 	}
 	double longest_way = 0.0;
 	for (const ZoneVolley2D &entry : seen) {
@@ -174,7 +204,18 @@ bool BulletFactory2D::run_zone_pass() {
 			volley->zone_way.end();
 		}
 	}
+	if (!zones.empty()) {
+		zone_stats.pass_usec += Time::get_singleton()->get_ticks_usec() - started;
+	}
 	return true;
+}
+
+Dictionary BulletFactory2D::debug_get_zone_stats() const {
+	Dictionary d;
+	d["zones"] = zone_stats.zones;
+	d["bullets"] = zone_stats.bullets;
+	d["pass_usec"] = (int64_t)zone_stats.pass_usec;
+	return d;
 }
 
 int BulletFactory2D::zone_pulse(BulletZone2D &zone) {
@@ -190,7 +231,7 @@ int BulletFactory2D::zone_pulse(BulletZone2D &zone) {
 	look.count_bullet_size = zone.get_settings().count_bullet_size;
 	look.solid = zone.get_settings().response == BulletZone2D::RESPONSE_REFLECT;
 	std::vector<ZoneVolley2D> seen;
-	measure_volleys_for_zones(seen);
+	measure_volleys_for_zones({ &zone }, seen);
 	int answered = 0;
 	answer_zone(zone, look, seen, true, answered);
 	return answered;

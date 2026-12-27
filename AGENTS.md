@@ -1644,7 +1644,7 @@ replayed once on resume.
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 46 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 47 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -1763,6 +1763,13 @@ project's `.so`). For quick numeric comparisons load two
   areas join the space fully posed. Laser looks on child canvas items
   (`laser_looks_256`): 0.268 -> 0.249 ms frame (one transform + rect per frame instead
   of a set / draw / reset triple).
+- A feature that is ON but has nothing to do must be free: `idle_features_10k`
+  (graze, homing, clash, zone, split, sound, bounce, gravity, lifetimes without
+  a target, partner or hit) against `volley_10k_flight`. Count instructions
+  (`perf stat -e instructions:u`), not time: a busy machine does not change them.
+  Found that way, per bullet and tick (a plain flight is ~1570, engine
+  included): a zone with a foreign mask 69 -> 1, homing with nobody there
+  39..139 -> 1, a clash without a partner 0.44 ms per 10k bullets -> 0.
 - Lasers: one `draw_polygon` per body segment (the engine triangulates each)
   made `curvy_lasers_256` (256 tracking snakes of ~36 segments) cost 4.7 ms
   per frame; one triangle array per laser: 0.65 ms. One `intersect_shape`
@@ -2965,6 +2972,9 @@ physics; nothing armed = one empty loop per sweep.
 Cost (`zones_10k_flight`: 6 moving zones, ~3700 of 10000 bullets inside one):
 ~0.38 ms on top of a 0.28 ms tick. A volley whose bounds are out of a zone's
 reach is skipped whole, then every bullet by one distance, only then exactly.
+A volley no zone may take (`can_hit_mask`) is not even measured
+(`any_zone_may_take`; `debug_get_zone_stats().bullets`), a far one costs ~28
+instructions per bullet (`zone_measure`: bounds only, four numbers at a time).
 
 Tests: `test_project/tests/zone/` (`ZONE_SEEDS`, `SHIELD_SEEDS` soak), the
 `zone` feature of FeatureMix, the chaos fuzz, `zones_10k_flight`.

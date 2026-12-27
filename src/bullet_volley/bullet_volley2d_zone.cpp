@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 using namespace godot;
 
@@ -23,6 +24,33 @@ _ALWAYS_INLINE_ bool out_of_reach(const Vector2 &at, const ZoneShape2D &zone, do
 bool out_of_reach(const ZoneVolley2D &seen, const ZoneShape2D &zone, double reach) {
 	return seen.low.x - reach > zone.center_x || seen.high.x + reach < zone.center_x || seen.low.y - reach > zone.center_y || seen.high.y + reach < zone.center_y;
 }
+
+// Four numbers a compiler keeps in one register. NaN never replaces a number.
+struct Four {
+	real_t v[4];
+
+	explicit Four(real_t all) :
+			v{ all, all, all, all } {}
+	explicit Four(const Vector2 *two) { std::memcpy(v, (const void *)two, sizeof(v)); }
+	explicit Four(const Vector2 &one) :
+			v{ one.x, one.y, one.x, one.y } {}
+	_ALWAYS_INLINE_ void lower_to(const Four &o) {
+		for (int k = 0; k < 4; ++k) {
+			v[k] = o.v[k] < v[k] ? o.v[k] : v[k];
+		}
+	}
+	_ALWAYS_INLINE_ void raise_to(const Four &o) {
+		for (int k = 0; k < 4; ++k) {
+			v[k] = o.v[k] > v[k] ? o.v[k] : v[k];
+		}
+	}
+	_ALWAYS_INLINE_ void raise_to_square(const Four &a, const Four &b) {
+		for (int k = 0; k < 4; ++k) {
+			const real_t d = a.v[k] - b.v[k];
+			v[k] = d * d > v[k] ? d * d : v[k];
+		}
+	}
+};
 
 } // namespace
 
@@ -44,34 +72,51 @@ ZoneVolley2D BulletVolley2D::zone_measure() {
 	seen.volley = this;
 	seen.id = get_cached_instance_id();
 	seen.life_id = volley_generation;
+	// Every bullet of a volley anywhere in the world pays for this: bounds only
+	// (never too small), four numbers at a time. Taken out bullets are measured
+	// along while most still fly; they only make the box larger.
+	const std::vector<int> &live = all_bullets_enabled_set.get_active_indexes();
+	const size_t known = MIN(all_cached_instance_origin.size(), all_cached_instance_transforms.size());
+	const Vector2 *places = all_cached_instance_origin.data();
 	const Vector2 *starts = zone_way_starts();
-	double way = 0.0;
-	double stretch = 0.0;
-	bool first = true;
-	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
-		if (i < 0 || i >= (int)all_cached_instance_origin.size() || i >= (int)all_cached_instance_transforms.size()) {
-			continue;
-		}
-		const Vector2 &at = all_cached_instance_origin[(size_t)i];
-		if (first) {
-			seen.low = at;
-			seen.high = at;
-			first = false;
-		}
-		seen.low = Vector2(MIN(seen.low.x, at.x), MIN(seen.low.y, at.y));
-		seen.high = Vector2(MAX(seen.high.x, at.x), MAX(seen.high.y, at.y));
-		if (starts != nullptr) {
-			const double x = (double)at.x - starts[i].x;
-			const double y = (double)at.y - starts[i].y;
-			way = std::max(way, x * x + y * y);
-		}
-		const Transform2D &pose = all_cached_instance_transforms[(size_t)i];
-		const double wide = (double)pose.columns[0].x * pose.columns[0].x + (double)pose.columns[0].y * pose.columns[0].y;
-		const double tall = (double)pose.columns[1].x * pose.columns[1].x + (double)pose.columns[1].y * pose.columns[1].y;
-		stretch = std::max(stretch, std::max(wide, tall));
+	if (starts == nullptr) {
+		starts = places;
 	}
-	seen.longest_way = std::sqrt(way);
-	seen.largest_radius = graze_shape_bound_radius2d(cached_effective_shape_type, cached_circle_radius, cached_rect_size, cached_capsule_height) * std::sqrt(stretch);
+	Four low(Math::INF), high(-Math::INF), way(0.0), stretch(0.0);
+	const auto measure = [&](const Four &at, const Four &from) {
+		low.lower_to(at);
+		high.raise_to(at);
+		way.raise_to_square(at, from);
+	};
+	const auto measure_pose = [&](size_t i) {
+		stretch.raise_to_square(Four(all_cached_instance_transforms[i].columns), Four(0.0));
+	};
+	if (live.size() * 4 >= known) {
+		size_t i = 0;
+		for (; i + 1 < known; i += 2) {
+			measure(Four(places + i), Four(starts + i));
+		}
+		if (i < known) {
+			measure(Four(places[i]), Four(starts[i]));
+		}
+		for (i = 0; i < known; ++i) {
+			measure_pose(i);
+		}
+	} else {
+		for (const int i : live) {
+			if (i >= 0 && (size_t)i < known) {
+				measure(Four(places[i]), Four(starts[i]));
+				measure_pose((size_t)i);
+			}
+		}
+	}
+	seen.low = Vector2(MIN(low.v[0], low.v[2]), MIN(low.v[1], low.v[3]));
+	seen.high = Vector2(MAX(high.v[0], high.v[2]), MAX(high.v[1], high.v[3]));
+	// A little more for the rounding; absurd distances overflow to "very far".
+	const auto bound = [](double squares) { return MIN(std::sqrt(squares) * 1.00001, 1e39); };
+	seen.longest_way = bound((double)MAX(way.v[0], way.v[2]) + MAX(way.v[1], way.v[3]));
+	const double widest = bound(MAX((double)stretch.v[0] + stretch.v[1], (double)stretch.v[2] + stretch.v[3]));
+	seen.largest_radius = graze_shape_bound_radius2d(cached_effective_shape_type, cached_circle_radius, cached_rect_size, cached_capsule_height) * widest;
 	return seen;
 }
 

@@ -9,6 +9,56 @@ func _still(points: Array) -> BulletVolley2D:
 	return factory.spawn_volley(H.make_flight_data(H.transforms_at(points), 0.0))
 
 
+# ---- What it costs ---------------------------------------------------------
+
+
+## A zone looks only at the volleys it may take: an enemy's shield never walks over the enemies' own bullets.
+func test_a_zone_never_looks_at_bullets_it_cannot_take(field: bool = use_parameters([false, true])) -> void:
+	var bullets := func() -> int:
+		step_factory()
+		return factory.debug_get_zone_stats().bullets
+	var v := _still([Vector2(900, 0), Vector2(900, 50), Vector2(900, 100)])
+	v.set_collision_mask_from_array([3]) # layer value 4
+	assert_eq(bullets.call(), 0, "no zone at all")
+	assert_eq(factory.debug_get_zone_stats(), {"zones": 0, "bullets": 0, "pass_usec": 0})
+	var zone := make_zone(Vector2.ZERO, 50.0, BulletZone2D.RESPONSE_LET_THROUGH if field else BulletZone2D.RESPONSE_REFLECT)
+	zone.speed_scale = 0.5 if field else 1.0
+	assert_eq(bullets.call(), 3, "any mask")
+	zone.can_hit_mask = 8
+	assert_eq(bullets.call(), 0, "not theirs")
+	assert_eq(factory.debug_get_zone_stats().zones, 1)
+	var other := make_zone(Vector2(500, 0), 50.0)
+	other.can_hit_mask = 4
+	assert_eq(bullets.call(), 3, "but another one's")
+	other.enabled = false
+	assert_eq(bullets.call(), 0)
+	zone.can_hit_mask = 12
+	assert_eq(bullets.call(), 3)
+
+
+## The volley's bounds spare most volleys the exact test: they hold every bullet, wherever it sits in the volley.
+func test_the_only_bullet_near_a_zone_is_found_at_every_place_of_its_volley() -> void:
+	var missed := PackedStringArray()
+	for side: Vector2 in [Vector2(700, 0), Vector2(-700, 0), Vector2(0, 700), Vector2(0, -700)]:
+		var zone := make_zone(side, 20.0)
+		for size: int in [1, 2, 3, 4, 5, 12]:
+			for near in size:
+				var points: Array = []
+				for i in size:
+					points.append(side if i == near else -side)
+				var v := _still(points)
+				if size == 12:
+					for i in size:
+						if i != near and i != (near + 1) % size:
+							v.disable_bullet(i) # few are left: only those are measured
+				step_factory()
+				if v.is_bullet_status_enabled(near):
+					missed.append("%d of %d at %s" % [near, size, side])
+				v.clear_all_bullets()
+		zone.free()
+	assert_eq(", ".join(missed), "")
+
+
 # ---- Handlers --------------------------------------------------------------
 
 
