@@ -37,6 +37,7 @@ func before_each() -> void:
 		probes.append([cls, ClassDB.instantiate(cls)])
 	probes.append(["BulletFormation2D", make_formation()])
 	probes.append(["BulletZone2D", make_zone()])
+	probes.append(["BulletTurret2D", make_turret()])
 	var att: BulletAttachment2D = BulletAttachment2D.new()
 	add(att)
 	probes.append(["BulletAttachment2D", att])

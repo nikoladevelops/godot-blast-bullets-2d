@@ -35,13 +35,15 @@ public:
 		LASER_TARGET_MOUSE = 3, // the cursor (read every frame)
 		LASER_TARGET_GLOBAL_POSITION = 4, // laser_target_position
 		LASER_TARGET_NODE_NAME = 5, // each beam: the nearest Node2D named like laser_target_node_name
-		LASER_TARGET_NODE_CHILDREN = 6 // each beam: the nearest Node2D child of laser_target_children_parent_path
+		LASER_TARGET_NODE_CHILDREN = 6, // each beam: the nearest Node2D child of laser_target_children_parent_path
+		LASER_TARGET_TURRET = 7 // the target of the BulletTurret2D this spawner is under (read every frame)
 	};
 
 	Ref<LaserData2D> laser_data;
 	OrphanedLasers orphaned_lasers = ORPHANED_LASERS_FADE_OUT;
 	int max_live_lasers = 0;
 	LaserTargetSource laser_target_source = LASER_TARGET_NONE;
+	bool reads_target_every_frame() const { return laser_target_source == LASER_TARGET_MOUSE || laser_target_source == LASER_TARGET_TURRET; }
 	StringName laser_target_group;
 	StringName laser_target_filter_group;
 	NodePath laser_target_path;
@@ -137,6 +139,7 @@ public:
 	}
 	const char *shot_noun() const override { return "laser"; }
 	bool shots_ignore_despawn_bounds() const override { return laser_data.is_valid() && laser_data->ignore_despawn_bounds; }
+	double get_projectile_speed() const override;
 	int64_t shot_collision_mask() const override { return laser_data.is_valid() ? (int64_t)(uint32_t)laser_data->get_collision_mask() : 0; }
 	bool apply_payload_override(const Variant &value) override;
 

@@ -566,10 +566,10 @@ func test_the_new_sources_gate_their_knobs_and_warn_when_empty() -> void:
 	sp.laser_target_source = LaserSpawner2D.LASER_TARGET_NODE_CHILDREN
 	assert_eq(shown.call(), [false, false, false, true, true, true, true], "Node Children")
 	assert_true("laser_target_source is Node Children but laser_target_children_parent_path is empty: the lasers have no target." in sp.get_setup_warnings(), "empty parent")
-	assert_eq([LaserSpawner2D.LASER_TARGET_NODE_NAME, LaserSpawner2D.LASER_TARGET_NODE_CHILDREN], [5, 6], "serialized ids appended")
+	assert_eq([LaserSpawner2D.LASER_TARGET_NODE_NAME, LaserSpawner2D.LASER_TARGET_NODE_CHILDREN, LaserSpawner2D.LASER_TARGET_TURRET], [5, 6, 7], "serialized ids appended")
 	@warning_ignore("int_as_enum_without_match") # deliberate invalid value: the API must reject it
-	sp.laser_target_source = (7 as LaserSpawner2D.LaserTargetSource)
-	expect_error_sequence(["LaserSpawner2D: laser_target_source must be 0 (None), 1 (Node Group), 2 (Node Path), 3 (Mouse), 4 (Global Position), 5 (Node Name) or 6 (Node Children), keeping the old value."])
+	sp.laser_target_source = (8 as LaserSpawner2D.LaserTargetSource)
+	expect_error_sequence(["LaserSpawner2D: laser_target_source must be 0 (None), 1 (Node Group), 2 (Node Path), 3 (Mouse), 4 (Global Position), 5 (Node Name), 6 (Node Children) or 7 (Turret), keeping the old value."])
 
 
 ## Every beam stays where it fired when the spawner it rode is gone: a lost

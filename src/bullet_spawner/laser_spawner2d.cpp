@@ -80,8 +80,8 @@ void LaserSpawner2D::set_max_live_lasers(int value) {
 }
 
 void LaserSpawner2D::set_laser_target_source(LaserTargetSource value) {
-	if (value < LASER_TARGET_NONE || value > LASER_TARGET_NODE_CHILDREN) {
-		UtilityFunctions::push_error("LaserSpawner2D: laser_target_source must be 0 (None), 1 (Node Group), 2 (Node Path), 3 (Mouse), 4 (Global Position), 5 (Node Name) or 6 (Node Children), keeping the old value.");
+	if (value < LASER_TARGET_NONE || value > LASER_TARGET_TURRET) {
+		UtilityFunctions::push_error("LaserSpawner2D: laser_target_source must be 0 (None), 1 (Node Group), 2 (Node Path), 3 (Mouse), 4 (Global Position), 5 (Node Name), 6 (Node Children) or 7 (Turret), keeping the old value.");
 		return;
 	}
 	if (laser_target_source == value) {
@@ -319,6 +319,12 @@ Array LaserSpawner2D::resolve_laser_targets() const {
 		case LASER_TARGET_GLOBAL_POSITION:
 			out.push_back(laser_target_position);
 			break;
+		case LASER_TARGET_TURRET: {
+			const Variant target = get_turret_target();
+			if (target.get_type() != Variant::NIL) {
+				out.push_back(target);
+			}
+		} break;
 		case LASER_TARGET_NODE_NAME:
 		case LASER_TARGET_NODE_CHILDREN: {
 			// The scans of homing and graze: never into this spawner or a
@@ -577,6 +583,15 @@ int LaserSpawner2D::apply_to_live_lasers(BitField<LiveVolleyGroup> groups) {
 
 // ---- Hooks ------------------------------------------------------------------------------------
 
+double LaserSpawner2D::get_projectile_speed() const {
+	if (laser_data.is_null() || laser_data->type == LaserData2D::LASER_BEAM) {
+		return 0.0;
+	}
+	const BulletFactory2D *factory = get_bullet_factory();
+	const double factory_time = factory != nullptr ? factory->get_time_scale() * factory->mask_time_factor(shot_collision_mask()) : 1.0;
+	return laser_data->speed * get_fired_time_factor() * factory_time;
+}
+
 ShotRefusal2D LaserSpawner2D::shot_preflight(BulletFactory2D *factory) {
 	if (laser_data.is_null()) {
 		return ShotRefusal2D::refuse("LaserSpawner2D::shoot_once: no laser_data assigned.", StringName("no_laser_data"), true);
@@ -667,9 +682,9 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 }
 
 bool LaserSpawner2D::needs_process_owned() const {
-	// The Mouse is read every frame; every other source (a Global Position
+	// The Mouse and the Turret are read every frame; every other source (a Global Position
 	// too: a script may move it) is re-picked on the retarget interval.
-	if (laser_target_source == LASER_TARGET_NONE || !(laser_target_source == LASER_TARGET_MOUSE || laser_retarget_interval_sec > 0.0)) {
+	if (laser_target_source == LASER_TARGET_NONE || !(reads_target_every_frame() || laser_retarget_interval_sec > 0.0)) {
 		return false;
 	}
 	if (aims_at_targets()) {
@@ -693,8 +708,8 @@ bool LaserSpawner2D::process_owned(double delta) {
 	if (laser_target_source == LASER_TARGET_NONE) {
 		return true;
 	}
-	if (laser_target_source == LASER_TARGET_MOUSE) {
-		retarget_live_lasers(); // the cursor, every frame (no user code)
+	if (reads_target_every_frame()) {
+		retarget_live_lasers(); // no user code
 		return true;
 	}
 	if (laser_retarget_interval_sec > 0.0) {
@@ -770,6 +785,9 @@ void LaserSpawner2D::append_setup_warnings(PackedStringArray &r_warnings) const 
 	if (laser_target_source == LASER_TARGET_NODE_CHILDREN && laser_target_children_parent_path.is_empty()) {
 		r_warnings.push_back("laser_target_source is Node Children but laser_target_children_parent_path is empty: the lasers have no target.");
 	}
+	if (laser_target_source == LASER_TARGET_TURRET && is_inside_tree() && BulletTurret2D::above(*this) == nullptr) {
+		r_warnings.push_back("laser_target_source is Turret but the spawner is not under a BulletTurret2D: the lasers have no target.");
+	}
 	if (!mismatch.is_empty() && laser_target_source != LASER_TARGET_NONE) {
 		r_warnings.push_back(mismatch);
 	}
@@ -830,11 +848,11 @@ PackedStringArray LaserSpawner2D::debug_explain_features() const {
 		} else if (laser_target_source == LASER_TARGET_NONE) {
 			out.push_back("Laser Targeting: Track or Lock On without a target source: the beams point along the pattern.");
 		} else {
-			static const char *const sources[] = { "", "the nearest member of the target group", "the node at laser_target_path", "the mouse", "laser_target_position", "the nearest node named like laser_target_node_name", "the nearest child of laser_target_children_parent_path" };
+			static const char *const sources[] = { "", "the nearest member of the target group", "the node at laser_target_path", "the mouse", "laser_target_position", "the nearest node named like laser_target_node_name", "the nearest child of laser_target_children_parent_path", "the target of its BulletTurret2D" };
 			// How the source is read: the mouse every frame, a position as it is
 			// set, node sources at the shot and on the retarget interval.
 			String read = ".";
-			if (laser_target_source == LASER_TARGET_MOUSE) {
+			if (reads_target_every_frame()) {
 				read = ", read every frame.";
 			} else if (laser_target_source != LASER_TARGET_GLOBAL_POSITION && laser_retarget_interval_sec > 0.0) {
 				read = String(", re-picked every ") + String::num(laser_retarget_interval_sec, 2) + " s.";
@@ -905,7 +923,7 @@ void LaserSpawner2D::_bind_methods() {
 	bind_spawner_group(cls, SPAWNER_GROUP_SPIN);
 	bind_spawner_group(cls, SPAWNER_GROUP_RANDOMIZATION, laser_skip);
 	ADD_GROUP("Laser Targeting", "");
-	LASER_SPAWNER_BIND(laser_target_source, INT, PROPERTY_HINT_ENUM, "None,Node Group,Node Path,Mouse,Global Position,Node Name,Node Children")
+	LASER_SPAWNER_BIND(laser_target_source, INT, PROPERTY_HINT_ENUM, "None,Node Group,Node Path,Mouse,Global Position,Node Name,Node Children,Turret")
 	LASER_SPAWNER_BIND(laser_target_group, STRING_NAME, PROPERTY_HINT_NONE, "")
 	LASER_SPAWNER_BIND(laser_target_filter_group, STRING_NAME, PROPERTY_HINT_NONE, "")
 	LASER_SPAWNER_BIND(laser_target_path, NODE_PATH, PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node2D")
@@ -992,6 +1010,7 @@ void LaserSpawner2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(LASER_TARGET_GLOBAL_POSITION);
 	BIND_ENUM_CONSTANT(LASER_TARGET_NODE_NAME);
 	BIND_ENUM_CONSTANT(LASER_TARGET_NODE_CHILDREN);
+	BIND_ENUM_CONSTANT(LASER_TARGET_TURRET);
 }
 
 #undef LASER_SPAWNER_BIND

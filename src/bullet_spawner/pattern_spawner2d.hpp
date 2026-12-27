@@ -743,6 +743,22 @@ public:
 	Dictionary debug_get_movement_state() const;
 	// spawner scale x factory scale, 0 when either is not finite and positive.
 	double get_process_time_scale() const;
+	// Its loop runs in the physics steps (a turret steps with its guns).
+	bool steps_in_physics() const { return effective_process_callback() == PROCESS_PHYSICS; }
+	// px per second of game time its bullets fly at right after a shot, every
+	// time scale included; 0 = at once (beams) or not known.
+	virtual double get_projectile_speed() const { return 0.0; }
+
+	// ---- The BulletTurret2D it is under (the nearest above it), if any ----
+	// Auto fire, bursts and single shots wait while the turret holds its fire;
+	// a burst, a warned shot and a pattern list go through once they started.
+	uint64_t turret_id = 0;
+	bool shot_is_due = false; // part of one of those
+	bool held_by_turret() const;
+	// Whom the turret aims at: a Node2D, a place (Vector2), or null.
+	Variant get_turret_target() const;
+	void find_turret();
+	void leave_turret();
 	bool get_shoot_outside_despawn_bounds() const { return shoot_outside_despawn_bounds; }
 	void set_shoot_outside_despawn_bounds(bool value) { shoot_outside_despawn_bounds = value; }
 	// True while the factory's despawn bounds are on, this spawner may not shoot

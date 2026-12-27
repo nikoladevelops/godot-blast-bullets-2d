@@ -19,16 +19,16 @@
 		@onready var gun: BulletSpawner2D = $Player/BladeGun
 
 		func _ready() -&gt; void:
-		ring.slot_count = 6
-		ring.return_after_sec = 0.8 # they come back like boomerangs
-		gun.formation_path = gun.get_path_to(ring) # fires only while slots are free
-		ring.formation_filled.connect(func() -&gt; void: print("full"))
+		    ring.slot_count = 6
+		    ring.return_after_sec = 0.8 # they come back like boomerangs
+		    gun.formation_path = gun.get_path_to(ring) # fires only while slots are free
+		    ring.formation_filled.connect(func() -&gt; void: print("full"))
 
 		func _unhandled_input(event: InputEvent) -&gt; void:
-		if event.is_action_pressed(&amp;"ui_accept"):
-		ring.launch(0, get_global_mouse_position()) # all of them, at the mouse
-		elif event.is_action_pressed(&amp;"ui_cancel"):
-		ring.recall()
+		    if event.is_action_pressed(&amp;"ui_accept"):
+		        ring.launch(0, get_global_mouse_position()) # all of them, at the mouse
+		    elif event.is_action_pressed(&amp;"ui_cancel"):
+		        ring.recall()
 		[/codeblock]
 	</description>
 	<tutorials>

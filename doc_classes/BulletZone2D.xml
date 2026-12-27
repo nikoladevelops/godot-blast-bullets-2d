@@ -17,13 +17,13 @@
 		@onready var shield: BulletZone2D = $Player/Shield
 
 		func _ready() -&gt; void:
-		shield.response = BulletZone2D.RESPONSE_REFLECT
-		shield.reflect_mode = BulletZone2D.REFLECT_AT_SHOOTER
-		shield.can_hit_mask = 1 # only bullets that can hit layer 1, the player
-		shield.capacity = 20
-		shield.used_up.connect(func() -&gt; void:
-		await get_tree().create_timer(5.0).timeout
-		shield.refill())
+		    shield.response = BulletZone2D.RESPONSE_REFLECT
+		    shield.reflect_mode = BulletZone2D.REFLECT_AT_SHOOTER
+		    shield.can_hit_mask = 1 # only bullets that can hit layer 1, the player
+		    shield.capacity = 20
+		    shield.used_up.connect(func() -&gt; void:
+		        await get_tree().create_timer(5.0).timeout
+		        shield.refill())
 		[/codeblock]
 		To send bullets back as the player's own (so that they hit enemies) set [member reflected_data].
 	</description>

@@ -1627,6 +1627,9 @@
 		<constant name="HOMING_SOURCE_NODE_CHILDREN" value="5" enum="HomingTargetSource">
 			Targets are the Node2D children of [member homing_children_parent_path].
 		</constant>
+		<constant name="HOMING_SOURCE_TURRET" value="6" enum="HomingTargetSource">
+			Chase the target of the [BulletTurret2D] this spawner is under: the missile goes for what the barrel points at. Without a target there the bullets fly straight.
+		</constant>
 		<constant name="HOMING_SELECT_NEAREST" value="0" enum="HomingTargetSelection">
 			Picks the closest nodes to the spawner, up to [member homing_max_targets].
 		</constant>

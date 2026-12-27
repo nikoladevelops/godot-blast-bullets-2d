@@ -842,6 +842,9 @@ bool PatternSpawner2D::shoot_once() {
 		return fail_early((String(get_class()) + "::shoot_once: no BulletFactory2D assigned (bullet_factory_path)."), StringName("no_factory"), true);
 	}
 	warn_if_world_factory_ambiguous(factory);
+	if (!shot_is_due && !shot_pose_active && held_by_turret()) {
+		return fail_early(String(), StringName("no_target"), true);
+	}
 	{
 		const ShotRefusal2D refusal = shot_preflight(factory);
 		if (refusal.refused) {
@@ -1199,6 +1202,7 @@ void PatternSpawner2D::_notification(int p_what) {
 	} else if (p_what == NOTIFICATION_ENTER_TREE) {
 		// The world may differ from the one the factory fallback was found in.
 		world_factory_id = 0;
+		find_turret();
 		fill_assigned_node_paths();
 		// Setters only refresh the process flag inside the tree: settings changed
 		// while out of it (a pooled spawner) take effect on re-entry.
@@ -1210,6 +1214,7 @@ void PatternSpawner2D::_notification(int p_what) {
 		// pause with _process and resume on re-entry. Only the preview gizmo
 		// is dropped (its canvas items are freed at once: one under an
 		// external generator would stay drawn); a re-entry builds a new one.
+		leave_turret();
 		remove_preview_layers();
 		graze_preview_free_item(); // a re-entry may land on another canvas
 		preview.tracked_base = nullptr;
@@ -1288,6 +1293,37 @@ bool PatternSpawner2D::muzzle_outside_despawn_bounds(const BulletFactory2D *fact
 	// when set), so that is where the muzzle sits.
 	const Vector2 muzzle = shot_marker().get_origin() + resolve_spawn_offset_global();
 	return muzzle.x < bounds.position.x || muzzle.y < bounds.position.y || muzzle.x > bounds.position.x + bounds.size.x || muzzle.y > bounds.position.y + bounds.size.y;
+}
+
+void PatternSpawner2D::find_turret() {
+	leave_turret();
+	if (BulletTurret2D *turret = BulletTurret2D::above(*this)) {
+		turret_id = (uint64_t)turret->get_instance_id();
+		turret->add_gun((uint64_t)get_instance_id());
+	}
+}
+
+void PatternSpawner2D::leave_turret() {
+	if (turret_id == 0) {
+		return;
+	}
+	if (BulletTurret2D *turret = Object::cast_to<BulletTurret2D>(ObjectDB::get_instance(ObjectID(turret_id)))) {
+		turret->remove_gun((uint64_t)get_instance_id());
+	}
+	turret_id = 0;
+}
+
+bool PatternSpawner2D::held_by_turret() const {
+	if (turret_id == 0) {
+		return false;
+	}
+	const BulletTurret2D *turret = Object::cast_to<BulletTurret2D>(ObjectDB::get_instance(ObjectID(turret_id)));
+	return turret != nullptr && turret->holds_fire();
+}
+
+Variant PatternSpawner2D::get_turret_target() const {
+	const BulletTurret2D *turret = turret_id != 0 ? Object::cast_to<BulletTurret2D>(ObjectDB::get_instance(ObjectID(turret_id))) : nullptr;
+	return turret != nullptr ? turret->get_target_or_place() : Variant();
 }
 
 double PatternSpawner2D::get_process_time_scale() const {
@@ -1562,7 +1598,15 @@ void PatternSpawner2D::run_frame(double delta) {
 	// anti-spiral contract as the bullet animation timer: a bounded number
 	// of pulls per tick, then resync (drop the remaining hitch backlog)
 	// instead of looping forever.
-	cadence.shoot_time_left -= delta;
+	const bool was_held = cadence.held && cadence.shoot_time_left <= 0.0;
+	if (!was_held) {
+		cadence.shoot_time_left -= delta;
+	}
+	cadence.held = cadence.shoot_time_left <= 0.0 && held_by_turret();
+	if (cadence.held) {
+		cadence.shoot_time_left = 0.0; // loaded: it fires as soon as it may, with nothing to repay
+		return;
+	}
 	int pulls = 0;
 	while (auto_shooting_active() && cadence.shoot_time_left <= 0.0) {
 		cadence.shoot_initial_wait = false;
@@ -1620,6 +1664,10 @@ void PatternSpawner2D::run_frame(double delta) {
 }
 
 void PatternSpawner2D::begin_burst() {
+	if (held_by_turret()) {
+		emit_on2d(this, "volley_skipped", StringName("no_target"));
+		return;
+	}
 	begin_burst_chain(false);
 }
 
@@ -1750,7 +1798,9 @@ void PatternSpawner2D::fire_burst_volley() {
 			// (plain, mirrored, plain, ...) for any burst_count.
 			mirrored = cadence.burst_alternate_mirror && (cadence.burst_shots_fired % 2 == 1);
 			cadence.burst_mirror_next = mirrored;
+			shot_is_due = true;
 			fired = shoot_once();
+			shot_is_due = false;
 			cadence.burst_mirror_next = false;
 			if (serial != cadence.burst_serial || shot_owner_dying()) {
 				return; // a shot handler cancelled, restarted or reset the chain: it owns it
@@ -1803,7 +1853,9 @@ void PatternSpawner2D::fire_burst_volley() {
 		refresh_process_state();
 		return;
 	}
+	shot_is_due = true;
 	shoot_once();
+	shot_is_due = false;
 	refresh_process_state();
 }
 
@@ -2045,7 +2097,9 @@ bool PatternSpawner2D::fire_pattern_list_override(const Variant &entry, const St
 		const double applied_angle = spin.angle_deg;
 		const double applied_spin_phase = spin.phase;
 		snapshot_pattern_state(applied);
+		shot_is_due = caller.is_empty(); // an entry of a running list, not shoot_once_with
 		fired = shoot_once();
+		shot_is_due = false;
 		if (!restore_pattern_state(saved, applied)) {
 			drop_snapshots();
 			return fired; // the restore's dropped Resource freed this spawner

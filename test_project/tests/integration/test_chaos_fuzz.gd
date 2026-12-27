@@ -20,7 +20,8 @@ extends BlastTest
 ## telegraph, spin, randomize and offset their muzzle; operations teleport
 ## bullets, run pattern lists, strike lightning (chains, random shapes, from
 ## inside hits too), sweep beams many turns a second, switch continuous
-## collision, give flying volleys movement patterns, wake
+## collision, give flying volleys movement patterns, put spawners under
+## turrets (which pick by a hostile getter, and get freed with their guns), wake
 ## parked volleys and retarget.
 ## A failure names its seed and step; CHAOS_SEEDS=<n> (environment) runs n
 ## seeds instead of the default set (CHAOS_SEEDS=<a>,<b> runs exactly
@@ -72,6 +73,8 @@ var formation_rng := RandomNumberGenerator.new() # its own rolls: the other oper
 var bullet_zones: Array = []
 var zone_rng := RandomNumberGenerator.new() # the same
 var storm_rng := RandomNumberGenerator.new() # the same
+var turrets: Array = []
+var turret_rng := RandomNumberGenerator.new() # the same
 
 ## User code the plugin runs outside its signals: a bouncing wall's _get
 ## (read in the physics flush and in the drain), a target's get_velocity
@@ -92,6 +95,11 @@ func get_velocity() -> Vector2:
 	if action.is_valid():
 		action.call()
 	return Vector2(40, -20)
+var health: float:
+	get:
+		if action.is_valid():
+			action.call()
+		return position.x
 """
 const HOSTILE_ATTACHMENT := """
 extends BulletAttachment2D
@@ -118,9 +126,10 @@ func before_each() -> void:
 	targets.clear()
 	datas.clear()
 	zones.clear()
+	turrets.clear()
 	skipped_ops = Array(OS.get_environment("CHAOS_SKIP").split(",", false)).map(func(x): return int(x))
 	passive_handlers = OS.get_environment("CHAOS_SKIP_HANDLERS") == "1"
-	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0, "zone_signals": 0, "strikes": 0, "chained": 0}
+	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0, "zone_signals": 0, "strikes": 0, "chained": 0, "turret_signals": 0}
 
 
 ## A spawn data template: `n` bullets of a random shape, features on by roll.
@@ -561,6 +570,68 @@ func _chaos_lightning() -> LaserLightning2D:
 	if storm_rng.randf() < 0.3:
 		l.bend_length = [1.0, 3.0, 5000.0][storm_rng.randi() % 3]
 	return l
+
+
+func _turret_spot() -> Vector2:
+	return Vector2(turret_rng.randf_range(-300, 300), turret_rng.randf_range(-300, 300))
+
+
+func _add_turret() -> void:
+	var turret := BulletTurret2D.new()
+	turret.target_group = TARGET_GROUP
+	turret.pick = turret_rng.randi_range(0, 5) as BulletTurret2D.Pick
+	turret.pick_property = "health"
+	turret.keep_target = turret_rng.randf() < 0.5
+	turret.lead_target = turret_rng.randf() < 0.5
+	turret.search_interval_sec = [0.0, 0.1][turret_rng.randi() % 2]
+	turret.max_range = [0.0, 250.0][turret_rng.randi() % 2]
+	turret.wall_mask = [0, 0xFFFF][turret_rng.randi() % 2]
+	turret.position = _turret_spot()
+	world.add_child(turret)
+	for sig: String in ["target_changed", "locked_on"]:
+		turret.connect(sig, func(_target: Node2D) -> void:
+			stats["turret_signals"] += 1
+			_turret_handler(turret))
+	turrets.append(turret)
+
+
+func _turret_handler(turret: Variant) -> void:
+	if turret_rng.randf() < 0.05 and not passive_handlers and is_instance_valid(turret):
+		match turret_rng.randi_range(0, 5):
+			0: turret.queue_free()
+			1: BulletFactory2D.debug_free_like_release(turret)
+			2: turret.enabled = false
+			3: turret.focus(_turret_spot())
+			4: factory.free_active_bullets_deferred()
+			5: _hostile()
+
+
+func _operate_turret() -> void:
+	turrets = turrets.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
+	if turrets.size() < 3:
+		_add_turret()
+	var turret: BulletTurret2D = turrets[turret_rng.randi() % turrets.size()]
+	var guns := (spawners + laser_spawners).filter(func(s: Variant) -> bool: return is_instance_valid(s) and not s.is_queued_for_deletion())
+	match turret_rng.randi_range(0, 11):
+		0, 1, 2, 3:
+			if not guns.is_empty():
+				var gun: PatternSpawner2D = guns[turret_rng.randi() % guns.size()]
+				gun.reparent(turret if gun.get_parent() != turret else self, false)
+				if gun is LaserSpawner2D:
+					gun.laser_target_source = [LaserSpawner2D.LASER_TARGET_TURRET, LaserSpawner2D.LASER_TARGET_NODE_GROUP][turret_rng.randi() % 2]
+				elif turret_rng.randf() < 0.3:
+					gun.homing_target_source = BulletSpawner2D.HOMING_SOURCE_TURRET
+		4: turret.position = _turret_spot()
+		# Never 0: whatever Godot places under such a parent lands millions of px away once it grows again.
+		5: turret.scale = [Vector2.ONE, Vector2(-1, 1), Vector2(0.5, 3), Vector2(2, 0.5)][turret_rng.randi() % 4]
+		6: turret.arc_degrees = [0.0, 45.0, 270.0, 360.0][turret_rng.randi() % 4]
+		7: turret.enabled = not turret.enabled
+		8:
+			var t: Variant = _live_target()
+			turret.focus([t, _turret_spot(), null][turret_rng.randi() % 3])
+		9: turret.target_source = turret_rng.randi_range(0, 2) as BulletTurret2D.TargetSource
+		10: turret.guns_need_target = not turret.guns_need_target
+		11: turret.free() # its guns go with it
 
 
 func _operate_bullet_zone() -> void:
@@ -1406,6 +1477,7 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	formation_rng.seed = chaos_seed
 	zone_rng.seed = chaos_seed
 	storm_rng.seed = chaos_seed
+	turret_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1433,6 +1505,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_bullet_zone()
 		if step % 2 == 0:
 			_operate_storm()
+		if step % 4 == 2:
+			_operate_turret()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)
@@ -1453,6 +1527,9 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			ls.free()
 	if is_instance_valid(emitter_template):
 		emitter_template.free()
+	for turret: Variant in turrets:
+		if is_instance_valid(turret):
+			turret.free()
 	await idle(2)
 	factory.reset()
 	await idle(2)

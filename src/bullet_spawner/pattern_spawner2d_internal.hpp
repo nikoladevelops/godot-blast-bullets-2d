@@ -28,6 +28,7 @@
 #include "godot_cpp/variant/dictionary.hpp"
 #include "godot_cpp/variant/utility_functions.hpp"
 #include "patterns/shot_randomizer2d.hpp"
+#include "turret/bullet_turret2d.hpp"
 #include <functional>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>

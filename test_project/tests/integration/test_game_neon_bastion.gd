@@ -185,11 +185,14 @@ func test_a_rotated_tower_aims_at_the_creep() -> void:
 	var tower: Node2D = game.tower_on(2)
 	tower.rotation = 1.2
 	var creep := _dummy(game, 2)
+	var shots := []
+	tower.weapon.volley_fired.connect(func(_volley: BulletVolley2D, number: int) -> void: shots.append(number))
 	for i in 120:
 		await physics(1)
 	var wanted: float = (creep.global_position - tower.global_position).angle()
 	assert_lt(absf(angle_difference(tower.head.global_rotation, wanted)), 0.05, "the head points at the creep")
-	assert_true(tower.weapon.shooting_enabled, "and the weapon fires")
+	assert_true((tower.get_node(^"Turret") as BulletTurret2D).is_on_target())
+	assert_gt(shots.size(), 5, "and the weapon fires")
 	await _end(game)
 
 

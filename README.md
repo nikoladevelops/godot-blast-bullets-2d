@@ -78,6 +78,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Homing and orbiting** | Bullets that chase a group, a node, the mouse or a point, with turn rate, delay and range; bullets that circle a target | Homing, Orbiting |
 | **Formations** | Bullets that fly into slots around a node, ride along as a shield, wingmen or a tail, leave on command as a salvo and come back like boomerangs | `BulletFormation2D`, Formation |
 | **Zones** | Areas that answer the bullets they touch: shields that throw them back (as the player's own if you like), parries, bomb rings, bullets into pickups, black holes, wind and time bubbles; nothing is too fast for them | `BulletZone2D` |
+| **Turrets** | A node that finds a target (nearest, weakest, the one that walked farthest...), turns to it, leads it and lets the guns under it shoot only while it points there: towers, tanks, aiming enemies, a mouse-aimed arm | `BulletTurret2D` |
 | **Bounce and ricochet** | Bullets that bounce off walls and bodies (round or flat), with sparks, sounds and the wall's normal | Bounce and Ricochet |
 | **Graze** | Points for near misses: up to four rings around the player | Graze, `GrazeZone2D` |
 | **Flocking (boids)** | Swarms that chase together but keep their distance | Flocking, `BulletFlock2D` |
@@ -559,6 +560,29 @@ add_child(hole)
 - **As your own:** give it `reflected_data` and reflected bullets are replaced by bullets of that data: another look, another collision mask, another damage.
 - **Once:** `enabled = false` and `pulse()` make a parry or a bomb. A growing `radius` makes a shockwave that catches exactly what it passes.
 - **Signals:** `bullets_entered`, `bullets_exited`, `bullets_reflected`, `used_up`.
+</details>
+
+<details>
+<summary><b>Towers and turrets that aim</b> (Turret)</summary>
+
+Put a `BulletTurret2D` on the tower, and the barrel's sprite and any number of spawners under it. It finds a target, turns to it, and its guns hold their fire until it points there; then they shoot at once.
+
+```gdscript
+var turret := BulletTurret2D.new()
+turret.target_group = &"creeps"
+turret.max_range = 220.0
+turret.turn_speed_degrees = 270.0
+turret.lead_target = true                              # aim where the shot will meet it
+turret.pick = BulletTurret2D.PICK_HIGHEST_VALUE        # the creep that walked farthest first
+turret.pick_property = "way_walked"                    # any number the creep's script has
+add_child(turret)
+spawner.reparent(turret)                               # a bullet or laser spawner, or several
+turret.focus(boss)                                     # this one before all others
+```
+
+- **Limits:** `max_range`, `min_range`, an arc it cannot turn out of, and `wall_mask` for a clear line of sight. The editor draws them.
+- **Missiles and locked beams** go for the same target: Homing Target Source or Laser Target Source = Turret.
+- **Signals:** `target_changed`, `locked_on`.
 </details>
 
 <details>

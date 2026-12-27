@@ -10,14 +10,16 @@
 		Every accepted change emits [signal Resource.changed]. Cost: none while the list is empty; with modifiers that change hits, bounces, life time or custom data the spawner fires a private copy of its spawn data, made again only when something changed.
 		[codeblock]
 		var triple_shot := BulletModifiers2D.new()
-		triple_shot.extra_bullets = 2
-		triple_shot.min_bullet_angle_degrees = 6.0
+
+		func _ready() -&gt; void:
+		    triple_shot.extra_bullets = 2
+		    triple_shot.min_bullet_angle_degrees = 6.0
 
 		func pick_up_triple_shot() -&gt; void:
-		$Gun.modifiers.append(triple_shot)
+		    $Gun.modifiers.append(triple_shot)
 
 		func lose_triple_shot() -&gt; void:
-		$Gun.modifiers.erase(triple_shot)
+		    $Gun.modifiers.erase(triple_shot)
 		[/codeblock]
 	</description>
 	<tutorials>

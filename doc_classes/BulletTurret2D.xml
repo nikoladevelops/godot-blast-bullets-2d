@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletTurret2D" inherits="Node2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Turns toward a target and lets the spawners under it shoot only while it points at one.
+	</brief_description>
+	<description>
+		Tower defense towers, turrets, a tank's gun, an enemy that keeps its eye on the player, the arm of a player who aims with the mouse. Put the node on the tower and everything that turns (the barrel's sprite, one or many [BulletSpawner2D] and [LaserSpawner2D] nodes) under it. It turns its own [b]x axis[/b] toward the target, so draw barrels pointing right.
+		- [b]Whom[/b]: the members of [member target_group], one node or the mouse. Among those inside [member max_range], [member arc_degrees] and in sight ([member wall_mask]) [member pick] decides. [method focus] puts one target before all others.
+		- [b]Its guns[/b]: every spawner under it (the nearest turret above a spawner counts) holds its fire until the turret has a target and points at it ([member fire_angle_degrees]), then shoots at once and goes on with its own interval. Nothing is repaid for the time it waited. A burst, a warned shot and a pattern list go through once they began. [method PatternSpawner2D.shoot_once] and [method PatternSpawner2D.begin_burst] are refused meanwhile ([signal PatternSpawner2D.volley_skipped] with [code]"no_target"[/code]).
+		- [b]Moving targets[/b]: [member lead_target] aims where the bullets will meet them.
+		- [b]Missiles and locked beams[/b] go for the same target with [constant BulletSpawner2D.HOMING_SOURCE_TURRET] and [constant LaserSpawner2D.LASER_TARGET_TURRET].
+		It runs on the time of its first gun: a slowed or frozen bullet world slows or freezes it too.
+		[codeblock]
+		# A tower: BulletTurret2D with a Sprite2D and a BulletSpawner2D under it.
+		@onready var turret: BulletTurret2D = $Turret
+
+		func _ready() -&gt; void:
+		    turret.target_group = &amp;"creeps"
+		    turret.max_range = 220.0
+		    turret.lead_target = true
+		    # The creep that walked farthest first (a property of the creep's script).
+		    turret.pick = BulletTurret2D.PICK_HIGHEST_VALUE
+		    turret.pick_property = "way_walked"
+		    turret.target_changed.connect(func(creep: Node2D) -&gt; void: print("aims at ", creep))
+		[/codeblock]
+		Cost: turrets that search in the same frame share one walk over the group.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="debug_get_preview" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				What the outline draws: [code]alive[/code], [code]visible[/code], [code]points[/code] and [code]draws[/code] (how often it was drawn). For tests and debugging.
+			</description>
+		</method>
+		<method name="focus">
+			<return type="void" />
+			<param index="0" name="target" type="Variant" />
+			<description>
+				Puts one target before all others while the turret can reach it: a [Node2D] (in no group if you like), a [Vector2] (a place) or [code]null[/code] to choose by itself again. While the focus is out of range, out of the arc or behind a wall the turret takes another one. It ends by itself when the node is freed.
+			</description>
+		</method>
+		<method name="get_aim_position" qualifiers="const">
+			<return type="Vector2" />
+			<description>
+				Where it aims: the target, or the place ahead of it with [member lead_target]. Stays where it was without a target.
+			</description>
+		</method>
+		<method name="get_focus" qualifiers="const">
+			<return type="Variant" />
+			<description>
+				What [method focus] set: a [Node2D], a [Vector2] or [code]null[/code].
+			</description>
+		</method>
+		<method name="get_guns" qualifiers="const">
+			<return type="Node2D[]" />
+			<description>
+				The spawners it holds: all under it that have no nearer turret above them, in the order they entered the tree. The first one decides the time it runs on and, for [member lead_target], how fast the bullets are.
+			</description>
+		</method>
+		<method name="get_setup_warnings" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The warnings the editor shows for this node (missing or contradicting settings), readable from a script.
+			</description>
+		</method>
+		<method name="get_target" qualifiers="const">
+			<return type="Node2D" />
+			<description>
+				The node it aims at. [code]null[/code] without a target, and when it aims at a place or the mouse (see [method has_target]).
+			</description>
+		</method>
+		<method name="has_target" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether it has a target: a node, a place or the mouse.
+			</description>
+		</method>
+		<method name="is_on_target" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether it has a target and points at it: its guns may shoot.
+			</description>
+		</method>
+		<method name="rest_here">
+			<return type="void" />
+			<description>
+				Makes the direction it has now its rest direction: the middle of its arc and where [member return_to_rest] turns it. Until then it is the direction it had when it entered the tree for the first time.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="arc_degrees" type="float" setter="set_arc_degrees" getter="get_arc_degrees" default="360.0">
+			How far around its rest direction it can turn, in degrees: 90 reaches 45 to each side. It never turns through the part that is left out, and never picks a target there. 360 = all around.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			The switch. Off, it neither searches nor turns and its spawners shoot like any others.
+		</member>
+		<member name="filter_group" type="StringName" setter="set_filter_group" getter="get_filter_group" default="&amp;&quot;&quot;">
+			If set, only members of [member target_group] that are in this group too are targets.
+		</member>
+		<member name="fire_angle_degrees" type="float" setter="set_fire_angle_degrees" getter="get_fire_angle_degrees" default="8.0">
+			How exactly it has to point at the target before its guns shoot, in degrees to each side.
+		</member>
+		<member name="guns_need_target" type="bool" setter="set_guns_need_target" getter="get_guns_need_target" default="true">
+			Its spawners shoot only while [method is_on_target]. Off, they shoot whenever they like and the turret only turns them.
+		</member>
+		<member name="keep_target" type="bool" setter="set_keep_target" getter="get_keep_target" default="true">
+			Stays with its target until that one is gone, out of reach or out of sight. Off, it picks again every [member search_interval_sec].
+		</member>
+		<member name="lead_speed" type="float" setter="set_lead_speed" getter="get_lead_speed" default="0.0">
+			How fast the shots fly, for [member lead_target]. 0 = as fast as the first bullet of its first gun, with every modifier and time scale (beams: no lead).
+		</member>
+		<member name="lead_target" type="bool" setter="set_lead_target" getter="get_lead_target" default="false">
+			Aims at where a moving target will be when the shot arrives. The speed of the target is measured, whatever moves it, so the first shot waits one physics frame. A target that is faster than the bullets and flies away is aimed at where it is.
+		</member>
+		<member name="max_range" type="float" setter="set_max_range" getter="get_max_range" default="0.0">
+			Targets farther away than this are out of reach. 0 = no limit.
+		</member>
+		<member name="min_range" type="float" setter="set_min_range" getter="get_min_range" default="0.0">
+			Targets nearer than this are out of reach (a mortar).
+		</member>
+		<member name="pick" type="int" setter="set_pick" getter="get_pick" enum="BulletTurret2D.Pick" default="0">
+			Which of the targets in reach it takes.
+		</member>
+		<member name="pick_property" type="String" setter="set_pick_property" getter="get_pick_property" default="&quot;&quot;">
+			The number of the targets that [constant PICK_HIGHEST_VALUE] and [constant PICK_LOWEST_VALUE] compare: any property, also one of their script, or a part of one ([code]"health"[/code], [code]"position:y"[/code]). Targets without such a number are taken last.
+		</member>
+		<member name="preview_color" type="Color" setter="set_preview_color" getter="get_preview_color" default="Color(1, 0.75, 0.3, 0.8)">
+			The color of the outline.
+		</member>
+		<member name="preview_during_runtime" type="bool" setter="set_preview_during_runtime" getter="get_preview_during_runtime" default="false">
+			Draws it in the running game too (the range of a selected tower).
+		</member>
+		<member name="preview_enabled" type="bool" setter="set_preview_enabled" getter="get_preview_enabled" default="true">
+			Draws range, minimum range and arc in the editor.
+		</member>
+		<member name="preview_z_as_relative" type="bool" setter="set_preview_z_as_relative" getter="get_preview_z_as_relative" default="true">
+			Whether [member preview_z_index] is relative to the node's own z index.
+		</member>
+		<member name="preview_z_index" type="int" setter="set_preview_z_index" getter="get_preview_z_index" default="4000">
+			The z index of the outline.
+		</member>
+		<member name="return_to_rest" type="bool" setter="set_return_to_rest" getter="get_return_to_rest" default="false">
+			Turns back to its rest direction without a target. Off, it stays as it is.
+		</member>
+		<member name="search_interval_sec" type="float" setter="set_search_interval_sec" getter="get_search_interval_sec" default="0.1">
+			How often it looks for a target (and whether the one it has is still in sight), in seconds of its guns' time. A target that is gone or out of reach is replaced at once. 0 = every frame.
+		</member>
+		<member name="target_group" type="StringName" setter="set_target_group" getter="get_target_group" default="&amp;&quot;&quot;">
+			The group its targets are in ([constant SOURCE_NODE_GROUP]): [Node2D] nodes, never the turret itself, its owner or its parts.
+		</member>
+		<member name="target_path" type="NodePath" setter="set_target_path" getter="get_target_path" default="NodePath(&quot;&quot;)">
+			The node it aims at ([constant SOURCE_NODE_PATH]).
+		</member>
+		<member name="target_source" type="int" setter="set_target_source" getter="get_target_source" enum="BulletTurret2D.TargetSource" default="0">
+			Where its targets come from.
+		</member>
+		<member name="turn_speed_degrees" type="float" setter="set_turn_speed_degrees" getter="get_turn_speed_degrees" default="360.0">
+			How fast it turns, in degrees per second. 0 = at once.
+		</member>
+		<member name="wall_mask" type="int" setter="set_wall_mask" getter="get_wall_mask" default="0">
+			The physics layers it cannot see through: a target behind one of these bodies is out of sight. The target itself, its body and its parts hide nothing. 0 = it sees through everything.
+		</member>
+	</members>
+	<signals>
+		<signal name="locked_on">
+			<param index="0" name="target" type="Node2D" />
+			<description>
+				It points at its target now, after it did not or after another one. [param target] is [code]null[/code] for a place or the mouse.
+			</description>
+		</signal>
+		<signal name="target_changed">
+			<param index="0" name="target" type="Node2D" />
+			<description>
+				It has another target, or none any more: [param target] is [code]null[/code] then, and for a place or the mouse.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="SOURCE_NODE_GROUP" value="0" enum="TargetSource">
+			The members of [member target_group].
+		</constant>
+		<constant name="SOURCE_NODE_PATH" value="1" enum="TargetSource">
+			The node at [member target_path].
+		</constant>
+		<constant name="SOURCE_MOUSE" value="2" enum="TargetSource">
+			The mouse, followed every frame.
+		</constant>
+		<constant name="PICK_NEAREST" value="0" enum="Pick">
+			The nearest one.
+		</constant>
+		<constant name="PICK_FARTHEST" value="1" enum="Pick">
+			The farthest one.
+		</constant>
+		<constant name="PICK_LEAST_TURN" value="2" enum="Pick">
+			The one it has to turn least for.
+		</constant>
+		<constant name="PICK_HIGHEST_VALUE" value="3" enum="Pick">
+			The one with the highest [member pick_property] (the strongest, the one that walked farthest).
+		</constant>
+		<constant name="PICK_LOWEST_VALUE" value="4" enum="Pick">
+			The one with the lowest [member pick_property] (the weakest).
+		</constant>
+		<constant name="PICK_RANDOM" value="5" enum="Pick">
+			Any one.
+		</constant>
+	</constants>
+</class>

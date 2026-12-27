@@ -272,7 +272,7 @@ void BulletSpawner2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "homing_mode", PROPERTY_HINT_ENUM, "Shared,Per Bullet"), "set_homing_mode", "get_homing_mode");
 	ClassDB::bind_method(D_METHOD("get_homing_target_source"), &BulletSpawner2D::get_homing_target_source);
 	ClassDB::bind_method(D_METHOD("set_homing_target_source", "value"), &BulletSpawner2D::set_homing_target_source);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "homing_target_source", PROPERTY_HINT_ENUM, "Node Group,Mouse,Global Position,Node Path,Node Name,Node Children"), "set_homing_target_source", "get_homing_target_source");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "homing_target_source", PROPERTY_HINT_ENUM, "Node Group,Mouse,Global Position,Node Path,Node Name,Node Children,Turret"), "set_homing_target_source", "get_homing_target_source");
 	ClassDB::bind_method(D_METHOD("get_homing_node_group"), &BulletSpawner2D::get_homing_node_group);
 	ClassDB::bind_method(D_METHOD("set_homing_node_group", "value"), &BulletSpawner2D::set_homing_node_group);
 	ADD_PROPERTY(PropertyInfo(Variant::STRING_NAME, "homing_node_group"), "set_homing_node_group", "get_homing_node_group");
@@ -430,6 +430,7 @@ void BulletSpawner2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(HOMING_SOURCE_NODE_PATH);
 	BIND_ENUM_CONSTANT(HOMING_SOURCE_NODE_NAME);
 	BIND_ENUM_CONSTANT(HOMING_SOURCE_NODE_CHILDREN);
+	BIND_ENUM_CONSTANT(HOMING_SOURCE_TURRET);
 	BIND_ENUM_CONSTANT(HOMING_SELECT_NEAREST);
 	BIND_ENUM_CONSTANT(HOMING_SELECT_RANDOM);
 	BIND_ENUM_CONSTANT(HOMING_SELECT_FIRST);

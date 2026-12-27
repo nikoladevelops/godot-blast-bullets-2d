@@ -33,6 +33,7 @@
 #include "laser/laser_volley2d.hpp"
 #include "pooling/volley_pool_key2d.hpp"
 #include "targets/bullet_targets2d.hpp"
+#include "turret/bullet_turret2d.hpp"
 #include "zone/bullet_zone2d.hpp"
 
 // Factory
@@ -156,6 +157,7 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(BulletFactory2D)
 	GDREGISTER_CLASS(BulletFormation2D)
 	GDREGISTER_CLASS(BulletZone2D)
+	GDREGISTER_CLASS(BulletTurret2D)
 
 	// Debugger
 	GDREGISTER_CLASS(BulletVolleyDebugger2D)

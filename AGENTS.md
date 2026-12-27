@@ -49,6 +49,7 @@ is not an explanation; skipping a step is.
 |  |  | 34 | Collision culling (sleeping hitboxes), and why the simulation is not on the GPU |
 |  |  | 35 | Formations (BulletFormation2D: slots, launch, return) |
 |  |  | 36 | Zones (BulletZone2D: clear, reflect, pickups, fields); property tables of plugin nodes |
+|  |  | 37 | Turrets (BulletTurret2D: picking, turning, leading, guns that hold fire) |
 
 ## 0. Golden rules
 
@@ -936,6 +937,7 @@ src/
   factory/bullet_factory2d_formation.cpp  the formation pass (after the flock pass), its signals after the volleys, bind / release (§35)
   factory/bullet_factory2d_zone.cpp       the zone pass: fields before the volleys move, the answers after them, pulses (§36)
   formation/   BulletFormation2D (the node), FormationState2D (who has which slot), formation_layout2d (where the slots are), formation_properties2d.inc (§35)
+  turret/      BulletTurret2D (the node), turret_math2d (lead, arc), turret_properties2d.inc (§37)
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
@@ -1440,6 +1442,7 @@ replayed once on resume.
 | One bullet per formation slot at every moment (a frozen bullet's slot may be given away: woken, it takes a free one or flies on), a seated bullet stands exactly on its slot, counts read from the bullets, and formation bullets hit exactly what plain Area2Ds at the same places hit | `formation/test_formation_chaos`, `formation/test_formation_collisions` |
 | Formation signals come once per physics frame after the volleys moved, never for a bullet that is gone or was woken since; a launch from a script is announced with the next sweep | `formation/test_formation_contract` |
 | A held bullet does not age (`hold_life_time`), fall, steer or leave through the despawn bounds; launched it is an ordinary bullet without its old fall speed and flies exactly at its aim (inherited drift made up for) | `formation/test_formation_motion`, `formation/test_formation_launch` |
+| Guns under a `BulletTurret2D` (the nearest one above them, found at ENTER_TREE) wait loaded while it holds their fire: no skip signal, no backlog, the first shot in the frame of the lock. What began goes on: burst chains, warned shots, list entries (`shot_is_due`). `shoot_once`, `shoot_once_with` and `begin_burst` are refused (`volley_skipped("no_target")`), `shoot_from` is not | `turret/test_turret_guns` |
 | A `BulletZone2D` meets exactly the bullets whose way since its last look touches the way it moved, grew and turned (any speed; checked against a brute-force walk); a teleport, a wake, a new life, `reset_sweep()` and a re-entered tree are no way | `zone/test_zone_sweep` |
 | Nothing that comes from outside is ever inside a Reflect zone after its look, however the zone moves and turns: a bullet flying in is turned by its TOTAL velocity (fall and drift included), one the edge catches up with is placed on it; bullets that begin inside leave freely | `zone/test_zone_reflect` (`SHIELD_SEEDS`) |
 | Zone signals come before the answer (a handler may spare or take bullets out), every answer names only bullets still in the life that met the zone; a refused `reflected_data` or pickup costs no bullet and reports once | `zone/test_zone_responses`, `zone/test_zone_contract` |
@@ -2964,3 +2967,21 @@ setter, `ROW_GROUP`: name, hint, check, refusal text) that expands into
 declarations, checked setters ("<Class>: <prop> ..., keeping the old value.",
 same value = no-op) and binds; `core/node_preview2d.hpp` holds the preview
 switches such a node shares. Formations and zones use them; a new node does too.
+
+## 37. Turrets (`BulletTurret2D`, `src/turret/`)
+
+"Find a target, turn to it, shoot while on it" for any spawner under the node.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Node | `turret/bullet_turret2d.*`, `turret_properties2d.inc` | `run_frame`: is the target still there and in reach (every frame), search (every `search_interval_sec`, at once when it is gone), measure its speed, turn, report. Runs in the same callback as its first gun (`steps_in_physics`), before it (a parent processes first), on its gun's time |
+| Whom | `search`, `call_roll`, `in_range`, `sees` | the focus first, then `TargetSource`. A group is walked once per frame for all turrets (`roll_calls`, static, dropped with the last turret: it holds StringNames). THE target filter, never itself, its ancestors or its parts. `pick_property` is user code (`read_values`: guarded, everything re-read by id after it) |
+| Math | `turret/turret_math2d.hpp` | `seconds_to_meet2d` (lead, counts the barrel's length), `turn_in_arc2d` (never through the part the arc leaves out). Angles are the node's own `rotation`, measured in its parent's frame: any turned, scaled or mirrored parent |
+| Guns | `PatternSpawner2D::find_turret` / `held_by_turret` / `get_turret_target` | `ShotCadence2D::held` keeps a due shot loaded; the check costs one id lookup per due shot, nothing without a turret |
+| Same target | `HOMING_SOURCE_TURRET`, `LASER_TARGET_TURRET` | no target: they fly straight, no warning; no turret above: one warning |
+
+The speed of a target is measured per PHYSICS frame, whatever moves it, and
+averaged; until it is known a leading turret is not on target (a first shot
+without it would miss). Picking the same target again keeps the measurement.
+Tests: `test_project/tests/turret/`. A new pick = the next enum id + a case in
+`search`.

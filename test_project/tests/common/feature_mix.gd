@@ -32,7 +32,7 @@ const FEATURES := [
 	# steering
 	"homing", "orbit", "flock", "retarget", "aimed", "follow", "formation",
 	# collision
-	"bounce", "hits", "graze", "clash", "zone",
+	"bounce", "hits", "graze", "clash", "zone", "ccd", "lightning",
 	# lifecycle
 	"lifetime_short", "lifetime_handler", "split", "despawn_bounds", "area_clear", "teleport",
 	"freeze_wake", "park", "pickups", "timers", "orphan", "life_times", "emitter",
@@ -42,6 +42,7 @@ const FEATURES := [
 	"sound",
 	# spawner
 	"burst", "telegraph", "spin", "muzzle_offset", "pattern_list", "spawner_movement", "max_live_bullets", "modifiers",
+	"turret",
 ]
 ## A feature that only works with others on.
 const NEEDS := {"orbit": ["homing"], "retarget": ["homing"], "inherited_velocity": ["spawner_movement"]}
@@ -82,6 +83,8 @@ var path: Path2D
 var pickup: BulletPickupData2D
 var formation: BulletFormation2D
 var shield: BulletZone2D # "zone": it reflects
+var turret: BulletTurret2D
+var coils: Array = [] # "lightning" jumps along them
 var volleys: Array = [] # every volley seen (fired, split, converted)
 var lasers: Array = [] # every laser the emitter feature fired
 var parked: Array = []
@@ -169,6 +172,18 @@ func _build_world() -> void:
 		col.shape = box
 		area.add_child(col)
 		world.add_child(area)
+	if has("ccd"): # far thinner than one tick of flight
+		world.add_child(_body(Vector2(0, -60), Vector2(6000, 2), 4)) # layer 3
+	if has("lightning"):
+		for at: Vector2 in [Vector2(90, 20), Vector2(130, -10), Vector2(170, 20)]:
+			var coil := Area2D.new()
+			coil.position = at
+			coil.collision_layer = 16 # layer 5: only the lightning's
+			var shape := CollisionShape2D.new()
+			shape.shape = B.make_circle_shape(8.0)
+			coil.add_child(shape)
+			world.add_child(coil)
+			coils.append(coil)
 	if has("spawner_movement"):
 		path = Path2D.new()
 		path.curve = Curve2D.new()
@@ -201,6 +216,11 @@ func _data() -> BulletVolleyData2D:
 	if has("hits"):
 		mask.append(3)
 		d.bullet_max_collision_count = rng.randi_range(1, 3)
+	if has("ccd"):
+		d.continuous_collision = true
+		if not has("hits"):
+			mask.append(3)
+			d.bullet_max_collision_count = 1
 	if has("bounce"):
 		mask.append(4)
 		d.set_bounce_mask_from_array([4])
@@ -231,6 +251,18 @@ func _ramp(a: float, b: float, seconds: float) -> Curve:
 func _configure() -> void:
 	var sp := spawner
 	var d := data
+	if has("turret"): # first: paths are resolved from where the spawner is
+		turret = BulletTurret2D.new()
+		turret.target_group = TARGET_GROUP
+		turret.turn_speed_degrees = 240.0
+		turret.lead_target = seed_value % 3 == 0
+		turret.keep_target = seed_value % 2 == 0
+		turret.fire_angle_degrees = 20.0
+		turret.locked_on.connect(func(_target) -> void: _stat("locks"))
+		world.add_child(turret)
+		sp.reparent(turret, false)
+	if has("ccd"):
+		d.shared_bullet_speed_data = B.make_speed(1500.0, 1500.0, 0.0) # 25 px a tick
 	if has("speed_curve"):
 		_curves().movement_speed_curve = _ramp(90.0, 260.0, 1.0)
 		curves.movement_use_unit_curve = false
@@ -267,6 +299,8 @@ func _configure() -> void:
 		# A fixed retarget phase: the default staggers spawners by instance id,
 		# so two runs would retarget on different ticks (and diverge).
 		sp.homing_retarget_phase = 0.1
+		if has("turret") and seed_value % 2 == 1:
+			sp.homing_target_source = BulletSpawner2D.HOMING_SOURCE_TURRET
 		sp.set_homing_enabled(true)
 	if has("orbit"):
 		sp.orbiting_radius = 40.0
@@ -317,6 +351,10 @@ func _configure() -> void:
 		world.add_child(formation)
 		sp.formation_path = sp.get_path_to(formation)
 		sp.formation_fill_only = seed_value % 2 == 0
+	if has("lightning"):
+		_link(factory, "laser_hit", func(target, _l, _b, _at) -> void:
+			if coils.has(target):
+				_stat("struck:%d" % coils.find(target)))
 	if has("retarget"):
 		sp.homing_retarget_interval_sec = 0.2
 		sp.retarget_applied.connect(func(_n) -> void: _stat("retargets"))
@@ -502,6 +540,12 @@ func _seen(v: Object) -> void:
 
 func _on_fired(v: BulletVolley2D, _n: int) -> void:
 	_stat("fired")
+	if has("turret") and not turret.is_on_target():
+		_stat("fired_off_target")
+	if has("lightning"):
+		var bolt := LaserData2D.create_preset(LaserData2D.PRESET_CHAIN_LIGHTNING)
+		bolt.collision_mask = 16
+		lasers.append(factory.strike_lightning(spawner, coils[0], bolt))
 	if v.get_amount_bullets() == N + 3:
 		_stat("upgraded_shots")
 	_seen(v)
@@ -635,6 +679,12 @@ func _evidence(f: String) -> String:
 			ok = int(stats.get("clashes", 0)) > 0
 		"zone":
 			ok = int(stats.get("zone_entered", 0)) > 0 and int(stats.get("zone_reflected", 0)) > 0 and int(c.get("disable:clear", 0)) > 0
+		"ccd":
+			ok = int(c.get("disable:hit", 0)) > 0 and int(stats.get("went_through", 0)) == 0
+		"lightning":
+			ok = range(3).all(func(i: int) -> bool: return int(stats.get("struck:%d" % i, 0)) == int(stats.get("fired", -1)))
+		"turret":
+			ok = int(stats.get("locks", 0)) > 0 and int(stats.get("fired", 0)) == 3 and int(stats.get("fired_off_target", 0)) == 0
 		"retarget":
 			ok = int(stats.get("retargets", 0)) > 0
 		"follow":
@@ -873,6 +923,8 @@ func _sample() -> void:
 				if step.length() > 0.5 and dir.length() > 0.5:
 					_samples["path_bend"] = maxf(float(_samples.get("path_bend", 0.0)), absf(angle_difference(step.angle(), dir.angle())))
 			_last_origin[okey] = transform_value.origin
+			if has("ccd") and transform_value.origin.y < -70.0:
+				_stat("went_through")
 			_samples["facing_offset"] = maxf(float(_samples.get("facing_offset", 0.0)), absf(angle_difference(transform_value.x.angle(), dir.angle())))
 			_samples["drift"] = maxf(float(_samples.get("drift", 0.0)), v.get_inherited_velocity_offset().length())
 			if v.bullet_is_orbiting_locked(i):

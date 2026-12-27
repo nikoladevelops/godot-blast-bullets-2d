@@ -1,9 +1,9 @@
 extends Node2D
-## One tower. Its Weapon child is a BulletSpawner2D or a LaserSpawner2D set up
-## in the inspector (open any scene in towers/: a bullet weapon's Orphaned
-## Volleys is Clear, so a sold tower takes its bullets along); this script only
-## - turns the head and the weapon toward the nearest creep in range,
-## - lets the weapon fire while there is one (shooting_enabled),
+## One tower, set up in the inspector (open any scene in towers/). Its Turret, a
+## BulletTurret2D, finds a creep in range and turns to it with the head and the
+## weapon under it, which fires only while it points at one. The Weapon is a
+## BulletSpawner2D or a LaserSpawner2D (a bullet weapon's Orphaned Volleys is
+## Clear, so a sold tower takes its bullets along). This script only
 ## - applies the damage: the weapon's hits arrive on the weapon's own signals,
 ## - raises the stats when the tower is upgraded (tier 1 -> 3).
 
@@ -12,7 +12,6 @@ const Juice := preload("res://examples/common/juice.gd")
 @export var display_name := "Tower"
 @export_multiline var about := ""
 @export var cost := 100
-@export var range_px := 190.0
 ## Damage per hit at tier 1, 2 and 3.
 @export var damage := PackedInt32Array([1, 2, 3])
 ## Seconds between shots at tier 1, 2 and 3.
@@ -20,15 +19,15 @@ const Juice := preload("res://examples/common/juice.gd")
 ## Bullets (or beams) per shot at tier 1, 2 and 3.
 @export var amount := PackedInt32Array([1, 1, 1])
 @export var heads: Array[Texture2D] = []
-## Off for a tower that does not aim (the Halo's orbiting shield).
-@export var aims := true
-@export var turn_speed_degrees := 540.0
 
+## How far it reaches (the Turret's Max Range).
+var range_px: float:
+	get:
+		return ($Turret as BulletTurret2D).max_range
 var tier := 1
 var spent := 0
-var target: Area2D
-@onready var head: Sprite2D = $Head
-@onready var weapon: Node2D = $Weapon
+@onready var head: Sprite2D = $Turret/Head
+@onready var weapon: Node2D = $Turret/Weapon
 
 
 func _ready() -> void:
@@ -38,30 +37,6 @@ func _ready() -> void:
 	else:
 		weapon.laser_hit.connect(_on_laser_hit)
 	_apply_tier()
-
-
-func _physics_process(delta: float) -> void:
-	target = _nearest_creep()
-	if not aims:
-		return
-	if target != null:
-		# Global angles: a tower placed rotated still aims where the creep is.
-		var wanted := (target.global_position - global_position).angle()
-		head.global_rotation = rotate_toward(head.global_rotation, wanted, deg_to_rad(turn_speed_degrees) * delta)
-		weapon.global_rotation = head.global_rotation
-	# Fire only at something, and only once the barrel points at it.
-	weapon.shooting_enabled = target != null and absf(angle_difference(head.global_rotation, (target.global_position - global_position).angle())) < 0.35
-
-
-func _nearest_creep() -> Area2D:
-	var best: Area2D = null
-	var best_d := range_px * range_px
-	for creep: Area2D in get_tree().get_nodes_in_group(&"creep"):
-		var d := global_position.distance_squared_to(creep.global_position)
-		if d < best_d:
-			best_d = d
-			best = creep
-	return best
 
 
 func upgrade_cost() -> int:

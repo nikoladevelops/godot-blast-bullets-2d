@@ -84,7 +84,8 @@ public:
 		HOMING_SOURCE_GLOBAL_POSITION, // chase homing_global_position (snapshot per volley)
 		HOMING_SOURCE_NODE_PATH, // chase the Node2D at homing_target_path
 		HOMING_SOURCE_NODE_NAME, // chase Node2Ds whose name matches homing_node_name
-		HOMING_SOURCE_NODE_CHILDREN // chase Node2D children of homing_children_parent_path
+		HOMING_SOURCE_NODE_CHILDREN, // chase Node2D children of homing_children_parent_path
+		HOMING_SOURCE_TURRET // chase the target of the BulletTurret2D this spawner is under
 	};
 
 	// Which of the detected nodes become targets (node-group source).
@@ -605,6 +606,7 @@ public:
 	void append_setup_warnings(PackedStringArray &r_warnings) const override;
 	real_t preview_collision_ring_radius() const override;
 	bool shots_ignore_despawn_bounds() const override;
+	double get_projectile_speed() const override;
 	int64_t shot_collision_mask() const override { return spawn_data.is_valid() ? modifier_sum.collision_mask((int64_t)(uint32_t)spawn_data->get_collision_mask()) : 0; }
 	bool pattern_modified() const override { return modifier_sum.changes_pattern(); }
 	void modify_pattern(PatternKnobs2D &knobs) const override { modifier_sum.apply_to_pattern(knobs); }

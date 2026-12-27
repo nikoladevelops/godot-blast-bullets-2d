@@ -1,6 +1,6 @@
 extends BlastTest
-## Every ```gdscript block of README.md and QUICKSTART.md compiles against the
-## real plugin classes: the names a snippet assumes from the reader's game
+## Every ```gdscript block of README.md and QUICKSTART.md and every [codeblock]
+## of the class docs (doc_classes/) compiles against the real plugin classes: the names a snippet assumes from the reader's game
 ## (`spawner`, `factory`, `player`, ...) are TYPED variables here, so a
 ## misspelled property, method, constant or signal is a compile error that
 ## names the block. Behavior of the snippets is pinned by test_readme_examples.
@@ -13,6 +13,7 @@ var spawner: BulletSpawner2D
 var factory: BulletFactory2D
 var player: Node2D
 var boss: Node2D
+var boss_spawner: BulletSpawner2D
 var volley: BulletVolley2D
 var data: BulletVolleyData2D
 var laser: LaserVolley2D
@@ -21,15 +22,47 @@ var sparks: BulletSpawner2D
 var player_gun: BulletSpawner2D
 var coin: BulletPickupData2D
 var score: int
+var laser_data: LaserData2D
+var tower: Node2D
+var enemy: Node2D
+var chest: Node2D
+var push: Vector2
+var at: Vector2
+const PLAYER_LAYER := 1
+var EXPLOSION: EffectLayerData2D
 func spawn_spark(_at: Vector2, _normal: Vector2) -> void: pass
 func _next_phase() -> void: pass
 """
+
+
+## The documents, repository paths.
+func _docs() -> Array:
+	var out := DOCS.duplicate()
+	for file in DirAccess.get_files_at(ProjectSettings.globalize_path("res://").path_join("../doc_classes")):
+		if file.ends_with(".xml"):
+			out.append("doc_classes/" + file)
+	return out
+
+
+## The [codeblock]s of a class doc, as Godot's help shows them: without the
+## tabs the XML is indented with (nesting is written in spaces: Godot's doc tool
+## drops extra tabs).
+func _xml_blocks(file_name: String, text: String) -> Array:
+	var out := []
+	for m in RegEx.create_from_string("(?s)\\[codeblock\\]\\n(.*?)\\[/codeblock\\]").search_all(text):
+		var code := PackedStringArray()
+		for line in m.get_string(1).xml_unescape().split("\n"):
+			code.append(line.lstrip("\t").replace("    ", "\t"))
+		out.append({"where": "%s:%d" % [file_name, text.substr(0, m.get_start()).count("\n") + 1], "code": "\n".join(code)})
+	return out
 
 
 func _blocks(file_name: String) -> Array:
 	var path := ProjectSettings.globalize_path("res://").path_join("..").path_join(file_name)
 	var text := FileAccess.get_file_as_string(path)
 	assert_ne(text, "", "read " + file_name)
+	if file_name.ends_with(".xml"):
+		return _xml_blocks(file_name, text)
 	var out := []
 	var lines := text.split("\n")
 	var i := 0
@@ -108,7 +141,7 @@ func _unknown_members(code: String) -> Array:
 
 func test_every_docs_snippet_names_only_real_members() -> void:
 	var unknown := []
-	for doc in DOCS:
+	for doc: String in _docs():
 		for block in _blocks(doc):
 			for name in _unknown_members(block.code):
 				unknown.append("%s %s" % [block.where, name])
@@ -118,7 +151,7 @@ func test_every_docs_snippet_names_only_real_members() -> void:
 func test_every_docs_snippet_compiles_against_the_plugin() -> void:
 	var broken := []
 	var count := 0
-	for doc in DOCS:
+	for doc: String in _docs():
 		for block in _blocks(doc):
 			count += 1
 			var script := GDScript.new()

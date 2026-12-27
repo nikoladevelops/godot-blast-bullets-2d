@@ -13,8 +13,8 @@ namespace BlastBullets2D {
 namespace {
 
 const char *homing_source_name2d(int source) {
-	static const char *names[] = { "Node Group", "Mouse", "Global Position", "Node Path", "Node Name", "Node Children" };
-	return source >= 0 && source < 6 ? names[source] : "?";
+	static const char *names[] = { "Node Group", "Mouse", "Global Position", "Node Path", "Node Name", "Node Children", "Turret" };
+	return source >= 0 && source < 7 ? names[source] : "?";
 }
 
 const char *graze_source_name2d(int source) {

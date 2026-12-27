@@ -158,7 +158,7 @@ BulletSpawner2D::HomingTargetSource BulletSpawner2D::get_homing_target_source() 
 }
 
 void BulletSpawner2D::set_homing_target_source(HomingTargetSource value) {
-	if (value < HOMING_SOURCE_NODE_GROUP || value > HOMING_SOURCE_NODE_CHILDREN) {
+	if (value < HOMING_SOURCE_NODE_GROUP || value > HOMING_SOURCE_TURRET) {
 		UtilityFunctions::push_error("BulletSpawner2D: invalid homing_target_source, keeping the old value.");
 		return;
 	}
@@ -724,6 +724,17 @@ Array BulletSpawner2D::resolve_homing_targets(bool quiet, bool advance_round_rob
 			return targets;
 		}
 		targets.push_back(homing_global_position);
+		return targets;
+	}
+	if (homing_target_source == HOMING_SOURCE_TURRET) {
+		if (turret_id == 0) {
+			warn_empty_homing_targets_once("BulletSpawner2D::resolve_homing_targets: homing_target_source is Turret but the spawner is not under a BulletTurret2D, volley flies without homing.", quiet);
+			return targets;
+		}
+		const Variant target = get_turret_target();
+		if (target.get_type() != Variant::NIL) {
+			targets.push_back(target);
+		}
 		return targets;
 	}
 	if (homing_target_source == HOMING_SOURCE_NODE_PATH) {

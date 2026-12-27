@@ -65,6 +65,8 @@ struct ShotCadence2D {
 	// True while shoot_time_left counts the initial delay (until the first
 	// pull): an interval change never cuts it.
 	bool shoot_initial_wait = false;
+	// Due, but its turret holds its fire (BulletTurret2D).
+	bool held = false;
 	// Volleys fired since (re)arming: the shot number every seeded roll uses.
 	int volleys_fired = 0;
 	// Pause latch (pause_shooting / resume_shooting): auto fire stays off

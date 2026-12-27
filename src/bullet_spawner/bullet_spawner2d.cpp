@@ -648,6 +648,8 @@ void BulletSpawner2D::append_setup_warnings(PackedStringArray &out) const {
 			out.push_back("homing_target_source is Node Path but homing_target_path is empty: volleys fly without homing.");
 		} else if (homing_target_source == HOMING_SOURCE_NODE_CHILDREN && homing_children_parent_path.is_empty()) {
 			out.push_back("homing_target_source is Node Children but homing_children_parent_path is empty: volleys fly without homing.");
+		} else if (homing_target_source == HOMING_SOURCE_TURRET && is_inside_tree() && BulletTurret2D::above(*this) == nullptr) {
+			out.push_back("homing_target_source is Turret but the spawner is not under a BulletTurret2D: volleys fly without homing.");
 		}
 	}
 	if (flock_enabled) {

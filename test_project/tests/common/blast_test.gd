@@ -424,6 +424,26 @@ func make_zone(at := Vector2.ZERO, radius := 100.0, response := BulletZone2D.RES
 	return zone
 
 
+## A turret that aims at the members of the group "foes".
+func make_turret(at := Vector2.ZERO, max_range := 0.0) -> BulletTurret2D:
+	var turret := BulletTurret2D.new()
+	turret.target_group = &"foes"
+	turret.max_range = max_range
+	turret.position = at
+	add(turret)
+	return turret
+
+
+## A plain node in the group "foes".
+func make_foe(at: Vector2, script: GDScript = null) -> Node2D:
+	var foe := Node2D.new()
+	foe.set_script(script)
+	foe.position = at
+	foe.add_to_group(&"foes")
+	add(foe)
+	return foe
+
+
 ## `n` bullets of one volley, all seated in `f` (extras fly on).
 func seat_volley(f: BulletFormation2D, n: int, data: BulletVolleyData2D = null) -> BulletVolley2D:
 	var v: BulletVolley2D = factory.spawn_volley(data if data != null else H.make_volley_data(n, 200.0, 30.0))

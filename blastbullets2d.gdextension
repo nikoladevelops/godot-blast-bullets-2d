@@ -58,5 +58,6 @@ web.release.wasm32 = "./bin/web/libblastbullets2d.web.template_release.wasm32.si
 BulletFactory2D = "./icons/BulletFactory2D.svg"
 BulletFormation2D = "./icons/BulletFormation2D.svg"
 BulletSpawner2D = "./icons/BulletSpawner2D.svg"
+BulletTurret2D = "./icons/BulletTurret2D.svg"
 BulletZone2D = "./icons/BulletZone2D.svg"
 LaserSpawner2D = "./icons/LaserSpawner2D.svg"

@@ -1272,5 +1272,8 @@
 		<constant name="LASER_TARGET_NODE_CHILDREN" value="6" enum="LaserTargetSource">
 			Each beam aims at the nearest Node2D child of [member laser_target_children_parent_path].
 		</constant>
+		<constant name="LASER_TARGET_TURRET" value="7" enum="LaserTargetSource">
+			The target of the [BulletTurret2D] this spawner is under, read every frame.
+		</constant>
 	</constants>
 </class>

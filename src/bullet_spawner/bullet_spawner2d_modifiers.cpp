@@ -93,6 +93,19 @@ void BulletSpawner2D::_on_modifiers_changed() {
 	}
 }
 
+double BulletSpawner2D::get_projectile_speed() const {
+	if (spawn_data.is_null()) {
+		return 0.0;
+	}
+	Ref<BulletSpeedData2D> speed = spawn_data->shared_bullet_speed_data;
+	if (!spawn_data->all_bullet_speed_data.is_empty()) {
+		speed = spawn_data->all_bullet_speed_data[0];
+	}
+	const BulletFactory2D *factory = get_bullet_factory();
+	const double factory_time = factory != nullptr ? factory->get_time_scale() * factory->mask_time_factor(shot_collision_mask()) : 1.0;
+	return speed.is_valid() ? speed->speed * modifier_sum.speed_scale * get_fired_time_factor() * factory_time : 0.0;
+}
+
 void BulletSpawner2D::sum_modifiers_for_shot() {
 	// Edits of a listed resource were summed when it reported them; this
 	// finds what a script did to the array in place.

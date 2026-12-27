@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/editor_smoke/turret_preview_probe.gd" id="1_probe"]
+
+[node name="TurretPreviewSmoke" type="Node2D"]
+
+[node name="BulletTurret2D" type="BulletTurret2D" parent="."]
+target_group = &"foes"
+max_range = 60.0
+
+[node name="Foe" type="Node2D" parent="." groups=["foes"]]
+position = Vector2(0, 40)
+
+[node name="Probe" type="Node" parent="."]
+script = ExtResource("1_probe")
