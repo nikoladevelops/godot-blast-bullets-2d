@@ -650,6 +650,15 @@ func test_<behavior>_<expectation>() -> void:
   Godot refuses `free()` on an object that is emitting, so a plain handler
   `queue_free()`s the emitter; the run also takes the RELEASE path through
   `BulletFactory2D.debug_free_like_release` (§12.4, emit guard).
+- API storm: `integration/test_api_storm.gd` sets random properties of and
+  calls random methods on every plugin class (ClassDB-driven: new API joins by
+  itself) while a battle runs, also from inside every signal, with values from
+  ordinary to NaN / 1e30 / freed nodes, then checks books, finiteness, engine
+  errors, time per step and that a reset leaves a factory as good as new.
+  `STORM_SEEDS=<n>` / `STORM_FROM` / `STORM_ONLY` / `STORM_STEPS` soak it, one
+  seed per process finds more (a crash ends only its own); `STORM_LOG=<file>`
+  names the call that crashed. Its first find: `BulletPickupData2D.value`
+  holding a freed node crashed `get_volley_data`.
 - Feature crosses: combine 2–4 systems; assert each system's signature, full
   finiteness and pool-reuse neutrality. Pairwise beats exhaustive.
 - Preview tests: `make_preview_spawner`, `await idle(6)` for rebuilds,
@@ -2615,6 +2624,7 @@ worth something only when it is REPRODUCED.
 | Godot 4.8 ships the macOS editor per architecture (`macos.arm64` / `macos.x86_64`), no universal zip; 4.8 adds new texture import options (`.import` files gain `compress/high_quality_mode`, `mipmaps/preserve_alpha_test_coverage` on the first 4.8 import) | godot-builds 4.8-rc1 assets, worktree import 2026-12-01 |
 | GUT must match the Godot version: the vendored 9.7.1 needs 4.7+ (it references 4.6+/4.7 classes: every file is a SCRIPT error on 4.5 / 4.6); 9.6.1 runs on 4.6; 9.5.0 on 4.5 lacks `is_push_warning` (BlastTest needs it) and handles `assert_push_error` / `inst_to_dict` differently (`test_spawner_preset_burst`, `test_volley_crash_proof` fail with 9.5 on Godot 4.7 as well) | §7.5 |
 | `instance_from_id(-1)` / `is_instance_id_valid(-1)` print Godot's own `slot >= slot_max` error: a garbage id passed to a plugin call prints it too | probed 2026-11-13 |
+| A freed object passed where a bound method takes a `RID` crashes Godot itself (`PhysicsServer2D.callv("space_is_active", [freed])`, plain nodes, 4.8): never do it in a test | probed 2026-12-27 |
 | An iOS framework's `CFBundleIdentifier` may hold only A-Z a-z 0-9 - . (Xcode refuses the app otherwise); Godot's macOS export reads a framework's plist from `Resources/Info.plist` only; Godot exports `[dependencies]` paths again after `[libraries]` (a self-listed plugin is in the iOS app twice) | proven with an exported macOS game and an iOS `xcodebuild` on CI, 2026-12-08 (`tools/apple_helpers.py`, `check_release_package.py`) |
 | A kinematic or rigid body is tested against areas where the physics step FOUND it and moved afterwards (tested place = place after the step - (velocity - constant velocity) x step); areas and static bodies are tested where they are | source 4.5 to 4.8 + twin soak, 2026-12-25 (`CollisionCull2D::step_motion`) |
 | `get_tree().paused = true` switches the 2D physics server off: no step, and what the last step found is held back until the first physics frame after the pause. A held hit is lost when the two part AND any object joins, leaves or frees something in the physics space meanwhile (Godot then checks all its pairs) | plain nodes on 4.5.2 / 4.8, 2026-12-25 |

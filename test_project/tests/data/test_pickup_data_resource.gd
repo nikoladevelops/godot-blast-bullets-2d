@@ -186,3 +186,22 @@ func test_the_pickup_size_ceiling_matches_the_spawn_data() -> void:
 	assert_eq(p.texture_size, Vector2.ZERO, "kept")
 	p.texture_size = Vector2(1000000, 8)
 	assert_eq(p.texture_size, Vector2(1000000, 8), "the limit itself is fine")
+
+
+## `value` keeps whatever a game stored, also a node freed since: reading the
+## volley data back must not touch it (it was read through its raw pointer:
+## the API storm crashed or hung in half of its runs).
+func test_get_volley_data_never_touches_a_freed_value() -> void:
+	var pickup := BulletPickupData2D.new()
+	for i in 60:
+		var node := Node2D.new()
+		pickup.value = node
+		node.free()
+		var churn: Array = [] # its memory gets new owners
+		for k in 60:
+			var block := PackedInt64Array()
+			block.resize(20 + k * 3)
+			block.fill(-1)
+			churn.append(block)
+		assert_not_null(pickup.get_volley_data(), "still readable")
+	expect_no_errors()

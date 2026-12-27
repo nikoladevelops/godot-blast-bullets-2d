@@ -2,6 +2,7 @@
 #include "core/user_code_scope2d.hpp"
 
 #include "core/cached_string_names2d.hpp"
+#include "core/live_object2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
 #include <algorithm>
@@ -340,11 +341,9 @@ Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
 	for (int64_t i = 0; i < own_props.size(); ++i) {
 		const Dictionary prop = own_props[i];
 		const Variant value = get(prop["name"]);
-		if (value.get_type() == Variant::OBJECT) {
-			const Object *object = value;
-			if (object != nullptr) {
-				own_ids.push_back(object->get_instance_id());
-			}
+		// By id: `value` may hold a node the game freed since.
+		if (const Object *object = live_object2d(value)) {
+			own_ids.push_back(object->get_instance_id());
 		}
 	}
 	const TypedArray<Dictionary> props = copy->get_property_list();
@@ -365,7 +364,7 @@ Ref<BulletVolleyData2D> BulletPickupData2D::get_volley_data() {
 		if (value.get_type() != Variant::OBJECT) {
 			continue;
 		}
-		Resource *resource = Object::cast_to<Resource>((Object *)value);
+		Resource *resource = live_object2d<Resource>(value);
 		if (resource == nullptr || std::find(own_ids.begin(), own_ids.end(), resource->get_instance_id()) != own_ids.end()) {
 			continue;
 		}

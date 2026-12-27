@@ -1528,7 +1528,7 @@ bool BulletSpawner2D::fire_arc_covers_targets(const Array &targets) const {
 	for (int i = 0; i < targets.size(); ++i) {
 		Vector2 pos = Vector2(0, 0);
 		bool has_pos = false;
-		if (Node2D *node = Object::cast_to<Node2D>(targets[i])) {
+		if (Node2D *node = live_object2d<Node2D>(targets[i])) {
 			pos = node->get_global_position();
 			has_pos = pos.is_finite();
 		} else if (targets[i].get_type() == Variant::VECTOR2) {
