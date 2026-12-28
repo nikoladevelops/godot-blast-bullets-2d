@@ -106,7 +106,7 @@
 			Fraction of the bullet's velocity the pickup keeps for its burst phase (0 stops it dead, 1 keeps the bullet's speed). Must be finite and 0 or more.
 		</member>
 		<member name="keep_upright" type="bool" setter="set_keep_upright" getter="get_keep_upright" default="false">
-			The art stays turned as it was spawned while the magnet pulls the pickup: for icons, letters and hearts. Without it a pickup turns towards its target. The pull then turns at once: [member magnet_smoothing] is not used. A [member rotation_data] of your own decides how the art turns instead of this.
+			The art stays turned as it was spawned while the magnet pulls the pickup: for icons, letters and hearts. Without it a pickup turns towards its target. A [member rotation_data] of your own decides how the art turns instead of this.
 		</member>
 		<member name="lifetime_sec" type="float" setter="set_lifetime_sec" getter="get_lifetime_sec" default="12.0">
 			How long a pickup lives if nobody collects it. 0 means forever. Must be finite and 0 or more.

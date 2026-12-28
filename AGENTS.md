@@ -1287,6 +1287,7 @@ replayed once on resume.
 | orphaned_volleys policies; unhandled hits warn once | `test_spawner_orphan_policy` |
 | Every setter round-trips or rejects loudly and keeps the old value | `integration/test_accessor_contract` |
 | Homing aims through inherited spawner momentum | `test_volley_homing_drift` |
+| `homing_smoothing` is the heading's turn rate whatever owns the facing: spinning bullets and movement patterns turn like plain ones (`turned_towards2d`; they snapped to the target every tick, so a spinning bullet that pierces trembled inside its first target) | `volley/test_volley_homing` |
 | reset_finished fires after the reset; handlers can respawn | `test_factory_lifecycle` |
 | Graze: one graze per ring per bullet life (Once), outer ring first, swept test, inclusive effective radius (bullet size counted) | `test_volley_graze_core` |
 | Graze visits: one exit per visit that grazed, naming its target; killed/frozen bullets never exit; a vanished target ends or moves its visits silently | `test_volley_graze_exit` |

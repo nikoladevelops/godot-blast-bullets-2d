@@ -1135,7 +1135,7 @@
 			Retargeting re-aims every tracked live volley. Turn off to re-aim only the newest volley, letting older ones fly at whatever they chased last.
 		</member>
 		<member name="homing_smoothing" type="float" setter="set_homing_smoothing" getter="get_homing_smoothing" default="5.0">
-			Max turn rate in radians per second. 0 snaps instantly. A bullet cannot turn tighter than speed / smoothing pixels, so to be sure it hits, keep that radius smaller than the target's hitbox (raise the smoothing for fast bullets or small targets).
+			Max turn rate in radians per second. 0 snaps instantly. A bullet cannot turn tighter than speed / smoothing pixels, so to be sure it hits, keep that radius smaller than the target's hitbox (raise the smoothing for fast bullets or small targets). Bullets that spin or follow a movement pattern turn at the same rate, only their art does not turn along.
 		</member>
 		<member name="homing_smoothing_start" type="float" setter="set_homing_smoothing_start" getter="get_homing_smoothing_start" default="5.0">
 			Per-bullet smoothing of the first bullet.

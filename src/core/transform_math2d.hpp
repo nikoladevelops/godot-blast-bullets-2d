@@ -81,6 +81,26 @@ inline Vector2 safe_normalized2d(const Vector2 &v) {
 	return normalized_inline2d(scaled, scaled.x * scaled.x + scaled.y * scaled.y);
 }
 
+// The heading after a turn from `heading` towards `aim` by `most` radians at
+// most (0 = all the way). Always a unit vector; without an aim it stays.
+inline Vector2 turned_towards2d(const Vector2 &heading, const Vector2 &aim, real_t most) {
+	const Vector2 to = safe_normalized2d(aim);
+	if (to.x == (real_t)0.0 && to.y == (real_t)0.0) {
+		return heading;
+	}
+	if (!(most > (real_t)0.0)) {
+		return to;
+	}
+	const Vector2 from = safe_normalized2d(heading);
+	const real_t turn = Math::atan2(from.x * to.y - from.y * to.x, from.x * to.x + from.y * to.y);
+	if (Math::abs(turn) <= most) {
+		return to;
+	}
+	const real_t c = Math::cos(most);
+	const real_t s = turn > (real_t)0.0 ? Math::sin(most) : -Math::sin(most);
+	return safe_normalized2d(Vector2(from.x * c - from.y * s, from.x * s + from.y * c));
+}
+
 inline bool is_transform_invertible_safe2d(const Transform2D &t) {
 	if (!t.is_finite()) {
 		return false;

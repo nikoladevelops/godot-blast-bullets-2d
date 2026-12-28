@@ -219,3 +219,58 @@ func test_a_shorter_update_interval_applies_at_once() -> void:
 	target_node.position = Vector2(-300, 0)
 	await physics(3)
 	assert_almost_eq(v.get_bullet_direction(0), Vector2(-1, 0), Vector2(0.001, 0.001), "0 refreshes every tick: aimed at the new spot")
+
+
+## homing_smoothing is the turn rate of the heading whatever owns the sprite: a
+## spinning bullet, and one that follows a movement pattern, turn exactly like a
+## plain one. (They snapped to the target every tick: a spinning bullet that hit
+## several enemies trembled inside the first one for good.)
+func test_the_turn_rate_holds_whatever_owns_the_facing(owner: String = use_parameters(["rotation data", "per-bullet rotation", "shared pattern", "bullet pattern"])) -> void:
+	var headings := []
+	for own: String in ["nothing", owner]:
+		var data := H.make_volley_data(2, 400.0, 30.0)
+		match own:
+			"rotation data":
+				data.shared_bullet_rotation_data = H.make_rotation(14.0)
+			"per-bullet rotation":
+				data.all_bullet_rotation_data = [H.make_rotation(14.0), H.make_rotation(-3.0)] as Array[BulletRotationData2D]
+		var v: BulletVolley2D = factory.spawn_volley(data)
+		var straight := Curve2D.new() # a pattern that adds nothing to the way
+		straight.add_point(Vector2.ZERO)
+		straight.add_point(Vector2(1000, 0))
+		match own:
+			"shared pattern":
+				v.shared_movement_pattern_curve = straight
+			"bullet pattern":
+				v.all_bullets_set_movement_pattern_from_curve(straight, true, true)
+		v.set_homing_smoothing(2.0)
+		v.shared_homing_deque_push_back_global_position_target(Vector2(-300, 200))
+		var seen := []
+		var last := v.get_bullet_direction(0)
+		var sharpest := 0.0
+		for i in 90:
+			step_factory(1)
+			var now := v.get_bullet_direction(0)
+			sharpest = maxf(sharpest, absf(last.angle_to(now)))
+			last = now
+			seen.append(now)
+		assert_almost_eq(sharpest, 2.0 / 60.0, 0.0005, "%s: 2 radians per second" % own)
+		headings.append(seen)
+		v.set_homing_smoothing(0.0)
+		step_factory(1)
+		var aim := v.get_bullet_transform(0).origin.direction_to(Vector2(-300, 200))
+		assert_gt(absf(v.get_bullet_direction(0).dot(aim)), 0.999, "%s: 0 still snaps" % own)
+	if not owner.contains("pattern"): # those fly another way, and so see the target elsewhere
+		var apart: float = range(90).map(func(i: int) -> float: return headings[0][i].distance_to(headings[1][i])).max()
+		assert_almost_eq(apart, 0.0, 0.001, "%s turns like a plain bullet" % owner)
+
+
+## Seen in a game: bones that spin, seek and hit up to three enemies never got past the first.
+func test_a_spinning_homing_bullet_flies_on_through_its_target() -> void:
+	var data := H.make_volley_data(1, 1050.0, 30.0)
+	data.shared_bullet_rotation_data = H.make_rotation(14.0)
+	var v: BulletVolley2D = factory.spawn_volley(data)
+	v.set_homing_smoothing(2.2)
+	v.shared_homing_deque_push_back_global_position_target(Vector2(75, 0))
+	step_factory(60)
+	assert_gt(v.get_bullet_transform(0).origin.length(), 200.0, "a second later it is long past the target")

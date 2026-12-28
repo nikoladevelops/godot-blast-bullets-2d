@@ -1854,10 +1854,10 @@ _ALWAYS_INLINE_ void BulletVolley2D::update_homing(HomingTargetDeque &homing_deq
 	// target let the drift carry the bullet past it.
 	const real_t own_speed = bullet_index < (int)all_cached_speed.size() ? all_cached_speed[bullet_index] : (real_t)0.0;
 	const Vector2 aim = homing_aim_through_drift(diff, bullet_drift(bullet_index), own_speed);
-	// If rotation is controlled via movement pattern (per-bullet or shared)
-	// or rotation data, just set direction directly toward target
+	// A movement pattern (per-bullet or shared) or rotation data owns the
+	// facing: homing turns the heading alone, at the same rate.
 	if (check_exists_bullet_movement_pattern_data(bullet_index) || shared_movement_pattern_curve.is_valid() || is_rotation_data_active) {
-		current_direction = safe_normalized2d(aim);
+		current_direction = turned_towards2d(current_direction, aim, max_turn);
 	} else if (!homing_take_control_of_texture_rotation) {
 		// This homing steers through the facing, which it may not touch: it
 		// steers nothing, and must not reset a heading something else set
