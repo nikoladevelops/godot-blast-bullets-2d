@@ -54,6 +54,8 @@ struct BulletFactory2D::PickupBatch {
 	const double scatter_lo;
 	const double scatter_hi;
 	const bool scatter;
+	const Vector2 drift;
+	const bool waits_for_target;
 	std::vector<Transform2D> poses;
 	std::vector<BulletVolley2D::PickupSeed> seeds;
 	std::vector<Ref<Resource>> custom; // empty, or one per pickup
@@ -71,7 +73,9 @@ struct BulletFactory2D::PickupBatch {
 			keep(mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET ? pickup.initial_velocity_scale : 1.0),
 			scatter_lo(Math::min(pickup.scatter_speed_min, pickup.scatter_speed_max)),
 			scatter_hi(Math::max(pickup.scatter_speed_min, pickup.scatter_speed_max)),
-			scatter(mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && (pickup.scatter_speed_max > 0.0 || pickup.scatter_speed_min > 0.0)) {
+			scatter(mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && (pickup.scatter_speed_max > 0.0 || pickup.scatter_speed_min > 0.0)),
+			drift(pickup.drift_velocity),
+			waits_for_target(pickup.magnet_radius > 0.0) {
 		poses.reserve(count);
 		seeds.reserve(count);
 	}
@@ -200,14 +204,14 @@ size_t BulletFactory2D::spawn_pickup_batch(const Ref<BulletPickupData2D> &pickup
 	size_t spawned = 0;
 	while (spawned < total) {
 		const size_t count = Math::min(limit, total - spawned);
-		BulletVolley2D *volley = spawn_volley_span(data, batch.poses.data() + spawned, (int)count, Vector2(), 0);
+		BulletVolley2D *volley = spawn_volley_span(data, batch.poses.data() + spawned, (int)count, batch.drift, 0);
 		if (watch.died()) {
 			return spawned;
 		}
 		if (volley == nullptr) {
 			break; // the spawn already said why; what spawned stays, the rest of the sources stay too
 		}
-		volley->seed_pickups(pickup, batch.mode, batch.seeds.data() + spawned, (int)count);
+		volley->seed_pickups(pickup, batch.mode, batch.waits_for_target, batch.seeds.data() + spawned, (int)count);
 		volley->pickup_time_scale_owner_id = batch.time_scale_owner;
 		if (!batch.custom.empty()) {
 			for (size_t k = 0; k < count; ++k) {

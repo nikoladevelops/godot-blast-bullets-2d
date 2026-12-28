@@ -48,6 +48,7 @@ BLAST_PICKUP_DOUBLE_SETTER(scatter_speed_min, p_value >= 0.0, ">= 0")
 BLAST_PICKUP_DOUBLE_SETTER(scatter_speed_max, p_value >= 0.0, ">= 0")
 BLAST_PICKUP_DOUBLE_SETTER(drag, p_value >= 0.0, ">= 0")
 BLAST_PICKUP_DOUBLE_SETTER(magnet_delay_sec, p_value >= 0.0, ">= 0")
+BLAST_PICKUP_DOUBLE_SETTER(magnet_radius, p_value >= 0.0, ">= 0")
 BLAST_PICKUP_DOUBLE_SETTER(magnet_acceleration, p_value >= 0.0, ">= 0")
 BLAST_PICKUP_DOUBLE_SETTER(magnet_max_speed, p_value >= 0.0, ">= 0")
 BLAST_PICKUP_DOUBLE_SETTER(magnet_smoothing, p_value >= 0.0, ">= 0")
@@ -75,6 +76,7 @@ BLAST_PICKUP_PLAIN_SETTER(TypedArray<EffectLayerData2D>, effect_layers)
 BLAST_PICKUP_PLAIN_SETTER(Ref<BulletSpeedData2D>, speed_data)
 BLAST_PICKUP_PLAIN_SETTER(Ref<BulletCurvesData2D>, curves_data)
 BLAST_PICKUP_PLAIN_SETTER(Ref<BulletRotationData2D>, rotation_data)
+BLAST_PICKUP_PLAIN_SETTER(bool, keep_upright)
 BLAST_PICKUP_PLAIN_SETTER(bool, collect_on_collision)
 BLAST_PICKUP_PLAIN_SETTER(Ref<BulletSoundData2D>, collect_sound)
 BLAST_PICKUP_PLAIN_SETTER(Ref<EffectLayerData2D>, collect_effect)
@@ -97,6 +99,16 @@ void BulletPickupData2D::set_attachment_offset(Vector2 p_value) {
 		return;
 	}
 	if (assign_if_changed2d(attachment_offset, p_value)) {
+		accepted_change();
+	}
+}
+
+void BulletPickupData2D::set_drift_velocity(Vector2 p_value) {
+	if (!Math::is_finite(p_value.x) || !Math::is_finite(p_value.y)) {
+		UtilityFunctions::push_error("BulletPickupData2D: drift_velocity must be finite, keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(drift_velocity, p_value)) {
 		accepted_change();
 	}
 }
@@ -295,8 +307,15 @@ Ref<BulletVolleyData2D> BulletPickupData2D::volley_data() {
 	}
 	if (rotation_data.is_valid()) {
 		d->set_shared_bullet_rotation_data(rotation_data);
+	} else if (keep_upright) {
+		// Rotation data owns how a bullet is turned: a still one keeps the art
+		// as it was spawned while the pull steers the heading alone.
+		Ref<BulletRotationData2D> still;
+		still.instantiate();
+		d->set_shared_bullet_rotation_data(still);
 	}
 	d->set_homing_delay_sec(magnet_delay_sec);
+	d->set_homing_lose_range_px(magnet_radius); // out of it nothing pulls
 	d->set_homing_distance_before_reached(collect_radius);
 	d->set_homing_smoothing(magnet_smoothing);
 	// Homing only turns a bullet that lets it own the facing; a pickup has no other owner.
@@ -449,6 +468,13 @@ void BulletPickupData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_rotation_data", "value"), &BulletPickupData2D::set_rotation_data);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "rotation_data", PROPERTY_HINT_RESOURCE_TYPE, "BulletRotationData2D"), "set_rotation_data", "get_rotation_data");
 
+	ClassDB::bind_method(D_METHOD("get_keep_upright"), &BulletPickupData2D::get_keep_upright);
+	ClassDB::bind_method(D_METHOD("set_keep_upright", "value"), &BulletPickupData2D::set_keep_upright);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "keep_upright"), "set_keep_upright", "get_keep_upright");
+	ClassDB::bind_method(D_METHOD("get_drift_velocity"), &BulletPickupData2D::get_drift_velocity);
+	ClassDB::bind_method(D_METHOD("set_drift_velocity", "value"), &BulletPickupData2D::set_drift_velocity);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "drift_velocity", PROPERTY_HINT_NONE, "suffix:px/s"), "set_drift_velocity", "get_drift_velocity");
+
 	ADD_GROUP("Burst Out", "");
 	ClassDB::bind_method(D_METHOD("get_initial_velocity_scale"), &BulletPickupData2D::get_initial_velocity_scale);
 	ClassDB::bind_method(D_METHOD("set_initial_velocity_scale", "value"), &BulletPickupData2D::set_initial_velocity_scale);
@@ -467,6 +493,9 @@ void BulletPickupData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_magnet_delay_sec"), &BulletPickupData2D::get_magnet_delay_sec);
 	ClassDB::bind_method(D_METHOD("set_magnet_delay_sec", "value"), &BulletPickupData2D::set_magnet_delay_sec);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "magnet_delay_sec", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater,suffix:s"), "set_magnet_delay_sec", "get_magnet_delay_sec");
+	ClassDB::bind_method(D_METHOD("get_magnet_radius"), &BulletPickupData2D::get_magnet_radius);
+	ClassDB::bind_method(D_METHOD("set_magnet_radius", "value"), &BulletPickupData2D::set_magnet_radius);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "magnet_radius", PROPERTY_HINT_RANGE, "0,2000,1,or_greater,suffix:px"), "set_magnet_radius", "get_magnet_radius");
 	ClassDB::bind_method(D_METHOD("get_magnet_acceleration"), &BulletPickupData2D::get_magnet_acceleration);
 	ClassDB::bind_method(D_METHOD("set_magnet_acceleration", "value"), &BulletPickupData2D::set_magnet_acceleration);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "magnet_acceleration", PROPERTY_HINT_RANGE, String::utf8("0,10000,1,or_greater,suffix:px/s²")), "set_magnet_acceleration", "get_magnet_acceleration");

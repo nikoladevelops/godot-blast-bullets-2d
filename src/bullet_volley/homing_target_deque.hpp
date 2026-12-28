@@ -157,6 +157,12 @@ public:
 		return target->get_instance_id() == cached_instance_id;
 	}
 
+	// The front target can still be flown to (a node that lives; a position always).
+	bool front_is_alive() const {
+		const HomingTarget &target = homing_targets.front();
+		return target.type != Node2DTarget || is_homing_target_valid(target.node2d_target_data.target, target.node2d_target_data.cached_valid_instance_id);
+	}
+
 	// Trims invalid targets from the front of the deque - returns the amount of targets trimmed
 	_ALWAYS_INLINE_ int bullet_homing_trim_front_invalid_targets(const Vector2 &cached_mouse_global_position, int current_target_count) {
 		int trimmed_count = 0;

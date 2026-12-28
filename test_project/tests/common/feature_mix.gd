@@ -405,6 +405,10 @@ func _configure() -> void:
 		pickup.drag = 2.0
 		pickup.collect_radius = 20.0
 		pickup.lifetime_sec = 4.0
+		if seed_value % 2 == 1:
+			pickup.magnet_radius = 400.0
+			pickup.drift_velocity = Vector2(0, 40)
+			pickup.keep_upright = true
 		_link(factory, "pickup_collected", func(_t, _p, _v, _i, _val) -> void: _stat("collected"))
 	if has("orphan"):
 		sp.orphaned_volleys = rng.randi_range(0, 3) as BulletSpawner2D.OrphanedVolleys

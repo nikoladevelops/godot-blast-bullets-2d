@@ -294,6 +294,7 @@ void BulletVolley2D::release_life() {
 			return; // a dropped Ref's PREDELETE freed this volley
 		}
 		pickup_magnet_started = false;
+		pickup_pulled.clear();
 		pickup_time_scale_owner_id = 0;
 		anim_finished_event_pending = false;
 		graze_release(); // user resources (zones) and queued events
@@ -419,6 +420,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	// covers a life that was never released, e.g. a pre-populated volley).
 	pickup_data.unref();
 	pickup_magnet_started = false;
+	pickup_pulled.clear();
 	pickup_time_scale_owner_id = 0;
 	anim_frame_index = 0;
 	anim_frame_time_left = 0.0; // a frameless life never rebuilds it

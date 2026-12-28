@@ -1580,7 +1580,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_speed(const MoveTick2D &t, BulletStep2
 			refresh_cached_velocity(i);
 		}
 	}
-	if (linear_drag > 0.0 && Math::is_finite(linear_drag)) {
+	if (linear_drag > 0.0 && Math::is_finite(linear_drag) && !pickup_is_pulled(i)) {
 		const real_t keep = Math::max((real_t)0.0, (real_t)1.0 - linear_drag * (real_t)delta);
 		all_cached_speed[i] *= keep;
 		refresh_cached_velocity(i);
@@ -1829,7 +1829,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::update_homing(HomingTargetDeque &homing_deq
 	if (homing_duration_sec > 0.0 && curves_elapsed_time >= homing_delay_sec + homing_duration_sec) {
 		return;
 	}
-	if (homing_lose_range_px > 0.0 && dist_sq > homing_lose_range_px * homing_lose_range_px) {
+	if (homing_lose_range_px > 0.0 && dist_sq > homing_lose_range_px * homing_lose_range_px && !pickup_is_pulled(bullet_index)) {
 		return;
 	}
 

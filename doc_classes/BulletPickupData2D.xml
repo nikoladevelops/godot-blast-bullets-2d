@@ -81,6 +81,9 @@
 		<member name="drag" type="float" setter="set_drag" getter="get_drag" default="4.0">
 			How fast the burst slows down (per second, 1 loses all speed in a second). Applies until the magnet starts. Must be finite and 0 or more.
 		</member>
+		<member name="drift_velocity" type="Vector2" setter="set_drift_velocity" getter="get_drift_velocity" default="Vector2(0, 0)">
+			Added to the motion of every pickup all its life, in pixels per second: bonuses that fall ([code]Vector2(0, 60)[/code]), gems that rise. The burst, the drag and the magnet work on top of it, and the magnet aims through it.
+		</member>
 		<member name="effect_layers" type="EffectLayerData2D[]" setter="set_effect_layers" getter="get_effect_layers" default="[]">
 			Sprite effect layers of the pickup volley, exactly like [member BulletVolleyData2D.effect_layers]: a trail that follows the pickup, an On Spawn flash, an On Despawn puff when it leaves the despawn bounds. Collecting a pickup fires none of the hit or destroy layers (use [member collect_effect]).
 		</member>
@@ -102,6 +105,9 @@
 		<member name="initial_velocity_scale" type="float" setter="set_initial_velocity_scale" getter="get_initial_velocity_scale" default="0.4">
 			Fraction of the bullet's velocity the pickup keeps for its burst phase (0 stops it dead, 1 keeps the bullet's speed). Must be finite and 0 or more.
 		</member>
+		<member name="keep_upright" type="bool" setter="set_keep_upright" getter="get_keep_upright" default="false">
+			The art stays turned as it was spawned while the magnet pulls the pickup: for icons, letters and hearts. Without it a pickup turns towards its target. The pull then turns at once: [member magnet_smoothing] is not used. A [member rotation_data] of your own decides how the art turns instead of this.
+		</member>
 		<member name="lifetime_sec" type="float" setter="set_lifetime_sec" getter="get_lifetime_sec" default="12.0">
 			How long a pickup lives if nobody collects it. 0 means forever. Must be finite and 0 or more.
 		</member>
@@ -113,6 +119,10 @@
 		</member>
 		<member name="magnet_max_speed" type="float" setter="set_magnet_max_speed" getter="get_magnet_max_speed" default="900.0">
 			Top speed of the pull in px/s (never below the speed the pickup already has). 0 means no top speed (like [member BulletSpeedData2D.max_speed]). Must be finite and 0 or more.
+		</member>
+		<member name="magnet_radius" type="float" setter="set_magnet_radius" getter="get_magnet_radius" default="0.0">
+			How near the target has to come before a pickup is pulled, in pixels. Once pulled it follows for good, however far the target runs. Until then it keeps drifting ([member drift_velocity]) and its burst runs out through [member drag]. [code]0[/code] pulls from anywhere (after [member magnet_delay_sec]).
+			Pickups in flight keep the radius they were made with as [member BulletVolley2D.homing_lose_range_px] of their volley: set that to [code]0[/code] and all of them come, for example when a wave is over.
 		</member>
 		<member name="magnet_smoothing" type="float" setter="set_magnet_smoothing" getter="get_magnet_smoothing" default="0.0">
 			Cap on how fast a pickup may turn towards its target (radians per second per unit; the volley homing smoothing). 0 steers straight at the target at once. A small positive value limits the turning, so pickups swing around in arcs before settling on the target; large values behave like 0. Must be finite and 0 or more.

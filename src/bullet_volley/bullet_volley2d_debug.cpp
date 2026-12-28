@@ -648,7 +648,7 @@ String BulletVolley2D::debug_check_invariants() const {
 		return "per-bullet sparse set is inconsistent (dense/sparse desync)";
 	}
 	if (is_pooled_in_pool) {
-		if (pickup_data.is_valid() || pickup_time_scale_owner_id != 0) {
+		if (pickup_data.is_valid() || pickup_time_scale_owner_id != 0 || !pickup_pulled.empty()) {
 			return "pooled volley is still a pickup";
 		}
 		if (graze_zone_slots != 0 || graze_detector != nullptr) {

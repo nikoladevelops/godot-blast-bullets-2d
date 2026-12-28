@@ -76,6 +76,10 @@ public:
 	Ref<BulletSpeedData2D> speed_data;
 	Ref<BulletCurvesData2D> curves_data;
 	Ref<BulletRotationData2D> rotation_data;
+	bool keep_upright = false; // the art never turns to the target
+	// Added to the motion of every pickup all its life: bonuses that fall,
+	// gems that rise. The magnet aims through it.
+	Vector2 drift_velocity = Vector2(0, 0);
 	// Burst out of the bullet's motion (MOTION_BURST_AND_MAGNET)
 	double initial_velocity_scale = 0.4;
 	double scatter_speed_min = 0.0;
@@ -83,6 +87,9 @@ public:
 	double drag = 4.0;
 	// Pulled to the target
 	double magnet_delay_sec = 0.35;
+	// A pickup is pulled once its target came this near, then for good
+	// (0 = from anywhere).
+	double magnet_radius = 0.0;
 	double magnet_acceleration = 1200.0; // MOTION_BURST_AND_MAGNET
 	double magnet_max_speed = 900.0; // MOTION_BURST_AND_MAGNET
 	double magnet_smoothing = 0.0;
@@ -135,11 +142,14 @@ public:
 	BLAST_PICKUP_ACCESSORS(Ref<BulletSpeedData2D>, speed_data)
 	BLAST_PICKUP_ACCESSORS(Ref<BulletCurvesData2D>, curves_data)
 	BLAST_PICKUP_ACCESSORS(Ref<BulletRotationData2D>, rotation_data)
+	BLAST_PICKUP_ACCESSORS(bool, keep_upright)
+	BLAST_PICKUP_ACCESSORS(Vector2, drift_velocity)
 	BLAST_PICKUP_ACCESSORS(double, initial_velocity_scale)
 	BLAST_PICKUP_ACCESSORS(double, scatter_speed_min)
 	BLAST_PICKUP_ACCESSORS(double, scatter_speed_max)
 	BLAST_PICKUP_ACCESSORS(double, drag)
 	BLAST_PICKUP_ACCESSORS(double, magnet_delay_sec)
+	BLAST_PICKUP_ACCESSORS(double, magnet_radius)
 	BLAST_PICKUP_ACCESSORS(double, magnet_acceleration)
 	BLAST_PICKUP_ACCESSORS(double, magnet_max_speed)
 	BLAST_PICKUP_ACCESSORS(double, magnet_smoothing)

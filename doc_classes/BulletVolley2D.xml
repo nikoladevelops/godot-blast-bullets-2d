@@ -2916,7 +2916,7 @@
 			Seconds of steering before bullets fly straight (lets fast players escape). 0 is infinite.
 		</member>
 		<member name="homing_lose_range_px" type="float" setter="set_homing_lose_range_px" getter="get_homing_lose_range_px" default="0.0">
-			Steering pauses while the bullet is farther than this from its target. 0 is unlimited.
+			Steering pauses while the bullet is farther than this from its target. 0 is unlimited. For pickups made with a [member BulletPickupData2D.magnet_radius] it is the range of the magnet.
 		</member>
 		<member name="homing_reach_counts_bullet_size" type="bool" setter="set_homing_reach_counts_bullet_size" getter="get_homing_reach_counts_bullet_size" default="false">
 			When on, the homing reach test adds the bullet's own size: [code]homing_distance_before_reached[/code] is measured from the bullet's EDGE (its collision shape's bounding radius (circle radius, half the shorter rectangle side, half the capsule height; the rule graze and the collision-ring preview use) times its own scale) instead of its center, so a big or randomly scaled bullet reaches (and auto-pops, and fires the reached signal) when it visibly touches its target. Off (the default) keeps the center-to-center distance. Seeded from [member BulletVolleyData2D.homing_reach_counts_bullet_size] (or the spawner's setting); changeable on a live volley.

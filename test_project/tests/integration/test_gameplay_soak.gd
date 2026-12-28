@@ -493,6 +493,8 @@ func _pickup() -> BulletPickupData2D:
 		p.magnet_max_speed = 1200.0
 		p.collect_radius = 24.0
 		p.lifetime_sec = 3.0
+		p.magnet_radius = 600.0
+		p.drift_velocity = Vector2(0, 50)
 		p.value = 5
 		lv["pickup"] = p
 	return lv["pickup"]

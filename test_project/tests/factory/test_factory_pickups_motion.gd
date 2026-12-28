@@ -306,3 +306,172 @@ func test_a_zero_top_speed_never_caps_a_pickup() -> void:
 	var mv: BulletVolley2D = factory.convert_all_bullets_to_pickups(coin, _target(Vector2(0, 900000)))[0]
 	await idle(60)
 	assert_gt(mv.get_bullet_velocity(0).length(), 1000.0, "magnet_max_speed 0: the pull has no top speed")
+
+
+# --- magnet_radius, drift_velocity, keep_upright ------------------------------------------------------
+
+## A bonus that waits: no burst, no delay.
+func _waiting(radius: float) -> BulletPickupData2D:
+	var bonus := P.coin()
+	bonus.magnet_delay_sec = 0.0
+	bonus.magnet_radius = radius
+	return bonus
+
+
+func _spawn_at(bonus: BulletPickupData2D, points: Array, target: Variant, velocity := Vector2.ZERO) -> BulletVolley2D:
+	var transforms: Array[Transform2D] = []
+	for point: Vector2 in points:
+		transforms.append(Transform2D(0.0, point))
+	return factory.spawn_pickups(bonus, transforms, target, velocity)[0]
+
+
+func test_a_magnet_radius_pulls_only_what_is_near() -> void:
+	var player := _target(Vector2(0, 0))
+	var pv := _spawn_at(_waiting(150.0), [Vector2(140, 0), Vector2(160, 0), Vector2(0, 900)], player)
+	await _wait(1)
+	await idle(30)
+	assert_eq(collected.size(), 1, "only the one inside the radius")
+	assert_eq(pv.get_bullet_transform(1).origin, Vector2(160, 0), "just outside it nothing moves")
+	assert_eq(pv.get_bullet_transform(2).origin, Vector2(0, 900), "nor far away")
+	player.position = Vector2(0, 800)
+	await _wait(2)
+	await idle(30)
+	assert_eq(collected.size(), 2, "the target walks up to the far one")
+	assert_eq(pv.get_bullet_transform(1).origin, Vector2(160, 0), "the other still waits")
+
+
+func test_a_pulled_pickup_never_lets_go() -> void:
+	var player := _target(Vector2(100, 0))
+	var bonus := _waiting(120.0)
+	bonus.magnet_acceleration = 400.0
+	_spawn_at(bonus, [Vector2.ZERO], player)
+	await idle(3)
+	player.position = Vector2(-500, 2000) # far out of the radius, and not straight ahead
+	assert_lt(await _wait(1, 600), 600, "it follows, however far the target runs")
+
+
+func test_the_delay_holds_a_near_pickup_back() -> void:
+	var bonus := _waiting(200.0)
+	bonus.magnet_delay_sec = 0.5
+	var pv := _spawn_at(bonus, [Vector2(100, 0)], _target(Vector2.ZERO))
+	await idle(28)
+	assert_eq(pv.get_bullet_transform(0).origin, Vector2(100, 0), "still in its delay")
+	assert_lt(await _wait(1, 60), 60, "then it comes")
+
+
+func test_drag_ends_only_for_the_pulled_ones() -> void:
+	var bonus := _waiting(300.0)
+	bonus.drag = 5.0
+	bonus.initial_velocity_scale = 1.0
+	bonus.magnet_acceleration = 600.0
+	var pv := _spawn_at(bonus, [Vector2(-280, 0), Vector2(0, 2000)], _target(Vector2.ZERO), Vector2(200, 0))
+	await idle(30)
+	assert_gt(pv.get_bullet_velocity(0).length(), 350.0, "the pulled one speeds up")
+	assert_lt(pv.get_bullet_velocity(1).length(), 30.0, "the waiting one runs out of its burst")
+
+
+func test_drift_moves_a_waiting_pickup_steadily() -> void:
+	var bonus := _waiting(100.0)
+	bonus.drift_velocity = Vector2(0, 60)
+	var pv := _spawn_at(bonus, [Vector2(500, 0)], _target(Vector2(0, 0)))
+	assert_eq(pv.get_bullet_velocity(0), Vector2(0, 60), "reported from the start")
+	await idle(61)
+	var fallen: Vector2 = pv.get_bullet_transform(0).origin
+	assert_almost_eq(fallen.y, 61.0, 0.01, "60 px each second")
+	assert_eq(fallen.x, 500.0, "straight down")
+
+
+func test_a_falling_pickup_still_reaches_its_target() -> void:
+	var bonus := _waiting(300.0)
+	bonus.drift_velocity = Vector2(0, 250)
+	bonus.collect_radius = 6.0
+	_spawn_at(bonus, [Vector2(-200, -150), Vector2(180, 90), Vector2(0, 250)], _target(Vector2.ZERO))
+	assert_lt(await _wait(3), 400, "the pull aims through the fall, from above, beside and below")
+
+
+func test_the_other_modes_wait_for_the_target_too() -> void:
+	var keep := _waiting(200.0)
+	keep.motion_mode = BulletPickupData2D.MOTION_KEEP_BULLET_MOTION
+	var player := _target(Vector2(600, 100))
+	var pv := _spawn_at(keep, [Vector2.ZERO], player, Vector2(150, 0))
+	await idle(60)
+	assert_almost_eq(pv.get_bullet_transform(0).origin.x, 150.0, 0.1, "straight on out of reach")
+	assert_eq(pv.get_bullet_transform(0).origin.y, 0.0, "no steering yet")
+	await _wait(1)
+	assert_eq(collected.size(), 1, "it turns to the target as it passes")
+	assert_almost_eq(pv.get_bullet_velocity(0).length(), 150.0, 0.1, "with the speed it had")
+
+
+func test_each_group_member_pulls_its_own() -> void:
+	var left := _target(Vector2(-500, 0))
+	var right := _target(Vector2(500, 0))
+	left.add_to_group("collectors")
+	right.add_to_group("collectors")
+	var pv := _spawn_at(_waiting(100.0), [Vector2(-420, 0), Vector2(300, 0)], "collectors")
+	await _wait(1)
+	await idle(20)
+	assert_eq(collected.size(), 1, "one is near its member")
+	assert_eq(collected[0].target, left, "and flies to it")
+	assert_eq(pv.get_bullet_transform(1).origin, Vector2(300, 0), "the other waits for its own")
+
+
+func test_a_script_widens_the_magnet_of_flying_pickups() -> void:
+	var pv := _spawn_at(_waiting(50.0), [Vector2(900, 0), Vector2(0, 700)], _target(Vector2.ZERO))
+	await idle(20)
+	assert_eq(collected.size(), 0, "out of reach")
+	pv.homing_lose_range_px = 0.0
+	await _wait(2)
+	assert_eq(collected.size(), 2, "now everything comes")
+
+
+## Also when it goes right before the tick that would have pulled it (the 13th).
+func test_a_waiting_pickup_whose_target_is_gone_drifts_on() -> void:
+	for ticks: int in [3, 10, 11, 12]:
+		var player := _target(Vector2(100, 0))
+		var bonus := _waiting(200.0)
+		bonus.magnet_delay_sec = 0.19
+		bonus.drift_velocity = Vector2(0, 30)
+		var pv := _spawn_at(bonus, [Vector2.ZERO], player)
+		await idle(ticks)
+		player.free()
+		await idle(60 - ticks)
+		var at := pv.get_bullet_transform(0).origin
+		assert_almost_eq(at.y, 30.0, 0.01, "gone after %d ticks: it falls on" % ticks)
+		assert_eq(at.x, 0.0, "gone after %d ticks: and is pulled nowhere" % ticks)
+
+
+func test_upright_art_never_turns() -> void:
+	for is_upright: bool in [true, false]:
+		collected.clear()
+		var bonus := _waiting(0.0)
+		bonus.keep_upright = is_upright
+		bonus.magnet_acceleration = 300.0
+		var pv := _spawn_at(bonus, [Vector2.ZERO], _target(Vector2(-300, 300)))
+		await idle(10)
+		var turned: float = pv.get_bullet_transform(0).get_rotation()
+		assert_eq(is_zero_approx(turned), is_upright, "keep_upright %s: turned by %.2f" % [is_upright, turned])
+		assert_lt(await _wait(1), 400, "it reaches its target either way")
+
+
+func test_a_magnet_leaves_nothing_behind_in_the_pool() -> void:
+	var bonus := _waiting(80.0)
+	bonus.drift_velocity = Vector2(0, 90)
+	var pv := _spawn_at(bonus, [Vector2.ZERO], _target(Vector2(0, 5000)))
+	var id := pv.get_instance_id()
+	factory.clear_active_bullets()
+	await idle(2)
+	var plain := P.still(factory, [Vector2.ZERO], 100.0)
+	assert_eq(plain.get_instance_id(), id, "the same volley again")
+	await idle(60)
+	assert_eq(plain.get_bullet_velocity(0), Vector2(100, 0), "no fall, no drag, no pull")
+	assert_eq(plain.homing_lose_range_px, 0.0, "no range")
+
+
+func test_new_motion_settings_reject_broken_values() -> void:
+	var bonus := _waiting(80.0)
+	bonus.magnet_radius = -1.0
+	bonus.magnet_radius = NAN
+	expect_error_sequence(["BulletPickupData2D: magnet_radius must be finite and >= 0, keeping the old value.", "BulletPickupData2D: magnet_radius must be finite and >= 0, keeping the old value."])
+	bonus.drift_velocity = Vector2(INF, 0)
+	expect_error_sequence(["BulletPickupData2D: drift_velocity must be finite, keeping the old value."])
+	assert_eq([bonus.magnet_radius, bonus.drift_velocity], [80.0, Vector2.ZERO], "kept")

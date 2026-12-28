@@ -11,12 +11,13 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
-void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, const PickupSeed *seeds, int count) {
+void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, bool waits_for_target, const PickupSeed *seeds, int count) {
 	pickup_data = pickup;
 	const int mode = motion_mode; // the conversion's snapshot (user code ran since)
 	// Only the built-in coin physics has a magnet phase; the other modes steer
 	// from the start of the pull (homing delay) with the speed they were given.
-	pickup_magnet_started = mode != BulletPickupData2D::MOTION_BURST_AND_MAGNET;
+	pickup_magnet_started = mode != BulletPickupData2D::MOTION_BURST_AND_MAGNET && !waits_for_target;
+	pickup_pulled.assign(waits_for_target ? (size_t)amount_bullets : 0, 0);
 	const int limit = Math::min(count, Math::min(amount_bullets, (int)all_cached_speed.size()));
 	for (int i = 0; i < limit; ++i) {
 		const Vector2 v = seeds[i].velocity;
@@ -43,7 +44,7 @@ void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, int mot
 		// developer's speed_data (or the volley's defaults) seeded.
 		refresh_cached_velocity(i);
 	}
-	if (mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && pickup->magnet_delay_sec <= 0.0) {
+	if (mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && !waits_for_target && pickup->magnet_delay_sec <= 0.0) {
 		maybe_begin_pickup_magnet();
 	}
 }
@@ -60,17 +61,55 @@ void BulletVolley2D::maybe_begin_pickup_magnet() {
 	if (pickup_data.is_null() || pickup_magnet_started || curves_elapsed_time < pickup_data->magnet_delay_sec) {
 		return;
 	}
+	if (!pickup_pulled.empty()) {
+		pull_near_pickups();
+		return;
+	}
 	pickup_magnet_started = true;
 	linear_drag = 0.0f; // the burst is over; the pool re-seeds this from the data
-	const real_t acceleration = (real_t)pickup_data->magnet_acceleration;
-	const real_t top_speed = (real_t)pickup_data->magnet_max_speed;
 	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
-		if (i < 0 || i >= (int)all_cached_speed.size()) {
+		speed_up_to_magnet(i);
+	}
+}
+
+void BulletVolley2D::speed_up_to_magnet(int bullet_index) {
+	if (bullet_index < 0 || bullet_index >= (int)all_cached_speed.size()) {
+		return;
+	}
+	all_cached_acceleration[bullet_index] = (real_t)pickup_data->magnet_acceleration;
+	// magnet_max_speed 0 = no cap (the max_speed convention).
+	const real_t top_speed = (real_t)pickup_data->magnet_max_speed;
+	all_cached_max_speed[bullet_index] = top_speed > 0.0f ? Math::max(all_cached_speed[bullet_index], top_speed) : 0.0f;
+}
+
+void BulletVolley2D::pull_near_pickups() {
+	// The range is the volley's own homing_lose_range_px: a script widens the
+	// magnet of pickups in flight with it (0 = pull them all).
+	const real_t range = homing_lose_range_px;
+	const bool speeds_up = pickup_data->motion_mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET;
+	bool is_any_waiting = false;
+	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
+		if (i < 0 || i >= (int)pickup_pulled.size() || i >= (int)all_cached_instance_origin.size() || pickup_pulled[(size_t)i] != 0) {
 			continue;
 		}
-		all_cached_acceleration[i] = acceleration;
-		// magnet_max_speed 0 = no cap (the max_speed convention).
-		all_cached_max_speed[i] = top_speed > 0.0f ? Math::max(all_cached_speed[i], top_speed) : 0.0f;
+		const bool has_own = i < (int)all_bullet_homing_targets.size() && !all_bullet_homing_targets[i].empty();
+		const HomingTargetDeque &targets = has_own ? all_bullet_homing_targets[i] : shared_homing_deque;
+		const Vector2 at = all_cached_instance_origin[i];
+		const Vector2 to = targets.get_cached_front_target_global_position(); // the last move read it
+		const double dx = (double)to.x - (double)at.x;
+		const double dy = (double)to.y - (double)at.y;
+		const bool is_near = !(range > 0.0f) || dx * dx + dy * dy <= (double)range * (double)range;
+		if (!is_near || targets.empty() || !targets.front_is_alive()) { // nobody to fly to: it drifts on
+			is_any_waiting = true;
+			continue;
+		}
+		pickup_pulled[(size_t)i] = 1;
+		if (speeds_up) {
+			speed_up_to_magnet(i);
+		}
+	}
+	if (!is_any_waiting && all_bullets_enabled_set.get_active_indexes().size() == (size_t)amount_bullets) {
+		pickup_magnet_started = true; // everyone is on the way: nobody left to look for
 	}
 }
 

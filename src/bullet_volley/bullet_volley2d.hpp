@@ -289,6 +289,10 @@ public:
 	void expire_live_bullets();
 	Ref<BulletPickupData2D> pickup_data;
 	bool pickup_magnet_started = false;
+	// 1 = this pickup's target came near enough: it is pulled for good.
+	// Empty while the magnet reaches everywhere (magnet_radius 0).
+	std::vector<uint8_t> pickup_pulled;
+	bool pickup_is_pulled(int i) const { return i < (int)pickup_pulled.size() && pickup_pulled[(size_t)i] != 0; }
 	// Spawner whose time_scale this pickup volley follows (pickup option
 	// follow_source_time_scale), 0 = none. Cleared with the life.
 	uint64_t pickup_time_scale_owner_id = 0;
@@ -1704,10 +1708,13 @@ public:
 		real_t max_speed = 0.0; // the source's top speed and acceleration, kept in
 		real_t acceleration = 0.0; // MOTION_KEEP_BULLET_MOTION
 	};
-	void seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, const PickupSeed *seeds, int count);
+	void seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, bool waits_for_target, const PickupSeed *seeds, int count);
 	// The magnet phase: once the delay has passed, drag ends and the bullets
 	// accelerate towards their homing target. One branch per tick until then.
 	void maybe_begin_pickup_magnet();
+	// The same for one pickup after another, as their targets come near.
+	void pull_near_pickups();
+	void speed_up_to_magnet(int bullet_index);
 	// Reached the target: pickup_collected, optional sound/effect, the bullet
 	// leaves. False when a handler freed this volley.
 	bool collect_pickup_bullet(int bullet_index, Node2D *collector);

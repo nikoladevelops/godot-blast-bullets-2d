@@ -2198,6 +2198,11 @@ emits `GRAZE_POINT_TARGET_BIT | index` ids and belongs in
   sound/effect, then the bullet leaves. Pickup volleys use `bullet_max_collision_count = 0`: a
   touch never kills one. Poses that overflow float32 fall back to the source pose
   (`pose_is_usable`). Pickups are owned by the factory and never converted again.
+- `magnet_radius` > 0: a pickup waits until its target is near, then follows for good
+  (`pickup_pulled`, one byte per pickup, empty without a radius; `pull_near_pickups` once per tick
+  while anyone waits). The range is the volley's `homing_lose_range_px` (a pulled pickup ignores
+  it; a script sets it to 0 to pull all). `drift_velocity` is the volley's inherited velocity, so
+  every motion rule and the aim know it. `keep_upright` = still rotation data.
 - The homing reach test is SWEPT: `try_to_emit_bullet_homing_target_reached_signal` gets the
   pre-move origin and the move, and tests the closest point of the segment (a fast bullet or
   pickup cannot fly through the threshold circle in one tick).
