@@ -95,7 +95,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::populate_individual_bullet_curves_related_d
 	}
 
 	if (is_movement_curve_valid) {
-		all_cached_speed[bullet_index] = get_bullet_curves_movement_speed(curr_curves.ptr());
+		all_cached_speed[bullet_index] = scaled_curve_speed(bullet_index, get_bullet_curves_movement_speed(curr_curves.ptr()));
 	}
 
 	auto &current_direction = all_cached_direction[bullet_index];

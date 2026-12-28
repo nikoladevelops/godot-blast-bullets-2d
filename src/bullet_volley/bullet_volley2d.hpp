@@ -1688,6 +1688,18 @@ public:
 	// Bullet i's speed (and, when asked, top speed and acceleration) times
 	// `factor`; false (nothing written) when a result would not be finite.
 	bool scale_bullet_speed(int i, real_t factor, bool scale_max_speed, bool scale_acceleration);
+	// What a speed curve gives bullet i, times every factor its speed was
+	// scaled by (scale_bullet_speed). Empty until something scales a speed.
+	std::vector<real_t> all_speed_factors;
+	_ALWAYS_INLINE_ real_t scaled_curve_speed(int i, real_t sampled) const {
+		if (i >= (int)all_speed_factors.size()) {
+			return sampled;
+		}
+		const real_t scaled = sampled * all_speed_factors[i];
+		return Math::is_finite(scaled) ? scaled : sampled;
+	}
+	real_t get_speed_factor(int i) const { return i >= 0 && i < (int)all_speed_factors.size() ? all_speed_factors[i] : (real_t)1.0; }
+	bool multiply_speed_factor(int i, real_t factor);
 
 	// ---- Pickups (bullet_volley2d_pickups.cpp) ----
 	// A pickup volley carries the BulletPickupData2D it was converted with;

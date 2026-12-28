@@ -31,6 +31,12 @@ func _data(n := 2, lifetime := 3.0) -> BulletVolleyData2D:
 	return d
 
 
+func _flat(value: float) -> BulletCurvesData2D:
+	var curves := BulletCurvesData2D.new()
+	curves.movement_speed_curve = H.make_flat_curve(value)
+	return curves
+
+
 ## The ramp at `age` seconds of bullet time.
 static func _ramp_at(age: float) -> float:
 	return 100.0 + 300.0 * clampf(age, 0.0, 1.0)
@@ -186,3 +192,57 @@ func test_split_children_start_their_own_curve_clock() -> void:
 	assert_eq(children.size(), 1, "split once")
 	assert_eq(float(children[0][1]), 0.0, "the children's clock starts at 0")
 	assert_gt(_clock(v), 0.6, "the parent's runs on")
+
+
+## Every multiplier a shot can carry (the speed roll, a modifier) works on a
+## curve too, together and per bullet, and never reaches the next life.
+func test_the_multipliers_of_a_shot_scale_the_curve() -> void:
+	var sp := make_spawner(_data(2), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 2)
+	var fired: Array[BulletVolley2D] = []
+	sp.volley_fired.connect(func(v: BulletVolley2D, _n: int) -> void: fired.append(v))
+	sp.bullet_speed_scale_min = 1.5
+	sp.bullet_speed_scale_max = 1.5
+	var faster := BulletModifiers2D.new()
+	faster.speed_scale = 2.0
+	sp.modifiers = [faster]
+	assert_true(sp.shoot_once())
+	var v := fired[0]
+	assert_almost_eq(_speed(v), 300.0, 0.01, "3 x the curve's start, before the first tick")
+	step_factory(31)
+	assert_almost_eq(_speed(v), 3.0 * _ramp_at(30 * DT), 0.5, "3 x the curve")
+	v.shared_bullet_curves_data = _flat(200.0)
+	step_factory(1)
+	assert_almost_eq(_speed(v), 600.0, 0.5, "a curve swapped in flight too")
+	v.clear_all_bullets()
+	sp.modifiers = []
+	sp.bullet_speed_scale_min = 1.0
+	sp.bullet_speed_scale_max = 1.0
+	assert_true(sp.shoot_once())
+	assert_eq(fired[1], v, "reused")
+	step_factory(31)
+	assert_almost_eq(_speed(v), _ramp_at(30 * DT), 0.5, "the next life flies the plain curve")
+
+
+func test_split_children_keep_the_multiplier_of_their_parent(mode: int = use_parameters([0, 2])) -> void:
+	var sp := make_spawner(_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	var chain := BulletSplitData2D.new()
+	var stage := BulletSplitStage2D.new()
+	stage.count = 2
+	stage.speed_mode = mode
+	stage.speed_multiplier_min = 0.5
+	stage.speed_multiplier_max = 0.5
+	chain.stages = [stage]
+	sp.split_enabled = true
+	sp.split_data = chain
+	var faster := BulletModifiers2D.new()
+	faster.speed_scale = 4.0
+	sp.modifiers = [faster]
+	var children: Array[BulletVolley2D] = []
+	sp.bullet_split.connect(func(_at: Vector2, _cause: int, made: BulletVolley2D, _depth: int) -> void: children.append(made))
+	assert_true(sp.shoot_once())
+	for v: BulletVolley2D in factory.get_volleys_owned_by(sp):
+		assert_true(v.split_bullet(0))
+	step_factory(2)
+	assert_eq(children.size(), 1, "split")
+	# The children's own clock starts at 0: 100 px/s, 4 x (the parent) x 0.5.
+	assert_almost_eq(_speed(children[0]), 2.0 * _ramp_at(_clock(children[0]) - DT), 1.0, "parent's 4 x, stage's 0.5 x")

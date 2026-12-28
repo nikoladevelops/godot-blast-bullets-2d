@@ -404,6 +404,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	own_time_scale = 1.0;
 	target_stops.reset();
 	reset_bounce_frames();
+	all_speed_factors.clear();
 	// Runtime-only knobs spawn data never seeds start from their defaults.
 	reset_pooling_flags_to_default();
 	set_collision_dedup_by_object(data.collision_dedup_by_object);

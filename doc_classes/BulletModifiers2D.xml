@@ -59,7 +59,7 @@
 			Multiplies the size of every bullet: its look, its hitbox, its graze and flock reach. Must be finite and &gt; 0.
 		</member>
 		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
-			Multiplies every bullet's speed, top speed and acceleration, like the spawner's speed randomization. A bullet whose speed follows a speed curve keeps the curve's speed. Must be finite and &gt; 0.
+			Multiplies every bullet's speed, top speed and acceleration, like the spawner's speed randomization. What a speed curve gives a bullet is multiplied too. Must be finite and &gt; 0.
 		</member>
 		<member name="spread_scale" type="float" setter="set_spread_scale" getter="get_spread_scale" default="1.0">
 			Multiplies the angle a Fan or Aimed pattern opens ([member BulletSpawner2D.helper_fan_spread], [member BulletSpawner2D.helper_aimed_spread]). Other patterns have no such angle and ignore it. Must be finite and &gt; 0.

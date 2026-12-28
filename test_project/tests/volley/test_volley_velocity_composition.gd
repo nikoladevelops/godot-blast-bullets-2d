@@ -276,11 +276,26 @@ func test_scaling_speed_scales_speed_top_speed_and_acceleration() -> void:
 	assert_eq(v.get_bullet_velocity(2), Vector2.ZERO, "0 stops them")
 
 
-func test_scaling_speed_leaves_a_speed_curve_in_charge() -> void:
+## A factor does not replace a speed curve, it multiplies what the curve gives
+## (an absolute write is still refused).
+func test_scaling_speed_scales_what_a_speed_curve_gives(own: bool = use_parameters([false, true])) -> void:
 	var d := H.make_volley_data(2, 200.0, 30.0)
-	d.shared_bullet_curves_data = _speed_curve()
+	if own:
+		d.all_bullet_curves_data = [_speed_curve(), _speed_curve()]
+	else:
+		d.shared_bullet_curves_data = _speed_curve()
 	var v: BulletVolley2D = factory.spawn_volley(d)
 	var before: float = v.get_bullet_speed(0)
-	v.all_bullets_scale_speed(3.0)
-	expect_warning_sequence(["You are trying to set bullet speed directly while having a movement speed curve assigned to the shared curves data. The curve will override any direct speed changes. Set the curve to null first if you want to set speed directly."])
-	assert_eq(v.get_bullet_speed(0), before, "nothing scaled")
+	v.all_bullets_scale_speed(3.0, true, true, 0, 0)
+	expect_warning_sequence([])
+	assert_almost_eq(v.get_bullet_speed(0), before * 3.0, 0.01, "at once")
+	step_factory(3)
+	assert_almost_eq(v.get_bullet_velocity(0).length(), before * 3.0, 0.01, "and in every tick")
+	assert_almost_eq(v.get_bullet_velocity(1).length(), before, 0.01, "only the bullets named")
+	v.all_bullets_scale_speed(1e38, true, true, 0, 0)
+	expect_error_sequence(["all_bullets_scale_speed: the scaled speed of bullet 0 (and any later one) would overflow, keeping its old values."])
+	step_factory(2)
+	assert_true(v.get_bullet_transform(0).is_finite(), "finite")
+	v.all_bullets_scale_speed(0.0)
+	step_factory(2)
+	assert_eq(v.get_bullet_velocity(1), Vector2.ZERO, "0 stops them")

@@ -129,6 +129,7 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 	request.speed = all_cached_speed[bullet_index];
 	request.max_speed = bullet_index < (int)all_cached_max_speed.size() ? all_cached_max_speed[bullet_index] : request.speed;
 	request.acceleration = bullet_index < (int)all_cached_acceleration.size() ? all_cached_acceleration[bullet_index] : 0.0f;
+	request.speed_factor = get_speed_factor(bullet_index);
 	request.inherited_velocity = inherited_velocity_offset;
 	if (bounce_frames_active && bullet_index < (int)all_bounce_frame.size()) {
 		request.framed = true;
@@ -336,6 +337,7 @@ void BulletVolley2D::split_seed_children(const SplitRequest2D &request, const Ve
 	const int limit = Math::min(count, Math::min(amount_bullets, Math::min((int)all_cached_speed.size(), (int)all_cached_direction.size())));
 	const bool has_max = (int)all_cached_max_speed.size() >= limit;
 	const bool has_acceleration = (int)all_cached_acceleration.size() >= limit;
+	const bool shared_speed_curve = shared_bullet_curves_data.is_valid() && shared_bullet_curves_data->movement_speed_curve.is_valid();
 	for (int i = 0; i < limit; ++i) {
 		const real_t m = speed_multipliers[i];
 		real_t speed = all_cached_speed[i];
@@ -370,6 +372,15 @@ void BulletVolley2D::split_seed_children(const SplitRequest2D &request, const Ve
 			if (has_acceleration) {
 				all_cached_acceleration[i] = acceleration;
 			}
+		}
+		// A speed curve of the children: the stage's factor, on top of the
+		// parent's own while they fly its curve.
+		const real_t curve_factor = request.stage_data ? m : m * request.speed_factor;
+		if (curve_factor != (real_t)1.0) {
+			multiply_speed_factor(i, curve_factor);
+		}
+		if (shared_speed_curve) {
+			all_cached_speed[i] = scaled_curve_speed(i, get_bullet_curves_movement_speed(shared_bullet_curves_data.ptr()));
 		}
 		all_cached_direction[i] = directions[i];
 		refresh_cached_velocity(i);

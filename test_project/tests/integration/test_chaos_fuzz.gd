@@ -747,9 +747,10 @@ func _handler(v: Object, i: int) -> void:
 			if sp != null and volley.debug_get_life_state() == "active":
 				sp.adopt_live_volley(volley)
 		17:
-			# (all_bullets_scale_speed refuses a speed-curve volley loudly: not here.)
 			if not volley.is_pooled():
-				volley.all_bullets_scale_life_time(rng.randf_range(0.5, 2.0))
+				var factor := rng.randf_range(0.5, 2.0)
+				volley.all_bullets_scale_life_time(factor)
+				volley.all_bullets_scale_speed(factor)
 		12:
 			# A teleport from inside the sweep (no travel, no swept segment).
 			if i >= 0 and i < volley.get_amount_bullets() and volley.is_bullet_status_enabled(i):

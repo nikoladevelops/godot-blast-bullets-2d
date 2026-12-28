@@ -783,7 +783,7 @@ bool BulletVolley2D::scale_bullet_speed(int i, real_t factor, bool scale_max_spe
 	const real_t speed = all_cached_speed[i] * factor;
 	real_t max_speed = scale_max_speed ? all_cached_max_speed[i] * factor : all_cached_max_speed[i];
 	const real_t acceleration = scale_acceleration ? all_cached_acceleration[i] * factor : all_cached_acceleration[i];
-	if (!Math::is_finite(speed) || !Math::is_finite(max_speed) || !Math::is_finite(acceleration)) {
+	if (!Math::is_finite(speed) || !Math::is_finite(max_speed) || !Math::is_finite(acceleration) || !multiply_speed_factor(i, factor)) {
 		return false;
 	}
 	// An unscaled cap below the new speed rises to it (0 stays unlimited).
@@ -795,6 +795,18 @@ bool BulletVolley2D::scale_bullet_speed(int i, real_t factor, bool scale_max_spe
 	all_cached_max_speed[i] = max_speed;
 	all_cached_acceleration[i] = acceleration;
 	refresh_cached_velocity(i);
+	return true;
+}
+
+bool BulletVolley2D::multiply_speed_factor(int i, real_t factor) {
+	const real_t scale = get_speed_factor(i) * factor;
+	if (!Math::is_finite(scale)) {
+		return false;
+	}
+	if ((int)all_speed_factors.size() != amount_bullets) {
+		all_speed_factors.assign((size_t)amount_bullets, (real_t)1.0);
+	}
+	all_speed_factors[i] = scale;
 	return true;
 }
 
@@ -823,17 +835,9 @@ void BulletVolley2D::all_bullets_scale_speed(real_t factor, bool scale_max_speed
 		UtilityFunctions::push_error("all_bullets_scale_speed: factor must be finite and >= 0, keeping the old values.");
 		return;
 	}
-	// A shared speed curve owns every bullet: one warning, not one per bullet.
-	if (shared_bullet_curves_data.is_valid() && shared_bullet_curves_data->movement_speed_curve.is_valid()) {
-		speed_curve_owns_speed(bullet_index_start, "speed");
-		return;
-	}
 	const int limit = Math::min(bullet_index_end_inclusive, Math::min((int)all_cached_speed.size(), Math::min((int)all_cached_max_speed.size(), (int)all_cached_acceleration.size())) - 1);
 	int overflowed = -1;
 	for (int i = bullet_index_start; i <= limit; ++i) {
-		if (speed_curve_owns_speed(i, "speed")) {
-			continue;
-		}
 		if (!scale_bullet_speed(i, factor, scale_max_speed, scale_acceleration) && overflowed < 0) {
 			overflowed = i;
 		}

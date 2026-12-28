@@ -617,7 +617,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::populate_shared_curves_related_data(const R
 		const bool has_own = (i >= 0 && i < (int)all_bullet_curves_data.size() && all_bullet_curves_data[i].is_valid());
 		const BulletCurvesData2D *own = has_own ? all_bullet_curves_data[i].ptr() : nullptr;
 		if (is_movement_curve_valid && (own == nullptr || !own->movement_speed_curve.is_valid())) {
-			all_cached_speed[i] = get_bullet_curves_movement_speed(shared_bullet_curves_data.ptr());
+			all_cached_speed[i] = scaled_curve_speed(i, get_bullet_curves_movement_speed(shared_bullet_curves_data.ptr()));
 		}
 
 		if (is_rotation_curve_valid && (own == nullptr || !own->rotation_speed_curve.is_valid())) {

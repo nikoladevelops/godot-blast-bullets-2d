@@ -460,7 +460,7 @@
 			<param index="3" name="bullet_index_start" type="int" default="0" />
 			<param index="4" name="bullet_index_end_inclusive" type="int" default="-1" />
 			<description>
-				Multiplies the speed of every bullet in the range by [param factor] (finite, &gt;= 0), and its top speed and acceleration too unless [param scale_max_speed] / [param scale_acceleration] are off (an unscaled top speed below the new speed rises to it; 0 stays unlimited). The velocity follows at once. A speed curve keeps owning the speeds it drives (one warning, like [method all_bullets_set_speed]); a bullet whose scaled values would overflow keeps its old ones (one error).
+				Multiplies the speed of every bullet in the range by [param factor] (finite, &gt;= 0), and its top speed and acceleration too unless [param scale_max_speed] / [param scale_acceleration] are off (an unscaled top speed below the new speed rises to it; 0 stays unlimited). The velocity follows at once. What a speed curve gives a bullet is multiplied too, from then on (also a curve assigned later). A bullet whose scaled values would overflow keeps its old ones (one error).
 			</description>
 		</method>
 		<method name="all_bullets_set_attachment">

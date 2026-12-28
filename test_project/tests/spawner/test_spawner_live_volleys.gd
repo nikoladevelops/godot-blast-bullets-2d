@@ -558,6 +558,11 @@ func test_live_writes_count_only_the_volleys_they_change() -> void:
 		"You are trying to set bullet speed directly while having a movement speed curve assigned to the shared curves data. The curve will override any direct speed changes. Set the curve to null first if you want to set speed directly.",
 		"You are trying to set bullet velocity directly while having a movement speed curve assigned to the shared curves data. The curve will override any direct velocity changes. Set the curve to null first if you want to set velocity directly.",
 	])
+	# A factor multiplies what the curve gives: both volleys take it.
+	assert_eq(sp.scale_live_volleys_speed(4.0), 2, "scale: the curve's volley too")
+	step_factory(2)
+	assert_almost_eq((sp.get_live_volleys()[0] as BulletVolley2D).get_bullet_speed(0), 2.0, 0.001, "4 x the curve")
+	expect_warning_sequence([])
 
 
 ## Switching homing_mode from Per Bullet to Shared drops the per-bullet

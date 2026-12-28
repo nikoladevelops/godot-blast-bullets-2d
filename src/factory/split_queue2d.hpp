@@ -132,6 +132,7 @@ struct SplitRequest2D {
 	real_t speed = 0.0;
 	real_t max_speed = 0.0;
 	real_t acceleration = 0.0;
+	real_t speed_factor = 1.0; // what its speed curve is multiplied by
 	uint64_t owner_id = 0; // the parent's owner spawner (0 = the factory)
 	// The parent volley and its life: a waiting request follows an ownership
 	// change of that life (detach_from_spawner, adopt_live_volley).

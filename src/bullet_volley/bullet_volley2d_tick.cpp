@@ -1568,7 +1568,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_speed(const MoveTick2D &t, BulletStep2
 	if (b.curves != nullptr && b.curves->movement_speed_curve.is_valid()) {
 		bullet_accelerate_speed_using_curve(i, delta, b.curves);
 	} else if (t.shared_speed) {
-		all_cached_speed[i] = t.shared_speed_value;
+		all_cached_speed[i] = scaled_curve_speed(i, t.shared_speed_value);
 		refresh_cached_velocity(i);
 	} else {
 		bullet_accelerate_speed(i, delta);
@@ -1666,7 +1666,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::bullet_accelerate_speed(int bullet_index, d
 
 _ALWAYS_INLINE_ void BulletVolley2D::bullet_accelerate_speed_using_curve(int bullet_index, double delta, const BulletCurvesData2D *curves_data) {
 	real_t &curr_bullet_speed = all_cached_speed[bullet_index];
-	curr_bullet_speed = get_bullet_curves_movement_speed(curves_data);
+	curr_bullet_speed = scaled_curve_speed(bullet_index, get_bullet_curves_movement_speed(curves_data));
 
 	refresh_cached_velocity(bullet_index);
 }
