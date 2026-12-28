@@ -8,6 +8,7 @@
 		A look is a stack of [member layers]: bodies ([LookBody2D]), tails ([LookTail2D]), streams of particles ([LookParticles2D]) and shapes that circle the bullet ([LookSatellites2D]). Its [member bursts] ([LookBurst2D]) are thrown when the bullet is fired, hits, bounces, splits or ends, or every so often on its way.
 		It is only the picture. Collisions, homing, orbiting, splitting, graze and everything else stay what the spawn data says. No particle is simulated on the CPU: the plugin hands the graphics card a few numbers per bullet and tick, however many particles the look has, so thousands of bullets may wear one. All bullets of one volley are one draw call.
 		Lengths are multiples of the bullet's size, [member BulletVolleyData2D.texture_size]. With no art and no size set, a bullet is as big as its collision shape.
+		Every color can be changed: of the whole look ([member recolor], [member gradient], the hue settings, [member saturation]), of a layer ([member LookLayer2D.gradient]) and of a single bullet ([member BulletVolleyData2D.bullet_colors], the spawner's bullet colors). A bullet's color replaces the hue of the look and leaves its white-hot parts white; pure white changes nothing. Where that is not enough, add shader code of your own ([member shader], [member LookLayer2D.shader]).
 		Every change reaches bullets in flight, also a change of a layer or a gradient. Layers and bursts are resources, so several looks can share them.
 		[codeblock]
 		var data := BulletVolleyData2D.new()
@@ -30,6 +31,21 @@
 			<return type="PackedStringArray" />
 			<description>
 				Returns the names of all presets as the inspector shows them. The index is the [enum Preset] value.
+			</description>
+		</method>
+		<method name="get_shader_parameter" qualifiers="const">
+			<return type="Variant" />
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Returns one of the [member shader_parameters], [code]null[/code] when it is not set.
+			</description>
+		</method>
+		<method name="set_shader_parameter">
+			<return type="void" />
+			<param index="0" name="name" type="StringName" />
+			<param index="1" name="value" type="Variant" />
+			<description>
+				Sets one of the [member shader_parameters], [code]null[/code] takes it out again. Bullets in flight show it with the next tick, and it is cheap enough for every frame.
 			</description>
 		</method>
 	</methods>
@@ -78,6 +94,32 @@
 		</member>
 		<member name="recolor" type="bool" setter="set_recolor" getter="get_recolor" default="false">
 			Dyes the whole look in [member color].
+		</member>
+		<member name="saturation" type="float" setter="set_saturation" getter="get_saturation" default="1.0">
+			How rich the colors of the whole look are: 0 is gray, 1 leaves them as they are, above 1 makes them stronger.
+		</member>
+		<member name="shader" type="ShaderInclude" setter="set_shader" getter="get_shader">
+			Shader code of your own that is run for every pixel or corner of the look, after its layers: in flight, in its afterglow and in its bursts. It holds one or both of these functions:
+			[codeblock lang=text]
+			uniform float strength = 0.4;
+
+			// The final color of a pixel. Its alpha is how much of it is there.
+			vec4 look_color(vec4 color, vec2 spot, float time, float seed) {
+			color.a *= step(strength, look_noise(spot * 0.4 + seed).x);
+			return color;
+			}
+
+			// Where a corner of the look is drawn.
+			vec2 look_move(vec2 spot, float time, float seed) {
+			return spot + vec2(0.0, sin(spot.x * 3.0 + time * 14.0) * strength);
+			}
+			[/codeblock]
+			[code]spot[/code] is seen from the bullet, in bullet sizes, with x ahead of it. [code]time[/code] is the bullet's own clock in seconds (it stands still when the bullets do and starts over after 32) and [code]seed[/code] a number from 0 to 1 that is another one for every bullet.
+			Two helpers are there for you: [code]vec2 look_noise(vec2 uv)[/code], two smooth noises that repeat after 1, and [code]vec2 look_turned(vec2 v, float angle)[/code]. Your functions, constants and macros may have any name that does not start with [code]bb_[/code]. Uniforms are set with [member shader_parameters].
+			Code that does not compile reports one error, and the look is drawn without it.
+		</member>
+		<member name="shader_parameters" type="Dictionary" setter="set_shader_parameters" getter="get_shader_parameters" default="{}">
+			The values of the uniforms in your shader code ([member shader] and [member LookLayer2D.shader]) by their name. A uniform that is not here has the default written in the code. The dictionary you read is a copy: assign it again, or use [method set_shader_parameter].
 		</member>
 		<member name="size" type="float" setter="set_size" getter="get_size" default="1.0">
 			Multiplies the size of the whole look. The hitbox does not change.
@@ -182,6 +224,90 @@
 		</constant>
 		<constant name="PRESET_RAINBOW_STAR" value="32" enum="Preset">
 			A star that runs through all colors.
+		</constant>
+		<constant name="PRESET_SAND" value="33" enum="Preset">
+			A ball of swirling sand that loses grains on its way and bursts into dust.
+		</constant>
+		<constant name="PRESET_SANDSTORM" value="34" enum="Preset">
+			A whole cloud of sand: grains, dust, gusts and small stones whirl around the bullet.
+		</constant>
+		<constant name="PRESET_ROCK" value="35" enum="Preset">
+			A tumbling boulder with stones around it. It crumbles on a hit.
+		</constant>
+		<constant name="PRESET_MUD" value="36" enum="Preset">
+			A wet lump of mud that drips.
+		</constant>
+		<constant name="PRESET_CRYSTAL" value="37" enum="Preset">
+			A violet crystal in a ring of cut gems, with splinters behind it.
+		</constant>
+		<constant name="PRESET_ASH" value="38" enum="Preset">
+			A dying ember in thick smoke, with flakes of ash.
+		</constant>
+		<constant name="PRESET_STEAM" value="39" enum="Preset">
+			Hot white puffs that rise, for steam jets.
+		</constant>
+		<constant name="PRESET_WIND" value="40" enum="Preset">
+			A gust with ribbons of air and a few leaves in it.
+		</constant>
+		<constant name="PRESET_STEEL" value="41" enum="Preset">
+			A polished steel ball with gears around it. It throws sparks.
+		</constant>
+		<constant name="PRESET_GOLD" value="42" enum="Preset">
+			A golden ball that spills coins.
+		</constant>
+		<constant name="PRESET_ARROW" value="43" enum="Preset">
+			An arrow with a feather or two behind it.
+		</constant>
+		<constant name="PRESET_SHURIKEN" value="44" enum="Preset">
+			A spinning throwing star.
+		</constant>
+		<constant name="PRESET_SOUND_WAVE" value="45" enum="Preset">
+			Waves of sound that run ahead of the bullet.
+		</constant>
+		<constant name="PRESET_MUSIC" value="46" enum="Preset">
+			A note on a waving staff, with small notes in all colors.
+		</constant>
+		<constant name="PRESET_SLIME" value="47" enum="Preset">
+			A wobbling blob of slime that drips and splats.
+		</constant>
+		<constant name="PRESET_INK" value="48" enum="Preset">
+			A black drop that leaves a brush stroke.
+		</constant>
+		<constant name="PRESET_BLOSSOM" value="49" enum="Preset">
+			A turning flower that loses its petals.
+		</constant>
+		<constant name="PRESET_HEART" value="50" enum="Preset">
+			A beating heart with small hearts rising from it.
+		</constant>
+		<constant name="PRESET_CONFETTI" value="51" enum="Preset">
+			Paper strips in every color.
+		</constant>
+		<constant name="PRESET_SUN" value="52" enum="Preset">
+			A small sun with flares and rays.
+		</constant>
+		<constant name="PRESET_MOON" value="53" enum="Preset">
+			A crescent moon that trails stars.
+		</constant>
+		<constant name="PRESET_CURSE" value="54" enum="Preset">
+			A skull in dark flames, watched by three eyes.
+		</constant>
+		<constant name="PRESET_RADIATION" value="55" enum="Preset">
+			A glowing core with particles racing around it like an atom's.
+		</constant>
+		<constant name="PRESET_HEAL" value="56" enum="Preset">
+			A green cross with small ones rising from it.
+		</constant>
+		<constant name="PRESET_SOUL_FIRE" value="57" enum="Preset">
+			A skull burning in cold blue-green fire, with souls that rise from it.
+		</constant>
+		<constant name="PRESET_BLIZZARD" value="58" enum="Preset">
+			Crystals, shards, flakes and gusts around one icy core. Made to fill its part of the screen: for big shots rather than for hundreds of bullets.
+		</constant>
+		<constant name="PRESET_INFERNO" value="59" enum="Preset">
+			A huge fireball with smaller ones and hot rocks circling it, and a blast to match. For big shots rather than for hundreds of bullets.
+		</constant>
+		<constant name="PRESET_THUNDERSTORM" value="60" enum="Preset">
+			A dark cloud full of lightning, with sparks and rain. For big shots rather than for hundreds of bullets.
 		</constant>
 		<constant name="GRADIENT_IN_EACH_PICTURE" value="0" enum="GradientMode">
 			Every flame, spark and body runs through the gradient itself, from its hot to its dark side.

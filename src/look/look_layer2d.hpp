@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/gradient.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/resource.hpp>
+#include <godot_cpp/classes/shader_include.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
@@ -24,7 +25,7 @@ enum LookRow2D : int {
 	LOOK_ROW_OWN = 2,
 	LOOK_ROW_MORE = 3,
 	LOOK_ROW_TURN = 4,
-	LOOK_ROW_LIFE = 5, // lives per clock, texture columns, texture rows
+	LOOK_ROW_LIFE = 5, // particles: lives per clock, texture columns, texture rows; a body: upright
 	LOOK_ROW_COUNT = 6,
 };
 
@@ -43,6 +44,8 @@ struct LookLayerPlan2D {
 	Ref<Gradient> gradient;
 	Ref<Texture2D> texture;
 	Ref<Mesh> mesh; // a body's own shape instead of a square
+	Ref<ShaderInclude> shader; // PICTURE_OWN_SHADER's, or a tail's
+	int own_code = -1; // its place in LookOwnCode2D::pictures (LookPaint2D fills it in)
 };
 
 // One layer of a BulletLook2D, drawn by the graphics card: a body
@@ -55,38 +58,21 @@ class LookLayer2D : public Resource {
 	GDCLASS(LookLayer2D, Resource)
 
 public:
-	// What a layer draws. Serialized: never renumber.
+	// What a layer draws (look/look_pictures2d.inc). Serialized: never renumber.
 	enum Picture : int {
-		PICTURE_BULLET_TEXTURE = 0,
-		PICTURE_OWN_TEXTURE = 1,
-		PICTURE_SOFT = 2,
-		PICTURE_FLAME = 3,
-		PICTURE_SMOKE = 4,
-		PICTURE_SPARK = 5,
-		PICTURE_SHARD = 6,
-		PICTURE_BUBBLE = 7,
-		PICTURE_TWINKLE = 8,
-		PICTURE_RING = 9,
-		PICTURE_GLOW = 10,
-		PICTURE_FIRE = 11,
-		PICTURE_CRYSTAL = 12,
-		PICTURE_DROP = 13,
-		PICTURE_ELECTRIC = 14,
-		PICTURE_SWIRL = 15,
-		PICTURE_DARK = 16,
-		PICTURE_STAR = 17,
-		PICTURE_BOLT = 18,
-		PICTURE_ORB = 19,
-		PICTURE_SNOWFLAKE = 20,
-		PICTURE_LEAF = 21,
+#define LOOK_PICTURE(constant, id, name, source, tile) PICTURE_##constant = id,
+#include "look/look_pictures2d.inc"
+#undef LOOK_PICTURE
 	};
+	// Which way a particle or satellite points.
 	enum Facing : int {
 		FACING_RANDOM = 0,
-		FACING_FLIGHT = 1,
-		FACING_OUTWARD = 2,
-		FACING_ALONG_ORBIT = 3,
+		FACING_FLIGHT = 1, // as the bullet flies
+		FACING_OUTWARD = 2, // away from the bullet
+		FACING_MOTION = 3, // its own way: along its orbit, its fall
+		FACING_UPRIGHT = 4, // as it is in the picture
 	};
-	static constexpr int LAST_PICTURE = PICTURE_LEAF;
+	static constexpr int LAST_PICTURE = PICTURE_OWN_SHADER;
 
 	bool get_enabled() const { return enabled; }
 	void set_enabled(bool value);
@@ -96,13 +82,18 @@ public:
 	void set_brightness(double value);
 	double get_glow() const { return glow; }
 	void set_glow(double value);
+	double get_hue_random_degrees() const { return hue_random_degrees; }
+	void set_hue_random_degrees(double value);
 	bool get_keep_colors() const { return keep_colors; }
 	void set_keep_colors(bool value);
+	Ref<ShaderInclude> get_shader() const { return shader; }
+	void set_shader(const Ref<ShaderInclude> &value);
 
 	// The layer for the shader (its own part on top of the shared one).
 	virtual void plan(LookLayerPlan2D &r_plan) const;
 
 	~LookLayer2D() override;
+	void _validate_property(PropertyInfo &property) const;
 
 protected:
 	static void _bind_methods();
@@ -111,8 +102,11 @@ protected:
 	Ref<Gradient> gradient;
 	double brightness = 1.0;
 	double glow = 0.0;
+	double hue_random_degrees = 0.0;
 	bool keep_colors = false;
+	Ref<ShaderInclude> shader;
 
+	virtual bool draws_own_shader() const { return false; }
 	void on_setting_changed(bool gates);
 	void swap_watched(Ref<Resource> old_value, const Ref<Resource> &new_value);
 
@@ -145,6 +139,7 @@ protected:
 
 private:
 	friend class LookPresets2D;
+	bool draws_own_shader() const override { return picture == PICTURE_OWN_SHADER; }
 	int picture = PICTURE_GLOW;
 	Ref<Texture2D> texture;
 	Ref<Mesh> mesh;
@@ -156,6 +151,7 @@ private:
 	double animation_speed = 0.5;
 	double pulse = 0.0;
 	double pulse_speed = 2.0;
+	bool upright = false;
 };
 
 // A ribbon behind the bullet that bends with its path: flames, a comet's tail,
@@ -175,6 +171,7 @@ protected:
 
 private:
 	friend class LookPresets2D;
+	bool draws_own_shader() const override { return true; }
 	double length = 3.0;
 	double width = 0.8;
 	double end_width = 0.1;
@@ -210,6 +207,7 @@ protected:
 
 private:
 	friend class LookPresets2D;
+	bool draws_own_shader() const override { return picture == PICTURE_OWN_SHADER; }
 	int count = 12;
 	double life_sec = 0.5;
 	int picture = PICTURE_SOFT;
@@ -231,7 +229,6 @@ private:
 	double follow = 0.0;
 	double swirl_degrees = 0.0;
 	double fade_in = 0.1;
-	double hue_random_degrees = 0.0;
 };
 
 // Shapes that circle the bullet (ice shards, sparks, little moons). Only a
@@ -254,13 +251,14 @@ protected:
 
 private:
 	friend class LookPresets2D;
+	bool draws_own_shader() const override { return picture == PICTURE_OWN_SHADER; }
 	int count = 5;
 	int picture = PICTURE_CRYSTAL;
 	Ref<Texture2D> texture;
 	double size = 0.4;
 	double size_random = 0.2;
 	double stretch = 1.0;
-	int facing = FACING_ALONG_ORBIT;
+	int facing = FACING_MOTION;
 	double spin_degrees = 0.0;
 	double radius = 1.0;
 	double radius_random = 0.0;
@@ -272,11 +270,18 @@ private:
 };
 #undef PROPERTY_FIELD
 
-// Whether a picture is one of the user's textures (drawn as they are; every
-// other picture takes its colors from the layer's gradient).
-inline bool picture_is_texture2d(int picture) {
-	return picture <= LookLayer2D::PICTURE_OWN_TEXTURE;
-}
+// Where a picture comes from (look/look_pictures2d.inc).
+struct LookPictureInfo2D {
+	enum Source : int { TEXTURE, // the user's, drawn as it is
+		ATLAS, // a tile of LookLibrary2D::shapes
+		CODE, // the look's shader
+		OWN }; // the user's shader code
+	const char *name;
+	Source source;
+	int tile;
+};
+const LookPictureInfo2D &look_picture_info2d(int picture);
+String look_picture_hint2d();
 
 } // namespace BlastBullets2D
 

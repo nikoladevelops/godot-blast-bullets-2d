@@ -4,14 +4,18 @@
 
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/shader.hpp>
-#include <godot_cpp/templates/hash_map.hpp>
+#include <godot_cpp/classes/shader_include.hpp>
 
+#include <map>
 #include <memory>
+#include <set>
+#include <unordered_map>
+#include <utility>
 
 namespace BlastBullets2D {
 
 // What every look shares: the atlas of small pictures, the noise and the
-// compiled shaders (one per set of features). Made by the first factory that
+// compiled shaders (one per set of features, one per piece of own code). Made by the first factory that
 // draws a look and gone with the last one, so nothing outlives Godot.
 class LookLibrary2D {
 public:
@@ -19,13 +23,24 @@ public:
 
 	const godot::Ref<godot::ImageTexture> &shapes();
 	const godot::Ref<godot::ImageTexture> &noise();
-	godot::Ref<godot::Shader> shader(const LookFeatures2D &features);
-	int shader_count() const { return (int)shaders.size(); }
+	godot::Ref<godot::Shader> shader(const LookFeatures2D &features, const LookOwnCode2D &own);
+	int shader_count() const { return (int)(shaders.size() + own_shaders.size()); }
+
+	// Whether Godot could compile it (own code may be wrong).
+	static bool is_working(const godot::Ref<godot::Shader> &shader);
+	// Code known not to compile: tried once, not for every part of every look.
+	void give_up_on(const godot::String &code);
+	bool has_given_up_on(const godot::String &code) const { return given_up.count(code) != 0; }
+	// One error per piece of code and what is wrong with it.
+	void complain(const godot::Ref<godot::ShaderInclude> &code, const godot::String &what);
 
 private:
 	godot::Ref<godot::ImageTexture> shapes_texture;
 	godot::Ref<godot::ImageTexture> noise_texture;
-	godot::HashMap<uint64_t, godot::Ref<godot::Shader>> shaders;
+	std::map<std::pair<uint64_t, uint64_t>, godot::Ref<godot::Shader>> shaders;
+	std::map<godot::String, godot::Ref<godot::Shader>> own_shaders; // by their code
+	std::set<godot::String> given_up;
+	std::unordered_map<uint64_t, uint32_t> complained; // ShaderInclude id -> what was said last
 };
 
 } // namespace BlastBullets2D

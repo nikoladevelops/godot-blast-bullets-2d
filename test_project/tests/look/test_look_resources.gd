@@ -18,8 +18,8 @@ func test_presets_replace_the_layers_and_keep_the_colors() -> void:
 	look.apply_preset(99 as BulletLook2D.Preset)
 	expect_error_sequence(["BulletLook2D.apply_preset: unknown preset, keeping the old look."])
 	assert_null(BulletLook2D.create_preset(0 as BulletLook2D.Preset), "Custom is nothing to make")
-	assert_null(BulletLook2D.create_preset(33 as BulletLook2D.Preset), "nor is this")
-	expect_error_sequence(["BulletLook2D.create_preset: preset must be between 1 and 32, nothing created.", "BulletLook2D.create_preset: preset must be between 1 and 32, nothing created."])
+	assert_null(BulletLook2D.create_preset(BulletLook2D.get_preset_names().size() as BulletLook2D.Preset), "nor is this")
+	expect_error_sequence(["BulletLook2D.create_preset: preset must be between 1 and 60, nothing created.", "BulletLook2D.create_preset: preset must be between 1 and 60, nothing created."])
 
 
 func test_names_and_constants_agree() -> void:

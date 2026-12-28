@@ -37,9 +37,13 @@ public:
 	uint32_t trigger_mask = 0; // every burst's
 	bool has_timed_bursts = false;
 	uint32_t serial = 0;
+	uint32_t parameter_serial = 0;
 	uint64_t idle_since = 0;
 
 	void read(LookLibrary2D &library, const LookPaint2D::TextureBake &bake);
+	void read_parameters(); // the user's own uniforms alone: no picture is baked
+	void catch_up(LookLibrary2D &library, const LookPaint2D::TextureBake &bake);
+	bool is_up_to_date() const { return serial == look->get_serial() && parameter_serial == look->get_parameter_serial(); }
 	bool has_ghosts() const;
 	template <typename F>
 	void each_ghosts(F &&fn) {

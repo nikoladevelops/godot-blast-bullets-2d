@@ -11,14 +11,6 @@ extends Node
 
 const H := preload("res://tests/common/blast_test_helpers.gd")
 
-const PLUGIN_CLASSES: Array[StringName] = [
-	&"BulletRotationData2D", &"EffectLayerData2D", &"BulletSpeedData2D", &"BulletCurvesData2D",
-	&"BulletWobbleData2D", &"VolleyPoolKey2D", &"BulletAttachment2D", &"BulletPatterns2D",
-	&"BulletFactory2D", &"BulletVolleyDebugger2D", &"BulletVolleyData2D", &"BulletVolley2D",
-	&"BulletSpawner2D", &"GrazeZone2D",
-	&"BulletSoundData2D", &"LaserSoundData2D", &"LaserSpriteLook2D", &"LaserLightning2D", &"LaserEffectData2D", &"BulletTargets2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletClash2D", &"BulletFormation2D", &"BulletZone2D", &"BulletTurret2D",
-	&"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"BulletModifiers2D", &"LaserData2D", &"LaserVolley2D", &"LaserSpawner2D",
-]
 const AMOUNTS := [-1, 0, 1, 2, 7, 24, 10001]
 const TRACE_STEP := 1.0 / 60.0
 
@@ -77,6 +69,7 @@ func _ready() -> void:
 		"formation": _snap_formation,
 		"zone": _snap_zone,
 		"turret": _snap_turret,
+		"look": _snap_look,
 		"lasers": _snap_lasers,
 	}
 	for section_name in sections:
@@ -149,8 +142,18 @@ func _plugin_chain(cls: StringName) -> Array:
 	return chain
 
 
+## Every class of the plugin but its load check: a new one joins by itself.
+func _plugin_classes() -> Array[StringName]:
+	var classes: Array[StringName] = []
+	for cls in ClassDB.get_class_list():
+		if ClassDB.class_get_api_type(cls) == ClassDB.API_EXTENSION and not String(cls).begins_with("PluginLoadCheck"):
+			classes.append(cls)
+	classes.sort()
+	return classes
+
+
 func _snap_surface(section: String) -> void:
-	for cls in PLUGIN_CLASSES:
+	for cls in _plugin_classes():
 		var chain := _plugin_chain(cls)
 		var methods := {}
 		for owner_cls in chain:
@@ -599,7 +602,8 @@ func _probe_setters(section: String, label: String, obj: Object) -> void:
 
 func _snap_setters(section: String) -> void:
 	for cls in [&"BulletVolleyData2D", &"BulletSpeedData2D", &"BulletRotationData2D", &"BulletCurvesData2D",
-			&"BulletWobbleData2D", &"EffectLayerData2D", &"GrazeZone2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"LaserData2D", &"BulletClash2D", &"BulletModifiers2D", &"LaserLightning2D"]:
+			&"BulletWobbleData2D", &"EffectLayerData2D", &"GrazeZone2D", &"BulletPickupData2D", &"BulletFlock2D", &"BulletSplitStage2D", &"BulletSplitData2D", &"BulletEmitterData2D", &"LaserData2D", &"BulletClash2D", &"BulletModifiers2D", &"LaserModifiers2D", &"LaserLightning2D",
+			&"BulletLook2D", &"LookBody2D", &"LookTail2D", &"LookParticles2D", &"LookSatellites2D", &"LookBurst2D"]:
 		_probe_setters(section, cls, ClassDB.instantiate(cls))
 	var sp := BulletSpawner2D.new()
 	sp.set_shooting_enabled(false)
@@ -1621,6 +1625,55 @@ func _snap_turret(section: String) -> void:
 
 ## Zones: every response, reflect mode and shape and the field over a cloud of
 ## bullets crossing a zone that moves and turns; poses, velocities and signals.
+## What the graphics card is given for a look: the numbers of its layers, its
+## pictures and its shader code.
+func _look_paint(v: BulletVolley2D) -> Array:
+	var paint := v.material as ShaderMaterial
+	var given: Array = [paint.shader.code.sha256_text()]
+	for uniform: Dictionary in paint.shader.get_shader_uniform_list():
+		var value: Variant = paint.get_shader_parameter(uniform.name)
+		given.append([uniform.name, (value as Texture2D).get_image().get_data() if value is Texture2D else null if value is Object else value])
+	return given
+
+
+## Every preset (and the ways to color one) fired, flown, bounced and ended.
+func _snap_look(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cases := {}
+	for id in range(1, BulletLook2D.get_preset_names().size()):
+		cases["preset_%d" % id] = {"preset": id}
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color.CYAN, Color.MAGENTA])
+	for mode in 4:
+		cases["gradient_%d" % mode] = {"preset": 1, "gradient": ramp, "gradient_mode": mode}
+	cases["dyed"] = {"preset": 1, "recolor": true, "color": Color.GREEN, "saturation": 0.6, "hue_shift_degrees": 40.0}
+	cases["hues"] = {"preset": 5, "hue_random_degrees": 90.0, "hue_cycle_degrees": 45.0, "size": 1.5, "brightness": 2.0, "afterglow": false}
+	for label: String in cases:
+		factory.debug_seed_cosmetic_rng(7)
+		var look := BulletLook2D.new()
+		for knob: String in cases[label]:
+			look.set(knob, cases[label][knob])
+		var data := H.make_volley_data(4, 240.0, 0.5)
+		data.look = look
+		data.texture_size = Vector2(32, 24)
+		if label == "hues":
+			data.bullet_colors = PackedColorArray([Color.RED, Color.BLUE])
+		var v: BulletVolley2D = factory.spawn_volley(data)
+		_rec(section, "%s.paint" % label, _look_paint(v))
+		for step in 40:
+			factory.debug_advance_time(TRACE_STEP)
+			if step == 10:
+				v.all_bullets_turn(0.8)
+			if step in [0, 12, 39]:
+				_rec(section, "%s#t%d" % [label, step + 1], [v.multimesh.buffer, factory.debug_get_look_stats()])
+		factory.reset()
+	factory.queue_free()
+	await get_tree().process_frame
+
+
 func _snap_zone(section: String) -> void:
 	var factory := BulletFactory2D.new()
 	add_child(factory)

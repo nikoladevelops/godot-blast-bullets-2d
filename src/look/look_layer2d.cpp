@@ -6,6 +6,7 @@
 #include <godot_cpp/core/math.hpp>
 
 #include <cmath>
+#include <iterator>
 
 using namespace godot;
 
@@ -13,7 +14,12 @@ namespace BlastBullets2D {
 
 namespace {
 
-#define LOOK_PICTURE_HINT "Bullet Texture:0,Own Texture:1,Soft:2,Flame:3,Smoke:4,Spark:5,Shard:6,Bubble:7,Twinkle:8,Ring:9,Glow:10,Fire:11,Crystal:12,Drop:13,Electric:14,Swirl:15,Dark:16,Star:17,Bolt:18,Orb:19,Snowflake:20,Leaf:21"
+constexpr LookPictureInfo2D PICTURES[] = {
+#define LOOK_PICTURE(constant, id, name, source, tile) { name, LookPictureInfo2D::source, tile },
+#include "look/look_pictures2d.inc"
+#undef LOOK_PICTURE
+};
+static_assert(std::size(PICTURES) == (size_t)LookLayer2D::LAST_PICTURE + 1, "look/look_pictures2d.inc: ids without gaps, in order");
 
 // The shader's clock of a bullet starts again after this long
 // (look/look_shader2d.cpp): what repeats must fit into it a whole number of
@@ -33,6 +39,18 @@ float radians(double degrees) {
 }
 
 } // namespace
+
+const LookPictureInfo2D &look_picture_info2d(int picture) {
+	return PICTURES[picture];
+}
+
+String look_picture_hint2d() {
+	String hint;
+	for (size_t i = 0; i < std::size(PICTURES); ++i) {
+		hint += vformat("%s%s:%d", i == 0 ? "" : ",", PICTURES[i].name, (int64_t)i);
+	}
+	return hint;
+}
 
 // ---- What every layer has ------------------------------------------------------------
 
@@ -98,11 +116,35 @@ void LookLayer2D::set_keep_colors(bool value) {
 	}
 }
 
+void LookLayer2D::set_hue_random_degrees(double value) {
+	if (!Math::is_finite(value) || value < 0.0 || value > 360.0) {
+		UtilityFunctions::push_error(get_class() + ": hue_random_degrees must be between 0 and 360, keeping the old value.");
+	} else if (assign_if_changed2d(hue_random_degrees, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void LookLayer2D::set_shader(const Ref<ShaderInclude> &value) {
+	const Ref<ShaderInclude> old = shader;
+	if (assign_if_changed2d(shader, value)) {
+		swap_watched(old, value);
+		on_setting_changed(false);
+	}
+}
+
+void LookLayer2D::_validate_property(PropertyInfo &property) const {
+	if (property.name == StringName("shader") && !draws_own_shader()) {
+		property.usage &= ~PROPERTY_USAGE_EDITOR;
+	}
+}
+
 void LookLayer2D::plan(LookLayerPlan2D &r_plan) const {
 	r_plan.gradient = gradient;
+	r_plan.shader = draws_own_shader() ? shader : Ref<ShaderInclude>();
 	r_plan.keep_colors = keep_colors;
 	r_plan.v[LOOK_ROW_LIGHT][0] = (float)brightness;
 	r_plan.v[LOOK_ROW_LIGHT][1] = (float)glow;
+	r_plan.v[LOOK_ROW_LIGHT][2] = radians(hue_random_degrees);
 }
 
 void LookLayer2D::_bind_methods() {
@@ -114,43 +156,32 @@ void LookLayer2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_brightness", "value"), &LookLayer2D::set_brightness);
 	ClassDB::bind_method(D_METHOD("get_glow"), &LookLayer2D::get_glow);
 	ClassDB::bind_method(D_METHOD("set_glow", "value"), &LookLayer2D::set_glow);
+	ClassDB::bind_method(D_METHOD("get_hue_random_degrees"), &LookLayer2D::get_hue_random_degrees);
+	ClassDB::bind_method(D_METHOD("set_hue_random_degrees", "value"), &LookLayer2D::set_hue_random_degrees);
 	ClassDB::bind_method(D_METHOD("get_keep_colors"), &LookLayer2D::get_keep_colors);
 	ClassDB::bind_method(D_METHOD("set_keep_colors", "value"), &LookLayer2D::set_keep_colors);
+	ClassDB::bind_method(D_METHOD("get_shader"), &LookLayer2D::get_shader);
+	ClassDB::bind_method(D_METHOD("set_shader", "value"), &LookLayer2D::set_shader);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enabled"), "set_enabled", "get_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "gradient", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_gradient", "get_gradient");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "brightness", PROPERTY_HINT_RANGE, "0,8,0.01,or_greater"), "set_brightness", "get_brightness");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "glow", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_glow", "get_glow");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "hue_random_degrees", PROPERTY_HINT_RANGE, "0,360,1,suffix:deg"), "set_hue_random_degrees", "get_hue_random_degrees");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "keep_colors"), "set_keep_colors", "get_keep_colors");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "shader", PROPERTY_HINT_RESOURCE_TYPE, "ShaderInclude"), "set_shader", "get_shader");
 
-	BIND_ENUM_CONSTANT(PICTURE_BULLET_TEXTURE);
-	BIND_ENUM_CONSTANT(PICTURE_OWN_TEXTURE);
-	BIND_ENUM_CONSTANT(PICTURE_SOFT);
-	BIND_ENUM_CONSTANT(PICTURE_FLAME);
-	BIND_ENUM_CONSTANT(PICTURE_SMOKE);
-	BIND_ENUM_CONSTANT(PICTURE_SPARK);
-	BIND_ENUM_CONSTANT(PICTURE_SHARD);
-	BIND_ENUM_CONSTANT(PICTURE_BUBBLE);
-	BIND_ENUM_CONSTANT(PICTURE_TWINKLE);
-	BIND_ENUM_CONSTANT(PICTURE_RING);
-	BIND_ENUM_CONSTANT(PICTURE_GLOW);
-	BIND_ENUM_CONSTANT(PICTURE_FIRE);
-	BIND_ENUM_CONSTANT(PICTURE_CRYSTAL);
-	BIND_ENUM_CONSTANT(PICTURE_DROP);
-	BIND_ENUM_CONSTANT(PICTURE_ELECTRIC);
-	BIND_ENUM_CONSTANT(PICTURE_SWIRL);
-	BIND_ENUM_CONSTANT(PICTURE_DARK);
-	BIND_ENUM_CONSTANT(PICTURE_STAR);
-	BIND_ENUM_CONSTANT(PICTURE_BOLT);
-	BIND_ENUM_CONSTANT(PICTURE_ORB);
-	BIND_ENUM_CONSTANT(PICTURE_SNOWFLAKE);
-	BIND_ENUM_CONSTANT(PICTURE_LEAF);
+#define LOOK_PICTURE(constant, id, name, source, tile) BIND_ENUM_CONSTANT(PICTURE_##constant);
+#include "look/look_pictures2d.inc"
+#undef LOOK_PICTURE
 	BIND_ENUM_CONSTANT(FACING_RANDOM);
 	BIND_ENUM_CONSTANT(FACING_FLIGHT);
 	BIND_ENUM_CONSTANT(FACING_OUTWARD);
-	BIND_ENUM_CONSTANT(FACING_ALONG_ORBIT);
+	BIND_ENUM_CONSTANT(FACING_MOTION);
+	BIND_ENUM_CONSTANT(FACING_UPRIGHT);
 }
 
 #define PROPERTY_FIELD(name) name
+#define LOOK_FACING_HINT "Random:0,Flight:1,Outward:2,Motion:3,Upright:4"
 // A texture property and its gate: shown while the picture is the layer's own.
 #define LOOK_TEXTURE_SETTER(Class)                                           \
 	void Class::set_texture(const Ref<Texture2D> &value) {                   \
@@ -209,6 +240,7 @@ void LookBody2D::plan(LookLayerPlan2D &r_plan) const {
 	rest[1] = (float)offset.y;
 	rest[2] = (float)pulse;
 	rest[3] = (float)(whole_rate(pulse_speed) * Math::TAU);
+	r_plan.v[LOOK_ROW_LIFE][0] = upright ? 1.0f : 0.0f;
 }
 
 void LookBody2D::_bind_methods() {
@@ -226,7 +258,7 @@ void LookBody2D::_bind_methods() {
 void LookTail2D::plan(LookLayerPlan2D &r_plan) const {
 	LookLayer2D::plan(r_plan);
 	r_plan.kind = LookLayerPlan2D::TAIL;
-	r_plan.picture = PICTURE_SOFT;
+	r_plan.picture = shader.is_valid() ? PICTURE_OWN_SHADER : PICTURE_SOFT;
 	r_plan.quads = pieces;
 	r_plan.v[LOOK_ROW_LIGHT][3] = (float)whole_rate(flow_speed);
 	float *own = r_plan.v[LOOK_ROW_SIZE];
@@ -262,8 +294,7 @@ void LookParticles2D::plan(LookLayerPlan2D &r_plan) const {
 	r_plan.picture = picture;
 	r_plan.quads = count;
 	r_plan.texture = texture;
-	r_plan.v[LOOK_ROW_LIGHT][2] = radians(hue_random_degrees);
-	r_plan.v[LOOK_ROW_LIGHT][3] = 0.5f;
+	r_plan.v[LOOK_ROW_LIGHT][3] = picture == PICTURE_OWN_SHADER ? 1.0f : 0.5f; // own code reads seconds
 	float *own = r_plan.v[LOOK_ROW_SIZE];
 	own[0] = (float)size;
 	own[1] = (float)end_size;

@@ -42,5 +42,8 @@
 		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
 			The texture of [constant LookLayer2D.PICTURE_OWN_TEXTURE]. An [AtlasTexture] shows its region.
 		</member>
+		<member name="upright" type="bool" setter="set_upright" getter="get_upright" default="false">
+			The body stands upright in the world instead of pointing where the bullet flies: a skull, a heart, a note.
+		</member>
 	</members>
 </class>

@@ -1,8 +1,11 @@
 #include "look/bullet_look2d.hpp"
 
+#include "core/live_object2d.hpp"
 #include "core/property_table2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "look/look_presets2d.hpp"
+
+#include <godot_cpp/classes/texture.hpp>
 
 #include <algorithm>
 
@@ -109,6 +112,62 @@ void BulletLook2D::set_gradient(const Ref<Gradient> &value) {
 	}
 }
 
+void BulletLook2D::set_shader(const Ref<ShaderInclude> &value) {
+	const Ref<ShaderInclude> old = coloring.shader;
+	if (assign_if_changed2d(coloring.shader, value)) {
+		swap_watched(old, value);
+		on_setting_changed(false);
+	}
+}
+
+namespace {
+
+// Whether a uniform may be called `name` and hold `value`.
+bool is_shader_parameter(const Variant &name, const Variant &value) {
+	const bool is_name = name.get_type() == Variant::STRING || name.get_type() == Variant::STRING_NAME;
+	if (!is_name || !String(name).is_valid_identifier() || String(name).begins_with("bb_")) {
+		reject_property2d<BulletLook2D>("shader_parameters", vformat("can't set \"%s\" (a parameter is named like a uniform of your shader code, never \"bb_...\")", is_name ? String(name) : String("?")));
+		return false;
+	}
+	if (value.get_type() == Variant::OBJECT && live_object2d<Texture>(value) == nullptr) {
+		reject_property2d<BulletLook2D>("shader_parameters", vformat("can't set \"%s\" (the only objects a shader takes are textures)", String(name)));
+		return false;
+	}
+	return true;
+}
+
+} // namespace
+
+void BulletLook2D::set_shader_parameters(const Dictionary &value) {
+	const Array names = value.keys();
+	for (int64_t i = 0; i < names.size(); ++i) {
+		if (!is_shader_parameter(names[i], value[names[i]])) {
+			return;
+		}
+	}
+	const Dictionary old = shader_parameters.duplicate(); // the last holder of a texture lets go at the end
+	shader_parameters.clear();
+	for (int64_t i = 0; i < names.size(); ++i) {
+		shader_parameters[StringName(names[i])] = value[names[i]];
+	}
+	++parameter_serial;
+	emit_changed();
+}
+
+void BulletLook2D::set_shader_parameter(const StringName &name, const Variant &value) {
+	if (!is_shader_parameter(name, value)) {
+		return;
+	}
+	const Variant old = get_shader_parameter(name);
+	if (value.get_type() == Variant::NIL) {
+		shader_parameters.erase(name);
+	} else {
+		shader_parameters[name] = value;
+	}
+	++parameter_serial;
+	emit_changed();
+}
+
 void BulletLook2D::collect_layers(std::vector<LookLayerPlan2D> &r_plans) const {
 	collect_look_layers2d(layers, r_plans);
 }
@@ -175,6 +234,8 @@ void BulletLook2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_matching_preset"), &BulletLook2D::get_matching_preset);
 	ClassDB::bind_static_method("BulletLook2D", D_METHOD("create_preset", "preset"), &BulletLook2D::create_preset);
 	ClassDB::bind_static_method("BulletLook2D", D_METHOD("get_preset_names"), &BulletLook2D::get_preset_names);
+	ClassDB::bind_method(D_METHOD("set_shader_parameter", "name", "value"), &BulletLook2D::set_shader_parameter);
+	ClassDB::bind_method(D_METHOD("get_shader_parameter", "name"), &BulletLook2D::get_shader_parameter);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "preset", PROPERTY_HINT_ENUM, LookPresets2D::menu_hint(), PROPERTY_USAGE_EDITOR), "apply_preset", "get_matching_preset");
 #include "core/property_table_binds2d.inc"
 

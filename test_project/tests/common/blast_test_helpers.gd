@@ -9,6 +9,12 @@ extends RefCounted
 ## keeps volleys visible-sized for the debugger.
 
 ## Minimal valid art: one 1x1 white frame in the "default" animation.
+static func make_texture(size: int = 4, color: Color = Color.WHITE) -> ImageTexture:
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	return ImageTexture.create_from_image(image)
+
+
 static func make_sprite_frames() -> SpriteFrames:
 	var img := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
 	img.fill(Color.WHITE)

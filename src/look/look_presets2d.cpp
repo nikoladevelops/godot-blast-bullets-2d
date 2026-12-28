@@ -1,11 +1,12 @@
 #include "look/look_presets2d.hpp"
 
-#include "data/effect_layer_data2d.hpp"
 #include "look/bullet_look2d.hpp"
 
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 
+#include <algorithm>
+#include <iterator>
 #include <vector>
 
 using namespace godot;
@@ -16,11 +17,6 @@ namespace {
 
 using L = LookLayer2D;
 using P = BulletLook2D;
-
-constexpr int64_t ON_SPAWN = 1 << EFFECT_ON_SPAWN;
-constexpr int64_t ON_HIT = 1 << EFFECT_ON_ANY_HIT;
-constexpr int64_t ON_BOUNCE = 1 << EFFECT_ON_BOUNCE;
-constexpr int64_t ON_END = 1 << EFFECT_ON_LIFETIME_OVER | 1 << EFFECT_ON_CLEAR;
 
 struct PresetName {
 	const char *constant;
@@ -61,6 +57,34 @@ constexpr PresetName NAMES[BulletLook2D::PRESET_COUNT] = {
 	{ "PRESET_ROCKET", "Rocket" },
 	{ "PRESET_ORB", "Orb" },
 	{ "PRESET_RAINBOW_STAR", "Rainbow Star" },
+	{ "PRESET_SAND", "Sand" },
+	{ "PRESET_SANDSTORM", "Sandstorm" },
+	{ "PRESET_ROCK", "Rock" },
+	{ "PRESET_MUD", "Mud" },
+	{ "PRESET_CRYSTAL", "Crystal" },
+	{ "PRESET_ASH", "Ash" },
+	{ "PRESET_STEAM", "Steam" },
+	{ "PRESET_WIND", "Wind" },
+	{ "PRESET_STEEL", "Steel" },
+	{ "PRESET_GOLD", "Gold" },
+	{ "PRESET_ARROW", "Arrow" },
+	{ "PRESET_SHURIKEN", "Shuriken" },
+	{ "PRESET_SOUND_WAVE", "Sound Wave" },
+	{ "PRESET_MUSIC", "Music" },
+	{ "PRESET_SLIME", "Slime" },
+	{ "PRESET_INK", "Ink" },
+	{ "PRESET_BLOSSOM", "Blossom" },
+	{ "PRESET_HEART", "Heart" },
+	{ "PRESET_CONFETTI", "Confetti" },
+	{ "PRESET_SUN", "Sun" },
+	{ "PRESET_MOON", "Moon" },
+	{ "PRESET_CURSE", "Curse" },
+	{ "PRESET_RADIATION", "Radiation" },
+	{ "PRESET_HEAL", "Heal" },
+	{ "PRESET_SOUL_FIRE", "Soul Fire" },
+	{ "PRESET_BLIZZARD", "Blizzard" },
+	{ "PRESET_INFERNO", "Inferno" },
+	{ "PRESET_THUNDERSTORM", "Thunderstorm" },
 };
 
 } // namespace
@@ -118,6 +142,14 @@ LookParticles2D &LookPresets2D::particles(int picture, int count, double life_se
 	made->end_size = end_size;
 	add(made, ramp, brightness, glow);
 	return **made;
+}
+
+LookParticles2D &LookPresets2D::thrown(int picture, int count, double life_sec, double size, double end_size, const Ramp &ramp, double speed, double drag, double brightness, double glow) {
+	LookParticles2D &made = particles(picture, count, life_sec, size, end_size, ramp, brightness, glow);
+	made.speed = speed;
+	made.drag = drag;
+	made.fade_in = 0.0;
+	return made;
 }
 
 LookSatellites2D &LookPresets2D::satellites(int picture, int count, double size, double radius, double orbit_degrees, const Ramp &ramp, double brightness, double glow) {
@@ -672,29 +704,36 @@ void LookPresets2D::curtain(int preset) {
 // ---- What the look asks --------------------------------------------------------------
 
 LookPresets2D LookPresets2D::make(int preset) {
+	struct Family {
+		int last; // the presets up to this one, after the family before
+		void (LookPresets2D::*build)(int preset);
+	};
+	static constexpr Family FAMILIES[] = {
+		{ P::PRESET_MAGMA, &LookPresets2D::fire },
+		{ P::PRESET_FROST_BREATH, &LookPresets2D::frost },
+		{ P::PRESET_ACID, &LookPresets2D::poison },
+		{ P::PRESET_SPARK, &LookPresets2D::lightning },
+		{ P::PRESET_BLOOD, &LookPresets2D::magic },
+		{ P::PRESET_BUBBLE, &LookPresets2D::water },
+		{ P::PRESET_DUST, &LookPresets2D::haze },
+		{ P::PRESET_ROCKET, &LookPresets2D::machine },
+		{ P::PRESET_RAINBOW_STAR, &LookPresets2D::curtain },
+		{ P::PRESET_ASH, &LookPresets2D::earth },
+		{ P::PRESET_WIND, &LookPresets2D::flow },
+		{ P::PRESET_SHURIKEN, &LookPresets2D::metal },
+		{ P::PRESET_MUSIC, &LookPresets2D::sound },
+		{ P::PRESET_INK, &LookPresets2D::flow },
+		{ P::PRESET_CONFETTI, &LookPresets2D::joy },
+		{ P::PRESET_RADIATION, &LookPresets2D::omen },
+		{ P::PRESET_HEAL, &LookPresets2D::joy },
+		{ P::PRESET_COUNT - 1, &LookPresets2D::storm },
+	};
 	LookPresets2D made;
-	if (preset <= P::PRESET_CUSTOM || preset >= P::PRESET_COUNT) {
-		return made;
-	} else if (preset <= P::PRESET_MAGMA) {
-		made.fire(preset);
-	} else if (preset <= P::PRESET_FROST_BREATH) {
-		made.frost(preset);
-	} else if (preset <= P::PRESET_ACID) {
-		made.poison(preset);
-	} else if (preset <= P::PRESET_SPARK) {
-		made.lightning(preset);
-	} else if (preset <= P::PRESET_BLOOD) {
-		made.magic(preset);
-	} else if (preset <= P::PRESET_BUBBLE) {
-		made.water(preset);
-	} else if (preset <= P::PRESET_DUST) {
-		made.haze(preset);
-	} else if (preset <= P::PRESET_ROCKET) {
-		made.machine(preset);
-	} else {
-		made.curtain(preset);
+	if (preset > P::PRESET_CUSTOM && preset < P::PRESET_COUNT) {
+		const Family *family = std::find_if(std::begin(FAMILIES), std::end(FAMILIES), [preset](const Family &one) { return preset <= one.last; });
+		(made.*family->build)(preset);
+		made.open_burst = nullptr;
 	}
-	made.open_burst = nullptr;
 	return made;
 }
 
@@ -722,6 +761,7 @@ uint64_t fingerprint(const TypedArray<LookLayer2D> &layers, const TypedArray<Loo
 			mix(plan.keep_colors);
 			mix(plan.texture.is_valid() ? (double)plan.texture->get_instance_id() : 0.0);
 			mix(plan.mesh.is_valid() ? (double)plan.mesh->get_instance_id() : 0.0);
+			mix(plan.shader.is_valid() ? (double)plan.shader->get_instance_id() : 0.0);
 			for (const auto &row : plan.v) {
 				for (const float value : row) {
 					mix(value);

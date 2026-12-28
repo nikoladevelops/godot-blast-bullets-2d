@@ -116,7 +116,7 @@ void LookGhosts2D::update(const Transform2D &world, double now_sec) {
 
 void LookGhosts2D::set_now(double now_sec) {
 	if (used_blocks > 0) {
-		RenderingServer::get_singleton()->material_set_param(paint.material->get_rid(), "now_sec", now_sec);
+		RenderingServer::get_singleton()->material_set_param(paint.material->get_rid(), "bb_now_sec", now_sec);
 	}
 }
 

@@ -20,7 +20,9 @@ struct LookColoring2D {
 	double hue_shift_degrees = 0.0;
 	double hue_random_degrees = 0.0;
 	double hue_cycle_degrees = 0.0;
+	double saturation = 1.0;
 	double brightness = 1.0;
+	Ref<ShaderInclude> shader; // look_color() and look_move() (look/look_own_code2d.hpp)
 };
 
 // How a bullet looks when the graphics card draws all of it: layers of bodies,
@@ -70,7 +72,35 @@ public:
 		PRESET_ROCKET = 30,
 		PRESET_ORB = 31,
 		PRESET_RAINBOW_STAR = 32,
-		PRESET_COUNT = 33,
+		PRESET_SAND = 33,
+		PRESET_SANDSTORM = 34,
+		PRESET_ROCK = 35,
+		PRESET_MUD = 36,
+		PRESET_CRYSTAL = 37,
+		PRESET_ASH = 38,
+		PRESET_STEAM = 39,
+		PRESET_WIND = 40,
+		PRESET_STEEL = 41,
+		PRESET_GOLD = 42,
+		PRESET_ARROW = 43,
+		PRESET_SHURIKEN = 44,
+		PRESET_SOUND_WAVE = 45,
+		PRESET_MUSIC = 46,
+		PRESET_SLIME = 47,
+		PRESET_INK = 48,
+		PRESET_BLOSSOM = 49,
+		PRESET_HEART = 50,
+		PRESET_CONFETTI = 51,
+		PRESET_SUN = 52,
+		PRESET_MOON = 53,
+		PRESET_CURSE = 54,
+		PRESET_RADIATION = 55,
+		PRESET_HEAL = 56,
+		PRESET_SOUL_FIRE = 57,
+		PRESET_BLIZZARD = 58,
+		PRESET_INFERNO = 59,
+		PRESET_THUNDERSTORM = 60,
+		PRESET_COUNT = 61,
 	};
 	enum GradientMode : int {
 		GRADIENT_IN_EACH_PICTURE = 0,
@@ -85,6 +115,13 @@ public:
 	void set_bursts(const TypedArray<LookBurst2D> &value);
 	Ref<Gradient> get_gradient() const { return coloring.gradient; }
 	void set_gradient(const Ref<Gradient> &value);
+	Ref<ShaderInclude> get_shader() const { return coloring.shader; }
+	void set_shader(const Ref<ShaderInclude> &value);
+	Dictionary get_shader_parameters() const { return shader_parameters.duplicate(); }
+	void set_shader_parameters(const Dictionary &value);
+	// One of them, cheap enough for every frame.
+	void set_shader_parameter(const StringName &name, const Variant &value);
+	Variant get_shader_parameter(const StringName &name) const { return shader_parameters.get(name, Variant()); }
 
 #define PROPERTY_FIELD(name) BLAST_LOOK_FIELD_##name
 #define BLAST_LOOK_FIELD_afterglow afterglow
@@ -98,6 +135,7 @@ public:
 #define BLAST_LOOK_FIELD_hue_shift_degrees coloring.hue_shift_degrees
 #define BLAST_LOOK_FIELD_hue_random_degrees coloring.hue_random_degrees
 #define BLAST_LOOK_FIELD_hue_cycle_degrees coloring.hue_cycle_degrees
+#define BLAST_LOOK_FIELD_saturation coloring.saturation
 #define BLAST_LOOK_FIELD_brightness coloring.brightness
 #define PROPERTY_TABLE "look/look_properties2d.inc"
 #include "core/property_table_declarations2d.inc"
@@ -116,6 +154,9 @@ public:
 	// Goes up with every change, a layer's included. An array edited in place
 	// is noticed by refresh() (every spawn calls it).
 	uint32_t get_serial() const { return serial; }
+	// Goes up with the shader parameters alone.
+	uint32_t get_parameter_serial() const { return parameter_serial; }
+	const Dictionary &shader_parameter_values() const { return shader_parameters; }
 	void refresh();
 
 	void _validate_property(PropertyInfo &property) const;
@@ -128,9 +169,11 @@ private:
 	TypedArray<LookBurst2D> bursts;
 	bool afterglow = true;
 	LookColoring2D coloring;
+	Dictionary shader_parameters; // StringName -> value
 
 	std::vector<uint64_t> watched;
 	uint32_t serial = 1;
+	uint32_t parameter_serial = 1;
 
 	void on_setting_changed(bool gates);
 	void on_part_changed();

@@ -26,7 +26,7 @@ void LookBurstStage2D::read(const LookColoring2D &coloring, double art, LookLibr
 	collect_look_layers2d(burst->get_layers(), plans);
 	ghosts.paint.paint(plans, coloring, LookFeatures2D::BURST, library, bake);
 	ghosts.paint.set_flash(burst->get_flash_sec(), burst->get_flash_from(), burst->get_flash_to());
-	ghosts.paint.material->set_shader_parameter("art", art);
+	ghosts.paint.material->set_shader_parameter("bb_art", art);
 }
 
 bool LookBurstStage2D::is_thrown_now() const {
@@ -38,13 +38,13 @@ void LookStage2D::read(LookLibrary2D &library, const LookPaint2D::TextureBake &b
 	std::vector<LookLayerPlan2D> plans;
 	look->collect_layers(plans);
 	flight.paint(plans, look->get_coloring(), LookFeatures2D::FLIGHT, library, bake);
-	flight.material->set_shader_parameter("art", art);
+	flight.material->set_shader_parameter("bb_art", art);
 	// Only what streams leaves something behind: a bullet of bodies alone is
 	// gone at once.
 	leaves_afterglow = look->get_afterglow() && std::any_of(plans.begin(), plans.end(), [](const LookLayerPlan2D &plan) { return plan.kind != LookLayerPlan2D::BODY; });
 	if (leaves_afterglow) {
 		afterglow.paint.paint(plans, look->get_coloring(), LookFeatures2D::AFTERGLOW, library, bake);
-		afterglow.paint.material->set_shader_parameter("art", art);
+		afterglow.paint.material->set_shader_parameter("bb_art", art);
 	}
 
 	std::vector<std::unique_ptr<LookBurstStage2D>> old = std::move(bursts);
@@ -66,6 +66,27 @@ void LookStage2D::read(LookLibrary2D &library, const LookPaint2D::TextureBake &b
 		has_timed_bursts = has_timed_bursts || stage->every_sec > 0.0;
 		bursts.push_back(std::move(stage));
 	}
+	read_parameters();
+}
+
+void LookStage2D::read_parameters() {
+	parameter_serial = look->get_parameter_serial();
+	const Dictionary &parameters = look->shader_parameter_values();
+	flight.set_parameters(parameters);
+	if (leaves_afterglow) {
+		afterglow.paint.set_parameters(parameters);
+	}
+	for (const std::unique_ptr<LookBurstStage2D> &burst : bursts) {
+		burst->ghosts.paint.set_parameters(parameters);
+	}
+}
+
+void LookStage2D::catch_up(LookLibrary2D &library, const LookPaint2D::TextureBake &bake) {
+	if (serial != look->get_serial()) {
+		read(library, bake);
+	} else if (parameter_serial != look->get_parameter_serial()) {
+		read_parameters();
+	}
 }
 
 bool LookStage2D::has_ghosts() const {
@@ -79,9 +100,7 @@ std::shared_ptr<LookStage2D> LookRenderer2D::stage_for(const Ref<BulletLook2D> &
 	for (const std::shared_ptr<LookStage2D> &known : stages) {
 		if (known->look == look && known->art == art) {
 			const std::shared_ptr<LookStage2D> stage = known;
-			if (stage->serial != look->get_serial()) {
-				stage->read(*library, bake);
-			}
+			stage->catch_up(*library, bake);
 			return stage;
 		}
 	}
@@ -131,7 +150,7 @@ void LookRenderer2D::advance(double delta) {
 
 bool LookRenderer2D::needs_upkeep() const {
 	for (const std::shared_ptr<LookStage2D> &stage : stages) {
-		if (stage->serial != stage->look->get_serial() || steps - stage->idle_since > KEPT_IDLE_STEPS) {
+		if (!stage->is_up_to_date() || steps - stage->idle_since > KEPT_IDLE_STEPS) {
 			return true;
 		}
 	}
@@ -166,9 +185,7 @@ void LookRenderer2D::upkeep(const LookPaint2D::TextureBake &bake) {
 	}
 	const std::vector<std::shared_ptr<LookStage2D>> now = stages;
 	for (const std::shared_ptr<LookStage2D> &stage : now) {
-		if (stage->serial != stage->look->get_serial()) {
-			stage->read(*library, bake);
-		}
+		stage->catch_up(*library, bake);
 	}
 }
 
@@ -180,7 +197,7 @@ void LookRenderer2D::draw_between(double back) {
 	RenderingServer *rs = RenderingServer::get_singleton();
 	for (const std::shared_ptr<LookStage2D> &stage : stages) {
 		if (stage.use_count() > 1) {
-			rs->material_set_param(stage->flight.material->get_rid(), "back", back);
+			rs->material_set_param(stage->flight.material->get_rid(), "bb_back", back);
 		}
 	}
 	each_ghosts([&](LookGhosts2D &ghosts) { ghosts.set_now(clock_sec - last_step_sec * back); });

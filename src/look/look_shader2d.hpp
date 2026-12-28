@@ -1,8 +1,11 @@
 #pragma once
 
+#include "look/look_own_code2d.hpp"
+
 #include <godot_cpp/variant/string.hpp>
 
 #include <cstdint>
+#include <utility>
 
 namespace BlastBullets2D {
 
@@ -18,7 +21,7 @@ struct LookFeatures2D {
 	};
 	static constexpr int MAX_OWN_TEXTURES = 6;
 
-	uint32_t pictures = 0;
+	uint64_t pictures = 0;
 	int kinds = 0;
 	int mode = FLIGHT;
 	int layers = 0;
@@ -26,12 +29,16 @@ struct LookFeatures2D {
 	int gradient_mode = 0; // BulletLook2D.GradientMode, 0 while baked into the rows
 	bool hue = false;
 
-	uint64_t key() const {
-		return (uint64_t)pictures | (uint64_t)kinds << 24 | (uint64_t)mode << 28 | (uint64_t)layers << 30 |
-				(uint64_t)own_textures << 40 | (uint64_t)gradient_mode << 44 | (uint64_t)hue << 48;
+	std::pair<uint64_t, uint64_t> key() const {
+		return { pictures, (uint64_t)kinds | (uint64_t)mode << 8 | (uint64_t)layers << 16 | (uint64_t)own_textures << 32 | (uint64_t)gradient_mode << 40 | (uint64_t)hue << 48 };
 	}
 };
 
-godot::String look_shader_code2d(const LookFeatures2D &features);
+// The number the shader knows a picture by: its id, 100 + the tile of the
+// atlas, 200 + the place in LookOwnCode2D::pictures (which this one, knowing
+// no look, cannot tell).
+int look_picture_number2d(int picture);
+
+godot::String look_shader_code2d(const LookFeatures2D &features, const LookOwnCode2D &own);
 
 } // namespace BlastBullets2D

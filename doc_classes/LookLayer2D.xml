@@ -21,8 +21,24 @@
 		<member name="gradient" type="Gradient" setter="set_gradient" getter="get_gradient">
 			The colors of the layer. The start of the gradient is the hot, inner or young part, the end the cold, outer or old one. Its transparency counts too. Empty: white.
 		</member>
+		<member name="hue_random_degrees" type="float" setter="set_hue_random_degrees" getter="get_hue_random_degrees" default="0.0">
+			Gives every particle or circling shape (with a body or a tail: every bullet) its own hue, up to this far from the layer's colors in total. 360 gives confetti.
+		</member>
 		<member name="keep_colors" type="bool" setter="set_keep_colors" getter="get_keep_colors" default="false">
-			The layer keeps its colors when the look is dyed ([member BulletLook2D.recolor], [member BulletLook2D.gradient] and the hue settings): grey smoke behind a blue fireball.
+			The layer keeps its colors when the look is dyed ([member BulletLook2D.recolor], [member BulletLook2D.gradient], the hue settings and the colors of single bullets): gray smoke behind a blue fireball.
+		</member>
+		<member name="shader" type="ShaderInclude" setter="set_shader" getter="get_shader">
+			Shader code of your own that draws the picture of the layer: with [constant PICTURE_OWN_SHADER], or along a [LookTail2D]. It holds this function:
+			[codeblock lang=text]
+			vec4 look_picture(vec2 spot, float time, float seed, inout float heat) {
+			float d = length(spot);
+			float arms = 0.5 + 0.5 * sin(atan(spot.y, spot.x) * 6.0 + d * 9.0 - time * 12.0);
+			heat = d;
+			return vec4(vec3(1.0), smoothstep(1.0, 0.7, d) * arms);
+			}
+			[/codeblock]
+			[code]spot[/code] goes from -1 to 1 over the picture (y down). Along a tail, x goes from 0 at the bullet to 1 at the end and y from -1 to 1 across it. Return the color and how much of the pixel is there, and set [code]heat[/code] to the place on the layer's [member gradient] (0 to 1) the color is multiplied with: a white picture takes on every color the look is given. [code]time[/code] runs in seconds, times the layer's animation or flow speed, and [code]seed[/code] is another number from 0 to 1 for every bullet, particle or shape.
+			Everything else [member BulletLook2D.shader] says about names, helpers, uniforms and errors holds here too. A layer whose code does not work draws [constant PICTURE_SOFT].
 		</member>
 	</members>
 	<constants>
@@ -92,17 +108,95 @@
 		<constant name="PICTURE_LEAF" value="21" enum="Picture">
 			A leaf.
 		</constant>
+		<constant name="PICTURE_GRAINS" value="22" enum="Picture">
+			A handful of loose grains.
+		</constant>
+		<constant name="PICTURE_ROCK" value="23" enum="Picture">
+			A rough stone.
+		</constant>
+		<constant name="PICTURE_PETAL" value="24" enum="Picture">
+			A petal.
+		</constant>
+		<constant name="PICTURE_HEART" value="25" enum="Picture">
+			A heart.
+		</constant>
+		<constant name="PICTURE_NOTE" value="26" enum="Picture">
+			A music note.
+		</constant>
+		<constant name="PICTURE_PAPER" value="27" enum="Picture">
+			A folded strip of paper.
+		</constant>
+		<constant name="PICTURE_FEATHER" value="28" enum="Picture">
+			A feather.
+		</constant>
+		<constant name="PICTURE_CRESCENT" value="29" enum="Picture">
+			A crescent whose back flies ahead.
+		</constant>
+		<constant name="PICTURE_COIN" value="30" enum="Picture">
+			A coin.
+		</constant>
+		<constant name="PICTURE_GEAR" value="31" enum="Picture">
+			A gear.
+		</constant>
+		<constant name="PICTURE_SKULL" value="32" enum="Picture">
+			A skull.
+		</constant>
+		<constant name="PICTURE_GEM" value="33" enum="Picture">
+			A cut gem, seen from above.
+		</constant>
+		<constant name="PICTURE_TEAR" value="34" enum="Picture">
+			A smooth drop with its round end ahead.
+		</constant>
+		<constant name="PICTURE_GUST" value="35" enum="Picture">
+			Three streaks of wind.
+		</constant>
+		<constant name="PICTURE_PLUS" value="36" enum="Picture">
+			A plus sign.
+		</constant>
+		<constant name="PICTURE_FLOWER" value="37" enum="Picture">
+			A flower with five petals.
+		</constant>
+		<constant name="PICTURE_ARROW" value="38" enum="Picture">
+			An arrow.
+		</constant>
+		<constant name="PICTURE_SHURIKEN" value="39" enum="Picture">
+			A throwing star with four hooked blades.
+		</constant>
+		<constant name="PICTURE_BLADE" value="40" enum="Picture">
+			A dagger.
+		</constant>
+		<constant name="PICTURE_EYE" value="41" enum="Picture">
+			An eye with a slit pupil.
+		</constant>
+		<constant name="PICTURE_BOULDER" value="42" enum="Picture">
+			A big rock whose face rolls by.
+		</constant>
+		<constant name="PICTURE_SAND" value="43" enum="Picture">
+			A ball of swirling sand.
+		</constant>
+		<constant name="PICTURE_SOUND_WAVES" value="44" enum="Picture">
+			Arcs that run ahead.
+		</constant>
+		<constant name="PICTURE_METAL" value="45" enum="Picture">
+			A polished metal ball.
+		</constant>
+		<constant name="PICTURE_OWN_SHADER" value="46" enum="Picture">
+			Whatever the code in [member shader] draws.
+		</constant>
 		<constant name="FACING_RANDOM" value="0" enum="Facing">
 			Turned at random.
 		</constant>
 		<constant name="FACING_FLIGHT" value="1" enum="Facing">
-			Along its own motion.
+			The way the bullet flies.
 		</constant>
 		<constant name="FACING_OUTWARD" value="2" enum="Facing">
 			Away from the bullet.
 		</constant>
-		<constant name="FACING_ALONG_ORBIT" value="3" enum="Facing">
-			Along the circle it flies on.
+		<constant name="FACING_MOTION" value="3" enum="Facing">
+			The way it moves itself: along its orbit, or where its speed and pull take it.
+		</constant>
+		<constant name="FACING_UPRIGHT" value="4" enum="Facing">
+			Upright in the world, as it is in the picture.
 		</constant>
 	</constants>
 </class>

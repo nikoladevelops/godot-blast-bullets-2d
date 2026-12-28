@@ -3,12 +3,12 @@
 ROW_INT(count, "1,64,1", v >= 1 && v <= 64, "must be between 1 and 64")
 
 ROW_GROUP("Picture")
-ROW_ENUM(picture, Picture, LAST_PICTURE, LOOK_PICTURE_HINT, true)
+ROW_ENUM(picture, Picture, LAST_PICTURE, look_picture_hint2d(), true)
 ROW_OWN(PropertyInfo(Variant::OBJECT, "texture", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), texture)
 ROW_REAL(size, "0,8,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0")
 ROW_REAL(size_random, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 and 1")
 ROW_REAL(stretch, "0.1,8,0.01,or_greater,suffix:x", v > 0.0, "must be a finite number > 0")
-ROW_ENUM(facing, Facing, FACING_ALONG_ORBIT, "Random:0,Flight:1,Outward:2,Along Orbit:3", false)
+ROW_ENUM(facing, Facing, FACING_UPRIGHT, LOOK_FACING_HINT, false)
 ROW_REAL(spin_degrees, "-1440,1440,0.1,or_less,or_greater,suffix:deg/s", true, "must be a finite number")
 ROW_REAL(animation_speed, "0,8,0.01,or_greater,suffix:/s", v >= 0.0, "must be a finite number >= 0")
 

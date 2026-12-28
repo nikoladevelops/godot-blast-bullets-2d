@@ -104,7 +104,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 306 files / 3649 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 307 files / 3662 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -453,7 +453,8 @@ Runs `test_project/snapshot/api_snapshot.tscn` headless and stores what the
 plugin does as short hashes plus the exact error/warning texts each call
 produced (JSON in `test_project/test_results/snapshots/`, gitignored).
 Sections:
-- `surface`: ClassDB surface of every plugin class (methods, argument names
+- `surface`: ClassDB surface of every plugin class (found through ClassDB, so a new
+  class joins by itself: a hand-written list once missed nine; methods, argument names
   and types, default values with their Variant type, properties with
   hints/usage in order, every property's default value, signals, enum constants).
 - `patterns`: every static BulletPatterns2D method over defaults, amounts
@@ -476,6 +477,8 @@ Sections:
   triggers; plays and busy voices named by entry index, never instance ids.
 - `zone`, `turret`: `BulletZone2D` (every response, reflect mode, shape, arcs, fields) and
   `BulletTurret2D` (every pick, lead, turn speed, arc, range) over 60 frames.
+- `look`: every look preset and every way to color one: shader code, uniforms, baked
+  colors, the MultiMesh numbers of a flight, what bursts and afterglow left.
 - `flock`: seeded flock flights (each rule alone, defaults, cap, turn cap,
   face_heading off, wide separation, a parting stack, Shared vs Per Volley,
   a homing swarm): poses, headings, steering vectors and neighbor counts.
@@ -3051,8 +3054,10 @@ plain bullet.
 | Piece | Where | Notes |
 |---|---|---|
 | Resources | `look/bullet_look2d.*`, `look_layer2d.*`, `look_burst2d.*` + `look_*_properties2d.inc` | `BulletLook2D` (layers, bursts, coloring, `size`, `afterglow`), layers `LookBody2D` / `LookTail2D` / `LookParticles2D` / `LookSatellites2D`, `LookBurst2D` (triggers = `EffectLayerData2D` ids as bits, `every_sec`, sound). A serial goes up with every edit, a layer's included; `refresh()` (every spawn) notices arrays edited in place. A layer hands the shader its numbers through `plan()` |
-| Presets | `look/look_presets2d.*` | ordinary layers and bursts, never code paths of their own; `get_matching_preset` compares the resources |
-| Shader | `look/look_shader2d.*` (code per `LookFeatures2D`: only the pictures and kinds a look has are compiled), `look_library2d.*` (one `Shader` per feature set, the shared shape atlas and noise, painted by code, one per process while used) | the contract of the per-instance numbers is at the top of `look_shader2d.cpp`, written by `look_instance2d.hpp` |
+| Presets | `look/look_presets2d.*`, `look_presets_elements2d.cpp`, `look_presets_things2d.cpp` | ordinary layers and bursts, never code paths of their own (`LookPresets2D::make` names the family of an id); `get_matching_preset` compares the resources |
+| Pictures | `look/look_pictures2d.inc` (ONE row per picture: enum, bind, inspector name, where it comes from), `look_shapes2d.*` (the ATLAS tiles, painted by code: plain C++, one `case` per tile) | a new shape = a row + a `case` in `spot_at`; a new shader picture = a row (`CODE`) + a `BB_P<id>` part in `PICTURES` |
+| Shader | `look/look_shader2d.*` (code per `LookFeatures2D`: only the pictures and kinds a look has are compiled), `look_library2d.*` (one `Shader` per feature set, the shared shape atlas and noise, one per process while used) | the contract of the per-instance numbers is at the top of `look_shader2d.cpp`, written by `look_instance2d.hpp` |
+| Own code | `look/look_own_code2d.*`, `settle_shader` in `look_paint2d.cpp` | the user's `ShaderInclude`s (`look_picture` per layer, `look_color` / `look_move` per look): kept apart by `#define`s, uniforms of one name shared, every global of ours starts with `bb_` / `BB_`, every local of ours is renamed behind them. A shader without uniforms did not compile (headless too): the piece at fault is found alone, reported once, remembered (`give_up_on`) and left out |
 | Paint | `look/look_paint2d.*` | plans + coloring -> one `ArrayMesh` (all quads) and one `ShaderMaterial`; both objects survive every edit, so whatever draws with them follows live |
 | Factory | `look/look_renderer2d.*`, `factory/bullet_factory2d_look.cpp` | `LookStage2D` per look (and turn of the texture), shared by its volleys; `LookGhosts2D` (`look_ghosts2d.*`): bursts and afterglow, blocks of up to 1024 in one MultiMesh, written once and aged by the shader; a clock of their own (bullet time); stages nobody used for 1200 sweeps are dropped |
 | Volley | `look/volley_look2d.hpp`, `bullet_volley/bullet_volley2d_look.cpp` | 32 bytes per bullet; `worn` (null = no look) is all a plain volley ever tests |
@@ -3067,6 +3072,14 @@ Rules and facts:
   numbers up to 2048 only.
 - Interpolation is one uniform per look and frame (`back`); only bullets whose
   axes changed in the tick are written again per frame (`look->turned`).
+- Colors: a layer's gradient is baked with the look's color, hue shift and
+  saturation (CPU, once per edit); the bullet's own color, the look's gradient
+  and random hues are the shader's. `Dye` (`look_paint2d.cpp`) says how a layer
+  takes the color of its bullet: its hue replaced (light and dark stay, so a hot
+  core stays white), multiplied (textures, gray layers) or not at all
+  (`keep_colors`).
+- `shader_parameters` have a serial of their own: setting one per frame paints
+  nothing again.
 - `BulletLook2D::refresh()` (hears arrays edited in place) runs `changed`
   handlers: user code. `BulletFactory2D::look_listen` runs it under the guard
   at the START of everything that dresses bullets (spawn, pool fill,
@@ -3083,6 +3096,8 @@ Rules and facts:
   as its hitbox.
 - Look at it: `tools/showcase/looks.sh` draws every preset in a window and saves the sheets.
 
-Tests: `test_project/tests/look/`, the `look` feature of FeatureMix, the chaos
+Tests: `test_project/tests/look/` (`test_look_shaders`: every picture in every
+layer compiles, own code), the `look` feature of FeatureMix, the chaos
 fuzz, the API storm. New layer property = a row in its `.inc`, a number in
-`plan()`, its use in the shader.
+`plan()`, its use in the shader. A class of Godot's used for the first time must
+be in `build_profiles/build_profile.json` (its header is generated from it).

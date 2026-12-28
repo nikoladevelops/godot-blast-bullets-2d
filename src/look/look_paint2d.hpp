@@ -26,9 +26,13 @@ struct LookPaint2D {
 	using TextureBake = std::function<Ref<Texture2D>(const Ref<Texture2D> &)>;
 	void paint(const std::vector<LookLayerPlan2D> &plans, const LookColoring2D &coloring, int mode, LookLibrary2D &library, const TextureBake &bake);
 	void set_flash(double sec, double from, double to);
+	// The uniforms of the user's own shader code; one that is no longer named
+	// goes back to its default.
+	void set_parameters(const Dictionary &parameters);
 
 private:
 	uint64_t shape = 0; // what the mesh was built for
+	std::vector<StringName> parameters_set;
 	void build_mesh(const std::vector<LookLayerPlan2D> &plans);
 };
 

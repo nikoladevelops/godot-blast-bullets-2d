@@ -7,7 +7,7 @@
 #define ROW_ENUM(name, Enum, last_id, hint, gates)                                      \
 	void PROPERTY_CLASS::set_##name(Enum value) {                                       \
 		if ((int)value < 0 || (int)value > (int)last_id) {                              \
-			reject_property2d<PROPERTY_CLASS>(#name, "must be one of its options (" hint ")"); \
+			reject_property2d<PROPERTY_CLASS>(#name, String("must be one of its options (") + hint + ")"); \
 			return;                                                                     \
 		}                                                                               \
 		if (assign_if_changed2d(PROPERTY_FIELD(name), (int)value)) {                    \

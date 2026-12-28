@@ -16,7 +16,7 @@
 namespace BlastBullets2D {
 
 template <typename C>
-void reject_property2d(const char *name, const char *text) {
+void reject_property2d(const char *name, const godot::String &text) {
 	godot::UtilityFunctions::push_error(godot::String(C::get_class_static()) + ": " + name + " " + text + ", keeping the old value.");
 }
 

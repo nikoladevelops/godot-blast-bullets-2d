@@ -16,4 +16,9 @@ ROW_REAL(gradient_random, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 a
 ROW_REAL(hue_shift_degrees, "-360,360,1,or_less,or_greater,suffix:deg", true, "must be a finite number")
 ROW_REAL(hue_random_degrees, "0,360,1,suffix:deg", v >= 0.0 && v <= 360.0, "must be between 0 and 360")
 ROW_REAL(hue_cycle_degrees, "-720,720,1,or_less,or_greater,suffix:deg/s", true, "must be a finite number")
+ROW_REAL(saturation, "0,2,0.01,or_greater", v >= 0.0, "must be a finite number >= 0 (0 = gray)")
 ROW_REAL(brightness, "0,8,0.01,or_greater", v >= 0.0, "must be a finite number >= 0")
+
+ROW_GROUP("Shader")
+ROW_OWN(PropertyInfo(Variant::OBJECT, "shader", PROPERTY_HINT_RESOURCE_TYPE, "ShaderInclude"), shader)
+ROW_OWN(PropertyInfo(Variant::DICTIONARY, "shader_parameters"), shader_parameters)

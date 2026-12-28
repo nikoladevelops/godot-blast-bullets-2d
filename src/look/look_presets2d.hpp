@@ -1,5 +1,6 @@
 #pragma once
 
+#include "data/effect_layer_data2d.hpp"
 #include "look/look_burst2d.hpp"
 
 #include <initializer_list>
@@ -23,6 +24,11 @@ public:
 	static String menu_hint();
 
 private:
+	static constexpr int64_t ON_SPAWN = 1 << EFFECT_ON_SPAWN;
+	static constexpr int64_t ON_HIT = 1 << EFFECT_ON_ANY_HIT;
+	static constexpr int64_t ON_BOUNCE = 1 << EFFECT_ON_BOUNCE;
+	static constexpr int64_t ON_END = 1 << EFFECT_ON_LIFETIME_OVER | 1 << EFFECT_ON_CLEAR;
+
 	using Ramp = std::initializer_list<std::pair<float, Color>>;
 	// Where layers go: into the look, or into the burst being built.
 	LookBurst2D *open_burst = nullptr;
@@ -34,6 +40,9 @@ private:
 	LookSatellites2D &satellites(int picture, int count, double size, double radius, double orbit_degrees, const Ramp &ramp, double brightness = 1.0, double glow = 0.6);
 	LookBurst2D &burst(int64_t triggers, double flash_sec = 0.15, double flash_from = 0.6, double flash_to = 1.4);
 
+	// Particles of a burst: full size at once, thrown and braked.
+	LookParticles2D &thrown(int picture, int count, double life_sec, double size, double end_size, const Ramp &ramp, double speed, double drag, double brightness = 1.0, double glow = 0.8);
+
 	void fire(int preset);
 	void frost(int preset);
 	void poison(int preset);
@@ -43,6 +52,15 @@ private:
 	void haze(int preset);
 	void machine(int preset);
 	void curtain(int preset);
+	// look_presets_elements2d.cpp
+	void earth(int preset);
+	void flow(int preset);
+	void storm(int preset);
+	// look_presets_things2d.cpp
+	void metal(int preset);
+	void sound(int preset);
+	void joy(int preset);
+	void omen(int preset);
 };
 
 } // namespace BlastBullets2D

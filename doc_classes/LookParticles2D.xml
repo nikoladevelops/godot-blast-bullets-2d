@@ -34,9 +34,6 @@
 		<member name="follow" type="float" setter="set_follow" getter="get_follow" default="0.0">
 			0: they stay where they were dropped. 1: they fly along with the bullet.
 		</member>
-		<member name="hue_random_degrees" type="float" setter="set_hue_random_degrees" getter="get_hue_random_degrees" default="0.0">
-			Gives every particle its own hue, up to this far from the layer's colors in total.
-		</member>
 		<member name="life_sec" type="float" setter="set_life_sec" getter="get_life_sec" default="0.5">
 			How long a particle lives.
 		</member>
