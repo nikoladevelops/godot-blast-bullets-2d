@@ -71,6 +71,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 |---|---|---|
 | **33 bullet patterns** | Ring, fan, spiral, multi-spiral, flower, rose, star, heart, polygons, rain, walls with gaps, waves, Lissajous curves, aimed cones, any `Path2D`, your own markers. Layers, fill-inside and 20 one-click presets | `BulletSpawner2D` → Patterns |
 | **Live pattern preview** | The editor draws a dot and an arrow for every bullet before you press play | `BulletSpawner2D` → Preview |
+| **Shape bursts** | Any pattern as one thing that grows out of a point, turns or closes in and stays itself: heart fireworks, imploding stars | Shape Burst |
 | **Fire timing** | Fire rate, bursts, warning telegraphs, fire budgets, boss phase sequences (`spawn_pattern_list`), one-off shots | Shooting |
 | **Weapon upgrades** | Power-ups as resources: more, bigger, faster, piercing or bouncing bullets and a faster trigger; add them to a gun and take them away again | Bullets, `BulletModifiers2D` |
 | **Spin and movement** | Turning or swinging patterns; a spawner that travels a `Path2D` with easing while it fires, bullets inheriting its motion | Spin, Movement |
@@ -177,6 +178,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `17_formation` | slots around a node (`BulletFormation2D`): a ring of blades that shields you, flies out at the cursor and comes back, and a turret halo that launches itself |
 | `18_zones` | areas that answer bullets (`BulletZone2D`): a shield that returns orbs to their turret and breaks, a parry that turns them into gems, a black hole |
 | `19_lightning` | lasers as electric arcs (`LaserLightning2D`): chain lightning that jumps from drone to drone, strikes called down with a click, every ready-made shape, texture and color on a key |
+| `20_fireworks` | rockets that become hearts, stars and roses: one bullet with an emitter, one spawner with a Shape Burst; click to aim the next one |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 

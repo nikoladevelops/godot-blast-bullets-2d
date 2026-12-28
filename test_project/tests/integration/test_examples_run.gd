@@ -464,6 +464,35 @@ func test_zones_shield_parry_and_bend() -> void:
 	assert_false(shield.is_used_up(), "the shield grew back")
 
 
+## A click sends a rocket: one bullet that becomes the shape of its mortar.
+func test_a_rocket_becomes_a_shape_and_clicks_aim_it() -> void:
+	var scene := await _play("res://examples/20_fireworks.tscn")
+	for mortar: BulletSpawner2D in scene.mortars:
+		mortar.shooting_enabled = false
+	scene.factory.clear_active_bullets()
+	await idle(2)
+	var burst: BulletSpawner2D = scene.get_node("Mortars/Heart/Burst")
+	var sparks: Array = []
+	burst.volley_fired.connect(func(volley: BulletVolley2D, _n: int) -> void: sparks.append(volley))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(500, 200)
+	_viewport.push_input(click)
+	for i in 120:
+		await idle(1)
+		if sparks.size() > 0:
+			break
+	assert_eq(sparks.size(), 1, "the rocket burst once")
+	await idle(20)
+	var heart: BulletVolley2D = sparks[0]
+	assert_eq(heart.get_active_bullet_count(), burst.helper_bullets_amount, "a spark per slot")
+	var box := Rect2(heart.get_bullet_transform(0).origin, Vector2.ZERO)
+	for i in heart.get_amount_bullets():
+		box = box.expand(heart.get_bullet_transform(i).origin)
+	assert_gt(minf(box.size.x, box.size.y), 100.0, "grown to a heart")
+
+
 func test_lightning_chains_strikes_and_changes_its_look_live() -> void:
 	var scene := await _play("res://examples/19_lightning.tscn")
 	var coil: LaserSpawner2D = scene.get_node("Coil/Spawner")

@@ -1,0 +1,278 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/20_fireworks.gd" id="script"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="sky"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="glow"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="camera"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="spark"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_star_white.tres" id="star"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_bolt_amber.tres" id="rocket"]
+[ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/pop.tres" id="pop"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_homing.tres" id="whistle"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/explosion.tres" id="bang"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="inspector"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud"]
+
+[sub_resource type="CircleShape2D" id="dot"]
+radius = 4.0
+
+[sub_resource type="BulletSpeedData2D" id="rocket_speed"]
+speed = 560.0
+max_speed = 560.0
+acceleration = -320.0
+
+[sub_resource type="BulletVolleyData2D" id="rocket"]
+sprite_frames = ExtResource("rocket")
+texture_size = Vector2(46, 46)
+max_life_time = 1.15
+shared_bullet_speed_data = SubResource("rocket_speed")
+collision_layer = 0
+collision_mask = 0
+collision_shape = SubResource("dot")
+
+[sub_resource type="BulletEmitterData2D" id="fuse"]
+start_delay_sec = 1.12
+max_shots = 1
+aim = 1
+
+[sub_resource type="BulletSpeedData2D" id="slow_speed"]
+speed = 520.0
+max_speed = 520.0
+
+[sub_resource type="BulletVolleyData2D" id="slow"]
+sprite_frames = ExtResource("spark")
+texture_size = Vector2(30, 30)
+max_life_time = 2.4
+fade_out_sec = 0.8
+gravity = Vector2(0, 60)
+gravity_delay_sec = 0.7
+linear_drag = 3.0
+shared_bullet_speed_data = SubResource("slow_speed")
+collision_layer = 0
+collision_mask = 0
+collision_shape = SubResource("dot")
+
+[sub_resource type="BulletSpeedData2D" id="fast_speed"]
+speed = 760.0
+max_speed = 760.0
+
+[sub_resource type="BulletVolleyData2D" id="fast"]
+sprite_frames = ExtResource("spark")
+texture_size = Vector2(28, 28)
+max_life_time = 2.4
+fade_out_sec = 0.8
+gravity = Vector2(0, 60)
+gravity_delay_sec = 0.7
+linear_drag = 3.2
+shared_bullet_speed_data = SubResource("fast_speed")
+collision_layer = 0
+collision_mask = 0
+collision_shape = SubResource("dot")
+
+[sub_resource type="BulletSpeedData2D" id="stars_speed"]
+speed = 520.0
+max_speed = 520.0
+
+[sub_resource type="BulletVolleyData2D" id="stars"]
+sprite_frames = ExtResource("star")
+texture_size = Vector2(34, 34)
+max_life_time = 2.6
+fade_out_sec = 0.8
+gravity = Vector2(0, 60)
+gravity_delay_sec = 0.7
+linear_drag = 3.0
+shared_bullet_speed_data = SubResource("stars_speed")
+collision_layer = 0
+collision_mask = 0
+collision_shape = SubResource("dot")
+
+[sub_resource type="BulletSpeedData2D" id="closing_speed"]
+speed = 20.0
+max_speed = 900.0
+acceleration = 330.0
+
+[sub_resource type="BulletVolleyData2D" id="closing"]
+sprite_frames = ExtResource("spark")
+texture_size = Vector2(26, 26)
+max_life_time = 1.1
+fade_in_sec = 0.25
+fade_out_sec = 0.1
+shared_bullet_speed_data = SubResource("closing_speed")
+collision_layer = 0
+collision_mask = 0
+collision_shape = SubResource("dot")
+
+[sub_resource type="Gradient" id="rose"]
+offsets = PackedFloat32Array(0.000, 0.500, 1.000)
+colors = PackedColorArray(1.6, 0.3, 0.7, 1, 1.7, 0.75, 1, 1, 1.6, 0.3, 0.7, 1)
+
+[sub_resource type="Gradient" id="gold"]
+offsets = PackedFloat32Array(0.000, 0.500, 1.000)
+colors = PackedColorArray(1.7, 1.1, 0.35, 1, 1.7, 0.6, 0.25, 1, 1.7, 1.1, 0.35, 1)
+
+[sub_resource type="Gradient" id="ice"]
+offsets = PackedFloat32Array(0.000, 0.500, 1.000)
+colors = PackedColorArray(0.4, 1.2, 1.8, 1, 0.8, 0.6, 1.8, 1, 0.4, 1.2, 1.8, 1)
+
+[sub_resource type="Gradient" id="mint"]
+offsets = PackedFloat32Array(0.000, 0.500, 1.000)
+colors = PackedColorArray(0.5, 1.7, 0.8, 1, 1.6, 1.6, 0.5, 1, 0.5, 1.7, 0.8, 1)
+
+[node name="Fireworks" type="Node2D"]
+script = ExtResource("script")
+title = "20  Fireworks"
+tip = "Shape Burst: a pattern that grows and stays itself. Every rocket is one bullet whose emitter fires the spawner below it: Shape Burst on Grow, from a Start Scale of 0. The sunflower on the right is set to Shrink: it closes into its middle."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("sky")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("glow")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("camera")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Mortars" type="Node2D" parent="."]
+
+[node name="Heart" type="BulletSpawner2D" parent="Mortars"]
+position = Vector2(190, 640)
+rotation = -1.5708
+spawn_data = SubResource("rocket")
+pattern_source = 1
+helper_bullets_amount = 1
+shoot_interval_sec = 2.1
+shoot_interval_max_sec = 3.78
+bullet_rotation_min_degrees = -7.0
+bullet_rotation_max_degrees = 7.0
+emitter_enabled = true
+emitter = SubResource("fuse")
+emitter_spawner_path = NodePath("Burst")
+sound_effects = Array[BulletSoundData2D]([ExtResource("whistle")])
+
+[node name="Burst" type="BulletSpawner2D" parent="Mortars/Heart"]
+spawn_data = SubResource("slow")
+shooting_enabled = false
+shape_burst_mode = 1
+shape_burst_start_scale = 0.0
+sound_effects = Array[BulletSoundData2D]([ExtResource("bang")])
+pattern_source = 16
+helper_bullets_amount = 90
+helper_heart_size = 150.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("rose")
+
+[node name="Star" type="BulletSpawner2D" parent="Mortars"]
+position = Vector2(383, 640)
+rotation = -1.5708
+spawn_data = SubResource("rocket")
+pattern_source = 1
+helper_bullets_amount = 1
+shoot_interval_sec = 2.6
+shoot_interval_max_sec = 4.68
+bullet_rotation_min_degrees = -7.0
+bullet_rotation_max_degrees = 7.0
+emitter_enabled = true
+emitter = SubResource("fuse")
+emitter_spawner_path = NodePath("Burst")
+sound_effects = Array[BulletSoundData2D]([ExtResource("whistle")])
+
+[node name="Burst" type="BulletSpawner2D" parent="Mortars/Star"]
+spawn_data = SubResource("stars")
+shooting_enabled = false
+shape_burst_mode = 1
+shape_burst_start_scale = 0.0
+sound_effects = Array[BulletSoundData2D]([ExtResource("bang")])
+pattern_source = 15
+helper_bullets_amount = 80
+helper_star_points = 5
+helper_star_base_rotation = 3.14159
+shape_burst_angle_degrees = 20.0
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("gold")
+
+[node name="Rose" type="BulletSpawner2D" parent="Mortars"]
+position = Vector2(576, 640)
+rotation = -1.5708
+spawn_data = SubResource("rocket")
+pattern_source = 1
+helper_bullets_amount = 1
+shoot_interval_sec = 3.1
+shoot_interval_max_sec = 5.58
+bullet_rotation_min_degrees = -7.0
+bullet_rotation_max_degrees = 7.0
+emitter_enabled = true
+emitter = SubResource("fuse")
+emitter_spawner_path = NodePath("Burst")
+sound_effects = Array[BulletSoundData2D]([ExtResource("whistle")])
+
+[node name="Burst" type="BulletSpawner2D" parent="Mortars/Rose"]
+spawn_data = SubResource("fast")
+shooting_enabled = false
+shape_burst_mode = 1
+shape_burst_start_scale = 0.0
+sound_effects = Array[BulletSoundData2D]([ExtResource("bang")])
+pattern_source = 20
+helper_bullets_amount = 160
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("ice")
+
+[node name="Rings" type="BulletSpawner2D" parent="Mortars"]
+position = Vector2(769, 640)
+rotation = -1.5708
+spawn_data = SubResource("rocket")
+pattern_source = 1
+helper_bullets_amount = 1
+shoot_interval_sec = 2.4
+shoot_interval_max_sec = 4.32
+bullet_rotation_min_degrees = -7.0
+bullet_rotation_max_degrees = 7.0
+emitter_enabled = true
+emitter = SubResource("fuse")
+emitter_spawner_path = NodePath("Burst")
+sound_effects = Array[BulletSoundData2D]([ExtResource("whistle")])
+
+[node name="Burst" type="BulletSpawner2D" parent="Mortars/Rings"]
+spawn_data = SubResource("slow")
+shooting_enabled = false
+shape_burst_mode = 1
+shape_burst_start_scale = 0.0
+sound_effects = Array[BulletSoundData2D]([ExtResource("bang")])
+pattern_source = 3
+helper_bullets_amount = 108
+helper_ring_radius = 90.0
+helper_outline_placement = 1
+helper_outline_layer_count = 3
+helper_outline_layer_scale = 0.45
+bullet_color_mode = 1
+bullet_color_gradient = SubResource("mint")
+
+[node name="Sunflower" type="BulletSpawner2D" parent="Mortars"]
+position = Vector2(962, 640)
+rotation = -1.5708
+spawn_data = SubResource("rocket")
+pattern_source = 1
+helper_bullets_amount = 1
+shoot_interval_sec = 2.8
+shoot_interval_max_sec = 5.04
+bullet_rotation_min_degrees = -7.0
+bullet_rotation_max_degrees = 7.0
+emitter_enabled = true
+emitter = SubResource("fuse")
+emitter_spawner_path = NodePath("Burst")
+sound_effects = Array[BulletSoundData2D]([ExtResource("whistle")])
+
+[node name="Burst" type="BulletSpawner2D" parent="Mortars/Sunflower"]
+spawn_data = SubResource("closing")
+shooting_enabled = false
+shape_burst_mode = 2
+shape_burst_start_scale = 1.0
+sound_effects = Array[BulletSoundData2D]([ExtResource("bang")])
+pattern_source = 8
+helper_bullets_amount = 130
+helper_flower_type = 2
+helper_flower_radius = 190.0
+shape_burst_angle_degrees = -25.0
+bullet_color_mode = 1
+
+[node name="LiveInspector" parent="." instance=ExtResource("inspector")]
+
+[node name="HUD" parent="." instance=ExtResource("hud")]

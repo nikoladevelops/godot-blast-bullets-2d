@@ -36,6 +36,13 @@ void BulletSpawner2D::_validate_property(PropertyInfo &p_property) const {
 		return;
 	}
 
+	if (property_name == "shape_burst_angle_degrees" || property_name == "shape_burst_start_scale") {
+		if (!shape_burst.active()) {
+			p_property.usage &= ~PROPERTY_USAGE_EDITOR;
+		}
+		return;
+	}
+
 	if (property_name == "formation_fill_only") {
 		if (formation_path.is_empty()) {
 			p_property.usage &= ~PROPERTY_USAGE_EDITOR;
@@ -216,13 +223,28 @@ void BulletSpawner2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "bullet_life_time_scale_max", PROPERTY_HINT_RANGE, "0.01,10,0.01,or_greater"), "set_bullet_life_time_scale_max", "get_bullet_life_time_scale_max");
 	ClassDB::bind_method(D_METHOD("get_active_live_bullet_count"), &BulletSpawner2D::get_active_live_bullet_count);
 
-	// Bullet Colors (bullet_spawner2d_colors.cpp): per-bullet colors picked at
-	// shot time; the gradient and the mode knobs hide while the mode is Off.
 	bind_spawner_group(cls, SPAWNER_GROUP_PATTERNS);
+	// Shape Burst (bullet_spawner2d_shape_burst.cpp): the pattern grows or
+	// shrinks as one shape; its knobs hide while the mode is Off.
+	ADD_GROUP("Shape Burst", "");
+	ClassDB::bind_method(D_METHOD("get_shape_burst_mode"), &BulletSpawner2D::get_shape_burst_mode);
+	ClassDB::bind_method(D_METHOD("set_shape_burst_mode", "value"), &BulletSpawner2D::set_shape_burst_mode);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "shape_burst_mode", PROPERTY_HINT_ENUM, "Off,Grow,Shrink"), "set_shape_burst_mode", "get_shape_burst_mode");
+	ClassDB::bind_method(D_METHOD("get_shape_burst_angle_degrees"), &BulletSpawner2D::get_shape_burst_angle_degrees);
+	ClassDB::bind_method(D_METHOD("set_shape_burst_angle_degrees", "value"), &BulletSpawner2D::set_shape_burst_angle_degrees);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "shape_burst_angle_degrees", PROPERTY_HINT_RANGE, "-180,180,0.1,or_less,or_greater,degrees"), "set_shape_burst_angle_degrees", "get_shape_burst_angle_degrees");
+	ClassDB::bind_method(D_METHOD("get_shape_burst_start_scale"), &BulletSpawner2D::get_shape_burst_start_scale);
+	ClassDB::bind_method(D_METHOD("set_shape_burst_start_scale", "value"), &BulletSpawner2D::set_shape_burst_start_scale);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "shape_burst_start_scale", PROPERTY_HINT_RANGE, "0,1,0.01,or_greater"), "set_shape_burst_start_scale", "get_shape_burst_start_scale");
+	BIND_ENUM_CONSTANT(SHAPE_BURST_OFF);
+	BIND_ENUM_CONSTANT(SHAPE_BURST_GROW);
+	BIND_ENUM_CONSTANT(SHAPE_BURST_SHRINK);
 	bind_spawner_group(cls, SPAWNER_GROUP_SHOOTING);
 	bind_spawner_group(cls, SPAWNER_GROUP_TIME);
 	bind_spawner_group(cls, SPAWNER_GROUP_SPIN);
 	bind_spawner_group(cls, SPAWNER_GROUP_RANDOMIZATION);
+	// Bullet Colors (bullet_spawner2d_colors.cpp): per-bullet colors picked at
+	// shot time; the gradient and the mode knobs hide while the mode is Off.
 	ADD_GROUP("Bullet Colors", "");
 	ClassDB::bind_method(D_METHOD("get_bullet_color_mode"), &BulletSpawner2D::get_bullet_color_mode);
 	ClassDB::bind_method(D_METHOD("set_bullet_color_mode", "value"), &BulletSpawner2D::set_bullet_color_mode);

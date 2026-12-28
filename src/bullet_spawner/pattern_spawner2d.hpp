@@ -1202,6 +1202,9 @@ public:
 	// edited knob.
 	virtual bool pattern_modified() const { return false; }
 	virtual void modify_pattern(PatternKnobs2D &knobs) const {}
+	// The last word on a collected pattern (posed, spun, scaled), for the shot,
+	// collect_spawn_transforms() and the preview alike; middle = the generator.
+	virtual void arrange_slots(const Vector2 &middle, std::vector<Transform2D> &slots) const {}
 	// The pattern-list / shoot_once_with entry key that swaps what the
 	// spawner fires (nullptr = none), its class for the error text, and the
 	// swap (false = wrong type, nothing changed).

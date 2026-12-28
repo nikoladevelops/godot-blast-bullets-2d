@@ -179,7 +179,7 @@
 			<return type="int" />
 			<param index="0" name="factor" type="float" />
 			<description>
-				Speed, top speed and acceleration of every bullet this spawner fired times [param factor] ([code]0[/code] stops them; must be finite and [code]&gt;= 0[/code]). Speed curves keep theirs. Returns how many volleys changed.
+				Speed, top speed and acceleration of every bullet this spawner fired times [param factor] ([code]0[/code] stops them; must be finite and [code]&gt;= 0[/code]). What a speed curve gives a bullet is multiplied too. Returns how many volleys changed.
 			</description>
 		</method>
 		<method name="set_live_volleys_speed">
@@ -253,7 +253,7 @@
 			Upper end of the random speed multiplier. See [member bullet_speed_scale_min].
 		</member>
 		<member name="bullet_speed_scale_min" type="float" setter="set_bullet_speed_scale_min" getter="get_bullet_speed_scale_min" default="1.0">
-			Random speed multiplier per bullet, from this to [member bullet_speed_scale_max] (an inverted pair swaps). It is applied once when the volley spawns to the bullet's speed, max speed and acceleration, so a faster bullet also accelerates and tops out proportionally; curves and later setters act on the result. Must be finite and 0 or more. 1 and 1 (default) is off. Costs nothing per tick. It has no effect while a speed curve of the spawn data drives the speed (the curve rewrites the speed every tick).
+			Random speed multiplier per bullet, from this to [member bullet_speed_scale_max] (an inverted pair swaps). It is applied once when the volley spawns to the bullet's speed, max speed and acceleration, so a faster bullet also accelerates and tops out proportionally; later setters act on the result. Must be finite and 0 or more. 1 and 1 (default) is off. Costs nothing per tick. What a speed curve gives the bullet is multiplied too.
 		</member>
 		<member name="burst_alternate_mirror" type="bool" setter="set_burst_alternate_mirror" getter="get_burst_alternate_mirror" default="false">
 			Mirror every other burst volley (fan/spiral chirality flip). The first shot is plain, then shots alternate, for any burst_count.
@@ -1346,6 +1346,18 @@
 		<member name="reload_jitter_seed" type="int" setter="set_reload_jitter_seed" getter="get_reload_jitter_seed" default="0">
 			Seed for every timing roll: [member reload_jitter_sec] and the ranges of [member shoot_interval_max_sec], [member burst_interval_max_sec] and [member telegraph_max_sec]. 0 is non-deterministic, otherwise the timing sequence reproduces exactly; different seeds give independent sequences. Does not affect any bullet pattern or homing pick.
 		</member>
+		<member name="shape_burst_angle_degrees" type="float" setter="set_shape_burst_angle_degrees" getter="get_shape_burst_angle_degrees" default="0.0">
+			Turns every bullet off the straight way out (or in), in degrees: the shape turns while it grows. 0 (default) is straight, 90 flies square to the radius, 180 is the other way around. Shown while [member shape_burst_mode] is on.
+		</member>
+		<member name="shape_burst_mode" type="int" setter="set_shape_burst_mode" getter="get_shape_burst_mode" enum="BulletSpawner2D.ShapeBurstMode" default="0">
+			Makes the whole pattern fly as one shape: a heart that grows and stays a heart, a star that closes in. Every bullet flies away from the pattern's middle (the generator, or the pose of [method PatternSpawner2D.shoot_from]) with [constant SHAPE_BURST_GROW], or towards it with [constant SHAPE_BURST_SHRINK], as fast as it is far from it. The farthest bullet has the full speed of the spawn data, the others their share of it.
+Any pattern works, and any story of the speed (acceleration, a top speed, a speed curve, random factors that are the same for all bullets): give the spawn data a high speed and a negative acceleration for a firework that bursts and comes to rest. What bends single bullets (homing, wobble, a different speed per bullet) bends the shape too.
+With [constant SHAPE_BURST_SHRINK] all bullets meet in the middle at the same moment and fly on, mirrored; give them a lifetime to end there.
+A bullet exactly in the middle stays there. A pattern without a size (one bullet on the generator) is fired as usual. The aim of the pattern itself (face outward, facing offsets) does not count while this is on. [constant SHAPE_BURST_OFF] (default) changes nothing.
+		</member>
+		<member name="shape_burst_start_scale" type="float" setter="set_shape_burst_start_scale" getter="get_shape_burst_start_scale" default="1.0">
+			How large the shape is when the bullets start: 1 (default) starts them on the pattern, 0 all of them in its middle (a burst out of one point that becomes the shape), 0.25 on a quarter of it. The preview draws the bullets where they start and the outline at full size. Must be finite and 0 or more. Shown while [member shape_burst_mode] is on.
+		</member>
 		<member name="shoot_initial_delay_sec" type="float" setter="set_shoot_initial_delay_sec" getter="get_shoot_initial_delay_sec" default="0.0">
 			Delay before the first automatic volley. Applied when the spawner becomes ready and by [method reset_shooting]. Must be finite and 0 or more.
 		</member>
@@ -1591,6 +1603,15 @@
 		</signal>
 	</signals>
 	<constants>
+		<constant name="SHAPE_BURST_OFF" value="0" enum="ShapeBurstMode">
+			The bullets fly where the pattern aims them (default).
+		</constant>
+		<constant name="SHAPE_BURST_GROW" value="1" enum="ShapeBurstMode">
+			The pattern grows as one shape. See [member shape_burst_mode].
+		</constant>
+		<constant name="SHAPE_BURST_SHRINK" value="2" enum="ShapeBurstMode">
+			The pattern shrinks into its middle as one shape. See [member shape_burst_mode].
+		</constant>
 		<constant name="COLOR_MODE_OFF" value="0" enum="BulletColorMode">
 			No spawner colors: the volleys draw the spawn data's own colors, or none.
 		</constant>

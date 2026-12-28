@@ -555,6 +555,7 @@ void PatternSpawner2D::collect_spawn_transforms_native(bool quiet, std::vector<T
 		}
 	}
 	PatternPose2D::pose(raw, spin_scale_mx, use_spin_scale_mx, any_skip ? &skip_mask_scratch : nullptr, local_factor, r_out);
+	arrange_slots(base_origin, r_out);
 }
 
 TypedArray<Transform2D> PatternSpawner2D::collect_spawn_transforms_impl(bool quiet, bool suppress_spin) const {

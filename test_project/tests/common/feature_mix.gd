@@ -42,7 +42,7 @@ const FEATURES := [
 	"sound",
 	# spawner
 	"burst", "telegraph", "spin", "muzzle_offset", "pattern_list", "spawner_movement", "max_live_bullets", "modifiers",
-	"turret",
+	"turret", "shape_burst",
 ]
 ## A feature that only works with others on.
 const NEEDS := {"orbit": ["homing"], "retarget": ["homing"], "inherited_velocity": ["spawner_movement"]}
@@ -433,6 +433,10 @@ func _configure() -> void:
 		var g := Gradient.new()
 		g.colors = PackedColorArray([Color(1.0, 0.2, 0.2), Color(0.2, 0.4, 1.0)])
 		sp.bullet_color_gradient = g if rng.randf() < 0.5 else null # null: the rainbow
+	if has("shape_burst"):
+		sp.shape_burst_mode = rng.randi_range(1, 2) as BulletSpawner2D.ShapeBurstMode
+		sp.shape_burst_start_scale = rng.randf_range(0.2, 1.0)
+		sp.shape_burst_angle_degrees = rng.randf_range(-60.0, 60.0)
 	if has("life_times"):
 		sp.bullet_life_time_scale_min = 0.6
 		sp.bullet_life_time_scale_max = 1.4
@@ -561,6 +565,12 @@ func _on_fired(v: BulletVolley2D, _n: int) -> void:
 		lasers.append(factory.strike_lightning(spawner, coils[0], bolt, Color.RED, 2.0))
 	if v.get_amount_bullets() == N + 3:
 		_stat("upgraded_shots")
+	if has("shape_burst"):
+		var way := deg_to_rad(spawner.shape_burst_angle_degrees + (180.0 if spawner.shape_burst_mode == BulletSpawner2D.SHAPE_BURST_SHRINK else 0.0))
+		for slot: Transform2D in spawner.collect_spawn_transforms():
+			var out := slot.origin - spawner.global_position
+			if out.length() > 1.0 and absf(angle_difference(slot.get_rotation(), out.angle() + way)) < 0.01:
+				_stat("burst_slots")
 	_seen(v)
 	if has("movement_pattern"):
 		var c := Curve2D.new()
@@ -762,6 +772,8 @@ func _evidence(f: String) -> String:
 			ok = float(_samples.get("spawner_moved", 0.0)) > 1.0
 		"formation":
 			ok = int(stats.get("seated", 0)) > 0 and int(stats.get("launched", 0)) > 0 and int(stats.get("returned", 0)) > 0
+		"shape_burst":
+			ok = int(stats.get("burst_slots", 0)) > 0
 		"modifiers":
 			ok = int(stats.get("upgraded_shots", 0)) > 0
 		"max_live_bullets":

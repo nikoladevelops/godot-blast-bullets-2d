@@ -334,6 +334,7 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 			factor *= (real_t)modifier_sum.speed_scale;
 		}
 	}
+	apply_shape_burst_speeds(transforms.size());
 	apply_size_modifier(transforms);
 	if (life_time_roll_active()) {
 		roll_life_time_factors(transforms.size());

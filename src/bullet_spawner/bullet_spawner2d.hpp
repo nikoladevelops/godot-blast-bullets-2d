@@ -3,6 +3,7 @@
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "bullet_spawner/volley_tracker2d.hpp"
 #include "data/bullet_modifiers2d.hpp"
+#include "patterns/shape_burst2d.hpp"
 
 #include <unordered_set>
 
@@ -533,6 +534,25 @@ public:
 	// Fills shot_colors for a shot (cleared while off).
 	void roll_shot_colors(size_t count);
 
+	// SHAPE BURST (bullet_spawner2d_shape_burst.cpp, patterns/shape_burst2d.hpp).
+	enum ShapeBurstMode : int {
+		SHAPE_BURST_OFF = 0,
+		SHAPE_BURST_GROW = 1,
+		SHAPE_BURST_SHRINK = 2
+	};
+	ShapeBurst2D shape_burst;
+	// Every bullet's share of the speed, left by the last collect (a shot reads
+	// it right after its own).
+	mutable std::vector<real_t> shape_burst_shares;
+	ShapeBurstMode get_shape_burst_mode() const { return static_cast<ShapeBurstMode>(shape_burst.mode); }
+	void set_shape_burst_mode(ShapeBurstMode value);
+	double get_shape_burst_angle_degrees() const { return shape_burst.angle_degrees; }
+	void set_shape_burst_angle_degrees(double value);
+	double get_shape_burst_start_scale() const { return shape_burst.start_scale; }
+	void set_shape_burst_start_scale(double value);
+	void on_shape_burst_changed();
+	void apply_shape_burst_speeds(size_t count);
+
 	// Current retarget countdown in seconds (time until the next interval
 	// pass). For tests asserting deterministic stagger across spawners.
 	double debug_get_retarget_countdown() const { return homing_retarget_time_left; }
@@ -610,6 +630,7 @@ public:
 	int64_t shot_collision_mask() const override { return spawn_data.is_valid() ? modifier_sum.collision_mask((int64_t)(uint32_t)spawn_data->get_collision_mask()) : 0; }
 	bool pattern_modified() const override { return modifier_sum.changes_pattern(); }
 	void modify_pattern(PatternKnobs2D &knobs) const override { modifier_sum.apply_to_pattern(knobs); }
+	void arrange_slots(const Vector2 &middle, std::vector<Transform2D> &slots) const override;
 	String shot_signal_names() const override { return "pre_shoot, homing_targets_resolved, volley_homing_configured, volley_fired, volley_skipped"; }
 	const char *payload_key() const override { return "spawn_data"; }
 	String payload_class_name() const override { return "BulletVolleyData2D"; }
@@ -835,3 +856,4 @@ BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::HomingTargetSource);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::HomingTargetSelection);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::HomingRetargetMode);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::BulletColorMode);
+BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::ShapeBurstMode);
