@@ -311,6 +311,9 @@ void BulletVolley2D::release_life() {
 		flock_set_config(nullptr); // the flock (and the factory's armed count)
 		clash_set_config(nullptr); // the clash rules (and the factory's armed count)
 		formation_drop();
+		escort_drop(); // the escort settings (and the factory's count)
+		escort_events.clear();
+		led_jumps.clear();
 		zone_way.end();
 		clash_way.end();
 		zone_fields_sweep = 0;
@@ -558,6 +561,7 @@ void BulletVolley2D::predelete_teardown() {
 	// here (it frees its volleys inside its own PREDELETE).
 	flock_set_config(nullptr);
 	clash_set_config(nullptr);
+	escort_drop();
 
 	clear_homing_state_for_teardown();
 
@@ -916,6 +920,7 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 	own_life_on_wake(bullet_index);
 	emitter_on_wake(bullet_index, fresh_life);
 	formation_on_wake(bullet_index, fresh_life);
+	escort_on_wake(bullet_index);
 	// A woken bullet splits again (max_splits_per_bullet counts one life).
 	if (bullet_index < (int)split_counts.size()) {
 		split_counts[bullet_index] = 0;
@@ -1242,6 +1247,7 @@ void BulletVolley2D::reset_bullet_runtime_state(int bullet_index) {
 		clash_hits[bullet_index] = 0;
 	}
 	formation_release_bullet(bullet_index);
+	escort_release_bullet(bullet_index);
 	// The fall speed and the bounce frame (drift) are gone: report it at once.
 	refresh_velocity_if_cached(bullet_index);
 }

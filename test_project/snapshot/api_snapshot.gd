@@ -70,6 +70,7 @@ func _ready() -> void:
 		"zone": _snap_zone,
 		"turret": _snap_turret,
 		"look": _snap_look,
+		"escort": _snap_escort,
 		"lasers": _snap_lasers,
 	}
 	for section_name in sections:
@@ -1636,6 +1637,16 @@ func _look_paint(v: BulletVolley2D) -> Array:
 	return given
 
 
+## debug_get_look_stats with what is drawn in place of the objects (their ids
+## differ between builds).
+func _look_stats(factory: BulletFactory2D) -> Dictionary:
+	var stats := factory.debug_get_look_stats()
+	for row: Dictionary in stats.get("drawn", []):
+		row["multimesh"] = (row["multimesh"] as MultiMesh).buffer.slice(0, 16 * int(row["count"]))
+		row.erase("material")
+	return stats
+
+
 ## Every preset (and the ways to color one) fired, flown, bounced and ended.
 func _snap_look(section: String) -> void:
 	var factory := BulletFactory2D.new()
@@ -1668,8 +1679,66 @@ func _snap_look(section: String) -> void:
 			if step == 10:
 				v.all_bullets_turn(0.8)
 			if step in [0, 12, 39]:
-				_rec(section, "%s#t%d" % [label, step + 1], [v.multimesh.buffer, factory.debug_get_look_stats()])
+				_rec(section, "%s#t%d" % [label, step + 1], [v.multimesh.buffer, _look_stats(factory)])
 		factory.reset()
+	factory.queue_free()
+	await get_tree().process_frame
+
+
+## Escorts around two bullets that turn, hunting two runners, until one leader
+## ends: every setting of BulletEscort2D away from its default once.
+func _snap_escort(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var hunt := {"hunt_group": &"escort_prey", "hunt_range": 160.0, "hunt_search_sec": 0.05}
+	var cases := {"defaults": {}, "slow_turn": {"turn_speed_degrees": 45.0}, "upright": {"turn_with_leader": false, "spin_speed_degrees": -300.0},
+			"flat": {"flatness": 0.8, "tilt_degrees": 30.0, "tilt_step_degrees": 60.0}, "pulse": {"pulse_amount": 0.4, "pulse_sec": 0.5, "pulse_spread": 0.3},
+			"slow_way": {"travel_speed": 90.0, "smooth_sec": 0.0}, "launch": {"launch_after_sec": 0.3, "launch_step_sec": 0.05}, "life": {"hold_life_time": false},
+			"circle": hunt, "dive": hunt.merged({"hunt_style": 1}), "short": hunt.merged({"hunt_for_sec": 0.2, "max_hunts": 2, "hunt_radius": 20.0}),
+			"leash": hunt.merged({"leash_range": 60.0}), "no_way_back": hunt.merged({"comes_back": false, "hunt_for_sec": 0.3}), "launch_at": hunt.merged({"hunt_range": 40.0, "launch_after_sec": 0.2})}
+	for facing in range(1, 5):
+		cases["facing_%d" % facing] = {"facing": facing}
+	for rule in range(1, 4):
+		cases["end_%d" % rule] = {"when_leader_ends": rule}
+	for label: String in cases:
+		var prey: Array[Node2D] = []
+		for k in 2:
+			var node := Node2D.new()
+			node.add_to_group(&"escort_prey")
+			add_child(node)
+			prey.append(node)
+		var events: Array = []
+		factory.escort_broke_away.connect(func(_v: BulletVolley2D, i: int, target: Node2D) -> void: events.append(["away", i, prey.find(target)]))
+		factory.escort_returned.connect(func(_v: BulletVolley2D, i: int) -> void: events.append(["back", i]))
+		factory.escort_leader_lost.connect(func(_v: BulletVolley2D, i: int) -> void: events.append(["lost", i]))
+		var lead_data := H.make_volley_data(2, 180.0, 60.0)
+		lead_data.transforms = [Transform2D(0.0, Vector2.ZERO), Transform2D(0.9, Vector2(0, 60))]
+		var lead: BulletVolley2D = factory.spawn_volley(lead_data)
+		var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(6, 220.0, 0.6))
+		var settings := BulletEscort2D.new()
+		for knob: String in cases[label]:
+			settings.set(knob, cases[label][knob])
+		v.escort_bullets(lead, settings, PackedInt32Array(), PackedVector2Array([Vector2(40, 0), Vector2(-20, 30), Vector2(-20, -30)]))
+		var flight: Array = []
+		for step in 60:
+			prey[0].position = Vector2(120 + step * 2, 40)
+			prey[1].position = Vector2(60, 150 - step)
+			lead.bullet_turn(0, 0.03)
+			if step == 40:
+				lead.disable_bullet(1)
+			factory.debug_advance_time(TRACE_STEP)
+			if step % 6 == 0:
+				for i in 6:
+					flight.append([v.get_bullet_transform(i), v.get_bullet_velocity(i), v.bullet_get_escort_phase(i), v.bullet_get_leader(i)])
+		_rec(section, "%s.flight" % label, flight)
+		_rec(section, "%s.events" % label, events)
+		for line: Dictionary in factory.escort_broke_away.get_connections() + factory.escort_returned.get_connections() + factory.escort_leader_lost.get_connections():
+			(line.signal as Signal).disconnect(line.callable)
+		factory.reset()
+		for node in prey:
+			node.free()
 	factory.queue_free()
 	await get_tree().process_frame
 

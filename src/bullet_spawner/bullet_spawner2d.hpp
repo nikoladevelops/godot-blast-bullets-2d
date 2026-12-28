@@ -3,6 +3,7 @@
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "bullet_spawner/volley_tracker2d.hpp"
 #include "data/bullet_modifiers2d.hpp"
+#include "escort/bullet_escort2d.hpp"
 #include "patterns/shape_burst2d.hpp"
 
 #include <unordered_set>
@@ -415,6 +416,25 @@ public:
 	// The emitter in use: `emitter`, else the spawner's default one.
 	Ref<BulletEmitterData2D> get_effective_emitter() const;
 
+	// ESCORTS (bullet_spawner2d_escort.cpp). While escorts_enabled is on every
+	// bullet fired gets escorts: the spawner at escorts_spawner_path (normally
+	// with its own shooting off) fires its pattern around each of them, and
+	// `escorts` (empty = the defaults) says how they fly there, hunt and leave.
+	// They are bullets of that spawner: its data, look, homing, emitter,
+	// splits, sounds and signals, and its own escorts.
+	bool escorts_enabled = false;
+	Ref<BulletEscort2D> escorts;
+	NodePath escorts_spawner_path;
+	bool get_escorts_enabled() const { return escorts_enabled; }
+	void set_escorts_enabled(bool value);
+	Ref<BulletEscort2D> get_escorts() const { return escorts; }
+	void set_escorts(const Ref<BulletEscort2D> &value);
+	NodePath get_escorts_spawner_path() const { return escorts_spawner_path; }
+	void set_escorts_spawner_path(const NodePath &value);
+	BulletSpawner2D *get_escorts_spawner() const;
+	// Fires this spawner's pattern around every live bullet of `leaders`.
+	bool shoot_escorts(const Variant &leaders, const Ref<BulletEscort2D> &escort);
+
 	int get_homing_random_seed() const;
 	void set_homing_random_seed(int value);
 	int get_max_live_bullets() const;
@@ -816,9 +836,21 @@ protected:
 	std::shared_ptr<EmitterConfig2D> emitter_shared;
 	mutable Ref<BulletEmitterData2D> default_emitter;
 	bool emitter_cycle_reported = false;
-	// True when the template chain (each template's own emitter template, up
-	// to 16 steps) leads back to this spawner.
+	// True when a shot of the template makes this spawner fire again.
 	bool emitter_leads_back() const;
+	bool fires_back_here(const PatternSpawner2D *start) const;
+	// Escorts: the shot shoot_escorts is firing (null: an ordinary one), the
+	// volley the last shot fired, and the one warning per configuration.
+	struct EscortShot2D;
+	EscortShot2D *escort_shot = nullptr;
+	uint64_t last_shot_volley_id = 0;
+	int last_shot_life = 0;
+	bool escorts_problem_reported = false;
+	const char *escorts_problem() const;
+	bool fire_escorts_for(BulletVolley2D &leaders, const Ref<BulletEscort2D> &escort);
+	void collect_shot(std::vector<Transform2D> &r_transforms) override;
+	void on_shot_fired() override;
+	void apply_volley_escort(BulletVolley2D *volley);
 	// Copies the settings into the shared config (template re-resolved).
 	void apply_emitter_config();
 	// Arms a freshly fired volley (or a live one) with emitter_shared.

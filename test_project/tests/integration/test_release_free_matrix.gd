@@ -84,6 +84,18 @@ func _split_chain() -> BulletSplitData2D:
 	return chain
 
 
+## Escorts of a leader that lives for half a second: they break away to the
+## graze target, come back, and lose the leader.
+func _escort(v: BulletVolley2D) -> void:
+	var e := BulletEscort2D.new()
+	e.hunt_group = &"rf_graze"
+	e.hunt_range = 1000.0
+	e.hunt_for_sec = 0.05
+	e.max_hunts = 1
+	e.travel_speed = 5000.0
+	v.escort_bullets(factory.spawn_volley(H.make_volley_data(1, 50.0, 0.8)), e)
+
+
 ## Arms the handler that release-frees `emitter` on the first `sig`. It
 ## records whether it ran inside the plugin's user-code scope (every handler
 ## must: that scope is what refuses frees and structural calls).
@@ -157,6 +169,9 @@ func test_freeing_the_spawner_from_its_own_signal(sig: String = use_parameters(_
 		clash.radius_scale = 10.0
 		sp.clash = clash
 		sp.clash_enabled = true
+	if sig.begins_with("escort_"):
+		sp.spawn_data = H.make_volley_data(6, 100.0, 5.0)
+		sp.volley_fired.connect(func(v: BulletVolley2D, _n: int) -> void: _escort(v))
 	_handle_all(sp)
 	sp.orphaned_volleys = BulletSpawner2D.ORPHANED_VOLLEYS_REMOVE # its bullets leave with it (no unhandled-hit warnings after)
 	var fired: Array = []
@@ -273,6 +288,8 @@ func test_freeing_the_factory_from_its_own_signal(sig: String = use_parameters(_
 		clash.with_same_volley = true
 		clash.radius_scale = 100.0
 		v.clash_join(clash)
+	if sig.begins_with("escort_"):
+		_escort(f.spawn_volley(H.make_volley_data(4, 100.0, 5.0)))
 	var pickup := BulletPickupData2D.new()
 	for k in 200:
 		if not fired.is_empty() or not is_instance_valid(f):

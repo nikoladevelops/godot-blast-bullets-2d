@@ -60,6 +60,11 @@ void BulletVolley2D::tick(double delta) {
 	if (follow_detector != nullptr) {
 		homing_follow_pick(delta);
 	}
+	// 1c. Escorts: who leads them and whom they hunt (they jump along with a
+	// leader that was teleported: its attachment hears it, user code).
+	if (escort_ride != nullptr && (!prepare_escort_tick(delta) || !tick_may_continue(self_id) || !is_active)) {
+		return;
+	}
 	// 2. Integration (no user code runs inside; homing reaches and grazes
 	// are queued).
 	const bool may_miss = prepare_target_stops();
@@ -92,6 +97,12 @@ void BulletVolley2D::tick(double delta) {
 	// queued are dispatched first on the next tick.
 	if (!graze_events.empty()) {
 		if (!dispatch_graze_events() || !tick_may_continue(self_id) || !is_active) {
+			return;
+		}
+	}
+	// 3c. Escorts that broke away, came back or lost their leader (live).
+	if (escort_ride != nullptr && (!escort_events.empty() || escort_ride->members <= 0)) {
+		if (!dispatch_escort_events() || !tick_may_continue(self_id) || !is_active) {
 			return;
 		}
 	}
@@ -197,6 +208,9 @@ struct BulletVolley2D::MoveTick2D {
 	const GrazeTickTargets2D *graze_targets = nullptr;
 	// Formation: some bullet of this volley is a member (step_held).
 	const FormationState2D *formation = nullptr;
+	// Escorts: some bullet flies around a bullet of another volley.
+	EscortRide2D *escort = nullptr;
+	bool may_be_held = false; // either of the two: one test per bullet
 	// Zones: what they do to each bullet this sweep (null = nothing).
 	const ZoneField2D *zone_field = nullptr;
 	// Flocking: this volley's slice of the factory's pass (null = no turn).
@@ -458,6 +472,8 @@ void BulletVolley2D::move_bullets(double delta) {
 		t.graze_zones = graze_tick_zones;
 		t.graze_targets = &graze_tick_targets;
 		t.formation = formation_members > 0 ? formation.get() : nullptr;
+		t.escort = escort_ride != nullptr && escort_ride->members > 0 ? escort_ride.get() : nullptr;
+		t.may_be_held = t.formation != nullptr || t.escort != nullptr;
 		if (zone_fields_sweep != 0 && bullet_factory != nullptr && zone_fields_sweep == bullet_factory->get_sweep_counter() && (int)zone_fields.size() >= amount_bullets) {
 			t.zone_field = zone_fields.data();
 		}
@@ -510,8 +526,8 @@ void BulletVolley2D::move_bullets(double delta) {
 				continue;
 			}
 			b.begin(i, all_cached_instance_transforms[i], all_cached_direction[i]);
-			if (t.formation != nullptr && formation_holds(i)) {
-				step_held(t, b);
+			// A formation or a leader moves it: nothing else steers it.
+			if (t.may_be_held && step_held_or_escorting(t, b)) {
 				step_place(t, b);
 				if (t.graze) {
 					step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
@@ -566,6 +582,14 @@ void BulletVolley2D::move_bullets(double delta) {
 // carries it along (more and more over swing_in_sec), then rigidly in the
 // slot. Whatever moves it off the slot (a bounce, a stop at a wall, a slot
 // that moved because the settings or the ranks changed) is one more way back.
+_NO_INLINE_ bool BulletVolley2D::step_held_or_escorting(const MoveTick2D &t, BulletStep2D &b) {
+	if (t.formation != nullptr && formation_holds(b.i)) {
+		step_held(t, b);
+		return true;
+	}
+	return t.escort != nullptr && escort_holds(b.i) && step_escort(t, b);
+}
+
 _NO_INLINE_ void BulletVolley2D::step_held(const MoveTick2D &t, BulletStep2D &b) {
 	const size_t i = (size_t)b.i;
 	const FormationState2D &f = *t.formation;
@@ -577,28 +601,15 @@ _NO_INLINE_ void BulletVolley2D::step_held(const MoveTick2D &t, BulletStep2D &b)
 	if (settings.hold_life_time && !own_life_span.empty() && own_life_span[i] >= 0.0) {
 		own_life_deadline[i] += t.delta; // as far off as before this tick
 	}
-	if (i < all_bullet_curves_data.size() && all_bullet_curves_data[i].is_valid()) {
-		b.curves = all_bullet_curves_data[i].ptr();
-	}
-	const bool spins = is_rotation_data_active || t.shared_rotation || (b.curves != nullptr && b.curves->rotation_speed_curve.is_valid());
-	if (spins) {
-		step_rotation(t, b); // the sprite keeps spinning; the heading is set below
-	}
+	const bool spins = step_held_spin(t, b); // the heading is set below
 	if (seat.slot < 0 || seat.slot >= f.get_placed_count()) {
 		return; // its slot comes with the next sweep
 	}
 	const bool seated = seat.phase == FORMATION_PHASE_SEATED;
-	const Vector2 &origin = all_cached_instance_origin[i];
-	const Vector2 &goal = f.slot_position(seat.slot);
 	const real_t share = seated || !((double)seat.time < settings.swing_in_sec) ? (real_t)1.0 : (real_t)((double)seat.time / settings.swing_in_sec);
-	const Vector2 carried = f.slot_shift(seat.slot) * share;
-	const double way_x = (double)goal.x - carried.x - origin.x;
-	const double way_y = (double)goal.y - carried.y - origin.y;
-	const double way = std::hypot(way_x, way_y);
-	const double step = settings.travel_speed * t.delta;
 	Vector2 face;
-	if (way <= MAX(step, 0.01 + 1e-6 * (Math::abs((double)goal.x) + Math::abs((double)goal.y)))) {
-		b.velocity_delta = goal - origin; // exactly: no error adds up over the turns
+	Vector2 way;
+	if (approach_goal(f.slot_position(seat.slot), f.slot_shift(seat.slot) * share, settings.travel_speed * t.delta, b, way)) {
 		face = f.slot_facing(seat.slot);
 		if (!seated) {
 			const bool returned = seat.phase == FORMATION_PHASE_RETURNING;
@@ -607,13 +618,10 @@ _NO_INLINE_ void BulletVolley2D::step_held(const MoveTick2D &t, BulletStep2D &b)
 			seat.time = 0.0f;
 			formation_note(b.i, seat.slot, false, returned);
 		}
-	} else {
-		b.velocity_delta = carried + Vector2((real_t)(way_x / way * step), (real_t)(way_y / way * step));
-		if (seated) {
-			face = f.slot_facing(seat.slot);
-		} else if (settings.facing != FORMATION_FACE_KEEP) {
-			face = Vector2((real_t)(way_x / way), (real_t)(way_y / way));
-		}
+	} else if (seated) {
+		face = f.slot_facing(seat.slot);
+	} else if (settings.facing != FORMATION_FACE_KEEP) {
+		face = way;
 	}
 	if (t.delta > 0.0) {
 		const Vector2 velocity = b.velocity_delta / (real_t)t.delta;
@@ -629,6 +637,189 @@ _NO_INLINE_ void BulletVolley2D::step_held(const MoveTick2D &t, BulletStep2D &b)
 	if (!spins && turn > 0.0) {
 		rotate_to_target(b.i, face, (real_t)turn, false);
 	}
+}
+
+bool BulletVolley2D::approach_goal(const Vector2 &goal, const Vector2 &carried, double step, BulletStep2D &b, Vector2 &r_way) {
+	const Vector2 &origin = all_cached_instance_origin[(size_t)b.i];
+	const double way_x = (double)goal.x - carried.x - origin.x;
+	const double way_y = (double)goal.y - carried.y - origin.y;
+	const double way = std::hypot(way_x, way_y);
+	if (way <= MAX(step, 0.01 + 1e-6 * (Math::abs((double)goal.x) + Math::abs((double)goal.y)))) {
+		b.velocity_delta = goal - origin; // exactly: no error adds up over the turns
+		return true;
+	}
+	b.velocity_delta = carried + Vector2((real_t)(way_x / way * step), (real_t)(way_y / way * step));
+	r_way = Vector2((real_t)(way_x / way), (real_t)(way_y / way));
+	return false;
+}
+
+bool BulletVolley2D::step_held_spin(const MoveTick2D &t, BulletStep2D &b) {
+	const size_t i = (size_t)b.i;
+	if (i < all_bullet_curves_data.size() && all_bullet_curves_data[i].is_valid()) {
+		b.curves = all_bullet_curves_data[i].ptr();
+	}
+	const bool spins = is_rotation_data_active || t.shared_rotation || (b.curves != nullptr && b.curves->rotation_speed_curve.is_valid());
+	if (spins) {
+		step_rotation(t, b);
+	}
+	return spins;
+}
+
+// AN ESCORT (BulletEscort2D). What it circles comes first: its leader where
+// that is now (it has moved already), its target, or the spot its leader
+// ended at. Whether it breaks away, comes back or leaves for good is decided
+// here too. Then it flies to its place around that center, carried along by
+// the place's own motion, and rides in it exactly.
+_NO_INLINE_ bool BulletVolley2D::step_escort(const MoveTick2D &t, BulletStep2D &b) {
+	const int index = b.i;
+	const size_t i = (size_t)index;
+	EscortRide2D &ride = *t.escort;
+	const EscortTick2D &tick = ride.tick;
+	const EscortSettings2D &s = *tick.settings;
+	EscortSeat2D &seat = ride.seats[i];
+	const Vector2 origin = all_cached_instance_origin[i];
+	seat.time += (float)t.delta;
+
+	const bool led = escort_leader_lives(seat);
+	if (seat.leader >= 0 && !led) {
+		seat.leader = -1;
+		escort_note(index, ESCORT_EVENT_LEADER_LOST);
+	}
+	const Vector2 post = led ? tick.leaders->all_cached_instance_origin[(size_t)seat.leader] : seat.center;
+	const Vector2 *leash = led && s.leash_range > 0.0 ? &post : nullptr;
+	const bool may_hunt = s.hunts() && tick.targets != nullptr && (s.max_hunts == 0 || seat.hunts < s.max_hunts);
+	const auto break_away = [&](int target) -> bool { // false: it dives, an ordinary bullet from now on
+		const GrazeTarget2D &found = tick.targets->targets[(size_t)target];
+		const bool dives = !s.circles();
+		seat.hunts += seat.hunts < INT32_MAX ? 1 : 0;
+		seat.target_id = found.id;
+		seat.target_slot = tick.targets->slots[(size_t)target];
+		escort_note(index, ESCORT_EVENT_BROKE_AWAY, found.id, dives);
+		if (dives) {
+			escort_send_off(index, found.position - origin);
+			return false;
+		}
+		seat.away = true;
+		escort_set_out(seat, ESCORT_PHASE_HUNTING, index);
+		return true;
+	};
+	Vector2 center = post;
+	if (seat.phase == ESCORT_PHASE_HUNTING) {
+		int target = s.circles() ? ride.target_of(seat) : -1;
+		const bool gone = target < 0;
+		if (!gone && leash != nullptr && (tick.targets->targets[(size_t)target].position - post).length() > (real_t)s.leash_range) {
+			target = -1;
+		}
+		if (!gone && s.hunt_for_sec > 0.0 && (double)seat.time + ESCORT_TIMER_SLACK >= s.hunt_for_sec) {
+			target = -1;
+		}
+		if (gone && may_hunt && s.circles()) {
+			target = nearest_target_within2d(*tick.targets, origin, s.hunt_range, leash, s.leash_range);
+			if (target >= 0) {
+				break_away(target);
+			}
+		}
+		if (target >= 0) {
+			center = tick.targets->targets[(size_t)target].position;
+		} else {
+			center = led ? post : seat.center;
+			escort_set_out(seat, led && s.comes_back ? ESCORT_PHASE_JOINING : ESCORT_PHASE_STAYING, index);
+			if (seat.phase == ESCORT_PHASE_STAYING) {
+				seat.leader = -1; // on its own from now on
+			}
+		}
+	}
+	if (!led || seat.leader < 0) {
+		if (seat.phase != ESCORT_PHASE_HUNTING) {
+			// Nobody to circle any more (or it stays behind already).
+			center = seat.center;
+			if (s.when_leader_ends != BulletEscort2D::LEADER_END_STAY) {
+				const bool scatters = s.when_leader_ends == BulletEscort2D::LEADER_END_SCATTER;
+				escort_send_off(index, scatters ? origin - center : Vector2());
+				if (s.when_leader_ends == BulletEscort2D::LEADER_END_WITH_IT) {
+					give_bullet_own_life(index, MAX(max_life_time, 0.0), 0.0); // this tick's lifetime pass ends it
+				}
+				return false;
+			}
+			seat.phase = ESCORT_PHASE_STAYING;
+		}
+	} else if (seat.phase == ESCORT_PHASE_RIDING || seat.phase == ESCORT_PHASE_JOINING) {
+		seat.age += (float)t.delta;
+		if (s.launch_after_sec > 0.0 && (double)seat.age + ESCORT_TIMER_SLACK >= s.launch_after_sec + s.launch_step_sec * (double)seat.number) {
+			const int target = tick.targets != nullptr && s.hunts() ? nearest_target_within2d(*tick.targets, origin, s.hunt_range) : -1;
+			const uint64_t target_id = target >= 0 ? tick.targets->targets[(size_t)target].id : 0;
+			escort_note(index, ESCORT_EVENT_BROKE_AWAY, target_id, target >= 0);
+			escort_send_off(index, (target >= 0 ? tick.targets->targets[(size_t)target].position - origin : origin - center));
+			return false;
+		}
+	}
+	if (may_hunt && (seat.phase == ESCORT_PHASE_RIDING || seat.phase == ESCORT_PHASE_STAYING) && ride.search_is_due(index)) {
+		const int target = nearest_target_within2d(*tick.targets, origin, s.hunt_range, leash, s.leash_range);
+		if (target >= 0) {
+			if (!break_away(target)) {
+				return false;
+			}
+			center = tick.targets->targets[(size_t)target].position;
+		}
+	}
+
+	if (seat.phase == ESCORT_PHASE_RIDING || seat.phase == ESCORT_PHASE_JOINING) {
+		seat.ahead = escort_turned2d(tick, seat.ahead, s.turn_with_leader ? tick.leaders->bullet_flight_heading(seat.leader, seat.ahead) : Vector2(1, 0));
+		if (s.hold_life_time && !own_life_span.empty() && own_life_span[i] >= 0.0) {
+			own_life_deadline[i] += t.delta; // as far off as before this tick
+		}
+	}
+	const Vector2 place = seat.phase == ESCORT_PHASE_HUNTING ? seat.hunting_place(s) : seat.place;
+	const Vector2 goal = center + escort_place2d(tick, place, seat.ahead, seat.number);
+	const real_t share = seat.phase == ESCORT_PHASE_RIDING || !((double)seat.time < s.smooth_sec) ? (real_t)1.0 : (real_t)((double)seat.time / s.smooth_sec);
+	Vector2 carried = seat.drift * ((real_t)t.delta * ((real_t)1.0 - share));
+	if (seat.settled) {
+		carried += (goal - seat.last_goal) * share;
+	}
+	seat.last_goal = goal;
+	seat.center = center;
+	seat.settled = true;
+	const bool spins = step_held_spin(t, b);
+	Vector2 way;
+	if (approach_goal(goal, carried, s.travel_speed * t.delta * (double)share, b, way) && seat.phase == ESCORT_PHASE_JOINING) {
+		seat.phase = ESCORT_PHASE_RIDING;
+		seat.time = 0.0f;
+		if (seat.away) {
+			seat.away = false;
+			escort_note(index, ESCORT_EVENT_RETURNED);
+		}
+	}
+	if (t.delta > 0.0) {
+		const Vector2 velocity = b.velocity_delta / (real_t)t.delta;
+		if (velocity.is_finite()) {
+			all_cached_velocity[i] = velocity;
+		}
+	}
+	Vector2 face;
+	switch (s.facing) {
+		case BulletEscort2D::FACING_ALONG_MOTION:
+			face = b.velocity_delta;
+			break;
+		case BulletEscort2D::FACING_OUTWARD:
+			face = origin + b.velocity_delta - center;
+			break;
+		case BulletEscort2D::FACING_INWARD:
+			face = center - origin - b.velocity_delta;
+			break;
+		case BulletEscort2D::FACING_LIKE_LEADER:
+			face = led ? tick.leaders->bullet_flight_heading(seat.leader, seat.ahead) : *b.direction;
+			break;
+		default:
+			break;
+	}
+	face = safe_normalized2d(face);
+	if (face != Vector2()) {
+		*b.direction = face;
+		if (!spins) {
+			rotate_to_target(index, face, (real_t)Math::TAU, false);
+		}
+	}
+	return true;
 }
 
 _NO_INLINE_ void BulletVolley2D::step_launched(const MoveTick2D &t, const BulletStep2D &b) {

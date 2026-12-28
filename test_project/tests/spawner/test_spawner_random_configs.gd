@@ -23,6 +23,7 @@ const KNOWN := [
 	"is on but split_data is empty", # a feature switched on with nothing to run: warned once at the shot
 	"split_data has no stages",
 	"is on but emitter_spawner_path is empty",
+	"is on but escorts_spawner_path is empty",
 	"is on but clash is empty",
 	"is on but graze_zones is empty",
 ]

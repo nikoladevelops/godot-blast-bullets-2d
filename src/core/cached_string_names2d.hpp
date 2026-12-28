@@ -28,6 +28,9 @@ struct CachedStringNames2D {
 	const StringName life_time_over = StringName("life_time_over");
 	const StringName bullet_split = StringName("bullet_split");
 	const StringName bullet_clashed = StringName("bullet_clashed");
+	const StringName escort_broke_away = StringName("escort_broke_away");
+	const StringName escort_returned = StringName("escort_returned");
+	const StringName escort_leader_lost = StringName("escort_leader_lost");
 	const StringName volley_spawned = StringName("volley_spawned");
 	const StringName sprite_animation_finished = StringName("sprite_animation_finished");
 	const StringName texture_changed = StringName("texture_changed");

@@ -199,7 +199,7 @@ void BulletVolley2D::stop_at_targets() {
 		}
 	} else {
 		for (const int i : target_stops.all_are_new() ? live : target_stops.listed_new()) {
-			if (!formation_holds(i)) { // (it stands on its slot, wherever that is)
+			if (!is_bullet_held(i)) { // (it stands in its place, wherever that is)
 				add(i, false);
 			}
 		}

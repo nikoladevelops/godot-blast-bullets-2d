@@ -1,0 +1,81 @@
+[gd_resource type="BulletLook2D" format=3]
+
+[sub_resource type="Gradient" id="Gradient_2lgn3"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 1, 1, 0.4, 0.08, 0.5)
+
+[sub_resource type="LookBody2D" id="LookBody2D_3sji8"]
+picture = 17
+size = 1.3
+gradient = SubResource("Gradient_2lgn3")
+brightness = 1.4
+glow = 1.0
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_wsb76"]
+triggers = 2
+layers = Array[LookLayer2D]([SubResource("LookBody2D_3sji8")])
+flash_sec = 0.08
+flash_to = 1.2
+
+[sub_resource type="Gradient" id="Gradient_45nhg"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 1, 1, 0.4, 0.08, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_3b7pt"]
+count = 7
+life_sec = 0.3
+picture = 5
+size = 0.42
+end_size = 0.08
+facing = 2
+fade_in = 0.0
+speed = 11.0
+drag = 6.0
+gradient = SubResource("Gradient_45nhg")
+brightness = 1.7
+glow = 1.0
+
+[sub_resource type="Gradient" id="Gradient_nd3np"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 0.8, 1, 0.4, 0.08, 0.4)
+
+[sub_resource type="LookBody2D" id="LookBody2D_lfcp5"]
+size = 1.5
+gradient = SubResource("Gradient_nd3np")
+brightness = 1.5
+glow = 1.0
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_4dudt"]
+triggers = 528
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_3b7pt"), SubResource("LookBody2D_lfcp5")])
+flash_sec = 0.12
+
+[sub_resource type="Gradient" id="Gradient_jtqbm"]
+colors = PackedColorArray(1, 0.82, 0.4, 0.85, 1, 0.4, 0.08, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_ct5dc"]
+length = 5.0
+width = 0.22
+end_width = 0.0264
+fraying = 0.0
+flow_speed = 2.0
+gradient = SubResource("Gradient_jtqbm")
+brightness = 1.5
+glow = 1.0
+
+[sub_resource type="Gradient" id="Gradient_hbyth"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 1, 1, 0.4, 0.08, 1)
+
+[sub_resource type="LookBody2D" id="LookBody2D_btkai"]
+picture = 18
+size = 1.1
+gradient = SubResource("Gradient_hbyth")
+brightness = 1.5
+glow = 0.7
+
+[resource]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_ct5dc"), SubResource("LookBody2D_btkai")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_wsb76"), SubResource("LookBurst2D_4dudt")])
+recolor = true
+color = Color(0.55, 0.9, 1, 1)

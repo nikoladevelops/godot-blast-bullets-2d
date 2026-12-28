@@ -11,7 +11,7 @@
 		- [b]Launched[/b]: an ordinary bullet again, with its own speed, homing and lifetime. It remembers its formation.
 		- [b]Returning[/b]: on its way back into a slot, after [method recall] or by itself ([member return_after_sec], [member return_after_distance], [member return_on_hit]).
 		Bullets keep the volley they were fired in: handlers, pooling, graze, sounds and splits work as before. A bullet that dies, is frozen or cleared frees its slot. When the formation node is freed its bullets fly on; while it is out of the tree its slots stay where they were. A volley's bullets belong to one formation at a time, and all bullets of a formation to one [BulletFactory2D].
-		Difference to homing orbits ([member BulletSpawner2D.orbiting_enabled]): an orbit is steering, each bullet circles its own target at its own speed. A formation gives every bullet a place of its own and lets you call it out and back.
+		Difference to homing orbits ([member BulletSpawner2D.orbiting_enabled]): an orbit is steering, each bullet circles its own target at its own speed. A formation gives every bullet a place of its own and lets you call it out and back. To fly around another [i]bullet[/i] instead of a node, use a [BulletEscort2D].
 		Cost: one pass over the slots per physics frame and one step per held bullet (2000 bullets in 20 turning formations take about 0.2 ms on a laptop). Slots are limited only by [method BulletPatterns2D.set_max_bullets_per_pattern].
 		[codeblock]
 		# A ring of blades around the player: the next shots fill it, a key throws it.

@@ -116,6 +116,12 @@
 				Returns the template spawner [member emitter_spawner_path] names now, or [code]null[/code] when it is empty, missing or not a [PatternSpawner2D].
 			</description>
 		</method>
+		<method name="get_escorts_spawner" qualifiers="const">
+			<return type="BulletSpawner2D" />
+			<description>
+				The spawner [member escorts_spawner_path] names now, or [code]null[/code].
+			</description>
+		</method>
 		<method name="get_formation" qualifiers="const">
 			<return type="BulletFormation2D" />
 			<description>
@@ -187,6 +193,14 @@
 			<param index="0" name="speed" type="float" />
 			<description>
 				Every bullet this spawner fired flies at [param speed] along its direction (see [method BulletVolley2D.set_bullet_speed]: a capped [member BulletSpeedData2D.max_speed] rises, speed curves keep theirs with a warning). Returns how many volleys changed.
+			</description>
+		</method>
+		<method name="shoot_escorts">
+			<return type="bool" />
+			<param index="0" name="leaders" type="Variant" />
+			<param index="1" name="escort" type="BulletEscort2D" default="null" />
+			<description>
+				Fires this spawner's pattern around every flying bullet of [param leaders], as one volley of escorts that fly by [param escort] (the defaults without one). A volley holds [method BulletPatterns2D.get_max_bullets_per_pattern] bullets at most; more leaders are served by several. Returns [code]true[/code] when it fired. This is what [member escorts_enabled] does after every shot; call it yourself to give bullets escorts later.
 			</description>
 		</method>
 		<method name="turn_live_volleys">
@@ -284,6 +298,16 @@
 		</member>
 		<member name="emitter_spawner_path" type="NodePath" setter="set_emitter_spawner_path" getter="get_emitter_spawner_path" default="NodePath(&quot;&quot;)">
 			The template spawner (a [BulletSpawner2D] or [LaserSpawner2D], normally with its shooting off) whose pattern the bullets fire. Another emitter spawner works too (emitters of emitters); a chain back to this spawner does not. A new template reaches bullets in flight.
+		</member>
+		<member name="escorts" type="BulletEscort2D" setter="set_escorts" getter="get_escorts">
+			How the escorts fly, hunt and leave. Empty uses the defaults of [BulletEscort2D].
+		</member>
+		<member name="escorts_enabled" type="bool" setter="set_escorts_enabled" getter="get_escorts_enabled" default="false">
+			Gives every bullet escorts: the spawner at [member escorts_spawner_path] fires its pattern around each of them, right after every shot. See [BulletEscort2D].
+		</member>
+		<member name="escorts_spawner_path" type="NodePath" setter="set_escorts_spawner_path" getter="get_escorts_spawner_path" default="NodePath(&quot;&quot;)">
+			The [BulletSpawner2D] that fires the escorts, normally with its own [member shooting_enabled] off. Its pattern is where they stand around a bullet that flies to the right, wherever the spawner itself is. Everything it is set up with works on them (spawn data, homing, splits, emitter bullets, sounds, modifiers), and its signals report them. It may have escorts of its own. A path that leads back to this spawner is refused with a warning.
+			Bullets with escorts can also circle, orbit or home: the escorts follow.
 		</member>
 		<member name="flock" type="BulletFlock2D" setter="set_flock" getter="get_flock">
 			The flock rules ([BulletFlock2D]) this spawner's bullets fly by while [member flock_enabled] is on. Example: [code]flock = BulletFlock2D.new()[/code]; raise [member BulletFlock2D.separation_range] for a wider swarm. A new flock, and every edit of this one, reaches bullets already in flight. Empty (the default) flies the default rules: the factory's [method BulletFactory2D.get_default_flock], shared by every empty slot of that factory. Pick a [member BulletFlock2D.preset] to start from Swarm, Fly Together, Keep Distance or Tight Group. Shown while [member flock_enabled] is on.
@@ -1549,6 +1573,28 @@
 			<param index="3" name="depth" type="int" />
 			<description>
 				A bullet of this spawner split: [param children] is the new volley (owned by this spawner, already armed), spawned at [param position] where the parent died. [param cause] is one of the [code]BulletVolley2D.SPLIT_CAUSE_*[/code] constants and [param depth] the children's generation. Emitted once per parent after the factory sweep in which it died. An orphaned volley's splits are silent (like its hits) unless [member orphaned_volleys] handed it to the factory.
+			</description>
+		</signal>
+		<signal name="escort_broke_away">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="target" type="Node2D" />
+			<description>
+				An escort left its leader for [param target], or was sent off without one ([param target] is [code]null[/code]). See [BulletEscort2D]. Bullets of a spawner report to that spawner when something is connected there, all others to the factory.
+			</description>
+		</signal>
+		<signal name="escort_leader_lost">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<description>
+				The leader of an escort is gone. What the escort does now is up to [member BulletEscort2D.when_leader_ends]. Bullets of a spawner report to that spawner when something is connected there, all others to the factory.
+			</description>
+		</signal>
+		<signal name="escort_returned">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<description>
+				An escort is back in its place around its leader. Bullets of a spawner report to that spawner when something is connected there, all others to the factory.
 			</description>
 		</signal>
 		<signal name="homing_targets_resolved">

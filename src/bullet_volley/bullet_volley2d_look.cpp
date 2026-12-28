@@ -14,6 +14,9 @@ namespace {
 // A bullet that stands still for a tick (a hit-stop) keeps pointing where it
 // flew: a step too short to see.
 constexpr real_t STANDING_STEP = 0.004f;
+// Pixels per second. Nothing on a screen is faster, and the squares of absurd
+// speeds leave float32 (an INF in the wake would stay there).
+constexpr float FASTEST_WAKE = 1e5f;
 
 // One tick of a bullet: where it went, its eased velocity, its clock.
 void follow_bullet2d(VolleyLook2D::Bullet &b, const Vector2 &place, float delta, float per_sec, float ease) {
@@ -30,8 +33,16 @@ void follow_bullet2d(VolleyLook2D::Bullet &b, const Vector2 &place, float delta,
 		return;
 	}
 	b.step = Vector2(move_x, move_y);
-	const float vx = move_x * per_sec;
-	const float vy = move_y * per_sec;
+	float vx = move_x * per_sec;
+	float vy = move_y * per_sec;
+	float speed2 = vx * vx + vy * vy;
+	if (!(speed2 <= FASTEST_WAKE * FASTEST_WAKE)) {
+		const double flown = std::hypot((double)move_x, (double)move_y);
+		const double shorter = std::isfinite(flown) ? (double)FASTEST_WAKE / flown : 0.0;
+		vx = (float)(shorter > 0.0 ? move_x * shorter : 0.0);
+		vy = (float)(shorter > 0.0 ? move_y * shorter : 0.0);
+		speed2 = FASTEST_WAKE * FASTEST_WAKE;
+	}
 	const float wx = b.wake.x + (vx - b.wake.x) * ease;
 	const float wy = b.wake.y + (vy - b.wake.y) * ease;
 	b.wake = Vector2(wx, wy);
@@ -43,7 +54,6 @@ void follow_bullet2d(VolleyLook2D::Bullet &b, const Vector2 &place, float delta,
 	// Does it turn evenly? The eased velocity of a steady turn lags behind the real
 	// one by an angle and is shorter by exactly its cosine; after a sudden turn
 	// (a bounce) or a change of speed the two do not agree.
-	const float speed2 = vx * vx + vy * vy;
 	const float wake2 = wx * wx + wy * wy;
 	b.steady = 0;
 	if (speed2 > 1.0f && wake2 > 1.0f) {

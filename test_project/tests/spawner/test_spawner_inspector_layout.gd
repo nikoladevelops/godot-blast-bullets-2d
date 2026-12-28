@@ -10,7 +10,7 @@ extends BlastTest
 ## rings, scale randomization).
 
 const BULLET_GROUPS := ["Setup", "Bullets", "Patterns", "Shape Burst", "Shooting", "Time", "Spin", "Randomization",
-	"Bullet Colors", "Homing", "Orbiting", "Formation", "Flocking", "Splitting", "Emitter Bullets",
+	"Bullet Colors", "Homing", "Orbiting", "Formation", "Flocking", "Splitting", "Emitter Bullets", "Escorts",
 	"Clash", "Graze", "Sound", "Preview", "Movement", "Performance"]
 const LASER_GROUPS := ["Setup", "Lasers", "Patterns", "Shooting", "Time", "Spin", "Randomization",
 	"Laser Targeting", "Clash", "Graze", "Sound", "Preview", "Movement", "Performance"]
@@ -79,7 +79,7 @@ func test_every_property_sits_in_one_group_and_the_shared_ones_match() -> void:
 		if lasers[prop_name][0] in ["Lasers", "Laser Targeting"] and prop_name != "modifiers":
 			assert_false(bullets.has(prop_name), "%s is laser-only" % prop_name)
 	for prop_name in bullets:
-		if bullets[prop_name][0] in ["Bullets", "Shape Burst", "Bullet Colors", "Homing", "Orbiting", "Formation", "Flocking", "Splitting", "Emitter Bullets"] and prop_name != "modifiers":
+		if bullets[prop_name][0] in ["Bullets", "Shape Burst", "Bullet Colors", "Homing", "Orbiting", "Formation", "Flocking", "Splitting", "Emitter Bullets", "Escorts"] and prop_name != "modifiers":
 			assert_false(lasers.has(prop_name), "%s is bullet-only" % prop_name)
 
 

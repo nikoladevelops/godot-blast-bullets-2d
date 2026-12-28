@@ -105,6 +105,9 @@ bool BulletFactory2D::tick_volleys(double delta, const bool &alive) {
 	}
 	collision_cull.begin_sweep(*this); // before anything moves (no user code)
 	snapshot_active_volleys();
+	if (escort_armed_volleys > 0) {
+		put_escorts_after_leaders();
+	}
 	// Flocks steer by where every member stood before this sweep moved any
 	// of them (no user code runs between the snapshot and the pass).
 	if (flock_armed_volleys > 0) {

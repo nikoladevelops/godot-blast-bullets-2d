@@ -51,6 +51,7 @@ is not an explanation; skipping a step is.
 |  |  | 36 | Zones (BulletZone2D: clear, reflect, pickups, fields); property tables of plugin nodes |
 |  |  | 37 | Turrets (BulletTurret2D: picking, turning, leading, guns that hold fire) |
 |  |  | 38 | Looks (BulletLook2D: bullets drawn by one shader, bursts, afterglow) |
+|  |  | 39 | Escorts (BulletEscort2D: bullets that fly around bullets, hunt and come back) |
 
 ## 0. Golden rules
 
@@ -475,6 +476,7 @@ Sections:
 - `sound`: seeded sound flights (`debug_seed_cosmetic_rng`, `debug_advance_time`):
   rolled mix, followed hum, capped flight, three-level ducking, clear/expiry
   triggers; plays and busy voices named by entry index, never instance ids.
+- `escort`: escort flights (every shape, facing, hunt style and ending) over 90 frames.
 - `zone`, `turret`: `BulletZone2D` (every response, reflect mode, shape, arcs, fields) and
   `BulletTurret2D` (every pick, lead, turn speed, arc, range) over 60 frames.
 - `look`: every look preset and every way to color one: shader code, uniforms, baked
@@ -868,6 +870,7 @@ bullet_volley2d_colors.cpp     per-bullet colors: the 12-float MultiMesh format,
 bullet_volley2d_look.cpp       what a dressed volley hands the shader per tick, its bursts and afterglow, set_look (§38)
 bullet_volley2d_formation.cpp  the bullets' seats in a BulletFormation2D: hold, launch, release, wake; the script API (§35)
 bullet_volley2d_zone.cpp       the bullets' side of BulletZone2D: which met a zone, turning one back, field forces (§36)
+bullet_volley2d_escort.cpp     escorts: joining a leader, leaving it, the signals and the script API (§39)
 bullet_volley2d_emitter.cpp    emitter arming (emitter_arm = THE choke point), the timer pass, emitter_set (§28)
 bullet_volley2d_readouts.cpp   script readouts (live count/indexes, life age, split/bounce/emitter per bullet, scale-in, pickup data)
 homing_target_deque.hpp        per-bullet/shared target queue (RingDeque2D: allocates nothing while empty)
@@ -953,10 +956,12 @@ src/
   factory/bullet_factory2d_clash.cpp      the clash pass (bullets against bullets and beams) + debug_get_clash_stats (§33)
   factory/flock_solver2d.cpp              FlockSolver2D: gather, exact spatial hash grid, one steering vector per bullet; FlockConfig2D, FlockView2D
   factory/bullet_factory2d_formation.cpp  the formation pass (after the flock pass), its signals after the volleys, bind / release (§35)
+  factory/bullet_factory2d_escort.cpp     leaders tick before their escorts; who escorts whom (§39)
   factory/bullet_factory2d_zone.cpp       the zone pass: fields before the volleys move, the answers after them, pulses (§36)
   formation/   BulletFormation2D (the node), FormationState2D (who has which slot), formation_layout2d (where the slots are), formation_properties2d.inc (§35)
   turret/      BulletTurret2D (the node), turret_math2d (lead, arc), turret_properties2d.inc (§37)
   look/        BulletLook2D and its layers (resources), the shader, LookRenderer2D (what a factory draws through looks) (§38)
+  escort/      BulletEscort2D (the settings), escort_ride2d (a volley's escorts as plain data, the math of their places), escort_properties2d.inc (§39)
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
@@ -986,6 +991,7 @@ src/
   bullet_spawner/bullet_spawner2d_shape_burst.cpp  Shape Burst group: the `arrange_slots` hook (shot, readout and preview) + the speed shares at the shot
   bullet_spawner/bullet_spawner2d_colors.cpp     Bullet Colors group (colors handed to spawn_volley_span next to the transforms)
   bullet_spawner/bullet_spawner2d_emitter.cpp    Emitter Bullets group (the shared EmitterConfig2D, cycle refusal)
+  bullet_spawner/bullet_spawner2d_escort.cpp     Escorts group: the second spawner's pattern around every bullet of a shot (`collect_shot`, `on_shot_fired`), the refusal of a way back (§39)
   bullet_spawner/bullet_spawner2d_live.cpp       apply_to_live_volleys(LiveVolleyGroup flags), home/aim/speed of live volleys
   bullet_spawner/laser_spawner2d.*               LaserSpawner2D: Lasers + Laser Targeting groups, laser arming, orphan policy (§27)
   laser/       LaserVolley2D (laser_volley2d.cpp lifecycle + API, _tick.cpp phases/geometry/walls/contacts/graze/sound, _render.cpp draw + interpolation)
@@ -1471,6 +1477,8 @@ replayed once on resume.
 | A `BulletZone2D` meets exactly the bullets whose way since its last look touches the way it moved, grew and turned (any speed; checked against a brute-force walk); a teleport, a wake, a new life, `reset_sweep()` and a re-entered tree are no way | `zone/test_zone_sweep` |
 | Nothing that comes from outside is ever inside a Reflect zone after its look, however the zone moves and turns: a bullet flying in is turned by its TOTAL velocity (fall and drift included), one the edge catches up with is placed on it; bullets that begin inside leave freely | `zone/test_zone_reflect` (`SHIELD_SEEDS`) |
 | Zone signals come before the answer (a handler may spare or take bullets out), every answer names only bullets still in the life that met the zone; a refused `reflected_data` or pickup costs no bullet and reports once | `zone/test_zone_responses`, `zone/test_zone_contract` |
+| `BulletFactory2D.clash_max_contacts` (default 100000, 0 = none) stops a clash pass at that many contacts between bullets, both sides of a pair or none, one warning while it lasts: n bullets on one spot touch n * n times (23000 asked for 16 GB: chaos seed 87). Beams do not count | `clash/test_clash` |
+| An escort stands exactly on its place around its leader at every tick (leaders tick first), also around a teleported one; a leader that is hit, expired, cleared, frozen or gone lets its escorts go ONCE and never takes them back; the last of `formation` / `escort_bullets` wins; a way back to a leader is refused with one warning | `escort/test_escort_flight`, `escort/test_escort_hunting`, `escort/test_escort_spawner` |
 | `collision_culling_enabled` (off by default) never changes a hit or a bounce: same hits, same order, same frames as a plain factory, also from a target that jumped onto sleeping bullets, just appeared, or hit them right before a pause (§34). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; a write by hand (teleport, scale, mask) never wakes a bullet itself: the next map covers it (`note_shape_placed`); a paused factory, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
 | A pre-populated volley's shapes are disabled BEFORE its area joins the space (40000 bullets: 166 ms -> 17 ms) | measured (`populate_bullets_pool`) |
 
@@ -1667,7 +1675,7 @@ replayed once on resume.
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 47 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 48 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -1847,7 +1855,7 @@ project's `.so`). For quick numeric comparisons load two
   `bind_spawner_group(cls, group, skip, sound_entry_class)` per shared group
   (`spawner_property_binder2d.hpp`) in its own order. BulletSpawner2D: Setup,
   Bullets, Patterns, Shape Burst, Shooting, Time, Spin, Randomization, Bullet Colors,
-  Homing, Orbiting, Formation, Flocking, Splitting, Emitter Bullets, Clash, Graze, Sound,
+  Homing, Orbiting, Formation, Flocking, Splitting, Emitter Bullets, Escorts, Clash, Graze, Sound,
   Preview, Movement, Performance. LaserSpawner2D: Setup, Lasers, Patterns,
   Shooting, Time, Spin, Randomization, Laser Targeting, Clash, Graze, Sound,
   Preview, Movement, Performance (it leaves out the collision ring and the
@@ -2364,7 +2372,7 @@ checked by an oracle instead of hand-picked expectations.
 |---|---|---|
 | Debug logs | `factory/bullet_factory2d_effects.cpp`, `_sound.cpp` | `debug_set_bullet_event_log_enabled` (every life start, wake and disable with its cause: hit, lifetime, despawn, clear, split, split_manual, pickup, collect, manual), `debug_set_sound_offer_log_enabled` (every `sound_offer` BEFORE audibility and limits), the effect log (now with `life`). One bool check each while off. A new disable path passes its cause to `disable_bullet_core` / `disable_bullets_bulk` |
 | Oracle | `tests/common/mix_ledger.gd` | Bullet life intervals from the event log; rules: one death per life, every offer / effect names a live bullet of its life (closed that frame at the latest), death triggers match the death cause, signals see live bullets (it connects FIRST: attach before any test handler), `bullets_cleared` / `bullets_despawned` name bullets that left that way in the life they name. `per_frame_limits` off where `debug_advance_time` ticks inside a physics frame |
-| Catalog | `tests/common/feature_mix.gd` | 57 features (`FEATURES`), each = setup in `_configure`, timeline actions in `_act` (teleports 9-27, freeze 12/22, clear 24, pickups 36, orphan 50, park wake 100), proof in `_evidence` (`emitter`: the bullets fire a template whose bullets fire short lasers through a LaserSpawner2D). A run checks the ledger, books, finiteness and what is drawn every frame, then winds down (every bullet out, every volley pooled / parked / freed, every laser finished and pooled, no emitter shot queued); `run_twice` repeats it on the warm pool (no new volleys, the same deaths) |
+| Catalog | `tests/common/feature_mix.gd` | 59 features (`FEATURES`), each = setup in `_configure`, timeline actions in `_act` (teleports 9-27, freeze 12/22, clear 24, pickups 36, orphan 50, park wake 100), proof in `_evidence` (`emitter`: the bullets fire a template whose bullets fire short lasers through a LaserSpawner2D). A run checks the ledger, books, finiteness and what is drawn every frame, then winds down (every bullet out, every volley pooled / parked / freed, every laser finished and pooled, no emitter shot queued); `run_twice` repeats it on the warm pool (no new volleys, the same deaths) |
 | Suites | `integration/test_feature_mix_solo.gd`, `test_feature_mix_cover_{a,b,c}.gd`, `test_mix_{teleport,interpolation,animation,speed_curves,trigger_ledger}.gd` | Solo: each feature alone + evidence. Cover: a seeded greedy covering array (every pair, 8 features a mix) + the kitchen sink, sliced over 3 files. The `test_mix_*` suites pin the exact contracts of the named crosses |
 
 Knobs: `MIX_SEEDS=<n>` soaks n cover seeds (~10 s per seed per file),
@@ -2808,7 +2816,7 @@ the editor: the script turns them into errors through a temporary
 | Piece | Where | Notes |
 |---|---|---|
 | Assets | `shared/kit/{frames,effects,sounds,ui,fonts}`, `shared/{art,background,sound,live_inspector}/` | finished art, sounds, music and the shared resources (SpriteFrames, effect layers, sound entries, the UI theme); edit them in the editor. Read a windowed screenshot before keeping a look change |
-| Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 20 examples (`16_bullet_clash`: shots and a beam cancel orbs; `17_formation`: blades that fly out and come back; `18_zones`: a shield, a parry, a black hole; `19_lightning`: chain lightning, strikes, every look live; `20_fireworks`: rockets that burst into shapes). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
+| Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 21 examples (`16_bullet_clash`: shots and a beam cancel orbs; `17_formation`: blades that fly out and come back; `18_zones`: a shield, a parry, a black hole; `19_lightning`: chain lightning, strikes, every look live; `20_fireworks`: rockets that burst into shapes; `21_escorts`: ice shards with splinters that shoot and hunt). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
 | Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose); `games/common/shooter/`: `shooter_game.gd` (one hit handler, lives, bombs, graze, gems), `enemy.gd` (fly / follow / die, aimed guns find the player), `boss.gd` + `boss_phase.gd` (each child of `Phases` is a phase, each child of a phase one attack: a spawner or a node of spawners), `level.gd` / `stage.gd` / `wave.gd` / `enemy_spawn.gd` / `formation.gd` (a level is a node tree; a stage starts when the previous one is clear), enemy scenes under `enemies/`, bosses under `<game>/bosses/`. Neon Bastion: `creeps/`, `towers/`, `board/` (pads, road, range ring), `waves/` (wave and creep-group nodes), `ui/build_menu.tscn`. Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
 | Test lab | `test_lab/` | `test_lab.tscn` (sidebar UI `benchmark_ui.tscn`, player, enemy spawners, attachments, effects, data): nodes get the factory, player and spawners as exported references, enemies are handed them by their spawner, attachments follow the Z Index control through the `lab_attachments` group. No global registry. The enemy ship and turret show the code path (`spawn_volley`) with inspector-set data (`ship_bullets.tres`, `turret_bullets.tres`, duplicated per enemy: the lab edits the mask). `test_examples_run` presses every sidebar control |
 
@@ -2870,6 +2878,7 @@ while the beam can hit, never charging or fading).
 | Shared config | `factory/clash_config2d.hpp` | `ClashConfig2D {clash, enabled}`: a spawner's `std::shared_ptr` shared with what it fired (edits and the switch reach flying bullets) |
 | Volley | `bullet_volley/bullet_volley2d_clash.cpp` | `clash_set_config` is THE choke point (keeps `clash_armed_volleys` exact; `release_life` and teardown disarm); `clash_join/leave/get_clash/is_clashing/bullet_get_clash_count`; `clash_bounce` (reflects through `commit_reflection`, the bounce's own commit; already separating = push only; On Bounce triggers), `clash_hit` (durability, death cause `"clash"` in the event log, On Hit / On Destroy / On Any Hit triggers, a split on the kill) |
 | Laser | `laser/laser_volley2d.cpp` | `clash_join/leave/get_clash/is_clashing`; `clash_beam` hands out the hitting beams' polylines |
+| Limit | `BulletFactory2D.clash_max_contacts` | `ClashSolver2D::is_full`: the search between bullets ends there (`debug_get_clash_stats().full`); beams still look at every bullet |
 | Solver | `factory/clash_solver2d.*` | plain math, no engine call: who met whom during the tick. A bullet is a circle that flew from its place at the sweep start (`BulletWay2D clash_way`, noted while armed; a teleport moves the start) to where it is. Paths are cut into pieces (2 x the largest radius, at least 16 px, longer when there would be more than ~4 per bullet; past 128 pieces: against everyone) and hashed into cells; a pair counts only in the two pieces it is in at its first touch, so it is found once. Overlapping at the end = touching then (t = 1, the pose test this pass always had); met and parted, or past each other already when a fresh overlap is seen (a bounce would push it out the far side) = at the first touch. On each other at the start and parted: a clash (point-blank), except within one volley or one spawner. `settle` sorts by time and drops what never came about (one of the two was destroyed or had bounced before). Two groups (volleys) are tested only when one side can react to the other. Beams: one segment at a time with the part of the tick it stands for (`Beam::each_line_in_time`) |
 | Pass | `factory/bullet_factory2d_clash.cpp` | after `tick_lasers`, before `flush_splits`; nothing armed = return at once; armed volleys that nobody could clash with (`ClashCensus2D`: no layer on their mask, no mask on their layer) are not gathered (10000 armed bullets without a partner cost 0.44 ms a tick before). `clash_gather` (volleys), `clash_meet` (lasers), then bounces and used-up bullets at the place they clashed, then the signals and Destroy in the order of time (user code: every entry re-checked by id; a handler that takes a bullet out spares what it would have met later). Destroy, Report and the signal fire on a FRESH contact; Bounce pushes while a pair overlaps (deepest contact per bullet) |
 | Signal | factory + `BulletSpawner2D` | `bullet_clashed(volley, bullet_index, other, other_index, position)`, live before the response kills; routed like hits (spawner first, factory when the spawner has nothing connected); handlers may free anything (each entry re-checked by id) |
@@ -3101,3 +3110,32 @@ layer compiles, own code), the `look` feature of FeatureMix, the chaos
 fuzz, the API storm. New layer property = a row in its `.inc`, a number in
 `plan()`, its use in the shader. A class of Godot's used for the first time must
 be in `build_profiles/build_profile.json` (its header is generated from it).
+
+## 39. Escorts (`BulletEscort2D`, `src/escort/`)
+
+Bullets that have a place around another BULLET (its leader): circling, hunting,
+coming back. A formation (§35) is the same idea around a node.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Settings | `escort/bullet_escort2d.*`, `escort_settings2d.hpp`, `escort_properties2d.inc` | a Resource, read live by every volley that flies by it; one row per property |
+| Plain data | `escort/escort_ride2d.*` | `EscortRide2D` of a volley (null = no escorts, all a plain volley ever tests): one `EscortSeat2D` per bullet (leader + its epoch, place, phase), the tick's shared numbers, `escort_place2d` (spin, flat and tilted rings, breathing) |
+| Flight | `BulletVolley2D::step_escort` (tick) | like a formation's `step_held`: `goal - origin`, exactly, so nothing adds up; `approach_goal` on the way; on its own (dive, launch, leader gone) it is an ordinary bullet again |
+| Order | `BulletFactory2D::put_escorts_after_leaders` | leaders tick first (sorted by depth, only while an escort exists): an escort stands on the place of THIS tick |
+| Joining, API | `bullet_volley/bullet_volley2d_escort.cpp` | `escort_bullets(leaders, escort, leader_bullets, places)`, `leave_escort`, `bullet_break_off`, `bullet_return_to_leader`, readouts; `escort_attach` is THE choke point (`escort_note_armed`), `release_life` drops the ride |
+| Whom they hunt | the factory's graze target list of `hunt_group` | THE target filter, shared with every volley hunting the same group; each escort looks every `hunt_search_sec`, spread over it |
+| Signals | factory + `BulletSpawner2D` | `escort_broke_away`, `escort_returned`, `escort_leader_lost`: queued in the tick, live right after the move, routed like hits |
+| Spawner | `bullet_spawner/bullet_spawner2d_escort.cpp` | `escorts_enabled`, `escorts`, `escorts_spawner_path`: after a shot (`on_shot_fired`, the LAST step of `shoot_once`) the second spawner fires its pattern around every bullet: generated around a bullet flying right, turned as a whole, one volley for all leaders (more past the bullet limit). `shoot_escorts(leaders, escort)` does it by hand |
+
+- A leader is known by (volley id, its life, bullet, bullet epoch), never by a
+  pointer kept over a tick. Its death is final: a woken leader is a new one.
+- `fires_back_here` walks emitter AND escort links: a circle is refused.
+- A teleported leader adds to `led_jumps`: its escorts jump by the same amount,
+  without a way (nothing on it is hit, trails start over).
+- Riding escorts ignore the despawn bounds (they leave with their leader).
+- n escorts per bullet of a shot of m are n * m bullets, each with escorts of its own again: chains
+  multiply. The chaos fuzz bounds itself, a game's own numbers are its choice.
+
+Tests: `test_project/tests/escort/`, the `escort` feature of FeatureMix, the
+chaos fuzz, the `escort` snapshot, `escorts_2k_hunt` (2000 escorts of 400
+bullets hunting 24 targets: 0.29 ms tick, `formation_2k_orbit` 0.20).

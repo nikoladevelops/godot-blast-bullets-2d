@@ -967,8 +967,18 @@ public:
 	// Clashes (bullet_factory2d_clash.cpp): armed volleys gate the pass.
 	void clash_note_armed(int delta) { clash_armed_volleys += delta; }
 	int get_clash_armed_volleys() const { return clash_armed_volleys; }
+	// Contacts between bullets per clash pass at most (0 = no cap; default
+	// 100000). n bullets on one spot touch n * n times: one warning, the rest of
+	// that frame's are skipped.
+	int get_clash_max_contacts() const { return clash_max_contacts; }
+	void set_clash_max_contacts(int value);
+
+	// Escorts (bullet_factory2d_escort.cpp): volleys whose bullets fly around
+	// the bullets of another one.
+	void escort_note_armed(int delta) { escort_armed_volleys += delta; }
+	TypedArray<BulletVolley2D> escorts_of(const BulletVolley2D &leaders) const;
 	// The last clash pass at a glance: {armed_volleys, bullets, pairs_tested,
-	// contacts, bounces, destroyed, reports, pass_usec}.
+	// contacts, full, bounces, destroyed, reports, pass_usec}.
 	Dictionary debug_get_clash_stats() const;
 	// The zones of the last sweep: {zones, bullets, pass_usec}.
 	Dictionary debug_get_zone_stats() const;
@@ -1341,11 +1351,18 @@ private:
 	int flock_armed_volleys = 0;
 	// ---- Clashes (bullet_factory2d_clash.cpp).
 	int clash_armed_volleys = 0;
+	int clash_max_contacts = 100000;
+	bool clash_full_warned = false;
+	int escort_armed_volleys = 0;
+	// Reorders this sweep's snapshot: whoever escorts ticks after its leaders.
+	void put_escorts_after_leaders();
+	std::vector<std::pair<int, VolleyIterationEntry>> escort_order_scratch;
 	struct ClashStats2D {
 		int armed_volleys = 0;
 		int bullets = 0;
 		uint64_t pairs_tested = 0;
 		int contacts = 0;
+		bool full = false; // clash_max_contacts reached
 		int bounces = 0;
 		int destroyed = 0;
 		int reports = 0;

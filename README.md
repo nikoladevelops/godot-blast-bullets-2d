@@ -78,6 +78,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Bullet motion** | Speed, acceleration, speed and direction curves, gravity, wobble, spin, `Path2D` movement patterns, per-bullet lifetimes | `BulletVolleyData2D` |
 | **Homing and orbiting** | Bullets that chase a group, a node, the mouse or a point, with turn rate, delay and range; bullets that circle a target | Homing, Orbiting |
 | **Formations** | Bullets that fly into slots around a node, ride along as a shield, wingmen or a tail, leave on command as a salvo and come back like boomerangs | `BulletFormation2D`, Formation |
+| **Escorts** | Bullets that fly around other bullets: shards circling an ice bolt, moons, an atom, a shield. They follow every curve, shoot on their own, break away to circle or dive at enemies and come back; escorts can have escorts | `BulletEscort2D`, Escorts |
 | **Zones** | Areas that answer the bullets they touch: shields that throw them back (as the player's own if you like), parries, bomb rings, bullets into pickups, black holes, wind and time bubbles; nothing is too fast for them | `BulletZone2D` |
 | **Turrets** | A node that finds a target (nearest, weakest, the one that walked farthest...), turns to it, leads it and lets the guns under it shoot only while it points there: towers, tanks, aiming enemies, a mouse-aimed arm | `BulletTurret2D` |
 | **Bounce and ricochet** | Bullets that bounce off walls and bodies (round or flat), with sparks, sounds and the wall's normal | Bounce and Ricochet |
@@ -88,6 +89,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Lasers** | Charging and sweeping beams, bolts, curvy snakes; walls, reflections, piercing, lock-on, presets; **lightning** in ready-made colors, shapes and textures (`LaserLightning2D`) | `LaserSpawner2D`, `LaserData2D` |
 | **Bullet vs bullet** | Shots that cancel enemy bullets, beams that cut them, bullets that bounce off each other, shields and bombs | Clash, `BulletClash2D` |
 | **Pickups** | A bomb turns every bullet into coins or gems that burst out and fly to the player | `BulletPickupData2D` |
+| **Bullet looks** | 60 ready-made ones (fireballs, ice shards, lightning balls, poison, smoke, sand...): body, tail, particles and circling shapes drawn by one shader on the graphics card, in one draw call per volley. Any color or gradient, your own textures and shader code; bursts when a bullet hits, fires or flies | `BulletLook2D` in the bullet's data |
 | **Art and effects** | `Texture2D` or animated `SpriteFrames` bullets, per-bullet colors, scale-in, trails, spawn / hit / death / bounce effects, any scene (particles, lights) riding a bullet | Appearance, Sprite Effects, Attachments |
 | **Sound** | A mixer for thousands of bullets: variations, voice limits, ducking, distance and camera culling, hums that ride bullets | Sound, `BulletSoundData2D` |
 | **Time and game feel** | Slow motion for the bullet world or one attack, hit-stop, area clears, despawn bounds | `BulletFactory2D` |
@@ -179,6 +181,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `18_zones` | areas that answer bullets (`BulletZone2D`): a shield that returns orbs to their turret and breaks, a parry that turns them into gems, a black hole |
 | `19_lightning` | lasers as electric arcs (`LaserLightning2D`): chain lightning that jumps from drone to drone, strikes called down with a click, every ready-made shape, texture and color on a key |
 | `20_fireworks` | rockets that become hearts, stars and roses: one bullet with an emitter, one spawner with a Shape Burst; click to aim the next one |
+| `21_escorts` | bullets that fly around bullets (`BulletEscort2D`): ice splinters that shoot needles and circle the first drone they find, flames that dive, an atom, a solar system; all of them wear looks, C recolors them |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
@@ -535,6 +538,45 @@ ring.recall()                                 # back to the slots
 ```
 
 Layouts: Ring (several rings, arcs), Line, Wings, Grid, Trail (a tail on the path you flew) and your own points. Seated bullets hit, graze and animate like any other; launched ones home, bounce and split again. The signals `bullet_seated`, `bullet_launched`, `formation_filled` and `formation_emptied` tell you what happened, and the editor draws the slots.
+</details>
+
+<details>
+<summary><b>Bullets around bullets</b> (Escorts)</summary>
+
+An ice shard flies, five splinters circle it, each of them shoots needles, and when an enemy comes near they go and circle that one. In the inspector that is three spawners and no code:
+
+1. The spawner that fires the shard: switch on **Escorts Enabled**, make a new `BulletEscort2D` in **Escorts**, and name the second spawner in **Escorts Spawner Path**.
+2. The second spawner (**Shooting Enabled** off): a Ring pattern of five. It is fired around every shard. To let the splinters shoot, give it **Emitter Bullets** with a third spawner.
+3. In the `BulletEscort2D`: how they circle (speed, flat and tilted rings, breathing, waves), and whom they hunt (**Hunt Group**, **Hunt Range**, Circle or Dive).
+
+```gdscript
+# The same from code: any volley can escort any other one.
+var ride := BulletEscort2D.new()
+ride.spin_speed_degrees = 200.0
+ride.hunt_group = &"enemies"
+ride.hunt_range = 250.0
+splinters.escort_bullets(shards, ride)   # two volleys
+
+splinters.bullet_break_off(0, boss)      # send one off now
+splinters.bullet_return_to_leader(0)     # and call it back
+```
+
+When the leader is gone its escorts fly on, scatter, stop or end with it (**When Leader Ends**). The signals `escort_broke_away`, `escort_returned` and `escort_leader_lost` tell you what happened.
+</details>
+
+<details>
+<summary><b>Fire, ice, lightning, smoke</b> (Looks)</summary>
+
+Put a `BulletLook2D` into the **Look** of a bullet's data and pick a **Preset**. The whole bullet with its tail and particles is drawn by one shader, so thousands of fireballs cost about as much as thousands of plain bullets. Everything else (hits, homing, splits, bounces) stays as it is.
+
+```gdscript
+var look := BulletLook2D.create_preset(BulletLook2D.PRESET_FIREBALL)
+look.recolor = true
+look.color = Color.DEEP_SKY_BLUE        # a blue fireball; the hot core stays white
+data.look = look   # data: a BulletVolleyData2D
+```
+
+A look is a list of layers (body, tail, particles, circling shapes) and bursts (at a hit, a shot, a bounce or while flying): change them, mix them from different presets, give them a gradient, your own texture or a piece of your own shader.
 </details>
 
 <details>

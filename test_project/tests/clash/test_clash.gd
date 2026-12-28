@@ -722,3 +722,55 @@ func test_an_empty_clash_slot_is_a_setup_warning() -> void:
 		assert_true(Array(sp.get_setup_warnings()).has(texts[sp]), "%s: on with an empty slot warns" % sp.get_class())
 		sp.clash = BulletClash2D.new()
 		assert_false(Array(sp.get_setup_warnings()).has(texts[sp]), "a resource ends it")
+
+
+## Regression (chaos seed 87): thousands of bullets on one spot touch each other
+## n * n times. 23000 of them asked for 16 GB and never came back.
+func test_a_pile_of_bullets_stops_at_the_contact_limit() -> void:
+	assert_eq(factory.clash_max_contacts, 100000, "the default")
+	var rules := BulletClash2D.new()
+	rules.response = BulletClash2D.CLASH_REPORT
+	handle_events(factory)
+	var piles: Array[BulletVolley2D] = []
+	for k in 2:
+		var d := H.make_volley_data(3000, 0.0, 30.0)
+		var spots: Array[Transform2D] = []
+		spots.resize(3000)
+		spots.fill(Transform2D.IDENTITY)
+		d.transforms = spots
+		var v: BulletVolley2D = factory.spawn_volley(d)
+		v.clash_join(rules)
+		piles.append(v)
+	var before := work_msec()
+	_ticks(1)
+	assert_lt(work_msec() - before, time_budget_ms(1500), "18 million contacts would take seconds")
+	expect_warning_sequence(["BulletFactory2D: clash_max_contacts (100000) reached, too many bullets overlap each other: the rest of this frame's clashes between bullets are skipped (smaller clash radius_scale, with_same_volley off, or raise it, 0 = no cap)."])
+	var stats: Dictionary = factory.debug_get_clash_stats()
+	assert_true(stats["full"], "it says so")
+	assert_eq(stats["contacts"], 100000, "and stopped exactly there: both sides of a pair or none")
+	_ticks(3)
+	expect_warning_sequence([]) # one warning for as long as the pile lasts
+	factory.clear_active_bullets()
+	_ticks(1)
+	assert_false(factory.debug_get_clash_stats()["full"], "the pile is gone")
+
+
+func test_the_contact_limit_is_exact_and_can_be_off() -> void:
+	var rules := BulletClash2D.new()
+	rules.response = BulletClash2D.CLASH_REPORT
+	watch_signals(factory)
+	handle_events(factory)
+	for k in 4:
+		_still(Vector2.ZERO, rules) # 6 pairs, 12 contacts
+	factory.clash_max_contacts = 5
+	_ticks(1)
+	expect_warning_sequence(["BulletFactory2D: clash_max_contacts (5) reached, too many bullets overlap each other: the rest of this frame's clashes between bullets are skipped (smaller clash radius_scale, with_same_volley off, or raise it, 0 = no cap)."])
+	assert_signal_emit_count(factory, "bullet_clashed", 4, "two whole pairs")
+	factory.clash_max_contacts = -1
+	expect_error_sequence(["BulletFactory2D: clash_max_contacts must be >= 0 (0 = no cap), keeping the old value."])
+	for limit: int in [12, 0]: # exactly enough, then no limit at all
+		factory.clash_max_contacts = limit
+		_ticks(1)
+		expect_warning_sequence([])
+		assert_eq(factory.debug_get_clash_stats()["contacts"], 12, "limit %d: every pair" % limit)
+	assert_signal_emit_count(factory, "bullet_clashed", 12, "the pairs told before are not told again")

@@ -221,8 +221,8 @@ int BulletVolley2D::zone_count(const ZoneShape2D &zone, bool count_bullet_size) 
 }
 
 bool BulletVolley2D::zone_cannot_turn(int bullet_index) const {
-	if (formation_holds(bullet_index)) {
-		return true; // its formation decides where it is
+	if (is_bullet_held(bullet_index)) {
+		return true; // its formation or its leader decides where it is
 	}
 	// A StayLocked orbit owns the displacement (same rule as wall bounces).
 	return bullet_index < (int)all_orbiting_status.size() && bullet_index < (int)all_orbiting_data.size() && all_orbiting_status[bullet_index] && all_orbiting_data[bullet_index].is_locked_orbiting && all_orbiting_data[bullet_index].lock_policy == StayLocked;

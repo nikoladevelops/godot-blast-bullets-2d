@@ -6,6 +6,7 @@
 	<description>
 		Emitter bullets fire while they fly: every bullet of a volley fires the whole pattern of a template spawner (any [PatternSpawner2D], normally with its own shooting off) on its own schedule. The template decides [i]what[/i] is fired (pattern, spawn data, homing, sound, graze, splits, even its own emitters); this resource decides [i]when[/i] (interval, start delay, a stagger per bullet index, a shot limit, a chance) and [i]which way[/i] (the bullet's flight heading, the world, or the template's rotation, plus a spin that grows with every shot for spirals).
 		Use it from [member BulletSpawner2D.emitter] (with [member BulletSpawner2D.emitter_enabled] and [member BulletSpawner2D.emitter_spawner_path]) or on a factory volley with [method BulletVolley2D.emitter_set]. Volleys read the resource every tick, so edits reach bullets already in flight. Shots are recorded during the factory sweep and fired right after it; [member BulletFactory2D.emitter_max_shots_per_sweep] and [member BulletFactory2D.emitter_max_pending] bound how many fire per frame and wait. Every accepted change emits [signal Resource.changed].
+		Bullets that should stay with the one that fired them, circling it, are escorts: see [BulletEscort2D]. The two go together: an escort may be an emitter too.
 	</description>
 	<tutorials>
 	</tutorials>

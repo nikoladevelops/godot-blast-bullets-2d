@@ -54,6 +54,11 @@ void BulletVolley2D::formation_hold_bullet(int bullet_index, bool returning, boo
 	seat.phase = returning ? FORMATION_PHASE_RETURNING : FORMATION_PHASE_FLYING_IN;
 	seat.time = 0.0f;
 	seat.traveled = 0.0f;
+	escort_release_bullet(bullet_index); // the last one that takes it has it
+	take_hold_of_bullet(bullet_index, hold_life_time);
+}
+
+void BulletVolley2D::take_hold_of_bullet(int bullet_index, bool hold_life_time) {
 	if (bullet_index < (int)all_gravity_velocity.size()) {
 		all_gravity_velocity[(size_t)bullet_index] = Vector2(); // it no longer falls
 	}
@@ -96,6 +101,14 @@ void BulletVolley2D::formation_launch_bullet(int bullet_index, const Vector2 &he
 			all_cached_max_speed[i] = speed; // the speed setters' rule
 		}
 	}
+	head_bullet_along(bullet_index, heading);
+	if (settings.launched_life_time_sec > 0.0) {
+		give_bullet_own_life(bullet_index, settings.launched_life_time_sec, settings.launched_life_time_sec);
+	}
+}
+
+void BulletVolley2D::head_bullet_along(int bullet_index, const Vector2 &heading) {
+	const size_t i = (size_t)bullet_index;
 	// The way it really flies: what it inherited from a moving spawner is made
 	// up for, and a negative speed flies against the direction.
 	const real_t speed = all_cached_speed[i];
@@ -105,9 +118,6 @@ void BulletVolley2D::formation_launch_bullet(int bullet_index, const Vector2 &he
 	if (!is_rotation_data_active) {
 		// TAU: the whole turn at once, without restarting the interpolation.
 		rotate_to_target(bullet_index, all_cached_direction[i], (real_t)Math::TAU, false);
-	}
-	if (settings.launched_life_time_sec > 0.0) {
-		give_bullet_own_life(bullet_index, settings.launched_life_time_sec, settings.launched_life_time_sec);
 	}
 }
 

@@ -42,7 +42,7 @@ const FEATURES := [
 	"sound",
 	# spawner
 	"burst", "telegraph", "spin", "muzzle_offset", "pattern_list", "spawner_movement", "max_live_bullets", "modifiers",
-	"turret", "shape_burst",
+	"turret", "shape_burst", "escort",
 ]
 ## A feature that only works with others on.
 const NEEDS := {"orbit": ["homing"], "retarget": ["homing"], "inherited_velocity": ["spawner_movement"]}
@@ -465,6 +465,44 @@ func _configure() -> void:
 	if has("scale_in"):
 		d.scale_in_sec = 0.2
 		d.scale_in_from = 0.3
+	if has("escort"):
+		# Two small bullets around each, hunting what is near for a moment.
+		var moons := BulletSpawner2D.new()
+		moons.set_shooting_enabled(false)
+		moons.set_homing_enabled(false)
+		moons.set_spawn_data(B.make_volley_data(2, 160.0, 0.6))
+		moons.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_RING
+		moons.helper_ring_radius = 18.0
+		moons.helper_bullets_amount = 2
+		t.add(moons)
+		moons.set_bullet_factory(factory)
+		moons.volley_fired.connect(func(v, _n) -> void: volleys.append(v))
+		moons.escort_broke_away.connect(func(_v, _i, _target) -> void: _stat("broke_away"))
+		moons.escort_returned.connect(func(_v, _i) -> void: _stat("escort_returned"))
+		moons.escort_leader_lost.connect(func(_v, _i) -> void: _stat("leader_lost"))
+		var ride := BulletEscort2D.new()
+		ride.hunt_group = TARGET_GROUP
+		ride.hunt_range = 60.0
+		ride.hunt_radius = 25.0
+		ride.hunt_for_sec = 0.2
+		ride.max_hunts = 1
+		ride.travel_speed = 900.0
+		ride.when_leader_ends = seed_value % 4 as BulletEscort2D.WhenLeaderEnds
+		sp.escorts = ride
+		sp.escorts_spawner_path = sp.get_path_to(moons)
+		sp.escorts_enabled = true
+		if seed_value % 2 == 1:
+			# And the bullets with every other feature of the mix ride along
+			# with a plain one for their first moments.
+			var brief := BulletEscort2D.new()
+			brief.launch_after_sec = 0.15
+			brief.launch_step_sec = 0.01
+			sp.volley_fired.connect(func(v, _n) -> void:
+				if v.get_formation() != null:
+					return
+				var carrier: BulletVolley2D = factory.spawn_volley(B.make_volley_data(1, 100.0, 0.5))
+				volleys.append(carrier)
+				_stat("carried", v.escort_bullets(carrier, brief)))
 	if has("emitter"):
 		# Every flying bullet fires a small template's ring twice.
 		var tpl := BulletSpawner2D.new()
@@ -790,6 +828,8 @@ func _evidence(f: String) -> String:
 			ok = float(_samples.get("spawner_moved", 0.0)) > 1.0
 		"formation":
 			ok = int(stats.get("seated", 0)) > 0 and int(stats.get("launched", 0)) > 0 and int(stats.get("returned", 0)) > 0
+		"escort":
+			ok = int(stats.get("broke_away", 0)) > 0 and int(stats.get("escort_returned", 0)) > 0 and int(stats.get("leader_lost", 0)) > 0 and int(stats.get("carried", 0)) > 0
 		"shape_burst":
 			ok = int(stats.get("burst_slots", 0)) > 0
 		"modifiers":

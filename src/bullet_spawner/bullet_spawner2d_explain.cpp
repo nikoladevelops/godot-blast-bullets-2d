@@ -181,6 +181,20 @@ PackedStringArray BulletSpawner2D::debug_explain_features() const {
 		}
 	}
 
+	// Escorts.
+	if (!escorts_enabled) {
+		out.push_back("Escorts: off.");
+	} else if (escorts_problem() != nullptr) {
+		out.push_back(String("Escorts: on, but ") + escorts_problem());
+	} else {
+		const BulletEscort2D *e = escorts.ptr();
+		String line = String("Escorts: every bullet gets the pattern of ") + String(get_escorts_spawner()->get_name()) + " (" + String::num_int64(get_escorts_spawner()->get_helper_bullets_amount()) + " bullets) flying around it";
+		if (e != nullptr && !String(e->get_hunt_group()).is_empty()) {
+			line += String(e->get_hunt_style() == BulletEscort2D::HUNT_CIRCLE ? "; near a node of the group \"" : "; they dive at the nodes of the group \"") + String(e->get_hunt_group()) + (e->get_hunt_style() == BulletEscort2D::HUNT_CIRCLE ? "\" they circle that" : "\" they come near");
+		}
+		out.push_back(line + ".");
+	}
+
 	// Graze.
 	if (!graze_enabled) {
 		out.push_back("Graze: off.");

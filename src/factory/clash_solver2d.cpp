@@ -94,9 +94,11 @@ Point closest_on_segment(const Point &p, const Point &p0, const Point &p1) {
 
 } // namespace
 
-void ClashSolver2D::begin(int bounce_response, int destroy_response) {
+void ClashSolver2D::begin(int bounce_response, int destroy_response, int max_contacts) {
 	bounce_id = bounce_response;
 	destroy_id = destroy_response;
+	limit = max_contacts;
+	full = false;
 	groups.clear();
 	bodies.clear();
 	beams.clear();
@@ -251,7 +253,7 @@ void ClashSolver2D::meet_groups(size_t a, size_t a_end, size_t b, size_t b_end) 
 	if (!who.a && !who.b) {
 		return;
 	}
-	for (size_t i = a; i < a_end; ++i) {
+	for (size_t i = a; i < a_end && !full; ++i) {
 		for (size_t j = a == b ? i + 1 : b; j < b_end; ++j) {
 			meet(members[i], members[j], who);
 		}
@@ -266,6 +268,9 @@ void ClashSolver2D::meet_bodies() {
 	lay_out();
 	static const int64_t forward[4][2] = { { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
 	for (const Cell &cell : cells) {
+		if (full) {
+			return;
+		}
 		const size_t end = (size_t)(cell.begin + cell.count);
 		for (size_t a = (size_t)cell.begin; a < end;) {
 			const size_t a_end = group_end(a, end);
@@ -297,7 +302,7 @@ void ClashSolver2D::meet_bodies() {
 		}
 	}
 	// Those that flew too far, one by one. Part -1 stands for the whole path.
-	for (size_t k = 0; k < distant.size(); ++k) {
+	for (size_t k = 0; k < distant.size() && !full; ++k) {
 		const Piece whole{ distant[k], -1 };
 		const auto against = [&](int other) {
 			const Reactions who = reactions(bodies[(size_t)whole.body].group, bodies[(size_t)other].group);
@@ -363,6 +368,11 @@ _NO_INLINE_ void ClashSolver2D::meet_close(const Piece &pa, const Piece &pb, Rea
 		}
 	}
 	if (t == NEVER || !in_piece(pa, a, t) || !in_piece(pb, b, t)) {
+		return;
+	}
+	// Both sides of a pair or none.
+	if (full || (limit > 0 && found > limit - 2)) {
+		full = true;
 		return;
 	}
 	const uint64_t pair = pair_key(a, b);

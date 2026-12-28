@@ -127,8 +127,8 @@ void BulletVolley2D::cull_outside_bounds(const Rect2 &bounds) {
 		const bool right = o.x > max_x;
 		const bool above = o.y < min_y;
 		const bool below = o.y > max_y;
-		if (!(left || right || above || below) || formation_holds(i)) {
-			continue; // inside, or held: its formation decides where it is
+		if (!(left || right || above || below) || formation_holds(i) || escort_shelters(i)) {
+			continue; // inside, or held: its formation or its leader decides where it is
 		}
 		// Outside: a bullet that is on its way back in (e.g. spawned just
 		// outside, flying inwards) is left alone; one that is not heading in

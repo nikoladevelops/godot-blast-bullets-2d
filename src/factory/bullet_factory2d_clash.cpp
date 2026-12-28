@@ -23,6 +23,14 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
+void BulletFactory2D::set_clash_max_contacts(int value) {
+	if (value < 0) {
+		UtilityFunctions::push_error("BulletFactory2D: clash_max_contacts must be >= 0 (0 = no cap), keeping the old value.");
+		return;
+	}
+	clash_max_contacts = value;
+}
+
 void BulletFactory2D::note_clash_ways() {
 	for (const VolleyIterationEntry &entry : iteration_scratch) {
 		if (entry.volley != nullptr && entry.volley->clash_rules() != nullptr) {
@@ -45,7 +53,7 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	const uint64_t started = Time::get_singleton()->get_ticks_usec();
 
 	// ---- Gather, meet and settle (no user code).
-	clash_solver.begin(BulletClash2D::CLASH_BOUNCE, BulletClash2D::CLASH_DESTROY);
+	clash_solver.begin(BulletClash2D::CLASH_BOUNCE, BulletClash2D::CLASH_DESTROY, clash_max_contacts);
 	const auto each_armed_volley = [this](const auto &visit) {
 		for (int index : volley_set.get_active_indexes()) {
 			BulletVolley2D *volley = index >= 0 && index < (int)all_volleys.size() ? all_volleys[index] : nullptr;
@@ -77,6 +85,11 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		return true;
 	}
 	clash_solver.meet_bodies();
+	clash_stats.full = clash_solver.is_full();
+	if (clash_stats.full && !clash_full_warned) {
+		UtilityFunctions::push_warning(vformat("BulletFactory2D: clash_max_contacts (%d) reached, too many bullets overlap each other: the rest of this frame's clashes between bullets are skipped (smaller clash radius_scale, with_same_volley off, or raise it, 0 = no cap).", clash_max_contacts));
+	}
+	clash_full_warned = clash_stats.full;
 	for (LaserVolley2D *laser : all_lasers) {
 		if (laser != nullptr && !laser->is_queued_for_deletion() && laser->can_clash()) {
 			laser->clash_meet(clash_solver);
@@ -333,6 +346,7 @@ Dictionary BulletFactory2D::debug_get_clash_stats() const {
 	d["bullets"] = clash_stats.bullets;
 	d["pairs_tested"] = (int64_t)clash_stats.pairs_tested;
 	d["contacts"] = clash_stats.contacts;
+	d["full"] = clash_stats.full;
 	d["bounces"] = clash_stats.bounces;
 	d["destroyed"] = clash_stats.destroyed;
 	d["reports"] = clash_stats.reports;

@@ -493,6 +493,36 @@ func test_a_rocket_becomes_a_shape_and_clicks_aim_it() -> void:
 	assert_gt(minf(box.size.x, box.size.y), 100.0, "grown to a heart")
 
 
+## Every spell of 21_escorts flies its escorts; the splinters shoot and hunt.
+func test_escorts_circle_shoot_and_hunt() -> void:
+	var scene := await _play("res://examples/21_escorts.tscn")
+	var ice: BulletSpawner2D = scene.get_node("Wand/IceSwarm")
+	var seen := {}
+	ice.get_node("Splinters").escort_broke_away.connect(func(_volley: BulletVolley2D, _bullet: int, target: Object) -> void:
+		seen["hunted"] = seen.get("hunted", 0) + int(target is HurtboxComponent))
+	ice.get_node("Needles").volley_fired.connect(func(_volley: BulletVolley2D, _n: int) -> void: seen["needles"] = seen.get("needles", 0) + 1)
+	for i in 1200:
+		await idle(1)
+		if scene.downed > 1 and seen.get("hunted", 0) > 4:
+			break
+	assert_gt(seen.get("hunted", 0), 4, "splinters break away to a drone (%s)" % [seen])
+	assert_gt(seen.get("needles", 0), 10, "and shoot needles")
+	assert_gt(scene.downed, 1, "drones go down")
+	for slot in scene.spells.size():
+		scene.choose(slot)
+		scene.factory.clear_active_bullets()
+		var spell: BulletSpawner2D = scene.spells[slot]
+		var most := 0
+		for i in 120:
+			await idle(1)
+			for volley: BulletVolley2D in spell.get_live_volleys():
+				for escorts: BulletVolley2D in volley.get_escort_volleys():
+					most = maxi(most, escorts.get_active_bullet_count())
+		assert_eq(most, spell.get_escorts_spawner().helper_bullets_amount, "%s: every place is taken" % spell.name)
+	scene.recolor(Color.RED)
+	await idle(5)
+	assert_eq(scene.spells[scene.chosen].spawn_data.look.color, Color.RED, "recolored in flight")
+
 func test_lightning_chains_strikes_and_changes_its_look_live() -> void:
 	var scene := await _play("res://examples/19_lightning.tscn")
 	var coil: LaserSpawner2D = scene.get_node("Coil/Spawner")

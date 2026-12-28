@@ -118,7 +118,9 @@ private:
 
 class ClashSolver2D {
 public:
-	void begin(int bounce_response, int destroy_response);
+	// `max_contacts`: between bullets, at most (0 = no cap). A pile of n bullets
+	// has n * n of them: 23000 on one spot asked for 16 GB.
+	void begin(int bounce_response, int destroy_response, int max_contacts = 0);
 	int add_group(const ClashGroup2D &group);
 	void add_body(const ClashBody2D &body);
 	// Bullets against bullets (lays out the grid: before any beam).
@@ -147,6 +149,7 @@ public:
 	godot::real_t get_smallest_radius() const { return min_radius; }
 	uint64_t get_pairs_tested() const { return pairs_tested; }
 	int get_contacts_found() const { return found; }
+	bool is_full() const { return full; } // max_contacts reached: the search stopped there
 
 private:
 	struct Piece {
@@ -196,6 +199,8 @@ private:
 	int destroy_id = 0;
 	uint64_t pairs_tested = 0;
 	int found = 0;
+	int limit = 0; // contacts between bullets, 0: no cap
+	bool full = false;
 
 	// The grid: cells through an open-addressed table, their pieces in one array.
 	double inv_cell = 1.0;

@@ -1161,6 +1161,11 @@ public:
 	// Spawns what this spawner fires along `transforms` (posed, rolled) and
 	// counts the shot (volleys_fired) once it is reported.
 	virtual ShotResult2D fire_shot(std::vector<Transform2D> &transforms);
+	// The poses of what a shot fires (the pattern at the muzzle).
+	virtual void collect_shot(std::vector<Transform2D> &r_transforms) { collect_spawn_transforms_native(false, r_transforms); }
+	// The last step of a shot that fired, no longer nested in it. Runs user
+	// code: nothing of the spawner is touched after it.
+	virtual void on_shot_fired() {}
 	// Extra reasons to keep _process alive, and its per-frame work (after
 	// the preview refresh, before the cadence; false = this node was freed).
 	virtual bool needs_process_owned() const { return false; }

@@ -402,6 +402,9 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 			if (volley->formation != nullptr || !volley->formation_seats.empty()) {
 				return fail("pooled volley still belongs to a formation" + at);
 			}
+			if (volley->escort_ride != nullptr || !volley->escort_events.empty() || !volley->led_jumps.empty()) {
+				return fail("pooled volley still escorts, or is escorted" + at);
+			}
 			if (volley->split_config != nullptr || volley->split_spawn_data.is_valid() || volley->split_arming_cache != nullptr || !volley->split_counts.empty()) {
 				return fail("pooled volley still splits" + at);
 			}
@@ -427,6 +430,14 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 	}
 	if (clash_held != clash_armed_volleys) {
 		return fail("clash armed count (" + String::num_int64(clash_armed_volleys) + ") != volleys holding a clash config (" + String::num_int64(clash_held) + ")");
+	}
+	// Escorts tick after their leaders only while this count says so.
+	int escorting = 0;
+	for (const BulletVolley2D *volley : all_volleys) {
+		escorting += volley->escort_ride != nullptr ? 1 : 0;
+	}
+	if (escorting != escort_armed_volleys) {
+		return fail("escort armed count (" + String::num_int64(escort_armed_volleys) + ") != volleys that escort (" + String::num_int64(escorting) + ")");
 	}
 	int pooled_flags = 0;
 	for (const BulletVolley2D *volley : all_volleys) {

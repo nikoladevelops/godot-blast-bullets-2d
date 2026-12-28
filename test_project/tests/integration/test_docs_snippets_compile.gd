@@ -15,6 +15,8 @@ var player: Node2D
 var boss: Node2D
 var boss_spawner: BulletSpawner2D
 var volley: BulletVolley2D
+var shards: BulletVolley2D
+var splinters: BulletVolley2D
 var data: BulletVolleyData2D
 var laser: LaserVolley2D
 var lasers: LaserSpawner2D

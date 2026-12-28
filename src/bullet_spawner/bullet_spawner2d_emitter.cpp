@@ -85,26 +85,7 @@ Ref<BulletEmitterData2D> BulletSpawner2D::get_effective_emitter() const {
 }
 
 bool BulletSpawner2D::emitter_leads_back() const {
-	// Each step: the template's own emitter template. A loop that does not
-	// pass through this spawner is that chain's own business (its members
-	// refuse themselves); only a way back here is this spawner's cycle. No
-	// depth cap: a chain of distinct spawners ends, a loop revisits one.
-	std::unordered_set<const PatternSpawner2D *> visited;
-	const PatternSpawner2D *step = get_emitter_template();
-	while (step != nullptr) {
-		if (step == this) {
-			return true;
-		}
-		if (!visited.insert(step).second) {
-			return false;
-		}
-		const BulletSpawner2D *next = Object::cast_to<BulletSpawner2D>(step);
-		if (next == nullptr || !next->emitter_enabled) {
-			return false;
-		}
-		step = next->get_emitter_template();
-	}
-	return false;
+	return fires_back_here(get_emitter_template());
 }
 
 void BulletSpawner2D::apply_emitter_config() {

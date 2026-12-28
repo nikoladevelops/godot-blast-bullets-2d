@@ -27,6 +27,7 @@
 #include "data/bullet_wobble_data2d.hpp"
 #include "data/effect_layer_data2d.hpp"
 #include "data/graze_zone2d.hpp"
+#include "escort/escort_ride2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "factory/clash_config2d.hpp"
 #include "factory/flock_solver2d.hpp"
@@ -2536,9 +2537,19 @@ public:
 	_ALWAYS_INLINE_ void place_culled_shape(const MoveTick2D &t, BulletStep2D &b, const Transform2D &shape);
 	_ALWAYS_INLINE_ void step_speed(const MoveTick2D &t, BulletStep2D &b);
 	// A bullet its formation holds: the way to its slot, or the slot's motion.
+	// A bullet that a formation or a leader moves; false: it steers itself.
+	_NO_INLINE_ bool step_held_or_escorting(const MoveTick2D &t, BulletStep2D &b);
 	_NO_INLINE_ void step_held(const MoveTick2D &t, BulletStep2D &b);
 	// A launched member: due back?
 	_NO_INLINE_ void step_launched(const MoveTick2D &t, const BulletStep2D &b);
+	// An escort: its place around its leader or its target. False: it left
+	// and flies this tick as an ordinary bullet.
+	_NO_INLINE_ bool step_escort(const MoveTick2D &t, BulletStep2D &b);
+	// This tick's way of a held bullet to `goal` (whose own motion carries it
+	// by `carried`): at most `step` on top, exactly there once it is that near.
+	bool approach_goal(const Vector2 &goal, const Vector2 &carried, double step, BulletStep2D &b, Vector2 &r_way);
+	// The sprite of a held bullet keeps spinning; whether something spins it.
+	bool step_held_spin(const MoveTick2D &t, BulletStep2D &b);
 	// The zones around it: their pull on its flight, their share of its speed.
 	_NO_INLINE_ void step_zone_field(const MoveTick2D &t, BulletStep2D &b);
 	// velocity = direction x speed + inherited offset + fall speed.
@@ -3459,6 +3470,68 @@ public:
 	void leave_formation(int bullet_index = -1);
 	int bullet_get_formation_slot(int bullet_index) const;
 	int bullet_get_formation_phase(int bullet_index) const;
+	// Something else moves the bullet from now on: it no longer falls, turns
+	// after a bounce or circles, and its lifetime can be held still.
+	void take_hold_of_bullet(int bullet_index, bool hold_life_time);
+	// It flies along `heading` at its own speed, its sprite turned with it.
+	void head_bullet_along(int bullet_index, const Vector2 &heading);
+	// A formation or a leader decides where it is.
+	bool is_bullet_held(int bullet_index) const { return formation_holds(bullet_index) || escort_holds(bullet_index); }
+
+	// ESCORTS (bullet_volley2d_escort.cpp, src/escort/). A volley whose bullets
+	// fly around the bullets of another volley has a ride (dropped with its
+	// last escort and at release_life); it ticks after its leaders
+	// (BulletFactory2D::put_escorts_after_leaders).
+	std::unique_ptr<EscortRide2D> escort_ride;
+	std::vector<EscortEvent2D> escort_events;
+	std::vector<EscortEvent2D> escort_dispatch_scratch;
+	// The leaders' side, sized while somebody escorts them: how far each bullet
+	// was teleported in all, so its escorts jump along with their next tick.
+	std::vector<Vector2> led_jumps;
+	uint32_t led_jumps_serial = 0;
+	// Makes the live bullets of this volley escorts: leader_of[i] is bullet i's
+	// leader (a live bullet of `leaders`; -1 = none), places[n] the place of a
+	// leader's n-th escort (null: where the bullets are now). `snap` puts them
+	// there at once. Returns how many ride. Drops an old ride (user code).
+	int escort_attach(BulletVolley2D &leaders, const Ref<BulletEscort2D> &escort, const std::vector<int> &leader_of, const PackedVector2Array *places, bool snap);
+	// The volley its bullets escort, while it is alive in the same life.
+	BulletVolley2D *escort_leaders() const;
+	int escort_depth() const; // 0 = nobody's escort, 1 = of plain bullets, ...
+	void escort_drop(); // the settings' last Ref may run user code
+	void escort_release_bullet(int bullet_index);
+	void escort_on_wake(int bullet_index);
+	void escort_lead_jump(int bullet_index, const Vector2 &jump) {
+		if (!led_jumps.empty()) {
+			led_jumps[(size_t)bullet_index] += jump;
+			++led_jumps_serial;
+		}
+	}
+	// This tick's leaders and targets; false: user code ended the tick.
+	bool prepare_escort_tick(double delta);
+	bool dispatch_escort_events(); // false: user code ended the tick
+	bool escort_leader_lives(const EscortSeat2D &seat) const;
+	// The way the bullet flies (unit), `fallback` when it has none.
+	Vector2 bullet_flight_heading(int bullet_index, const Vector2 &fallback) const;
+	void escort_note(int bullet_index, EscortEventKind2D kind, uint64_t target_id = 0, bool dives = false);
+	// It sets out for another center: what it flew with fades.
+	void escort_set_out(EscortSeat2D &seat, EscortPhaseId2D phase, int bullet_index);
+	// An ordinary bullet again: along `heading` (zero = the way it moves).
+	void escort_send_off(int bullet_index, const Vector2 &heading);
+	bool escort_holds(int bullet_index) const {
+		return escort_ride != nullptr && escort_ride->seats[(size_t)bullet_index].phase != ESCORT_PHASE_NONE;
+	}
+	// The despawn bounds leave it alone (one that stays behind is on its own).
+	bool escort_shelters(int bullet_index) const { return escort_holds(bullet_index) && escort_ride->seats[(size_t)bullet_index].phase != ESCORT_PHASE_STAYING; }
+	bool rejects_escort_call(int bullet_index, const char *function_name) const;
+	int escort_bullets(const Variant &leaders, const Ref<BulletEscort2D> &escort, const PackedInt32Array &leader_bullets, const PackedVector2Array &places);
+	void leave_escort(int bullet_index = -1);
+	bool bullet_break_off(int bullet_index, const Variant &at);
+	bool bullet_return_to_leader(int bullet_index);
+	BulletVolley2D *get_escorted_volley() const;
+	Ref<BulletEscort2D> get_escort() const;
+	int bullet_get_leader(int bullet_index) const;
+	int bullet_get_escort_phase(int bullet_index) const;
+	TypedArray<BulletVolley2D> get_escort_volleys() const;
 
 	// ZONES (src/zone/, bullet_volley2d_zone.cpp; the factory drives it, no
 	// user code inside). Where every bullet was when a zone pass last looked,

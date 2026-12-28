@@ -447,3 +447,21 @@ func test_a_look_that_strikes_as_it_goes() -> void:
 		await idle(2)
 		assert_eq(struck[0], 1, "it is let go of, once")
 		assert_eq(factory.debug_assert_no_dangling().get("ok"), true, "books")
+
+
+## Regression (sanitizer run): a bullet too fast for float32 squares left NaN in
+## the numbers its picture is made of, for the rest of its life.
+func test_absurd_speeds_never_spoil_the_picture() -> void:
+	for speed: float in [1e18, 1e25, 1e37]:
+		var d := _data(1)
+		d.look = _look(BulletLook2D.PRESET_FIREBALL)
+		var v := factory.spawn_volley(d)
+		v.set_bullet_speed(0, speed)
+		step_factory(3)
+		assert_true((v.debug_get_bullet_look_info(0)["wake"] as Vector2).is_finite(), "%s px/s" % speed)
+		v.teleport_bullet(0, Vector2.ZERO)
+		v.set_bullet_speed(0, 100.0)
+		step_factory(60)
+		var info := v.debug_get_bullet_look_info(0)
+		assert_almost_eq((info["wake"] as Vector2).length(), 100.0, 5.0, "slow again after %s px/s: its wake is that of its speed" % speed)
+		assert_eq(info["steady"], 1.0, "and it flies straight")

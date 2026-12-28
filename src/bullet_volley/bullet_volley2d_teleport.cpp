@@ -47,6 +47,7 @@ void BulletVolley2D::teleport_bullet_to(int bullet_index, const Vector2 &new_ori
 	auto &curr_bullet_transf = all_cached_instance_transforms[bullet_index];
 	all_cached_instance_origin[bullet_index] = new_origin;
 	note_jump(bullet_index);
+	escort_lead_jump(bullet_index, delta);
 	curr_bullet_transf.set_origin(new_origin);
 
 	sync_shape_transform_from_instance(bullet_index, curr_bullet_transf);

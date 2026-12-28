@@ -362,6 +362,22 @@ void BulletFactory2D::_bind_methods() {
 			PropertyInfo(Variant::OBJECT, "other"),
 			PropertyInfo(Variant::INT, "other_index"),
 			PropertyInfo(Variant::VECTOR2, "position")));
+	// Escorts (BulletEscort2D): a bullet left its leader for a target (null: it
+	// was only launched), is back in its place, or its leader is gone.
+	ADD_SIGNAL(MethodInfo("escort_broke_away",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index"),
+			PropertyInfo(Variant::OBJECT, "target", PROPERTY_HINT_RESOURCE_TYPE, "Node2D")));
+	ADD_SIGNAL(MethodInfo("escort_returned",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index")));
+	ADD_SIGNAL(MethodInfo("escort_leader_lost",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index")));
+	ClassDB::bind_method(D_METHOD("get_clash_max_contacts"), &BulletFactory2D::get_clash_max_contacts);
+	ClassDB::bind_method(D_METHOD("set_clash_max_contacts", "value"), &BulletFactory2D::set_clash_max_contacts);
+	ADD_GROUP("Clashes", "clash_");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "clash_max_contacts", PROPERTY_HINT_RANGE, "0,1000000,1,or_greater"), "set_clash_max_contacts", "get_clash_max_contacts");
 	ClassDB::bind_method(D_METHOD("debug_get_clash_stats"), &BulletFactory2D::debug_get_clash_stats);
 	ClassDB::bind_method(D_METHOD("debug_get_zone_stats"), &BulletFactory2D::debug_get_zone_stats);
 	ClassDB::bind_method(D_METHOD("get_clash_armed_volleys"), &BulletFactory2D::get_clash_armed_volleys);

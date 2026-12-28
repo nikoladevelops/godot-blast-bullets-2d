@@ -290,7 +290,7 @@
 		<method name="debug_get_clash_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				The last clash pass at a glance: [code]{armed_volleys, bullets, pairs_tested, contacts, bounces, destroyed, reports, pass_usec}[/code] (see [BulletClash2D]). [code]bullets[/code] counts the ones it looked at: armed bullets that nobody present could clash with are left out.
+				The last clash pass at a glance: [code]{armed_volleys, bullets, pairs_tested, contacts, full, bounces, destroyed, reports, pass_usec}[/code] (see [BulletClash2D]; [code]full[/code]: [member clash_max_contacts] was reached). [code]bullets[/code] counts the ones it looked at: armed bullets that nobody present could clash with are left out.
 			</description>
 		</method>
 		<method name="debug_get_collision_culling_stats" qualifiers="const">
@@ -1092,6 +1092,9 @@
 		</method>
 	</methods>
 	<members>
+		<member name="clash_max_contacts" type="int" setter="set_clash_max_contacts" getter="get_clash_max_contacts" default="100000">
+			The most contacts between bullets that one clash pass (one physics frame) looks at. Bullets that lie on one spot all touch each other: a pile of 1000 has a million contacts, and every one of them would be a signal. Past the limit the rest of that frame's clashes between bullets are skipped, with one warning for as long as it lasts (see [code]full[/code] in [method debug_get_clash_stats]). Laser beams do not count. [code]0[/code] means no limit. See [BulletClash2D].
+		</member>
 		<member name="collision_culling_enabled" type="bool" setter="set_collision_culling_enabled" getter="get_collision_culling_enabled" default="false">
 			Takes bullets that have nothing to hit nearby out of Godot's physics until something is. With thousands of bullets on screen the physics server spends most of the frame sorting their hitboxes; culling usually cuts the whole frame by a third to two thirds. Hits and bounces stay the same.
 			A few things to know before you turn it on:
@@ -1269,6 +1272,28 @@
 			<param index="2" name="bullet_indexes" type="int[]" />
 			<description>
 				Emitted once per volley and tick for the bullets that just left through the despawn bounds (see [member despawn_bounds_enabled]), after their On Despawn effects and sounds. [param positions] holds the pose each bullet left from, parallel to [param bullet_indexes]: exactly the bullets that left (an attachment callback that frees the volley stops the batch early). It runs live inside the sweep: spawn from it (an item where a bullet fell off the screen); a [code]free()[/code] of the volley there acts like [method Node.queue_free]. Nothing is captured while no handler is connected.
+			</description>
+		</signal>
+		<signal name="escort_broke_away">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="target" type="Node2D" />
+			<description>
+				An escort left its leader for [param target], or was sent off without one ([param target] is [code]null[/code]). See [BulletEscort2D]. Bullets of a spawner report to that spawner when something is connected there, all others to the factory.
+			</description>
+		</signal>
+		<signal name="escort_leader_lost">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<description>
+				The leader of an escort is gone. What the escort does now is up to [member BulletEscort2D.when_leader_ends]. Bullets of a spawner report to that spawner when something is connected there, all others to the factory.
+			</description>
+		</signal>
+		<signal name="escort_returned">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<description>
+				An escort is back in its place around its leader. Bullets of a spawner report to that spawner when something is connected there, all others to the factory.
 			</description>
 		</signal>
 		<signal name="laser_despawned">

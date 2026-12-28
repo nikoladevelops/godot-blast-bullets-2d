@@ -456,6 +456,25 @@ func seat_volley(f: BulletFormation2D, n: int, data: BulletVolleyData2D = null) 
 	return v
 
 
+## Bullets that escort others: `each` around every bullet of `leaders`, on a
+## ring of `radius`. The settings they fly by are what is returned.
+func escort_ring(leaders: BulletVolley2D, each := 4, radius := 40.0, data: BulletVolleyData2D = null, settings: BulletEscort2D = null) -> BulletVolley2D:
+	var n := each * leaders.get_amount_bullets()
+	var spots: Array = []
+	for i in n:
+		var middle := leaders.get_bullet_transform(i / each).origin
+		spots.append(Transform2D(0.0, middle + Vector2(radius, 0).rotated(TAU * float(i % each) / each)))
+	if data == null:
+		data = H.make_volley_data(n, 150.0, 30.0)
+	data.transforms = spots
+	var v: BulletVolley2D = factory.spawn_volley(data)
+	if settings == null:
+		settings = BulletEscort2D.new()
+		settings.turn_with_leader = false
+	assert_eq(v.escort_bullets(leaders, settings), n, "everyone rides")
+	return v
+
+
 ## Every bullet's position (disabled bullets included), in index order.
 func origins(v: BulletVolley2D) -> Array:
 	var out: Array = []

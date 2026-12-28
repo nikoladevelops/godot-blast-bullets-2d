@@ -824,6 +824,14 @@
 				Timers are released when the volley returns to the pool. Attaching and detaching apply immediately, even from inside a timer callback. At most 64 timers per volley.
 			</description>
 		</method>
+		<method name="bullet_break_off">
+			<return type="bool" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="at" type="Variant" default="null" />
+			<description>
+				Sends one escort off now, whatever its settings say. [param at] is a [Node2D] (it hunts it, by [member BulletEscort2D.hunt_style]), a [Vector2] (it flies there as an ordinary bullet) or [code]null[/code] (it flies outward). Returns [code]false[/code] when the bullet is no escort.
+			</description>
+		</method>
 		<method name="bullet_check_has_homing_targets" qualifiers="const">
 			<return type="bool" />
 			<param index="0" name="bullet_index" type="int" />
@@ -946,6 +954,13 @@
 				Seconds of this volley's time ([method set_time_scale], its spawner's and the factory's time scale apply) until bullet [param bullet_index] fires its emitter template next: 0 when due this tick, -1 when it will not fire (no emitter, switched off, the bullet is out, or it fired [member BulletEmitterData2D.max_shots]). Use it to telegraph an emitter bullet (a flash or a growing ring before each shot).
 			</description>
 		</method>
+		<method name="bullet_get_escort_phase" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				What an escort is doing, a [enum BulletEscort2D.BulletPhase].
+			</description>
+		</method>
 		<method name="bullet_get_fall_speed" qualifiers="const">
 			<return type="float" />
 			<param index="0" name="bullet_index" type="int" />
@@ -986,6 +1001,13 @@
 			<param index="0" name="bullet_index" type="int" />
 			<description>
 				The surface normal of the last wall bullet [param bullet_index] bounced off this life (pointing away from the wall), or [code]Vector2(0, 0)[/code] before its first bounce or while bouncing is off. Aim ricochet sparks or decals with it in a [signal BulletFactory2D.bounce_body_entered] handler.
+			</description>
+		</method>
+		<method name="bullet_get_leader" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				The bullet of [method get_escorted_volley] that this bullet escorts (also while it hunts), or -1.
 			</description>
 		</method>
 		<method name="bullet_get_orbiting_angle">
@@ -1237,6 +1259,13 @@
 			<param index="0" name="bullet_index" type="int" />
 			<description>
 				Clears one bullet's runtime ledgers without touching its flight: hit count, bounce ledger, homing queue, orbiting (turned off), fall speed, wobble phase and movement-pattern progress. Use it to wake a frozen bullet fresh, or call [method disable_bullet] with [code]reset_state[/code].
+			</description>
+		</method>
+		<method name="bullet_return_to_leader">
+			<return type="bool" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				Calls a hunting escort back to its leader. Returns [code]false[/code] when it has none any more.
 			</description>
 		</method>
 		<method name="bullet_set_attachment">
@@ -1775,6 +1804,19 @@
 				Manual-pooling reseed: reactivates a fully-disabled volley with fresh data (same amount_bullets required; a different collision shape type is structural: refused inside BlastBullets2D callbacks and the physics query flush; spawn through [BulletFactory2D] instead, which pops a matching pool bucket, or call it deferred). Refuses on active/queued/wrong-type/null/NaN-offset input without touching state. This is the cross-owner reuse path for manual poolers; same-owner revive uses enable_bullet/wake_bullet.
 			</description>
 		</method>
+		<method name="escort_bullets">
+			<return type="int" />
+			<param index="0" name="leaders" type="Variant" />
+			<param index="1" name="escort" type="BulletEscort2D" default="null" />
+			<param index="2" name="leader_bullets" type="PackedInt32Array" default="PackedInt32Array()" />
+			<param index="3" name="places" type="PackedVector2Array" default="PackedVector2Array()" />
+			<description>
+				Makes the bullets of this volley escorts of the bullets of [param leaders] and returns how many ride. [param escort] is how they fly, the defaults without one.
+				[param leader_bullets] names a leader for every bullet of this volley (an index of [param leaders], -1 for none). Without it they are shared out evenly, in order.
+				[param places] are the places around a leader that flies to the right, taken in turn. Without it each bullet keeps the place it has now, so spawn them where they should fly.
+				An escort leaves its formation, and [method BulletFormation2D.join] ends the escort: the last one that takes a bullet has it. Both volleys must belong to the same factory, and nobody can escort itself, also not in a longer ring.
+			</description>
+		</method>
 		<method name="flock_get" qualifiers="const">
 			<return type="BulletFlock2D" />
 			<description>
@@ -1988,6 +2030,24 @@
 			<return type="bool" />
 			<description>
 				Whether this volley's fast bullets use continuous collision (see [member BulletVolleyData2D.continuous_collision]); every spawn or reuse reads it from the spawn data.
+			</description>
+		</method>
+		<method name="get_escort" qualifiers="const">
+			<return type="BulletEscort2D" />
+			<description>
+				The [BulletEscort2D] this volley's bullets fly by, or [code]null[/code] when none of them rides.
+			</description>
+		</method>
+		<method name="get_escort_volleys" qualifiers="const">
+			<return type="BulletVolley2D[]" />
+			<description>
+				The volleys whose bullets escort bullets of this one.
+			</description>
+		</method>
+		<method name="get_escorted_volley" qualifiers="const">
+			<return type="BulletVolley2D" />
+			<description>
+				The volley this one's bullets escort, or [code]null[/code].
 			</description>
 		</method>
 		<method name="get_fade_base_modulate" qualifiers="const">
@@ -2257,6 +2317,13 @@
 			<return type="bool" />
 			<description>
 				Returns [code]true[/code] while this volley has a live life: spawned (or woken) and holding at least one bullet. False once it is parked ([method is_parked]) or pooled ([method is_pooled]): check it before acting on a handle you kept.
+			</description>
+		</method>
+		<method name="leave_escort">
+			<return type="void" />
+			<param index="0" name="bullet_index" type="int" default="-1" />
+			<description>
+				Lets one escort go, or all of them with -1. They fly on the way they were moving, at the speed of their data.
 			</description>
 		</method>
 		<method name="leave_formation">

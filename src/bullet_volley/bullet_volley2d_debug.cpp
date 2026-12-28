@@ -709,6 +709,18 @@ String BulletVolley2D::debug_check_invariants() const {
 		if (seats != formation_members || (!formation_seats.empty() && formation_seats.size() != n) || (seats > 0 && formation == nullptr)) {
 			return "the formation seats drifted";
 		}
+		if (escort_ride != nullptr) {
+			int escorts = 0;
+			for (const EscortSeat2D &seat : escort_ride->seats) {
+				escorts += seat.phase != ESCORT_PHASE_NONE ? 1 : 0;
+			}
+			if (escort_ride->escort.is_null() || escort_ride->seats.size() != n || escorts != escort_ride->members) {
+				return "the escort seats drifted";
+			}
+		}
+		if (!led_jumps.empty() && led_jumps.size() != n) {
+			return "the leaders' jumps do not cover the bullets";
+		}
 		if (own != own_life_count) {
 			return "the per-bullet lifetime count drifted";
 		}

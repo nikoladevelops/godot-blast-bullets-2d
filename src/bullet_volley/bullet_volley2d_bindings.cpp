@@ -796,6 +796,15 @@ void BulletVolley2D::_bind_methods() {
 	BIND_CONSTANT(SPLIT_CAUSE_GRAZE);
 
 	// Formation (bullet_volley2d_formation.cpp; the slots are BulletFormation2D's).
+	ClassDB::bind_method(D_METHOD("escort_bullets", "leaders", "escort", "leader_bullets", "places"), &BulletVolley2D::escort_bullets, DEFVAL(Ref<BulletEscort2D>()), DEFVAL(PackedInt32Array()), DEFVAL(PackedVector2Array()));
+	ClassDB::bind_method(D_METHOD("leave_escort", "bullet_index"), &BulletVolley2D::leave_escort, DEFVAL(-1));
+	ClassDB::bind_method(D_METHOD("bullet_break_off", "bullet_index", "at"), &BulletVolley2D::bullet_break_off, DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("bullet_return_to_leader", "bullet_index"), &BulletVolley2D::bullet_return_to_leader);
+	ClassDB::bind_method(D_METHOD("get_escorted_volley"), &BulletVolley2D::get_escorted_volley);
+	ClassDB::bind_method(D_METHOD("get_escort"), &BulletVolley2D::get_escort);
+	ClassDB::bind_method(D_METHOD("bullet_get_leader", "bullet_index"), &BulletVolley2D::bullet_get_leader);
+	ClassDB::bind_method(D_METHOD("bullet_get_escort_phase", "bullet_index"), &BulletVolley2D::bullet_get_escort_phase);
+	ClassDB::bind_method(D_METHOD("get_escort_volleys"), &BulletVolley2D::get_escort_volleys);
 	ClassDB::bind_method(D_METHOD("get_formation"), &BulletVolley2D::get_formation);
 	ClassDB::bind_method(D_METHOD("leave_formation", "bullet_index"), &BulletVolley2D::leave_formation, DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("bullet_get_formation_slot", "bullet_index"), &BulletVolley2D::bullet_get_formation_slot);

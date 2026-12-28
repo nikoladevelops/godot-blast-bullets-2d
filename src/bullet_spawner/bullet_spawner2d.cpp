@@ -458,8 +458,15 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	// engine teleport path so shapes, attachments, and interpolation stay
 	// consistent, and before homing/orbit seeding so locks form at the final
 	// positions instead of re-converging on the first tick.
-	if (spawn_position_offset != Vector2(0, 0)) {
+	if (spawn_position_offset != Vector2(0, 0) && escort_shot == nullptr) { // (escorts stand at it already: collect_shot)
 		bullets->teleport_shift_all_bullets(resolve_spawn_offset_global());
+	}
+	apply_volley_escort(bullets);
+	if (shot_owner_dying()) {
+		return refuse_shot(String(), StringName("dropped"), false); // an attachment heard it
+	}
+	if (revalidate_configured_volley(volley_id, bullets, self_id) == nullptr) {
+		return refuse_shot(String(), StringName("dropped"), true);
 	}
 	if (arc_resolved) {
 		// The gate's targets crossed the spawn's attachment callbacks and
@@ -490,6 +497,8 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	// Read before the emit: a volley_fired handler may free the volley.
 	const int fired_amount = bullets->get_amount_bullets();
 	const uint32_t cadence_before = cadence.serial;
+	last_shot_volley_id = volley_id;
+	last_shot_life = bullets->get_life_id();
 	emit_on2d(this, "volley_fired", bullets, shot_number);
 	// A handler that reset the wave or armed a new budget owns the cadence:
 	// this shot neither spends that budget nor reports a stale cap.
@@ -630,6 +639,10 @@ void BulletSpawner2D::append_half_configured(uint32_t &r_bits, std::vector<Strin
 		r_bits |= 1u << 4;
 		r_texts.push_back("emitter_enabled is on but emitter_spawner_path is empty: the bullets have no pattern to fire. Point it at a BulletSpawner2D (or LaserSpawner2D) with its shooting off.");
 	}
+	if (escorts_enabled && escorts_spawner_path.is_empty()) {
+		r_bits |= 1u << 5;
+		r_texts.push_back(escorts_problem());
+	}
 }
 
 void BulletSpawner2D::append_setup_warnings(PackedStringArray &out) const {
@@ -694,6 +707,14 @@ void BulletSpawner2D::append_setup_warnings(PackedStringArray &out) const {
 	if (!formation_path.is_empty() && is_inside_tree() && get_formation() == nullptr) {
 		out.push_back("formation_path does not point at a BulletFormation2D: the bullets fly on their own.");
 	}
+	if (escorts_enabled && (escorts_spawner_path.is_empty() || is_inside_tree())) {
+		const char *problem = escorts_problem();
+		if (problem != nullptr) {
+			out.push_back(problem);
+		} else if (get_escorts_spawner()->get_shooting_enabled()) {
+			out.push_back("The escorts' spawner " + String(get_escorts_spawner()->get_name()) + " also shoots on its own: turn its shooting off if it should only fire escorts.");
+		}
+	}
 	if (emitter_enabled) {
 		const PatternSpawner2D *tpl = get_emitter_template();
 		if (emitter_spawner_path.is_empty()) {
@@ -737,7 +758,7 @@ real_t BulletSpawner2D::preview_collision_ring_radius() const {
 bool BulletSpawner2D::shots_ignore_despawn_bounds() const {
 	// Bullets that ignore the bounds are never culled, so there is nothing to
 	// protect them from.
-	return spawn_data.is_valid() && spawn_data->get_ignore_despawn_bounds();
+	return escort_shot != nullptr || spawn_data.is_valid() && spawn_data->get_ignore_despawn_bounds();
 }
 
 bool BulletSpawner2D::apply_payload_override(const Variant &value) {

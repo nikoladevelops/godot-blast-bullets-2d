@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletEscort2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		How bullets fly around other bullets: circling shards, moons, shields and swarms that break away to hunt.
+	</brief_description>
+	<description>
+		Escorts are ordinary bullets that have a place around another bullet, their leader. They fly along with it wherever it goes (homing, curves, bounces, teleports), turn around it, and can break away to circle or dive at an enemy, come back, or leave one after another. Everything else about them is their own: look, hits, homing, splits, emitter bullets, graze and sound.
+		With spawners, switch on [member BulletSpawner2D.escorts_enabled] and name a second [BulletSpawner2D] in [member BulletSpawner2D.escorts_spawner_path]. Its pattern is where the escorts stand around each bullet (as seen by a bullet flying to the right), its [member BulletSpawner2D.spawn_data] is what they are. That second spawner may have escorts of its own, and an emitter: five shards circling an ice shard, each of them shooting needles while it circles the first enemy it finds, is three spawners and no code.
+		From code, call [method BulletVolley2D.escort_bullets] on the volley that should escort.
+		[codeblock]
+		var shards := factory.spawn_volley(data)
+		var ride := BulletEscort2D.new()
+		ride.spin_speed_degrees = 200.0
+		ride.hunt_group = &amp;"enemies"
+		shards.escort_bullets(volley, ride) # volley: the one they fly around
+		[/codeblock]
+		One resource can serve any number of volleys. Every change reaches escorts in flight.
+		Escorts hit things like any other bullet, so they shield their leader or grind through a crowd. They keep the lifetime of their own data, which stands still while they are with their leader ([member hold_life_time]).
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="comes_back" type="bool" setter="set_comes_back" getter="get_comes_back" default="true">
+			On: an escort without a target flies back to its leader. Off: it does what [member when_leader_ends] says, there and then. Only with [constant HUNT_CIRCLE].
+		</member>
+		<member name="facing" type="int" setter="set_facing" getter="get_facing" enum="BulletEscort2D.Facing" default="0">
+			Where an escort looks. This is also its direction: where [constant BulletEmitterData2D.EMITTER_AIM_HEADING] shoots, and the way it flies on when it is let go.
+		</member>
+		<member name="flatness" type="float" setter="set_flatness" getter="get_flatness" default="0.0">
+			Presses the circle flat, like a ring seen from the side. 0 is a circle, 1 a line.
+		</member>
+		<member name="hold_life_time" type="bool" setter="set_hold_life_time" getter="get_hold_life_time" default="true">
+			On: the lifetime of an escort stands still while it is with its leader and runs while it hunts or is alone. Off: it always runs.
+		</member>
+		<member name="hunt_for_sec" type="float" setter="set_hunt_for_sec" getter="get_hunt_for_sec" default="0.0">
+			How long an escort stays with one target, in seconds. 0 stays until the target is gone. Only with [constant HUNT_CIRCLE].
+		</member>
+		<member name="hunt_group" type="StringName" setter="set_hunt_group" getter="get_hunt_group" default="&amp;&quot;&quot;">
+			The node group the escorts hunt. An escort that comes within [member hunt_range] of a member breaks away for it. Empty: they never hunt.
+		</member>
+		<member name="hunt_radius" type="float" setter="set_hunt_radius" getter="get_hunt_radius" default="60.0">
+			The distance at which escorts circle a target, in pixels. 0 keeps the distance they have to their leader. Only with [constant HUNT_CIRCLE].
+		</member>
+		<member name="hunt_range" type="float" setter="set_hunt_range" getter="get_hunt_range" default="200.0">
+			How near a target must be to an escort, in pixels.
+		</member>
+		<member name="hunt_search_sec" type="float" setter="set_hunt_search_sec" getter="get_hunt_search_sec" default="0.1">
+			How often each escort looks for a target, in seconds. The searches of many escorts are spread over this time. 0 looks every tick.
+		</member>
+		<member name="hunt_style" type="int" setter="set_hunt_style" getter="get_hunt_style" enum="BulletEscort2D.HuntStyle" default="0">
+			What an escort does with a target: circle it, or dive at it as an ordinary bullet.
+		</member>
+		<member name="launch_after_sec" type="float" setter="set_launch_after_sec" getter="get_launch_after_sec" default="0.0">
+			The escorts leave by themselves after this many seconds, for the nearest target of [member hunt_group] in [member hunt_range], or outward when there is none. 0 never sends them off.
+		</member>
+		<member name="launch_step_sec" type="float" setter="set_launch_step_sec" getter="get_launch_step_sec" default="0.15">
+			The time between one escort leaving and the next one of the same leader, in seconds. Only with [member launch_after_sec].
+		</member>
+		<member name="leash_range" type="float" setter="set_leash_range" getter="get_leash_range" default="0.0">
+			How far from its leader a target may be, in pixels. An escort lets go of a target that gets farther away, and never breaks away for one. 0 for no limit. Only with [constant HUNT_CIRCLE].
+		</member>
+		<member name="max_hunts" type="int" setter="set_max_hunts" getter="get_max_hunts" default="0">
+			How many targets an escort goes for in its life. 0 for no limit. Only with [constant HUNT_CIRCLE].
+		</member>
+		<member name="pulse_amount" type="float" setter="set_pulse_amount" getter="get_pulse_amount" default="0.0">
+			How far the escorts breathe in and out, as a part of their distance. 0.25 goes from three quarters to five quarters of it.
+		</member>
+		<member name="pulse_sec" type="float" setter="set_pulse_sec" getter="get_pulse_sec" default="1.0">
+			The length of one breath, in seconds.
+		</member>
+		<member name="pulse_spread" type="float" setter="set_pulse_spread" getter="get_pulse_spread" default="0.0">
+			How much later each next escort of a leader breathes, as a part of [member pulse_sec]. 0 is all at once, 0.5 every other one against its neighbor.
+		</member>
+		<member name="smooth_sec" type="float" setter="set_smooth_sec" getter="get_smooth_sec" default="0.25">
+			How softly an escort changes over between two ways to fly (joining, breaking away, coming back), in seconds. 0 changes at once.
+		</member>
+		<member name="spin_speed_degrees" type="float" setter="set_spin_speed_degrees" getter="get_spin_speed_degrees" default="120.0">
+			How fast the escorts circle their leader, in degrees per second. Negative turns the other way, 0 keeps them in place.
+		</member>
+		<member name="tilt_degrees" type="float" setter="set_tilt_degrees" getter="get_tilt_degrees" default="0.0">
+			The direction of the long side of a flattened circle.
+		</member>
+		<member name="tilt_step_degrees" type="float" setter="set_tilt_step_degrees" getter="get_tilt_step_degrees" default="0.0">
+			How much farther each next escort of a leader tilts its flattened circle. With [member flatness] and 60 degrees, three escorts fly like the electrons of an atom.
+		</member>
+		<member name="travel_speed" type="float" setter="set_travel_speed" getter="get_travel_speed" default="500.0">
+			How fast an escort flies to its place, on top of its leader's own motion: when it joins from somewhere else, breaks away, comes back or goes on to the next target.
+		</member>
+		<member name="turn_speed_degrees" type="float" setter="set_turn_speed_degrees" getter="get_turn_speed_degrees" default="360.0">
+			How fast the places follow a leader that turns, in degrees per second. 0 turns them at once. Only with [member turn_with_leader].
+		</member>
+		<member name="turn_with_leader" type="bool" setter="set_turn_with_leader" getter="get_turn_with_leader" default="true">
+			On: the places turn with the direction the leader flies in, so what is ahead of it stays ahead of it. Off: they keep their direction in the world.
+		</member>
+		<member name="when_leader_ends" type="int" setter="set_when_leader_ends" getter="get_when_leader_ends" enum="BulletEscort2D.WhenLeaderEnds" default="0">
+			What an escort does once its leader is gone: hit, expired, cleared, frozen or freed.
+		</member>
+	</members>
+	<constants>
+		<constant name="FACING_ALONG_MOTION" value="0" enum="Facing">
+			The way it really moves: its circling and its leader's flight together.
+		</constant>
+		<constant name="FACING_OUTWARD" value="1" enum="Facing">
+			Away from what it circles.
+		</constant>
+		<constant name="FACING_INWARD" value="2" enum="Facing">
+			Toward what it circles.
+		</constant>
+		<constant name="FACING_LIKE_LEADER" value="3" enum="Facing">
+			The same way as its leader flies.
+		</constant>
+		<constant name="FACING_KEEP" value="4" enum="Facing">
+			As it was fired.
+		</constant>
+		<constant name="LEADER_END_FLY_ON" value="0" enum="WhenLeaderEnds">
+			Flies on the way it was moving, at the speed of its own data (or the speed it had, when its data has none).
+		</constant>
+		<constant name="LEADER_END_SCATTER" value="1" enum="WhenLeaderEnds">
+			Flies outward, away from where the leader was, at the speed of its own data.
+		</constant>
+		<constant name="LEADER_END_STAY" value="2" enum="WhenLeaderEnds">
+			Goes on circling the spot where the leader ended.
+		</constant>
+		<constant name="LEADER_END_WITH_IT" value="3" enum="WhenLeaderEnds">
+			Ends too, like a bullet whose lifetime is over (so splits, effects and sounds on that work).
+		</constant>
+		<constant name="HUNT_CIRCLE" value="0" enum="HuntStyle">
+			Circles the target as it circled its leader, at [member hunt_radius].
+		</constant>
+		<constant name="HUNT_DIVE" value="1" enum="HuntStyle">
+			Leaves for good: an ordinary bullet that flies at the target at the speed of its data. It follows the target when its data can home ([member BulletVolleyData2D.homing_take_control_of_texture_rotation]).
+		</constant>
+		<constant name="PHASE_NONE" value="0" enum="BulletPhase">
+			No escort: it flies on its own.
+		</constant>
+		<constant name="PHASE_RIDING" value="1" enum="BulletPhase">
+			In its place around the leader.
+		</constant>
+		<constant name="PHASE_JOINING" value="2" enum="BulletPhase">
+			On its way to its place.
+		</constant>
+		<constant name="PHASE_HUNTING" value="3" enum="BulletPhase">
+			After a target, or circling it.
+		</constant>
+		<constant name="PHASE_STAYING" value="4" enum="BulletPhase">
+			Its leader is gone and it circles the spot ([constant LEADER_END_STAY]).
+		</constant>
+	</constants>
+</class>

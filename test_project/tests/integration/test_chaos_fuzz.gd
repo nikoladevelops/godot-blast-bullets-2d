@@ -38,7 +38,7 @@ const TARGET_GROUP := &"chaos_targets"
 ## explanation, never a failure): orphaned hits nobody hears, empty homing
 ## or graze sources while targets are freed, the per-sweep children cap, the
 ## emitter queue cap (a storm of emitter bullets: the documented drop).
-const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "emitter_spawner_path is empty", "formation_path does not point", "collector_path does not point"]
+const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "clash_max_contacts", "emitter_spawner_path is empty", "formation_path does not point", "collector_path does not point", "escorts_spawner_path"]
 
 var rng := RandomNumberGenerator.new()
 var spawners: Array = []
@@ -78,6 +78,8 @@ var looks: Array[BulletLook2D] = []
 var look_rng := RandomNumberGenerator.new() # the same
 var turrets: Array = []
 var turret_rng := RandomNumberGenerator.new() # the same
+var escort_rng := RandomNumberGenerator.new() # the same
+var escort_settings: Array = []
 
 ## User code the plugin runs outside its signals: a bouncing wall's _get
 ## (read in the physics flush and in the drain), a target's get_velocity
@@ -242,6 +244,7 @@ func _build_lasers() -> void:
 	ledger.watch_spawner(emitter_template) # first: before the chaos handlers
 	_connect_handlers(emitter_template)
 	factory.emitter_max_pending = 512 # bounded: a battlefield of emitters stays fast
+	factory.clash_max_contacts = 20000 # and so does a pile of thousands
 
 
 func _chaos_look() -> LaserSpriteLook2D:
@@ -511,6 +514,74 @@ func _operate_formation() -> void:
 			f.queue_free()
 
 
+func _any_settings() -> BulletEscort2D:
+	if escort_settings.size() < 3 or escort_rng.randf() < 0.1:
+		var e := BulletEscort2D.new()
+		_change_settings(e, 6)
+		escort_settings.append(e)
+	return escort_settings[escort_rng.randi() % escort_settings.size()]
+
+
+func _change_settings(e: BulletEscort2D, times: int) -> void:
+	for k in times:
+		match escort_rng.randi_range(0, 13):
+			0: e.spin_speed_degrees = escort_rng.randf_range(-900, 900)
+			1: e.turn_with_leader = not e.turn_with_leader
+			2: e.flatness = escort_rng.randf()
+			3: e.pulse_amount = escort_rng.randf()
+			4: e.facing = escort_rng.randi_range(0, 4) as BulletEscort2D.Facing
+			5: e.travel_speed = [20.0, 400.0, 5000.0][escort_rng.randi() % 3]
+			6: e.when_leader_ends = escort_rng.randi_range(0, 3) as BulletEscort2D.WhenLeaderEnds
+			7: e.launch_after_sec = [0.0, 0.1][escort_rng.randi() % 2]
+			8: e.hunt_group = [&"", TARGET_GROUP][escort_rng.randi() % 2]
+			9: e.hunt_style = escort_rng.randi_range(0, 1) as BulletEscort2D.HuntStyle
+			10: e.hunt_for_sec = [0.0, 0.1][escort_rng.randi() % 2]
+			11: e.comes_back = not e.comes_back
+			12: e.leash_range = [0.0, 80.0][escort_rng.randi() % 2]
+			13: e.max_hunts = escort_rng.randi_range(0, 2)
+
+
+## Everything a game does with escorts; `inside`: from a handler.
+func _operate_escort(inside := false) -> void:
+	var live := volleys.filter(func(v): return is_instance_valid(v) and not v.is_queued_for_deletion() and v.debug_get_life_state() == "active")
+	if live.is_empty() or not is_instance_valid(factory):
+		return
+	var v: BulletVolley2D = live[escort_rng.randi() % live.size()]
+	var lead: BulletVolley2D = live[escort_rng.randi() % live.size()]
+	var i := escort_rng.randi() % v.get_amount_bullets()
+	match escort_rng.randi_range(0, 9):
+		0, 1, 2, 3:
+			var above := lead
+			while above != null and above != v:
+				above = above.get_escorted_volley()
+			if above == null and v.get_parent() == lead.get_parent() and lead.get_active_bullet_count() > 0:
+				v.escort_bullets(lead, _any_settings())
+				stats["escorts"] = int(stats.get("escorts", 0)) + 1
+		4: v.leave_escort(i if escort_rng.randf() < 0.5 else -1)
+		5: v.bullet_break_off(i, [null, Vector2(50, 50), _one_target()][escort_rng.randi() % 3])
+		6: v.bullet_return_to_leader(i)
+		7: _change_settings(_any_settings(), 1)
+		8, 9:
+			var alive := spawners.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion() and x.is_inside_tree())
+			if alive.is_empty() or inside:
+				return
+			var sp: BulletSpawner2D = alive[escort_rng.randi() % alive.size()]
+			var other: BulletSpawner2D = alive[escort_rng.randi() % alive.size()] # itself, a cycle: refused with one warning
+			sp.escorts = _any_settings()
+			sp.escorts_spawner_path = sp.get_path_to(other)
+			# n escorts per bullet multiply: a crowded battlefield gets no more.
+			sp.escorts_enabled = escort_rng.randf() < 0.6 and factory.get_active_bullet_count() < 15000
+	if factory.get_active_bullet_count() > 30000:
+		for sp: Variant in spawners:
+			if is_instance_valid(sp):
+				sp.escorts_enabled = false
+
+
+func _one_target() -> Variant:
+	var there := targets.filter(func(x): return is_instance_valid(x) and x.is_inside_tree() and not x.is_queued_for_deletion())
+	return null if there.is_empty() else there[escort_rng.randi() % there.size()]
+
+
 ## A zone of any kind somewhere on the battlefield.
 func _add_bullet_zone() -> void:
 	var zone := make_zone(_zone_spot(), zone_rng.randf_range(5.0, 150.0), zone_rng.randi_range(0, 3) as BulletZone2D.Response)
@@ -746,6 +817,9 @@ func _connect_handlers(emitter: Object) -> void:
 	emitter.connect("bullet_clashed", func(v, i, _o, _oi, _at) -> void:
 		stats["clashes"] += 1
 		_handler(v, i))
+	emitter.connect("escort_broke_away", func(v, _i, target) -> void: _escort_event(v, target))
+	emitter.connect("escort_returned", func(v, _i) -> void: _escort_event(v, null))
+	emitter.connect("escort_leader_lost", func(v, _i) -> void: _escort_event(v, null))
 	if emitter.has_signal("volley_fired"):
 		emitter.connect("volley_fired", func(v, _n) -> void:
 			volleys.append(v)
@@ -760,6 +834,23 @@ func _watch_animation(v: Object) -> void:
 		return
 	watched_animations[v.get_instance_id()] = true
 	v.connect("sprite_animation_finished", func(vv) -> void: _handler(vv, -1))
+
+
+func _escort_event(v: BulletVolley2D, target: Node2D) -> void:
+	stats["escort_events"] = int(stats.get("escort_events", 0)) + 1
+	var roll := escort_rng.randf()
+	if passive_handlers or roll > 0.15:
+		return
+	if roll < 0.01 and target != null:
+		target.queue_free()
+	elif roll < 0.02:
+		v.queue_free()
+	elif roll < 0.03:
+		factory.clear_active_bullets()
+	elif roll < 0.04 and v.get_escorted_volley() != null:
+		v.get_escorted_volley().queue_free()
+	else:
+		_operate_escort(true)
 
 
 func _handler(v: Object, i: int) -> void:
@@ -1524,6 +1615,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	zone_rng.seed = chaos_seed
 	storm_rng.seed = chaos_seed
 	turret_rng.seed = chaos_seed
+	escort_rng.seed = chaos_seed
+	escort_settings = []
 	look_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
@@ -1557,6 +1650,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_turret()
 		if step % 3 == 2:
 			_operate_look()
+		if step % 2 == 1:
+			_operate_escort()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)
@@ -1589,3 +1684,4 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	gut.p("chaos seed %d: %s" % [chaos_seed, stats])
 	assert_eq("\n".join(problems), "", "seed %d: no error, balanced books, finite bullets" % chaos_seed)
 	assert_gt(stats["shots"], 50, "the battlefield fired (%s)" % [stats])
+	assert_gt(int(stats.get("escorts", 0)), 5, "volleys became escorts (%s)" % [stats])

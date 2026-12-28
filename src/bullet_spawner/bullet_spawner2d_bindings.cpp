@@ -58,6 +58,13 @@ void BulletSpawner2D::_validate_property(PropertyInfo &p_property) const {
 		return;
 	}
 
+	if (property_name == "escorts" || property_name == "escorts_spawner_path") {
+		if (!escorts_enabled) {
+			p_property.usage &= ~PROPERTY_USAGE_EDITOR;
+		}
+		return;
+	}
+
 	// Splitting: the chain hides while splitting is off.
 	if (property_name == "split_data") {
 		if (!split_enabled) {
@@ -504,6 +511,20 @@ void BulletSpawner2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "emitter_enabled"), "set_emitter_enabled", "get_emitter_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "emitter", PROPERTY_HINT_RESOURCE_TYPE, "BulletEmitterData2D"), "set_emitter", "get_emitter");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "emitter_spawner_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "PatternSpawner2D"), "set_emitter_spawner_path", "get_emitter_spawner_path");
+	// Escorts (bullet_spawner2d_escort.cpp): bullets of another spawner that
+	// fly around this one's.
+	ClassDB::bind_method(D_METHOD("get_escorts_enabled"), &BulletSpawner2D::get_escorts_enabled);
+	ClassDB::bind_method(D_METHOD("set_escorts_enabled", "value"), &BulletSpawner2D::set_escorts_enabled);
+	ClassDB::bind_method(D_METHOD("get_escorts"), &BulletSpawner2D::get_escorts);
+	ClassDB::bind_method(D_METHOD("set_escorts", "value"), &BulletSpawner2D::set_escorts);
+	ClassDB::bind_method(D_METHOD("get_escorts_spawner_path"), &BulletSpawner2D::get_escorts_spawner_path);
+	ClassDB::bind_method(D_METHOD("set_escorts_spawner_path", "value"), &BulletSpawner2D::set_escorts_spawner_path);
+	ClassDB::bind_method(D_METHOD("get_escorts_spawner"), &BulletSpawner2D::get_escorts_spawner);
+	ClassDB::bind_method(D_METHOD("shoot_escorts", "leaders", "escort"), &BulletSpawner2D::shoot_escorts, DEFVAL(Ref<BulletEscort2D>()));
+	ADD_GROUP("Escorts", "");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "escorts_enabled"), "set_escorts_enabled", "get_escorts_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "escorts", PROPERTY_HINT_RESOURCE_TYPE, "BulletEscort2D"), "set_escorts", "get_escorts");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "escorts_spawner_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "BulletSpawner2D"), "set_escorts_spawner_path", "get_escorts_spawner_path");
 	bind_spawner_group(cls, SPAWNER_GROUP_CLASH);
 	bind_spawner_group(cls, SPAWNER_GROUP_GRAZE);
 	bind_spawner_group(cls, SPAWNER_GROUP_SOUND, SpawnerPropertyFilter2D(), "BulletSoundData2D");
@@ -518,6 +539,18 @@ void BulletSpawner2D::_bind_methods() {
 			PropertyInfo(Variant::OBJECT, "other"),
 			PropertyInfo(Variant::INT, "other_index"),
 			PropertyInfo(Variant::VECTOR2, "position")));
+	// Escorts (BulletEscort2D): a bullet left its leader for a target (null: it
+	// was only launched), is back in its place, or its leader is gone.
+	ADD_SIGNAL(MethodInfo("escort_broke_away",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index"),
+			PropertyInfo(Variant::OBJECT, "target", PROPERTY_HINT_RESOURCE_TYPE, "Node2D")));
+	ADD_SIGNAL(MethodInfo("escort_returned",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index")));
+	ADD_SIGNAL(MethodInfo("escort_leader_lost",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index")));
 	ADD_SIGNAL(MethodInfo("bullet_split",
 			PropertyInfo(Variant::VECTOR2, "position"),
 			PropertyInfo(Variant::INT, "cause"),

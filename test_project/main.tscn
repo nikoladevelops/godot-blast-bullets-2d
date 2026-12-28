@@ -349,6 +349,15 @@ title = "20  Fireworks"
 about = "Rockets that burst into hearts, stars and roses."
 scene = "res://examples/20_fireworks.tscn"
 
+[node name="Escorts" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("8_dg77c")
+title = "21  Escorts"
+about = "Bullets that circle bullets, shoot and hunt."
+scene = "res://examples/21_escorts.tscn"
+
 [node name="ToolsHeading" type="Label" parent="Menu/Margin/Column/Scroll/Sections" unique_id=443813525]
 modulate = Color(1.6, 0.55, 1.1, 1)
 layout_mode = 2
