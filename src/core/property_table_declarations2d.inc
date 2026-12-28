@@ -7,6 +7,7 @@
 // ROW_BOOL(name, gates)                        properties show or hide with it
 // ROW_REAL(name, hint, ok, text)               `v` is the new value
 // ROW_INT(name, hint, ok, text)
+// ROW_COLOR(name)
 // ROW_OWN(property_info, name)                 hand-written accessors
 
 #define ROW_GROUP(title)
@@ -22,6 +23,9 @@
 #define ROW_INT(name, hint, ok, text)                           \
 	int64_t get_##name() const { return PROPERTY_FIELD(name); } \
 	void set_##name(int64_t value);
+#define ROW_COLOR(name)                                     \
+	Color get_##name() const { return PROPERTY_FIELD(name); } \
+	void set_##name(const Color &value);
 #define ROW_OWN(info, name)
 
 #include PROPERTY_TABLE

@@ -10,6 +10,8 @@
 	BIND_PROPERTY2D(PROPERTY_CLASS, name, PropertyInfo(Variant::FLOAT, #name, PROPERTY_HINT_RANGE, hint));
 #define ROW_INT(name, hint, ok, text) \
 	BIND_PROPERTY2D(PROPERTY_CLASS, name, PropertyInfo(Variant::INT, #name, PROPERTY_HINT_RANGE, hint));
+#define ROW_COLOR(name) \
+	BIND_PROPERTY2D(PROPERTY_CLASS, name, PropertyInfo(Variant::COLOR, #name));
 #define ROW_OWN(info, name) \
 	BIND_PROPERTY2D(PROPERTY_CLASS, name, info);
 

@@ -3,8 +3,8 @@
 // LightningSettings2D's of the same name.
 
 ROW_GROUP("Colors")
-ROW_OWN(PropertyInfo(Variant::COLOR, "color"), color)
-ROW_OWN(PropertyInfo(Variant::COLOR, "core_color"), core_color)
+ROW_COLOR(color)
+ROW_COLOR(core_color)
 ROW_REAL(brightness, "0,4,0.01,or_greater", v >= 0.0, "must be a finite number >= 0")
 ROW_ENUM(blend, Blend, BLEND_MIX, "Add:0,Mix:1", false)
 

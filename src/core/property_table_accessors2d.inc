@@ -40,6 +40,16 @@
 			on_setting_changed(false);                          \
 		}                                                       \
 	}
+#define ROW_COLOR(name)                                                              \
+	void PROPERTY_CLASS::set_##name(const Color &value) {                            \
+		if (!color_is_finite2d(value)) {                                             \
+			reject_property2d<PROPERTY_CLASS>(#name, "must be a finite color");      \
+			return;                                                                  \
+		}                                                                            \
+		if (assign_if_changed2d(PROPERTY_FIELD(name), value)) {                      \
+			on_setting_changed(false);                                               \
+		}                                                                            \
+	}
 #define ROW_OWN(info, name)
 
 #include PROPERTY_TABLE

@@ -5,6 +5,7 @@
 // and _binds2d.inc).
 
 #include "core/assign_if_changed2d.hpp"
+#include "core/color_math2d.hpp"
 #include "core/transform_math2d.hpp"
 
 #include <godot_cpp/core/class_db.hpp>

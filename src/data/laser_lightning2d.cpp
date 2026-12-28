@@ -1,6 +1,5 @@
 #include "data/laser_lightning2d.hpp"
 
-#include "core/color_math2d.hpp"
 #include "core/property_table2d.hpp"
 #include "data/lightning_texture2d.hpp"
 
@@ -162,22 +161,6 @@ void LaserLightning2D::on_setting_changed(bool gates) {
 #define PROPERTY_FIELD(name) settings.name
 #include "core/property_table_accessors2d.inc"
 #undef PROPERTY_FIELD
-
-void LaserLightning2D::set_color(const Color &value) {
-	if (!color_is_finite2d(value)) {
-		reject_property2d<LaserLightning2D>("color", "must be a finite color");
-	} else if (assign_if_changed2d(settings.color, value)) {
-		on_setting_changed(false);
-	}
-}
-
-void LaserLightning2D::set_core_color(const Color &value) {
-	if (!color_is_finite2d(value)) {
-		reject_property2d<LaserLightning2D>("core_color", "must be a finite color");
-	} else if (assign_if_changed2d(settings.core_color, value)) {
-		on_setting_changed(false);
-	}
-}
 
 void LaserLightning2D::set_custom_texture(const Ref<Texture2D> &value) {
 	const Ref<Texture2D> old = custom_texture; // dropped last: a script's own may run code

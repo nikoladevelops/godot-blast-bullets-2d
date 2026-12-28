@@ -93,10 +93,6 @@ public:
 #include "core/property_table_declarations2d.inc"
 #undef PROPERTY_FIELD
 #undef PROPERTY_TABLE
-	Color get_color() const { return settings.color; }
-	void set_color(const Color &value);
-	Color get_core_color() const { return settings.core_color; }
-	void set_core_color(const Color &value);
 	Ref<Texture2D> get_custom_texture() const { return custom_texture; }
 	void set_custom_texture(const Ref<Texture2D> &value);
 	Ref<Material> get_material() const { return material; }
