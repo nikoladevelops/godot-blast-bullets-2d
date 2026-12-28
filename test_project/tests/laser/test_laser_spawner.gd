@@ -1163,6 +1163,32 @@ func test_identically_seeded_collects_stay_identical_across_explain() -> void:
 	expect_no_errors()
 
 
+## Bolts shot by a script's own timer, which says how late each one is.
+func test_a_script_timer_shoots_an_even_bolt_stream() -> void:
+	var d := H.make_laser(0.0, 0.0, 60.0, 0.0, 4.0)
+	d.type = LaserData2D.LASER_BOLT
+	d.speed = 300.0
+	d.ignore_despawn_bounds = true
+	var sp := _spawner(d, 1)
+	sp.pattern_source = LaserSpawner2D.PATTERN_FROM_SELF
+	var lasers: Array = []
+	sp.laser_fired.connect(func(l: LaserVolley2D, _n: int) -> void: lasers.append(l))
+	var wait := 0.0
+	for i in 20:
+		await physics(1)
+		wait -= 1.0 / 60.0
+		while wait <= 0.0:
+			assert_true(sp.shoot_late(-wait), "fires")
+			wait += 0.04
+	await idle(2)
+	var gaps: Array = []
+	for k in range(1, lasers.size()):
+		gaps.append(snappedf((lasers[k - 1] as LaserVolley2D).get_beam_end(0).x - (lasers[k] as LaserVolley2D).get_beam_end(0).x, 0.01))
+	assert_gte(gaps.size(), 6, "a stream")
+	assert_true(gaps.all(func(g): return absf(g - 12.0) < 0.05), "every gap 12 px: %s" % [gaps])
+	factory.clear_active_lasers()
+
+
 ## A bolt stream keeps its spacing across a time-scale change (a hit-stop
 ## starting), like a bullet stream: the head of each bolt sits speed x
 ## interval behind the one before.

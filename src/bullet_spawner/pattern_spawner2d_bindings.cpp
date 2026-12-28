@@ -377,6 +377,7 @@ void PatternSpawner2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("apply_pattern_preset", "preset"), &PatternSpawner2D::apply_pattern_preset);
 	ClassDB::bind_method(D_METHOD("spawn_pattern_list", "entries", "simultaneous", "interval_sec"), &PatternSpawner2D::spawn_pattern_list, DEFVAL(false), DEFVAL(0.25));
 	ClassDB::bind_method(D_METHOD("shoot_once"), &PatternSpawner2D::shoot_once);
+	ClassDB::bind_method(D_METHOD("shoot_late", "late_sec"), &PatternSpawner2D::shoot_late);
 	ClassDB::bind_method(D_METHOD("shoot_once_with", "overrides"), &PatternSpawner2D::shoot_once_with);
 	ClassDB::bind_method(D_METHOD("apply_settings", "settings", "restore_first"), &PatternSpawner2D::apply_settings, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("restore_settings"), &PatternSpawner2D::restore_settings);

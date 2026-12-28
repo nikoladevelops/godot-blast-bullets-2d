@@ -103,7 +103,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 292 files / 3396 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 303 files / 3611 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -2524,7 +2524,8 @@ A flying bullet fires a template spawner's whole pattern (any
   (`first_tick_lead_factor`, `BulletFactory2D::first_tick_delta`): a
   time-scale change before the first tick (a hit-stop) keeps the spacing. Streams
   sit exactly speed x interval apart at any interval (they were 10/10/15 px
-  at 0.04 s, 300 px/s). Manual and script spawns get no lead (deterministic
+  at 0.04 s, 300 px/s). `shoot_late(late_sec)` gives a
+  script's own timer the same. Other manual and script spawns get no lead (deterministic
   for code that steps the factory). Measure stream spacing at an idle point
   after every volley's first tick (`spawner/test_spawner_cadence.gd`
   `_stream_gaps`): mid-frame, the newest volley has not had its first tick.

@@ -608,6 +608,92 @@ func test_streams_are_evenly_spaced_at_any_interval(mode: int = use_parameters([
 		factory.free_active_bullets()
 
 
+## A script that counts its own time says how late a shot is, and its stream is
+## as even as the spawner's own, wherever the script runs in the frame: before
+## or after the factory, and between two physics steps.
+func test_a_script_timer_shoots_an_even_stream(where: String = use_parameters(["before_factory", "after_factory", "idle", "slow_engine", "slow_world"])) -> void:
+	for interval in [0.04, 0.025, 0.007]:
+		for says_how_late in [true, false]:
+			var sp := make_spawner(H.make_volley_data(1, 300.0, 30.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
+			var gun := ScriptTimer.new()
+			gun.spawner = sp
+			gun.interval = interval
+			gun.says_how_late = says_how_late
+			gun.in_physics = where != "idle"
+			gun.process_physics_priority = 100 if where == "after_factory" else -100
+			Engine.time_scale = 0.5 if where == "slow_engine" else 1.0
+			factory.time_scale = 0.5 if where == "slow_world" else 1.0
+			var gaps: Array = await _stream_gaps(sp, 30, add.bind(gun))
+			gun.queue_free()
+			Engine.time_scale = 1.0
+			var ideal: float = 300.0 * interval * factory.time_scale
+			factory.time_scale = 1.0
+			assert_gte(gaps.size(), 4, "a stream at %s s" % interval)
+			if says_how_late:
+				assert_true(gaps.all(func(g): return absf(g - ideal) < 0.05), "%s, %s s: every gap %.2f px: %s" % [where, interval, ideal, gaps])
+			elif interval == 0.04 and where != "slow_engine": # there it is three whole ticks
+				assert_false(gaps.all(func(g): return absf(g - ideal) < 0.05), "%s, %s s: plain shoot_once starts with a full tick: %s" % [where, interval, gaps])
+			await idle(1)
+			factory.free_active_bullets()
+
+
+class ScriptTimer extends Node:
+	var spawner: BulletSpawner2D
+	var interval := 0.1
+	var says_how_late := true
+	var in_physics := true
+	var steps := 24 # stops early enough for every volley to have had its first tick
+	var _wait := 0.0
+	func _process(delta: float) -> void:
+		if not in_physics:
+			_count(delta)
+	func _physics_process(delta: float) -> void:
+		if in_physics:
+			_count(delta)
+	func _count(delta: float) -> void:
+		steps -= 1
+		if steps < 0:
+			return
+		_wait -= delta
+		while _wait <= 0.0:
+			if says_how_late:
+				spawner.shoot_late(-_wait)
+			else:
+				spawner.shoot_once()
+			_wait += interval
+
+
+## A shot that was due exactly now is on time, not a manual one; a wrong value
+## fires nothing; what a late shot says is over with it.
+func test_shoot_late_refuses_nonsense_and_leaves_nothing_behind() -> void:
+	var sp := make_spawner(H.make_volley_data(1, 600.0, 30.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
+	for wrong in [NAN, INF, -INF, -0.001]:
+		assert_false(sp.shoot_late(wrong), "%s" % wrong)
+	expect_error_sequence(["BulletSpawner2D::shoot_late: late_sec must be a finite number >= 0, nothing fired.",
+			"BulletSpawner2D::shoot_late: late_sec must be a finite number >= 0, nothing fired.",
+			"BulletSpawner2D::shoot_late: late_sec must be a finite number >= 0, nothing fired.",
+			"BulletSpawner2D::shoot_late: late_sec must be a finite number >= 0, nothing fired."])
+	assert_eq(sp.get_volleys_fired(), 0, "nothing fired")
+	var flown := func(fire: Callable) -> float:
+		var got: Array = []
+		sp.volley_fired.connect(func(v, _n) -> void: got.append(v), CONNECT_ONE_SHOT)
+		await physics(1) # inside a physics frame, before the factory
+		assert_true(fire.call(), "fires")
+		await idle(1)
+		var x: float = got[0].get_bullet_transform(0).origin.x
+		factory.free_active_bullets()
+		return x
+	assert_almost_eq(await flown.call(sp.shoot_once), 10.0, 0.01, "a manual shot: a full tick")
+	assert_almost_eq(await flown.call(sp.shoot_late.bind(0.0)), 0.0, 0.01, "due now")
+	assert_almost_eq(await flown.call(sp.shoot_late.bind(0.01)), 6.0, 0.01, "due 0.01 s ago")
+	assert_almost_eq(await flown.call(sp.shoot_once), 10.0, 0.01, "manual again")
+	assert_almost_eq(await flown.call(sp.shoot_late.bind(1.0e300)), 6000.0, 1.0, "absurdly late: ten seconds at most")
+	# From inside its own signal: refused like shoot_once, the running shot keeps its timing
+	sp.pre_shoot.connect(func(_v, _n) -> void: assert_false(sp.shoot_late(5.0), "nested"), CONNECT_ONE_SHOT)
+	assert_almost_eq(await flown.call(sp.shoot_late.bind(0.01)), 6.0, 0.01, "its own timing")
+	expect_errors_containing("re-entrant call from inside a spawner signal handler", 1)
+
+
 func test_burst_and_list_streams_are_evenly_spaced() -> void:
 	var sp := make_spawner(H.make_volley_data(1, 300.0, 30.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
 	sp.burst_enabled = true

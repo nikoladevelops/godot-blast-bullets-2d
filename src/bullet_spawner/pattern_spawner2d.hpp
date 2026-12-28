@@ -1085,6 +1085,10 @@ public:
 	// homing_targets_resolved, volley_fired): nested calls are rejected;
 	// use shoot_once_deferred() there instead.
 	bool shoot_once();
+	// shoot_once for a script's own timer: the shot was due `late_sec` ago
+	// (seconds of the delta the script counts with), and what it fires moves
+	// from then, like a shot of the spawner's own cadence.
+	bool shoot_late(double late_sec);
 	// Fires one shot (like shoot_once) posed at global_transform instead of
 	// the generator's transform, plus extra_spin_deg on top of the spin: the
 	// whole pattern, as if the generator stood there (Children markers and a
@@ -1248,7 +1252,7 @@ protected:
 	// the due time (BulletFactory2D::first_tick_lead). Set around each timed
 	// shot only.
 	double shot_overshoot_sec = 0.0;
-	// The running shot is timed (cadence, emitter): what it fires gets the
+	// The running shot is timed (cadence, emitter, shoot_late): what it fires gets the
 	// shot timing; a manual shot keeps its full first tick.
 	bool shot_timed = false;
 	// From spawner-clock seconds (the timers count them); marks the shot timed.

@@ -1027,6 +1027,24 @@ bool PatternSpawner2D::emit_shot_from(const Transform2D &global_transform, doubl
 	return fired;
 }
 
+bool PatternSpawner2D::shoot_late(double late_sec) {
+	if (shoot_once_reentrant_guard || g_shoot_once_nesting_depth > 0) {
+		return shoot_once(); // refused with shoot_once's nesting error, before the running shot's timing is touched
+	}
+	if (!Math::is_finite(late_sec) || late_sec < 0.0) {
+		UtilityFunctions::push_error(String(get_class()) + "::shoot_late: late_sec must be a finite number >= 0, nothing fired.");
+		return false;
+	}
+	const uint64_t self_id = get_instance_id();
+	shot_overshoot_sec = late_sec;
+	shot_timed = true;
+	const bool fired = shoot_once();
+	if (!user_code_freed2d(this, self_id)) {
+		clear_shot_timing(); // a handler may have freed this spawner
+	}
+	return fired;
+}
+
 void PatternSpawner2D::set_shot_overshoot(double clock_seconds) {
 	const double scale = get_process_time_scale();
 	shot_overshoot_sec = Math::is_finite(clock_seconds) && clock_seconds > 0.0 && scale > 0.0 && Math::is_finite(scale) ? clock_seconds / scale : 0.0;

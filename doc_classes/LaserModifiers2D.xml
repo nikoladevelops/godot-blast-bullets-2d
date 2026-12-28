@@ -5,19 +5,19 @@
 	</brief_description>
 	<description>
 		Changes the shots of every [LaserSpawner2D] that lists it in [member LaserSpawner2D.modifiers], without touching the spawner's own settings or its [LaserData2D]: a weapon upgrade, a timed power-up, a difficulty setting. Take it out of the list (or switch [member enabled] off) and the plain laser is back. It is to lasers what [BulletModifiers2D] is to bullets.
-Several modifiers stack: scales multiply, extras add up, the widest [member min_beam_angle_degrees] and the last [member custom_data] win. The same resource twice counts twice, and several spawners may share one.
-A laser carries what the list said when it was fired: an edit counts from the next shot. Edits of the laser data itself still reach the lasers in flight, times their upgrades. The spawner's preview draws the modified beams, and a [BulletTurret2D] leads with the modified speed. For one laser alone (a [method BulletFactory2D.spawn_laser] of your own) see [method LaserVolley2D.set_modifiers].
-Every accepted change emits [signal Resource.changed]. Nothing is copied: a laser reads its data through its upgrades.
-[codeblock]
-var storm_coil := LaserModifiers2D.new()
+		Several modifiers stack: scales multiply, extras add up, the widest [member min_beam_angle_degrees] and the last [member custom_data] win. The same resource twice counts twice, and several spawners may share one.
+		A laser carries what the list said when it was fired: an edit counts from the next shot. Edits of the laser data itself still reach the lasers in flight, times their upgrades. The spawner's preview draws the modified beams, and a [BulletTurret2D] leads with the modified speed. For one laser alone (a [method BulletFactory2D.spawn_laser] of your own) see [method LaserVolley2D.set_modifiers].
+		Every accepted change emits [signal Resource.changed]. Nothing is copied: a laser reads its data through its upgrades.
+		[codeblock]
+		var storm_coil := LaserModifiers2D.new()
 
-func _ready() -&gt; void:
-    storm_coil.extra_chain_jumps = 2
-    storm_coil.width_scale = 1.5
+		func _ready() -&gt; void:
+		    storm_coil.extra_chain_jumps = 2
+		    storm_coil.width_scale = 1.5
 
-func _on_upgrade_picked() -&gt; void:
-    $LaserSpawner2D.modifiers.append(storm_coil)
-[/codeblock]
+		func _on_upgrade_picked() -&gt; void:
+		    $LaserSpawner2D.modifiers.append(storm_coil)
+		[/codeblock]
 	</description>
 	<tutorials>
 	</tutorials>
