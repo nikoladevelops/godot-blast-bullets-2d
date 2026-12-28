@@ -66,7 +66,7 @@ LaserVolley2D *BulletFactory2D::spawn_laser(const Ref<LaserData2D> &data, const 
 	return spawn_laser_span(data, slots.data(), (int)slots.size(), 0, anchor_id, frame, caller, offset, anchor != nullptr && !in_tree);
 }
 
-LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset, bool anchor_frame_pending, const Vector2 &inherited_velocity) {
+LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset, bool anchor_frame_pending, const Vector2 &inherited_velocity, const LaserTuning2D &tuning) {
 	if (is_factory_busy) {
 		SpawnReport2D::error(String(caller) + ": BulletFactory2D is currently busy. Ignoring the request.");
 		return nullptr;
@@ -141,7 +141,7 @@ LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, c
 	// its emit guard). Never hand out a laser of a life that died there.
 	const uint64_t laser_id = (uint64_t)laser->get_instance_id();
 	const LifeWatch watch = watch_life();
-	laser->begin_life(this, data, transforms, count, owner_id, anchor_id, anchor_frame, anchor_offset.is_finite() ? anchor_offset : Vector2(), anchor_frame_pending, inherited_velocity.is_finite() ? inherited_velocity : Vector2());
+	laser->begin_life(this, data, transforms, count, owner_id, anchor_id, anchor_frame, anchor_offset.is_finite() ? anchor_offset : Vector2(), anchor_frame_pending, inherited_velocity.is_finite() ? inherited_velocity : Vector2(), tuning);
 	if (watch.died() || ObjectDB::get_instance(ObjectID(laser_id)) != (Object *)laser || laser->is_queued_for_deletion()) {
 		return nullptr;
 	}

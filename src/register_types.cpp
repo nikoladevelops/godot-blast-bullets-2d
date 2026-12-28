@@ -27,6 +27,7 @@
 #include "data/laser_data2d.hpp"
 #include "data/laser_effect_data2d.hpp"
 #include "data/laser_lightning2d.hpp"
+#include "data/laser_modifiers2d.hpp"
 #include "data/laser_sound_data2d.hpp"
 #include "data/laser_sprite_look2d.hpp"
 #include "formation/bullet_formation2d.hpp"
@@ -143,6 +144,7 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(LaserSpriteLook2D)
 	GDREGISTER_CLASS(LaserEffectData2D)
 	GDREGISTER_CLASS(LaserData2D)
+	GDREGISTER_CLASS(LaserModifiers2D)
 	GDREGISTER_CLASS(LaserVolley2D)
 	GDREGISTER_CLASS(BulletSoundData2D)
 	GDREGISTER_CLASS(LaserSoundData2D)

@@ -229,12 +229,22 @@ PatternSlots2D PatternSpawner2D::generate_raw_pattern(Node2D *base, const Transf
 	// refuses draws no preview; the shot reports it). Only the generator
 	// runs in the scope: the scene inputs above (user code) keep their reports.
 	const PatternQuietScope2D quiet_scope(quiet);
-	if (pattern_modified()) {
+	if (shot_modifiers.changes_pattern()) {
 		PatternKnobs2D knobs = *this;
-		modify_pattern(knobs);
+		shot_modifiers.apply_to_pattern(knobs);
 		return knobs.generate_raw(in);
 	}
 	return generate_raw(in);
+}
+
+bool PatternSpawner2D::take_shot_modifiers(const ShotModifierSum2D &sum) {
+	const bool looks_different = !sum.same_pattern(shot_modifiers);
+	shot_modifiers = sum;
+	if (cadence.fire_rate != sum.fire_rate_scale) {
+		cadence.fire_rate = sum.fire_rate_scale;
+		cadence.clamp_wait_to_settings(); // a faster trigger never waits out the old, longer interval
+	}
+	return looks_different;
 }
 
 // ---- Pattern bake cache ----------------------------------------------------

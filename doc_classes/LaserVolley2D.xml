@@ -311,6 +311,13 @@
 				Sets the target of beam [param beam_index] for Track and Lock On: a [Node2D], a [Vector2] position, or [code]null[/code] (no target).
 			</description>
 		</method>
+		<method name="set_modifiers">
+			<return type="void" />
+			<param index="0" name="modifiers" type="Array" />
+			<description>
+				Gives this one laser upgrades of its own ([LaserModifiers2D] or null entries), for the rest of its life: they replace all it had (its spawner's too), an empty array takes them away. What belongs to a spawner (the number of beams, the spread, the trigger) does not count here. A custom data in the list replaces [member custom_data]. The laser data is not changed.
+			</description>
+		</method>
 		<method name="set_targets">
 			<return type="void" />
 			<param index="0" name="targets" type="Array" />

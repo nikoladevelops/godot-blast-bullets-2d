@@ -69,14 +69,17 @@ func test_every_property_sits_in_one_group_and_the_shared_ones_match() -> void:
 	# Each spawner arms its own sound class (same group, type and hint kind).
 	assert_eq(bullets["sound_effects"], ["Sound", TYPE_ARRAY, PROPERTY_HINT_ARRAY_TYPE, "BulletSoundData2D"], "bullet sounds")
 	assert_eq(lasers["sound_effects"], ["Sound", TYPE_ARRAY, PROPERTY_HINT_ARRAY_TYPE, "LaserSoundData2D"], "laser sounds")
+	# ... and lists its own kind of upgrades.
+	assert_eq(bullets["modifiers"], ["Bullets", TYPE_ARRAY, PROPERTY_HINT_ARRAY_TYPE, "BulletModifiers2D"], "bullet upgrades")
+	assert_eq(lasers["modifiers"], ["Lasers", TYPE_ARRAY, PROPERTY_HINT_ARRAY_TYPE, "LaserModifiers2D"], "laser upgrades")
 	for prop_name in LASER_LEAVES_OUT:
 		assert_true(bullets.has(prop_name), "%s stays on the bullet spawner" % prop_name)
 		assert_false(lasers.has(prop_name), "%s is left out of the laser spawner" % prop_name)
 	for prop_name in lasers:
-		if lasers[prop_name][0] in ["Lasers", "Laser Targeting"]:
+		if lasers[prop_name][0] in ["Lasers", "Laser Targeting"] and prop_name != "modifiers":
 			assert_false(bullets.has(prop_name), "%s is laser-only" % prop_name)
 	for prop_name in bullets:
-		if bullets[prop_name][0] in ["Bullets", "Shape Burst", "Bullet Colors", "Homing", "Orbiting", "Formation", "Flocking", "Splitting", "Emitter Bullets"]:
+		if bullets[prop_name][0] in ["Bullets", "Shape Burst", "Bullet Colors", "Homing", "Orbiting", "Formation", "Flocking", "Splitting", "Emitter Bullets"] and prop_name != "modifiers":
 			assert_false(lasers.has(prop_name), "%s is bullet-only" % prop_name)
 
 

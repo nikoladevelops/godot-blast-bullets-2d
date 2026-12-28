@@ -488,6 +488,12 @@ func _configure() -> void:
 		var ld := B.make_laser(0.0, 0.0, 0.2, 0.05, 60.0)
 		ld.hit_interval_sec = 0.1
 		lsp.laser_data = ld
+		if has("modifiers"):
+			var stronger := LaserModifiers2D.new()
+			stronger.extra_beams = 1
+			stronger.length_scale = 1.5
+			stronger.extra_chain_jumps = 1
+			lsp.modifiers = [stronger]
 		t.add(lsp)
 		lsp.set_bullet_factory(factory)
 		lsp.laser_fired.connect(func(l, _n) -> void:

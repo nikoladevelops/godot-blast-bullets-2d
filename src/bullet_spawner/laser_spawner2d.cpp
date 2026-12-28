@@ -589,10 +589,11 @@ double LaserSpawner2D::get_projectile_speed() const {
 	}
 	const BulletFactory2D *factory = get_bullet_factory();
 	const double factory_time = factory != nullptr ? factory->get_time_scale() * factory->mask_time_factor(shot_collision_mask()) : 1.0;
-	return laser_data->speed * get_fired_time_factor() * factory_time;
+	return tuning.speed(**laser_data) * get_fired_time_factor() * factory_time;
 }
 
 ShotRefusal2D LaserSpawner2D::shot_preflight(BulletFactory2D *factory) {
+	sum_modifiers_for_shot();
 	if (laser_data.is_null()) {
 		return ShotRefusal2D::refuse("LaserSpawner2D::shoot_once: no laser_data assigned.", StringName("no_laser_data"), true);
 	}
@@ -630,7 +631,7 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	String refusal_message;
 	{
 		SpawnReportCapture2D capture;
-		laser = factory->spawn_laser_span(laser_data, transforms.data(), (int)transforms.size(), self_id, anchor, frame, "LaserSpawner2D::shoot_once", offset, false, shot_inherited_velocity());
+		laser = factory->spawn_laser_span(laser_data, transforms.data(), (int)transforms.size(), self_id, anchor, frame, "LaserSpawner2D::shoot_once", offset, false, shot_inherited_velocity(), tuning);
 		refusal_message = capture.message;
 	}
 	if (laser == nullptr) {
@@ -752,17 +753,18 @@ void LaserSpawner2D::on_predelete_owned(BulletFactory2D *factory) {
 }
 
 real_t LaserSpawner2D::preview_beam_length() const {
-	return laser_data.is_valid() ? (real_t)laser_data->length : (real_t)-1.0;
+	return laser_data.is_valid() ? (real_t)tuning.length(**laser_data) : (real_t)-1.0;
 }
 
 real_t LaserSpawner2D::preview_beam_width() const {
-	return laser_data.is_valid() ? (real_t)laser_data->width : (real_t)-1.0;
+	return laser_data.is_valid() ? (real_t)tuning.width(**laser_data) : (real_t)-1.0;
 }
 
 void LaserSpawner2D::append_payload_warnings(PackedStringArray &r_warnings) const {
 	if (laser_data.is_null()) {
 		r_warnings.push_back("laser_data is empty: the spawner fires nothing. Assign a LaserData2D.");
 	}
+	modifiers.append_warnings(r_warnings);
 }
 
 void LaserSpawner2D::append_setup_warnings(PackedStringArray &r_warnings) const {
@@ -830,17 +832,17 @@ PackedStringArray LaserSpawner2D::debug_explain_features() const {
 	} else {
 		static const char *const types[] = { "beam", "bolt", "curvy laser" };
 		const LaserData2D *d = laser_data.ptr();
-		String line = String("Lasers: every shot fires a ") + types[Math::clamp((int)d->type, 0, 2)] + " per pattern slot, " + String::num(d->length, 0) + " px long";
-		line += d->active_sec > 0.0 ? String(", active ") + String::num(d->active_sec, 2) + " s" : String(", active until ended");
-		if (d->charge_sec > 0.0) {
-			line += String(" after a ") + String::num(d->charge_sec, 2) + " s warning";
+		String line = String("Lasers: every shot fires a ") + types[Math::clamp((int)d->type, 0, 2)] + " per pattern slot, " + String::num(tuning.length(*d), 0) + " px long";
+		line += d->active_sec > 0.0 ? String(", active ") + String::num(tuning.active_sec(*d), 2) + " s" : String(", active until ended");
+		if (tuning.charge_sec(*d) > 0.0) {
+			line += String(" after a ") + String::num(tuning.charge_sec(*d), 2) + " s warning";
 		}
 		line += ".";
-		if (d->wall_mask != 0) {
-			line += d->reflections > 0 ? String(" Walls reflect it ") + String::num_int64(d->reflections) + " time(s)." : String(" Walls stop it.");
+		if (tuning.wall_mask(*d) != 0) {
+			line += tuning.reflections(*d) > 0 ? String(" Walls reflect it ") + String::num_int64(tuning.reflections(*d)) + " time(s)." : String(" Walls stop it.");
 		}
 		if (d->pierce_limit > 0) {
-			line += String(" It hits ") + String::num_int64(d->pierce_limit) + " target(s) at most.";
+			line += String(" It hits ") + String::num_int64(tuning.pierce_limit(*d)) + " target(s) at most.";
 		}
 		out.push_back(line);
 		if (d->aim == LaserData2D::LASER_AIM_PATTERN) {
@@ -915,6 +917,7 @@ void LaserSpawner2D::_bind_methods() {
 	bind_spawner_group(cls, SPAWNER_GROUP_SETUP);
 	ADD_GROUP("Lasers", "");
 	LASER_SPAWNER_BIND(laser_data, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "LaserData2D")
+	LASER_SPAWNER_BIND(modifiers, ARRAY, PROPERTY_HINT_ARRAY_TYPE, "LaserModifiers2D")
 	LASER_SPAWNER_BIND(orphaned_lasers, INT, PROPERTY_HINT_ENUM, "Fade Out,Keep Firing,Hand To Factory,Remove")
 	LASER_SPAWNER_BIND(max_live_lasers, INT, PROPERTY_HINT_RANGE, "0,64,1,or_greater")
 	bind_spawner_group(cls, SPAWNER_GROUP_PATTERNS);

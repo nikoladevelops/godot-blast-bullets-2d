@@ -109,16 +109,16 @@ void LaserVolley2D::keep_way(Beam &b, real_t length, const Rect2 *bounds) const 
 	}
 }
 
-bool LaserVolley2D::is_target(const LaserData2D &d, uint64_t id) {
+bool LaserVolley2D::is_target(const LaserData2D &d, uint64_t id) const {
 	// A bullet volley's area carries no instance (collider null): bullets
 	// are never laser targets (pinned in test_laser_pierce).
 	Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(id)));
 	if (node == nullptr || hit_target_gone2d(node)) {
 		return false;
 	}
-	if (d.wall_mask != 0 && Object::cast_to<Area2D>(node) == nullptr) {
+	if (tuning.wall_mask(d) != 0 && Object::cast_to<Area2D>(node) == nullptr) {
 		const CollisionObject2D *co = Object::cast_to<CollisionObject2D>(node);
-		if (co != nullptr && (co->get_collision_layer() & (uint32_t)d.wall_mask) != 0) {
+		if (co != nullptr && (co->get_collision_layer() & tuning.wall_mask(d)) != 0) {
 			return false; // a wall (a body on wall_mask) stops the beam, it is never a target
 		}
 	}

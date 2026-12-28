@@ -26,6 +26,7 @@
 #include "data/bullet_volley_data2d.hpp"
 #include "data/graze_zone2d.hpp"
 #include "data/laser_sound_data2d.hpp"
+#include "data/shot_modifiers2d.hpp"
 #include "data/sound_mix2d.hpp"
 #include "godot_cpp/classes/array_mesh.hpp"
 #include "godot_cpp/classes/curve.hpp"
@@ -1197,11 +1198,12 @@ public:
 	// The collision mask of what a shot fires (0 = nothing assigned):
 	// BulletFactory2D.set_time_scale_for_mask slows this spawner by it.
 	virtual int64_t shot_collision_mask() const { return 0; }
-	// The pattern is generated (and previewed) from a copy of the knobs that
-	// modify_pattern changed (a bullet spawner's modifiers), never from an
-	// edited knob.
-	virtual bool pattern_modified() const { return false; }
-	virtual void modify_pattern(PatternKnobs2D &knobs) const {}
+	// What a spawner's modifiers do to the pattern and the trigger: the
+	// pattern is generated (and previewed) from a changed copy of the knobs,
+	// never from an edited knob. take_shot_modifiers: the list adds up to `sum`
+	// now; true = the pattern looks different.
+	ShotModifierSum2D shot_modifiers;
+	bool take_shot_modifiers(const ShotModifierSum2D &sum);
 	// The last word on a collected pattern (posed, spun, scaled), for the shot,
 	// collect_spawn_transforms() and the preview alike; middle = the generator.
 	virtual void arrange_slots(const Vector2 &middle, std::vector<Transform2D> &slots) const {}

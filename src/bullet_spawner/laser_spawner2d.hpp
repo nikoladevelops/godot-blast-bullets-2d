@@ -2,6 +2,7 @@
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "data/laser_data2d.hpp"
+#include "data/laser_modifiers2d.hpp"
 
 namespace BlastBullets2D {
 using namespace godot;
@@ -57,6 +58,9 @@ public:
 
 	Ref<LaserData2D> get_laser_data() const { return laser_data; }
 	void set_laser_data(const Ref<LaserData2D> &value);
+	// Upgrades worked into every shot (laser_spawner2d_modifiers.cpp).
+	TypedArray<LaserModifiers2D> get_modifiers() const { return modifiers.entries; }
+	void set_modifiers(const Array &value);
 	OrphanedLasers get_orphaned_lasers() const { return orphaned_lasers; }
 	void set_orphaned_lasers(OrphanedLasers value);
 	int get_max_live_lasers() const { return max_live_lasers; }
@@ -150,6 +154,12 @@ protected:
 
 private:
 	double retarget_time_left = 0.0;
+	ModifierList2D<LaserModifiers2D> modifiers;
+	LaserTuning2D tuning; // what the list makes of each laser right now
+	// Sums the list up; true = the preview looks different.
+	bool sum_modifiers();
+	void sum_modifiers_for_shot();
+	void _on_modifiers_changed();
 	bool aims_at_targets() const;
 	// The aim / target-source mismatch a shot fires with (empty = none); the
 	// runtime warning fires once per mismatched configuration.

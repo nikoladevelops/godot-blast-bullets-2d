@@ -257,9 +257,10 @@ void LaserVolley2D::note_user_code() const {
 	}
 }
 
-void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D> &p_data, const Transform2D *slots, int count, uint64_t owner_id, uint64_t p_anchor_id, const Transform2D &anchor_frame, const Vector2 &anchor_offset, bool p_anchor_frame_pending, const Vector2 &p_inherited_velocity) {
+void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D> &p_data, const Transform2D *slots, int count, uint64_t owner_id, uint64_t p_anchor_id, const Transform2D &anchor_frame, const Vector2 &anchor_offset, bool p_anchor_frame_pending, const Vector2 &p_inherited_velocity, const LaserTuning2D &p_tuning) {
 	inherited_velocity = p_inherited_velocity;
 	forget_own_settings();
+	tuning = p_tuning;
 	factory = p_factory;
 	factory_life = p_factory != nullptr ? p_factory->life_token() : std::shared_ptr<bool>();
 	data = p_data;
@@ -313,6 +314,9 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 		// Readable from the first signal on; set_custom_data replaces it.
 		if (d->custom_data.is_valid()) {
 			custom_data = d->custom_data;
+		}
+		if (Resource *upgraded = Object::cast_to<Resource>(ObjectDB::get_instance(ObjectID(tuning.custom_data_id)))) {
+			custom_data = Ref<Resource>(upgraded);
 		}
 	}
 	anchor_frame_now = relative ? anchor_frame : Transform2D();
@@ -509,10 +513,32 @@ void LaserVolley2D::forget_own_settings() {
 	own_time_scale = 1.0;
 	own_width_scale = 1.0;
 	own_lightning_color = Color(0.0f, 0.0f, 0.0f, 0.0f);
+	tuning = LaserTuning2D();
+}
+
+void LaserVolley2D::set_modifiers(const Array &modifiers) {
+	if (reject_stale_handle("set_modifiers")) {
+		return;
+	}
+	for (int64_t i = 0; i < modifiers.size(); ++i) {
+		if (modifiers[i].get_type() != Variant::NIL && live_object2d<LaserModifiers2D>(modifiers[i]) == nullptr) {
+			UtilityFunctions::push_error("set_modifiers: every entry must be a LaserModifiers2D or null, keeping the old ones.");
+			return;
+		}
+	}
+	tuning = LaserModifierSum2D::of(modifiers).laser;
+	if (phase != PHASE_CHARGING) {
+		prev_width = get_current_width(); // at once, not gliding there from the old one
+	}
+	queue_redraw();
+	// Last: dropping the old custom data may run user code.
+	if (Resource *upgraded = Object::cast_to<Resource>(ObjectDB::get_instance(ObjectID(tuning.custom_data_id)))) {
+		set_custom_data(Ref<Resource>(upgraded));
+	}
 }
 
 double LaserVolley2D::get_full_width() const {
-	return data.is_valid() ? Math::min(data->width * own_width_scale, (double)std::numeric_limits<float>::max()) : 0.0;
+	return data.is_valid() ? Math::min(tuning.width(**data) * own_width_scale, (double)std::numeric_limits<float>::max()) : 0.0;
 }
 
 void LaserVolley2D::graze_arm(const Array &zones, const std::shared_ptr<GrazeDetector2D> &detector) {
@@ -774,11 +800,11 @@ double LaserVolley2D::phase_length(LaserPhase p) const {
 	}
 	switch (p) {
 		case PHASE_CHARGING:
-			return d->charge_sec;
+			return tuning.charge_sec(*d);
 		case PHASE_GROWING:
 			return d->grow_sec;
 		case PHASE_ACTIVE:
-			return active_override >= 0.0 ? active_override : d->active_sec;
+			return active_override >= 0.0 ? active_override : tuning.active_sec(*d);
 		case PHASE_FADING:
 			return d->fade_sec;
 		default:
@@ -1508,6 +1534,7 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_inherited_velocity"), &LaserVolley2D::get_inherited_velocity);
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &LaserVolley2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "time_scale"), &LaserVolley2D::set_time_scale);
+	ClassDB::bind_method(D_METHOD("set_modifiers", "modifiers"), &LaserVolley2D::set_modifiers);
 	ClassDB::bind_method(D_METHOD("get_width_scale"), &LaserVolley2D::get_width_scale);
 	ClassDB::bind_method(D_METHOD("set_width_scale", "width_scale"), &LaserVolley2D::set_width_scale);
 	ClassDB::bind_method(D_METHOD("get_lightning_color"), &LaserVolley2D::get_lightning_color);

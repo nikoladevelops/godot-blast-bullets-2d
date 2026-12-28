@@ -4,6 +4,7 @@
 #include "core/variant_enum_cast2d.hpp"
 #include "data/graze_zone2d.hpp"
 #include "data/laser_data2d.hpp"
+#include "data/laser_modifiers2d.hpp"
 #include "data/laser_sound_data2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/clash_config2d.hpp"
@@ -243,6 +244,11 @@ public:
 	void set_lightning_color(const Color &value);
 	double own_width_scale = 1.0;
 	Color own_lightning_color = Color(0.0f, 0.0f, 0.0f, 0.0f);
+	// The upgrades this laser was fired with (its spawner's modifiers) or got
+	// since: replaces them all, for the rest of this life. The data is read
+	// through them and stays as it is.
+	void set_modifiers(const Array &modifiers);
+	LaserTuning2D tuning;
 	void forget_own_settings(); // every life starts with the defaults
 	double get_full_width() const; // fully grown
 	// Every beam ends exactly at its target, however far, and stays there when
@@ -367,7 +373,7 @@ public:
 	// `anchor_id` (0 = none) from `anchor_frame`. No user code.
 	// anchor_frame_pending: the anchor is outside the tree (no frame yet),
 	// the slots are global poses until it enters.
-	void begin_life(BulletFactory2D *factory, const Ref<LaserData2D> &data, const Transform2D *slots, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const Vector2 &anchor_offset = Vector2(), bool anchor_frame_pending = false, const Vector2 &inherited_velocity = Vector2());
+	void begin_life(BulletFactory2D *factory, const Ref<LaserData2D> &data, const Transform2D *slots, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const Vector2 &anchor_offset = Vector2(), bool anchor_frame_pending = false, const Vector2 &inherited_velocity = Vector2(), const LaserTuning2D &tuning = LaserTuning2D());
 	// Drops everything a life brought (targets, owner, contacts, looks).
 	void release_life();
 	// One factory step. Signals run live inside (user code): the laser
@@ -633,7 +639,7 @@ private:
 	void lay_out_passes(Beam &b, const BeamPose2D &was, double delta);
 	Beam pass_scratch;
 	// How many targets end one line of a beam (0 = none does).
-	static int targets_per_line(const LaserData2D &d);
+	int targets_per_line(const LaserData2D &d) const;
 	bool locks_on() const;
 	// Cuts the beam at its last target and adds the jumps to it and to
 	// r_found. was_hitting: it hit last tick too.
@@ -655,7 +661,7 @@ private:
 	void keep_way(Beam &b, real_t length, const Rect2 *bounds) const;
 	// Targets on a line, nearest first, walls excluded (no user code; the
 	// queries are set up by update_contacts).
-	static bool is_target(const LaserData2D &d, uint64_t id);
+	bool is_target(const LaserData2D &d, uint64_t id) const;
 	void find_targets_on(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const std::vector<Vector2> &line, real_t half_width, std::vector<LaserTarget2D> &r_found);
 	// Adds what the passes first..last meet, halving wherever a box around
 	// them holds a target not found yet: empty space costs one query.

@@ -191,7 +191,7 @@ void LaserData2D::set_wall_mask(int64_t value) {
 }
 
 void LaserData2D::set_reflections(int value) {
-	if (value < 0 || value > 256) {
+	if (value < 0 || value > MAX_REFLECTIONS) {
 		UtilityFunctions::push_error("LaserData2D: reflections must be between 0 and 256 (each one is a ray per tick), keeping the old value.");
 		return;
 	}

@@ -4,12 +4,8 @@
 #include "core/live_object2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "data/bullet_volley_data2d.hpp"
-#include "patterns/pattern_inputs2d.hpp"
-#include "patterns/pattern_knobs2d.hpp"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
-
-#include <cfloat>
 
 using namespace godot;
 
@@ -107,23 +103,6 @@ void BulletModifiers2D::set_bounce_mask(int64_t value) {
 	}
 }
 
-namespace {
-
-// A product that leaves float32 (thousands of stacked scales) stops growing
-// instead of turning a shot into INF or nothing.
-void scale_by(double &total, double value) {
-	const double product = total * value;
-	if (is_finite_real2d(product) && (real_t)product > 0.0f) {
-		total = product;
-	}
-}
-
-int clamp_to_int(int64_t value, int64_t lowest) {
-	return (int)Math::clamp(value, lowest, (int64_t)INT32_MAX);
-}
-
-} // namespace
-
 BulletModifierSum2D BulletModifierSum2D::of(const Array &modifiers) {
 	BulletModifierSum2D sum;
 	const int64_t count = modifiers.size();
@@ -132,14 +111,10 @@ BulletModifierSum2D BulletModifierSum2D::of(const Array &modifiers) {
 		if (each == nullptr || !each->enabled) {
 			continue;
 		}
-		scale_by(sum.bullets_scale, each->bullets_scale);
-		sum.extra_bullets += each->extra_bullets;
-		scale_by(sum.spread_scale, each->spread_scale);
-		sum.min_bullet_angle_degrees = MAX(sum.min_bullet_angle_degrees, each->min_bullet_angle_degrees);
-		scale_by(sum.fire_rate_scale, each->fire_rate_scale);
-		scale_by(sum.size_scale, each->size_scale);
-		scale_by(sum.speed_scale, each->speed_scale);
-		scale_by(sum.life_time_scale, each->life_time_scale);
+		sum.shot.add(each->bullets_scale, each->extra_bullets, each->spread_scale, each->min_bullet_angle_degrees, each->fire_rate_scale);
+		scale_modifier_by(sum.size_scale, each->size_scale);
+		scale_modifier_by(sum.speed_scale, each->speed_scale);
+		scale_modifier_by(sum.life_time_scale, each->life_time_scale);
 		if (each->custom_data.is_valid()) {
 			sum.custom_data_id = each->custom_data->get_instance_id();
 		}
@@ -150,40 +125,15 @@ BulletModifierSum2D BulletModifierSum2D::of(const Array &modifiers) {
 	return sum;
 }
 
-int BulletModifierSum2D::bullets(int amount) const {
-	const int limit = pattern_max_bullets();
-	const double scaled = Math::round((double)amount * bullets_scale); // clamped as a double: an int cast past its range is undefined
-	const int64_t total = (int64_t)Math::clamp(scaled, 1.0, (double)MAX(limit, 1)) + extra_bullets;
-	return (int)Math::clamp(total, (int64_t)1, (int64_t)MAX(limit, 1));
-}
-
-double BulletModifierSum2D::spread(double radians, int amount) const {
-	const double scaled = radians * spread_scale;
-	if (min_bullet_angle_degrees <= 0.0 || amount < 2) {
-		return is_finite_real2d(scaled) ? scaled : radians;
-	}
-	// Never narrower than the smallest angle between two neighbors asks for,
-	// which itself never opens past an even circle.
-	const double wanted = Math::min(Math::deg_to_rad(min_bullet_angle_degrees) * (amount - 1), Math::TAU * (amount - 1) / amount);
-	const double widened = Math::abs(scaled) >= wanted ? scaled : (scaled < 0.0 ? -wanted : wanted);
-	return is_finite_real2d(widened) ? widened : radians;
-}
-
-void BulletModifierSum2D::apply_to_pattern(PatternKnobs2D &knobs) const {
-	knobs.helper_bullets_amount = bullets(knobs.helper_bullets_amount);
-	knobs.helper_fan_spread = spread(knobs.helper_fan_spread, knobs.helper_bullets_amount);
-	knobs.helper_aimed_spread = spread(knobs.helper_aimed_spread, knobs.helper_bullets_amount);
-}
-
 void BulletModifierSum2D::apply_to_data(BulletVolleyData2D &copy) const {
 	if (life_time_scale != 1.0) {
-		scale_by(copy.max_life_time, life_time_scale);
+		scale_modifier_by(copy.max_life_time, life_time_scale);
 		if (!copy.all_bullet_life_times.is_empty()) {
 			PackedFloat64Array scaled = copy.all_bullet_life_times;
 			double *values = scaled.ptrw();
 			for (int64_t i = 0; i < scaled.size(); ++i) {
 				if (values[i] > 0.0) { // an entry that is no lifetime falls back to max_life_time
-					scale_by(values[i], life_time_scale);
+					scale_modifier_by(values[i], life_time_scale);
 				}
 			}
 			copy.all_bullet_life_times = scaled;
@@ -195,16 +145,16 @@ void BulletModifierSum2D::apply_to_data(BulletVolleyData2D &copy) const {
 		}
 	}
 	if (copy.bullet_max_collision_count > 0) { // 0 = no hit ever kills it
-		copy.bullet_max_collision_count = clamp_to_int((int64_t)copy.bullet_max_collision_count + extra_hits, 1);
+		copy.bullet_max_collision_count = clamp_modifier_to_int((int64_t)copy.bullet_max_collision_count + extra_hits, 1);
 	}
 	if (extra_bounces > 0) {
 		const bool bounced_before = copy.bounce_mask != 0;
 		copy.bounce_mask = (int)((uint32_t)copy.bounce_mask | bounce_mask);
 		copy.collision_mask = (int)((uint32_t)copy.collision_mask | bounce_mask);
 		if (!bounced_before) {
-			copy.bounce_max_count = clamp_to_int(extra_bounces, 1);
+			copy.bounce_max_count = clamp_modifier_to_int(extra_bounces, 1);
 		} else if (copy.bounce_max_count > 0) { // 0 = bounces forever
-			copy.bounce_max_count = clamp_to_int((int64_t)copy.bounce_max_count + extra_bounces, 1);
+			copy.bounce_max_count = clamp_modifier_to_int((int64_t)copy.bounce_max_count + extra_bounces, 1);
 		}
 	}
 }

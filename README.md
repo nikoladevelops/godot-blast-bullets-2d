@@ -73,7 +73,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Live pattern preview** | The editor draws a dot and an arrow for every bullet before you press play | `BulletSpawner2D` → Preview |
 | **Shape bursts** | Any pattern as one thing that grows out of a point, turns or closes in and stays itself: heart fireworks, imploding stars | Shape Burst |
 | **Fire timing** | Fire rate, bursts, warning telegraphs, fire budgets, boss phase sequences (`spawn_pattern_list`), one-off shots | Shooting |
-| **Weapon upgrades** | Power-ups as resources: more, bigger, faster, piercing or bouncing bullets and a faster trigger; add them to a gun and take them away again | Bullets, `BulletModifiers2D` |
+| **Weapon upgrades** | Power-ups as resources: more, bigger, faster, piercing or bouncing bullets, lasers that chain and reflect, a faster trigger; add them to a gun and take them away again | Bullets, Lasers, `BulletModifiers2D`, `LaserModifiers2D` |
 | **Spin and movement** | Turning or swinging patterns; a spawner that travels a `Path2D` with easing while it fires, bullets inheriting its motion | Spin, Movement |
 | **Bullet motion** | Speed, acceleration, speed and direction curves, gravity, wobble, spin, `Path2D` movement patterns, per-bullet lifetimes | `BulletVolleyData2D` |
 | **Homing and orbiting** | Bullets that chase a group, a node, the mouse or a point, with turn rate, delay and range; bullets that circle a target | Homing, Orbiting |

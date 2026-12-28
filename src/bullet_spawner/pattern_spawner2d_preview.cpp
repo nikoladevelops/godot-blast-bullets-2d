@@ -1039,9 +1039,9 @@ void PatternSpawner2D::rebuild_preview_body() {
 			};
 			sink.track = &track;
 			sink.closed = &track_closed;
-			if (pattern_modified()) {
+			if (shot_modifiers.changes_pattern()) {
 				PatternKnobs2D knobs = *this;
-				modify_pattern(knobs);
+				shot_modifiers.apply_to_pattern(knobs);
 				knobs.build_preview_track(track_in, sink);
 			} else {
 				build_preview_track(track_in, sink);

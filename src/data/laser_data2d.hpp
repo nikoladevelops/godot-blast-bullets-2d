@@ -78,6 +78,7 @@ public:
 	// Walls (rays): the beam stops at the first wall of wall_mask, or
 	// reflects off `reflections` walls first.
 	int64_t wall_mask = 0;
+	static constexpr int MAX_REFLECTIONS = 256; // each one is a ray per tick
 	int reflections = 0;
 	// Hits (shape queries on collision_mask, every tick of a hitting phase).
 	int64_t collision_mask = 1;

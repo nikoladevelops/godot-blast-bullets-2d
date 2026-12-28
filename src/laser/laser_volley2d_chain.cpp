@@ -19,8 +19,8 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
-int LaserVolley2D::targets_per_line(const LaserData2D &d) {
-	return d.chain_jumps > 0 ? 1 : d.pierce_limit;
+int LaserVolley2D::targets_per_line(const LaserData2D &d) const {
+	return tuning.chain_jumps(d) > 0 ? 1 : tuning.pierce_limit(d);
 }
 
 void LaserVolley2D::strike_at(const Vector2 &at, uint64_t target_id) {
@@ -45,7 +45,7 @@ void LaserVolley2D::end_at_targets(const LaserData2D &d, PhysicsDirectSpaceState
 		b.chain.clear();
 		return;
 	}
-	if (d.chain_jumps > 0 && b.has_target && !b.target_is_point && locks_on()) {
+	if (tuning.chain_jumps(d) > 0 && b.has_target && !b.target_is_point && locks_on()) {
 		// It strikes the target it locked on to, whoever stands before it.
 		const auto locked = std::find_if(r_found.begin(), r_found.end(), [&b](const LaserTarget2D &f) { return f.id == b.target_id; });
 		if (locked != r_found.end()) {
@@ -59,7 +59,7 @@ void LaserVolley2D::end_at_targets(const LaserData2D &d, PhysicsDirectSpaceState
 		b.cut_at = r_found.back().dist;
 		cut_beam(b, b.cut_at);
 	}
-	if (d.chain_jumps > 0) {
+	if (tuning.chain_jumps(d) > 0) {
 		jump_on(d, space, b, r_found);
 	} else {
 		b.chain.clear();
@@ -81,7 +81,7 @@ void LaserVolley2D::jump_on(const LaserData2D &d, PhysicsDirectSpaceState2D *spa
 	chain_ids.insert(r_found.front().id);
 	real_t look = (real_t)d.chain_range;
 	const size_t first = b.points.size() - 1;
-	const int jumps = d.pierce_limit > 0 ? Math::min(d.chain_jumps, d.pierce_limit - 1) : d.chain_jumps;
+	const int jumps = d.pierce_limit > 0 ? Math::min(tuning.chain_jumps(d), tuning.pierce_limit(d) - 1) : tuning.chain_jumps(d);
 	real_t left = d.extend_speed > 0.0 ? b.chain_reach : std::numeric_limits<real_t>::max();
 	while ((int)b.chain.size() <= jumps && left > (real_t)0.0) {
 		uint64_t followed_by = 0; // who came after this one last tick
@@ -130,13 +130,13 @@ void LaserVolley2D::add_link(Beam &b, const ChainLink2D &link) {
 }
 
 bool LaserVolley2D::jump_is_free(const LaserData2D &d, PhysicsDirectSpaceState2D *space, const Vector2 &from, const Vector2 &to) {
-	if (d.wall_mask == 0 || from == to) {
+	if (tuning.wall_mask(d) == 0 || from == to) {
 		return true;
 	}
 	if (ray_query.is_null()) {
 		ray_query.instantiate();
 	}
-	ray_query->set_collision_mask((uint32_t)d.wall_mask);
+	ray_query->set_collision_mask(tuning.wall_mask(d));
 	ray_query->set_collide_with_bodies(true);
 	ray_query->set_collide_with_areas(false);
 	ray_query->set_hit_from_inside(false);

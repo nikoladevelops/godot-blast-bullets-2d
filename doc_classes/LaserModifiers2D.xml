@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LaserModifiers2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Upgrades for a laser spawner: more, wider, longer, faster beams that pierce, chain and reflect, and a faster trigger.
+	</brief_description>
+	<description>
+		Changes the shots of every [LaserSpawner2D] that lists it in [member LaserSpawner2D.modifiers], without touching the spawner's own settings or its [LaserData2D]: a weapon upgrade, a timed power-up, a difficulty setting. Take it out of the list (or switch [member enabled] off) and the plain laser is back. It is to lasers what [BulletModifiers2D] is to bullets.
+Several modifiers stack: scales multiply, extras add up, the widest [member min_beam_angle_degrees] and the last [member custom_data] win. The same resource twice counts twice, and several spawners may share one.
+A laser carries what the list said when it was fired: an edit counts from the next shot. Edits of the laser data itself still reach the lasers in flight, times their upgrades. The spawner's preview draws the modified beams, and a [BulletTurret2D] leads with the modified speed. For one laser alone (a [method BulletFactory2D.spawn_laser] of your own) see [method LaserVolley2D.set_modifiers].
+Every accepted change emits [signal Resource.changed]. Nothing is copied: a laser reads its data through its upgrades.
+[codeblock]
+var storm_coil := LaserModifiers2D.new()
+
+func _ready() -&gt; void:
+    storm_coil.extra_chain_jumps = 2
+    storm_coil.width_scale = 1.5
+
+func _on_upgrade_picked() -&gt; void:
+    $LaserSpawner2D.modifiers.append(storm_coil)
+[/codeblock]
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="active_time_scale" type="float" setter="set_active_time_scale" getter="get_active_time_scale" default="1.0">
+			Multiplies [member LaserData2D.active_sec], how long the laser hits. A laser that fires until it is ended still does. Must be finite and &gt; 0.
+		</member>
+		<member name="beams_scale" type="float" setter="set_beams_scale" getter="get_beams_scale" default="1.0">
+			Multiplies [member LaserSpawner2D.helper_bullets_amount], the beams of a shot (rounded, before [member extra_beams] is added). At least one is always left. Sources whose beams come from nodes, a list or the spawner itself (Self, Children, Custom) keep their own number. Must be finite and &gt; 0.
+		</member>
+		<member name="charge_time_scale" type="float" setter="set_charge_time_scale" getter="get_charge_time_scale" default="1.0">
+			Multiplies [member LaserData2D.charge_sec], the harmless warning before the laser fires. 0 fires at once, whatever the other modifiers say. Must be finite and &gt;= 0.
+		</member>
+		<member name="custom_data" type="Resource" setter="set_custom_data" getter="get_custom_data">
+			Replaces the custom data of the lasers ([member LaserData2D.custom_data]): the damage, element or owner your hit handler reads. The last modifier in the list that has one wins; empty = the laser data's own.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Off, this modifier counts for nothing, as if it were not in the list.
+		</member>
+		<member name="extra_beams" type="int" setter="set_extra_beams" getter="get_extra_beams" default="0">
+			Added to the pattern's number of beams after [member beams_scale]; negative takes beams away, down to one.
+		</member>
+		<member name="extra_chain_jumps" type="int" setter="set_extra_chain_jumps" getter="get_extra_chain_jumps" default="0">
+			How many more targets a beam jumps to ([member LaserData2D.chain_jumps]), each within [member LaserData2D.chain_range] of the last. It also teaches a beam that does not chain yet; bolts and curvy lasers never do. Must be &gt;= 0.
+		</member>
+		<member name="extra_pierces" type="int" setter="set_extra_pierces" getter="get_extra_pierces" default="0">
+			How many more targets a laser goes through ([member LaserData2D.pierce_limit]). Negative takes some away, down to one. A laser that passes through every target (0) still does.
+		</member>
+		<member name="extra_reflections" type="int" setter="set_extra_reflections" getter="get_extra_reflections" default="0">
+			How many more walls a laser reflects off ([member LaserData2D.reflections], 256 at most): the layers in [member reflect_mask] and the walls it already knows ([member LaserData2D.wall_mask]). Must be &gt;= 0.
+		</member>
+		<member name="fire_rate_scale" type="float" setter="set_fire_rate_scale" getter="get_fire_rate_scale" default="1.0">
+			Multiplies how often the spawner fires: the shoot interval (with its random range and reload jitter) and the burst interval are divided by it, never below a millisecond. A change counts at once, also in the middle of a wait. Must be finite and &gt; 0.
+		</member>
+		<member name="hit_rate_scale" type="float" setter="set_hit_rate_scale" getter="get_hit_rate_scale" default="1.0">
+			How much more often a laser hits what stays in it: [member LaserData2D.hit_interval_sec] is divided by it. A laser that hits a target once (0) still does. Must be finite and &gt; 0.
+		</member>
+		<member name="length_scale" type="float" setter="set_length_scale" getter="get_length_scale" default="1.0">
+			Multiplies [member LaserData2D.length]: how far a beam reaches, how long the body of a bolt or a curvy laser is. A strike ([method BulletFactory2D.strike_lightning]) ends at its target as before. Must be finite and &gt; 0.
+		</member>
+		<member name="min_beam_angle_degrees" type="float" setter="set_min_beam_angle_degrees" getter="get_min_beam_angle_degrees" default="0.0">
+			The smallest angle between two neighboring beams of a Fan or Aimed pattern: a narrower pattern opens until they are this far apart (never past an even circle). The widest value in the list wins. 0 = off. Must be between 0 and 360.
+		</member>
+		<member name="reflect_mask" type="int" setter="set_reflect_mask" getter="get_reflect_mask" default="0">
+			The physics layers of walls that lasers with [member extra_reflections] reflect off, on top of their own [member LaserData2D.wall_mask]. Like every wall they stop a laser that has no reflection left. Counts only while [member extra_reflections] is above 0. Must be between 0 and 4294967295.
+		</member>
+		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
+			Multiplies [member LaserData2D.speed], the flight of bolts and curvy lasers. Beams have none. Must be finite and &gt; 0.
+		</member>
+		<member name="spread_scale" type="float" setter="set_spread_scale" getter="get_spread_scale" default="1.0">
+			Multiplies the angle a Fan or Aimed pattern opens. Other patterns have no such angle and ignore it. Must be finite and &gt; 0.
+		</member>
+		<member name="width_scale" type="float" setter="set_width_scale" getter="get_width_scale" default="1.0">
+			Multiplies [member LaserData2D.width]: what the laser hits, grazes and draws with. The warning line keeps its width. Must be finite and &gt; 0.
+		</member>
+	</members>
+</class>

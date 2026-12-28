@@ -614,11 +614,7 @@ void BulletSpawner2D::append_payload_warnings(PackedStringArray &out) const {
 	} else if (spawn_data->shown_frames().is_null() && spawn_data->mesh.is_null()) {
 		out.push_back("spawn_data has no sprite_frames (or mesh): bullets will be invisible.");
 	}
-	for (int64_t i = 0; i < modifiers.size(); ++i) {
-		if (live_object2d<BulletModifiers2D>(modifiers[i]) == nullptr) {
-			out.push_back("modifiers[" + String::num_int64(i) + "] is empty.");
-		}
-	}
+	modifiers.append_warnings(out);
 }
 
 void BulletSpawner2D::append_half_configured(uint32_t &r_bits, std::vector<String> &r_texts) const {

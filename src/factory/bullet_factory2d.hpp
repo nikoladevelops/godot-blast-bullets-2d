@@ -35,6 +35,7 @@
 #include "data/bullet_volley_data2d.hpp"
 #include "data/effect_layer_data2d.hpp"
 #include "data/laser_data2d.hpp"
+#include "data/laser_modifiers2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/bullet_crowd2d.hpp"
 #include "factory/clash_solver2d.hpp"
@@ -157,7 +158,7 @@ public:
 	// anchor and its frame at fire time. Validated like spawn_laser.
 	// anchor_offset: a world shift already in `transforms` that a following
 	// laser keeps apart from its anchor-local slots (the spawn offset).
-	LaserVolley2D *spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset = Vector2(), bool anchor_frame_pending = false, const Vector2 &inherited_velocity = Vector2());
+	LaserVolley2D *spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset = Vector2(), bool anchor_frame_pending = false, const Vector2 &inherited_velocity = Vector2(), const LaserTuning2D &tuning = LaserTuning2D());
 	Array get_active_lasers() const;
 	int get_active_laser_count() const;
 	// Ends every firing laser (fading, or at once). Safe from handlers.

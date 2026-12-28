@@ -5,80 +5,30 @@
 // the spawn data (shot_prepare). The user's resources are never written.
 
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
-#include "core/live_object2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
-#include "core/user_code_scope2d.hpp"
 
 using namespace godot;
 
 namespace BlastBullets2D {
 
-TypedArray<BulletModifiers2D> BulletSpawner2D::get_modifiers() const {
-	return modifiers;
-}
-
 void BulletSpawner2D::set_modifiers(const Array &value) {
-	TypedArray<BulletModifiers2D> entries;
-	for (int64_t i = 0; i < value.size(); ++i) {
-		const Variant &entry = value[i];
-		if (entry.get_type() == Variant::NIL) {
-			entries.push_back(Variant());
-			continue;
-		}
-		BulletModifiers2D *each = live_object2d<BulletModifiers2D>(entry);
-		if (each == nullptr) {
-			UtilityFunctions::push_error("BulletSpawner2D: modifiers entries must be BulletModifiers2D or null, keeping the old value.");
-			return;
-		}
-		entries.push_back(Ref<BulletModifiers2D>(each));
-	}
-	connect_modifiers(false);
-	// Dropping the old list may destroy a script resource whose PREDELETE
-	// frees this spawner: held across the store, dropped here, and nothing
-	// below reads `this` when that happened (see set_graze_zones).
-	const uint64_t self_id = get_instance_id();
-	{
-		const TypedArray<BulletModifiers2D> previous = modifiers;
-		modifiers = entries;
-	}
-	if (user_code_freed2d(this, self_id)) {
+	bool freed = false;
+	if (!modifiers.replace(this, value, callable_mp_safe(this, &BulletSpawner2D::_on_modifiers_changed), freed)) {
+		UtilityFunctions::push_error("BulletSpawner2D: modifiers entries must be BulletModifiers2D or null, keeping the old value.");
 		return;
 	}
-	connect_modifiers(true);
-	_on_modifiers_changed();
-}
-
-void BulletSpawner2D::connect_modifiers(bool connect) {
-	const Callable on_changed = callable_mp_safe(this, &BulletSpawner2D::_on_modifiers_changed);
-	const StringName changed("changed");
-	for (int64_t i = 0; i < modifiers.size(); ++i) {
-		BulletModifiers2D *each = live_object2d<BulletModifiers2D>(modifiers[i]);
-		if (each == nullptr) {
-			continue;
-		}
-		const bool connected = each->is_connected(changed, on_changed);
-		if (connect && !connected) { // the same resource twice stacks, but reports once
-			each->connect(changed, on_changed);
-		} else if (!connect && connected) {
-			each->disconnect(changed, on_changed);
-		}
+	if (!freed) {
+		_on_modifiers_changed();
 	}
 }
 
 uint32_t BulletSpawner2D::sum_modifiers() {
-	const BulletModifierSum2D sum = modifiers.is_empty() ? BulletModifierSum2D() : BulletModifierSum2D::of(modifiers);
-	uint32_t changed = 0;
-	if (!sum.same_pattern(modifier_sum)) {
-		changed |= MODIFIED_PATTERN;
-	}
-	if (sum.size_scale != modifier_sum.size_scale) {
+	const double size_before = modifier_sum.size_scale;
+	modifier_sum = modifiers.entries.is_empty() ? BulletModifierSum2D() : BulletModifierSum2D::of(modifiers.entries);
+	uint32_t changed = take_shot_modifiers(modifier_sum.shot) ? MODIFIED_PATTERN : 0;
+	if (modifier_sum.size_scale != size_before) {
 		changed |= MODIFIED_SIZE;
-	}
-	modifier_sum = sum;
-	if (cadence.fire_rate != sum.fire_rate_scale) {
-		cadence.fire_rate = sum.fire_rate_scale;
-		cadence.clamp_wait_to_settings(); // a faster trigger never waits out the old, longer interval
 	}
 	return changed;
 }

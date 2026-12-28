@@ -159,7 +159,7 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 	b.length_now = 0.0;
 	const LaserData2D *d = data.ptr();
 	PhysicsDirectSpaceState2D *space = nullptr;
-	if (d != nullptr && d->wall_mask != 0 && factory != nullptr) {
+	if (d != nullptr && tuning.wall_mask(*d) != 0 && factory != nullptr) {
 		RID space_rid = factory->physics_space;
 		if (!space_rid.is_valid() && is_inside_tree() && get_world_2d().is_valid()) {
 			space_rid = get_world_2d()->get_space();
@@ -171,7 +171,7 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 	Vector2 p = from;
 	Vector2 dir = dir_of(direction);
 	real_t remaining = length;
-	int reflections_left = d != nullptr ? d->reflections : 0;
+	int reflections_left = d != nullptr ? tuning.reflections(*d) : 0;
 	for (int step = 0; step < 1 + 256 && remaining > (real_t)0.0; ++step) {
 		Vector2 end = p + dir * remaining;
 		if (!end.is_finite()) {
@@ -190,7 +190,7 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 			if (ray_query.is_null()) {
 				ray_query.instantiate();
 			}
-			ray_query->set_collision_mask((uint32_t)d->wall_mask);
+			ray_query->set_collision_mask(tuning.wall_mask(*d));
 			ray_query->set_collide_with_bodies(true);
 			ray_query->set_collide_with_areas(false);
 			ray_query->set_hit_from_inside(false);
@@ -323,12 +323,12 @@ void LaserVolley2D::update_beam_geometry(Beam &b, double delta) {
 			return; // bolts and curvy lasers build their own geometry (step_head)
 		}
 		// Before launch: the warning shows where the head will go.
-		trace_walls(b, b.muzzle, b.angle, (real_t)d->length);
+		trace_walls(b, b.muzzle, b.angle, (real_t)tuning.length(*d));
 		b.head = b.muzzle;
 		return;
 	}
 	// Extension: the warning line shows the whole path; the beam grows into it.
-	real_t max_length = strikes ? std::numeric_limits<real_t>::max() : (real_t)d->length;
+	real_t max_length = strikes ? std::numeric_limits<real_t>::max() : (real_t)tuning.length(*d);
 	if (locks_on()) {
 		if (tracking_now) {
 			b.lock_length = has_target ? Math::min(max_length, segment_length2d(b.muzzle, target)) : (real_t)-1.0;
@@ -398,13 +398,13 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 		// exact path the head took).
 		b.wave_clock += delta;
 		real_t wave = 0.0;
-		if (curvy && d->wave_amplitude > 0.0 && d->wave_frequency > 0.0 && d->speed > 0.0) {
+		if (curvy && d->wave_amplitude > 0.0 && d->wave_frequency > 0.0 && tuning.speed(*d) > 0.0) {
 			const double omega = Math::TAU * d->wave_frequency;
 			// The lateral velocity of A sin(wt) is A w cos(wt): turn the move by it.
-			wave = (real_t)Math::atan2(d->wave_amplitude * omega * Math::cos(omega * b.wave_clock), d->speed);
+			wave = (real_t)Math::atan2(d->wave_amplitude * omega * Math::cos(omega * b.wave_clock), tuning.speed(*d));
 		}
 		PhysicsDirectSpaceState2D *space = nullptr;
-		if (d->wall_mask != 0 && factory != nullptr) {
+		if (tuning.wall_mask(*d) != 0 && factory != nullptr) {
 			RID space_rid = factory->physics_space;
 			if (!space_rid.is_valid() && is_inside_tree() && get_world_2d().is_valid()) {
 				space_rid = get_world_2d()->get_space();
@@ -414,7 +414,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 				if (ray_query.is_null()) {
 					ray_query.instantiate();
 				}
-				ray_query->set_collision_mask((uint32_t)d->wall_mask);
+				ray_query->set_collision_mask(tuning.wall_mask(*d));
 				ray_query->set_collide_with_bodies(true);
 				ray_query->set_collide_with_areas(false);
 				ray_query->set_hit_from_inside(false);
@@ -426,7 +426,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 		Vector2 to = b.head;
 		double left = 1.0; // of this tick's flight
 		while (true) {
-			to = from + (dir_of(b.heading + wave) * (real_t)(d->speed * delta) + b.drift * (real_t)delta) * (real_t)left;
+			to = from + (dir_of(b.heading + wave) * (real_t)(tuning.speed(*d) * delta) + b.drift * (real_t)delta) * (real_t)left;
 			if (!to.is_finite()) {
 				to = from;
 			}
@@ -451,7 +451,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 			b.head_extendable = false; // the wall point stays a corner
 			// The live reflections value decides each wall (like a beam's
 			// trace): an edit in flight reaches the head.
-			if (b.bounces_used >= d->reflections) {
+			if (b.bounces_used >= tuning.reflections(*d)) {
 				b.pinned = true;
 				b.blocked = true;
 				b.wall_point = q;
@@ -492,16 +492,17 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 	// The body: the newest `length` px of the path, tail first (the head is
 	// its end: get_beam_end, the tip frames). The tail point is moved onto
 	// the cut, so the kept trail is exactly `length` long.
+	const real_t length = (real_t)tuning.length(*d);
 	size_t first = b.trail.size() - 1;
 	real_t total = 0.0;
 	while (first > 0) {
 		const real_t seg = segment_length2d(b.trail[first], b.trail[first - 1]);
-		if (total + seg >= (real_t)d->length) {
-			const real_t keep = (real_t)d->length - total;
+		if (total + seg >= length) {
+			const real_t keep = length - total;
 			if (seg > (real_t)0.0) {
 				b.trail[first - 1] = b.trail[first] + (b.trail[first - 1] - b.trail[first]) * (keep / seg);
 			}
-			total = (real_t)d->length;
+			total = length;
 			--first;
 			break;
 		}
@@ -520,7 +521,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 	const bool bounded = !d->ignore_despawn_bounds && factory != nullptr && factory->get_despawn_bounds_enabled();
 	const Rect2 bounds = bounded ? factory->get_despawn_bounds_rect() : Rect2();
 	b.leaving = bounded && !bounds.has_point(b.points.front()) && !bounds.has_point(b.points.back());
-	keep_way(b, (real_t)d->length, &bounds);
+	keep_way(b, length, &bounds);
 }
 
 // ---- Contacts -----------------------------------------------------------------------------
@@ -708,7 +709,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 	if (!ended.empty() && !hitting_phase()) {
 		return drop_unstarted();
 	}
-	const double interval = d->hit_interval_sec;
+	const double interval = tuning.hit_interval_sec(*d);
 	for (size_t k = 0; k < beams[beam_index].contacts.size(); ++k) {
 		// Re-read through the index: a handler may have rebuilt the vector.
 		Contact c = beams[beam_index].contacts[k];
@@ -752,7 +753,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 				self.pierced_ids.push_back(c.id);
 				++self.pierced_total;
 			}
-			if (!is_beam && d->pierce_limit > 0 && self.pierced_total >= d->pierce_limit) {
+			if (!is_beam && d->pierce_limit > 0 && self.pierced_total >= tuning.pierce_limit(*d)) {
 				self.spent = true;
 			}
 		}

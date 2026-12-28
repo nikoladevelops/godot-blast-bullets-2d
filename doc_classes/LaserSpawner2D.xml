@@ -918,6 +918,9 @@
 		<member name="max_volleys" type="int" setter="set_max_volleys" getter="get_max_volleys" default="-1">
 			Auto-shooting stops after this many volleys. -1 is infinite, 0 disables auto-shooting ([method shoot_once] still works). Lowering the cap below the fired count emits [signal shooting_stopped] (raising it back emits [signal shooting_started]); [signal shooting_finished] fires once from the volley that trips the cap, so a volley_fired handler that lowers the cap never double-fires it. Untouched by [method fire_n_volleys].
 		</member>
+		<member name="modifiers" type="LaserModifiers2D[]" setter="set_modifiers" getter="get_modifiers" default="[]">
+			Upgrades worked into every shot: more beams, wider, longer, faster, piercing, chaining or reflecting ones, a faster trigger. See [LaserModifiers2D] for how they stack. The spawner's settings and [member laser_data] stay as they are. The list is read at every shot, so [code]modifiers.append(upgrade)[/code] and [code]modifiers.erase(upgrade)[/code] work as well as assigning a new array. Empty entries count for nothing (a setup warning names them); anything that is not a [LaserModifiers2D] is refused.
+		</member>
 		<member name="movement_autostart" type="bool" setter="set_movement_autostart" getter="get_movement_autostart" default="true">
 			Start moving automatically on ready, and when [member movement_enabled] is switched on at runtime (switched on while the spawner is out of the tree, it starts when the spawner enters it again). Off: call [method movement_play] yourself.
 		</member>

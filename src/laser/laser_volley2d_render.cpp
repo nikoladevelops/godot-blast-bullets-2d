@@ -580,7 +580,7 @@ void LaserVolley2D::_draw() {
 	std::vector<BeamDrawFrame2D> &frames = draw_frames_scratch();
 	std::vector<LookMark2D> &marks = look_marks_scratch();
 	if (phase == PHASE_CHARGING) {
-		if (d->charge_sec > 0.0 && d->warning_width > 0.0) {
+		if (tuning.charge_sec(*d) > 0.0 && d->warning_width > 0.0) {
 			std::vector<Vector2> pts;
 			for (const Beam &b : beams) {
 				if (b.spent) {
@@ -705,7 +705,7 @@ Array LaserVolley2D::debug_get_draw_state(double fraction) const {
 			line.push_back(p);
 		}
 		s["points"] = line;
-		s["warning"] = charging && d->charge_sec > 0.0 && d->warning_width > 0.0;
+		s["warning"] = charging && tuning.charge_sec(*d) > 0.0 && d->warning_width > 0.0;
 		s["width"] = charging ? (real_t)0.0 : draw_width(f);
 		s["body_width"] = charging ? (real_t)0.0 : draw_width(f) * (real_t)d->body_width_scale;
 		s["color"] = d->modulate;
