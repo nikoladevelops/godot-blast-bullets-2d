@@ -1621,8 +1621,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::batch_flush_instance_transforms() {
 		}
 		write_multimesh_transform2d(w + i * stride, t);
 	}
-
-	multi->set_buffer(batch_buffer);
+	upload_drawing();
 }
 
 _ALWAYS_INLINE_ void BulletVolley2D::apply_direction_curve_texture_rotation_if_needed(Vector2 &curr_bullet_direction, Transform2D &curr_bullet_transf, double delta, const BulletCurvesData2D *curves_data) const {

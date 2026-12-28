@@ -126,14 +126,7 @@ void BulletVolley2D::set_up_bullet_instances(const BulletVolleyData2D &data) {
 		if (colors_enabled) {
 			seed_bullet_colors(data, colors_span, batch_w);
 		}
-		multi->set_buffer(batch_buffer);
-	} else if (multi.is_valid()) {
-		// Instance count not set up yet (never expected): per-instance
-		// fallback so the bullets are never drawn at stale poses.
-		const int n = MIN(amount_bullets, (int)multi->get_instance_count());
-		for (int i = 0; i < n; ++i) {
-			multi->set_instance_transform_2d(i, to_local_for_multimesh(all_cached_instance_transforms[i]));
-		}
+		upload_drawing();
 	}
 	cull_newborn_shapes();
 	attach_area_to_space();
@@ -149,7 +142,7 @@ void BulletVolley2D::generate_multimesh() {
 }
 
 void BulletVolley2D::set_up_multimesh(int new_instance_count, const Ref<Mesh> &new_mesh, Vector2 new_texture_size, bool use_colors) {
-	set_up_colors_format(use_colors);
+	set_up_instance_format(use_colors);
 	if (new_mesh.is_valid()) {
 		if (multi->get_mesh() != new_mesh) {
 			multi->set_mesh(new_mesh);

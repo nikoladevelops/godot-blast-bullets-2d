@@ -3,6 +3,7 @@
 // use_physics_interpolation is on.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/safe_callable2d.hpp"
 
 #include <cstdint>
 #include <vector>
@@ -10,6 +11,50 @@
 using namespace godot;
 
 namespace BlastBullets2D {
+
+void BulletVolley2D::draw_bullet(int bullet_index) {
+	if ((int)batch_buffer.size() != amount_bullets * buffer_stride) {
+		return;
+	}
+	write_multimesh_transform2d(batch_buffer.ptrw() + bullet_index * buffer_stride, to_local_for_multimesh(all_cached_instance_transforms[(size_t)bullet_index]));
+	queue_upload();
+}
+
+void BulletVolley2D::hide_bullet(int bullet_index) {
+	if ((int)batch_buffer.size() != amount_bullets * buffer_stride) {
+		return;
+	}
+	// The transform only: a parked bullet woken later keeps its color.
+	float *w = batch_buffer.ptrw() + bullet_index * buffer_stride;
+	std::fill(w, w + 8, 0.0f);
+	queue_upload();
+}
+
+void BulletVolley2D::queue_upload() {
+	drawing_changed = true;
+	if (upload_queued) {
+		return;
+	}
+	upload_queued = true;
+	if (bullet_factory != nullptr && factory_alive() && bullet_factory->upload_after_sweep(get_cached_instance_id())) {
+		return;
+	}
+	callable_mp_safe(this, &BulletVolley2D::upload_queued_drawing).call_deferred();
+}
+
+void BulletVolley2D::upload_queued_drawing() {
+	upload_queued = false;
+	// A hidden volley (drained, pooled) waits for its wake or its next life.
+	if (drawing_changed && is_active && multi.is_valid() && multi->get_instance_count() == amount_bullets) {
+		upload_drawing();
+	}
+}
+
+// Runs no user code.
+void BulletVolley2D::upload_drawing() {
+	multi->set_buffer(batch_buffer);
+	drawing_changed = false;
+}
 
 void BulletVolley2D::interpolate_bullet_visuals(double fraction_override) {
 	if (!bullet_factory || !bullet_factory->use_physics_interpolation) {
@@ -51,7 +96,7 @@ void BulletVolley2D::interpolate_bullet_visuals(double fraction_override) {
 		}
 		write_multimesh_transform2d(w + i * stride, t);
 	}
-	multi->set_buffer(batch_buffer);
+	upload_drawing();
 	const auto &active_bullet_indexes = all_bullets_enabled_set.get_active_indexes();
 	// The attachment write below emits NOTIFICATION_TRANSFORM_CHANGED, which is
 	// user code: its handler may free this volley/factory or mutate the active

@@ -51,7 +51,7 @@ void BulletVolley2D::teleport_bullet_to(int bullet_index, const Vector2 &new_ori
 
 	sync_shape_transform_from_instance(bullet_index, curr_bullet_transf);
 	if (all_bullets_enabled_set.contains(bullet_index)) {
-		multi->set_instance_transform_2d(bullet_index, to_local_for_multimesh(curr_bullet_transf));
+		draw_bullet(bullet_index);
 	}
 	// Trail layers ride the bullet now, not on the next tick (a paused
 	// factory has none): no-op without trail layers.

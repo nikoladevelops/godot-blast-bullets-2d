@@ -274,6 +274,18 @@ public:
 	// fraction_override < 0: the engine's physics interpolation fraction.
 	void interpolate_bullet_visuals(double fraction_override = -1.0);
 	_ALWAYS_INLINE_ void batch_flush_instance_transforms();
+	// One bullet drawn where it is now, or not at all. Written into
+	// batch_buffer, which always holds what is shown, and uploaded once for
+	// everything that changed: never one instance at a time (the first
+	// set_instance_* call after an upload makes Godot read the whole buffer
+	// back from the graphics card and wait for it).
+	void draw_bullet(int bullet_index);
+	void hide_bullet(int bullet_index);
+	void queue_upload(); // at the end of the running sweep, else of this step
+	void upload_queued_drawing();
+	void upload_drawing();
+	bool drawing_changed = false; // batch_buffer holds more than Godot was given
+	bool upload_queued = false;
 	void update_all_previous_transforms_for_interpolation();
 
 	// Updates interpolation data for physics
@@ -1044,7 +1056,7 @@ public:
 	// one (Godot refuses the switch while instances exist, so the count is
 	// dropped first). Factory spawns pop a volley of the right format by
 	// pool key; only a direct enable_volley() ever switches.
-	void set_up_colors_format(bool use_colors);
+	void set_up_instance_format(bool use_colors);
 	// Seeds every instance's color into the batch buffer: from the span when
 	// the factory passed one, else from the data (strict or tiled; white
 	// where no entry covers a bullet).

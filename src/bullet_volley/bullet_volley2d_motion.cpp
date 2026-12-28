@@ -17,7 +17,7 @@ void BulletVolley2D::present_bullet_transform(int bullet_index, const Vector2 &a
 	const Transform2D &transf = all_cached_instance_transforms[bullet_index];
 	sync_shape_transform_from_instance(bullet_index, transf);
 	if (all_bullets_enabled_set.contains(bullet_index)) {
-		multi->set_instance_transform_2d(bullet_index, to_local_for_multimesh(transf));
+		draw_bullet(bullet_index);
 	}
 	write_trail_instances(bullet_index); // trails ride the new pose at once (see teleport_bullet_to)
 	carry_attachment_with_transform(bullet_index, transf, attachment_delta);

@@ -195,6 +195,16 @@ double BulletFactory2D::get_drawn_fraction() const {
 	return is_factory_processing_bullets && is_inside_tree() && can_process() ? Engine::get_singleton()->get_physics_interpolation_fraction() : last_drawn_fraction;
 }
 
+void BulletFactory2D::upload_volleys() {
+	for (const uint64_t id : volleys_to_upload) {
+		BulletVolley2D *volley = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(id)));
+		if (volley != nullptr) {
+			volley->upload_queued_drawing();
+		}
+	}
+	volleys_to_upload.clear();
+}
+
 void BulletFactory2D::interpolate_volleys() {
 	// Interpolation only reads, but a re-entrant free/reset mid-loop mutates
 	// all_volleys under iteration; resolving by id keeps a swap-remove from
@@ -783,6 +793,7 @@ void BulletFactory2D::native_physics_process(double delta) {
 			if (life != nullptr && *life) {
 				factory->is_iterating_bullets = false;
 				factory->sweep_running = false;
+				factory->upload_volleys();
 			}
 		}
 	} iteration_scope{ this, life };

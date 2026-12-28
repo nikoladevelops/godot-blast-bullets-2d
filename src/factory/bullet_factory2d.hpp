@@ -1226,6 +1226,16 @@ private:
 	// The whole sweep (ticks AND the post-tick passes: clashes, split and
 	// emitter flushes): a handler there never starts a nested sweep.
 	bool sweep_running = false;
+	// Volleys that changed a single bullet's drawing during the sweep: each
+	// uploads once when the sweep ends, whichever way it does.
+	std::vector<uint64_t> volleys_to_upload;
+	bool upload_after_sweep(uint64_t volley_id) {
+		if (sweep_running) {
+			volleys_to_upload.push_back(volley_id);
+		}
+		return sweep_running;
+	}
+	void upload_volleys();
 
 	// Reusable per-frame iteration buffers (dense-index + the pointer that
 	// occupied that index when the snapshot was taken). Avoid 2-4 heap

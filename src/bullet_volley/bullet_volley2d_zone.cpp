@@ -233,7 +233,7 @@ void BulletVolley2D::put_on_way(int bullet_index, const Vector2 &at) {
 // The volley was drawn before the zones looked at it.
 void BulletVolley2D::show_moved_bullet(int bullet_index) {
 	if (bullet_factory == nullptr || !bullet_factory->use_physics_interpolation) {
-		multi->set_instance_transform_2d(bullet_index, to_local_for_multimesh(all_cached_instance_transforms[(size_t)bullet_index]));
+		draw_bullet(bullet_index);
 	}
 	write_trail_instances(bullet_index);
 }

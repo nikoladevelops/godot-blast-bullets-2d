@@ -80,3 +80,58 @@ func test_spawner_native_shot_buffer() -> void:
 	var expected: Array = sp.collect_spawn_transforms()
 	for i in v.get_amount_bullets():
 		assert_almost_eq(v.get_bullet_transform(i).origin, (expected[i] as Transform2D).origin, Vector2(0.01, 0.01), "bullet %d spawned at its pattern slot" % i)
+
+
+## Bullet i as the renderer holds it, whatever the volley's format.
+func _drawn(v: BulletVolley2D, i: int) -> Transform2D:
+	var buf: PackedFloat32Array = v.multimesh.buffer
+	@warning_ignore("integer_division")
+	var b := i * (buf.size() / v.get_amount_bullets())
+	return Transform2D(Vector2(buf[b], buf[b + 4]), Vector2(buf[b + 1], buf[b + 5]), Vector2(buf[b + 3], buf[b + 7]))
+
+
+## A script's change to one bullet is drawn with the frame it happened in, also
+## while no volley ticks (one upload for all of them: a write of its own per
+## bullet made Godot read the whole buffer back from the graphics card).
+func test_single_writes_are_drawn_without_a_tick(colored: bool = use_parameters([false, true])) -> void:
+	var d := _data()
+	if colored:
+		var colors: PackedColorArray = []
+		for i in 64:
+			colors.append(Color8(i, 2 * i, 3 * i, 255))
+		d.use_bullet_colors = true
+		d.bullet_colors = colors
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	await idle(2)
+	factory.set_is_factory_processing_bullets(false)
+	v.disable_bullet(3)
+	v.teleport_bullet(5, Vector2(700, 80))
+	if colored:
+		v.set_bullet_color(7, Color(1, 0, 0, 0.5))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(_drawn(v, 3), Transform2D(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO), "a frozen bullet is not drawn")
+	assert_almost_eq(_drawn(v, 5).origin, Vector2(700, 80), Vector2(0.01, 0.01), "a teleported one is drawn at its new place")
+	assert_almost_eq(_drawn(v, 6).origin, v.get_bullet_transform(6).origin, Vector2(0.01, 0.01), "the others stay")
+	if colored:
+		var buf: PackedFloat32Array = v.multimesh.buffer
+		assert_eq(Array(buf.slice(7 * 12 + 8, 7 * 12 + 12)), [1.0, 0.0, 0.0, 0.5], "the new color")
+		assert_almost_eq(buf[3 * 12 + 10], 9.0 / 255.0, 0.0001, "a frozen bullet keeps its color")
+	v.enable_bullet(3)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_almost_eq(_drawn(v, 3).origin, v.get_bullet_transform(3).origin, Vector2(0.01, 0.01), "woken, it is drawn again")
+
+
+## A handler inside the sweep may change a volley that was drawn already.
+func test_a_write_inside_the_sweep_is_drawn_with_that_sweep() -> void:
+	var early: BulletVolley2D = factory.spawn_volley(_data())
+	var late: BulletVolley2D = factory.spawn_volley(_data())
+	await idle(2)
+	late.attach_time_based_function(0.001, func() -> void:
+		early.disable_bullet(9)
+		early.teleport_bullet(10, Vector2(-300, 40)), false)
+	factory.debug_advance_time(1.0 / 60.0)
+	assert_false(early.is_bullet_status_enabled(9), "the handler ran")
+	assert_eq(_drawn(early, 9), Transform2D(Vector2.ZERO, Vector2.ZERO, Vector2.ZERO), "not drawn any more")
+	assert_almost_eq(_drawn(early, 10).origin, Vector2(-300, 40), Vector2(0.01, 0.01), "drawn at its new place")

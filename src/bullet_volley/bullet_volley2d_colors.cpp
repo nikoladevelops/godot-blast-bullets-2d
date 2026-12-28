@@ -1,4 +1,4 @@
-// Per-bullet colors: the MultiMesh color format (stride 12 instead of 8),
+// Per-bullet colors: the MultiMesh color format (four more floats a bullet),
 // seeding from spawn data and the runtime color API. Colors are stored in the
 // batch buffer itself (floats 8..11 of each instance): the transform passes
 // rewrite only the first 8 floats, so every upload carries the colors along
@@ -17,7 +17,7 @@ static void write_color2d(float *at, const Color &c) {
 	at[3] = c.a;
 }
 
-void BulletVolley2D::set_up_colors_format(bool use_colors) {
+void BulletVolley2D::set_up_instance_format(bool use_colors) {
 	if (multi.is_null()) {
 		return;
 	}
@@ -32,13 +32,13 @@ void BulletVolley2D::set_up_colors_format(bool use_colors) {
 		}
 	}
 	colors_enabled = use_colors;
-	buffer_stride = use_colors ? 12 : 8;
+	buffer_stride = 8 + (use_colors ? 4 : 0);
 }
 
 void BulletVolley2D::seed_bullet_colors(const BulletVolleyData2D &data, const Color *span, float *w) {
 	if (span != nullptr) {
 		for (int i = 0; i < amount_bullets; ++i) {
-			write_color2d(w + i * 12 + 8, span[i]);
+			write_color2d(w + i * buffer_stride + 8, span[i]);
 		}
 		return;
 	}
@@ -51,7 +51,7 @@ void BulletVolley2D::seed_bullet_colors(const BulletVolleyData2D &data, const Co
 	const Color white(1, 1, 1, 1);
 	for (int i = 0; i < amount_bullets; ++i) {
 		const int src = (tile && size > 0) ? (i % size) : i;
-		write_color2d(w + i * 12 + 8, src < size ? colors[src] : white);
+		write_color2d(w + i * buffer_stride + 8, src < size ? colors[src] : white);
 	}
 }
 
@@ -59,10 +59,10 @@ Color BulletVolley2D::get_bullet_color(int bullet_index) const {
 	if (!validate_bullet_index(bullet_index, "get_bullet_color")) {
 		return Color(1, 1, 1, 1);
 	}
-	if (!colors_enabled || (int)batch_buffer.size() != amount_bullets * 12) {
+	if (!colors_enabled || (int)batch_buffer.size() != amount_bullets * buffer_stride) {
 		return Color(1, 1, 1, 1); // no per-bullet colors: every bullet is drawn untinted
 	}
-	const float *r = batch_buffer.ptr() + bullet_index * 12 + 8;
+	const float *r = batch_buffer.ptr() + bullet_index * buffer_stride + 8;
 	return Color(r[0], r[1], r[2], r[3]);
 }
 
@@ -78,13 +78,11 @@ void BulletVolley2D::set_bullet_color(int bullet_index, const Color &new_color) 
 		UtilityFunctions::push_error("set_bullet_color: new_color must be finite, keeping the old color.");
 		return;
 	}
-	if ((int)batch_buffer.size() != amount_bullets * 12 || multi.is_null()) {
+	if ((int)batch_buffer.size() != amount_bullets * buffer_stride) {
 		return;
 	}
-	write_color2d(batch_buffer.ptrw() + bullet_index * 12 + 8, new_color);
-	// Shown at once (a paused factory or a still bullet never uploads the
-	// buffer); the next upload carries the same color.
-	multi->set_instance_color(bullet_index, new_color);
+	write_color2d(batch_buffer.ptrw() + bullet_index * buffer_stride + 8, new_color);
+	queue_upload();
 }
 
 PackedColorArray BulletVolley2D::all_bullets_get_color(int bullet_index_start, int bullet_index_end_inclusive) const {
@@ -125,18 +123,16 @@ void BulletVolley2D::all_bullets_set_colors(const PackedColorArray &new_colors, 
 			return;
 		}
 	}
-	if (size == 0 || (int)batch_buffer.size() != amount_bullets * 12 || multi.is_null()) {
+	if (size == 0 || (int)batch_buffer.size() != amount_bullets * buffer_stride) {
 		return;
 	}
 	float *w = batch_buffer.ptrw();
 	const int covered = tile ? amount_bullets : MIN(size, amount_bullets);
 	for (int i = 0; i < covered; ++i) {
 		const Color &c = new_colors[i % size];
-		write_color2d(w + i * 12 + 8, c);
-		// Per instance, never a whole-buffer upload: the buffer's transforms
-		// may predate a teleport or a disable written straight to the server.
-		multi->set_instance_color(i, c);
+		write_color2d(w + i * buffer_stride + 8, c);
 	}
+	queue_upload();
 }
 
 } // namespace BlastBullets2D

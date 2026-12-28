@@ -531,6 +531,7 @@ against the running engine's own answer (`AtlasTexture.get_size()`,
 - `Array(...)`-wrap engine arrays before `assert_eq` against literals.
 - Headless rendering: the dummy RenderingServer stores multimesh buffers but
   `get_instance_transform_2d()` returns identity — decode `multimesh.buffer`
+  (one bullet's change is in it after the sweep, or a frame later outside one)
   (`volley/test_volley_render_buffers.gd`).
 
 ### 8.2 Checklist for a good test
@@ -1814,6 +1815,13 @@ project's `.so`). For quick numeric comparisons load two
   (three queries and arithmetic) instead of asking box by box (~300 queries) took
   them from 0.8 to 0.15 ms in a 10k battle; Godot's own physics is ~0.1 ms there,
   so an own collision solver would win nothing.
+- Never write one instance of a MultiMesh that `set_buffer` fills
+  (`set_instance_transform_2d` / `set_instance_color`): the first such write
+  after it makes Godot read the whole buffer back from the graphics card (both
+  renderers, 4.5 and later: `_multimesh_make_local`), a stall per fresh volley.
+  Volleys write `batch_buffer` (`draw_bullet`, `hide_bullet`) and
+  `queue_upload()` once: after the sweep, or at the end of the frame outside
+  it. `hit_handlers_2k` tick 0.45 -> 0.38 ms, headless.
 - `move_to_front` on every pooled reuse costs O(volleys): Godot renumbers the
   siblings per move and sends one `canvas_item_set_draw_index` per volley per
   frame. `BulletFactory2D.newest_volleys_on_top` off skips it: `emitter_storm`
@@ -2365,10 +2373,9 @@ with `MIX_SEEDS=30`. A legit documented warning goes into `WARNING_OK` with
 its reason.
 
 Facts learned building it (each pinned):
-- The headless renderer keeps whole-buffer uploads only: per-instance
-  writes (teleports, wakes, a spawner's muzzle shift) are invisible to
-  `multimesh.buffer` until the next upload. Compare drawn poses only after a
-  volley ticked (its flush) or after the interpolation pass.
+- A bullet changed by hand (teleport, wake, a spawner's muzzle shift) is in
+  `multimesh.buffer` after the volley's next upload: the end of the sweep, or
+  of the frame outside one (`BulletVolley2D::queue_upload`).
 - A tick moves at the speed it sampled from the curves at its start; the
   curve clock advances after the move (`test_mix_speed_curves`).
 - A Godot `Curve.add_point` without tangents eases in and out: use
@@ -2985,8 +2992,8 @@ physics; nothing armed = one empty loop per sweep.
   (`met_side`), and a way out must prove that it leads out of the WHOLE arc
   (`offer`): out of one end of the gap may be into the other. Between two ends
   that close in, a bullet moves farther than the zone did (`WayOut::leverage`).
-- Reflections come after the volley's buffer went out, so a turned bullet is
-  written alone: the headless buffer never shows it (§25).
+- Reflections come after the volley's buffer went out: a turned bullet goes out
+  with one more upload at the end of the sweep.
 - `reset_physics_interpolation()` reaches a node only while the project's
   physics interpolation is on: `reset_sweep()` always works.
 - Lasers: `LaserVolley2D::touches_zone` tests the beams along the zone's

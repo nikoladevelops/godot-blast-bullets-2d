@@ -910,7 +910,7 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 		clash_hits[bullet_index] = 0;
 	}
 
-	multi->set_instance_transform_2d(bullet_index, to_local_for_multimesh(all_cached_instance_transforms[bullet_index])); // Start rendering the instance
+	draw_bullet(bullet_index);
 	write_trail_instances(bullet_index); // Wake resumes the trail with the bullet (a shard handler is user code)
 	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
 		return;
@@ -1017,7 +1017,7 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 		reset_bullet_runtime_state(bullet_index);
 	}
 
-	multi->set_instance_transform_2d(bullet_index, zero_transform); // Stops rendering the instance
+	hide_bullet(bullet_index);
 	hide_trail_instances(bullet_index); // Trail dies with its bullet, same frame
 	write_shape_disabled(bullet_index, true);
 
@@ -1131,25 +1131,14 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 	if (disabled_count == 0) {
 		return 0;
 	}
-	// Render: zero every dead instance. A drained volley uploads one zero
-	// buffer; a partial batch writes only the bullets it disabled.
-	if (active_bullets_counter <= 0 && (int)batch_buffer.size() == amount_bullets * buffer_stride && multi->get_instance_count() == amount_bullets) {
-		if (colors_enabled) {
-			// Zero only the transforms: a parked volley woken later keeps its colors.
-			float *w = batch_buffer.ptrw();
-			for (int i = 0; i < amount_bullets; ++i) {
-				std::fill(w + i * 12, w + i * 12 + 8, 0.0f);
-			}
-		} else {
-			batch_buffer.fill(0.0f);
-		}
-		multi->set_buffer(batch_buffer);
-	} else {
+	if ((int)batch_buffer.size() == amount_bullets * buffer_stride) {
+		float *w = batch_buffer.ptrw();
 		for (int i : indexes) {
 			if (i >= 0 && i < amount_bullets && !all_bullets_enabled_set.contains(i)) {
-				multi->set_instance_transform_2d(i, zero_transform);
+				std::fill(w + i * buffer_stride, w + i * buffer_stride + 8, 0.0f);
 			}
 		}
+		queue_upload();
 	}
 	if (active_bullets_counter <= 0 && is_active) {
 		on_volley_drained();
