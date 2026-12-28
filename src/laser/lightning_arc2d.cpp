@@ -112,6 +112,12 @@ Vector2 across(const std::vector<Point> &line, size_t k) {
 
 } // namespace
 
+void LightningArc2D::set_cuts(const YSortCuts2D *cuts) {
+	glow.cuts = cuts;
+	arcs.cuts = cuts;
+	cores.cuts = cuts;
+}
+
 void LightningArc2D::begin(const LightningSettings2D &p_settings, const Color &own_color, const Color &tint, const Ref<Gradient> &p_ramp, double width, double full_width, double clock, uint64_t p_seed) {
 	glow.clear();
 	arcs.clear();
@@ -195,7 +201,7 @@ void LightningArc2D::lay_strand(const std::vector<Vector2> &line, const Moment &
 	Walk walk(line, distances);
 	bends.clear();
 	soft_bends.clear();
-	bends.push_back({ line.front(), 0.0 });
+	bends.push_back({ line.front(), 0.0, line.front() });
 	soft_bends.push_back(bends.back());
 	const real_t jaggedness = (real_t)sized(settings->jaggedness);
 	const real_t sway = (real_t)sized(settings->sway);
@@ -230,23 +236,23 @@ void LightningArc2D::lay_strand(const std::vector<Vector2> &line, const Moment &
 			walk.to(leg.from + into);
 			const Vector2 side = side_of(walk.axis) * (calm * eased(Math::min((real_t)1.0, Math::min(into, length - into) / ramp_up)));
 			const Vector2 swung = walk.at + side * (sway * wave);
-			bends.push_back({ swung + side * (jaggedness * sharp), leg.from + into });
+			bends.push_back({ swung + side * (jaggedness * sharp), leg.from + into, walk.at });
 			if (strand > 0) {
 				continue;
 			}
-			soft_bends.push_back({ swung, leg.from + into });
+			soft_bends.push_back({ swung, leg.from + into, walk.at });
 			const Rolls fork(now, 0x46000000ull + (uint64_t)bend);
 			if (m.forks > (real_t)0.0 && fork.part(0) < (real_t)settings->fork_chance) {
-				add_fork(bends.back().at, walk.axis, (real_t)sized(settings->fork_length), fork.bits, m.light * m.forks, step, 0);
+				add_fork(bends.back().at, walk.at, walk.axis, (real_t)sized(settings->fork_length), fork.bits, m.light * m.forks, step, 0);
 			}
 		}
 		walk.to(leg.to);
-		bends.push_back({ walk.at, leg.to });
+		bends.push_back({ walk.at, leg.to, walk.at });
 		soft_bends.push_back(bends.back());
 	}
 }
 
-void LightningArc2D::add_fork(const Vector2 &from, const Vector2 &along, real_t length, uint64_t roll, real_t light, real_t step, int depth) {
+void LightningArc2D::add_fork(const Vector2 &from, const Vector2 &ground, const Vector2 &along, real_t length, uint64_t roll, real_t light, real_t step, int depth) {
 	const Rolls shape(roll, 7);
 	const real_t turn = (real_t)Math::deg_to_rad(settings->fork_angle_degrees) * ((real_t)0.55 + (real_t)0.45 * shape.part(0)) * (shape.part(1) < (real_t)0.5 ? (real_t)-1.0 : (real_t)1.0);
 	const real_t reach = length * ((real_t)0.45 + (real_t)0.55 * shape.part(2));
@@ -258,13 +264,13 @@ void LightningArc2D::add_fork(const Vector2 &from, const Vector2 &along, real_t 
 	const int count = (int)Math::clamp((double)std::ceil(reach / (step * (real_t)0.8)), 2.0, (double)MAX_FORK_BENDS);
 	const real_t swing = Math::min((real_t)sized(settings->jaggedness + settings->sway * 0.4), reach * (real_t)0.2) * (real_t)0.7;
 	fork_bends.clear();
-	fork_bends.push_back({ from, 0.0 });
+	fork_bends.push_back({ from, 0.0, ground });
 	Vector2 branch_at;
 	bool branches = false;
 	for (int i = 1; i <= count; ++i) {
 		const Rolls r(roll, 16 + (uint64_t)i);
 		const real_t into = reach * (real_t)i / (real_t)count;
-		fork_bends.push_back({ from + axis * into + side * (swing * r.either_way(0)), into });
+		fork_bends.push_back({ from + axis * into + side * (swing * r.either_way(0)), into, ground });
 		if (depth == 0 && !branches && i < count && r.part(1) < (real_t)0.3) {
 			branches = true;
 			branch_at = fork_bends.back().at;
@@ -275,7 +281,7 @@ void LightningArc2D::add_fork(const Vector2 &from, const Vector2 &along, real_t 
 	add_strip(arcs, fork_bends, arc_half * thinner, lit(arc_color, 1.0, light * 0.8), 0.12f, start);
 	add_strip(cores, fork_bends, core_half * thinner, lit(core_color, 1.0, light * 0.7), 0.12f, start);
 	if (branches) {
-		add_fork(branch_at, axis, length * (real_t)0.5, shape.bits, light * (real_t)0.8, step, 1);
+		add_fork(branch_at, ground, axis, length * (real_t)0.5, shape.bits, light * (real_t)0.8, step, 1);
 	}
 }
 
@@ -287,7 +293,6 @@ void LightningArc2D::add_strip(LaserMesh2D &mesh, const std::vector<Bend> &line,
 	}
 	const real_t per_px = (real_t)(1.0 / settings->texture_length);
 	const real_t taper = Math::min(Math::max(half * (real_t)3.0, (real_t)settings->bend_length), total * (real_t)0.5);
-	int32_t base = (int32_t)mesh.points.size();
 	for (size_t k = 0; k < line.size(); ++k) {
 		const real_t share = line[k].along / total;
 		const real_t left = Math::lerp((real_t)1.0, end_share, share);
@@ -299,14 +304,15 @@ void LightningArc2D::add_strip(LaserMesh2D &mesh, const std::vector<Bend> &line,
 		const real_t u = line[k].along * per_px + scroll + texture_start;
 		mesh.points.push_back(line[k].at + side);
 		mesh.points.push_back(line[k].at - side);
+		if (mesh.cuts != nullptr) {
+			mesh.grounds.insert(mesh.grounds.end(), 2, line[k].ground);
+		}
 		mesh.uvs.push_back(Vector2(u, 0.0));
 		mesh.uvs.push_back(Vector2(u, 1.0));
 		mesh.colors.push_back(c);
 		mesh.colors.push_back(c);
 		if (k > 0) {
-			const int32_t quad[6] = { base, base + 1, base + 2, base + 1, base + 3, base + 2 };
-			mesh.indices.insert(mesh.indices.end(), quad, quad + 6);
-			base += 2;
+			mesh.join(2);
 		}
 	}
 }
@@ -318,29 +324,24 @@ void LightningArc2D::add_halo(const std::vector<Bend> &line, const Color &color)
 	}
 	constexpr int ACROSS = SOFT_POINTS * 2 - 1;
 	const real_t fade = Math::min(halo_half, total * (real_t)0.5);
-	int32_t base = (int32_t)glow.points.size();
 	for (size_t k = 0; k < line.size(); ++k) {
 		const Vector2 side = across(line, k) * halo_half;
 		const real_t along = line[k].along;
 		// Round ends: it fades in over its own half width.
 		const real_t shown = Math::clamp(Math::min(along, total - along) / fade, (real_t)0.0, (real_t)1.0);
 		const Color c = along_ramp(color, along / total);
+		if (glow.cuts != nullptr) {
+			glow.grounds.insert(glow.grounds.end(), ACROSS, line[k].ground);
+		}
 		for (int i = 0; i < ACROSS; ++i) {
 			const int out = i - (SOFT_POINTS - 1);
 			const SoftPoint &p = SOFT_EDGE[out < 0 ? -out : out];
 			glow.points.push_back(line[k].at + side * (out < 0 ? -p.out : p.out));
 			glow.colors.push_back(Color(c.r, c.g, c.b, c.a * p.light * shown));
 		}
-		if (k == 0) {
-			continue;
+		if (k > 0) {
+			glow.join(ACROSS);
 		}
-		for (int i = 0; i + 1 < ACROSS; ++i) {
-			const int32_t a = base + i;
-			const int32_t b = a + ACROSS;
-			const int32_t quad[6] = { a, a + 1, b, a + 1, b + 1, b };
-			glow.indices.insert(glow.indices.end(), quad, quad + 6);
-		}
-		base += ACROSS;
 	}
 }
 
@@ -349,6 +350,9 @@ void LightningArc2D::add_disc(const Vector2 &at, real_t radius, const Color &col
 		return;
 	}
 	const int32_t base = (int32_t)glow.points.size();
+	if (glow.cuts != nullptr) {
+		glow.grounds.insert(glow.grounds.end(), (SOFT_POINTS - 1) * DISC_SIDES + 1, at);
+	}
 	glow.points.push_back(at);
 	glow.colors.push_back(color);
 	for (int ring = 1; ring < SOFT_POINTS; ++ring) {
@@ -410,6 +414,7 @@ void LightningArc2D::finish() {
 	arcs.points.insert(arcs.points.end(), cores.points.begin(), cores.points.end());
 	arcs.uvs.insert(arcs.uvs.end(), cores.uvs.begin(), cores.uvs.end());
 	arcs.colors.insert(arcs.colors.end(), cores.colors.begin(), cores.colors.end());
+	arcs.grounds.insert(arcs.grounds.end(), cores.grounds.begin(), cores.grounds.end());
 	for (const int32_t index : cores.indices) {
 		arcs.indices.push_back(base + index);
 	}

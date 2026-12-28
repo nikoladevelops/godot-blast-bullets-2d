@@ -54,6 +54,7 @@ private:
 	double scale = 1.0;
 	double every_sec = 0.0; // on the way: once every so often
 	double chance = 1.0;
+	double y_sort_offset = 0.0; // BulletFactory2D's Y-Sorting: px farther down than drawn
 	double flash_sec = 0.15;
 	double flash_from = 0.6;
 	double flash_to = 1.4;

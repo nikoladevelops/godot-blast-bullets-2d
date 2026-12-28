@@ -104,6 +104,7 @@ public:
 	// One-shot shards live under the factory, where the offset behaves like
 	// an absolute z (documented on the member).
 	int z_index = 1;
+	double y_sort_offset = 0.0; // BulletFactory2D's Y-Sorting: px farther down than drawn
 	bool z_as_relative = true;
 
 	// Visibility layer bitmask for this layer's shards (same numbering as
@@ -201,6 +202,8 @@ public:
 
 	int get_z_index() const;
 	void set_z_index(int value);
+	double get_y_sort_offset() const { return y_sort_offset; }
+	void set_y_sort_offset(double value);
 
 	bool get_z_as_relative() const;
 	void set_z_as_relative(bool value);

@@ -3,7 +3,7 @@ extends Node
 ## Editor smoke probe (tools/run_editor_smoke.py): runs INSIDE the headless
 ## editor on spawner_warning_smoke.tscn and checks that the scene dock's warning
 ## triangle follows edits made INSIDE a spawner's resources, not only its own
-## setters: an empty spawn_data warns "no sprite_frames" until a sprite is given
+## setters: an empty spawn_data warns "no look, sprite_frames" until a sprite is given
 ## to that same resource, an empty split_data until it gets a stage, a laser_data
 ## aiming with Track without a target source. Each edit must refresh the node's
 ## configuration warnings (SceneTree.node_configuration_warning_changed), or the
@@ -41,12 +41,12 @@ func _process(_delta: float) -> void:
 			bullets.split_data = BulletSplitData2D.new()
 			lasers.laser_data = LaserData2D.new()
 		10:
-			_expect_warning(bullets, "no sprite_frames", true, "an empty spawn_data")
+			_expect_warning(bullets, "no look, sprite_frames", true, "an empty spawn_data")
 			_expect_warning(bullets, "split_data has no stages", true, "an empty split_data")
 			refreshed.clear()
 			bullets.spawn_data.sprite_frames = SpriteFrames.new()
 		20:
-			_expect_warning(bullets, "no sprite_frames", false, "spawn_data with a sprite")
+			_expect_warning(bullets, "no look, sprite_frames", false, "spawn_data with a sprite")
 			_expect_refresh(bullets, "giving spawn_data a sprite_frames")
 			refreshed.clear()
 			bullets.split_data.stages = [BulletSplitStage2D.new()]

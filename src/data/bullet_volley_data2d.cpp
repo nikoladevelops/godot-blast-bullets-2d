@@ -384,6 +384,16 @@ void BulletVolleyData2D::set_is_texture_rotation_permanent(bool new_is_texture_r
 	emit_changed();
 }
 
+void BulletVolleyData2D::set_y_sort_offset(double value) {
+	if (!is_finite_real2d(value)) {
+		UtilityFunctions::push_error("BulletVolleyData2D: y_sort_offset must be finite, keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(y_sort_offset, value)) {
+		emit_changed();
+	}
+}
+
 int BulletVolleyData2D::get_z_index() const {
 	return z_index;
 }
@@ -1275,6 +1285,9 @@ void BulletVolleyData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_z_index"), &BulletVolleyData2D::get_z_index);
 	ClassDB::bind_method(D_METHOD("set_z_index", "new_z_index"), &BulletVolleyData2D::set_z_index);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "z_index", PROPERTY_HINT_RANGE, "-4096,4096,1"), "set_z_index", "get_z_index");
+	ClassDB::bind_method(D_METHOD("get_y_sort_offset"), &BulletVolleyData2D::get_y_sort_offset);
+	ClassDB::bind_method(D_METHOD("set_y_sort_offset", "value"), &BulletVolleyData2D::set_y_sort_offset);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "y_sort_offset", PROPERTY_HINT_RANGE, "-256,256,1,or_less,or_greater,suffix:px"), "set_y_sort_offset", "get_y_sort_offset");
 
 	ClassDB::bind_method(D_METHOD("get_light_mask"), &BulletVolleyData2D::get_light_mask);
 	ClassDB::bind_method(D_METHOD("set_light_mask", "new_light_mask"), &BulletVolleyData2D::set_light_mask);

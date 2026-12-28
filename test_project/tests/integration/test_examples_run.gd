@@ -523,6 +523,34 @@ func test_escorts_circle_shoot_and_hunt() -> void:
 	await idle(5)
 	assert_eq(scene.spells[scene.chosen].spawn_data.look.color, Color.RED, "recolored in flight")
 
+
+## 22_y_sorting: every spell draws in the rows of the grove, at the heights a
+## y-sorted node would, and Tab gives the drawing back to the volleys.
+func test_y_sorting_draws_every_spell_in_the_grove() -> void:
+	var scene := await _play("res://examples/22_y_sorting.tscn")
+	var lab: BulletFactory2D = scene.factory
+	var probe := YSortProbe.new(lab, scene.get_node("Grove"))
+	for slot in scene.spells.size():
+		scene.choose(slot)
+		for i in 90:
+			await get_tree().create_timer(0.0).timeout # the end of a frame: everything glided to its place
+			if i % 6 == 0:
+				var problems := probe.problems(lab.get_active_volleys(), lab.y_sort_step)
+				assert_eq(problems, [], "spell %d, frame %d" % [slot, i])
+				if not problems.is_empty():
+					return
+	var stats: Dictionary = lab.debug_get_y_sort_stats()
+	assert_eq(stats.root, scene.get_node("Grove"))
+	assert_gt(stats.rows, 10, "in rows all over the grove")
+	assert_gt(scene.downed, 0, "and the shots still hit")
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	_viewport.push_input(tab)
+	await idle(2)
+	assert_false(lab.debug_get_y_sort_stats().active, "Tab switches it off")
+
+
 func test_lightning_chains_strikes_and_changes_its_look_live() -> void:
 	var scene := await _play("res://examples/19_lightning.tscn")
 	var coil: LaserSpawner2D = scene.get_node("Coil/Spawner")

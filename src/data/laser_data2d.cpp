@@ -446,6 +446,16 @@ void LaserData2D::set_z_index(int value) {
 	changed_with_menu();
 }
 
+void LaserData2D::set_y_sort_offset(double value) {
+	if (!is_finite_real2d(value)) {
+		UtilityFunctions::push_error("LaserData2D: y_sort_offset must be finite, keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(y_sort_offset, value)) {
+		changed_with_menu();
+	}
+}
+
 void LaserData2D::apply_preset(Preset preset) {
 	if (preset == PRESET_CUSTOM) {
 		return; // the editor's "Custom" entry: nothing to write
@@ -599,6 +609,7 @@ void LaserData2D::_bind_methods() {
 	LASER_BIND(pierce_look, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "LaserSpriteLook2D")
 	LASER_BIND(wall_impact_look, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "LaserSpriteLook2D")
 	LASER_BIND(z_index, INT, PROPERTY_HINT_RANGE, "-4096,4096,1")
+	LASER_BIND(y_sort_offset, FLOAT, PROPERTY_HINT_RANGE, "-256,256,1,or_less,or_greater,suffix:px")
 
 	ADD_GROUP("Effects", "");
 	LASER_BIND(effects, ARRAY, PROPERTY_HINT_ARRAY_TYPE, "LaserEffectData2D")

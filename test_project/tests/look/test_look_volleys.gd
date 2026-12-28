@@ -20,18 +20,30 @@ func _data(n := 4, speed := 300.0, look: BulletLook2D = null) -> BulletVolleyDat
 	return d
 
 
+## The Compatibility renderer keeps INSTANCE_CUSTOM as half floats.
+static func _half(x: float) -> float:
+	var bytes := PackedByteArray([0, 0])
+	bytes.encode_half(0, x)
+	return bytes.decode_half(0)
+
+
 ## Bullet i as the shader reads it.
 static func _drawn(v: BulletVolley2D, i: int) -> Dictionary:
 	var buf := v.multimesh.buffer
 	var stride := buf.size() / v.get_amount_bullets()
 	var b := i * stride
 	var c := b + stride - 4
-	var w := absf(buf[c + 3])
+	var w := absf(_half(buf[c + 3]))
+	var z := absf(_half(buf[c + 2]))
+	var twos := 0
+	while z >= 2.0:
+		z /= 2.0
+		twos += 1
 	return {
 		"x": Vector2(buf[b], buf[b + 4]), "y": Vector2(buf[b + 1], buf[b + 5]), "origin": Vector2(buf[b + 3], buf[b + 7]),
 		"step": Vector2(buf[b + 2], buf[b + 6]), "wake": Vector2(buf[c], buf[c + 1]),
-		"clock": fmod(w - 1.0, 32.0) + absf(buf[c + 2]) - 1.0, "is_old": buf[c + 3] < 0.0,
-		"seed": (int(w - 1.0) / 32) % 16 + (16 if buf[c + 2] < 0.0 else 0), "steady": int(w - 1.0) / 512,
+		"clock": fmod(w - 1.0, 32.0) + z - 1.0, "is_old": buf[c + 3] < 0.0,
+		"seed": (int(w - 1.0) / 32) % 16 + (16 if buf[c + 2] < 0.0 else 0) + twos * 32, "steady": int(w - 1.0) / 512,
 		"color": Color(buf[b + 8], buf[b + 9], buf[b + 10], buf[b + 11]) if stride == 16 else Color.WHITE,
 	}
 
@@ -72,6 +84,28 @@ func test_every_number_the_shader_gets_is_the_bullets() -> void:
 		assert_almost_eq(drawn.clock, 6.0 * DT, TOLERANCE, "%d: six ticks old" % i)
 		assert_eq(drawn.seed, v.debug_get_bullet_look_info(i)["seed"], "%d: its dice" % i)
 		assert_eq(drawn.steady, 3, "%d: a straight line is an even turn too" % i)
+
+
+## Its number in the MultiMesh is no property of a bullet: y-sorted, it is drawn
+## in another row all the time, and its flames must not jump.
+func test_a_bullet_keeps_its_own_dice() -> void:
+	var d := _data(200, 0.0)
+	d.max_life_time = 100.0
+	var v := factory.spawn_volley(d)
+	var first := range(200).map(func(i: int) -> int: return _drawn(v, i).seed)
+	var seen := {}
+	for dice: int in first:
+		seen[dice] = true
+		assert_between(dice, 0, 511, "in range")
+	assert_gt(seen.size(), 120, "a crowd without twins")
+	for turn in 60: # past the end of the clock, at every part of a second
+		step_factory(1, 0.5999)
+		if range(200).map(func(i: int) -> int: return _drawn(v, i).seed) != first:
+			assert_true(false, "other dice after %.4f s" % (0.5999 * (turn + 1)))
+			break
+	for preset in [BulletLook2D.PRESET_FIREBALL, BulletLook2D.PRESET_FROST_ORB, BulletLook2D.PRESET_ICE_SHARD]:
+		var code := (factory.spawn_volley(_data(1, 0.0, _look(preset))).material as ShaderMaterial).shader.code
+		assert_false(code.contains("INSTANCE_ID"), "never by the number")
 
 
 func test_an_even_turn_is_told_from_a_corner() -> void:

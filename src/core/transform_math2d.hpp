@@ -144,4 +144,17 @@ inline bool transform_is_spawnable2d(const Transform2D &t) {
 	return x_sq + y_sq >= (real_t)0.00000001;
 }
 
+// One MultiMesh 2D instance in the buffer layout set_buffer expects:
+// row-major 2x4 (x.x, y.x, 0, origin.x, x.y, y.y, 0, origin.y).
+_ALWAYS_INLINE_ void write_multimesh_transform2d(float *out, const Transform2D &t) {
+	out[0] = t.columns[0][0];
+	out[1] = t.columns[1][0];
+	out[2] = 0;
+	out[3] = t.columns[2][0];
+	out[4] = t.columns[0][1];
+	out[5] = t.columns[1][1];
+	out[6] = 0;
+	out[7] = t.columns[2][1];
+}
+
 } //namespace BlastBullets2D

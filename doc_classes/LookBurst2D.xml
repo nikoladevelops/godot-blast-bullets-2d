@@ -40,6 +40,9 @@
 		<member name="triggers" type="int" setter="set_triggers" getter="get_triggers" default="0">
 			What throws it. The bits follow [enum EffectLayerData2D.EffectTrigger].
 		</member>
+		<member name="y_sort_offset" type="float" setter="set_y_sort_offset" getter="get_y_sort_offset" default="0.0">
+			Moves the place at which this burst is sorted with the characters of the scene, in pixels: more is further in front. Only while [member BulletFactory2D.y_sort_bullets] is on. The picture itself does not move. It comes on top of the offset of its bullet.
+		</member>
 	</members>
 	<constants>
 		<constant name="DIRECTION_FLIGHT" value="0" enum="Direction">

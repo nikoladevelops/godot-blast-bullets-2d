@@ -101,19 +101,6 @@ static inline String describe_emitter2d(Object *emitter) {
 	return node->get_class() + " '" + (node->is_inside_tree() ? String(node->get_path()) : String(node->get_name())) + "'";
 }
 
-// One MultiMesh 2D instance in the buffer layout set_buffer expects:
-// row-major 2x4 (x.x, y.x, 0, origin.x, x.y, y.y, 0, origin.y).
-static _ALWAYS_INLINE_ void write_multimesh_transform2d(float *out, const Transform2D &t) {
-	out[0] = t.columns[0][0];
-	out[1] = t.columns[1][0];
-	out[2] = 0;
-	out[3] = t.columns[2][0];
-	out[4] = t.columns[0][1];
-	out[5] = t.columns[1][1];
-	out[6] = 0;
-	out[7] = t.columns[2][1];
-}
-
 // A converted pose can overflow float32 when a far pose meets a small node
 // inverse (3.5e34 px x 1e4): the renderer must never see that INF/NaN, so an
 // unconvertible product falls back to the raw (finite) pose, exactly like a

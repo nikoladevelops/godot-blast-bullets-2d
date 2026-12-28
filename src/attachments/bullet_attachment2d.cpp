@@ -2,6 +2,7 @@
 #include "attachments/bullet_attachment_object_pool2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
+#include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
 #include <godot_cpp/classes/animated_sprite2d.hpp>
@@ -15,6 +16,11 @@ using namespace godot;
 namespace BlastBullets2D {
 
 void BulletAttachment2D::_notification(int p_what) {
+	if (p_what == NOTIFICATION_ENTER_CANVAS && y_sort_seat != nullptr) {
+		y_sort_seat->lose(); // Godot hung it below its own parent
+		touch_y_sort();
+		return;
+	}
 	if (p_what != NOTIFICATION_PREDELETE) {
 		return;
 	}
@@ -55,6 +61,26 @@ void BulletAttachment2D::_notification(int p_what) {
 		owner_volley_id = 0;
 		owner_bullet_index = -1;
 	}
+}
+
+void BulletAttachment2D::touch_y_sort() const {
+	const BulletVolley2D *owner = owner_volley_id != 0 ? Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(owner_volley_id))) : nullptr;
+	if (owner != nullptr) {
+		owner->y_sort_touch();
+	}
+}
+
+void BulletAttachment2D::set_y_sort_offset(double value) {
+	if (!is_finite_real2d(value)) {
+		UtilityFunctions::push_error("BulletAttachment2D: y_sort_offset must be finite, keeping the old value.");
+		return;
+	}
+	y_sort_offset = value;
+	touch_y_sort();
+}
+
+double BulletAttachment2D::debug_get_y_sort_y() const {
+	return y_sort_seat != nullptr && y_sort_seat->is_taken() ? y_sort_seat->get_y() : Math::NaN;
 }
 
 void BulletAttachment2D::call_on_bullet_spawn() {
@@ -158,6 +184,10 @@ void BulletAttachment2D::refresh_time_scale() {
 
 void BulletAttachment2D::_bind_methods() {
 	GDVIRTUAL_BIND(on_time_scale_changed, "scale");
+	ClassDB::bind_method(D_METHOD("get_y_sort_offset"), &BulletAttachment2D::get_y_sort_offset);
+	ClassDB::bind_method(D_METHOD("set_y_sort_offset", "value"), &BulletAttachment2D::set_y_sort_offset);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "y_sort_offset", PROPERTY_HINT_RANGE, "-256,256,1,or_less,or_greater,suffix:px"), "set_y_sort_offset", "get_y_sort_offset");
+	ClassDB::bind_method(D_METHOD("debug_get_y_sort_y"), &BulletAttachment2D::debug_get_y_sort_y);
 	ClassDB::bind_method(D_METHOD("get_apply_time_scale"), &BulletAttachment2D::get_apply_time_scale);
 	ClassDB::bind_method(D_METHOD("set_apply_time_scale", "value"), &BulletAttachment2D::set_apply_time_scale);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "apply_time_scale"), "set_apply_time_scale", "get_apply_time_scale");

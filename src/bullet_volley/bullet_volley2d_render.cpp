@@ -64,8 +64,12 @@ void BulletVolley2D::upload_queued_drawing() {
 
 // Runs no user code.
 void BulletVolley2D::upload_drawing() {
-	multi->set_buffer(batch_buffer);
 	drawing_changed = false;
+	if (y_sorted && bullet_factory != nullptr && factory_alive()) {
+		bullet_factory->touch_y_sort(); // it draws them (bullet_volley2d_ysort.cpp)
+		return;
+	}
+	multi->set_buffer(batch_buffer);
 }
 
 void BulletVolley2D::interpolate_bullet_visuals(double fraction_override) {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/texture_settings2d.hpp"
+
 #include <godot_cpp/classes/canvas_item.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>
@@ -30,6 +32,7 @@ public:
 	godot::Ref<godot::Texture2D> texture;
 	godot::Ref<godot::Material> material;
 	godot::Color modulate = godot::Color(1, 1, 1, 1);
+	godot::Vector2 quad_size; // of the mesh each instance is
 	int z_index = 0;
 	bool z_as_relative = true;
 	int visibility_layer = 1;
@@ -73,22 +76,9 @@ public:
 	// project default instead, so the effective value is copied (again on
 	// the owner's redraw: a script may change it).
 	void sync_texture_settings(const godot::CanvasItem *parent) {
-		if (!item.is_valid()) {
-			return;
+		if (item.is_valid()) {
+			TextureSettings2D::of(parent).give_to(item);
 		}
-		godot::CanvasItem::TextureFilter filter = godot::CanvasItem::TEXTURE_FILTER_PARENT_NODE;
-		godot::CanvasItem::TextureRepeat repeat = godot::CanvasItem::TEXTURE_REPEAT_PARENT_NODE;
-		for (const godot::CanvasItem *c = parent; c != nullptr && (filter == godot::CanvasItem::TEXTURE_FILTER_PARENT_NODE || repeat == godot::CanvasItem::TEXTURE_REPEAT_PARENT_NODE); c = godot::Object::cast_to<godot::CanvasItem>(c->get_parent())) {
-			if (filter == godot::CanvasItem::TEXTURE_FILTER_PARENT_NODE) {
-				filter = c->get_texture_filter();
-			}
-			if (repeat == godot::CanvasItem::TEXTURE_REPEAT_PARENT_NODE) {
-				repeat = c->get_texture_repeat();
-			}
-		}
-		godot::RenderingServer *rs = godot::RenderingServer::get_singleton();
-		rs->canvas_item_set_default_texture_filter(item, filter == godot::CanvasItem::TEXTURE_FILTER_PARENT_NODE ? godot::RenderingServer::CANVAS_ITEM_TEXTURE_FILTER_DEFAULT : (godot::RenderingServer::CanvasItemTextureFilter)filter);
-		rs->canvas_item_set_default_texture_repeat(item, repeat == godot::CanvasItem::TEXTURE_REPEAT_PARENT_NODE ? godot::RenderingServer::CANVAS_ITEM_TEXTURE_REPEAT_DEFAULT : (godot::RenderingServer::CanvasItemTextureRepeat)repeat);
 	}
 
 	void set_visible(bool p_visible) {

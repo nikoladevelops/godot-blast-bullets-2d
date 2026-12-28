@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/actors/grove_walker.gd" id="1"]
+[ext_resource type="Texture2D" path="res://shared/art/grove/walker.png" id="2"]
+[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3"]
+[ext_resource type="Texture2D" path="res://shared/art/grove/shadow.png" id="4"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/explosion.tres" id="5"]
+
+[sub_resource type="CapsuleShape2D" id="shape"]
+radius = 16.0
+height = 50.0
+
+[sub_resource type="EffectLayerData2D" id="burst"]
+trigger = 3
+sprite_frames = ExtResource("5")
+self_modulate = Color(1.25, 1.25, 1.25, 1)
+y_sort_offset = 40.0
+scale = Vector2(0.45, 0.45)
+randomize_rotation = true
+
+[node name="GroveWalker" type="Area2D" node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1")
+burst = SubResource("burst")
+orbit = Vector2(90, 60)
+orbit_speed = 0.8
+health = NodePath("Health")
+flash_target = NodePath("Body")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+scale = Vector2(0.24, 0.24)
+texture = ExtResource("4")
+
+[node name="Body" type="Sprite2D" parent="."]
+scale = Vector2(0.32, 0.32)
+texture = ExtResource("2")
+offset = Vector2(0, -104)
+
+[node name="Shape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -32)
+shape = SubResource("shape")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3")
+max_health = 5

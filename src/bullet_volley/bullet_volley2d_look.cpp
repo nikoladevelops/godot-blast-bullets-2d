@@ -97,7 +97,7 @@ void BulletVolley2D::look_begin_bullet(int bullet_index) {
 	b.clock_sec = 0.0f;
 	b.is_old = false;
 	b.steady = 0;
-	b.seed = (uint8_t)(CosmeticRng2D::next_u32() & 31u);
+	b.seed = (uint16_t)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 }
 
 void BulletVolley2D::look_note_jump(int bullet_index) {
@@ -261,7 +261,7 @@ void BulletVolley2D::look_throw_timed(double delta) {
 		for (const int i : all_bullets_enabled_set.get_active_indexes()) {
 			// Neighbors do not throw in step.
 			const VolleyLook2D::Bullet &b = look->bullets[(size_t)i];
-			const double at = (b.clock_sec + burst->every_sec * b.seed / 32.0) / burst->every_sec;
+			const double at = (b.clock_sec + burst->every_sec * b.seed / LOOK_SEEDS2D) / burst->every_sec;
 			if (std::floor(at) != std::floor(at - delta / burst->every_sec) && b.clock_sec >= delta && burst->is_thrown_now()) {
 				look_throw(*burst, i, all_cached_instance_transforms[(size_t)i]);
 			}
@@ -282,6 +282,7 @@ LookGhost2D BulletVolley2D::look_ghost_of(int bullet_index, const Transform2D &a
 	ghost.z_as_relative = is_z_relative();
 	ghost.visibility_layer = (int)get_visibility_layer();
 	ghost.light_mask = get_light_mask();
+	ghost.y_sort_offset = (float)y_sort_offset;
 	return ghost;
 }
 
@@ -315,7 +316,8 @@ void BulletVolley2D::look_throw(LookBurstStage2D &burst, int bullet_index, const
 	}
 	ghost.axis_x = front * burst.scale;
 	ghost.axis_y = aside * burst.scale;
-	ghost.seed = (int)(CosmeticRng2D::next_u32() & 31u);
+	ghost.y_sort_offset += burst.y_sort_offset;
+	ghost.seed = (int)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 	ghost.number = bullet_factory->looks->next_number();
 	bullet_factory->look_add_ghost(burst.ghosts, ghost);
 	const Ref<BulletSoundData2D> sound = burst.burst->get_sound();
@@ -334,8 +336,7 @@ void BulletVolley2D::look_leave_afterglow(int bullet_index) {
 	ghost.wake = b.wake;
 	ghost.clock_sec = b.clock_sec;
 	ghost.is_old = b.is_old;
-	ghost.seed = b.seed;
-	ghost.number = bullet_index; // the dice it flew with
+	ghost.seed = b.seed; // the dice it flew with
 	bullet_factory->look_add_ghost(worn->afterglow, ghost);
 }
 

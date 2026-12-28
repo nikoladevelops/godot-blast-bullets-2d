@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/emit_guard2d.hpp"
+#include "core/texture_settings2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
 #include "data/graze_zone2d.hpp"
 #include "data/laser_data2d.hpp"
@@ -39,6 +40,7 @@ class LaserSpawner2D;
 // Lasers read their LaserData2D every tick: edits reach lasers firing now.
 struct LaserMesh2D;
 class LightningArc2D;
+class YSortStage2D;
 
 class LaserVolley2D : public Node2D {
 	GDCLASS(LaserVolley2D, Node2D)
@@ -215,6 +217,7 @@ public:
 	struct LookMark2D {
 		int slot = 0;
 		Transform2D pose;
+		Vector2 at; // the point of the beam it belongs to
 		Texture2D *texture = nullptr;
 		Color color;
 	};
@@ -380,7 +383,13 @@ public:
 	// re-checks itself and its factory after each one.
 	void tick(double delta);
 	// Interpolation pass (factory _process) and the redraw after a tick.
-	void request_redraw() { queue_redraw(); }
+	void request_redraw();
+	// BulletFactory2D's Y-Sorting: the factory draws the beams, cut into rows,
+	// and this laser's own canvas items stay hidden.
+	bool y_sorted = false;
+	uint64_t y_sort_age = 0; // the newer life over the older one
+	void set_y_sorted(bool value);
+	void draw_y_sorted(YSortStage2D &stage, const Transform2D &from_canvas) const;
 
 	void _notification(int p_what);
 	void _draw() override;
@@ -547,6 +556,9 @@ private:
 	void configure_canvas_item(const RID &item, const Ref<Material> &material) const;
 	void configure_look_layers();
 	void clear_look_layers();
+	TextureSettings2D look_texture_settings() const;
+	static TextureSettings2D lightning_texture_settings();
+	real_t feather() const; // one screen pixel in the laser's own units
 	void free_look_layers();
 	std::vector<Ref<GrazeZone2D>> graze_zones;
 	std::shared_ptr<GrazeDetector2D> graze_detector;
@@ -685,6 +697,7 @@ private:
 	// Every unspent beam's body strip (none while charging or at width 0) and,
 	// when asked, what its point animations need.
 	void build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::vector<BeamDrawFrame2D> *r_frames) const;
+	void build_warning_mesh(double fraction, LaserMesh2D &r_mesh) const;
 	// The arcs of LaserData2D::lightning along the bodies of these frames.
 	void build_lightning(double fraction, const std::vector<BeamDrawFrame2D> &frames, LightningArc2D &r_arc) const;
 	// This laser's clock at `fraction` between the last tick and this one.

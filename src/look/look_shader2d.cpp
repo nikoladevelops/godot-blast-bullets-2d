@@ -172,14 +172,15 @@ void vertex() {
 	VERTEX = head;
 	int bits = int(abs(INSTANCE_CUSTOM.w) + 0.5) - 1;
 	bool is_old = INSTANCE_CUSTOM.w < 0.0;
-	uint seed = uint((bits >> 5) & 15) + (INSTANCE_CUSTOM.z < 0.0 ? 16u : 0u);
-	float clock = float(bits & 31) + abs(INSTANCE_CUSTOM.z) - 1.0;
+	uint part = floatBitsToUint(abs(INSTANCE_CUSTOM.z));
+	uint seed = uint((bits >> 5) & 15) + (INSTANCE_CUSTOM.z < 0.0 ? 16u : 0u) + (((part >> 23u) - 127u) & 15u) * 32u;
+	float clock = float(bits & 31) + uintBitsToFloat((part & 0x7FFFFFu) | 0x3F800000u) - 1.0;
 	vec2 wake = INSTANCE_CUSTOM.xy;
 #ifdef BB_GHOST
 	float since = max(bb_now_sec - MODEL_MATRIX[2].x, 0.0);
 	vec2 now = wake;
 	const float steady = 0.0;
-	seed += uint(MODEL_MATRIX[2].y) * 32u;
+	seed += uint(MODEL_MATRIX[2].y + 0.5) * 512u; // a turned canvas item leaves it a hair off
 	#ifndef BB_BURST
 	clock += since;
 	if (clock >= BB_CLOCK) {
@@ -190,7 +191,6 @@ void vertex() {
 #else
 	const float since = 0.0;
 	float steady = float(bits >> 9) / 3.0;
-	seed += uint(INSTANCE_ID) * 32u;
 	vec2 step_px = MODEL_MATRIX[2].xy;
 	vec2 now = wake;
 	float moved = length(step_px);

@@ -1,6 +1,7 @@
 #include "look/look_ghosts2d.hpp"
 
 #include "core/transform_math2d.hpp"
+#include "ysort/y_sort_stage2d.hpp"
 
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -37,6 +38,8 @@ LookGhosts2D::Block *LookGhosts2D::block_for(CanvasItem *parent, const LookGhost
 		made->size = Math::clamp(total, SMALLEST_BLOCK, LARGEST_BLOCK);
 		made->floats.resize((int64_t)made->size * STRIDE);
 		made->floats.fill(0.0f);
+		made->offsets.resize((size_t)made->size);
+		made->over.resize((size_t)made->size);
 		Ref<MultiMesh> instances;
 		instances.instantiate();
 		instances->set_transform_format(MultiMesh::TRANSFORM_2D);
@@ -77,9 +80,48 @@ void LookGhosts2D::add(CanvasItem *parent, const LookGhost2D &ghost, double now_
 	out[10] = ghost.color.b;
 	out[11] = ghost.color.a;
 	write_look_custom2d(out + 12, ghost.wake, ghost.clock_sec, ghost.is_old, ghost.seed, 0);
+	block->over_at = now_sec + paint.lasts_sec;
+	block->offsets[(size_t)block->used] = ghost.y_sort_offset;
+	block->over[(size_t)block->used] = block->over_at;
 	++block->used;
 	block->is_new = true;
-	block->over_at = now_sec + paint.lasts_sec;
+}
+
+void LookGhosts2D::draw_y_sorted(YSortStage2D &stage, const TextureSettings2D &settings, double now_sec) const {
+	if (used_blocks == 0 || paint.quads == 0) {
+		return;
+	}
+	std::vector<int> seen;
+	for (const std::unique_ptr<Block> &block : blocks) {
+		seen.clear();
+		for (int i = 0; i < block->used; ++i) {
+			if (block->over[(size_t)i] > now_sec) {
+				seen.push_back(i);
+			}
+		}
+		if (seen.empty()) {
+			continue;
+		}
+		YSortLook2D look;
+		look.kind = YSortKind2D::BURST;
+		look.mesh = paint.mesh;
+		look.material = paint.material;
+		look.settings = settings;
+		look.z_index = block->item.z_index;
+		look.z_as_relative = block->item.z_as_relative;
+		look.light_mask = block->item.light_mask;
+		look.visibility_layer = (uint32_t)block->item.visibility_layer;
+		look.has_custom_data = true;
+		YSortSource2D source;
+		source.floats = block->floats.ptr();
+		source.bullets = &seen;
+		source.stride = STRIDE;
+		source.has_colors = true;
+		source.to_root = stage.from_canvas();
+		source.offsets = block->offsets.data();
+		int hint = -1;
+		stage.add(look, source, hint);
+	}
 }
 
 void LookGhosts2D::update(const Transform2D &world, double now_sec) {
@@ -153,6 +195,9 @@ void LookGhosts2D::turn_clock_back(double by_sec) {
 			w[(int64_t)i * STRIDE + 2] -= (float)by_sec;
 		}
 		block->over_at -= by_sec;
+		for (double &over : block->over) {
+			over -= by_sec;
+		}
 		block->is_new = block->used > 0;
 	}
 }

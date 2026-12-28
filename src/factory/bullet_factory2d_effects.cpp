@@ -165,6 +165,7 @@ std::unique_ptr<FXShard2D> BulletFactory2D::fx_create_shard(CanvasItem *parent, 
 	shard->texture = tex;
 	shard->material = mat;
 	shard->modulate = col;
+	shard->quad_size = quad_size;
 	shard->z_index = z;
 	shard->z_as_relative = z_rel;
 	shard->visibility_layer = vis;
@@ -290,7 +291,7 @@ void BulletFactory2D::fx_unregister_all_bakes() {
 // offset plus randomization, first-frame write. `scale` and `modulate` belong
 // to this one play (spawn_layer_effect): the scale grows the offset with the
 // art. Returns the slot index.
-int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate) {
+int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate, double y_sort_offset) {
 	if (bake.layer.is_null() || bake.anim.empty() || bake.shards.empty() || bake.slots.empty() || !(bake.anim.total > 0.0)) {
 		return -1;
 	}
@@ -335,6 +336,8 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 		t = t.scaled_local(s);
 	}
 	slot.fixed = t;
+	slot.place = at.get_origin();
+	slot.y_sort_offset = (float)(y_sort_offset + layer->y_sort_offset);
 	slot.modulate = modulate;
 	slot.birth = fx_clock;
 	slot.birth_sweep = sweep_counter;
@@ -377,6 +380,7 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 			}
 		}
 	}
+	touch_y_sort();
 	return slot_index;
 }
 
@@ -422,20 +426,20 @@ void BulletFactory2D::fx_grow_manual_ring(FXOneShotBake &bake) {
 	bake.ring_cursor = old_size; // the first new slot
 }
 
-int BulletFactory2D::fx_fire_manual(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate) {
+int BulletFactory2D::fx_fire_manual(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate, double y_sort_offset) {
 	if (bake.layer->max_instances <= 0 && !bake.slots.empty() && bake.slots[bake.ring_cursor].active) {
 		fx_grow_manual_ring(bake);
 	}
-	return fx_fire_into_bake(bake, at, scale, modulate);
+	return fx_fire_into_bake(bake, at, scale, modulate, y_sort_offset);
 }
 
-void BulletFactory2D::fx_fire(uint64_t volley_id, int layer_index, const Transform2D &at) {
+void BulletFactory2D::fx_fire(uint64_t volley_id, int layer_index, const Transform2D &at, double y_sort_offset) {
 	if (volley_id == 0) {
 		return;
 	}
 	for (size_t i = 0; i < fx_bakes.size(); ++i) {
 		if (fx_bakes[i].volley_id == volley_id && fx_bakes[i].layer_index == layer_index) {
-			fx_fire_into_bake(fx_bakes[i], at);
+			fx_fire_into_bake(fx_bakes[i], at, 1.0f, Color(1, 1, 1, 1), y_sort_offset);
 			return;
 		}
 	}
@@ -448,6 +452,9 @@ void BulletFactory2D::age_fx_effects(double delta) {
 	fx_clock += delta;
 	fx_last_delta = delta;
 	fx_aged_sweep = sweep_counter;
+	if (is_y_sorting && get_active_effect_count() > 0) {
+		touch_y_sort(); // the next frame of an animation, or its end
+	}
 	// Index loops with per-access size (same pattern as the timer loops):
 	// user code never runs here, but manual-hatch registration can append
 	// bakes from any GDScript context, so never hold a reference across it.
@@ -612,7 +619,7 @@ int BulletFactory2D::spawn_layer_effect(const Ref<EffectLayerData2D> &layer, con
 	return fx_spawn_manual(layer, at, "BulletFactory2D.spawn_layer_effect", nullptr, (float)scale, modulate);
 }
 
-bool BulletFactory2D::fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at) {
+bool BulletFactory2D::fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, double y_sort_offset) {
 	if (layer.is_null() || !layer->enabled || is_tearing_down) {
 		return false;
 	}
@@ -629,7 +636,7 @@ bool BulletFactory2D::fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, 
 	}
 	bool unplayable = false;
 	const LifeWatch watch = watch_life();
-	if (fx_spawn_manual(layer, at, "LaserEffectData2D.effect", &unplayable) < 0) {
+	if (fx_spawn_manual(layer, at, "LaserEffectData2D.effect", &unplayable, 1.0f, Color(1, 1, 1, 1), y_sort_offset) < 0) {
 		// Latched only when the layer CANNOT play (until it is edited); a
 		// skipped trigger_chance roll is not a failure, the next event rolls again.
 		if (unplayable && !watch.died()) {
@@ -657,7 +664,7 @@ bool BulletFactory2D::fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, 
 	return true;
 }
 
-int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable, float scale, const Color &modulate) {
+int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable, float scale, const Color &modulate, double y_sort_offset) {
 	for (size_t i = 0; i < fx_manual_bakes.size(); ++i) {
 		// Same resource, edited content: the stored generation trails the
 		// layer's, so drop the stale bake and rebuild below. Same when a
@@ -668,7 +675,7 @@ int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const 
 			break;
 		}
 		if (fx_manual_bakes[i].layer == layer) {
-			return fx_fire_manual(fx_manual_bakes[i], at, scale, modulate);
+			return fx_fire_manual(fx_manual_bakes[i], at, scale, modulate, y_sort_offset);
 		}
 	}
 	// Baked first: a layer that cannot play once never builds shards nor
@@ -708,7 +715,7 @@ int BulletFactory2D::fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const 
 		bake.add_shard(fx_create_shard(container, frames[f], fx_quad_size_for_texture(frames[f]), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, ring, true));
 	}
 	fx_manual_bakes.push_back(std::move(bake));
-	return fx_fire_manual(fx_manual_bakes[fx_manual_bakes.size() - 1], at, scale, modulate);
+	return fx_fire_manual(fx_manual_bakes[fx_manual_bakes.size() - 1], at, scale, modulate, y_sort_offset);
 }
 
 void BulletFactory2D::clear_sprite_effects() {

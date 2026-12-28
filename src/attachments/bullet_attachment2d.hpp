@@ -1,10 +1,14 @@
 #pragma once
 
+#include "ysort/y_sort_stage2d.hpp"
+
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/resource.hpp>
 #include <godot_cpp/core/gdvirtual.gen.inc>
 #include <godot_cpp/variant/utility_functions.hpp>
+
+#include <memory>
 
 namespace BlastBullets2D {
 using namespace godot;
@@ -41,10 +45,19 @@ public:
 	uint64_t owner_volley_id = 0;
 	int owner_bullet_index = -1;
 
+	// BulletFactory2D's Y-Sorting: px farther down than it is drawn, on top of
+	// its bullet's own; where it hangs while it is sorted.
+	double y_sort_offset = 0.0;
+	double get_y_sort_offset() const { return y_sort_offset; }
+	void set_y_sort_offset(double value);
+	std::unique_ptr<YSortSeat2D> y_sort_seat;
+	double debug_get_y_sort_y() const; // NAN: not sorted
+
 private:
 	bool apply_time_scale = true;
 	double applied_time_scale = 1.0;
 	void scale_descendants(double scale);
+	void touch_y_sort() const;
 
 public:
 	void _notification(int p_what);

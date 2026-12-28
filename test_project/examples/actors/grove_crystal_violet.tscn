@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://shared/art/grove/crystal_violet.png" id="1"]
+[ext_resource type="Texture2D" path="res://shared/art/grove/shadow.png" id="2"]
+
+[node name="GroveCrystalViolet" type="Node2D"]
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+scale = Vector2(0.32, 0.32)
+texture = ExtResource("2")
+
+[node name="Body" type="Sprite2D" parent="."]
+scale = Vector2(0.35, 0.35)
+texture = ExtResource("1")
+offset = Vector2(0, -192)

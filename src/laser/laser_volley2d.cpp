@@ -162,9 +162,7 @@ void LaserVolley2D::configure_look_layers() {
 	if (!look_layers[0].item.is_valid()) {
 		return;
 	}
-	// The node's own filter when it names one (a plain Node parent breaks the
-	// inheritance anyway: the project default otherwise).
-	const TextureFilter filter = get_texture_filter();
+	const TextureSettings2D settings = look_texture_settings();
 	for (LookLayer2D &layer : look_layers) {
 		const LaserSpriteLook2D *look = layer.look.ptr();
 		layer.z_index = look != nullptr ? look->z_index : 0;
@@ -173,8 +171,24 @@ void LaserVolley2D::configure_look_layers() {
 		rs->canvas_item_set_z_index(layer.item, layer.z_index);
 		rs->canvas_item_set_z_as_relative_to_parent(layer.item, layer.z_as_relative);
 		configure_canvas_item(layer.item, layer.material);
-		rs->canvas_item_set_default_texture_filter(layer.item, filter == TEXTURE_FILTER_PARENT_NODE ? RenderingServer::CANVAS_ITEM_TEXTURE_FILTER_DEFAULT : (RenderingServer::CanvasItemTextureFilter)filter);
+		settings.give_to(layer.item);
 	}
+}
+
+// The node's own filter when it names one (a plain Node parent breaks the
+// inheritance anyway: the project default otherwise).
+TextureSettings2D LaserVolley2D::look_texture_settings() const {
+	const TextureFilter filter = get_texture_filter();
+	TextureSettings2D out;
+	if (filter != TEXTURE_FILTER_PARENT_NODE) {
+		out.filter = (RenderingServer::CanvasItemTextureFilter)filter;
+	}
+	return out;
+}
+
+// Long arcs repeat their texture, thin ones show it many times smaller.
+TextureSettings2D LaserVolley2D::lightning_texture_settings() {
+	return { RenderingServer::CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, RenderingServer::CANVAS_ITEM_TEXTURE_REPEAT_ENABLED };
 }
 
 void LaserVolley2D::configure_canvas_item(const RID &item, const Ref<Material> &material) const {
@@ -210,9 +224,7 @@ void LaserVolley2D::configure_lightning() {
 		layer.item = rs->canvas_item_create();
 		rs->canvas_item_set_parent(layer.item, get_canvas_item());
 		rs->canvas_item_set_draw_index(layer.item, -1); // the looks are at 0
-		// Long arcs repeat their texture, thin ones show it many times smaller.
-		rs->canvas_item_set_default_texture_repeat(layer.item, RenderingServer::CANVAS_ITEM_TEXTURE_REPEAT_ENABLED);
-		rs->canvas_item_set_default_texture_filter(layer.item, RenderingServer::CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS);
+		lightning_texture_settings().give_to(layer.item);
 	}
 	configure_canvas_item(layer.item, layer.material);
 	if (layer.seed == 0) {
@@ -339,11 +351,13 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 	const uint64_t show_self_id = get_instance_id();
 	const uint32_t show_life = life_id;
 	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
+	set_y_sorted(p_factory->is_y_sorting);
+	y_sort_age = ++p_factory->y_sort_lives;
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });
 	if (!alive_after_user_code(show_self_id, show_life)) {
 		return;
 	}
-	queue_redraw();
+	request_redraw();
 }
 
 void LaserVolley2D::release_life() {
@@ -411,10 +425,14 @@ void LaserVolley2D::release_life() {
 	if (user_code_freed2d(this, hide_self_id)) {
 		return;
 	}
-	queue_redraw();
+	request_redraw();
 }
 
 void LaserVolley2D::_notification(int p_what) {
+	if (y_sorted && (p_what == NOTIFICATION_VISIBILITY_CHANGED || p_what == NOTIFICATION_EXIT_TREE)) {
+		y_sort_hide_item2d(this, true); // Godot shows it again
+		request_redraw();
+	}
 	if (p_what == NOTIFICATION_PREDELETE) {
 		if (destroying) {
 			cancel_free(); // a free from user code the destructor ran (a dropped member Ref)
@@ -494,7 +512,7 @@ void LaserVolley2D::set_width_scale(double value) {
 	if (phase != PHASE_CHARGING) {
 		prev_width = get_current_width(); // at once, not gliding there from the old one
 	}
-	queue_redraw();
+	request_redraw();
 }
 
 void LaserVolley2D::set_lightning_color(const Color &value) {
@@ -506,7 +524,7 @@ void LaserVolley2D::set_lightning_color(const Color &value) {
 		return;
 	}
 	own_lightning_color = value;
-	queue_redraw();
+	request_redraw();
 }
 
 void LaserVolley2D::forget_own_settings() {
@@ -530,7 +548,7 @@ void LaserVolley2D::set_modifiers(const Array &modifiers) {
 	if (phase != PHASE_CHARGING) {
 		prev_width = get_current_width(); // at once, not gliding there from the old one
 	}
-	queue_redraw();
+	request_redraw();
 	// Last: dropping the old custom data may run user code.
 	if (Resource *upgraded = Object::cast_to<Resource>(ObjectDB::get_instance(ObjectID(tuning.custom_data_id)))) {
 		set_custom_data(Ref<Resource>(upgraded));
@@ -1161,7 +1179,7 @@ void LaserVolley2D::set_beam_target(int beam_index, const Variant &target) {
 		// interpolation) must already show the aim at this target.
 		update_beam_geometry(b, 0.0);
 		snap_beam_history(b);
-		queue_redraw();
+		request_redraw();
 	}
 	if (b.has_target && !strikes && !pattern_target_warned && d != nullptr && d->aim == LaserData2D::LASER_AIM_PATTERN) {
 		pattern_target_warned = true;
@@ -1279,7 +1297,7 @@ void LaserVolley2D::shift_with_owner(const Vector2 &jump, bool carry) {
 		moved = true;
 	}
 	if (moved) {
-		queue_redraw();
+		request_redraw();
 	}
 }
 

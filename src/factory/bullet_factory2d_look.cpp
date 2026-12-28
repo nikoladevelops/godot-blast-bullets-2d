@@ -39,6 +39,7 @@ void BulletFactory2D::look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &gh
 	Node2D *container = sprite_effects_container.get();
 	if (container != nullptr && looks != nullptr) { // a script may have freed it: the next look brings a new one
 		ghosts.add(container, ghost, looks->now_sec());
+		touch_y_sort();
 	}
 }
 
@@ -78,10 +79,11 @@ bool BulletFactory2D::play_burst(const Ref<LookBurst2D> &burst, const Vector2 &p
 	ghost.axis_y = pose.columns[1] * size.y * stage.scale;
 	ghost.origin = position;
 	ghost.wake = velocity;
-	ghost.seed = (int)(CosmeticRng2D::next_u32() & 31u);
+	ghost.seed = (int)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 	ghost.number = looks->next_number();
 	ghost.color = color;
 	ghost.z_index = z_index;
+	ghost.y_sort_offset = stage.y_sort_offset;
 	look_add_ghost(stage.ghosts, ghost);
 	const Ref<BulletSoundData2D> sound = held->get_sound();
 	if (sound.is_valid()) {
@@ -108,6 +110,9 @@ void BulletFactory2D::look_sweep_ends() {
 	const Node2D *container = sprite_effects_container.get();
 	if (container != nullptr) {
 		looks->hand_over(container->get_global_transform());
+	}
+	if (is_y_sorting && looks->has_ghosts()) {
+		touch_y_sort(); // some may be over
 	}
 	if (!use_physics_interpolation) {
 		looks->draw_between(0.0);

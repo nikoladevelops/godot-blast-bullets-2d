@@ -71,6 +71,7 @@ func _ready() -> void:
 		"turret": _snap_turret,
 		"look": _snap_look,
 		"escort": _snap_escort,
+		"y_sort": _snap_y_sort,
 		"lasers": _snap_lasers,
 	}
 	for section_name in sections:
@@ -1740,6 +1741,66 @@ func _snap_escort(section: String) -> void:
 		for node in prey:
 			node.free()
 	factory.queue_free()
+	await get_tree().process_frame
+
+
+## Every way bullets, effects and lasers are drawn, y-sorted: the rows of a flight.
+func _snap_y_sort(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	var world := Node2D.new()
+	world.y_sort_enabled = true
+	add_child(world)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	factory.debug_seed_cosmetic_rng(5)
+	factory.y_sort_root = factory.get_path_to(world)
+	factory.y_sort_bullets = true
+	var shot := func(change: Callable) -> void:
+		var d := H.make_volley_data(6, 90.0, 60.0)
+		d.transforms = range(6).map(func(i: int) -> Transform2D: return Transform2D(i * 1.1, Vector2(i * 30, 200 + i * 17)))
+		change.call(d)
+		factory.spawn_volley(d)
+	var beam := func(change: Callable) -> void:
+		var d := LaserData2D.new()
+		d.charge_sec = 0.2
+		d.active_sec = 60.0
+		d.length = 220.0
+		change.call(d)
+		factory.spawn_laser(d, [Transform2D(0.7, Vector2(40, 180))])
+	var cases := {
+		"plain": func() -> void: shot.call(func(_d: BulletVolleyData2D) -> void: pass),
+		"offset": func() -> void: shot.call(func(d: BulletVolleyData2D) -> void: d.y_sort_offset = 33.0),
+		"colors": func() -> void: shot.call(func(d: BulletVolleyData2D) -> void:
+			d.use_bullet_colors = true
+			d.bullet_colors = PackedColorArray([Color.RED, Color.CYAN])
+			d.tile_bullet_colors = true),
+		"trail": func() -> void: shot.call(func(d: BulletVolleyData2D) -> void: d.effect_layers = [H.make_effect_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, 3)]),
+		"look": func() -> void: shot.call(func(d: BulletVolleyData2D) -> void: d.look = BulletLook2D.create_preset(BulletLook2D.PRESET_FIREBALL)),
+		"beam": func() -> void: beam.call(func(_d: LaserData2D) -> void: pass),
+		"lightning": func() -> void: beam.call(func(d: LaserData2D) -> void: d.lightning = LaserLightning2D.new()),
+		"effect": func() -> void: factory.spawn_layer_effect(H.make_effect_layer(EffectLayerData2D.EFFECT_ON_HIT, 3), Transform2D(0.3, Vector2(50, 210))),
+	}
+	for step: float in [8.0, 1.0, 40.0]:
+		factory.y_sort_step = step
+		for label: String in cases:
+			world.transform = Transform2D(0.2, Vector2(7, -11)) if label == "offset" else Transform2D.IDENTITY
+			cases[label].call()
+			var flight: Array = []
+			for tick in 24:
+				factory.debug_advance_time(TRACE_STEP)
+				if tick % 4 == 0:
+					flight.append(Array(factory.debug_get_y_sort_rows()).map(func(row: Dictionary) -> Dictionary:
+						var plain := {}
+						for key: String in row:
+							if not row[key] is Object and typeof(row[key]) != TYPE_RID:
+								plain[key] = row[key]
+						return plain))
+			_rec(section, "%s.%d" % [label, int(step)], flight)
+			factory.reset()
+			await get_tree().process_frame
+	factory.queue_free()
+	world.queue_free()
 	await get_tree().process_frame
 
 

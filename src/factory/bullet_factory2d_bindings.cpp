@@ -410,6 +410,19 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("debug_set_collision_culling_verify", "value"), &BulletFactory2D::debug_set_collision_culling_verify);
 
 	// Bullet world: speed of time, play-field bounds, area clears.
+	ADD_GROUP("Y-Sorting", "y_sort_");
+	ClassDB::bind_method(D_METHOD("get_y_sort_bullets"), &BulletFactory2D::get_y_sort_bullets);
+	ClassDB::bind_method(D_METHOD("set_y_sort_bullets", "value"), &BulletFactory2D::set_y_sort_bullets);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "y_sort_bullets"), "set_y_sort_bullets", "get_y_sort_bullets");
+	ClassDB::bind_method(D_METHOD("get_y_sort_root"), &BulletFactory2D::get_y_sort_root);
+	ClassDB::bind_method(D_METHOD("set_y_sort_root", "value"), &BulletFactory2D::set_y_sort_root);
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "y_sort_root", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CanvasItem"), "set_y_sort_root", "get_y_sort_root");
+	ClassDB::bind_method(D_METHOD("get_y_sort_step"), &BulletFactory2D::get_y_sort_step);
+	ClassDB::bind_method(D_METHOD("set_y_sort_step", "value"), &BulletFactory2D::set_y_sort_step);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "y_sort_step", PROPERTY_HINT_RANGE, "1,64,1,or_greater,suffix:px"), "set_y_sort_step", "get_y_sort_step");
+	ClassDB::bind_method(D_METHOD("debug_get_y_sort_stats"), &BulletFactory2D::debug_get_y_sort_stats);
+	ClassDB::bind_method(D_METHOD("debug_get_y_sort_rows"), &BulletFactory2D::debug_get_y_sort_rows);
+
 	ADD_GROUP("Time", "time_");
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &BulletFactory2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "value"), &BulletFactory2D::set_time_scale);

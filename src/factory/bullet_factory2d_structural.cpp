@@ -287,6 +287,7 @@ void BulletFactory2D::reset_factory_state(const PoolKey *key) {
 		}
 		fx_failed_laser_layers.clear();
 		drop_looks();
+		drop_y_sort_stage(); // the next drawing makes another one
 		if (watch.died()) {
 			return;
 		}

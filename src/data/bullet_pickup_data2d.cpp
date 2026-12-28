@@ -176,6 +176,16 @@ void BulletPickupData2D::set_z_index(int p_value) {
 	}
 }
 
+void BulletPickupData2D::set_y_sort_offset(double p_value) {
+	if (!is_finite_real2d(p_value)) {
+		UtilityFunctions::push_error("BulletPickupData2D: y_sort_offset must be finite, keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(y_sort_offset, p_value)) {
+		accepted_change();
+	}
+}
+
 void BulletPickupData2D::set_motion_mode(MotionMode p_value) {
 	if (p_value < MOTION_BURST_AND_MAGNET || p_value > MOTION_CUSTOM) {
 		UtilityFunctions::push_error("BulletPickupData2D: motion_mode must be 0 (Burst And Magnet), 1 (Keep Bullet Motion) or 2 (Custom), keeping the old value.");
@@ -280,6 +290,7 @@ Ref<BulletVolleyData2D> BulletPickupData2D::volley_data() {
 		d->set_material(material);
 	}
 	d->set_z_index(z_index);
+	d->set_y_sort_offset(y_sort_offset);
 	d->set_ignore_despawn_bounds(!obey_despawn_bounds);
 	if (attachment.is_valid()) {
 		d->set_shared_bullet_attachment(attachment);
@@ -449,6 +460,9 @@ void BulletPickupData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_z_index"), &BulletPickupData2D::get_z_index);
 	ClassDB::bind_method(D_METHOD("set_z_index", "value"), &BulletPickupData2D::set_z_index);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "z_index", PROPERTY_HINT_RANGE, "-4096,4096,1"), "set_z_index", "get_z_index");
+	ClassDB::bind_method(D_METHOD("get_y_sort_offset"), &BulletPickupData2D::get_y_sort_offset);
+	ClassDB::bind_method(D_METHOD("set_y_sort_offset", "value"), &BulletPickupData2D::set_y_sort_offset);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "y_sort_offset", PROPERTY_HINT_RANGE, "-256,256,1,or_less,or_greater,suffix:px"), "set_y_sort_offset", "get_y_sort_offset");
 	ClassDB::bind_method(D_METHOD("get_attachment"), &BulletPickupData2D::get_attachment);
 	ClassDB::bind_method(D_METHOD("set_attachment", "value"), &BulletPickupData2D::set_attachment);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "attachment", PROPERTY_HINT_RESOURCE_TYPE, "PackedScene"), "set_attachment", "get_attachment");

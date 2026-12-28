@@ -17,6 +17,7 @@ struct LookBurstStage2D {
 	double every_sec = 0.0;
 	double chance = 1.0;
 	float scale = 1.0f; // negative: thrown backwards
+	float y_sort_offset = 0.0f;
 	uint64_t idle_since = 0;
 
 	void read(const LookColoring2D &coloring, double art, LookLibrary2D &library, const LookPaint2D::TextureBake &bake);
@@ -77,10 +78,16 @@ public:
 	void upkeep(const LookPaint2D::TextureBake &bake);
 	// What was thrown is handed to Godot, what is over is put away.
 	void hand_over(const Transform2D &world);
+	// Everything in the air, for a factory that sorts by height.
+	void draw_y_sorted(YSortStage2D &stage, const TextureSettings2D &settings) const {
+		each_ghosts([&](const LookGhosts2D &ghosts) { ghosts.draw_y_sorted(stage, settings, clock_sec); });
+	}
 	// `back`: the part of the last step still to be shown (0 at its end).
 	void draw_between(double back);
+	double get_back() const { return drawn_back; }
 
 	double now_sec() const { return clock_sec; }
+	bool has_ghosts() const; // anything in the air
 	int next_number() { return numbers = (numbers + 1) & 0xFFFF; }
 	Dictionary describe() const;
 
@@ -90,6 +97,7 @@ private:
 	std::vector<std::unique_ptr<LookBurstStage2D>> thrown; // by hand
 	double clock_sec = 0.0;
 	double last_step_sec = 0.0;
+	double drawn_back = 0.0;
 	uint64_t steps = 0;
 	int numbers = 0;
 

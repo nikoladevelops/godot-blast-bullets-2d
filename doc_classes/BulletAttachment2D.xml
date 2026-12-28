@@ -9,6 +9,12 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="debug_get_y_sort_y" qualifiers="const">
+			<return type="float" />
+			<description>
+				The height this attachment is sorted at, in the sorted node, or [constant @GDScript.NAN] while it is drawn like any other node.
+			</description>
+		</method>
 		<method name="get_applied_time_scale" qualifiers="const">
 			<return type="float" />
 			<description>
@@ -60,6 +66,9 @@
 	<members>
 		<member name="apply_time_scale" type="bool" setter="set_apply_time_scale" getter="get_apply_time_scale" default="true">
 			When on (default), the plugin multiplies the [code]speed_scale[/code] of every descendant [GPUParticles2D], [CPUParticles2D], [AnimatedSprite2D] and [AnimationPlayer] by the time scale of the bullet, so particles and animations slow down, speed up or pause (scale 0) with it. The authored value is remembered and put back exactly at scale 1; do not change [code]speed_scale[/code] of those nodes from script while a scale is applied (use [method on_time_scale_changed] to follow it yourself). Turn it off to handle everything in [method on_time_scale_changed].
+		</member>
+		<member name="y_sort_offset" type="float" setter="set_y_sort_offset" getter="get_y_sort_offset" default="0.0">
+			Moves the place at which this attachment is sorted with the characters of the scene, in pixels: more is further in front. Only while [member BulletFactory2D.y_sort_bullets] is on. The picture itself does not move. It comes on top of the offset of its bullet.
 		</member>
 	</members>
 </class>

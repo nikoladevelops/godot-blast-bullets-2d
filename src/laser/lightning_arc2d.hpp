@@ -29,11 +29,14 @@ public:
 	// A round glow: the muzzle, the end, whatever the arc strikes.
 	void add_flare(const Vector2 &at, int beam);
 	void finish();
+	// The rows to cut the meshes into (LaserMesh2D::cuts), null for none.
+	void set_cuts(const YSortCuts2D *cuts);
 
 private:
 	struct Bend {
 		Vector2 at;
 		real_t along; // px from the start of the line
+		Vector2 ground; // the point of the line it swings around
 	};
 	struct Leg {
 		real_t from;
@@ -70,7 +73,7 @@ private:
 	Moment moment_of(int beam) const;
 	void split_into_legs(const std::vector<Vector2> &line, bool flies);
 	void lay_strand(const std::vector<Vector2> &line, const Moment &m, int strand, real_t step);
-	void add_fork(const Vector2 &from, const Vector2 &along, real_t length, uint64_t roll, real_t light, real_t step, int depth);
+	void add_fork(const Vector2 &from, const Vector2 &ground, const Vector2 &along, real_t length, uint64_t roll, real_t light, real_t step, int depth);
 	// `end_share`: the width and light left at its far end.
 	void add_strip(LaserMesh2D &mesh, const std::vector<Bend> &line, real_t half, const Color &color, real_t end_share, real_t texture_start) const;
 	void add_halo(const std::vector<Bend> &line, const Color &color);

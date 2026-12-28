@@ -887,7 +887,7 @@ void LaserVolley2D::play_effects(int event, const Vector2 &pos, int beam) {
 				continue;
 			}
 			// Queued, played right after this laser's tick (no user code here).
-			factory->queue_laser_effect(entry->effect, Transform2D(entry->align_to_beam ? angle : (real_t)0.0, at), event, get_instance_id(), (int)life_id, k);
+			factory->queue_laser_effect(entry->effect, Transform2D(entry->align_to_beam ? angle : (real_t)0.0, at), event, get_instance_id(), (int)life_id, k, data->y_sort_offset);
 		}
 	}
 }
@@ -1375,7 +1375,7 @@ void LaserVolley2D::tick(double delta) {
 		}
 		return;
 	}
-	queue_redraw();
+	request_redraw();
 }
 
 } // namespace BlastBullets2D

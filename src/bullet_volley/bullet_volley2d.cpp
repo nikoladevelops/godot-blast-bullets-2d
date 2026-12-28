@@ -404,6 +404,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 		sweep_tick_stamp = bullet_factory->get_sweep_counter();
 		first_tick_lead = 0.0; // a timed spawner shot sets its own right after
 		sweep_timer_stamp = sweep_tick_stamp;
+		y_sort_age = ++bullet_factory->y_sort_lives;
 	}
 	// One generation (life id) per life: stale handles compare against it.
 	++volley_generation;
@@ -424,6 +425,8 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	scale_in_active = Math::is_finite(scale_in_sec) && scale_in_sec > 0.0 && scale_in_from > 0.0 && scale_in_from < 1.0;
 	scale_in_applied = scale_in_active ? scale_in_from : 1.0;
 	scale_in_elapsed = 0.0;
+	y_sort_offset = data.y_sort_offset;
+	set_y_sorted(bullet_factory != nullptr && factory_alive() && bullet_factory->is_y_sorting);
 	curves_elapsed_time = 0.0;
 	split_timer_fired_chain = 0;
 	split_counts.clear();
@@ -532,6 +535,12 @@ void BulletVolley2D::_notification(int p_what) {
 				queue_free();
 			}
 		} break;
+		case NOTIFICATION_VISIBILITY_CHANGED:
+		case NOTIFICATION_EXIT_TREE: {
+			if (y_sorted) {
+				y_sort_visibility_changed();
+			}
+		} break;
 		case NOTIFICATION_DRAW: {
 			// A texture filter / repeat change (here or on an ancestor)
 			// redraws the volley: its trail shards copy the new effective
@@ -563,6 +572,7 @@ void BulletVolley2D::predelete_teardown() {
 	clash_set_config(nullptr);
 	escort_drop();
 
+	y_sort_touch();
 	clear_homing_state_for_teardown();
 
 	// Sprite effect teardown first: factory one-shot bakes keyed by

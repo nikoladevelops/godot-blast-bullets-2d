@@ -38,7 +38,7 @@ const TARGET_GROUP := &"chaos_targets"
 ## explanation, never a failure): orphaned hits nobody hears, empty homing
 ## or graze sources while targets are freed, the per-sweep children cap, the
 ## emitter queue cap (a storm of emitter bullets: the documented drop).
-const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "clash_max_contacts", "emitter_spawner_path is empty", "formation_path does not point", "collector_path does not point", "escorts_spawner_path"]
+const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "clash_max_contacts", "emitter_spawner_path is empty", "formation_path does not point", "collector_path does not point", "escorts_spawner_path", "y_sort_bullets"]
 
 var rng := RandomNumberGenerator.new()
 var spawners: Array = []
@@ -79,6 +79,8 @@ var look_rng := RandomNumberGenerator.new() # the same
 var turrets: Array = []
 var turret_rng := RandomNumberGenerator.new() # the same
 var escort_rng := RandomNumberGenerator.new() # the same
+var sort_rng := RandomNumberGenerator.new() # the same
+var sorted_world: Node2D
 var escort_settings: Array = []
 
 ## User code the plugin runs outside its signals: a bouncing wall's _get
@@ -446,6 +448,33 @@ func _formation_handler(f: Variant) -> void:
 			3: f.release_all()
 			4: factory.free_active_bullets_deferred()
 			5: f.join(factory.spawn_volley(datas[formation_rng.randi() % datas.size()]))
+
+
+## Enemies walk among the bullets, which are sorted with them by height: on and
+## off, in a world that is moved, squashed, hidden, taken away.
+func _operate_sorting() -> void:
+	if not is_instance_valid(sorted_world):
+		sorted_world = Node2D.new()
+		sorted_world.y_sort_enabled = true
+		add(sorted_world)
+		factory.y_sort_root = factory.get_path_to(sorted_world)
+		factory.y_sort_bullets = true
+	match sort_rng.randi_range(0, 9):
+		0, 1: factory.y_sort_bullets = not factory.y_sort_bullets
+		2: factory.y_sort_step = [1.0, 3.0, 8.0, 200.0][sort_rng.randi() % 4]
+		3: sorted_world.transform = Transform2D(sort_rng.randf_range(-PI, PI), Vector2(sort_rng.randf_range(0, 2), 1), 0.0, Vector2(sort_rng.randf_range(-900, 900), 40))
+		4:
+			var foe := Node2D.new()
+			foe.position = Vector2(sort_rng.randf_range(-300, 300), sort_rng.randf_range(-300, 300))
+			sorted_world.add_child(foe)
+		5: sorted_world.visible = not sorted_world.visible
+		6: (datas[sort_rng.randi() % datas.size()] as BulletVolleyData2D).y_sort_offset = sort_rng.randf_range(-50, 50)
+		7: sorted_world.free()
+		8: factory.y_sort_root = [NodePath(), NodePath("nobody"), factory.get_path_to(sorted_world)][sort_rng.randi() % 3]
+		9:
+			for v in volleys:
+				if is_instance_valid(v) and not v.is_queued_for_deletion() and not v.is_pooled():
+					v.visible = sort_rng.randf() < 0.8
 
 
 ## Half of what is fired wears a look; its `changed` runs user code whenever
@@ -1618,6 +1647,7 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	escort_rng.seed = chaos_seed
 	escort_settings = []
 	look_rng.seed = chaos_seed
+	sort_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1652,6 +1682,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_look()
 		if step % 2 == 1:
 			_operate_escort()
+		if step % 5 == 3:
+			_operate_sorting()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)

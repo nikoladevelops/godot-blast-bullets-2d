@@ -56,6 +56,7 @@
 #include "look/look_renderer2d.hpp"
 #include "pooling/volley_pool2d.hpp"
 #include "sprite/frame_texture_cache2d.hpp"
+#include "ysort/y_sort_stage2d.hpp"
 #include "zone/zone_look2d.hpp"
 
 namespace BlastBullets2D {
@@ -451,6 +452,8 @@ public:
 	struct FXOneShotSlot {
 		bool active = false;
 		Transform2D fixed;
+		Vector2 place; // where it was thrown, before the layer's own offset
+		float y_sort_offset = 0.0f;
 		double birth = 0.0;
 		// Sweep the slot fired in: the sweep's delta covers time BEFORE the
 		// birth, so the birth sweep must not age the newborn (it already shows
@@ -537,9 +540,9 @@ public:
 	// each other away; every size and tint of a layer shares its bake.
 	std::vector<FXOneShotBake> fx_manual_bakes;
 	// spawn_layer_effect's body; `caller` names the hatch in its errors.
-	int fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable = nullptr, float scale = 1.0f, const Color &modulate = Color(1, 1, 1, 1));
+	int fx_spawn_manual(const Ref<EffectLayerData2D> &layer, const Transform2D &at, const char *caller, bool *r_unplayable = nullptr, float scale = 1.0f, const Color &modulate = Color(1, 1, 1, 1), double y_sort_offset = 0.0);
 	// Fires into a manual bake, growing its ring first when it is full.
-	int fx_fire_manual(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate);
+	int fx_fire_manual(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate, double y_sort_offset);
 	void fx_grow_manual_ring(FXOneShotBake &bake);
 	// Laser effect layers that could not play, by instance id: the bake
 	// version that failed (fx_play_laser_effect tries again after an edit).
@@ -602,14 +605,14 @@ public:
 	void fx_unregister_all_bakes();
 	// Fires one slot of a registered bake at a global pose. Silent no-op
 	// when the bake is missing (volley reseeded without effects).
-	void fx_fire(uint64_t volley_id, int layer_index, const Transform2D &at);
+	void fx_fire(uint64_t volley_id, int layer_index, const Transform2D &at, double y_sort_offset);
 	// Ages every active slot (called from _physics_process, so pausing the
 	// factory freezes effects exactly like bullets).
 	void age_fx_effects(double delta);
 	// Single-bake aging shared by the volley bakes and the manual bake.
 	void age_fx_bake(FXOneShotBake &bake);
 	// Shared fire path for volley triggers and the manual hatch.
-	int fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at, float scale = 1.0f, const Color &modulate = Color(1, 1, 1, 1));
+	int fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &at, float scale, const Color &modulate, double y_sort_offset);
 	int get_active_effect_count() const;
 	// Manual one-shot hatch: plays any layer once at a pose, owned by the
 	// factory (survives volleys). Returns the slot index, or -1 when inert.
@@ -636,7 +639,7 @@ public:
 	// at `at` through the same manual bakes, silently skipping a missing,
 	// disabled or trail layer; a layer that cannot play reports once per edit
 	// (its bake version), never once per event. False when nothing played.
-	bool fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at);
+	bool fx_play_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, double y_sort_offset);
 	// Laser effects are queued while a laser ticks (spawning a shard adds a
 	// node: SceneTree.node_added and the parent's child_entered_tree run user
 	// code) and played right after that laser's tick, so a laser's event code
@@ -648,10 +651,11 @@ public:
 		uint64_t laser_id = 0;
 		int life_id = 0;
 		int beam = 0;
+		double y_sort_offset = 0.0;
 	};
 	std::vector<PendingLaserEffect2D> pending_laser_effects;
-	void queue_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, int event, uint64_t laser_id, int life_id, int beam) {
-		pending_laser_effects.push_back({ layer, at, event, laser_id, life_id, beam });
+	void queue_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, int event, uint64_t laser_id, int life_id, int beam, double y_sort_offset) {
+		pending_laser_effects.push_back({ layer, at, event, laser_id, life_id, beam, y_sort_offset });
 	}
 	// Plays the queued laser effects (user code inside). False: this factory
 	// was freed by it.
@@ -715,6 +719,48 @@ public:
 	bool newest_volleys_on_top = true;
 	bool get_newest_volleys_on_top() const { return newest_volleys_on_top; }
 	void set_newest_volleys_on_top(bool value) { newest_volleys_on_top = value; }
+
+	// ---- Y-Sorting (bullet_factory2d_ysort.cpp) ----
+	// Bullets drawn among the children of a y-sorted node, in rows
+	// (ysort/y_sort_stage2d.hpp). Off, a volley tests one flag per upload.
+	bool y_sort_bullets = false;
+	NodePath y_sort_root; // empty: the nearest node above that sorts
+	double y_sort_step = 8.0; // px per row
+	bool get_y_sort_bullets() const { return y_sort_bullets; }
+	void set_y_sort_bullets(bool value);
+	NodePath get_y_sort_root() const { return y_sort_root; }
+	void set_y_sort_root(const NodePath &value);
+	double get_y_sort_step() const { return y_sort_step; }
+	void set_y_sort_step(double value);
+	Dictionary debug_get_y_sort_stats();
+	TypedArray<Dictionary> debug_get_y_sort_rows();
+	bool is_y_sorting = false; // switched on, and there is a node to sort in
+	uint64_t y_sort_root_id = 0;
+	bool y_sort_changed = false; // the rows are older than the bullets
+	bool y_sort_warned = false;
+	uint64_t y_sort_lives = 0; // volleys and lasers so far
+	Transform2D y_sort_drawn_from; // where the sorted node stood
+	uint64_t y_sort_drawings = 0;
+	void y_sort_before_frame();
+	std::vector<BulletVolley2D *> y_sort_volleys; // scratch, never read later
+	std::vector<LaserVolley2D *> y_sort_lasers;
+	std::unique_ptr<YSortStage2D> y_sort_stage;
+	CanvasItem *find_y_sort_root();
+	CanvasItem *live_y_sort_root() const;
+	void follow_y_sort_root();
+	void warn_without_y_sort_root();
+	void touch_y_sort();
+	void draw_y_sorted();
+	void draw_y_sorted_effects(const FXOneShotBake &bake, const Color &tint, const TextureSettings2D &settings, bool to_linear);
+	std::vector<float> y_sort_effect_floats; // scratch
+	std::vector<float> y_sort_effect_places;
+	std::vector<float> y_sort_effect_offsets;
+	std::vector<int> y_sort_effect_slots;
+	void drop_y_sort();
+	void drop_y_sort_stage();
+	std::vector<YSortLook2D> y_sort_farewells;
+	void keep_y_sort_farewells();
+	void say_y_sort_farewells();
 	// The effective state the volleys read (hot paths): physics_interpolation
 	// resolved by resolve_physics_interpolation().
 	bool use_physics_interpolation = false;

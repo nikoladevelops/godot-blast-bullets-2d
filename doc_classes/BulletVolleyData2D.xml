@@ -395,6 +395,9 @@
 			Note: Needs to be set to a bitmask, so use [method calculate_bitmask].
 			Tip: [method set_visibility_layer_from_array] takes plain layer numbers and builds the bitmask for you.
 		</member>
+		<member name="y_sort_offset" type="float" setter="set_y_sort_offset" getter="get_y_sort_offset" default="0.0">
+			Moves the place at which the bullets are sorted with the characters of the scene, in pixels: more is further in front. Only while [member BulletFactory2D.y_sort_bullets] is on. The picture itself does not move. Bullets that fly high above the ground use their height here.
+		</member>
 		<member name="z_index" type="int" setter="set_z_index" getter="get_z_index" default="0">
 			The z index of the bullets.
 		</member>

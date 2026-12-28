@@ -29,16 +29,22 @@ inline void write_look_pose2d(float *out, const Vector2 &axis_x, const Vector2 &
 	out[7] = origin.y;
 }
 
-// The Compatibility renderer keeps these four as half floats: numbers up to
-// 65504, whole ones exact up to 2048. So w holds 1 + the clock's whole seconds
-// (0..31) + 32 x the seed's low part (0..15) + 512 x how
-// steadily the bullet turns (0..3), negative once it is older than the clock is long; z holds
-// 1 + the part of a second, negative for the seeds from 16 on.
+// How many bullets differ in what they roll in the shader (never INSTANCE_ID:
+// y-sorted, a bullet has another one in every row).
+inline constexpr int LOOK_SEEDS2D = 512;
+
+// The Compatibility renderer keeps these four as half floats: ten bits behind
+// the first one, numbers up to 65504. So w holds 1 + the clock's whole seconds
+// (0..31) + 32 x the seed's lowest four bits + 512 x how steadily the bullet
+// turns (0..3), negative once it is older than the clock is long; z holds
+// 1 + the part of a second, times two to the power of the seed's highest four
+// bits, negative for the one between.
 inline void write_look_custom2d(float *out, const Vector2 &wake, float clock_sec, bool is_old, int seed, int steady) {
 	constexpr float fastest = 60000.0f;
 	const float whole = std::min(std::floor(clock_sec), (float)LOOK_CLOCK_SEC2D - 1.0f);
 	const float w = 1.0f + whole + 32.0f * (float)(seed & 15) + 512.0f * (float)steady;
-	const float z = 1.0f + (clock_sec - whole);
+	// Rounded up to 2 it would be another seed.
+	const float z = std::ldexp(1.0f + std::clamp(clock_sec - whole, 0.0f, 1023.0f / 1024.0f), (seed >> 5) & 15);
 	out[0] = std::clamp((float)wake.x, -fastest, fastest);
 	out[1] = std::clamp((float)wake.y, -fastest, fastest);
 	out[2] = (seed & 16) != 0 ? -z : z;
@@ -61,6 +67,7 @@ struct LookGhost2D {
 	bool z_as_relative = true;
 	int visibility_layer = 1;
 	int light_mask = 1;
+	float y_sort_offset = 0.0f; // px farther down than it is drawn
 };
 
 } // namespace BlastBullets2D

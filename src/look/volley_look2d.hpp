@@ -16,7 +16,7 @@ struct VolleyLook2D {
 		Vector2 step; // the px it moved in its last tick
 		Vector2 wake; // its velocity, eased
 		float clock_sec = 0.0f; // bullet time, starts over at LOOK_CLOCK_SEC2D
-		uint8_t seed = 0; // 0..31
+		uint16_t seed = 0; // 0..LOOK_SEEDS2D - 1
 		uint8_t steady = 0; // how evenly it turns, 0..3 (3 also in straight flight)
 		bool is_old = false; // its clock has started over
 	};

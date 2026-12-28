@@ -188,6 +188,16 @@ void EffectLayerData2D::set_z_index(int value) {
 	emit_changed();
 }
 
+void EffectLayerData2D::set_y_sort_offset(double value) {
+	if (!is_finite_real2d(value)) {
+		UtilityFunctions::push_error("EffectLayerData2D: y_sort_offset must be finite, keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(y_sort_offset, value)) {
+		emit_changed();
+	}
+}
+
 bool EffectLayerData2D::get_z_as_relative() const {
 	return z_as_relative;
 }
@@ -478,6 +488,9 @@ void EffectLayerData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_z_index"), &EffectLayerData2D::get_z_index);
 	ClassDB::bind_method(D_METHOD("set_z_index", "value"), &EffectLayerData2D::set_z_index);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "z_index", PROPERTY_HINT_RANGE, "-4096,4096,1"), "set_z_index", "get_z_index");
+	ClassDB::bind_method(D_METHOD("get_y_sort_offset"), &EffectLayerData2D::get_y_sort_offset);
+	ClassDB::bind_method(D_METHOD("set_y_sort_offset", "value"), &EffectLayerData2D::set_y_sort_offset);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "y_sort_offset", PROPERTY_HINT_RANGE, "-256,256,1,or_less,or_greater,suffix:px"), "set_y_sort_offset", "get_y_sort_offset");
 
 	ClassDB::bind_method(D_METHOD("get_z_as_relative"), &EffectLayerData2D::get_z_as_relative);
 	ClassDB::bind_method(D_METHOD("set_z_as_relative", "value"), &EffectLayerData2D::set_z_as_relative);

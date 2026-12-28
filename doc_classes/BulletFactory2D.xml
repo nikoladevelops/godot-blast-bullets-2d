@@ -446,6 +446,18 @@
 				Returns how many volleys the factory tracks (active and pooled).
 			</description>
 		</method>
+		<method name="debug_get_y_sort_rows">
+			<return type="Dictionary[]" />
+			<description>
+				Every row of the last sorted drawing, for tests and tools. Draws first if something changed since.
+			</description>
+		</method>
+		<method name="debug_get_y_sort_stats">
+			<return type="Dictionary" />
+			<description>
+				What the last sorted drawing was made of: [code]active[/code], [code]root[/code] (the sorted node), [code]looks[/code] (different ways to draw), [code]rows[/code] (draw calls), [code]bullets[/code], [code]triangles[/code] (lasers), [code]usec[/code] (how long it took) and [code]drawings[/code] (how many there were so far). Draws first if something changed since.
+			</description>
+		</method>
 		<method name="debug_get_zone_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
@@ -1173,6 +1185,24 @@
 		</member>
 		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale" default="1.0">
 			Speed of the bullet world. Every volley tick, one-shot effect and bullet timer advances by delta times this value: 1 is real time, 0.25 is slow motion, 0 freezes bullets while the factory keeps processing (collisions already in flight still resolve). Spawners that use this factory run on it too (their cadence, bursts, telegraph, spin and movement, multiplied by their own [member BulletSpawner2D.time_scale]), and so do the bullets they fired. The rescan interval of graze targets and sound fades and intervals stay in real time. Must be finite and 0 or more; any such value is accepted, but one volley tick never covers more than 10 s of bullet time (a huge scale slows down there instead of turning bullets into INF). Writing it ends a running [method hit_stop]. This is not [member Engine.time_scale].
+		</member>
+		<member name="y_sort_bullets" type="bool" setter="set_y_sort_bullets" getter="get_y_sort_bullets" default="false">
+			On: everything this factory draws (bullets, their trails and attachments, effects, looks with their bursts, lasers, pickups) passes behind and in front of characters, trees and houses by its place on the y axis, like the children of a node with [member CanvasItem.y_sort_enabled]. For top-down games. Off (the default) it costs nothing.
+			Bullets, spawners and the factory stay where they are in the scene tree. Only the drawing moves into the sorted node, see [member y_sort_root]. Hits, movement and signals do not change.
+			What to know while it is on:
+			- Bullets are sorted in rows of [member y_sort_step] pixels. Inside a row, newer volleys are on top of older ones.
+			- They are drawn like children of the sorted node: its [member CanvasItem.modulate] and visibility count for them.
+			- The z index still comes first: only what shares a z index with the characters is sorted among them. A relative z index of an effect layer counts within its row only.
+			- Nodes a script adds below a volley or a laser are not drawn.
+			- A [BulletAttachment2D] that a script moved below another node, or made top level, is drawn like any other node.
+			- An effect at a hit stands at the height of the hit, which may be behind the enemy: raise its [member EffectLayerData2D.y_sort_offset].
+		</member>
+		<member name="y_sort_root" type="NodePath" setter="set_y_sort_root" getter="get_y_sort_root" default="NodePath(&quot;&quot;)">
+			The node whose children the bullets are sorted with: the one with [member CanvasItem.y_sort_enabled] on that holds the characters. Empty: the nearest node above this factory that sorts, or else the factory itself if it does.
+			Without such a node the bullets are drawn unsorted, and one warning says so. The node may come, leave or have its sorting switched at any time.
+		</member>
+		<member name="y_sort_step" type="float" setter="set_y_sort_step" getter="get_y_sort_step" default="8.0">
+			The height of a row in pixels, 1 at the least. All bullets of one look in one row are one draw call, so a smaller step sorts finer and draws more. A bullet may be drawn in front of something that stands up to this many pixels below it, never behind something at its own height or above it.
 		</member>
 	</members>
 	<signals>

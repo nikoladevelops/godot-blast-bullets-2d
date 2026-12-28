@@ -118,6 +118,7 @@ public:
 	// read at every event: edits reach lasers in flight.
 	Array effects;
 	int z_index = 0;
+	double y_sort_offset = 0.0; // BulletFactory2D's Y-Sorting: px farther down than drawn
 	// Bumped by every look change (a frame property, a look assigned or
 	// edited): lasers in flight re-bake and re-apply their looks once
 	// (LaserVolley2D::apply_looks).
@@ -228,6 +229,8 @@ public:
 	static const char *look_property(int slot);
 	int get_z_index() const { return z_index; }
 	void set_z_index(int value);
+	double get_y_sort_offset() const { return y_sort_offset; }
+	void set_y_sort_offset(double value);
 
 	// Ready-made lasers (apply_preset writes the behavior knobs, never the
 	// looks, but Chain Lightning fills an empty `lightning`; the editor-only `preset` property is never saved).

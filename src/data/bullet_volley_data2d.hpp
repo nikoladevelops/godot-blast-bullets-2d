@@ -225,6 +225,7 @@ public:
 	bool is_life_time_over_signal_enabled = false;
 	// True: the factory's despawn bounds never cull this volley's bullets.
 	bool ignore_despawn_bounds = false;
+	double y_sort_offset = 0.0; // BulletFactory2D's Y-Sorting: px farther down than drawn
 
 	// Whether the lifetime is infinite
 	bool is_life_time_infinite = false;
@@ -404,6 +405,8 @@ public:
 	void set_instance_shader_parameters(const Dictionary &new_instance_shader_parameters);
 
 	bool get_is_life_time_over_signal_enabled() const;
+	double get_y_sort_offset() const { return y_sort_offset; }
+	void set_y_sort_offset(double value);
 	bool get_ignore_despawn_bounds() const { return ignore_despawn_bounds; }
 	void set_ignore_despawn_bounds(bool value) {
 		if (!assign_if_changed2d(ignore_despawn_bounds, value)) {

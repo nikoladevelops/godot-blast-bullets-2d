@@ -381,6 +381,7 @@ void BulletFactory2D::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_ENTER_TREE) {
 		factories_in_tree.push_back(this);
+		follow_y_sort_root();
 		follow_world_physics_space(); // a move into another World2D (after ready)
 		// The physics flush runs before the SceneTree's physics_frame
 		// (core/physics_flush2d.hpp): runtime only, the editor has no flush.
@@ -402,6 +403,7 @@ void BulletFactory2D::_notification(int p_what) {
 	}
 	if (p_what == NOTIFICATION_EXIT_TREE) {
 		free_world_draw_items(); // a re-entry may land on another canvas
+		drop_y_sort();
 		if (!is_queued_for_deletion() && !is_tearing_down) {
 			stop_collision_culling(); // no sweep out of the tree
 		}
@@ -460,6 +462,7 @@ void BulletFactory2D::_notification(int p_what) {
 		// pointer (debuggers, containers) may be touched by teardown paths.
 		is_tearing_down = true;
 		free_world_draw_items();
+		drop_y_sort();
 		drop_pending_splits(); // destroyed bullets never split; their Refs go now
 		drop_pending_emits(); // nor fire
 		detach_lasers_for_teardown(); // the children die with the tree; never call back
@@ -471,6 +474,7 @@ void BulletFactory2D::_notification(int p_what) {
 		// below tries to unregister through them.
 		fx_unregister_all_bakes();
 		drop_looks();
+		say_y_sort_farewells();
 		// A volley emitting its own signal whose handler freed this factory
 		// must not be deleted under Godot's emit (the engine reports "freed
 		// while a signal is being emitted from it"): it leaves the tree and
@@ -771,6 +775,10 @@ void BulletFactory2D::native_physics_process(double delta) {
 		}
 	}
 	resolve_physics_interpolation();
+	if (y_sort_bullets) {
+		follow_y_sort_root();
+		warn_without_y_sort_root();
+	}
 	advance_hit_stop(delta); // real time: the countdown never slows itself
 	struct SweepScope {
 		SweepScope() { ++PhysicsFlush2D::sweep_depth; }

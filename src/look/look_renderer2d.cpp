@@ -21,6 +21,7 @@ void LookBurstStage2D::read(const LookColoring2D &coloring, double art, LookLibr
 	trigger_mask = (uint32_t)burst->get_triggers();
 	every_sec = burst->get_every_sec();
 	chance = burst->get_chance();
+	y_sort_offset = (float)burst->get_y_sort_offset();
 	scale = (float)burst->get_scale() * (burst->get_direction() == LookBurst2D::DIRECTION_BACK ? -1.0f : 1.0f);
 	std::vector<LookLayerPlan2D> plans;
 	collect_look_layers2d(burst->get_layers(), plans);
@@ -194,6 +195,7 @@ void LookRenderer2D::hand_over(const Transform2D &world) {
 }
 
 void LookRenderer2D::draw_between(double back) {
+	drawn_back = back;
 	RenderingServer *rs = RenderingServer::get_singleton();
 	for (const std::shared_ptr<LookStage2D> &stage : stages) {
 		if (stage.use_count() > 1) {
@@ -201,6 +203,12 @@ void LookRenderer2D::draw_between(double back) {
 		}
 	}
 	each_ghosts([&](LookGhosts2D &ghosts) { ghosts.set_now(clock_sec - last_step_sec * back); });
+}
+
+bool LookRenderer2D::has_ghosts() const {
+	bool any = false;
+	each_ghosts([&any](const LookGhosts2D &ghosts) { any = any || !ghosts.is_empty(); });
+	return any;
 }
 
 Dictionary LookRenderer2D::describe() const {
@@ -220,6 +228,7 @@ Dictionary LookRenderer2D::describe() const {
 	out["ghost_blocks"] = blocks;
 	out["drawn"] = drawn;
 	out["now_sec"] = clock_sec;
+	out["back"] = drawn_back;
 	return out;
 }
 

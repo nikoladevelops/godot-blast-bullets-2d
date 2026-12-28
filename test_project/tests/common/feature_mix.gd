@@ -37,7 +37,7 @@ const FEATURES := [
 	"lifetime_short", "lifetime_handler", "split", "despawn_bounds", "area_clear", "teleport",
 	"freeze_wake", "park", "pickups", "timers", "orphan", "life_times", "emitter",
 	# visual
-	"interpolation", "animation", "effects", "attachments", "random_scale", "random_jitter", "colors", "scale_in", "look",
+	"interpolation", "animation", "effects", "attachments", "random_scale", "random_jitter", "colors", "scale_in", "look", "y_sort",
 	# audio
 	"sound",
 	# spawner
@@ -85,6 +85,8 @@ var formation: BulletFormation2D
 var shield: BulletZone2D # "zone": it reflects
 var turret: BulletTurret2D
 var coils: Array = [] # "lightning" jumps along them
+var sorted_world: Node2D # "y_sort": enemies among the bullets
+var sort_probe: YSortProbe
 var volleys: Array = [] # every volley seen (fired, split, converted)
 var lasers: Array = [] # every laser the emitter feature fired
 var parked: Array = []
@@ -429,6 +431,15 @@ func _configure() -> void:
 		puff.every_sec = 0.2
 		puff.layers = [LookParticles2D.new()]
 		data.look.bursts = data.look.bursts + [puff]
+	if has("y_sort"):
+		sorted_world = Node2D.new()
+		sorted_world.y_sort_enabled = true
+		sorted_world.transform = Transform2D(0.2, Vector2(1.2, 0.8), 0.0, Vector2(15, -30))
+		world.add_child(sorted_world)
+		sort_probe = YSortProbe.new(factory, sorted_world)
+		factory.y_sort_root = factory.get_path_to(sorted_world)
+		factory.y_sort_step = rng.randi_range(1, 12)
+		factory.y_sort_bullets = true
 	if has("random_scale"):
 		sp.bullet_scale_mode = BulletSpawner2D.BULLET_SCALE_UNIFORM
 		sp.bullet_scale_min = 0.6
@@ -669,6 +680,16 @@ func _act(frame: int) -> void:
 		var alt := data.duplicate() as BulletVolleyData2D
 		alt.collision_shape = RectangleShape2D.new()
 		spawner.spawn_pattern_list([{"pattern_source": BulletSpawner2D.PATTERN_FROM_HELPER_FAN, "helper_bullets_amount": 6}, {"spawn_data": alt}], false, 0.1)
+	if has("y_sort"):
+		sorted_world.position += Vector2(1.5, -2.0) # a level that scrolls
+		if frame % 10 == 0:
+			var foe := Node2D.new()
+			foe.position = Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100))
+			sorted_world.add_child(foe)
+		if frame in [40, 43, 80, 81]:
+			factory.y_sort_bullets = not factory.y_sort_bullets
+		if frame == 60:
+			factory.y_sort_step = 25.0
 	if has("look") and frame in [18, 33]:
 		# Into another look and back into the one it was fired in.
 		for v in _live():
@@ -808,6 +829,8 @@ func _evidence(f: String) -> String:
 			ok = int(stats.get("colored", 0)) > 0
 		"look":
 			ok = int(stats.get("dressed", 0)) > 0 and int(factory.debug_get_look_stats().get("shaders", 0)) > 1
+		"y_sort":
+			ok = int(stats.get("rows_checked", 0)) > 100
 		"life_times":
 			ok = float(_samples.get("life_spread", 0.0)) > 0.05
 		"scale_in":
@@ -853,6 +876,12 @@ static func _instance(buf: PackedFloat32Array, i: int, stride := 8) -> Transform
 ## spawner's muzzle-offset shift are dropped until the next upload).
 func _check_drawn(where: String) -> void:
 	var interp := factory.is_physics_interpolation_active()
+	if factory.y_sort_bullets:
+		var problems := sort_probe.problems(factory.get_active_volleys(), factory.y_sort_step)
+		for problem: String in problems.slice(0, 1):
+			_problem("%s: y-sorting: %s (%d such)" % [where, problem, problems.size()])
+		_stat("rows_checked", factory.debug_get_y_sort_stats()["rows"])
+		return # their own MultiMeshes are not seen, so nobody fills them
 	for v in _live():
 		var clock: float = v.debug_get_clocks()["curves_elapsed_time"]
 		var last: Array = _last_clock.get(v.get_instance_id(), [-1, -1.0])

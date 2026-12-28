@@ -53,6 +53,9 @@ BulletAttachment2D *BulletVolley2D::bullet_set_attachment_to_null(int bullet_ind
 	// Detached without being disabled: clear owner tracking so its PREDELETE
 	// doesn't try to drop this (now stale) slot.
 	clear_attachment_owner_fields(temp);
+	if (temp != nullptr && temp->y_sort_seat != nullptr) {
+		temp->y_sort_seat->leave(); // a script's node from now on
+	}
 
 	curr_attachment = nullptr;
 	bump_attachment_epoch(bullet_index);

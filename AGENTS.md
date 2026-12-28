@@ -52,6 +52,7 @@ is not an explanation; skipping a step is.
 |  |  | 37 | Turrets (BulletTurret2D: picking, turning, leading, guns that hold fire) |
 |  |  | 38 | Looks (BulletLook2D: bullets drawn by one shader, bursts, afterglow) |
 |  |  | 39 | Escorts (BulletEscort2D: bullets that fly around bullets, hunt and come back) |
+|  |  | 40 | Y-Sorting (YSortStage2D: everything the factory draws, in rows below a y-sorted node) |
 
 ## 0. Golden rules
 
@@ -105,7 +106,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 307 files / 3662 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 312 files / 3764 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -481,6 +482,8 @@ Sections:
   `BulletTurret2D` (every pick, lead, turn speed, arc, range) over 60 frames.
 - `look`: every look preset and every way to color one: shader code, uniforms, baked
   colors, the MultiMesh numbers of a flight, what bursts and afterglow left.
+- `y_sort`: the rows of plain, colored and dressed bullets, trails, effects, a beam
+  and lightning at steps of 1, 8 and 40 px.
 - `flock`: seeded flock flights (each rule alone, defaults, cap, turn cap,
   face_heading off, wide separation, a parting stack, Shared vs Per Volley,
   a homing swarm): poses, headings, steering vectors and neighbor counts.
@@ -962,6 +965,8 @@ src/
   turret/      BulletTurret2D (the node), turret_math2d (lead, arc), turret_properties2d.inc (§37)
   look/        BulletLook2D and its layers (resources), the shader, LookRenderer2D (what a factory draws through looks) (§38)
   escort/      BulletEscort2D (the settings), escort_ride2d (a volley's escorts as plain data, the math of their places), escort_properties2d.inc (§39)
+  ysort/       YSortStage2D (the rows and who hangs in them), y_sort_cuts2d (where a line crosses rows) (§40)
+  factory/bullet_factory2d_ysort.cpp      the Y-Sorting group, the sorted node, one drawing per frame (§40)
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
@@ -1675,7 +1680,7 @@ replayed once on resume.
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 48 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 50 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -2816,7 +2821,7 @@ the editor: the script turns them into errors through a temporary
 | Piece | Where | Notes |
 |---|---|---|
 | Assets | `shared/kit/{frames,effects,sounds,ui,fonts}`, `shared/{art,background,sound,live_inspector}/` | finished art, sounds, music and the shared resources (SpriteFrames, effect layers, sound entries, the UI theme); edit them in the editor. Read a windowed screenshot before keeping a look change |
-| Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 21 examples (`16_bullet_clash`: shots and a beam cancel orbs; `17_formation`: blades that fly out and come back; `18_zones`: a shield, a parry, a black hole; `19_lightning`: chain lightning, strikes, every look live; `20_fireworks`: rockets that burst into shapes; `21_escorts`: ice shards with splinters that shoot and hunt). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
+| Examples | `examples/NN_*.tscn` + `examples/common/` + `examples/actors/` | every example extends `common/example.gd` (HUD, R / Esc, `damage_of`); `common/components/` holds `HealthComponent`, `HurtboxComponent` (a hit handler calls `target.hit(damage)` on any `HurtboxComponent`) and the health bar; `common/ui/` the HUD pieces and cards; `actors/` the example-only actors (the shmup boss); `player.tscn` has four weapon spawners under `Weapons` (the script only decides which may shoot); `fx.gd` / `juice.gd` play effects, shake and hit-stop through the factory (`FX.factory_of(node)` finds a node's factory wherever both sit; `Juice.hit_stop` is `BulletFactory2D.hit_stop`). 22 examples (`16_bullet_clash`: shots and a beam cancel orbs; `17_formation`: blades that fly out and come back; `18_zones`: a shield, a parry, a black hole; `19_lightning`: chain lightning, strikes, every look live; `20_fireworks`: rockets that burst into shapes; `21_escorts`: ice shards with splinters that shoot and hunt). The CI runs `gdscript_warnings.sh` and `check.sh` (both fail on a finding). `integration/test_examples_run.gd` runs every top-level scene (it needs a `BulletFactory2D` child and bullets or lasers within 4 s) and plays the lessons |
 | Games | `examples/games/{neon_bastion,starfall,void_runner}` + `games/common/` | `game.gd` (title card, pause, score, win / lose); `games/common/shooter/`: `shooter_game.gd` (one hit handler, lives, bombs, graze, gems), `enemy.gd` (fly / follow / die, aimed guns find the player), `boss.gd` + `boss_phase.gd` (each child of `Phases` is a phase, each child of a phase one attack: a spawner or a node of spawners), `level.gd` / `stage.gd` / `wave.gd` / `enemy_spawn.gd` / `formation.gd` (a level is a node tree; a stage starts when the previous one is clear), enemy scenes under `enemies/`, bosses under `<game>/bosses/`. Neon Bastion: `creeps/`, `towers/`, `board/` (pads, road, range ring), `waves/` (wave and creep-group nodes), `ui/build_menu.tscn`. Suites: `integration/test_game_neon_bastion.gd`, `test_game_shooters.gd` |
 | Test lab | `test_lab/` | `test_lab.tscn` (sidebar UI `benchmark_ui.tscn`, player, enemy spawners, attachments, effects, data): nodes get the factory, player and spawners as exported references, enemies are handed them by their spawner, attachments follow the Z Index control through the `lab_attachments` group. No global registry. The enemy ship and turret show the code path (`spawn_volley`) with inspector-set data (`ship_bullets.tres`, `turret_bullets.tres`, duplicated per enemy: the lab edits the mask). `test_examples_run` presses every sidebar control |
 
@@ -3075,10 +3080,12 @@ Rules and facts:
 - Per bullet the shader gets: its axes as long as `texture_size`, its place, the
   way of its last tick (in the two floats of a 2D instance Godot fills but never
   reads: `MODEL_MATRIX[2].xy`, both renderers, 4.5 to 4.8), its eased velocity,
-  clock (starts over at 32 s: `is_old`), seed and how evenly it turns
-  (`steady`: 0 right after a corner, so a tail does not swing around).
-  The Compatibility renderer keeps INSTANCE_CUSTOM as HALF floats: whole
-  numbers up to 2048 only.
+  clock (starts over at 32 s: `is_old`), its dice (one of `LOOK_SEEDS2D` = 512)
+  and how evenly it turns (`steady`: 0 right after a corner, so a tail does not
+  swing around). Never `INSTANCE_ID`: a y-sorted bullet has another number in
+  every row (§40). The Compatibility renderer keeps INSTANCE_CUSTOM as HALF
+  floats: whole numbers up to 2048 only, so clock and dice share the last two
+  numbers (`look_instance2d.hpp` packs them).
 - Interpolation is one uniform per look and frame (`back`); only bullets whose
   axes changed in the tick are written again per frame (`look->turned`).
 - Colors: a layer's gradient is baked with the look's color, hue shift and
@@ -3139,3 +3146,50 @@ coming back. A formation (§35) is the same idea around a node.
 Tests: `test_project/tests/escort/`, the `escort` feature of FeatureMix, the
 chaos fuzz, the `escort` snapshot, `escorts_2k_hunt` (2000 escorts of 400
 bullets hunting 24 targets: 0.29 ms tick, `formation_2k_orbit` 0.20).
+
+## 40. Y-Sorting (`BulletFactory2D.y_sort_bullets`, `src/ysort/`)
+
+Godot sorts CHILDREN of a node with Y Sort Enabled by the y of their origin. A
+volley is one canvas item, so while the switch is on everything the factory
+draws is drawn a second way: as rows, canvas items below the sorted node.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Rows | `ysort/y_sort_stage2d.*` | `YSortStage2D`: `begin`, `add` (quads out of a MultiMesh buffer) / `add_mesh` (triangles) / `seat` (a node of its own), `show`. One row = one look x one height of `y_sort_step` = one item. `YSortLook2D` is everything Godot would draw differently (mesh, texture, material, z, light mask, `YSortKind2D`...): bullets that agree in it share rows, whoever fired them |
+| Seats | `YSortSeat2D` | an attachment is a node: its canvas item is hung below an item in the row, the node notices nothing. Not while it `stands_elsewhere` (top level, below another CanvasItem) |
+| Lines | `ysort/y_sort_cuts2d.hpp` | `YSortCuts2D`: where a line crosses row edges. `LaserMesh2D::join` puts a section into a FINISHED strip there, so a cut beam is the same picture (cutting before mitering folded bends over themselves) |
+| Bullets | `bullet_volley/bullet_volley2d_ysort.cpp` | own item hidden (`y_sort_hide_item2d`), nothing uploaded; hands over its batch buffer, trails, attachments |
+| Lasers | `laser_volley2d_render.cpp` | the same mesh builders with `cuts`; the warning line is a strip of the plugin too (`build_warning_mesh`) |
+| When | `factory/bullet_factory2d_ysort.cpp` | `touch_y_sort()` wherever something to see changes; drawn ONCE per frame from `RenderingServer.frame_pre_draw`, connected only while sorting; again when the sorted node moved. Headless Godot draws no frames: the `debug_get_y_sort_*` readouts draw |
+
+Rules and facts:
+- A row stands at its LOWER edge: a bullet is never under something at its own
+  height (at the middle an enemy hid half of the bullets on top of it).
+- Inside a row: kinds in the order of `YSortKind2D`, then looks by age, then
+  newer volleys and lasers on top (`y_sort_age`, a number per life: a pooled
+  volley that is fired again is new).
+- A bullet's row is where it is DRAWN: interpolated, and for a dressed one its
+  shader's step back (`YSortSource2D::back`).
+- Rows own what they draw with (Refs): Godot prints an error for a material
+  freed before the next drawing. The last Ref may be a script's farewell, so it
+  goes in a deferred, guarded call (`say_y_sort_farewells`).
+- A MultiMesh that had data never gets a null mesh (Godot's RD renderer
+  complains; headless does not show it).
+- Tests look at the END of a frame: under interpolation bullets glide in
+  `_process`, and `await idle()` resumes before it
+  (`await get_tree().create_timer(0.0).timeout` after it).
+- `v.multimesh.buffer` is old while sorting (nobody draws it).
+- A new thing the factory draws needs: a kind, its `y_sort_offset`, `add` or
+  `add_mesh`, `touch_y_sort`, a place in `tools/showcase/y_sort_pixels.gd`.
+
+Look at it in a window: `tools/showcase/y_sort_pixels.gd` compares the painted
+pixels with the order Godot must paint (`tests/common/y_sort_probe.gd`) and the
+sorted picture with the plain one, per renderer, with and without HDR and pixel
+snapping. It found what no headless test can see (looks that rolled new dice in
+every row, a warning line without its soft edge).
+
+Cost: off 0 (instruction counts unchanged), `y_sort_10k_flight` +0.28 ms a
+frame, `y_sort_volleys_800` (850 volleys, 40 lasers, effects) +1.3 ms.
+Tests: `factory/test_factory_y_sort`, `test_factory_y_sort_crowd` (enemies and
+bullets on top of each other; `Y_SORT_SEEDS=<n>` soaks), the `y_sort` feature of
+FeatureMix, the chaos fuzz, the `y_sort` snapshot, example 22.

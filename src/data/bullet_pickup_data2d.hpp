@@ -70,6 +70,7 @@ public:
 	double lifetime_sec = 12.0; // 0 = never expires
 	Ref<Material> material;
 	int z_index = 0;
+	double y_sort_offset = 0.0; // BulletFactory2D's Y-Sorting: px farther down than drawn
 	Ref<PackedScene> attachment;
 	Vector2 attachment_offset = Vector2(0, 0);
 	TypedArray<EffectLayerData2D> effect_layers;
@@ -137,6 +138,7 @@ public:
 	BLAST_PICKUP_ACCESSORS(double, lifetime_sec)
 	BLAST_PICKUP_ACCESSORS(Ref<Material>, material)
 	BLAST_PICKUP_ACCESSORS(int, z_index)
+	BLAST_PICKUP_ACCESSORS(double, y_sort_offset)
 	BLAST_PICKUP_ACCESSORS(Ref<PackedScene>, attachment)
 	BLAST_PICKUP_ACCESSORS(Vector2, attachment_offset)
 	BLAST_PICKUP_ACCESSORS(TypedArray<EffectLayerData2D>, effect_layers)

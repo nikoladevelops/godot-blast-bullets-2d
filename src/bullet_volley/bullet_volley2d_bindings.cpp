@@ -225,6 +225,9 @@ void BulletVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &BulletVolley2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "time_scale"), &BulletVolley2D::set_time_scale);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "time_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_time_scale", "get_time_scale"); // scripts only: never saved
+	ClassDB::bind_method(D_METHOD("get_y_sort_offset"), &BulletVolley2D::get_y_sort_offset);
+	ClassDB::bind_method(D_METHOD("set_y_sort_offset", "value"), &BulletVolley2D::set_y_sort_offset);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "y_sort_offset", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_y_sort_offset", "get_y_sort_offset");
 
 	ClassDB::bind_method(D_METHOD("get_all_bullets_status"), &BulletVolley2D::get_all_bullets_status);
 	ClassDB::bind_method(D_METHOD("is_bullet_status_enabled", "bullet_index"), &BulletVolley2D::is_bullet_status_enabled);

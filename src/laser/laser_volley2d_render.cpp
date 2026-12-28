@@ -15,6 +15,7 @@
 #include "laser/laser_geometry2d.hpp"
 #include "laser/laser_mesh2d.hpp"
 #include "laser/lightning_arc2d.hpp"
+#include "ysort/y_sort_stage2d.hpp"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -240,7 +241,8 @@ void LaserVolley2D::build_draw_frame(const Beam &b, double fraction, BeamDrawFra
 namespace {
 
 struct BodyStyle2D {
-	const LaserData2D *data;
+	Color color;
+	Gradient *ramp; // null: one color
 	real_t half; // half the width
 	bool tile;
 	real_t tex_w;
@@ -265,8 +267,7 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 	if (!(total > (real_t)0.0) || !Math::is_finite(total)) {
 		return;
 	}
-	const LaserData2D *d = s.data;
-	const bool ramp = d->color_ramp.is_valid();
+	const bool ramp = s.ramp != nullptr;
 	const bool soft = s.feather > (real_t)0.0;
 	// End fade: alpha 0 at both ends, full past `fade` from each (at most half
 	// the body: a short beam fades in and straight back out).
@@ -277,11 +278,10 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 	const real_t k_in = soft ? Math::max((real_t)0.0, s.half - s.feather * (real_t)0.5) / s.half : (real_t)1.0;
 	const real_t v_in = soft ? (k_out - k_in) / ((real_t)2.0 * k_out) : (real_t)0.0;
 	auto pair = [&](const Vector2 &at, const Vector2 &offset, real_t dist, bool connect) {
-		const int32_t base = (int32_t)m.points.size();
 		const real_t t = dist / total;
-		Color col = d->modulate;
+		Color col = s.color;
 		if (ramp) {
-			const Color sampled = d->color_ramp->sample(t);
+			const Color sampled = s.ramp->sample(t);
 			// A NaN/Inf ramp point would land in the vertex colors handed to
 			// draw_polygon: the modulate stands instead.
 			if (color_is_finite2d(sampled)) {
@@ -292,6 +292,9 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 			col.a *= Math::clamp(Math::min(dist, total - dist) / fade, (real_t)0.0, (real_t)1.0);
 		}
 		const real_t u = s.tile ? (dist + s.scroll) / s.tex_w : t;
+		if (m.cuts != nullptr) {
+			m.grounds.insert(m.grounds.end(), soft ? 4 : 2, at);
+		}
 		if (!soft) {
 			const Vector2 points[2] = { at + offset, at - offset };
 			const Color colors[2] = { col, col };
@@ -300,8 +303,7 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 			m.colors.insert(m.colors.end(), colors, colors + 2);
 			m.uvs.insert(m.uvs.end(), uvs, uvs + 2);
 			if (connect) {
-				const int32_t quad[6] = { base - 2, base - 1, base, base - 1, base + 1, base };
-				m.indices.insert(m.indices.end(), quad, quad + 6);
+				m.join(2);
 			}
 			return;
 		}
@@ -316,11 +318,7 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 		m.colors.insert(m.colors.end(), colors, colors + 4);
 		m.uvs.insert(m.uvs.end(), uvs, uvs + 4);
 		if (connect) { // three quads: fade, body, fade
-			const int32_t p = base - 4;
-			const int32_t quads[18] = { p, p + 1, base, p + 1, base + 1, base,
-				p + 1, p + 2, base + 1, p + 2, base + 2, base + 1,
-				p + 2, p + 3, base + 2, p + 3, base + 3, base + 2 };
-			m.indices.insert(m.indices.end(), quads, quads + 18);
+			m.join(4);
 		}
 	};
 	bool started = false;
@@ -404,6 +402,32 @@ std::vector<LaserVolley2D::LookMark2D> &look_marks_scratch() {
 
 } // namespace
 
+real_t LaserVolley2D::feather() const {
+	const Transform2D to_screen = get_global_transform_with_canvas(); // zoom, scaled parents
+	const real_t scale = Math::max(to_screen.columns[0].length(), to_screen.columns[1].length());
+	return Math::is_finite(scale) && scale > (real_t)1e-6 ? (real_t)1.0 / scale : (real_t)0.0;
+}
+
+// The line that tells where a charging laser will hit, soft like Godot's own
+// antialiased lines: faded out over 1.25 px beyond its width.
+void LaserVolley2D::build_warning_mesh(double fraction, LaserMesh2D &r_mesh) const {
+	r_mesh.clear();
+	const LaserData2D *d = data.ptr();
+	if (d == nullptr || !active || phase != PHASE_CHARGING || !(tuning.charge_sec(*d) > 0.0) || !(d->warning_width > 0.0)) {
+		return;
+	}
+	const double width = Math::min(d->warning_width, 1.0e7); // the math of a strip must stay finite
+	const double soft = d->antialiased ? 1.25 * Math::min(width, 1.0) : 0.0;
+	const BodyStyle2D style = { d->warning_color, nullptr, (real_t)((width + soft) * 0.5), false, 1.0, 0.0, (real_t)soft, 0.0 };
+	std::vector<Vector2> line;
+	for (const Beam &b : beams) {
+		if (!b.spent) {
+			interpolated_points(b, fraction, line);
+			append_body_strip(r_mesh, line, style);
+		}
+	}
+}
+
 void LaserVolley2D::build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::vector<BeamDrawFrame2D> *r_frames) const {
 	r_mesh.clear();
 	if (r_frames != nullptr) {
@@ -418,7 +442,6 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::v
 	// The scroll runs on the interpolated clock: a tiled body flows between
 	// ticks instead of stepping each tick.
 	BodyStyle2D style;
-	style.data = d;
 	// In double, then into a range the strip math keeps finite: width and
 	// body_width_scale are each finite, but their product may overflow real_t,
 	// and a subnormal half would overflow the antialias ratio (k_out). The
@@ -437,13 +460,10 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::v
 	style.scroll = Math::is_finite(scroll_d) ? (real_t)Math::fposmod(scroll_d, (double)style.tex_w) : (real_t)0.0;
 	style.feather = 0.0;
 	style.end_fade = (real_t)d->body_end_fade;
+	style.color = d->modulate;
+	style.ramp = d->color_ramp.ptr();
 	if (d->antialiased) {
-		// One screen pixel in the laser's own units (zoom, scaled parents).
-		const Transform2D to_screen = get_global_transform_with_canvas();
-		const real_t scale = Math::max(to_screen.columns[0].length(), to_screen.columns[1].length());
-		if (Math::is_finite(scale) && scale > (real_t)1e-6) {
-			style.feather = (real_t)1.0 / scale;
-		}
+		style.feather = feather();
 	}
 	const bool bodies = style.half > (real_t)0.0 && (lightning_layer.look.is_null() || lightning_layer.look->get_settings().keep_body);
 	BeamDrawFrame2D local;
@@ -520,6 +540,7 @@ void LaserVolley2D::collect_look_marks(double fraction, const std::vector<BeamDr
 		LookMark2D m;
 		m.slot = slot;
 		m.pose = look->pose_at(pos, angle);
+		m.at = pos;
 		m.texture = tex;
 		m.color = d->modulate * look->modulate;
 		r_marks.push_back(m);
@@ -569,10 +590,100 @@ void LaserVolley2D::collect_look_marks(double fraction, const std::vector<BeamDr
 	}
 }
 
+void LaserVolley2D::request_redraw() {
+	if (y_sorted && factory != nullptr && factory_life != nullptr && *factory_life) {
+		factory->touch_y_sort();
+	} else {
+		queue_redraw();
+	}
+}
+
+void LaserVolley2D::set_y_sorted(bool value) {
+	if (y_sorted == value) {
+		return;
+	}
+	y_sorted = value;
+	y_sort_hide_item2d(this, value);
+	request_redraw();
+}
+
+// Each part of a beam in the row it lies in: one that runs down the screen
+// passes behind what stands in front of it and before what stands behind.
+void LaserVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &from_canvas) const {
+	const LaserData2D *d = data.ptr();
+	if (d == nullptr || !active || phase == PHASE_FINISHED || !is_visible_in_tree()) {
+		return;
+	}
+	const double fraction = draw_fraction();
+	const Transform2D to_root = from_canvas * get_global_transform();
+	const Color tint = get_modulate() * get_self_modulate();
+	const double offset = d->y_sort_offset;
+	YSortLook2D look;
+	look.kind = YSortKind2D::LASER;
+	look.settings = TextureSettings2D::of(this);
+	look.z_index = get_z_index();
+	look.z_as_relative = is_z_relative();
+	look.light_mask = get_light_mask();
+	look.visibility_layer = get_visibility_layer();
+	YSortLook2D body = look;
+	body.material = get_material();
+	const YSortCuts2D cuts = stage.cuts(to_root, offset);
+	static LaserMesh2D mesh; // plain storage, like the other scratches here
+	mesh.cuts = &cuts;
+	std::vector<BeamDrawFrame2D> &frames = draw_frames_scratch();
+	std::vector<LookMark2D> &marks = look_marks_scratch();
+	if (phase == PHASE_CHARGING) {
+		frames.clear();
+		build_warning_mesh(fraction, mesh);
+	} else {
+		build_body_mesh(fraction, mesh, &frames);
+		body.texture = Ref<Texture2D>(anim_body.texture_at(clock - grow_started));
+	}
+	stage.add_mesh(body, mesh, to_root, tint, offset);
+	if (lightning_layer.look.is_valid() && !frames.empty()) {
+		LightningArc2D &arc = arc_scratch();
+		arc.set_cuts(&cuts);
+		build_lightning(fraction, frames, arc);
+		arc.set_cuts(nullptr);
+		YSortLook2D arcs = look;
+		arcs.material = lightning_layer.material;
+		arcs.settings = lightning_texture_settings();
+		arcs.kind = YSortKind2D::LASER_GLOW;
+		stage.add_mesh(arcs, arc.glow, to_root, tint, offset);
+		arcs.kind = YSortKind2D::LASER_ARC;
+		arcs.texture = lightning_layer.texture;
+		stage.add_mesh(arcs, arc.arcs, to_root, tint, offset);
+	}
+	collect_look_marks(fraction, frames, marks);
+	for (const LookMark2D &m : marks) {
+		const LookLayer2D &layer = look_layers[m.slot];
+		YSortLook2D sprite = look;
+		sprite.kind = (YSortKind2D)((int)YSortKind2D::LASER_SPRITE + m.slot);
+		sprite.texture = Ref<Texture2D>(m.texture);
+		sprite.material = layer.material;
+		sprite.settings = look_texture_settings();
+		sprite.set_effect_z(layer.z_index, layer.z_as_relative, look.z_index, look.z_as_relative);
+		const Vector2 half = m.texture->get_size() * (real_t)0.5;
+		mesh.clear();
+		for (const Vector2 &uv : { Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1) }) {
+			mesh.points.push_back(m.pose.xform((uv * (real_t)2.0 - Vector2(1, 1)) * half));
+			mesh.uvs.push_back(uv);
+			mesh.colors.push_back(m.color);
+			mesh.grounds.push_back(m.at);
+		}
+		mesh.indices = { 0, 1, 2, 0, 2, 3 };
+		stage.add_mesh(sprite, mesh, to_root, tint, offset);
+	}
+	mesh.clear();
+	mesh.cuts = nullptr;
+	frames.clear();
+	marks.clear();
+}
+
 void LaserVolley2D::_draw() {
 	clear_look_layers();
 	const LaserData2D *d = data.ptr();
-	if (d == nullptr || !active || phase == PHASE_FINISHED) {
+	if (y_sorted || d == nullptr || !active || phase == PHASE_FINISHED) {
 		return;
 	}
 	const double fraction = draw_fraction();
@@ -580,29 +691,14 @@ void LaserVolley2D::_draw() {
 	std::vector<BeamDrawFrame2D> &frames = draw_frames_scratch();
 	std::vector<LookMark2D> &marks = look_marks_scratch();
 	if (phase == PHASE_CHARGING) {
-		if (tuning.charge_sec(*d) > 0.0 && d->warning_width > 0.0) {
-			std::vector<Vector2> pts;
-			for (const Beam &b : beams) {
-				if (b.spent) {
-					continue;
-				}
-				interpolated_points(b, fraction, pts);
-				if (pts.size() < 2) {
-					continue;
-				}
-				PackedVector2Array line;
-				line.resize((int64_t)pts.size());
-				std::memcpy(line.ptrw(), pts.data(), pts.size() * sizeof(Vector2));
-				// Capped like the body: the engine's polyline math must stay finite.
-				draw_polyline(line, d->warning_color, (real_t)Math::min(d->warning_width, 1.0e7), d->antialiased); // soft like the body
-			}
-		}
 		frames.clear();
+		build_warning_mesh(fraction, mesh);
+		mesh.draw_on(get_canvas_item(), RID());
 	} else {
 		build_body_mesh(fraction, mesh, &frames);
+		const Texture2D *body = anim_body.texture_at(clock - grow_started);
+		mesh.draw_on(get_canvas_item(), body != nullptr ? body->get_rid() : RID());
 	}
-	Texture2D *body = anim_body.texture_at(clock - grow_started);
-	mesh.draw_on(get_canvas_item(), body != nullptr ? body->get_rid() : RID());
 	if (lightning_layer.look.is_valid() && !frames.empty()) {
 		LightningArc2D &arc = arc_scratch();
 		build_lightning(fraction, frames, arc);

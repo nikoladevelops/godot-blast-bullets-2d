@@ -288,7 +288,7 @@ void BulletVolley2D::fx_fire_oneshot(int trigger, int bullet_index, const Transf
 			continue;
 		}
 		const uint64_t self_id = get_instance_id();
-		bullet_factory->fx_fire(get_instance_id(), li, at);
+		bullet_factory->fx_fire(get_instance_id(), li, at, y_sort_offset);
 		fired = true;
 		if (!survived_user_code(self_id)) {
 			return; // fx_fire may drop a layer's last Ref (user code): the factory or volley may be gone

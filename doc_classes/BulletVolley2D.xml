@@ -3081,6 +3081,9 @@
 		<member name="time_scale" type="float" setter="set_time_scale" getter="get_time_scale">
 			How fast this volley lives: 0.5 = half speed, 0 = frozen. On top of the factory's and the spawner's time scales. Every life starts with 1.
 		</member>
+		<member name="y_sort_offset" type="float" setter="set_y_sort_offset" getter="get_y_sort_offset">
+			Moves the place at which the bullets of this volley are sorted with the characters of the scene, in pixels: more is further in front. Only while [member BulletFactory2D.y_sort_bullets] is on. The picture itself does not move. Starts as [member BulletVolleyData2D.y_sort_offset].
+		</member>
 	</members>
 	<signals>
 		<signal name="bullet_homing_target_reached">

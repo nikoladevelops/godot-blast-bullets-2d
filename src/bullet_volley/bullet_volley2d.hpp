@@ -86,6 +86,8 @@ namespace BlastBullets2D {
 using namespace godot;
 
 class VolleyPool;
+class YSortStage2D;
+struct YSortSource2D;
 class BulletSpawner2D;
 class BulletFormation2D;
 
@@ -315,6 +317,23 @@ public:
 	void look_leave_afterglow(int bullet_index);
 	LookGhost2D look_ghost_of(int bullet_index, const Transform2D &at) const;
 	static Vector2 look_quad_size(const BulletVolleyData2D &data);
+	// ---- Y-Sorting (bullet_volley2d_ysort.cpp) ----
+	// The factory draws the bullets among the children of a sorted node: this
+	// volley's own canvas item stays hidden.
+	bool y_sorted = false;
+	double y_sort_offset = 0.0; // px farther down than they are drawn
+	int y_sort_hint = -1;
+	uint64_t y_sort_age = 0; // the newer life over the older one
+	std::vector<float> y_sort_trail_floats; // scratch
+	std::vector<int> y_sort_trail_bullets;
+	std::vector<int> y_sort_shown;
+	double get_y_sort_offset() const { return y_sort_offset; }
+	void set_y_sort_offset(double value);
+	void set_y_sorted(bool value);
+	void y_sort_visibility_changed();
+	void y_sort_touch() const; // something other than the bullets changed
+	void y_sort_seat_attachments(YSortStage2D &stage, const YSortSource2D &source);
+	void draw_y_sorted(YSortStage2D &stage, const Transform2D &to_root, bool to_linear);
 	bool drawing_changed = false; // batch_buffer holds more than Godot was given
 	bool upload_queued = false;
 	void update_all_previous_transforms_for_interpolation();

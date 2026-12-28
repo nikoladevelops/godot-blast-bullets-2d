@@ -42,8 +42,9 @@ BlastBullets2D is a projectile system for Godot 4, written in C++ as a GDExtensi
 - **Shoot 'em ups (shmups)**, vertical or horizontal scrollers.
 - **Twin-stick and top-down shooters**, arena shooters, survivors-likes and "bullet heaven" games (auto-fire weapons, thousands of projectiles, XP gems and coins that fly to the player).
 - **Tower defense and action roguelites** that need many projectiles, homing missiles, lasers and splitting shots.
+- **Top-down worlds** where shots pass behind trees and in front of characters (Y-sorting, one switch).
 
-Less of a fit: games that Y-sort every projectile between characters (see [Limits](#limits)), projectiles that must push rigid bodies, and 3D games.
+Less of a fit: projectiles that must push rigid bodies, and 3D games.
 
 **Videos:** [Trailer](https://www.youtube.com/watch?v=OJK7201pzsE) · [Features showcase](https://www.youtube.com/watch?v=SeyD1YVIZss) · [Tutorial part 1](https://www.youtube.com/watch?v=L10sHF4BnLs) · [Tutorial part 2](https://www.youtube.com/watch?v=R2olIyF7aPQ)
 
@@ -79,6 +80,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Homing and orbiting** | Bullets that chase a group, a node, the mouse or a point, with turn rate, delay and range; bullets that circle a target | Homing, Orbiting |
 | **Formations** | Bullets that fly into slots around a node, ride along as a shield, wingmen or a tail, leave on command as a salvo and come back like boomerangs | `BulletFormation2D`, Formation |
 | **Escorts** | Bullets that fly around other bullets: shards circling an ice bolt, moons, an atom, a shield. They follow every curve, shoot on their own, break away to circle or dive at enemies and come back; escorts can have escorts | `BulletEscort2D`, Escorts |
+| **Y-Sorting** | Top-down worlds: bullets, trails, attachments, effects and lasers pass behind trees and in front of enemies like any y-sorted node; a beam is cut where it passes something. One switch, nothing moves in the scene tree, free while off | `BulletFactory2D`, Y-Sorting |
 | **Zones** | Areas that answer the bullets they touch: shields that throw them back (as the player's own if you like), parries, bomb rings, bullets into pickups, black holes, wind and time bubbles; nothing is too fast for them | `BulletZone2D` |
 | **Turrets** | A node that finds a target (nearest, weakest, the one that walked farthest...), turns to it, leads it and lets the guns under it shoot only while it points there: towers, tanks, aiming enemies, a mouse-aimed arm | `BulletTurret2D` |
 | **Bounce and ricochet** | Bullets that bounce off walls and bodies (round or flat), with sparks, sounds and the wall's normal | Bounce and Ricochet |
@@ -125,7 +127,7 @@ Godot's nodes are built to be flexible, so every node pays for notifications, a 
 - **Smart features, not brute force.** Graze is plain math in the tick (no extra physics areas), and with many targets each bullet only tests those near its path. Flocking finds neighbors through a spatial grid. Bullet-vs-bullet clashes sort bullets into grid cells and test each pair once. Laser hits test groups of beam segments with one box first. The sound mixer plays only the nearest few of thousands of events, within the voice limits you set.
 - **Collision culling.** Turn on `collision_culling_enabled` on the factory and bullets with nothing to hit nearby leave Godot's physics until something is. With 10,000 bullets it cut the frame time by 30 to 50% in busy battles and by about two thirds in open space, with the same hits.
 - **Smooth without extra work.** Physics interpolation is built in: bullets move at the physics rate and are drawn between two ticks every rendered frame, so a 144 Hz screen gets 144 smooth frames, and a bullet that only moves does a single interpolation per frame.
-- **Measured, not guessed.** Every optimization was measured before and after on 44 benchmark scenarios (a regression gate rejects a slowdown), and soak tests check that memory stays flat over long play sessions.
+- **Measured, not guessed.** Every optimization was measured before and after on 50 benchmark scenarios (a regression gate rejects a slowdown), and soak tests check that memory stays flat over long play sessions.
 
 ## Runs everywhere
 
@@ -144,7 +146,7 @@ It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4
 
 ## Learn from the examples
 
-Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, nineteen feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, twenty-two feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
 ### Three small games ([`test_project/examples/games/`](test_project/examples/games))
 
@@ -155,7 +157,7 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 
 The games are built the way a Godot game usually is: every enemy, boss, creep, tower, level and piece of UI is a scene of its own, set up in the inspector. A boss scene holds its phases as nodes and each attack as a spawner node; a level is a tree of stages, waves and spawn points; health and hurtboxes are small reusable components. One hit handler on the factory serves every bullet, hit-stop goes through `BulletFactory2D.hit_stop`, and pausing the tree pauses the bullet world with it.
 
-### Nineteen examples ([`test_project/examples/`](test_project/examples))
+### Twenty-two examples ([`test_project/examples/`](test_project/examples))
 
 Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
@@ -182,12 +184,13 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `19_lightning` | lasers as electric arcs (`LaserLightning2D`): chain lightning that jumps from drone to drone, strikes called down with a click, every ready-made shape, texture and color on a key |
 | `20_fireworks` | rockets that become hearts, stars and roses: one bullet with an emitter, one spawner with a Shape Burst; click to aim the next one |
 | `21_escorts` | bullets that fly around bullets (`BulletEscort2D`): ice splinters that shoot needles and circle the first drone they find, flames that dive, an atom, a solar system; all of them wear looks, C recolors them |
+| `22_y_sorting` | a top-down grove: fireballs, darts, their sparks and an arc pass behind the trees and in front of who stands behind them (Y-Sorting group of the factory); Tab shows it without |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
 ## Install
 
-Requires **Godot 4.5 or newer**. Verified with the full test suite (3193 tests, leak-checked, plus the editor run and the release library) on Godot 4.5.2, 4.6.3, 4.7.2 and 4.8. One engine difference: on Godot 4.5 and 4.6 a texture handed to a volley as an instance shader parameter stays referenced until the pooled volley is freed (those versions never release instance shader values; 4.7 fixed it).
+Requires **Godot 4.5 or newer**. Verified with the full test suite (over 3,700 tests, leak-checked, plus the editor run and the release library) on Godot 4.5.2, 4.6.3, 4.7.2 and 4.8. One engine difference: on Godot 4.5 and 4.6 a texture handed to a volley as an instance shader parameter stays referenced until the pooled volley is freed (those versions never release instance shader values; 4.7 fixed it).
 
 1. Download `blastbullets2d.zip` from the [latest release](https://github.com/nikoladevelops/godot-blast-bullets-2d/releases) (also on the [Godot Asset Library](https://godotengine.org/asset-library/asset/2632) and [itch.io](https://realnikich.itch.io/blastbullets2d)).
 2. Extract it and copy the `blastbullets2d` folder anywhere into your project (for example `res://addons/blastbullets2d`).
@@ -580,6 +583,26 @@ A look is a list of layers (body, tail, particles, circling shapes) and bursts (
 </details>
 
 <details>
+<summary><b>Behind the tree, in front of the enemy</b> (Y-Sorting)</summary>
+
+In a top-down game the node that holds your characters has **Y Sort Enabled** on, so who stands lower on the screen is drawn in front. Bullets can join them:
+
+1. On the `BulletFactory2D`, group **Y-Sorting**: switch on **Y Sort Bullets**.
+2. Point **Y Sort Root** at that node. (If the factory is somewhere below it, leave it empty.)
+
+That is all. Bullets, trails, attachments, effects, looks, lasers and pickups of every spawner now pass behind and in front of characters and trees. Nothing moves in the scene tree, and hits stay what they are.
+
+```gdscript
+factory.y_sort_root = factory.get_path_to($World)   # the node with Y Sort Enabled on
+factory.y_sort_bullets = true
+data.y_sort_offset = 30.0   # data: an arrow's BulletVolleyData2D. It flies 30 px above the ground: sort it by the ground
+data.effect_layers[0].y_sort_offset = 30.0   # its hit spark in front of the enemy it hit
+```
+
+A long laser is cut where it passes something, so one beam runs behind the first enemy and in front of the second. **Y Sort Step** is how finely it sorts.
+</details>
+
+<details>
 <summary><b>Shields, parries and black holes</b> (Zones)</summary>
 
 A `BulletZone2D` is an area that does something to every bullet it touches. Place it, choose a **Response** (Clear, Reflect, Pickups, Let Through), done: no physics layers and no hit handlers. The whole way of a bullet and of the zone is tested, so neither a very fast bullet nor a wall that rushes past misses.
@@ -903,7 +926,7 @@ The plugin is fast by default ([How it is so fast](#how-it-is-so-fast)); these h
 
 Know these before you build a game around the plugin:
 
-- **No Y-sorting.** A volley draws as one canvas item, so bullets cannot sort between your Y-sorted characters. Use `z_index` (Rendering and Material) to put bullets above or below them. Top-down, side-view and shmup games are the sweet spot.
+- **Y-sorting works in rows** of `y_sort_step` pixels (8 by default, 1 is exact): bullets that share a look and a row are one draw call. It is off by default and costs nothing then; on, 10,000 bullets among 300 characters add about 0.3 ms per frame.
 - **Collision shapes:** `CircleShape2D`, `RectangleShape2D` and `CapsuleShape2D` (one shape per volley; each bullet's scale applies). Other shapes fall back to a circle with an error.
 - **Bullets behave like `Area2D`s:** they detect and bounce, but they are not rigid bodies (no impulses). Bullets touch other bullets and laser beams only through the Clash group ([`BulletClash2D`](#recipes)), which measures them as circles (each shape's bounding radius).
 - **Very fast bullets** move in steps of one physics tick. A bullet that travels further than its own size in one tick can step over a thin target unless its spawn data turns on `continuous_collision` (Collision group): then it hits everything that stands on its path, at any speed, for a few physics queries per tick. A target a bullet is spawned on is always hit. Lasers never skip a target, however fast they fly or sweep. Neither do clashes between bullets.

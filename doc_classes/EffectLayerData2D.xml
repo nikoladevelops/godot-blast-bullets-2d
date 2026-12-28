@@ -88,6 +88,9 @@
 		<member name="visibility_layer" type="int" setter="set_visibility_layer" getter="get_visibility_layer" default="1">
 			Visibility layer bitmask for this layer's shards (same numbering as the bullet visibility_layer). Lets effects render on chosen canvases.
 		</member>
+		<member name="y_sort_offset" type="float" setter="set_y_sort_offset" getter="get_y_sort_offset" default="0.0">
+			Moves the place at which this effect is sorted with the characters of the scene, in pixels: more is further in front. Only while [member BulletFactory2D.y_sort_bullets] is on. The picture itself does not move. It comes on top of the offset of its bullet. A hit spark that should show in front of the enemy it hit needs a few pixels.
+		</member>
 		<member name="z_as_relative" type="bool" setter="set_z_as_relative" getter="get_z_as_relative" default="true">
 			Whether [member z_index] is relative. Trail shards are children of the volley, so relative offsets track the volley z forever. One-shot shards live under the factory, where the offset behaves like an absolute z.
 		</member>

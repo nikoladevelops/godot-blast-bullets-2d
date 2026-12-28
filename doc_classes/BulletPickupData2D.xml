@@ -181,6 +181,9 @@
 		<member name="value" type="Variant" setter="set_value" getter="get_value" default="null">
 			Anything you want back in [signal BulletFactory2D.pickup_collected]: a number of coins, a dictionary, a resource.
 		</member>
+		<member name="y_sort_offset" type="float" setter="set_y_sort_offset" getter="get_y_sort_offset" default="0.0">
+			Moves the place at which the pickups are sorted with the characters of the scene, in pixels: more is further in front. Only while [member BulletFactory2D.y_sort_bullets] is on. The picture itself does not move.
+		</member>
 		<member name="z_index" type="int" setter="set_z_index" getter="get_z_index" default="0">
 			Draw order of the pickup volley (between -4096 and 4096), so coins can sit above or below bullets.
 		</member>

@@ -191,6 +191,9 @@
 		<member name="width" type="float" setter="set_width" getter="get_width" default="12.0">
 			The full width of the beam, drawn and hitting, in px. Must be finite and &gt; 0.
 		</member>
+		<member name="y_sort_offset" type="float" setter="set_y_sort_offset" getter="get_y_sort_offset" default="0.0">
+			Moves the place at which the laser is sorted with the characters of the scene, in pixels: more is further in front. Only while [member BulletFactory2D.y_sort_bullets] is on. The picture itself does not move. A laser is cut into the rows it crosses, so a beam passes behind one enemy and in front of the next.
+		</member>
 		<member name="z_index" type="int" setter="set_z_index" getter="get_z_index" default="0">
 			The laser's draw order (-4096 to 4096).
 		</member>

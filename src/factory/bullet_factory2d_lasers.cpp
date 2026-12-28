@@ -433,7 +433,7 @@ bool BulletFactory2D::flush_laser_effects() {
 	batch.swap(pending_laser_effects);
 	const LifeWatch watch = watch_life();
 	for (const PendingLaserEffect2D &e : batch) {
-		if (fx_play_laser_effect(e.layer, e.at)) {
+		if (fx_play_laser_effect(e.layer, e.at, e.y_sort_offset)) {
 			if (watch.died()) {
 				return false;
 			}
