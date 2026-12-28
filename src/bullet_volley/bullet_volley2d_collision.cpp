@@ -818,7 +818,7 @@ void BulletVolley2D::set_collision_shape_runtime(const Ref<Shape2D> &new_shape) 
 		return;
 	}
 	PhysicsServer2D::ShapeType old_effective = cached_effective_shape_type;
-	const PoolKey old_key{ amount_bullets, old_effective, colors_enabled };
+	const PoolKey old_key{ amount_bullets, old_effective, colors_enabled, look_enabled };
 	cache_collision_shape_typed(new_shape);
 	// Typed cache already printed error once + fallback if needed.
 	if (cached_effective_shape_type != old_effective) {
@@ -1192,11 +1192,13 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		// (the last bullet's disable releases the life synchronously).
 		if (!(split & SPLIT_SILENCE_DEATH)) {
 			sound_fire(BulletSoundData2D::SOUND_ON_DESTROY, bullet_index, impact_transf.get_origin());
+			look_fire(EFFECT_ON_DESTROY, bullet_index, impact_transf);
 		}
 		// On Any Hit is the impact's sound, not the death's: like the effect
 		// trigger of the same name it plays on every counted hit, a split's
 		// silenced death included. Before the disable, like the destroy sound.
 		sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact_transf.get_origin());
+		look_fire(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		// Destroy explosion only (never the hit spark too): the killing blow
 		// gets one visual, at the impact pose. The attachment goes back to
 		// the pool with the bullet (the handler already saw it).
@@ -1217,6 +1219,8 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		// fired its bounce spark, so it stays silent here).
 		sound_fire(BulletSoundData2D::SOUND_ON_HIT, bullet_index, impact_transf.get_origin());
 		sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact_transf.get_origin());
+		look_fire(EFFECT_ON_HIT, bullet_index, impact_transf);
+		look_fire(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		fx_fire_oneshot(EFFECT_ON_HIT, bullet_index, impact_transf);
 		fx_fire_oneshot(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		// Split on a hit it survived, at the impact pose (a consumed bounce

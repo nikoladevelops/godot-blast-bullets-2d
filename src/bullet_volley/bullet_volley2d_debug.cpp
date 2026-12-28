@@ -663,6 +663,9 @@ String BulletVolley2D::debug_check_invariants() const {
 		if (!applied_instance_shader_keys.empty()) {
 			return "pooled volley still holds shader parameter values";
 		}
+		if (worn != nullptr || (look != nullptr && look->stage != nullptr)) {
+			return "pooled volley still wears a look";
+		}
 		if (!custom_timers.empty()) {
 			return "pooled volley still holds timers";
 		}
@@ -686,8 +689,11 @@ String BulletVolley2D::debug_check_invariants() const {
 		if (all_bullets_enabled_set.size() > amount_bullets) {
 			return "more live bullets than bullets";
 		}
-		if (multi.is_valid() && (multi->is_using_colors() != colors_enabled || buffer_stride != 8 + (colors_enabled ? 4 : 0) || batch_buffer.size() != (int64_t)amount_bullets * buffer_stride)) {
+		if (multi.is_valid() && (multi->is_using_colors() != colors_enabled || multi->is_using_custom_data() != look_enabled || buffer_stride != 8 + (colors_enabled ? 4 : 0) + (look_enabled ? 4 : 0) || batch_buffer.size() != (int64_t)amount_bullets * buffer_stride)) {
 			return "the MultiMesh color format does not match the batch buffer";
+		}
+		if (is_active && look_enabled && (worn == nullptr || look->bullets.size() != n)) {
+			return "a dressed volley without its look";
 		}
 		if (!own_life_span.empty() && (own_life_span.size() != n || own_life_deadline.size() != n)) {
 			return "per-bullet lifetimes do not cover the bullets";

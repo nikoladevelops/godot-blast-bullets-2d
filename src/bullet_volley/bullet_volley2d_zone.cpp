@@ -60,6 +60,9 @@ void BulletVolley2D::note_jump(int bullet_index) {
 		const Vector2 &place = all_cached_instance_origin[(size_t)bullet_index];
 		zone_way.jump(bullet_index, place);
 		clash_way.jump(bullet_index, place);
+		if (look_enabled) {
+			look_note_jump(bullet_index);
+		}
 	}
 }
 
@@ -232,7 +235,7 @@ void BulletVolley2D::put_on_way(int bullet_index, const Vector2 &at) {
 
 // The volley was drawn before the zones looked at it.
 void BulletVolley2D::show_moved_bullet(int bullet_index) {
-	if (bullet_factory == nullptr || !bullet_factory->use_physics_interpolation) {
+	if (look_enabled || bullet_factory == nullptr || !bullet_factory->use_physics_interpolation) {
 		draw_bullet(bullet_index);
 	}
 	write_trail_instances(bullet_index);
@@ -278,6 +281,7 @@ bool BulletVolley2D::zone_turn(int bullet_index, const Vector2 &heading, real_t 
 void BulletVolley2D::zone_fire_reflect_triggers(int bullet_index) {
 	const Transform2D &pose = all_cached_instance_transforms[(size_t)bullet_index];
 	sound_fire(BulletSoundData2D::SOUND_ON_BOUNCE, bullet_index, pose.get_origin());
+	look_fire(EFFECT_ON_BOUNCE, bullet_index, pose);
 	fx_fire_oneshot(EFFECT_ON_BOUNCE, bullet_index, pose);
 }
 

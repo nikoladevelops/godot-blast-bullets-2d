@@ -253,6 +253,9 @@
 		<member name="linear_drag" type="float" setter="set_linear_drag" getter="get_linear_drag" default="0.0">
 			Linear drag trimming speed each tick (speed -= speed * drag * delta). 0 disables. Must be finite and &gt;= 0.
 		</member>
+		<member name="look" type="BulletLook2D" setter="set_look" getter="get_look">
+			Lets the graphics card draw the bullets from layers: a fireball, an ice shard with shards around it, lightning, smoke. Start from [member BulletLook2D.preset]. It replaces the plain picture ([member mesh] and [member material] are not used); the texture stays available to its layers.
+		</member>
 		<member name="material" type="Material" setter="set_material" getter="get_material">
 			Bullet material. Pick a [ShaderMaterial] (use [member instance_shader_parameters] for per-volley instance uniforms) or a [CanvasItemMaterial]. Null uses the default canvas material. The inspector filters to these two types.
 		</member>

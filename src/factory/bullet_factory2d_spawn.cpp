@@ -92,7 +92,7 @@ bool validate_spawn_data_fields(const Ref<BulletVolleyData2D> &spawn_data, int b
 // Heads-up, not an error: with no sprite frames, no mesh and no texture size
 // the bullets will be invisible. (Sprite art should face Vector2.RIGHT.)
 void warn_if_spawn_invisible(const Ref<BulletVolleyData2D> &spawn_data, const char *caller_name) {
-	if (spawn_data.is_valid() && spawn_data->shown_frames().is_null() && spawn_data->mesh.is_null() && spawn_data->texture_size == Vector2(0, 0)) {
+	if (spawn_data.is_valid() && !spawn_data->draws_something()) {
 		WarnOnce2D::warn(spawn_data->get_instance_id(), 13u, 0, 0, String("Warning in ") + caller_name + ": no sprite_frames/mesh/texture_size, bullets will be invisible. Assign SpriteFrames with art facing Vector2.RIGHT, or set texture_size/mesh.");
 	}
 }
@@ -180,6 +180,17 @@ bool BulletFactory2D::validate_spawn_request(const char *caller_name, const Ref<
 		SpawnReport2D::error(String("Error in ") + caller_name + ": inherited velocity offset must be finite. Nothing was spawned.");
 		return false;
 	}
+	if (spawn_data.is_valid() && spawn_data->look.is_valid()) {
+		// User code (a look's `changed` handlers) runs before the data is read:
+		// what follows checks and spawns what the handlers left.
+		String *held_capture = SpawnReport2D::capture;
+		SpawnReport2D::release_capture();
+		const bool alive = look_listen(spawn_data->look);
+		SpawnReport2D::capture = held_capture;
+		if (!alive) {
+			return false;
+		}
+	}
 	const int count = override_count >= 0 ? override_count : (spawn_data.is_null() ? 0 : (int)spawn_data->transforms.size());
 	if (spawn_data.is_null() || count == 0) {
 		SpawnReport2D::error(String("Error when trying to spawn bullets in ") + caller_name + ". No spawn_data or no transforms were provided. Ignoring the request");
@@ -227,7 +238,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	// use the effective type (fallback included) to match the area's shape.
 	const PhysicsServer2D::ShapeType shape_type = CollisionShapeHelper2D::get_effective_type(spawn_data->collision_shape, false);
 	const int bullet_count = transforms_ptr != nullptr ? transforms_count : (int)spawn_data->transforms.size();
-	const PoolKey key{ bullet_count, shape_type, spawn_data->wants_bullet_colors() || colors_ptr != nullptr };
+	const PoolKey key{ bullet_count, shape_type, spawn_data->wants_bullet_colors() || colors_ptr != nullptr, spawn_data->look.is_valid() };
 	// A script may have freed the volley container (or the others).
 	heal_owned_children();
 	// A SubViewport may have been given a new World2D since the last sweep:
@@ -421,6 +432,10 @@ void BulletFactory2D::populate_bullets_pool(const Ref<VolleyPoolKey2D> &key, con
 		return;
 	}
 
+	if (spawn_data.is_valid() && spawn_data->look.is_valid() && !look_listen(spawn_data->look)) {
+		return;
+	}
+
 	// From here on every return is state-safe: the guard pauses processing,
 	// powers the debuggers down, and restores everything on scope exit.
 	FactoryOperationGuard op(this);
@@ -455,9 +470,13 @@ void BulletFactory2D::populate_bullets_pool(const Ref<VolleyPoolKey2D> &key, con
 	const PhysicsServer2D::ShapeType effective = CollisionShapeHelper2D::get_effective_type(spawn_data->collision_shape, false);
 	// A colors key with plain data pre-warms colored volleys (what a spawner's
 	// Bullet Colors mode fires); data drawing colors needs a colors key.
-	const PoolKey expected{ (int)spawn_data->transforms.size(), effective, requested.colors };
+	const PoolKey expected{ (int)spawn_data->transforms.size(), effective, requested.colors, spawn_data->look.is_valid() };
 	if (spawn_data->wants_bullet_colors() && !requested.colors) {
 		UtilityFunctions::push_error("populate_bullets_pool key mismatch: the spawn data draws per-bullet colors but the key has use_bullet_colors off. No instances were created.");
+		return;
+	}
+	if (requested.look != expected.look) {
+		UtilityFunctions::push_error(expected.look ? "populate_bullets_pool key mismatch: the spawn data has a look but the key has use_look off. No instances were created." : "populate_bullets_pool key mismatch: the key has use_look on but the spawn data has no look. No instances were created.");
 		return;
 	}
 	if (!(requested == expected)) {

@@ -126,7 +126,9 @@ void BulletVolley2D::set_up_bullet_instances(const BulletVolleyData2D &data) {
 		if (colors_enabled) {
 			seed_bullet_colors(data, colors_span, batch_w);
 		}
-		upload_drawing();
+		if (!look_enabled) { // dressed and drawn at the end of begin_life
+			upload_drawing();
+		}
 	}
 	cull_newborn_shapes();
 	attach_area_to_space();
@@ -141,9 +143,11 @@ void BulletVolley2D::generate_multimesh() {
 	set_multimesh(multi);
 }
 
-void BulletVolley2D::set_up_multimesh(int new_instance_count, const Ref<Mesh> &new_mesh, Vector2 new_texture_size, bool use_colors) {
-	set_up_instance_format(use_colors);
-	if (new_mesh.is_valid()) {
+void BulletVolley2D::set_up_multimesh(int new_instance_count, const Ref<Mesh> &new_mesh, Vector2 new_texture_size, bool use_colors, bool use_look) {
+	set_up_instance_format(use_colors, use_look);
+	if (use_look) {
+		// The look brings its mesh (look_put_on).
+	} else if (new_mesh.is_valid()) {
 		if (multi->get_mesh() != new_mesh) {
 			multi->set_mesh(new_mesh);
 		}

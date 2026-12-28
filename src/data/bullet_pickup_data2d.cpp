@@ -67,6 +67,7 @@ BLAST_PICKUP_DOUBLE_SETTER(rotation_random_max_degrees, true, "a number")
 			accepted_change();                          \
 		}                                               \
 	}
+BLAST_PICKUP_PLAIN_SETTER(Ref<BulletLook2D>, look)
 BLAST_PICKUP_PLAIN_SETTER(Ref<SpriteFrames>, sprite_frames)
 BLAST_PICKUP_PLAIN_SETTER(StringName, animation)
 BLAST_PICKUP_PLAIN_SETTER(Ref<Texture2D>, texture)
@@ -258,6 +259,7 @@ Ref<BulletVolleyData2D> BulletPickupData2D::volley_data() {
 			size = tex->get_size();
 		}
 	}
+	d->set_look(look);
 	d->set_sprite_frames(frames);
 	d->set_animation(played);
 	d->set_texture_size(size);
@@ -399,6 +401,9 @@ void BulletPickupData2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(MOTION_CUSTOM);
 
 	ADD_GROUP("Look", "");
+	ClassDB::bind_method(D_METHOD("get_look"), &BulletPickupData2D::get_look);
+	ClassDB::bind_method(D_METHOD("set_look", "value"), &BulletPickupData2D::set_look);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "look", PROPERTY_HINT_RESOURCE_TYPE, "BulletLook2D"), "set_look", "get_look");
 	ClassDB::bind_method(D_METHOD("get_sprite_frames"), &BulletPickupData2D::get_sprite_frames);
 	ClassDB::bind_method(D_METHOD("set_sprite_frames", "value"), &BulletPickupData2D::set_sprite_frames);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sprite_frames", PROPERTY_HINT_RESOURCE_TYPE, "SpriteFrames"), "set_sprite_frames", "get_sprite_frames");

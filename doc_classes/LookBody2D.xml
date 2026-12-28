@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LookBody2D" inherits="LookLayer2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The bullet itself: one picture (or your own mesh) that sits on it.
+	</brief_description>
+	<description>
+		A halo, a core, a crystal, your own art. Use several for a glow behind a sharp middle. In a [LookBurst2D] it is a flash that grows and fades ([member LookBurst2D.flash_sec]).
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="animation_speed" type="float" setter="set_animation_speed" getter="get_animation_speed" default="0.5">
+			How fast fire burns, a drop wobbles or arcs jump.
+		</member>
+		<member name="mesh" type="Mesh" setter="set_mesh" getter="get_mesh">
+			Your own shape instead of a square, for example made in Blender. It is scaled so that 1 unit is one bullet size; its UVs lie on the picture.
+		</member>
+		<member name="offset" type="Vector2" setter="set_offset" getter="get_offset" default="Vector2(0, 0)">
+			Where the picture sits, in bullet sizes. X points along the bullet.
+		</member>
+		<member name="picture" type="int" setter="set_picture" getter="get_picture" enum="LookLayer2D.Picture" default="10">
+			What is drawn. Every picture but the two textures takes its colors from [member LookLayer2D.gradient].
+		</member>
+		<member name="pulse" type="float" setter="set_pulse" getter="get_pulse" default="0.0">
+			How much it grows and shrinks all the time (0: not at all).
+		</member>
+		<member name="pulse_speed" type="float" setter="set_pulse_speed" getter="get_pulse_speed" default="2.0">
+			How often per second it pulses.
+		</member>
+		<member name="rotation_degrees" type="float" setter="set_rotation_degrees" getter="get_rotation_degrees" default="0.0">
+			A turn that stays.
+		</member>
+		<member name="size" type="float" setter="set_size" getter="get_size" default="1.0">
+			The size, as a multiple of the bullet's.
+		</member>
+		<member name="spin_degrees" type="float" setter="set_spin_degrees" getter="get_spin_degrees" default="0.0">
+			Turns the picture all the time. The hitbox does not turn.
+		</member>
+		<member name="stretch" type="float" setter="set_stretch" getter="get_stretch" default="1.0">
+			How much longer it is than wide.
+		</member>
+		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
+			The texture of [constant LookLayer2D.PICTURE_OWN_TEXTURE]. An [AtlasTexture] shows its region.
+		</member>
+	</members>
+</class>

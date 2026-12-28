@@ -33,7 +33,7 @@ func before_each() -> void:
 	lasers.set_bullet_factory(factory)
 	probes.append(["LaserSpawner2D", lasers])
 	probes.append(["LaserVolley2D", factory.spawn_laser(H.make_laser(), [Transform2D()])])
-	for cls in ["BulletVolleyData2D", "BulletSpeedData2D", "BulletRotationData2D", "BulletCurvesData2D", "BulletWobbleData2D", "EffectLayerData2D", "GrazeZone2D", "BulletFlock2D", "BulletPickupData2D", "BulletSoundData2D", "LaserSoundData2D", "LaserSpriteLook2D", "LaserLightning2D", "LaserEffectData2D", "BulletTargets2D", "VolleyPoolKey2D", "LaserData2D", "BulletEmitterData2D", "BulletSplitData2D", "BulletSplitStage2D", "BulletClash2D", "BulletModifiers2D"]:
+	for cls in ["BulletVolleyData2D", "BulletSpeedData2D", "BulletRotationData2D", "BulletCurvesData2D", "BulletWobbleData2D", "EffectLayerData2D", "GrazeZone2D", "BulletFlock2D", "BulletPickupData2D", "BulletSoundData2D", "LaserSoundData2D", "LaserSpriteLook2D", "LaserLightning2D", "LaserEffectData2D", "BulletTargets2D", "VolleyPoolKey2D", "LaserData2D", "BulletEmitterData2D", "BulletSplitData2D", "BulletSplitStage2D", "BulletClash2D", "BulletModifiers2D", "BulletLook2D", "LookBody2D", "LookTail2D", "LookParticles2D", "LookSatellites2D", "LookBurst2D"]:
 		probes.append([cls, ClassDB.instantiate(cls)])
 	probes.append(["BulletFormation2D", make_formation()])
 	probes.append(["BulletZone2D", make_zone()])

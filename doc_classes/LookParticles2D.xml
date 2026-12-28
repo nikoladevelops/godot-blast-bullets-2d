@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LookParticles2D" inherits="LookLayer2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Particles a bullet leaves on its way: flames, smoke, sparks, ice chips, leaves, your own sprite sheet.
+	</brief_description>
+	<description>
+		[member count] particles per bullet are in the air at any time, each of them for [member life_sec]. They stay behind where the bullet dropped them unless they [member follow]. In a [LookBurst2D] all of them fly out at once.
+		The graphics card works out every particle from its number and the time, so they cost nothing on the CPU and are never in step with each other.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="area" type="float" setter="set_area" getter="get_area" default="0.2">
+			How far from the middle of the bullet they start, in bullet sizes.
+		</member>
+		<member name="count" type="int" setter="set_count" getter="get_count" default="12">
+			How many particles of a bullet are in the air at once.
+		</member>
+		<member name="direction_degrees" type="float" setter="set_direction_degrees" getter="get_direction_degrees" default="0.0">
+			Where they fly to, measured from the flight: 0 is ahead, 180 back.
+		</member>
+		<member name="drag" type="float" setter="set_drag" getter="get_drag" default="0.0">
+			How quickly they slow down.
+		</member>
+		<member name="end_size" type="float" setter="set_end_size" getter="get_end_size" default="0.1">
+			The size at the end of their life, in bullet sizes. Larger than [member size] for smoke.
+		</member>
+		<member name="facing" type="int" setter="set_facing" getter="get_facing" enum="LookLayer2D.Facing" default="0">
+			How they are turned.
+		</member>
+		<member name="fade_in" type="float" setter="set_fade_in" getter="get_fade_in" default="0.1">
+			The part of their life they need to appear.
+		</member>
+		<member name="follow" type="float" setter="set_follow" getter="get_follow" default="0.0">
+			0: they stay where they were dropped. 1: they fly along with the bullet.
+		</member>
+		<member name="hue_random_degrees" type="float" setter="set_hue_random_degrees" getter="get_hue_random_degrees" default="0.0">
+			Gives every particle its own hue, up to this far from the layer's colors in total.
+		</member>
+		<member name="life_sec" type="float" setter="set_life_sec" getter="get_life_sec" default="0.5">
+			How long a particle lives.
+		</member>
+		<member name="picture" type="int" setter="set_picture" getter="get_picture" enum="LookLayer2D.Picture" default="2">
+			What is drawn. Every picture but the two textures takes its colors from [member LookLayer2D.gradient].
+		</member>
+		<member name="pull" type="Vector2" setter="set_pull" getter="get_pull" default="Vector2(0, 0)">
+			A steady pull, in bullet sizes per second squared: down for drips, up for smoke. It points in the world's directions, however the bullet flies.
+		</member>
+		<member name="size" type="float" setter="set_size" getter="get_size" default="0.4">
+			The size at the start of their life, in bullet sizes.
+		</member>
+		<member name="size_random" type="float" setter="set_size_random" getter="get_size_random" default="0.3">
+			How different their sizes are.
+		</member>
+		<member name="speed" type="float" setter="set_speed" getter="get_speed" default="0.5">
+			How fast they fly off, in bullet sizes per second.
+		</member>
+		<member name="spin_degrees" type="float" setter="set_spin_degrees" getter="get_spin_degrees" default="0.0">
+			How fast they turn, each to one side at random.
+		</member>
+		<member name="spread_degrees" type="float" setter="set_spread_degrees" getter="get_spread_degrees" default="360.0">
+			How wide they fan out around [member direction_degrees]. 360: to all sides.
+		</member>
+		<member name="stretch" type="float" setter="set_stretch" getter="get_stretch" default="1.0">
+			How much longer they are than wide.
+		</member>
+		<member name="swirl_degrees" type="float" setter="set_swirl_degrees" getter="get_swirl_degrees" default="0.0">
+			Makes them circle around where they started.
+		</member>
+		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
+			The texture of [constant LookLayer2D.PICTURE_OWN_TEXTURE]. An [AtlasTexture] shows its region.
+		</member>
+		<member name="texture_columns" type="int" setter="set_texture_columns" getter="get_texture_columns" default="1">
+			The columns of a sprite sheet: every particle plays it once in its life.
+		</member>
+		<member name="texture_rows" type="int" setter="set_texture_rows" getter="get_texture_rows" default="1">
+			The rows of a sprite sheet.
+		</member>
+	</members>
+</class>

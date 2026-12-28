@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LookBurst2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Layers of a look thrown out at once: a muzzle flash, the shards of a broken ice bolt, a shockwave, a cloud of smoke.
+	</brief_description>
+	<description>
+		In [member BulletLook2D.bursts] a burst answers what happens to the bullets; [method BulletFactory2D.play_burst] plays one anywhere, without a bullet. It uses the same layers a flying bullet wears, so the shards around an ice bolt can be the ones that fly off when it breaks: particles and satellites fly out, bodies flash, tails are left out.
+		Bursts of one kind share a draw call, and a burst costs the CPU nothing after it was thrown. They age with the bullets: a frozen bullet world freezes them too.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="chance" type="float" setter="set_chance" getter="get_chance" default="1.0">
+			How likely it is thrown each time (1: always).
+		</member>
+		<member name="direction" type="int" setter="set_direction" getter="get_direction" enum="LookBurst2D.Direction" default="0">
+			Where the burst looks to: along the flight, or back from where the bullet came.
+		</member>
+		<member name="every_sec" type="float" setter="set_every_sec" getter="get_every_sec" default="0.0">
+			Also throws the burst once every so many seconds while the bullet flies (0: never): a trail of small explosions.
+		</member>
+		<member name="flash_from" type="float" setter="set_flash_from" getter="get_flash_from" default="0.6">
+			How big bodies start, as a multiple of their size.
+		</member>
+		<member name="flash_sec" type="float" setter="set_flash_sec" getter="get_flash_sec" default="0.15">
+			How long bodies are shown.
+		</member>
+		<member name="flash_to" type="float" setter="set_flash_to" getter="get_flash_to" default="1.4">
+			How big bodies get.
+		</member>
+		<member name="layers" type="LookLayer2D[]" setter="set_layers" getter="get_layers" default="[]">
+			What is thrown. The first layer is the lowest.
+		</member>
+		<member name="scale" type="float" setter="set_scale" getter="get_scale" default="1.0">
+			Multiplies the size of the whole burst.
+		</member>
+		<member name="sound" type="BulletSoundData2D" setter="set_sound" getter="get_sound">
+			A sound for it. All its settings (limits, distance, pitch) count but [member BulletSoundData2D.trigger].
+		</member>
+		<member name="triggers" type="int" setter="set_triggers" getter="get_triggers" default="0">
+			What throws it. The bits follow [enum EffectLayerData2D.EffectTrigger].
+		</member>
+	</members>
+	<constants>
+		<constant name="DIRECTION_FLIGHT" value="0" enum="Direction">
+			Along the flight.
+		</constant>
+		<constant name="DIRECTION_BACK" value="1" enum="Direction">
+			Back to where the bullet came from.
+		</constant>
+	</constants>
+</class>

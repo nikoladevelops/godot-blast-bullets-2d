@@ -37,7 +37,7 @@ const FEATURES := [
 	"lifetime_short", "lifetime_handler", "split", "despawn_bounds", "area_clear", "teleport",
 	"freeze_wake", "park", "pickups", "timers", "orphan", "life_times", "emitter",
 	# visual
-	"interpolation", "animation", "effects", "attachments", "random_scale", "random_jitter", "colors", "scale_in",
+	"interpolation", "animation", "effects", "attachments", "random_scale", "random_jitter", "colors", "scale_in", "look",
 	# audio
 	"sound",
 	# spawner
@@ -423,6 +423,12 @@ func _configure() -> void:
 		d.effect_layers = layers
 	if has("attachments"):
 		d.shared_bullet_attachment = t.make_probe_scene()
+	if has("look"):
+		data.look = BulletLook2D.create_preset(rng.randi_range(1, 32) as BulletLook2D.Preset)
+		var puff := LookBurst2D.new() # and one on the way, whatever happens to them
+		puff.every_sec = 0.2
+		puff.layers = [LookParticles2D.new()]
+		data.look.bursts = data.look.bursts + [puff]
 	if has("random_scale"):
 		sp.bullet_scale_mode = BulletSpawner2D.BULLET_SCALE_UNIFORM
 		sp.bullet_scale_min = 0.6
@@ -625,6 +631,10 @@ func _act(frame: int) -> void:
 		var alt := data.duplicate() as BulletVolleyData2D
 		alt.collision_shape = RectangleShape2D.new()
 		spawner.spawn_pattern_list([{"pattern_source": BulletSpawner2D.PATTERN_FROM_HELPER_FAN, "helper_bullets_amount": 6}, {"spawn_data": alt}], false, 0.1)
+	if has("look") and frame in [18, 33]:
+		# Into another look and back into the one it was fired in.
+		for v in _live():
+			v.set_look(BulletLook2D.create_preset(BulletLook2D.PRESET_ORB) if frame == 18 else data.look)
 	if has("teleport") and frame in [9, 15, 21, 27]:
 		_stat("teleports")
 		var moved: Array = []
@@ -758,6 +768,8 @@ func _evidence(f: String) -> String:
 			ok = float(_samples.get("scale_max", 0.0)) > float(_samples.get("scale_min", INF)) + 0.1
 		"colors":
 			ok = int(stats.get("colored", 0)) > 0
+		"look":
+			ok = int(stats.get("dressed", 0)) > 0 and int(factory.debug_get_look_stats().get("shaders", 0)) > 1
 		"life_times":
 			ok = float(_samples.get("life_spread", 0.0)) > 0.05
 		"scale_in":
@@ -808,7 +820,8 @@ func _check_drawn(where: String) -> void:
 		if int(last[0]) != v.get_life_id() or not (clock > float(last[1])):
 			continue
 		var buf: PackedFloat32Array = v.multimesh.buffer
-		var stride := 12 if v.is_using_bullet_colors() else 8
+		var dressed: bool = v.get_look() != null
+		var stride := (12 if v.is_using_bullet_colors() else 8) + (4 if dressed else 0)
 		if buf.size() != v.get_amount_bullets() * stride:
 			continue
 		var inv: Transform2D = v.get_global_transform().affine_inverse()
@@ -816,7 +829,8 @@ func _check_drawn(where: String) -> void:
 		for i in v.get_amount_bullets():
 			if not v.is_bullet_status_enabled(i):
 				continue
-			var want: Vector2 = (inv * v.get_bullet_transform(i)).origin if not interp else (inv * v.debug_get_previous_origin(i))
+			# (A look's shader glides by itself, from the end of the tick back.)
+			var want: Vector2 = (inv * v.get_bullet_transform(i)).origin if not interp or dressed else (inv * v.debug_get_previous_origin(i))
 			var got := _instance(buf, i, stride).origin
 			if got.distance_to(want) > 0.05 and not _on_the_shield(v, i):
 				_problem("%s: bullet %d of volley %d drawn at %s, expected %s (interpolation %s)" % [where, i, v.get_instance_id(), got, want, interp])
@@ -938,6 +952,8 @@ func _sample() -> void:
 				continue
 			if v.is_using_bullet_colors() and v.get_bullet_color(i) != Color(1, 1, 1, 1):
 				_stat("colored")
+			if v.get_look() != null and v.debug_get_bullet_look_info(i)["clock_sec"] > 0.0:
+				_stat("dressed")
 			var left: float = v.get_bullet_life_time_left(i)
 			life_lo = minf(life_lo, left)
 			life_hi = maxf(life_hi, left)

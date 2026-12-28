@@ -61,6 +61,13 @@ void BulletVolleyData2D::set_texture(const Ref<Texture2D> &new_texture) {
 	emit_changed();
 }
 
+void BulletVolleyData2D::set_look(const Ref<BulletLook2D> &new_look) {
+	const Ref<BulletLook2D> old = look; // drops after the last write
+	if (assign_if_changed2d(look, new_look)) {
+		emit_changed();
+	}
+}
+
 Ref<SpriteFrames> BulletVolleyData2D::shown_frames() const {
 	if (sprite_frames.is_valid() || texture.is_null()) {
 		return sprite_frames;
@@ -1207,6 +1214,10 @@ void BulletVolleyData2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "transforms", PROPERTY_HINT_ARRAY_TYPE, "Transform2D"), "set_transforms", "get_transforms");
 
 	ADD_GROUP("Appearance", "");
+	ClassDB::bind_method(D_METHOD("get_look"), &BulletVolleyData2D::get_look);
+	ClassDB::bind_method(D_METHOD("set_look", "new_look"), &BulletVolleyData2D::set_look);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "look", PROPERTY_HINT_RESOURCE_TYPE, "BulletLook2D"), "set_look", "get_look");
+
 	ClassDB::bind_method(D_METHOD("get_sprite_frames"), &BulletVolleyData2D::get_sprite_frames);
 	ClassDB::bind_method(D_METHOD("set_sprite_frames", "new_sprite_frames"), &BulletVolleyData2D::set_sprite_frames);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sprite_frames", PROPERTY_HINT_RESOURCE_TYPE, "SpriteFrames"), "set_sprite_frames", "get_sprite_frames");

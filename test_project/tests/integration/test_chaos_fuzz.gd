@@ -73,6 +73,9 @@ var formation_rng := RandomNumberGenerator.new() # its own rolls: the other oper
 var bullet_zones: Array = []
 var zone_rng := RandomNumberGenerator.new() # the same
 var storm_rng := RandomNumberGenerator.new() # the same
+var at_the_limit := {} # life id -> true: bullets with an acceleration of 3e38
+var looks: Array[BulletLook2D] = []
+var look_rng := RandomNumberGenerator.new() # the same
 var turrets: Array = []
 var turret_rng := RandomNumberGenerator.new() # the same
 
@@ -334,7 +337,7 @@ func _hostile() -> void:
 			if not live.is_empty():
 				BulletFactory2D.debug_free_like_release(live[rng.randi() % live.size()])
 		2:
-			if not datas.is_empty():
+			if not datas.is_empty() and not factory.get_is_factory_busy(): # filling a pool reads looks: spawns are refused there
 				factory.spawn_volley(datas[rng.randi() % datas.size()])
 		3:
 			var sp = _live_spawner()
@@ -440,6 +443,43 @@ func _formation_handler(f: Variant) -> void:
 			3: f.release_all()
 			4: factory.free_active_bullets_deferred()
 			5: f.join(factory.spawn_volley(datas[formation_rng.randi() % datas.size()]))
+
+
+## Half of what is fired wears a look; its `changed` runs user code whenever
+## the plugin reads a look that was edited in place.
+func _build_looks() -> void:
+	looks.clear()
+	for k in 5:
+		var look := BulletLook2D.create_preset(look_rng.randi_range(1, 32) as BulletLook2D.Preset)
+		var burst := LookBurst2D.new()
+		burst.triggers = look_rng.randi() & 0x3FE
+		burst.every_sec = [0.0, 0.05][k % 2]
+		burst.layers = [look.layers[0], LookParticles2D.new()]
+		burst.sound = sound if k == 0 else null
+		look.bursts = look.bursts + [burst]
+		look.changed.connect(_hostile)
+		looks.append(look)
+	for d in datas:
+		if look_rng.randf() < 0.5:
+			d.look = looks[look_rng.randi() % looks.size()]
+
+
+## Everything a game does to a look, at an idle point.
+func _operate_look() -> void:
+	var look := looks[look_rng.randi() % looks.size()]
+	var live := volleys.filter(func(v): return is_instance_valid(v) and v.debug_get_life_state() == "active")
+	match look_rng.randi_range(0, 8):
+		0, 1, 2:
+			if not live.is_empty():
+				(live[look_rng.randi() % live.size()] as BulletVolley2D).set_look([look, look, null][look_rng.randi() % 3])
+		3: look.apply_preset(look_rng.randi_range(1, 32) as BulletLook2D.Preset)
+		4: look.layers.append(LookSatellites2D.new()) # in place: heard at the next shot
+		5: look.bursts.append(LookBurst2D.new())
+		6: factory.play_burst(look.bursts.back(), Vector2(look_rng.randf_range(-300, 300), 0.0))
+		7:
+			look.gradient = Gradient.new() if look.gradient == null else null
+			look.gradient_mode = look_rng.randi_range(0, 3) as BulletLook2D.GradientMode
+		8: look.recolor = not look.recolor
 
 
 ## Everything a game does to a formation, at an idle point.
@@ -750,7 +790,8 @@ func _handler(v: Object, i: int) -> void:
 			if not volley.is_pooled():
 				var factor := rng.randf_range(0.5, 2.0)
 				volley.all_bullets_scale_life_time(factor)
-				volley.all_bullets_scale_speed(factor)
+				if factor <= 1.0 or not at_the_limit.has(volley.get_life_id()): # more than float32 holds is refused loudly
+					volley.all_bullets_scale_speed(factor)
 		12:
 			# A teleport from inside the sweep (no travel, no swept segment).
 			if i >= 0 and i < volley.get_amount_bullets() and volley.is_bullet_status_enabled(i):
@@ -1033,7 +1074,7 @@ func _operate() -> void:
 			factory.convert_all_bullets_to_pickups(pickup, Vector2(rng.randf_range(-200, 200), rng.randf_range(-200, 200)))
 		14:
 			var d: BulletVolleyData2D = datas[rng.randi() % datas.size()]
-			factory.populate_bullets_pool(VolleyPoolKey2D.make(d.transforms.size(), _shape_type(d)), d, rng.randi_range(1, 3))
+			factory.populate_bullets_pool(VolleyPoolKey2D.make(d.transforms.size(), _shape_type(d), false, d.look != null), d, rng.randi_range(1, 3))
 		15:
 			# Live edits of the shared Resources (they reach bullets in flight).
 			match rng.randi() % 4:
@@ -1158,6 +1199,7 @@ func _operate() -> void:
 				var curves = v.get_shared_bullet_curves_data()
 				if v.is_bullet_status_enabled(i) and (curves == null or curves.movement_speed_curve == null):
 					v.set_bullet_speed_data(i, H.make_speed(rng.randf_range(0.0, 300.0), 0.0, [3e38, -3e38, 1e6][rng.randi() % 3]))
+					at_the_limit[v.get_life_id()] = true
 		32:
 			# A spawner travels a path; its movement handlers stop, seek,
 			# reverse or restart it.
@@ -1482,6 +1524,7 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	zone_rng.seed = chaos_seed
 	storm_rng.seed = chaos_seed
 	turret_rng.seed = chaos_seed
+	look_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1493,6 +1536,7 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	_build_world()
 	_build_lasers()
 	Engine.set_meta(&"bb_chaos_init", _hostile)
+	_build_looks()
 	for k in 6:
 		_add_spawner()
 	await idle(1)
@@ -1511,6 +1555,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_storm()
 		if step % 4 == 2:
 			_operate_turret()
+		if step % 3 == 2:
+			_operate_look()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)

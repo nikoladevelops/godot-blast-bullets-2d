@@ -141,6 +141,9 @@ void BulletVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("all_bullets_set_scale", "new_scale", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_set_scale, DEFVAL(0), DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("is_using_bullet_colors"), &BulletVolley2D::is_using_bullet_colors);
 	ClassDB::bind_method(D_METHOD("get_bullet_color", "bullet_index"), &BulletVolley2D::get_bullet_color);
+	ClassDB::bind_method(D_METHOD("set_look", "look"), &BulletVolley2D::set_look);
+	ClassDB::bind_method(D_METHOD("get_look"), &BulletVolley2D::get_look);
+	ClassDB::bind_method(D_METHOD("debug_get_bullet_look_info", "bullet_index"), &BulletVolley2D::debug_get_bullet_look_info);
 	ClassDB::bind_method(D_METHOD("set_bullet_color", "bullet_index", "new_color"), &BulletVolley2D::set_bullet_color);
 	ClassDB::bind_method(D_METHOD("all_bullets_get_color", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_get_color, DEFVAL(0), DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("all_bullets_set_color", "new_color", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_set_color, DEFVAL(0), DEFVAL(-1));

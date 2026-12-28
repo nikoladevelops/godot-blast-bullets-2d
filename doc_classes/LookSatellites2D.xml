@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LookSatellites2D" inherits="LookLayer2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Shapes that circle the bullet: ice shards, sparks, leaves, little moons.
+	</brief_description>
+	<description>
+		Only a picture: they do not hit anything. In a [LookBurst2D] they fly outwards and fade, so the ring of a frost orb breaks apart with it.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="animation_speed" type="float" setter="set_animation_speed" getter="get_animation_speed" default="0.5">
+			How fast the picture itself moves.
+		</member>
+		<member name="breathing" type="float" setter="set_breathing" getter="get_breathing" default="0.0">
+			How much the circle grows and shrinks.
+		</member>
+		<member name="breathing_speed" type="float" setter="set_breathing_speed" getter="get_breathing_speed" default="1.0">
+			How often per second it does.
+		</member>
+		<member name="count" type="int" setter="set_count" getter="get_count" default="5">
+			How many there are, evenly spread.
+		</member>
+		<member name="facing" type="int" setter="set_facing" getter="get_facing" enum="LookLayer2D.Facing" default="3">
+			How they are turned.
+		</member>
+		<member name="orbit_degrees" type="float" setter="set_orbit_degrees" getter="get_orbit_degrees" default="180.0">
+			How fast they circle. Negative: the other way around.
+		</member>
+		<member name="picture" type="int" setter="set_picture" getter="get_picture" enum="LookLayer2D.Picture" default="12">
+			What is drawn. Every picture but the two textures takes its colors from [member LookLayer2D.gradient].
+		</member>
+		<member name="radius" type="float" setter="set_radius" getter="get_radius" default="1.0">
+			The radius of the circle, in bullet sizes.
+		</member>
+		<member name="radius_random" type="float" setter="set_radius_random" getter="get_radius_random" default="0.0">
+			How different their distances are.
+		</member>
+		<member name="size" type="float" setter="set_size" getter="get_size" default="0.4">
+			Their size, in bullet sizes.
+		</member>
+		<member name="size_random" type="float" setter="set_size_random" getter="get_size_random" default="0.2">
+			How different their sizes are.
+		</member>
+		<member name="spin_degrees" type="float" setter="set_spin_degrees" getter="get_spin_degrees" default="0.0">
+			Turns each of them all the time.
+		</member>
+		<member name="stretch" type="float" setter="set_stretch" getter="get_stretch" default="1.0">
+			How much longer they are than wide.
+		</member>
+		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
+			The texture of [constant LookLayer2D.PICTURE_OWN_TEXTURE]. An [AtlasTexture] shows its region.
+		</member>
+		<member name="tilt_degrees" type="float" setter="set_tilt_degrees" getter="get_tilt_degrees" default="0.0">
+			Tips the circle over like a planet's ring: 0 is a circle, 90 a line. The far half is drawn darker and smaller.
+		</member>
+	</members>
+</class>

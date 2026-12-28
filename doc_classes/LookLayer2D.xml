@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LookLayer2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One layer of a [BulletLook2D]: a body, a tail, a stream of particles or shapes that circle the bullet.
+	</brief_description>
+	<description>
+		The base of [LookBody2D], [LookTail2D], [LookParticles2D] and [LookSatellites2D]. It holds what all of them have: the colors and the light. Layers stack freely, and one layer may be used by many looks and bursts.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="brightness" type="float" setter="set_brightness" getter="get_brightness" default="1.0">
+			Multiplies the light of the layer. Above 1 it blooms in a project with HDR 2D and glow.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Whether the layer is drawn.
+		</member>
+		<member name="glow" type="float" setter="set_glow" getter="get_glow" default="0.0">
+			How much the layer adds to what is behind it: 0 covers it (smoke, drops, leaves), 1 only adds light (sparks, lightning).
+		</member>
+		<member name="gradient" type="Gradient" setter="set_gradient" getter="get_gradient">
+			The colors of the layer. The start of the gradient is the hot, inner or young part, the end the cold, outer or old one. Its transparency counts too. Empty: white.
+		</member>
+		<member name="keep_colors" type="bool" setter="set_keep_colors" getter="get_keep_colors" default="false">
+			The layer keeps its colors when the look is dyed ([member BulletLook2D.recolor], [member BulletLook2D.gradient] and the hue settings): grey smoke behind a blue fireball.
+		</member>
+	</members>
+	<constants>
+		<constant name="PICTURE_BULLET_TEXTURE" value="0" enum="Picture">
+			The bullet's own art: the texture (or the first frame) of its [BulletVolleyData2D].
+		</constant>
+		<constant name="PICTURE_OWN_TEXTURE" value="1" enum="Picture">
+			The layer's own texture.
+		</constant>
+		<constant name="PICTURE_SOFT" value="2" enum="Picture">
+			A soft round dot.
+		</constant>
+		<constant name="PICTURE_FLAME" value="3" enum="Picture">
+			A tongue of fire.
+		</constant>
+		<constant name="PICTURE_SMOKE" value="4" enum="Picture">
+			A puff of smoke.
+		</constant>
+		<constant name="PICTURE_SPARK" value="5" enum="Picture">
+			A thin bright streak.
+		</constant>
+		<constant name="PICTURE_SHARD" value="6" enum="Picture">
+			A sharp chip of ice or glass.
+		</constant>
+		<constant name="PICTURE_BUBBLE" value="7" enum="Picture">
+			A clear bubble.
+		</constant>
+		<constant name="PICTURE_TWINKLE" value="8" enum="Picture">
+			A small star that twinkles.
+		</constant>
+		<constant name="PICTURE_RING" value="9" enum="Picture">
+			A thin ring: a shockwave.
+		</constant>
+		<constant name="PICTURE_GLOW" value="10" enum="Picture">
+			A bright core with a soft halo.
+		</constant>
+		<constant name="PICTURE_FIRE" value="11" enum="Picture">
+			A ball of living fire.
+		</constant>
+		<constant name="PICTURE_CRYSTAL" value="12" enum="Picture">
+			A cut crystal that points where it flies.
+		</constant>
+		<constant name="PICTURE_DROP" value="13" enum="Picture">
+			A drop of liquid that wobbles.
+		</constant>
+		<constant name="PICTURE_ELECTRIC" value="14" enum="Picture">
+			A ball of crackling arcs.
+		</constant>
+		<constant name="PICTURE_SWIRL" value="15" enum="Picture">
+			A turning spiral.
+		</constant>
+		<constant name="PICTURE_DARK" value="16" enum="Picture">
+			A dark ball with a bright rim.
+		</constant>
+		<constant name="PICTURE_STAR" value="17" enum="Picture">
+			A star with rays.
+		</constant>
+		<constant name="PICTURE_BOLT" value="18" enum="Picture">
+			A long rounded bar of light.
+		</constant>
+		<constant name="PICTURE_ORB" value="19" enum="Picture">
+			A solid orb with a bright middle, the classic bullet.
+		</constant>
+		<constant name="PICTURE_SNOWFLAKE" value="20" enum="Picture">
+			A snowflake.
+		</constant>
+		<constant name="PICTURE_LEAF" value="21" enum="Picture">
+			A leaf.
+		</constant>
+		<constant name="FACING_RANDOM" value="0" enum="Facing">
+			Turned at random.
+		</constant>
+		<constant name="FACING_FLIGHT" value="1" enum="Facing">
+			Along its own motion.
+		</constant>
+		<constant name="FACING_OUTWARD" value="2" enum="Facing">
+			Away from the bullet.
+		</constant>
+		<constant name="FACING_ALONG_ORBIT" value="3" enum="Facing">
+			Along the circle it flies on.
+		</constant>
+	</constants>
+</class>

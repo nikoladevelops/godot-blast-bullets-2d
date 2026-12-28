@@ -70,7 +70,9 @@ void BulletVolley2D::tick(double delta) {
 		stop_at_targets();
 	}
 	// Drawn at the end of the tick, or between two ticks by the interpolation.
-	if (bullet_factory == nullptr || !bullet_factory->use_physics_interpolation) {
+	if (look_enabled) {
+		look_tick(delta);
+	} else if (bullet_factory == nullptr || !bullet_factory->use_physics_interpolation) {
 		batch_flush_instance_transforms();
 	}
 	// 2b. Flight sounds: one offer per live bullet at its current pose, only

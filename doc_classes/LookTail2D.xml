@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LookTail2D" inherits="LookLayer2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A ribbon behind the bullet that bends with its path: flames, a comet's tail, a jagged spark, a waving strand.
+	</brief_description>
+	<description>
+		The tail follows the bullet through curves and fades in after a shot, a bounce or a teleport. It is left out of a [LookBurst2D].
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="end_width" type="float" setter="set_end_width" getter="get_end_width" default="0.1">
+			The width at its end, in bullet sizes.
+		</member>
+		<member name="flow_speed" type="float" setter="set_flow_speed" getter="get_flow_speed" default="1.0">
+			How fast flames run along the tail and lightning jumps.
+		</member>
+		<member name="fraying" type="float" setter="set_fraying" getter="get_fraying" default="0.5">
+			How ragged the edges are: 0 is a clean streak, 1 licking flames.
+		</member>
+		<member name="jaggedness" type="float" setter="set_jaggedness" getter="get_jaggedness" default="0.0">
+			Breaks the tail into a lightning bolt that swings out this far, in bullet sizes.
+		</member>
+		<member name="length" type="float" setter="set_length" getter="get_length" default="3.0">
+			The length at a usual bullet speed, in bullet sizes. A bullet that stands still has no tail.
+		</member>
+		<member name="pieces" type="int" setter="set_pieces" getter="get_pieces" default="8">
+			How many pieces the ribbon is drawn with. More follow tight curves and waves better.
+		</member>
+		<member name="wave" type="float" setter="set_wave" getter="get_wave" default="0.0">
+			How far the tail swings from side to side, in bullet sizes.
+		</member>
+		<member name="wave_count" type="float" setter="set_wave_count" getter="get_wave_count" default="1.0">
+			How many waves fit into the tail.
+		</member>
+		<member name="wave_phase_degrees" type="float" setter="set_wave_phase_degrees" getter="get_wave_phase_degrees" default="0.0">
+			Where the wave begins. Two tails half a wave (180) apart wind around each other.
+		</member>
+		<member name="wave_speed" type="float" setter="set_wave_speed" getter="get_wave_speed" default="1.0">
+			How fast the waves run along the tail.
+		</member>
+		<member name="width" type="float" setter="set_width" getter="get_width" default="0.8">
+			The width at the bullet, in bullet sizes.
+		</member>
+	</members>
+</class>

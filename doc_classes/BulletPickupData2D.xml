@@ -111,6 +111,9 @@
 		<member name="lifetime_sec" type="float" setter="set_lifetime_sec" getter="get_lifetime_sec" default="12.0">
 			How long a pickup lives if nobody collects it. 0 means forever. Must be finite and 0 or more.
 		</member>
+		<member name="look" type="BulletLook2D" setter="set_look" getter="get_look">
+			Draws the pickups through a [BulletLook2D] (a glowing coin, a sparkling gem) instead of the plain picture.
+		</member>
 		<member name="magnet_acceleration" type="float" setter="set_magnet_acceleration" getter="get_magnet_acceleration" default="1200.0">
 			How fast the pull accelerates a pickup, in px/s per second, once the magnet runs. Must be finite and 0 or more.
 		</member>

@@ -9,6 +9,7 @@
 #include "data/effect_layer_data2d.hpp"
 #include "godot_cpp/variant/node_path.hpp"
 #include "godot_cpp/variant/typed_array.hpp"
+#include "look/bullet_look2d.hpp"
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
@@ -41,6 +42,9 @@ public:
 	Ref<Texture2D> texture;
 	// The one-frame SpriteFrames built from `texture` (lazily, per texture).
 	mutable Ref<SpriteFrames> texture_frames;
+	// Drawn by the graphics card from layers and bursts instead of the plain
+	// picture (look/bullet_look2d.hpp).
+	Ref<BulletLook2D> look;
 	// What the bullets show: sprite_frames, else the texture as one frame, else null.
 	Ref<SpriteFrames> shown_frames() const;
 
@@ -335,6 +339,10 @@ public:
 	Ref<Material> get_material() const;
 	void set_material(const Ref<Material> &new_material);
 
+	Ref<BulletLook2D> get_look() const { return look; }
+	void set_look(const Ref<BulletLook2D> &new_look);
+	// False: nobody would see these bullets.
+	bool draws_something() const { return look.is_valid() || mesh.is_valid() || shown_frames().is_valid() || texture_size != Vector2(0, 0); }
 	Ref<Mesh> get_mesh() const;
 	void set_mesh(const Ref<Mesh> &new_mesh);
 

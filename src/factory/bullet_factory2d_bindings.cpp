@@ -61,6 +61,8 @@ void BulletFactory2D::_bind_methods() {
 	// Sprite effect layers (manual hatch + introspection). Volley-driven
 	// triggers need no factory calls: spawn/hit/destroy/bounce events route
 	// automatically from the volley when its data configures layers.
+	ClassDB::bind_method(D_METHOD("play_burst", "burst", "position", "rotation", "size", "velocity", "color", "z_index"), &BulletFactory2D::play_burst, DEFVAL(0.0), DEFVAL(Vector2(32, 32)), DEFVAL(Vector2()), DEFVAL(Color(1, 1, 1, 1)), DEFVAL(0));
+	ClassDB::bind_method(D_METHOD("debug_get_look_stats"), &BulletFactory2D::debug_get_look_stats);
 	ClassDB::bind_method(D_METHOD("spawn_layer_effect", "layer", "at", "scale", "modulate"), &BulletFactory2D::spawn_layer_effect, DEFVAL(1.0), DEFVAL(Color(1, 1, 1, 1)));
 	ClassDB::bind_method(D_METHOD("clear_sprite_effects"), &BulletFactory2D::clear_sprite_effects);
 	ClassDB::bind_method(D_METHOD("get_active_effect_count"), &BulletFactory2D::get_active_effect_count);

@@ -1,0 +1,35 @@
+#pragma once
+
+#include "look/bullet_look2d.hpp"
+#include "look/look_library2d.hpp"
+
+#include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
+
+#include <functional>
+#include <vector>
+
+namespace BlastBullets2D {
+
+// The mesh and the material that draw a list of layers. Both objects stay the
+// same through every edit (their contents change), so whatever draws with them
+// follows a live edit by itself.
+struct LookPaint2D {
+	static constexpr int MAX_LAYERS = 64; // the smallest uniform block a phone has
+	Ref<ArrayMesh> mesh;
+	Ref<ShaderMaterial> material;
+	double lasts_sec = 0.0; // a ghost's: until nothing of it is left
+	int quads = 0; // 0: nothing to draw
+
+	// `bake` hands out what a shader may sample for a texture (an
+	// AtlasTexture's own region).
+	using TextureBake = std::function<Ref<Texture2D>(const Ref<Texture2D> &)>;
+	void paint(const std::vector<LookLayerPlan2D> &plans, const LookColoring2D &coloring, int mode, LookLibrary2D &library, const TextureBake &bake);
+	void set_flash(double sec, double from, double to);
+
+private:
+	uint64_t shape = 0; // what the mesh was built for
+	void build_mesh(const std::vector<LookLayerPlan2D> &plans);
+};
+
+} // namespace BlastBullets2D

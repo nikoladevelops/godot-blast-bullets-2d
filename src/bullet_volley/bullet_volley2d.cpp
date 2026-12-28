@@ -21,6 +21,12 @@ bool BulletVolley2D::enable_volley_for_script(const Ref<BulletVolleyData2D> &dat
 	if (!BulletFactory2D::validate_owner_spawner_id(spawner_id, "enable_volley")) {
 		return false;
 	}
+	if (data->look.is_valid() && factory_alive() && bullet_factory != nullptr) {
+		const uint64_t id = get_instance_id();
+		if (!bullet_factory->look_listen(data->look) || user_code_freed2d(this, id)) {
+			return false;
+		}
+	}
 	// The data contract of a spawn (finite fields, finite invertible poses).
 	// A size mismatch is enable_volley's own report.
 	if ((int)data->transforms.size() == amount_bullets && amount_bullets > 0 &&
@@ -297,6 +303,7 @@ void BulletVolley2D::release_life() {
 		pickup_pulled.clear();
 		pickup_time_scale_owner_id = 0;
 		anim_finished_event_pending = false;
+		look_forget();
 		graze_release(); // user resources (zones) and queued events
 		sound_release(); // user resources (sounds) and the listener ref
 		graze_detector.reset(); // the arming spawner's target settings
@@ -432,7 +439,9 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	set_up_life_time_timer(data.max_life_time, data.max_life_time);
 	reset_bullet_life_times();
 	seed_bullet_life_times(data);
-	set_up_multimesh(amount_bullets, data.mesh, resolve_quad_size(data.shown_frames(), data.animation, data.texture_size), data.wants_bullet_colors() || spawn_colors_ptr != nullptr);
+	const bool dressed = data.look.is_valid();
+	fired_in_look = dressed;
+	set_up_multimesh(amount_bullets, data.mesh, dressed ? look_quad_size(data) : resolve_quad_size(data.shown_frames(), data.animation, data.texture_size), data.wants_bullet_colors() || spawn_colors_ptr != nullptr, dressed);
 	set_up_bullet_instances(data);
 	reset_attachment_state_for_reuse();
 	set_rotation_data(data.all_bullet_rotation_data, data.rotate_only_textures, data.tile_all_bullet_rotation_data);
@@ -441,7 +450,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	update_all_previous_transforms_for_interpolation();
 	finalize_set_up(
 			data.shared_bullets_custom_data,
-			data.material,
+			dressed ? Ref<Material>() : data.material,
 			data.z_index,
 			data.light_mask,
 			data.visibility_layer,
@@ -463,6 +472,12 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	}
 	seed_motion_features(data);
 	life_released = false;
+	if (dressed) {
+		look_put_on(data.look);
+		for (int i = 0; worn != nullptr && i < amount_bullets; ++i) {
+			look_fire(EFFECT_ON_SPAWN, i, all_cached_instance_transforms[(size_t)i]);
+		}
+	}
 }
 
 void BulletVolley2D::_notification(int p_what) {
@@ -910,6 +925,9 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 		clash_hits[bullet_index] = 0;
 	}
 
+	if (look_enabled) {
+		look_begin_bullet(bullet_index);
+	}
 	draw_bullet(bullet_index);
 	write_trail_instances(bullet_index); // Wake resumes the trail with the bullet (a shard handler is user code)
 	if (!survived_user_code(self_id) || is_queued_for_deletion()) {
@@ -1017,6 +1035,7 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 		reset_bullet_runtime_state(bullet_index);
 	}
 
+	look_leave_afterglow(bullet_index);
 	hide_bullet(bullet_index);
 	hide_trail_instances(bullet_index); // Trail dies with its bullet, same frame
 	write_shape_disabled(bullet_index, true);
@@ -1097,6 +1116,10 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 				if (sound_trigger >= 0) {
 					sound_fire(sound_trigger, i, fx_pose.get_origin());
 				}
+				look_fire(fx_trigger, i, fx_pose);
+			}
+			if (fx_trigger != EFFECT_ON_DESPAWN) {
+				look_leave_afterglow(i);
 			}
 			all_bullets_enabled_set.disable_data(i);
 			--active_bullets_counter;
@@ -1252,6 +1275,7 @@ bool BulletVolley2D::clear_bullet(int bullet_index) {
 		}
 		if (!(split & SPLIT_SILENCE_DEATH)) {
 			sound_fire(BulletSoundData2D::SOUND_ON_CLEAR, bullet_index, fx_clear_transf.get_origin());
+			look_fire(EFFECT_ON_CLEAR, bullet_index, fx_clear_transf);
 		}
 	}
 	const uint64_t self_id = get_instance_id();

@@ -53,6 +53,7 @@
 #include "godot_cpp/variant/packed_vector2_array.hpp"
 #include "godot_cpp/variant/utility_functions.hpp"
 #include "godot_cpp/variant/vector2.hpp"
+#include "look/look_renderer2d.hpp"
 #include "pooling/volley_pool2d.hpp"
 #include "sprite/frame_texture_cache2d.hpp"
 #include "zone/zone_look2d.hpp"
@@ -613,6 +614,24 @@ public:
 	// Manual one-shot hatch: plays any layer once at a pose, owned by the
 	// factory (survives volleys). Returns the slot index, or -1 when inert.
 	int spawn_layer_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, double scale = 1.0, const Color &modulate = Color(1, 1, 1, 1));
+
+	// ---- Looks (factory/bullet_factory2d_look.cpp) ----
+	std::unique_ptr<LookRenderer2D> looks; // made with the first look
+	// Hears what a script changed in place in a look or burst (its `changed`
+	// handlers run now, and only now). False: that ended the factory. Comes
+	// first in everything that dresses bullets, so nothing half built is ever
+	// in front of user code.
+	bool look_listen(const Ref<BulletLook2D> &look);
+	bool look_listen(const std::function<void()> &refresh);
+	// The look as this factory draws it (no user code).
+	std::shared_ptr<LookStage2D> look_stage_for(const Ref<BulletLook2D> &look, double art);
+	LookRenderer2D &look_renderer();
+	void look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost); // runs no user code
+	bool play_burst(const Ref<LookBurst2D> &burst, const Vector2 &position, double rotation = 0.0, const Vector2 &size = Vector2(32, 32), const Vector2 &velocity = Vector2(), const Color &color = Color(1, 1, 1, 1), int z_index = 0);
+	bool look_sweep_begins(double delta, const bool &alive); // false: the sweep stops
+	void look_sweep_ends();
+	void drop_looks();
+	Dictionary debug_get_look_stats() const;
 	// The laser effect hatch (LaserVolley2D::fire_event): plays `layer` once
 	// at `at` through the same manual bakes, silently skipping a missing,
 	// disabled or trail layer; a layer that cannot play reports once per edit

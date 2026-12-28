@@ -7,6 +7,7 @@
 #include "data/bullet_speed_data2d.hpp"
 #include "data/bullet_volley_data2d.hpp"
 #include "data/effect_layer_data2d.hpp"
+#include "look/bullet_look2d.hpp"
 
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
@@ -53,6 +54,7 @@ public:
 	};
 
 	// Look
+	Ref<BulletLook2D> look; // over any picture below
 	Ref<SpriteFrames> sprite_frames;
 	StringName animation = StringName("default");
 	Ref<Texture2D> texture;
@@ -119,6 +121,7 @@ public:
 #define BLAST_PICKUP_ACCESSORS(TYPE, NAME)   \
 	TYPE get_##NAME() const { return NAME; } \
 	void set_##NAME(TYPE p_value);
+	BLAST_PICKUP_ACCESSORS(Ref<BulletLook2D>, look)
 	BLAST_PICKUP_ACCESSORS(Ref<SpriteFrames>, sprite_frames)
 	BLAST_PICKUP_ACCESSORS(StringName, animation)
 	BLAST_PICKUP_ACCESSORS(Ref<Texture2D>, texture)

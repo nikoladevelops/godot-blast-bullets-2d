@@ -1,0 +1,335 @@
+#include "look/look_layer2d.hpp"
+
+#include "core/property_table2d.hpp"
+#include "core/safe_callable2d.hpp"
+
+#include <godot_cpp/core/math.hpp>
+
+#include <cmath>
+
+using namespace godot;
+
+namespace BlastBullets2D {
+
+namespace {
+
+#define LOOK_PICTURE_HINT "Bullet Texture:0,Own Texture:1,Soft:2,Flame:3,Smoke:4,Spark:5,Shard:6,Bubble:7,Twinkle:8,Ring:9,Glow:10,Fire:11,Crystal:12,Drop:13,Electric:14,Swirl:15,Dark:16,Star:17,Bolt:18,Orb:19,Snowflake:20,Leaf:21"
+
+// The shader's clock of a bullet starts again after this long
+// (look/look_shader2d.cpp): what repeats must fit into it a whole number of
+// times, or it would jump there. A slow rate never rounds to a standstill.
+double whole_rate(double per_second) {
+	const double turns = per_second * LOOK_CLOCK_SEC2D;
+	const double whole = std::round(turns);
+	return (whole == 0.0 && turns != 0.0 ? (turns > 0.0 ? 1.0 : -1.0) : whole) / LOOK_CLOCK_SEC2D;
+}
+
+float whole_turns(double degrees_per_second) {
+	return (float)(whole_rate(degrees_per_second / 360.0) * Math::TAU);
+}
+
+float radians(double degrees) {
+	return (float)Math::deg_to_rad(degrees);
+}
+
+} // namespace
+
+// ---- What every layer has ------------------------------------------------------------
+
+LookLayer2D::~LookLayer2D() {}
+
+void LookLayer2D::on_setting_changed(bool gates) {
+	if (gates) {
+		notify_property_list_changed();
+	}
+	emit_changed();
+}
+
+void LookLayer2D::on_part_changed() {
+	emit_changed();
+}
+
+// `old_value` is the caller's copy: it drops after this, when everything is
+// written (a script's own resource may run code then).
+void LookLayer2D::swap_watched(Ref<Resource> old_value, const Ref<Resource> &new_value) {
+	const Callable watch = callable_mp_safe(this, &LookLayer2D::on_part_changed);
+	const StringName changed("changed");
+	if (old_value.is_valid() && old_value->is_connected(changed, watch)) {
+		old_value->disconnect(changed, watch);
+	}
+	if (new_value.is_valid() && !new_value->is_connected(changed, watch)) {
+		new_value->connect(changed, watch);
+	}
+}
+
+void LookLayer2D::set_enabled(bool value) {
+	if (assign_if_changed2d(enabled, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void LookLayer2D::set_gradient(const Ref<Gradient> &value) {
+	const Ref<Gradient> old = gradient;
+	if (assign_if_changed2d(gradient, value)) {
+		swap_watched(old, value);
+		on_setting_changed(false);
+	}
+}
+
+void LookLayer2D::set_brightness(double value) {
+	if (!is_finite_real2d(value) || value < 0.0) {
+		UtilityFunctions::push_error(get_class() + ": brightness must be a finite number >= 0, keeping the old value.");
+	} else if (assign_if_changed2d(brightness, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void LookLayer2D::set_glow(double value) {
+	if (!Math::is_finite(value) || value < 0.0 || value > 1.0) {
+		UtilityFunctions::push_error(get_class() + ": glow must be between 0 (covers what is behind) and 1 (adds light), keeping the old value.");
+	} else if (assign_if_changed2d(glow, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void LookLayer2D::set_keep_colors(bool value) {
+	if (assign_if_changed2d(keep_colors, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void LookLayer2D::plan(LookLayerPlan2D &r_plan) const {
+	r_plan.gradient = gradient;
+	r_plan.keep_colors = keep_colors;
+	r_plan.v[LOOK_ROW_LIGHT][0] = (float)brightness;
+	r_plan.v[LOOK_ROW_LIGHT][1] = (float)glow;
+}
+
+void LookLayer2D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("get_enabled"), &LookLayer2D::get_enabled);
+	ClassDB::bind_method(D_METHOD("set_enabled", "value"), &LookLayer2D::set_enabled);
+	ClassDB::bind_method(D_METHOD("get_gradient"), &LookLayer2D::get_gradient);
+	ClassDB::bind_method(D_METHOD("set_gradient", "value"), &LookLayer2D::set_gradient);
+	ClassDB::bind_method(D_METHOD("get_brightness"), &LookLayer2D::get_brightness);
+	ClassDB::bind_method(D_METHOD("set_brightness", "value"), &LookLayer2D::set_brightness);
+	ClassDB::bind_method(D_METHOD("get_glow"), &LookLayer2D::get_glow);
+	ClassDB::bind_method(D_METHOD("set_glow", "value"), &LookLayer2D::set_glow);
+	ClassDB::bind_method(D_METHOD("get_keep_colors"), &LookLayer2D::get_keep_colors);
+	ClassDB::bind_method(D_METHOD("set_keep_colors", "value"), &LookLayer2D::set_keep_colors);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enabled"), "set_enabled", "get_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "gradient", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_gradient", "get_gradient");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "brightness", PROPERTY_HINT_RANGE, "0,8,0.01,or_greater"), "set_brightness", "get_brightness");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "glow", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_glow", "get_glow");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "keep_colors"), "set_keep_colors", "get_keep_colors");
+
+	BIND_ENUM_CONSTANT(PICTURE_BULLET_TEXTURE);
+	BIND_ENUM_CONSTANT(PICTURE_OWN_TEXTURE);
+	BIND_ENUM_CONSTANT(PICTURE_SOFT);
+	BIND_ENUM_CONSTANT(PICTURE_FLAME);
+	BIND_ENUM_CONSTANT(PICTURE_SMOKE);
+	BIND_ENUM_CONSTANT(PICTURE_SPARK);
+	BIND_ENUM_CONSTANT(PICTURE_SHARD);
+	BIND_ENUM_CONSTANT(PICTURE_BUBBLE);
+	BIND_ENUM_CONSTANT(PICTURE_TWINKLE);
+	BIND_ENUM_CONSTANT(PICTURE_RING);
+	BIND_ENUM_CONSTANT(PICTURE_GLOW);
+	BIND_ENUM_CONSTANT(PICTURE_FIRE);
+	BIND_ENUM_CONSTANT(PICTURE_CRYSTAL);
+	BIND_ENUM_CONSTANT(PICTURE_DROP);
+	BIND_ENUM_CONSTANT(PICTURE_ELECTRIC);
+	BIND_ENUM_CONSTANT(PICTURE_SWIRL);
+	BIND_ENUM_CONSTANT(PICTURE_DARK);
+	BIND_ENUM_CONSTANT(PICTURE_STAR);
+	BIND_ENUM_CONSTANT(PICTURE_BOLT);
+	BIND_ENUM_CONSTANT(PICTURE_ORB);
+	BIND_ENUM_CONSTANT(PICTURE_SNOWFLAKE);
+	BIND_ENUM_CONSTANT(PICTURE_LEAF);
+	BIND_ENUM_CONSTANT(FACING_RANDOM);
+	BIND_ENUM_CONSTANT(FACING_FLIGHT);
+	BIND_ENUM_CONSTANT(FACING_OUTWARD);
+	BIND_ENUM_CONSTANT(FACING_ALONG_ORBIT);
+}
+
+#define PROPERTY_FIELD(name) name
+// A texture property and its gate: shown while the picture is the layer's own.
+#define LOOK_TEXTURE_SETTER(Class)                                           \
+	void Class::set_texture(const Ref<Texture2D> &value) {                   \
+		const Ref<Texture2D> old = texture;                                  \
+		if (assign_if_changed2d(texture, value)) {                           \
+			swap_watched(old, value);                                        \
+			on_setting_changed(false);                                       \
+		}                                                                    \
+	}                                                                        \
+	void Class::_validate_property(PropertyInfo &property) const {           \
+		const String name = property.name;                                   \
+		if (picture != PICTURE_OWN_TEXTURE && name.begins_with("texture")) { \
+			property.usage &= ~PROPERTY_USAGE_EDITOR;                        \
+		}                                                                    \
+	}
+#define LOOK_VECTOR_SETTER(Class, name)                                 \
+	void Class::set_##name(const Vector2 &value) {                      \
+		if (!value.is_finite()) {                                       \
+			reject_property2d<Class>(#name, "must be a finite vector"); \
+		} else if (assign_if_changed2d(name, value)) {                  \
+			on_setting_changed(false);                                  \
+		}                                                               \
+	}
+
+// ---- LookBody2D ----------------------------------------------------------------------
+
+#define PROPERTY_CLASS LookBody2D
+#define PROPERTY_TABLE "look/look_body_properties2d.inc"
+#include "core/property_table_accessors2d.inc"
+LOOK_TEXTURE_SETTER(LookBody2D)
+LOOK_VECTOR_SETTER(LookBody2D, offset)
+
+void LookBody2D::set_mesh(const Ref<Mesh> &value) {
+	const Ref<Mesh> old = mesh;
+	if (assign_if_changed2d(mesh, value)) {
+		swap_watched(old, value);
+		on_setting_changed(false);
+	}
+}
+
+void LookBody2D::plan(LookLayerPlan2D &r_plan) const {
+	LookLayer2D::plan(r_plan);
+	r_plan.kind = LookLayerPlan2D::BODY;
+	r_plan.picture = picture;
+	r_plan.quads = 1;
+	r_plan.texture = texture;
+	r_plan.mesh = mesh;
+	r_plan.v[LOOK_ROW_LIGHT][3] = (float)whole_rate(animation_speed);
+	float *own = r_plan.v[LOOK_ROW_SIZE];
+	own[0] = (float)size;
+	own[1] = (float)stretch;
+	own[2] = radians(rotation_degrees);
+	own[3] = whole_turns(spin_degrees);
+	float *rest = r_plan.v[LOOK_ROW_OWN];
+	rest[0] = (float)offset.x;
+	rest[1] = (float)offset.y;
+	rest[2] = (float)pulse;
+	rest[3] = (float)(whole_rate(pulse_speed) * Math::TAU);
+}
+
+void LookBody2D::_bind_methods() {
+#include "core/property_table_binds2d.inc"
+}
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
+
+// ---- LookTail2D ----------------------------------------------------------------------
+
+#define PROPERTY_CLASS LookTail2D
+#define PROPERTY_TABLE "look/look_tail_properties2d.inc"
+#include "core/property_table_accessors2d.inc"
+
+void LookTail2D::plan(LookLayerPlan2D &r_plan) const {
+	LookLayer2D::plan(r_plan);
+	r_plan.kind = LookLayerPlan2D::TAIL;
+	r_plan.picture = PICTURE_SOFT;
+	r_plan.quads = pieces;
+	r_plan.v[LOOK_ROW_LIGHT][3] = (float)whole_rate(flow_speed);
+	float *own = r_plan.v[LOOK_ROW_SIZE];
+	own[0] = (float)length;
+	own[1] = (float)width;
+	own[2] = (float)end_width;
+	own[3] = (float)fraying;
+	float *rest = r_plan.v[LOOK_ROW_OWN];
+	rest[0] = (float)jaggedness;
+	rest[1] = (float)wave;
+	rest[2] = (float)(wave_count * Math::TAU);
+	rest[3] = (float)(whole_rate(wave_speed) * Math::TAU);
+	r_plan.v[LOOK_ROW_MORE][0] = radians(wave_phase_degrees);
+}
+
+void LookTail2D::_bind_methods() {
+#include "core/property_table_binds2d.inc"
+}
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
+
+// ---- LookParticles2D -----------------------------------------------------------------
+
+#define PROPERTY_CLASS LookParticles2D
+#define PROPERTY_TABLE "look/look_particles_properties2d.inc"
+#include "core/property_table_accessors2d.inc"
+LOOK_TEXTURE_SETTER(LookParticles2D)
+LOOK_VECTOR_SETTER(LookParticles2D, pull)
+
+void LookParticles2D::plan(LookLayerPlan2D &r_plan) const {
+	LookLayer2D::plan(r_plan);
+	r_plan.kind = LookLayerPlan2D::PARTICLES;
+	r_plan.picture = picture;
+	r_plan.quads = count;
+	r_plan.texture = texture;
+	r_plan.v[LOOK_ROW_LIGHT][2] = radians(hue_random_degrees);
+	r_plan.v[LOOK_ROW_LIGHT][3] = 0.5f;
+	float *own = r_plan.v[LOOK_ROW_SIZE];
+	own[0] = (float)size;
+	own[1] = (float)end_size;
+	own[2] = (float)size_random;
+	own[3] = (float)stretch;
+	float *way = r_plan.v[LOOK_ROW_OWN];
+	way[0] = (float)area;
+	way[1] = (float)speed;
+	way[2] = radians(direction_degrees);
+	way[3] = radians(spread_degrees);
+	float *more = r_plan.v[LOOK_ROW_MORE];
+	more[0] = (float)pull.x;
+	more[1] = (float)pull.y;
+	more[2] = (float)drag;
+	more[3] = (float)follow;
+	float *turn = r_plan.v[LOOK_ROW_TURN];
+	turn[0] = radians(swirl_degrees);
+	turn[1] = radians(spin_degrees);
+	turn[2] = (float)facing;
+	turn[3] = (float)fade_in;
+	float *life = r_plan.v[LOOK_ROW_LIFE];
+	life[0] = (float)Math::max(1.0, std::round(LOOK_CLOCK_SEC2D / life_sec));
+	life[1] = (float)texture_columns;
+	life[2] = (float)texture_rows;
+}
+
+void LookParticles2D::_bind_methods() {
+#include "core/property_table_binds2d.inc"
+}
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
+
+// ---- LookSatellites2D ----------------------------------------------------------------
+
+#define PROPERTY_CLASS LookSatellites2D
+#define PROPERTY_TABLE "look/look_satellites_properties2d.inc"
+#include "core/property_table_accessors2d.inc"
+LOOK_TEXTURE_SETTER(LookSatellites2D)
+
+void LookSatellites2D::plan(LookLayerPlan2D &r_plan) const {
+	LookLayer2D::plan(r_plan);
+	r_plan.kind = LookLayerPlan2D::SATELLITES;
+	r_plan.picture = picture;
+	r_plan.quads = count;
+	r_plan.texture = texture;
+	r_plan.v[LOOK_ROW_LIGHT][3] = (float)whole_rate(animation_speed);
+	float *own = r_plan.v[LOOK_ROW_SIZE];
+	own[0] = (float)size;
+	own[1] = (float)size_random;
+	own[2] = (float)stretch;
+	own[3] = whole_turns(spin_degrees);
+	float *way = r_plan.v[LOOK_ROW_OWN];
+	way[0] = (float)radius;
+	way[1] = (float)radius_random;
+	way[2] = whole_turns(orbit_degrees);
+	way[3] = (float)Math::cos(Math::deg_to_rad(tilt_degrees));
+	float *more = r_plan.v[LOOK_ROW_MORE];
+	more[0] = (float)breathing;
+	more[1] = (float)(whole_rate(breathing_speed) * Math::TAU);
+	r_plan.v[LOOK_ROW_TURN][2] = (float)facing;
+}
+
+void LookSatellites2D::_bind_methods() {
+#include "core/property_table_binds2d.inc"
+}
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
+
+} // namespace BlastBullets2D

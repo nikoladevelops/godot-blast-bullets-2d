@@ -379,6 +379,12 @@
 				Instance ids of active volleys owned by a spawner. For teardown tests.
 			</description>
 		</method>
+		<method name="debug_get_look_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns what the factory draws through looks: [code]looks[/code] (in use), [code]thrown_bursts[/code] (kinds played by [method play_burst]), [code]shaders[/code] (compiled in this session), [code]ghosts[/code] (bursts and afterglows in the air), [code]ghost_blocks[/code] (their draw calls), [code]drawn[/code] and [code]now_sec[/code]. Empty before the first look.
+			</description>
+		</method>
 		<method name="debug_get_pool_bucket">
 			<return type="VolleyPoolKey2D" />
 			<param index="0" name="volley" type="Variant" />
@@ -847,6 +853,19 @@
 			<return type="bool" />
 			<description>
 				True while bullets are drawn between their last two physics poses this frame: [member physics_interpolation] resolved (On, Off, or the scene tree's [member SceneTree.physics_interpolation] for Follow Project).
+			</description>
+		</method>
+		<method name="play_burst">
+			<return type="bool" />
+			<param index="0" name="burst" type="LookBurst2D" />
+			<param index="1" name="position" type="Vector2" />
+			<param index="2" name="rotation" type="float" default="0.0" />
+			<param index="3" name="size" type="Vector2" default="Vector2(32, 32)" />
+			<param index="4" name="velocity" type="Vector2" default="Vector2(0, 0)" />
+			<param index="5" name="color" type="Color" default="Color(1, 1, 1, 1)" />
+			<param index="6" name="z_index" type="int" default="0" />
+			<description>
+				Plays [param burst] at [param position], without a bullet: an explosion, a muzzle flash, a spell that hits the ground. [param size] is the bullet size its lengths are measured in, [param rotation] (radians) where it looks to, [param velocity] what it drifts along with, [param color] a tint. Returns [code]false[/code] when nothing was thrown ([member LookBurst2D.chance], or a refused argument).
 			</description>
 		</method>
 		<method name="play_sound">

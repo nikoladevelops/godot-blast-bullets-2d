@@ -17,22 +17,24 @@ static void write_color2d(float *at, const Color &c) {
 	at[3] = c.a;
 }
 
-void BulletVolley2D::set_up_instance_format(bool use_colors) {
+void BulletVolley2D::set_up_instance_format(bool use_colors, bool use_look) {
 	if (multi.is_null()) {
 		return;
 	}
-	if (multi->is_using_colors() != use_colors) {
+	if (multi->is_using_colors() != use_colors || multi->is_using_custom_data() != use_look) {
 		const int count = multi->get_instance_count();
 		if (count > 0) {
 			multi->set_instance_count(0); // Godot refuses a format change while instances exist
 		}
 		multi->set_use_colors(use_colors);
+		multi->set_use_custom_data(use_look);
 		if (count > 0) {
 			multi->set_instance_count(count);
 		}
 	}
 	colors_enabled = use_colors;
-	buffer_stride = 8 + (use_colors ? 4 : 0);
+	look_enabled = use_look;
+	buffer_stride = 8 + (use_colors ? 4 : 0) + (use_look ? 4 : 0);
 }
 
 void BulletVolley2D::seed_bullet_colors(const BulletVolleyData2D &data, const Color *span, float *w) {

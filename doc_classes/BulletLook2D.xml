@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletLook2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		How a bullet looks when the graphics card draws all of it: fireballs, ice shards, lightning, poison, smoke and anything you build from layers.
+	</brief_description>
+	<description>
+		Set it as [member BulletVolleyData2D.look] and every spawner, turret, split or script that fires this data shows it. Start from a [member preset] and change what you like: the colors, single layers, the bursts.
+		A look is a stack of [member layers]: bodies ([LookBody2D]), tails ([LookTail2D]), streams of particles ([LookParticles2D]) and shapes that circle the bullet ([LookSatellites2D]). Its [member bursts] ([LookBurst2D]) are thrown when the bullet is fired, hits, bounces, splits or ends, or every so often on its way.
+		It is only the picture. Collisions, homing, orbiting, splitting, graze and everything else stay what the spawn data says. No particle is simulated on the CPU: the plugin hands the graphics card a few numbers per bullet and tick, however many particles the look has, so thousands of bullets may wear one. All bullets of one volley are one draw call.
+		Lengths are multiples of the bullet's size, [member BulletVolleyData2D.texture_size]. With no art and no size set, a bullet is as big as its collision shape.
+		Every change reaches bullets in flight, also a change of a layer or a gradient. Layers and bursts are resources, so several looks can share them.
+		[codeblock]
+		var data := BulletVolleyData2D.new()
+		data.look = BulletLook2D.create_preset(BulletLook2D.PRESET_ICE_SHARD)
+		data.texture_size = Vector2(32, 32)
+		[/codeblock]
+		[b]Note:[/b] A look draws instead of the volley's own picture: [member BulletVolleyData2D.mesh] and [member BulletVolleyData2D.material] are not used. The bullet's texture is still there for layers with [constant LookLayer2D.PICTURE_BULLET_TEXTURE].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create_preset" qualifiers="static">
+			<return type="BulletLook2D" />
+			<param index="0" name="preset" type="int" enum="BulletLook2D.Preset" />
+			<description>
+				Returns a new look made from [param preset]. An unknown preset (or [constant PRESET_CUSTOM]) reports an error and returns [code]null[/code].
+			</description>
+		</method>
+		<method name="get_preset_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				Returns the names of all presets as the inspector shows them. The index is the [enum Preset] value.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="afterglow" type="bool" setter="set_afterglow" getter="get_afterglow" default="true">
+			When a bullet ends, what it left in the air (its tail, its smoke, its sparks) stays and fades out instead of vanishing with it. Bullets removed by the despawn bounds leave nothing behind.
+		</member>
+		<member name="brightness" type="float" setter="set_brightness" getter="get_brightness" default="1.0">
+			Multiplies the light of the whole look. Above 1 it blooms in a project with HDR 2D and glow.
+		</member>
+		<member name="bursts" type="LookBurst2D[]" setter="set_bursts" getter="get_bursts" default="[]">
+			What the bullets throw when something happens to them ([member LookBurst2D.triggers]) or on their way ([member LookBurst2D.every_sec]).
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(1, 0.4, 0.1, 1)">
+			The color the whole look takes on while [member recolor] is on. Light and dark parts stay light and dark, so any preset works in any color.
+		</member>
+		<member name="gradient" type="Gradient" setter="set_gradient" getter="get_gradient">
+			Colors the whole look with a gradient instead of the layers' own colors, for example a fireball that goes from yellow over pink to blue. [member gradient_mode] says how it lies on the bullet.
+		</member>
+		<member name="gradient_length" type="float" setter="set_gradient_length" getter="get_gradient_length" default="3.0">
+			How far [member gradient] reaches along or across the bullet, in bullet sizes. Used by [constant GRADIENT_FRONT_TO_BACK] and [constant GRADIENT_SIDE_TO_SIDE].
+		</member>
+		<member name="gradient_mode" type="int" setter="set_gradient_mode" getter="get_gradient_mode" enum="BulletLook2D.GradientMode" default="0">
+			How [member gradient] lies on the look.
+		</member>
+		<member name="gradient_random" type="float" setter="set_gradient_random" getter="get_gradient_random" default="1.0">
+			With [constant GRADIENT_OVER_TIME]: how far apart the bullets start in the gradient. 0 gives all of them the same color at the same time.
+		</member>
+		<member name="gradient_speed" type="float" setter="set_gradient_speed" getter="get_gradient_speed" default="0.5">
+			With [constant GRADIENT_OVER_TIME]: how often per second a bullet runs through the gradient.
+		</member>
+		<member name="hue_cycle_degrees" type="float" setter="set_hue_cycle_degrees" getter="get_hue_cycle_degrees" default="0.0">
+			Turns the hue of every bullet by this much per second.
+		</member>
+		<member name="hue_random_degrees" type="float" setter="set_hue_random_degrees" getter="get_hue_random_degrees" default="0.0">
+			Gives every bullet its own hue, up to this far from the look's colors in total.
+		</member>
+		<member name="hue_shift_degrees" type="float" setter="set_hue_shift_degrees" getter="get_hue_shift_degrees" default="0.0">
+			Turns the hue of the whole look: 120 makes a red fireball green, 240 makes it blue.
+		</member>
+		<member name="layers" type="LookLayer2D[]" setter="set_layers" getter="get_layers" default="[]">
+			What a flying bullet consists of. The first layer is the lowest. An array edited in place counts from the next shot on.
+		</member>
+		<member name="preset" type="int" setter="apply_preset" getter="get_matching_preset" enum="BulletLook2D.Preset" default="0">
+			Fills [member layers] and [member bursts] with a ready-made look. Shows [i]Custom[/i] once something was changed. It is not saved: the layers and bursts are.
+		</member>
+		<member name="recolor" type="bool" setter="set_recolor" getter="get_recolor" default="false">
+			Dyes the whole look in [member color].
+		</member>
+		<member name="size" type="float" setter="set_size" getter="get_size" default="1.0">
+			Multiplies the size of the whole look. The hitbox does not change.
+		</member>
+	</members>
+	<constants>
+		<constant name="PRESET_CUSTOM" value="0" enum="Preset">
+			Layers and bursts of your own.
+		</constant>
+		<constant name="PRESET_FIREBALL" value="1" enum="Preset">
+			A burning ball with a tail of flames and sparks. It bursts into fire and smoke.
+		</constant>
+		<constant name="PRESET_FLAME" value="2" enum="Preset">
+			A gust of fire without a core, for flamethrowers.
+		</constant>
+		<constant name="PRESET_METEOR" value="3" enum="Preset">
+			A big burning rock with glowing chips around it, a long fire tail and thick smoke.
+		</constant>
+		<constant name="PRESET_MAGMA" value="4" enum="Preset">
+			A blob of lava that drips and smokes.
+		</constant>
+		<constant name="PRESET_ICE_SHARD" value="5" enum="Preset">
+			A sharp crystal with smaller shards around it and a cold mist. It shatters on a hit.
+		</constant>
+		<constant name="PRESET_FROST_ORB" value="6" enum="Preset">
+			A glowing ball of cold in a ring of ice shards.
+		</constant>
+		<constant name="PRESET_SNOWFLAKE" value="7" enum="Preset">
+			A turning snowflake that trails snow.
+		</constant>
+		<constant name="PRESET_FROST_BREATH" value="8" enum="Preset">
+			A gust of cold mist with snowflakes, for frost throwers.
+		</constant>
+		<constant name="PRESET_POISON_DROP" value="9" enum="Preset">
+			A wobbling green drop with bubbles and fumes.
+		</constant>
+		<constant name="PRESET_POISON_CLOUD" value="10" enum="Preset">
+			A drifting cloud of poison, for sprayers.
+		</constant>
+		<constant name="PRESET_ACID" value="11" enum="Preset">
+			A yellow drop that drips and fizzes.
+		</constant>
+		<constant name="PRESET_LIGHTNING_BALL" value="12" enum="Preset">
+			A crackling ball with a jagged tail and little sparks around it.
+		</constant>
+		<constant name="PRESET_THUNDER_SPEAR" value="13" enum="Preset">
+			A long bolt of light with several jagged tails.
+		</constant>
+		<constant name="PRESET_SPARK" value="14" enum="Preset">
+			A small electric spark.
+		</constant>
+		<constant name="PRESET_ARCANE_ORB" value="15" enum="Preset">
+			A swirl of magic with stars.
+		</constant>
+		<constant name="PRESET_MAGIC_MISSILE" value="16" enum="Preset">
+			A bright head with two strands that wind around each other.
+		</constant>
+		<constant name="PRESET_SHADOW" value="17" enum="Preset">
+			A dark ball with a glowing rim and black smoke.
+		</constant>
+		<constant name="PRESET_VOID" value="18" enum="Preset">
+			A black hole with a glowing disc around it.
+		</constant>
+		<constant name="PRESET_HOLY_STAR" value="19" enum="Preset">
+			A golden star with twinkling lights.
+		</constant>
+		<constant name="PRESET_SPIRIT" value="20" enum="Preset">
+			A soft light with a waving tail.
+		</constant>
+		<constant name="PRESET_NATURE" value="21" enum="Preset">
+			A green light in a ring of leaves.
+		</constant>
+		<constant name="PRESET_BLOOD" value="22" enum="Preset">
+			A red drop that drips.
+		</constant>
+		<constant name="PRESET_WATER" value="23" enum="Preset">
+			A drop of water with spray.
+		</constant>
+		<constant name="PRESET_BUBBLE" value="24" enum="Preset">
+			A clear bubble with smaller ones behind it.
+		</constant>
+		<constant name="PRESET_SMOKE" value="25" enum="Preset">
+			A ball of smoke.
+		</constant>
+		<constant name="PRESET_DUST" value="26" enum="Preset">
+			A ball of sand and dust.
+		</constant>
+		<constant name="PRESET_NEON_BOLT" value="27" enum="Preset">
+			A glowing bar of light with a short streak.
+		</constant>
+		<constant name="PRESET_PLASMA" value="28" enum="Preset">
+			A burning ball of plasma.
+		</constant>
+		<constant name="PRESET_TRACER" value="29" enum="Preset">
+			A thin bright round with a long streak.
+		</constant>
+		<constant name="PRESET_ROCKET" value="30" enum="Preset">
+			A rocket with a flame and a smoke trail. It explodes.
+		</constant>
+		<constant name="PRESET_ORB" value="31" enum="Preset">
+			The plain glowing orb of a bullet hell: easy to read, one quad.
+		</constant>
+		<constant name="PRESET_RAINBOW_STAR" value="32" enum="Preset">
+			A star that runs through all colors.
+		</constant>
+		<constant name="GRADIENT_IN_EACH_PICTURE" value="0" enum="GradientMode">
+			Every flame, spark and body runs through the gradient itself, from its hot to its dark side.
+		</constant>
+		<constant name="GRADIENT_FRONT_TO_BACK" value="1" enum="GradientMode">
+			The gradient lies along the flight: its start at the front of the bullet, its end behind the tail.
+		</constant>
+		<constant name="GRADIENT_SIDE_TO_SIDE" value="2" enum="GradientMode">
+			The gradient lies across the flight, from one side to the other.
+		</constant>
+		<constant name="GRADIENT_OVER_TIME" value="3" enum="GradientMode">
+			A bullet has one color at a time and runs through the gradient while it flies.
+		</constant>
+	</constants>
+</class>

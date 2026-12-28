@@ -136,6 +136,18 @@ void BulletVolley2D::sound_release() {
 	});
 }
 
+SoundListenerSpec2D BulletVolley2D::sound_listener_spec() const {
+	SoundListenerSpec2D spec;
+	if (sound_detector != nullptr) {
+		spec.kind = SoundListenerSpec2D::DETECTOR;
+		spec.detector = sound_detector;
+	} else if (!sound_listener_group.is_empty()) {
+		spec.kind = SoundListenerSpec2D::NODE_GROUP;
+		spec.group = sound_listener_group;
+	}
+	return spec;
+}
+
 void BulletVolley2D::sound_fire(int trigger, int bullet_index, const Vector2 &event_pos, int ring, int zone) {
 	sound_refresh_mask();
 	if (trigger < 0 || trigger >= 32 || !(sound_trigger_mask & (1u << trigger))) {
@@ -147,14 +159,7 @@ void BulletVolley2D::sound_fire(int trigger, int bullet_index, const Vector2 &ev
 	if (bullet_index < 0 || bullet_index >= amount_bullets || !event_pos.is_finite()) {
 		return;
 	}
-	SoundListenerSpec2D spec;
-	if (sound_detector != nullptr) {
-		spec.kind = SoundListenerSpec2D::DETECTOR;
-		spec.detector = sound_detector;
-	} else if (!sound_listener_group.is_empty()) {
-		spec.kind = SoundListenerSpec2D::NODE_GROUP;
-		spec.group = sound_listener_group;
-	}
+	const SoundListenerSpec2D spec = sound_listener_spec();
 	for (const Ref<BulletSoundData2D> &entry : sound_effects) {
 		if (entry.is_null() || !entry->enabled || entry->get_trigger() != trigger) {
 			continue;
@@ -180,14 +185,7 @@ void BulletVolley2D::sound_fire_flight() {
 	if (bullet_factory == nullptr || !factory_alive() || sound_effects.empty()) {
 		return;
 	}
-	SoundListenerSpec2D spec;
-	if (sound_detector != nullptr) {
-		spec.kind = SoundListenerSpec2D::DETECTOR;
-		spec.detector = sound_detector;
-	} else if (!sound_listener_group.is_empty()) {
-		spec.kind = SoundListenerSpec2D::NODE_GROUP;
-		spec.group = sound_listener_group;
-	}
+	const SoundListenerSpec2D spec = sound_listener_spec();
 	// The On Flight entries, once per tick (not per bullet x entry).
 	flight_entries_scratch.clear();
 	for (const Ref<BulletSoundData2D> &entry : sound_effects) {

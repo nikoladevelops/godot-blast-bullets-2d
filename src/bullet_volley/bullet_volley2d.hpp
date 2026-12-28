@@ -56,6 +56,7 @@
 #include "godot_cpp/variant/utility_functions.hpp"
 #include "godot_cpp/variant/variant.hpp"
 #include "godot_cpp/variant/vector2.hpp"
+#include "look/volley_look2d.hpp"
 #include "pooling/volley_pool_key2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
 #include "zone/zone_look2d.hpp"
@@ -284,6 +285,35 @@ public:
 	void queue_upload(); // at the end of the running sweep, else of this step
 	void upload_queued_drawing();
 	void upload_drawing();
+	// ---- Look (bullet_volley2d_look.cpp) ----
+	// The picture is BulletLook2D's: the graphics card makes it from a few
+	// numbers per bullet and tick.
+	void set_look(const Ref<BulletLook2D> &new_look);
+	Ref<BulletLook2D> get_look() const;
+	Dictionary debug_get_bullet_look_info(int bullet_index) const;
+	std::unique_ptr<VolleyLook2D> look; // made with the first look
+	LookStage2D *worn = nullptr; // look->stage; null: this life wears none
+	void look_put_on(const Ref<BulletLook2D> &new_look); // dresses the volley (the look was listened to before)
+	void look_forget(); // pool time
+	void look_redraw_all();
+	void look_begin_bullet(int bullet_index); // fired or woken: its clock starts
+	void look_note_jump(int bullet_index); // nothing led to its new place
+	void look_tick(double delta);
+	void look_draw_turns(double fraction);
+	void look_write(int bullet_index, float *w, const Transform2D &to_local, bool is_identity) const;
+	// The bullet threw the look's bursts for this EffectLayerData2D trigger.
+	// Runs no user code; before a disable, which may end the life.
+	void look_fire(int trigger, int bullet_index, const Transform2D &at) {
+		if (worn != nullptr && (worn->trigger_mask & (1u << trigger)) != 0) {
+			look_throw_all(trigger, bullet_index, at);
+		}
+	}
+	void look_throw_all(int trigger, int bullet_index, const Transform2D &at);
+	void look_throw_timed(double delta);
+	void look_throw(LookBurstStage2D &burst, int bullet_index, const Transform2D &at);
+	void look_leave_afterglow(int bullet_index);
+	LookGhost2D look_ghost_of(int bullet_index, const Transform2D &at) const;
+	static Vector2 look_quad_size(const BulletVolleyData2D &data);
 	bool drawing_changed = false; // batch_buffer holds more than Godot was given
 	bool upload_queued = false;
 	void update_all_previous_transforms_for_interpolation();
@@ -588,7 +618,7 @@ public:
 	// Idle-frame twin for handlers: queues set_collision_shape_runtime on the
 	// factory's structural queue (next process frame, outside physics).
 	void set_collision_shape_runtime_deferred(const Ref<Shape2D> &new_shape);
-	PoolKey get_pool_key() const { return PoolKey{ amount_bullets, cached_effective_shape_type, colors_enabled }; }
+	PoolKey get_pool_key() const { return PoolKey{ amount_bullets, cached_effective_shape_type, colors_enabled, look_enabled }; }
 
 	void _notification(int p_what);
 	bool is_auto_pooling_enabled = true;
@@ -1023,6 +1053,9 @@ public:
 	// buffer stride is 12 instead of 8. The colors live in batch_buffer (the
 	// transform passes rewrite only the first 8 floats of each instance).
 	bool colors_enabled = false;
+	// A look adds INSTANCE_CUSTOM as the last four floats.
+	bool look_enabled = false;
+	bool fired_in_look = false; // the format it goes back to the pool in
 	int buffer_stride = 8;
 	// Scale-in (spawn data scale_in_sec / scale_in_from): bullets spawn at
 	// scale_in_from of their size and every tick of the window multiplies
@@ -1056,7 +1089,7 @@ public:
 	// one (Godot refuses the switch while instances exist, so the count is
 	// dropped first). Factory spawns pop a volley of the right format by
 	// pool key; only a direct enable_volley() ever switches.
-	void set_up_instance_format(bool use_colors);
+	void set_up_instance_format(bool use_colors, bool use_look);
 	// Seeds every instance's color into the batch buffer: from the span when
 	// the factory passed one, else from the data (strict or tiled; white
 	// where no entry covers a bullet).
@@ -1958,7 +1991,7 @@ protected:
 	void request_physics_sync();
 	bool physics_sync_pending = false;
 	void generate_multimesh();
-	void set_up_multimesh(int new_instance_count, const Ref<Mesh> &new_mesh, Vector2 new_texture_size, bool use_colors);
+	void set_up_multimesh(int new_instance_count, const Ref<Mesh> &new_mesh, Vector2 new_texture_size, bool use_colors, bool use_look);
 	void set_up_bullet_instances(const BulletVolleyData2D &data);
 	void set_up_life_time_timer(double new_max_life_time, double new_current_life_time);
 
@@ -3337,6 +3370,7 @@ public:
 	// bit is set): one offer per live bullet at its current pose. Frozen and
 	// pooled bullets never offer.
 	void sound_fire_flight();
+	SoundListenerSpec2D sound_listener_spec() const; // whom the volley's sounds are for
 
 	// FLOCKING (bullet_volley2d_flock.cpp; the pass is FlockSolver2D, the
 	// per-bullet turn is step_flock in bullet_volley2d_tick.cpp). An armed

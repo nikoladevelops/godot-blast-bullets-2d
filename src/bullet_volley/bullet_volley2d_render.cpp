@@ -16,7 +16,19 @@ void BulletVolley2D::draw_bullet(int bullet_index) {
 	if ((int)batch_buffer.size() != amount_bullets * buffer_stride) {
 		return;
 	}
-	write_multimesh_transform2d(batch_buffer.ptrw() + bullet_index * buffer_stride, to_local_for_multimesh(all_cached_instance_transforms[(size_t)bullet_index]));
+	float *w = batch_buffer.ptrw() + bullet_index * buffer_stride;
+	if (look_enabled) {
+		// Moved by hand it still glides there, like any step (a jump was noted).
+		VolleyLook2D::Bullet &b = look->bullets[(size_t)bullet_index];
+		const Vector2 &place = all_cached_instance_transforms[(size_t)bullet_index].columns[2];
+		b.step += place - b.last;
+		b.last = place;
+		const Transform2D node_global = get_global_transform();
+		const bool usable = is_transform_invertible_safe(node_global) && node_global != Transform2D();
+		look_write(bullet_index, w, usable ? node_global.affine_inverse() : Transform2D(), !usable);
+	} else {
+		write_multimesh_transform2d(w, to_local_for_multimesh(all_cached_instance_transforms[(size_t)bullet_index]));
+	}
 	queue_upload();
 }
 
@@ -80,23 +92,29 @@ void BulletVolley2D::interpolate_bullet_visuals(double fraction_override) {
 	const bool node_is_identity = node_global.columns[0] == Vector2(1, 0) && node_global.columns[1] == Vector2(0, 1) && node_global.columns[2] == Vector2(0, 0);
 	const Transform2D multimesh_inv = node_is_identity ? Transform2D() : node_global.affine_inverse();
 
-	float *w = batch_buffer.ptrw();
-	for (int i = 0; i < amount_bullets; ++i) {
-		Transform2D t;
-		if (all_bullets_enabled_set.contains(i)) {
-			const Transform2D blended = get_interpolated_transform(all_cached_instance_transforms[i], all_previous_instance_transf[i], fraction);
-			if (node_is_identity) {
-				t = blended;
-			} else {
-				const Transform2D local = multimesh_inv * blended;
-				t = converted_pose_safe2d(local) ? local : blended;
-			}
-		} else {
-			t = zero_transform;
+	if (look_enabled) {
+		if (look->turned) { // the shader moves them between two ticks, but cannot turn them
+			look_draw_turns(fraction);
 		}
-		write_multimesh_transform2d(w + i * stride, t);
+	} else {
+		float *w = batch_buffer.ptrw();
+		for (int i = 0; i < amount_bullets; ++i) {
+			Transform2D t;
+			if (all_bullets_enabled_set.contains(i)) {
+				const Transform2D blended = get_interpolated_transform(all_cached_instance_transforms[i], all_previous_instance_transf[i], fraction);
+				if (node_is_identity) {
+					t = blended;
+				} else {
+					const Transform2D local = multimesh_inv * blended;
+					t = converted_pose_safe2d(local) ? local : blended;
+				}
+			} else {
+				t = zero_transform;
+			}
+			write_multimesh_transform2d(w + i * stride, t);
+		}
+		upload_drawing();
 	}
-	upload_drawing();
 	const auto &active_bullet_indexes = all_bullets_enabled_set.get_active_indexes();
 	// The attachment write below emits NOTIFICATION_TRANSFORM_CHANGED, which is
 	// user code: its handler may free this volley/factory or mutate the active
@@ -130,6 +148,31 @@ void BulletVolley2D::interpolate_bullet_visuals(double fraction_override) {
 			write_trail_from_global(i, lerped_global);
 		}
 	}
+}
+
+// The shader moves a dressed bullet between two ticks (`back`) but knows only
+// how it is turned at the end of the tick.
+void BulletVolley2D::look_draw_turns(double fraction) {
+	const Transform2D node_global = get_global_transform();
+	const bool is_identity = node_global == Transform2D();
+	const Transform2D to_local = is_identity ? Transform2D() : node_global.affine_inverse();
+	float *w = batch_buffer.ptrw();
+	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
+		const Transform2D &now = all_cached_instance_transforms[(size_t)i];
+		const Transform2D &before = all_previous_instance_transf[(size_t)i];
+		if (now.columns[0] == before.columns[0] && now.columns[1] == before.columns[1]) {
+			continue;
+		}
+		const Transform2D between = get_interpolated_transform(now, before, fraction);
+		const Vector2 axis_x = to_local.basis_xform(between.columns[0]) * texture_size.x;
+		const Vector2 axis_y = to_local.basis_xform(between.columns[1]) * texture_size.y;
+		float *at = w + i * buffer_stride;
+		at[0] = axis_x.x;
+		at[1] = axis_y.x;
+		at[4] = axis_x.y;
+		at[5] = axis_y.y;
+	}
+	upload_drawing();
 }
 
 void BulletVolley2D::update_all_previous_transforms_for_interpolation() {

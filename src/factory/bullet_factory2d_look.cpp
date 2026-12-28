@@ -1,0 +1,130 @@
+// Looks and bursts: what every volley with a BulletLook2D shares (LookRenderer2D)
+// and play_burst.
+
+#include "core/color_math2d.hpp"
+#include "core/cosmetic_rng2d.hpp"
+#include "core/transform_math2d.hpp"
+#include "factory/bullet_factory2d.hpp"
+#include "sprite/frame_image2d.hpp"
+
+using namespace godot;
+
+namespace BlastBullets2D {
+
+LookRenderer2D &BulletFactory2D::look_renderer() {
+	if (looks == nullptr) {
+		looks.reset(new LookRenderer2D());
+	}
+	return *looks;
+}
+
+bool BulletFactory2D::look_listen(const std::function<void()> &refresh) {
+	const LifeWatch watch = watch_life();
+	guarded_user_call2d(this, emit_guard, refresh);
+	return !watch.died();
+}
+
+bool BulletFactory2D::look_listen(const Ref<BulletLook2D> &look) {
+	const Ref<BulletLook2D> held = look; // a handler may take it out of the spawn data
+	return look_listen([&]() { held->refresh(); });
+}
+
+std::shared_ptr<LookStage2D> BulletFactory2D::look_stage_for(const Ref<BulletLook2D> &look, double art) {
+	fx_ensure_effects_container(); // where its ghosts are drawn
+	FrameImageReader2D reader;
+	return look_renderer().stage_for(look, art, [&](const Ref<Texture2D> &texture) { return frame_cache.drawable(texture, reader); });
+}
+
+void BulletFactory2D::look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost) {
+	Node2D *container = sprite_effects_container.get();
+	if (container != nullptr && looks != nullptr) { // a script may have freed it: the next look brings a new one
+		ghosts.add(container, ghost, looks->now_sec());
+	}
+}
+
+bool BulletFactory2D::play_burst(const Ref<LookBurst2D> &burst, const Vector2 &position, double rotation, const Vector2 &size, const Vector2 &velocity, const Color &color, int z_index) {
+	const auto refuse = [](const char *why) {
+		UtilityFunctions::push_error(String("BulletFactory2D.play_burst: ") + why);
+		return false;
+	};
+	if (burst.is_null()) {
+		return refuse("burst is null, nothing plays.");
+	}
+	if (!position.is_finite() || !is_finite_real2d(rotation) || !velocity.is_finite() || !color_is_finite2d(color)) {
+		return refuse("position, rotation, velocity and color must be finite, nothing plays.");
+	}
+	if (!size.is_finite() || !(size.x > 0.0f) || !(size.y > 0.0f)) {
+		return refuse("size must be finite and > 0, nothing plays.");
+	}
+	if (z_index < RenderingServer::CANVAS_ITEM_Z_MIN || z_index > RenderingServer::CANVAS_ITEM_Z_MAX) {
+		return refuse("z_index must be between -4096 and 4096, nothing plays.");
+	}
+	if (is_tearing_down || !is_inside_tree()) {
+		return refuse("the factory is not in the scene tree, nothing plays.");
+	}
+	const Ref<LookBurst2D> held = burst;
+	if (!look_listen([&]() { held->refresh(); }) || !is_inside_tree()) {
+		return false;
+	}
+	fx_ensure_effects_container();
+	FrameImageReader2D reader;
+	LookBurstStage2D &stage = look_renderer().burst_for(held, [&](const Ref<Texture2D> &texture) { return frame_cache.drawable(texture, reader); });
+	if (!stage.is_thrown_now()) {
+		return false;
+	}
+	LookGhost2D ghost;
+	const Transform2D pose((real_t)rotation, position);
+	ghost.axis_x = pose.columns[0] * size.x * stage.scale;
+	ghost.axis_y = pose.columns[1] * size.y * stage.scale;
+	ghost.origin = position;
+	ghost.wake = velocity;
+	ghost.seed = (int)(CosmeticRng2D::next_u32() & 31u);
+	ghost.number = looks->next_number();
+	ghost.color = color;
+	ghost.z_index = z_index;
+	look_add_ghost(stage.ghosts, ghost);
+	const Ref<BulletSoundData2D> sound = held->get_sound();
+	if (sound.is_valid()) {
+		play_sound(sound, position);
+	}
+	return true;
+}
+
+bool BulletFactory2D::look_sweep_begins(double delta, const bool &alive) {
+	looks->advance(capped_volley_delta(delta, time_scale));
+	if (looks->needs_upkeep()) {
+		guarded_user_call2d(this, emit_guard, [&]() {
+			FrameImageReader2D reader;
+			looks->upkeep([&](const Ref<Texture2D> &texture) { return frame_cache.drawable(texture, reader); });
+		});
+	}
+	return sweep_may_continue(alive);
+}
+
+void BulletFactory2D::look_sweep_ends() {
+	if (looks == nullptr) {
+		return;
+	}
+	const Node2D *container = sprite_effects_container.get();
+	if (container != nullptr) {
+		looks->hand_over(container->get_global_transform());
+	}
+	if (!use_physics_interpolation) {
+		looks->draw_between(0.0);
+	}
+}
+
+// The looks' last Refs may run a script's farewell, which finds none here.
+void BulletFactory2D::drop_looks() {
+	if (looks != nullptr) {
+		guarded_user_call2d(this, emit_guard, [&]() {
+			const std::unique_ptr<LookRenderer2D> gone = std::move(looks);
+		});
+	}
+}
+
+Dictionary BulletFactory2D::debug_get_look_stats() const {
+	return looks != nullptr ? looks->describe() : Dictionary();
+}
+
+} // namespace BlastBullets2D

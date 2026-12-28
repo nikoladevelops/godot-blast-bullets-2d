@@ -32,6 +32,7 @@
 #include "data/laser_sprite_look2d.hpp"
 #include "formation/bullet_formation2d.hpp"
 #include "laser/laser_volley2d.hpp"
+#include "look/bullet_look2d.hpp"
 #include "pooling/volley_pool_key2d.hpp"
 #include "targets/bullet_targets2d.hpp"
 #include "turret/bullet_turret2d.hpp"
@@ -148,6 +149,13 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(LaserVolley2D)
 	GDREGISTER_CLASS(BulletSoundData2D)
 	GDREGISTER_CLASS(LaserSoundData2D)
+	GDREGISTER_ABSTRACT_CLASS(LookLayer2D)
+	GDREGISTER_CLASS(LookBody2D)
+	GDREGISTER_CLASS(LookTail2D)
+	GDREGISTER_CLASS(LookParticles2D)
+	GDREGISTER_CLASS(LookSatellites2D)
+	GDREGISTER_CLASS(LookBurst2D)
+	GDREGISTER_CLASS(BulletLook2D)
 	GDREGISTER_CLASS(BulletPickupData2D)
 	GDREGISTER_CLASS(VolleyPoolKey2D)
 	GDREGISTER_CLASS(BulletAttachment2D)

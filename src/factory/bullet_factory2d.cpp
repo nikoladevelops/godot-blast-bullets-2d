@@ -203,6 +203,7 @@ void BulletFactory2D::upload_volleys() {
 		}
 	}
 	volleys_to_upload.clear();
+	look_sweep_ends();
 }
 
 void BulletFactory2D::interpolate_volleys() {
@@ -360,7 +361,8 @@ void BulletFactory2D::_notification(int p_what) {
 	if (p_what == NOTIFICATION_DRAW) {
 		// A texture filter / repeat change here or on an ancestor redraws the
 		// factory: the effect shards copy the container's new effective
-		// value, as child nodes set to "Parent Node" would inherit it.
+		// value, as child nodes set to "Parent Node" would inherit it. (A
+		// look's shader says itself how its textures are read.)
 		if (Node2D *container = sprite_effects_container.get()) {
 			for (std::vector<FXOneShotBake> *list : { &fx_bakes, &fx_manual_bakes }) {
 				for (FXOneShotBake &bake : *list) {
@@ -465,6 +467,7 @@ void BulletFactory2D::_notification(int p_what) {
 		// records (with their raw node pointers) before any volley PREDELETE
 		// below tries to unregister through them.
 		fx_unregister_all_bakes();
+		drop_looks();
 		// A volley emitting its own signal whose handler freed this factory
 		// must not be deleted under Godot's emit (the engine reports "freed
 		// while a signal is being emitted from it"): it leaves the tree and
@@ -797,6 +800,9 @@ void BulletFactory2D::native_physics_process(double delta) {
 			}
 		}
 	} iteration_scope{ this, life };
+	if (looks != nullptr && !look_sweep_begins(delta, alive)) {
+		return;
+	}
 	// Volleys started since the last sweep are announced before any of them
 	// moves (volley_spawned): fully armed, at a point handlers may act.
 	if (!sweep_paused() && !announce_spawned_volleys(alive)) {
@@ -903,6 +909,9 @@ void BulletFactory2D::native_process(double delta) {
 		const uint64_t stats_t0 = Time::get_singleton()->get_ticks_usec();
 		is_iterating_bullets = true;
 		interpolate_volleys();
+		if (looks != nullptr) {
+			looks->draw_between(1.0 - last_drawn_fraction);
+		}
 		redraw_lasers();
 		is_iterating_bullets = false;
 		stats_last_render_usec = Time::get_singleton()->get_ticks_usec() - stats_t0;

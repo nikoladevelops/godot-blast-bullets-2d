@@ -286,6 +286,10 @@ void BulletFactory2D::reset_factory_state(const PoolKey *key) {
 			return;
 		}
 		fx_failed_laser_layers.clear();
+		drop_looks();
+		if (watch.died()) {
+			return;
+		}
 		// Full reset: also drop the frame textures so edited art re-bakes.
 		frame_cache.clear();
 	}

@@ -50,6 +50,7 @@ is not an explanation; skipping a step is.
 |  |  | 35 | Formations (BulletFormation2D: slots, launch, return) |
 |  |  | 36 | Zones (BulletZone2D: clear, reflect, pickups, fields); property tables of plugin nodes |
 |  |  | 37 | Turrets (BulletTurret2D: picking, turning, leading, guns that hold fire) |
+|  |  | 38 | Looks (BulletLook2D: bullets drawn by one shader, bursts, afterglow) |
 
 ## 0. Golden rules
 
@@ -103,7 +104,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 303 files / 3606 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 306 files / 3649 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -861,6 +862,7 @@ bullet_volley2d_{bounce,homing,orbit,motion,curves,wobble,gravity,lifetime,timer
 bullet_volley2d_graze.cpp      graze arming, per-tick zone snapshot (prepare_graze_tick), live dispatch (§20)
 bullet_volley2d_flock.cpp      flock arming (flock_set_config = THE choke point), join/leave/get, readouts (§23)
 bullet_volley2d_colors.cpp     per-bullet colors: the 12-float MultiMesh format, seeding, get/set color API (§29)
+bullet_volley2d_look.cpp       what a dressed volley hands the shader per tick, its bursts and afterglow, set_look (§38)
 bullet_volley2d_formation.cpp  the bullets' seats in a BulletFormation2D: hold, launch, release, wake; the script API (§35)
 bullet_volley2d_zone.cpp       the bullets' side of BulletZone2D: which met a zone, turning one back, field forces (§36)
 bullet_volley2d_emitter.cpp    emitter arming (emitter_arm = THE choke point), the timer pass, emitter_set (§28)
@@ -951,6 +953,7 @@ src/
   factory/bullet_factory2d_zone.cpp       the zone pass: fields before the volleys move, the answers after them, pulses (§36)
   formation/   BulletFormation2D (the node), FormationState2D (who has which slot), formation_layout2d (where the slots are), formation_properties2d.inc (§35)
   turret/      BulletTurret2D (the node), turret_math2d (lead, arc), turret_properties2d.inc (§37)
+  look/        BulletLook2D and its layers (resources), the shader, LookRenderer2D (what a factory draws through looks) (§38)
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
@@ -2373,6 +2376,9 @@ with `MIX_SEEDS=30`. A legit documented warning goes into `WARNING_OK` with
 its reason.
 
 Facts learned building it (each pinned):
+- A volley dressed in flight (`set_look`) returns to the pool in the format it
+  was fired in (`fired_in_look`): the `look` feature once made every plain shot
+  after it miss the pool.
 - A bullet changed by hand (teleport, wake, a spawner's muzzle shift) is in
   `multimesh.buffer` after the volley's next upload: the end of the sweep, or
   of the frame outside one (`BulletVolley2D::queue_upload`).
@@ -3034,3 +3040,49 @@ averaged; until it is known a leading turret is not on target (a first shot
 without it would miss). Picking the same target again keeps the measurement.
 Tests: `test_project/tests/turret/`. A new pick = the next enum id + a case in
 `search`.
+
+## 38. Looks (`BulletLook2D`, `src/look/`)
+
+A bullet drawn entirely by ONE shader from a few numbers per bullet and tick:
+body, tail, particles, circling shapes, all in the volley's one draw call. The
+CPU never knows a particle. Everything else (hits, homing, splits...) is the
+plain bullet.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Resources | `look/bullet_look2d.*`, `look_layer2d.*`, `look_burst2d.*` + `look_*_properties2d.inc` | `BulletLook2D` (layers, bursts, coloring, `size`, `afterglow`), layers `LookBody2D` / `LookTail2D` / `LookParticles2D` / `LookSatellites2D`, `LookBurst2D` (triggers = `EffectLayerData2D` ids as bits, `every_sec`, sound). A serial goes up with every edit, a layer's included; `refresh()` (every spawn) notices arrays edited in place. A layer hands the shader its numbers through `plan()` |
+| Presets | `look/look_presets2d.*` | ordinary layers and bursts, never code paths of their own; `get_matching_preset` compares the resources |
+| Shader | `look/look_shader2d.*` (code per `LookFeatures2D`: only the pictures and kinds a look has are compiled), `look_library2d.*` (one `Shader` per feature set, the shared shape atlas and noise, painted by code, one per process while used) | the contract of the per-instance numbers is at the top of `look_shader2d.cpp`, written by `look_instance2d.hpp` |
+| Paint | `look/look_paint2d.*` | plans + coloring -> one `ArrayMesh` (all quads) and one `ShaderMaterial`; both objects survive every edit, so whatever draws with them follows live |
+| Factory | `look/look_renderer2d.*`, `factory/bullet_factory2d_look.cpp` | `LookStage2D` per look (and turn of the texture), shared by its volleys; `LookGhosts2D` (`look_ghosts2d.*`): bursts and afterglow, blocks of up to 1024 in one MultiMesh, written once and aged by the shader; a clock of their own (bullet time); stages nobody used for 1200 sweeps are dropped |
+| Volley | `look/volley_look2d.hpp`, `bullet_volley/bullet_volley2d_look.cpp` | 32 bytes per bullet; `worn` (null = no look) is all a plain volley ever tests |
+
+Rules and facts:
+- Per bullet the shader gets: its axes as long as `texture_size`, its place, the
+  way of its last tick (in the two floats of a 2D instance Godot fills but never
+  reads: `MODEL_MATRIX[2].xy`, both renderers, 4.5 to 4.8), its eased velocity,
+  clock (starts over at 32 s: `is_old`), seed and how evenly it turns
+  (`steady`: 0 right after a corner, so a tail does not swing around).
+  The Compatibility renderer keeps INSTANCE_CUSTOM as HALF floats: whole
+  numbers up to 2048 only.
+- Interpolation is one uniform per look and frame (`back`); only bullets whose
+  axes changed in the tick are written again per frame (`look->turned`).
+- `BulletLook2D::refresh()` (hears arrays edited in place) runs `changed`
+  handlers: user code. `BulletFactory2D::look_listen` runs it under the guard
+  at the START of everything that dresses bullets (spawn, pool fill,
+  `enable_volley`, `set_look`, `play_burst`), before anything is half built.
+  Heard in the middle of a spawn, a handler freeing the factory crashed the
+  volley's own `add_child`. Letting go of an unused look (`upkeep`) runs its
+  script's farewell under the guard. Ticking, throwing and ghosts run none.
+- `look_fire(trigger, ...)` stands BEFORE the disable at every event site: the
+  last bullet's disable ends the life. A new trigger site needs it next to
+  `sound_fire`.
+- The format (custom data) is part of the pool key (`use_look`).
+- A dressed volley's `mesh` and `material` are the look's; the bullet's texture
+  is there as `PICTURE_BULLET_TEXTURE`. Without art and size a bullet is as big
+  as its hitbox.
+- Look at it: `tools/showcase/looks.sh` draws every preset in a window and saves the sheets.
+
+Tests: `test_project/tests/look/`, the `look` feature of FeatureMix, the chaos
+fuzz, the API storm. New layer property = a row in its `.inc`, a number in
+`plan()`, its use in the shader.

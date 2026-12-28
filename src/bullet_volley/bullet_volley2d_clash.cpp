@@ -177,6 +177,7 @@ bool BulletVolley2D::clash_bounce(int bullet_index, const Vector2 &normal, real_
 	}
 	show_moved_bullet(bullet_index);
 	sound_fire(BulletSoundData2D::SOUND_ON_BOUNCE, bullet_index, all_cached_instance_transforms[bullet_index].get_origin());
+	look_fire(EFFECT_ON_BOUNCE, bullet_index, all_cached_instance_transforms[bullet_index]);
 	fx_fire_oneshot(EFFECT_ON_BOUNCE, bullet_index, all_cached_instance_transforms[bullet_index]);
 	return true;
 }
@@ -196,6 +197,8 @@ bool BulletVolley2D::clash_hit(int bullet_index, int durability) {
 		// A clash it survives: the hit triggers, like a survived collision.
 		sound_fire(BulletSoundData2D::SOUND_ON_HIT, bullet_index, impact.get_origin());
 		sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact.get_origin());
+		look_fire(EFFECT_ON_HIT, bullet_index, impact);
+		look_fire(EFFECT_ON_ANY_HIT, bullet_index, impact);
 		fx_fire_oneshot(EFFECT_ON_HIT, bullet_index, impact);
 		fx_fire_oneshot(EFFECT_ON_ANY_HIT, bullet_index, impact);
 		return false;
@@ -206,8 +209,10 @@ bool BulletVolley2D::clash_hit(int bullet_index, int durability) {
 	const int split = split_config != nullptr ? split_capture(bullet_index, SPLIT_CAUSE_HIT, impact) : 0;
 	if (!(split & SPLIT_SILENCE_DEATH)) {
 		sound_fire(BulletSoundData2D::SOUND_ON_DESTROY, bullet_index, impact.get_origin());
+		look_fire(EFFECT_ON_DESTROY, bullet_index, impact);
 	}
 	sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact.get_origin());
+	look_fire(EFFECT_ON_ANY_HIT, bullet_index, impact);
 	const uint64_t self_id = get_instance_id();
 	disable_bullet_core(bullet_index, true, false, "clash");
 	if (!survived_user_code(self_id)) {

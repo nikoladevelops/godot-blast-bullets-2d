@@ -25,6 +25,7 @@
 			<param index="0" name="amount_bullets" type="int" />
 			<param index="1" name="shape_type" type="int" />
 			<param index="2" name="use_bullet_colors" type="bool" default="false" />
+			<param index="3" name="use_look" type="bool" default="false" />
 			<description>
 				Creates a key for the exact bucket with [code]amount_bullets[/code] bullets per volley, PhysicsServer2D shape type and color format ([param use_bullet_colors]). Returns null (with an error) when amount_bullets is negative or shape_type is not Circle/Rectangle/Capsule - never a default bucket.
 			</description>
@@ -39,6 +40,9 @@
 		</member>
 		<member name="use_bullet_colors" type="bool" setter="set_use_bullet_colors" getter="get_use_bullet_colors" default="false">
 			Whether the volleys of this bucket draw per-bullet colors ([member BulletVolleyData2D.use_bullet_colors]). Godot cannot change a MultiMesh's color format while it has instances, so colored and plain volleys never share a bucket.
+		</member>
+		<member name="use_look" type="bool" setter="set_use_look" getter="get_use_look" default="false">
+			Whether the volleys of this bucket wear a look ([member BulletVolleyData2D.look]).
 		</member>
 	</members>
 </class>

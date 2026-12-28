@@ -1,0 +1,370 @@
+// The bullets' side of BulletLook2D: a few numbers per bullet and tick from
+// which the shader (look/look_shader2d.cpp) draws everything it wears, and the
+// ghosts (bursts, afterglow) it leaves with the factory's LookRenderer2D.
+
+#include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/cosmetic_rng2d.hpp"
+
+using namespace godot;
+
+namespace BlastBullets2D {
+
+namespace {
+
+// A bullet that stands still for a tick (a hit-stop) keeps pointing where it
+// flew: a step too short to see.
+constexpr real_t STANDING_STEP = 0.004f;
+
+// One tick of a bullet: where it went, its eased velocity, its clock.
+void follow_bullet2d(VolleyLook2D::Bullet &b, const Vector2 &place, float delta, float per_sec, float ease) {
+	const float move_x = place.x - b.last.x;
+	const float move_y = place.y - b.last.y;
+	b.last = place;
+	if (delta <= 0.0f) {
+		const float stood = std::sqrt((float)(b.step.x * b.step.x + b.step.y * b.step.y));
+		if (move_x != 0.0f || move_y != 0.0f) {
+			b.step = Vector2(move_x, move_y);
+		} else if (stood > STANDING_STEP) {
+			b.step *= STANDING_STEP / stood;
+		}
+		return;
+	}
+	b.step = Vector2(move_x, move_y);
+	const float vx = move_x * per_sec;
+	const float vy = move_y * per_sec;
+	const float wx = b.wake.x + (vx - b.wake.x) * ease;
+	const float wy = b.wake.y + (vy - b.wake.y) * ease;
+	b.wake = Vector2(wx, wy);
+	b.clock_sec += delta;
+	if (b.clock_sec >= (float)LOOK_CLOCK_SEC2D) {
+		b.clock_sec = std::fmod(b.clock_sec, (float)LOOK_CLOCK_SEC2D);
+		b.is_old = true;
+	}
+	// Does it turn evenly? The eased velocity of a steady turn lags behind the real
+	// one by an angle and is shorter by exactly its cosine; after a sudden turn
+	// (a bounce) or a change of speed the two do not agree.
+	const float speed2 = vx * vx + vy * vy;
+	const float wake2 = wx * wx + wy * wy;
+	b.steady = 0;
+	if (speed2 > 1.0f && wake2 > 1.0f) {
+		const float speed = std::sqrt(speed2);
+		const float wake = std::sqrt(wake2);
+		const float in_step = 2.0f - std::abs(wake - (vx * wx + vy * wy) / wake) * 12.0f / speed;
+		b.steady = (uint8_t)(std::clamp(in_step, 0.0f, 1.0f) * 3.0f + 0.5f);
+	}
+}
+
+bool is_finite_pose2d(const Vector2 &ax, const Vector2 &ay, const Vector2 &origin) {
+	return Math::is_finite(ax.x + ax.y + ay.x + ay.y + origin.x + origin.y);
+}
+
+} // namespace
+
+Vector2 BulletVolley2D::look_quad_size(const BulletVolleyData2D &data) {
+	const Ref<SpriteFrames> frames = data.shown_frames();
+	if (frames.is_valid() || (data.texture_size.x > 0.0f && data.texture_size.y > 0.0f)) {
+		return resolve_quad_size(frames, data.animation, data.texture_size);
+	}
+	// Nothing says how big it is but what it hits with.
+	Vector2 size(CollisionShapeHelper2D::DEFAULT_CIRCLE_RADIUS * 2.0f, CollisionShapeHelper2D::DEFAULT_CIRCLE_RADIUS * 2.0f);
+	if (data.collision_shape.is_valid() && CollisionShapeHelper2D::is_valid_data(data.collision_shape)) {
+		if (const CircleShape2D *circle = Object::cast_to<CircleShape2D>(data.collision_shape.ptr())) {
+			size = Vector2(1, 1) * circle->get_radius() * 2.0f;
+		} else if (const CapsuleShape2D *capsule = Object::cast_to<CapsuleShape2D>(data.collision_shape.ptr())) {
+			size = Vector2(capsule->get_radius() * 2.0f, capsule->get_height());
+		} else if (const RectangleShape2D *rectangle = Object::cast_to<RectangleShape2D>(data.collision_shape.ptr())) {
+			size = rectangle->get_size();
+		}
+	}
+	return Vector2(data.texture_size.x > 0.0f ? data.texture_size.x : size.x, data.texture_size.y > 0.0f ? data.texture_size.y : size.y);
+}
+
+void BulletVolley2D::look_begin_bullet(int bullet_index) {
+	VolleyLook2D::Bullet &b = look->bullets[(size_t)bullet_index];
+	b.last = all_cached_instance_transforms[(size_t)bullet_index].columns[2];
+	b.step = Vector2();
+	b.wake = all_cached_velocity[(size_t)bullet_index];
+	b.clock_sec = 0.0f;
+	b.is_old = false;
+	b.steady = 0;
+	b.seed = (uint8_t)(CosmeticRng2D::next_u32() & 31u);
+}
+
+void BulletVolley2D::look_note_jump(int bullet_index) {
+	if (bullet_index >= (int)look->bullets.size()) {
+		return; // the volley is still being set up
+	}
+	VolleyLook2D::Bullet &b = look->bullets[(size_t)bullet_index];
+	b.last = all_cached_instance_origin[(size_t)bullet_index];
+	b.step = Vector2();
+}
+
+// Reads the look (user code: its script, its signals, its textures) and puts it
+// on: at the end of begin_life or in flight.
+void BulletVolley2D::look_put_on(const Ref<BulletLook2D> &new_look) {
+	std::shared_ptr<LookStage2D> stage;
+	if (new_look.is_valid() && bullet_factory != nullptr && factory_alive()) {
+		stage = bullet_factory->look_stage_for(new_look, cache_texture_rotation_radians);
+	}
+	if (look == nullptr) {
+		look.reset(new VolleyLook2D());
+	}
+	const bool was_dressed = worn != nullptr;
+	const std::shared_ptr<LookStage2D> old = std::move(look->stage); // drops last: its look's farewell is user code
+	look->stage = stage;
+	worn = stage.get();
+	if (look_enabled != (worn != nullptr)) {
+		// Another MultiMesh format: the colors move over, the rest is redrawn.
+		PackedColorArray colors;
+		if (colors_enabled) {
+			colors = all_bullets_get_color(0, -1);
+		}
+		set_up_instance_format(colors_enabled, worn != nullptr);
+		batch_buffer.resize((int64_t)amount_bullets * buffer_stride);
+		if (colors_enabled) {
+			all_bullets_set_colors(colors, false);
+		}
+	}
+	if (worn != nullptr) {
+		look->bullets.resize((size_t)amount_bullets);
+		if (!was_dressed) {
+			for (int i = 0; i < amount_bullets; ++i) {
+				look_begin_bullet(i);
+			}
+		}
+		multi->set_mesh(worn->flight.mesh);
+	} else {
+		look->bullets.clear();
+		if (owned_quad_mesh.is_null()) {
+			owned_quad_mesh.instantiate();
+		}
+		owned_quad_mesh->set_size(texture_size);
+		multi->set_mesh(owned_quad_mesh);
+	}
+	look_redraw_all();
+	const Ref<Material> drawn_with = worn != nullptr ? Ref<Material>(worn->flight.material) : Ref<Material>();
+	run_user_code2d([&]() { set_material(drawn_with); }); // Godot's property_list_changed
+}
+
+void BulletVolley2D::look_forget() {
+	worn = nullptr;
+	if (look != nullptr) {
+		const std::shared_ptr<LookStage2D> old = std::move(look->stage);
+		look->stage.reset();
+	}
+	if (look_enabled != fired_in_look) {
+		// Dressed or undressed in flight: back into the bucket it came from,
+		// or every such shot would miss the pool and fill another bucket.
+		set_up_instance_format(colors_enabled, fired_in_look);
+		batch_buffer.resize((int64_t)amount_bullets * buffer_stride);
+		batch_buffer.fill(0.0f);
+	}
+}
+
+void BulletVolley2D::look_redraw_all() {
+	if ((int)all_cached_instance_transforms.size() != amount_bullets || (int)batch_buffer.size() != amount_bullets * buffer_stride) {
+		return;
+	}
+	const Transform2D node_global = get_global_transform();
+	const bool is_identity = node_global == Transform2D() || !is_transform_invertible_safe(node_global);
+	const Transform2D to_local = is_identity ? Transform2D() : node_global.affine_inverse();
+	float *w = batch_buffer.ptrw();
+	// During begin_life nobody is in the live set yet: all of them are drawn.
+	const bool all_new = !is_active;
+	for (int i = 0; i < amount_bullets; ++i) {
+		float *at = w + i * buffer_stride;
+		if (!all_new && !all_bullets_enabled_set.contains(i)) {
+			std::fill(at, at + 8, 0.0f);
+		} else if (worn != nullptr) {
+			look_write(i, at, to_local, is_identity);
+		} else {
+			write_multimesh_transform2d(at, to_local_for_multimesh(all_cached_instance_transforms[(size_t)i]));
+		}
+	}
+	upload_drawing();
+}
+
+void BulletVolley2D::look_write(int bullet_index, float *w, const Transform2D &to_local, bool is_identity) const {
+	const Transform2D &pose = all_cached_instance_transforms[(size_t)bullet_index];
+	const VolleyLook2D::Bullet &b = look->bullets[(size_t)bullet_index];
+	Vector2 axis_x = pose.columns[0] * texture_size.x;
+	Vector2 axis_y = pose.columns[1] * texture_size.y;
+	Vector2 origin = pose.columns[2];
+	Vector2 step = b.step;
+	if (!is_identity) {
+		const Vector2 local_x = to_local.basis_xform(axis_x);
+		const Vector2 local_y = to_local.basis_xform(axis_y);
+		const Vector2 local_origin = to_local.xform(origin);
+		if (is_finite_pose2d(local_x, local_y, local_origin)) {
+			axis_x = local_x;
+			axis_y = local_y;
+			origin = local_origin;
+			step = to_local.basis_xform(step);
+		}
+	}
+	write_look_pose2d(w, axis_x, axis_y, origin, step);
+	write_look_custom2d(w + buffer_stride - 4, b.wake, b.clock_sec, b.is_old, b.seed, b.steady);
+}
+
+// The end of a dressed volley's tick, in place of the plain transforms.
+void BulletVolley2D::look_tick(double delta) {
+	if (worn == nullptr || (int)look->bullets.size() != amount_bullets || (int)batch_buffer.size() != amount_bullets * buffer_stride) {
+		return;
+	}
+	const Transform2D node_global = get_global_transform();
+	if (!is_transform_invertible_safe(node_global)) {
+		return;
+	}
+	const bool is_identity = node_global == Transform2D();
+	const Transform2D to_local = is_identity ? Transform2D() : node_global.affine_inverse();
+	const bool interpolates = bullet_factory != nullptr && bullet_factory->use_physics_interpolation && (int)all_previous_instance_transf.size() == amount_bullets;
+	const float step_sec = (float)delta;
+	const float per_sec = step_sec > 0.0f ? 1.0f / step_sec : 0.0f;
+	const float ease = 1.0f - std::exp(-step_sec / LOOK_WAKE_SEC2D);
+	bool turned = false;
+	float *w = batch_buffer.ptrw();
+	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
+		const Transform2D &pose = all_cached_instance_transforms[(size_t)i];
+		follow_bullet2d(look->bullets[(size_t)i], pose.columns[2], step_sec, per_sec, ease);
+		look_write(i, w + i * buffer_stride, to_local, is_identity);
+		if (interpolates && !turned) {
+			const Transform2D &before = all_previous_instance_transf[(size_t)i];
+			turned = pose.columns[0] != before.columns[0] || pose.columns[1] != before.columns[1];
+		}
+	}
+	look->turned = turned;
+	if (turned) {
+		drawing_changed = true; // this frame's look_draw_turns uploads it
+	} else {
+		upload_drawing();
+	}
+	if (worn->has_timed_bursts && delta > 0.0) {
+		look_throw_timed(delta);
+	}
+}
+
+void BulletVolley2D::look_throw_timed(double delta) {
+	for (const std::unique_ptr<LookBurstStage2D> &burst : worn->bursts) {
+		if (!(burst->every_sec > 0.0)) {
+			continue;
+		}
+		for (const int i : all_bullets_enabled_set.get_active_indexes()) {
+			// Neighbors do not throw in step.
+			const VolleyLook2D::Bullet &b = look->bullets[(size_t)i];
+			const double at = (b.clock_sec + burst->every_sec * b.seed / 32.0) / burst->every_sec;
+			if (std::floor(at) != std::floor(at - delta / burst->every_sec) && b.clock_sec >= delta && burst->is_thrown_now()) {
+				look_throw(*burst, i, all_cached_instance_transforms[(size_t)i]);
+			}
+		}
+	}
+}
+
+LookGhost2D BulletVolley2D::look_ghost_of(int bullet_index, const Transform2D &at) const {
+	LookGhost2D ghost;
+	ghost.axis_x = at.columns[0] * texture_size.x;
+	ghost.axis_y = at.columns[1] * texture_size.y;
+	ghost.origin = at.columns[2];
+	ghost.color = get_modulate() * get_self_modulate();
+	if (colors_enabled) {
+		ghost.color *= get_bullet_color(bullet_index);
+	}
+	ghost.z_index = get_z_index();
+	ghost.z_as_relative = is_z_relative();
+	ghost.visibility_layer = (int)get_visibility_layer();
+	ghost.light_mask = get_light_mask();
+	return ghost;
+}
+
+void BulletVolley2D::look_throw_all(int trigger, int bullet_index, const Transform2D &at) {
+	if (bullet_index < 0 || bullet_index >= amount_bullets || !is_finite_pose2d(at.columns[0], at.columns[1], at.columns[2])) {
+		return;
+	}
+	for (const std::unique_ptr<LookBurstStage2D> &burst : worn->bursts) {
+		if ((burst->trigger_mask & (1u << trigger)) != 0 && burst->is_thrown_now()) {
+			look_throw(*burst, bullet_index, at);
+		}
+	}
+}
+
+void BulletVolley2D::look_throw(LookBurstStage2D &burst, int bullet_index, const Transform2D &at) {
+	if (bullet_factory == nullptr || !factory_alive() || bullet_factory->looks == nullptr) {
+		return;
+	}
+	LookGhost2D ghost = look_ghost_of(bullet_index, at);
+	ghost.wake = all_cached_velocity[(size_t)bullet_index];
+	const real_t speed = ghost.wake.length();
+	Vector2 front = ghost.axis_x;
+	Vector2 aside = ghost.axis_y;
+	if (speed > 0.0f && Math::is_finite(speed)) {
+		// Along the flight, however the bullet is turned (the shader takes the
+		// turn of its texture off again).
+		const Vector2 along = (ghost.wake / speed).rotated(worn->art);
+		const real_t side = front.x * aside.y - front.y * aside.x < 0.0f ? -1.0f : 1.0f;
+		front = along * front.length();
+		aside = Vector2(-along.y, along.x) * (aside.length() * side);
+	}
+	ghost.axis_x = front * burst.scale;
+	ghost.axis_y = aside * burst.scale;
+	ghost.seed = (int)(CosmeticRng2D::next_u32() & 31u);
+	ghost.number = bullet_factory->looks->next_number();
+	bullet_factory->look_add_ghost(burst.ghosts, ghost);
+	const Ref<BulletSoundData2D> sound = burst.burst->get_sound();
+	if (sound.is_valid() && sound->get_enabled()) {
+		bullet_factory->sound_offer(sound.ptr(), ghost.origin, sound_volume_offset_db, sound_listener_spec(), amount_bullets); // it stays where the burst is
+	}
+}
+
+// The bullet is gone, its sparks and smoke are still in the air.
+void BulletVolley2D::look_leave_afterglow(int bullet_index) {
+	if (worn == nullptr || !worn->leaves_afterglow || bullet_factory == nullptr || !factory_alive() || bullet_index >= (int)look->bullets.size()) {
+		return;
+	}
+	const VolleyLook2D::Bullet &b = look->bullets[(size_t)bullet_index];
+	LookGhost2D ghost = look_ghost_of(bullet_index, all_cached_instance_transforms[(size_t)bullet_index]);
+	ghost.wake = b.wake;
+	ghost.clock_sec = b.clock_sec;
+	ghost.is_old = b.is_old;
+	ghost.seed = b.seed;
+	ghost.number = bullet_index; // the dice it flew with
+	bullet_factory->look_add_ghost(worn->afterglow, ghost);
+}
+
+void BulletVolley2D::set_look(const Ref<BulletLook2D> &new_look) {
+	if (reject_pooled_handle("set_look")) {
+		return;
+	}
+	if (multi.is_null() || (int)all_cached_instance_transforms.size() != amount_bullets) {
+		UtilityFunctions::push_error("set_look: this volley was never spawned through BulletFactory2D, nothing changed.");
+		return;
+	}
+	const GuardedScope2D guard(this, emit_guard);
+	const int life = volley_generation;
+	const Ref<BulletLook2D> held = new_look;
+	if (held.is_valid() && (!factory_alive() || !bullet_factory->look_listen(held) || is_queued_for_deletion() || volley_generation != life || life_released)) {
+		return; // a `changed` handler of the look ended this life
+	}
+	if (held != get_look()) {
+		look_put_on(held);
+	}
+}
+
+Ref<BulletLook2D> BulletVolley2D::get_look() const {
+	return worn != nullptr ? worn->look : Ref<BulletLook2D>();
+}
+
+Dictionary BulletVolley2D::debug_get_bullet_look_info(int bullet_index) const {
+	Dictionary out;
+	if (!validate_bullet_index(bullet_index, "debug_get_bullet_look_info") || worn == nullptr) {
+		return out;
+	}
+	const VolleyLook2D::Bullet &b = look->bullets[(size_t)bullet_index];
+	out["step"] = b.step;
+	out["wake"] = b.wake;
+	out["clock_sec"] = b.clock_sec;
+	out["seed"] = b.seed;
+	out["steady"] = b.steady / 3.0;
+	out["is_old"] = b.is_old;
+	return out;
+}
+
+} // namespace BlastBullets2D

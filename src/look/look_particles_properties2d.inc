@@ -1,0 +1,28 @@
+// LookParticles2D's inspector (rows: core/property_table_declarations2d.inc).
+
+ROW_INT(count, "1,128,1", v >= 1 && v <= 128, "must be between 1 and 128")
+ROW_REAL(life_sec, "0.05,8,0.01,suffix:s", v >= 0.05 && v <= 8.0, "must be between 0.05 and 8 seconds")
+
+ROW_GROUP("Picture")
+ROW_ENUM(picture, Picture, LAST_PICTURE, LOOK_PICTURE_HINT, true)
+ROW_OWN(PropertyInfo(Variant::OBJECT, "texture", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), texture)
+ROW_INT(texture_columns, "1,64,1", v >= 1 && v <= 64, "must be between 1 and 64")
+ROW_INT(texture_rows, "1,64,1", v >= 1 && v <= 64, "must be between 1 and 64")
+ROW_REAL(size, "0,8,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(end_size, "0,8,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(size_random, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 and 1")
+ROW_REAL(stretch, "0.1,8,0.01,or_greater,suffix:x", v > 0.0, "must be a finite number > 0")
+ROW_ENUM(facing, Facing, FACING_OUTWARD, "Random:0,Flight:1,Outward:2", false)
+ROW_REAL(spin_degrees, "0,1440,0.1,or_greater,suffix:deg/s", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(fade_in, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 and 1 (the part of its life)")
+ROW_REAL(hue_random_degrees, "0,360,1,suffix:deg", v >= 0.0 && v <= 360.0, "must be between 0 and 360")
+
+ROW_GROUP("Motion")
+ROW_REAL(area, "0,8,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(speed, "0,40,0.01,or_greater,suffix:x/s", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(direction_degrees, "-360,360,1,or_less,or_greater,suffix:deg", true, "must be a finite number")
+ROW_REAL(spread_degrees, "0,360,1,suffix:deg", v >= 0.0 && v <= 360.0, "must be between 0 and 360")
+ROW_REAL(drag, "0,20,0.01,or_greater,suffix:/s", v >= 0.0, "must be a finite number >= 0")
+ROW_OWN(PropertyInfo(Variant::VECTOR2, "pull", PROPERTY_HINT_NONE, String::utf8("suffix:x/s²")), pull)
+ROW_REAL(follow, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 (stays behind) and 1 (flies along)")
+ROW_REAL(swirl_degrees, "-1440,1440,0.1,or_less,or_greater,suffix:deg/s", true, "must be a finite number")
