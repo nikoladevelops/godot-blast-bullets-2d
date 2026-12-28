@@ -785,4 +785,49 @@ Dictionary BulletSpawner2D::debug_get_pattern_cache_info() const {
 	return d;
 }
 
+// ---- Weapons -----------------------------------------------------------------------
+
+const std::vector<WeaponPreset2D> &BulletSpawner2D::weapon_list() const {
+	return bullet_weapons2d();
+}
+
+void BulletSpawner2D::keep_own_wiring(Dictionary &r_settings) {
+	const auto wire = [this](const Ref<BulletVolleyData2D> &bullets) {
+		if (spawn_data.is_null() || bullets.is_null()) {
+			return;
+		}
+		bullets->set_collision_layer(spawn_data->get_collision_layer());
+		bullets->set_collision_mask(spawn_data->get_collision_mask());
+		bullets->set_monitorable(spawn_data->get_monitorable());
+		bullets->set_emit_collision_signals(spawn_data->get_emit_collision_signals());
+		bullets->set_shared_bullets_custom_data(spawn_data->get_shared_bullets_custom_data());
+		bullets->set_ignore_despawn_bounds(spawn_data->get_ignore_despawn_bounds());
+		bullets->set_z_index(spawn_data->get_z_index());
+		bullets->set_y_sort_offset(spawn_data->get_y_sort_offset());
+		bullets->set_light_mask(spawn_data->get_light_mask());
+		bullets->set_visibility_layer(spawn_data->get_visibility_layer());
+	};
+	wire(r_settings["spawn_data"]);
+	const Ref<BulletSplitData2D> split = r_settings["split_data"];
+	if (split.is_valid()) {
+		const TypedArray<BulletSplitStage2D> stages = split->get_stages();
+		for (int64_t i = 0; i < stages.size(); ++i) {
+			const Ref<BulletSplitStage2D> stage = stages[i];
+			wire(stage->get_child_data());
+		}
+	}
+	const bool homes_nobody = homing_target_source == HOMING_SOURCE_NODE_GROUP && homing_node_group.is_empty();
+	if (r_settings["homing_enabled"] && homes_nobody && BulletTurret2D::above(*this) != nullptr) {
+		r_settings["homing_target_source"] = HOMING_SOURCE_TURRET;
+	}
+}
+
+PackedStringArray BulletSpawner2D::get_weapon_preset_names() {
+	return weapon_names2d(bullet_weapons2d());
+}
+
+Dictionary BulletSpawner2D::get_weapon_preset_settings(Weapon weapon, const Color &color) {
+	return weapon_settings2d(bullet_weapons2d(), weapon, color, "BulletSpawner2D");
+}
+
 } // namespace BlastBullets2D

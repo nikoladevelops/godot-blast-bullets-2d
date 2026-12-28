@@ -28,6 +28,13 @@
 				Returns an empty String when the laser's state is consistent (a pooled laser holds nothing, every beam has finite geometry), else what is wrong.
 			</description>
 		</method>
+		<method name="debug_get_body_look" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="fraction" type="float" default="-1.0" />
+			<description>
+				What the body drawn by a [LaserBodyLook2D] looks like [param fraction] of the way between the last two physics ticks: its [code]points[/code], [code]colors[/code], [code]uvs[/code] and [code]indices[/code], and the [code]material[/code]. Empty without a [member LaserData2D.body_look].
+			</description>
+		</method>
 		<method name="debug_get_body_mesh" qualifiers="const">
 			<return type="Dictionary" />
 			<param index="0" name="fraction" type="float" default="-1.0" />

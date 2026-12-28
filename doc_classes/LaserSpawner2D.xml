@@ -5,6 +5,7 @@
 	</brief_description>
 	<description>
 		A [PatternSpawner2D] that fires lasers ([member laser_data]) instead of bullets. Everything about where and when to fire works exactly like a [BulletSpawner2D]: the pattern sources and their preview (the arrows show the laser's length), the Transform subgroup, auto fire, bursts, telegraph, pattern lists ([code]laser_data[/code] is their payload key), spin, Path2D movement, time scale, [method PatternSpawner2D.shoot_from] and the Graze and Sound groups (beams graze by their distance to the targets; sound entries fire On Shot, On Telegraph, On Hit, On Bounce for a wall stop, On Graze, On Graze Exit, On Lifetime Over when a laser finishes, On Flight at the tip).
+		Weapon quick-start: choose one in [member weapon_preset] (a flame jet, a Tesla coil, a rail gun...) or call [method apply_weapon_preset], and set [member LaserData2D.collision_mask] to what it hits. [member keep_burning] holds one beam as long as the spawner shoots.
 		While [member LaserData2D.follow_spawner] is on, the muzzles ride this spawner: its moves, its spin and its teleports. Track and Lock On lasers aim at what the Laser Targeting group finds. The laser signals fire on this spawner while it lives, each on the factory instead while nothing is connected to it here (never both; grazes bubble to the factory too); [member orphaned_lasers] decides what its lasers do when it is freed.
 		Bullets can fire lasers too: point a [BulletSpawner2D]'s [member BulletSpawner2D.emitter_spawner_path] at a laser spawner.
 	</description>
@@ -23,6 +24,19 @@
 			<param index="0" name="groups" type="int" enum="PatternSpawner2D.LiveVolleyGroup" is_bitfield="true" default="2147483647" />
 			<description>
 				Re-applies this spawner's settings to the lasers it already fired: [constant PatternSpawner2D.LIVE_GRAZE] and [constant PatternSpawner2D.LIVE_SOUND] arm or disarm their graze zones and sound entries as the spawner stands now (a laser armed alike is left alone), [constant PatternSpawner2D.LIVE_HOMING] gives Track and Lock On lasers (by the data each was fired with) the targets the Laser Targeting group finds now; with [constant LASER_TARGET_NONE] they are left without a target and aim along the pattern; a laser that [method LaserVolley2D.track]s a [BulletTargets2D] keeps its own targets. Spawner settings never reach lasers in flight on their own. Runs no user code. Returns how many lasers changed.
+			</description>
+		</method>
+		<method name="apply_weapon_preset">
+			<return type="bool" />
+			<param index="0" name="weapon" type="int" enum="LaserSpawner2D.Weapon" />
+			<param index="1" name="color" type="Color" default="Color(0, 0, 0, 0)" />
+			<description>
+				Turns the spawner into a finished weapon: its lasers ([member laser_data], with a look and effects of their own), its pattern, rate of fire and spin, and [member keep_burning] for the weapons with a steady beam. A [param color] that is not transparent paints all of it, sparks included. Everything it sets is an ordinary property, so any part can be changed afterwards. Returns [code]false[/code] (and an error) without such a weapon.
+				[codeblock]
+				$Tower/LaserSpawner.apply_weapon_preset(LaserSpawner2D.WEAPON_FLAME_JET)
+				$Tower/LaserSpawner.laser_data.collision_mask = 4
+				[/codeblock]
+				What the weapon hits and what belongs to your game stays: collision layers and masks, custom data, targets, draw order, sounds, colors, movement. [method PatternSpawner2D.restore_settings] brings back what the spawner was before. See [method get_weapon_preset_settings] for the values.
 			</description>
 		</method>
 		<method name="clear_live_lasers_targets">
@@ -54,6 +68,20 @@
 			<return type="Array" />
 			<description>
 				Returns every [LaserVolley2D] this spawner fired that has not ended: charging or firing, never fading out (see [method get_live_laser_count]).
+			</description>
+		</method>
+		<method name="get_weapon_preset_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				The names of the weapons, by id. The first one stands for [constant WEAPON_NONE].
+			</description>
+		</method>
+		<method name="get_weapon_preset_settings" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="weapon" type="int" enum="LaserSpawner2D.Weapon" />
+			<param index="1" name="color" type="Color" default="Color(0, 0, 0, 0)" />
+			<description>
+				What [param weapon] sets (in [param color], unless that is transparent): property names and values, the resources newly made. Change a few and hand them to [method PatternSpawner2D.apply_settings] for a weapon of your own.
 			</description>
 		</method>
 		<method name="resolve_laser_targets" qualifiers="const">
@@ -873,6 +901,10 @@
 		<member name="inherit_movement_velocity" type="bool" setter="set_inherit_movement_velocity" getter="get_inherit_movement_velocity" default="false">
 			Bolts and curvy lasers fired while the spawner moves inherit its movement velocity ([method get_movement_velocity] x [member movement_velocity_inherit_factor]): their heads drift with it for their whole flight (bounced with the head at every reflection; [method LaserVolley2D.get_inherited_velocity]), so a moving turret's bolts carry its momentum. Beams stay on their muzzles ([member LaserData2D.follow_spawner]) and ignore it. Off by default.
 		</member>
+		<member name="keep_burning" type="bool" setter="set_keep_burning" getter="get_keep_burning" default="false">
+			Auto fire lights one beam and keeps it burning as long as the spawner shoots, whatever [member LaserData2D.active_sec] says: a flame thrower, a mining laser, the ray of a tower. [member LaserData2D.hit_interval_sec] is how often it hits. It fades ([member LaserData2D.fade_sec]) when the shooting stops: [member shooting_enabled] turned off, no target for the [BulletTurret2D] above the spawner, another [member laser_data], the spawner out of the tree or freed. [member shoot_interval_sec] after it went out the next one is lit.
+			One burning beam is one shot of [member max_volleys]. Bursts are left out, and shots by [method shoot_once] or a pattern list keep their own time. Only for [constant LaserData2D.LASER_BEAM].
+		</member>
 		<member name="laser_data" type="LaserData2D" setter="set_laser_data" getter="get_laser_data">
 			What a shot fires (see [LaserData2D]). Edits reach the lasers that are firing; the preview beams follow its [member LaserData2D.length]. A new resource only changes the next shots: the lasers in flight keep theirs (a Track / Lock On laser keeps following the Laser Targeting group, the mouse every frame and the retarget interval included).
 		</member>
@@ -1155,6 +1187,9 @@
 		<member name="volley_time_scale" type="float" setter="set_volley_time_scale" getter="get_volley_time_scale" default="1.0">
 			A time scale for everything this spawner fired, never for the spawner itself: [code]0.0[/code] freezes its bullets in place (the classic time stop) while it keeps moving and firing, [code]0.5[/code] halves their speed, animations, timers and lifetimes. Multiplies the factory's [member BulletFactory2D.time_scale] and, while [member time_scale_affects_volleys] is on, [member time_scale]. Orphans (the spawner freed) leave it. Must be finite and [code]&gt;= 0[/code].
 		</member>
+		<member name="weapon_preset" type="int" setter="choose_weapon" getter="get_weapon_preset" enum="LaserSpawner2D.Weapon" default="0">
+			A menu of finished weapons: choosing one calls [method apply_weapon_preset], and the menu jumps back. Undo brings back the old settings. Not saved: the properties it set are.
+		</member>
 	</members>
 	<signals>
 		<signal name="laser_despawned">
@@ -1242,6 +1277,42 @@
 		</signal>
 	</signals>
 	<constants>
+		<constant name="WEAPON_NONE" value="0" enum="Weapon">
+			No weapon.
+		</constant>
+		<constant name="WEAPON_LASER_RIFLE" value="1" enum="Weapon">
+			Fast glowing bolts.
+		</constant>
+		<constant name="WEAPON_LASER_BEAM" value="2" enum="Weapon">
+			A steady neon beam.
+		</constant>
+		<constant name="WEAPON_FLAME_JET" value="3" enum="Weapon">
+			A burning cone, embers flying off it.
+		</constant>
+		<constant name="WEAPON_FREEZE_RAY" value="4" enum="Weapon">
+			A ray of ice.
+		</constant>
+		<constant name="WEAPON_WATER_JET" value="5" enum="Weapon">
+			A hard jet of water.
+		</constant>
+		<constant name="WEAPON_ACID_STREAM" value="6" enum="Weapon">
+			A bubbling stream.
+		</constant>
+		<constant name="WEAPON_TESLA_COIL" value="7" enum="Weapon">
+			Lightning that locks on and jumps from target to target.
+		</constant>
+		<constant name="WEAPON_RAIL_GUN" value="8" enum="Weapon">
+			A flash through everything as far as it reaches.
+		</constant>
+		<constant name="WEAPON_DEATH_RAY" value="9" enum="Weapon">
+			Charges behind a warning line, then burns down everything on it.
+		</constant>
+		<constant name="WEAPON_PLASMA_SNAKE" value="10" enum="Weapon">
+			A curvy laser that hunts its target.
+		</constant>
+		<constant name="WEAPON_PRISM" value="11" enum="Weapon">
+			A fan of five rainbow beams.
+		</constant>
 		<constant name="ORPHANED_LASERS_FADE_OUT" value="0" enum="OrphanedLasers">
 			Every laser fades out (default).
 		</constant>

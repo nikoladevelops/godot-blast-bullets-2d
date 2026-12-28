@@ -63,10 +63,15 @@ bool BulletFactory2D::play_burst(const Ref<LookBurst2D> &burst, const Vector2 &p
 	if (is_tearing_down || !is_inside_tree()) {
 		return refuse("the factory is not in the scene tree, nothing plays.");
 	}
-	const Ref<LookBurst2D> held = burst;
+	return throw_burst(burst, Transform2D((real_t)rotation, position), size, velocity, color, z_index, 0.0);
+}
+
+bool BulletFactory2D::throw_burst(const Ref<LookBurst2D> &burst, const Transform2D &pose, const Vector2 &size, const Vector2 &velocity, const Color &color, int z_index, double y_sort_offset) {
+	const Ref<LookBurst2D> held = burst; // a handler may let go of it
 	if (!look_listen([&]() { held->refresh(); }) || !is_inside_tree()) {
 		return false;
 	}
+	const Vector2 position = pose.get_origin();
 	fx_ensure_effects_container();
 	FrameImageReader2D reader;
 	LookBurstStage2D &stage = look_renderer().burst_for(held, [&](const Ref<Texture2D> &texture) { return frame_cache.drawable(texture, reader); });
@@ -74,7 +79,6 @@ bool BulletFactory2D::play_burst(const Ref<LookBurst2D> &burst, const Vector2 &p
 		return false;
 	}
 	LookGhost2D ghost;
-	const Transform2D pose((real_t)rotation, position);
 	ghost.axis_x = pose.columns[0] * size.x * stage.scale;
 	ghost.axis_y = pose.columns[1] * size.y * stage.scale;
 	ghost.origin = position;
@@ -83,7 +87,7 @@ bool BulletFactory2D::play_burst(const Ref<LookBurst2D> &burst, const Vector2 &p
 	ghost.number = looks->next_number();
 	ghost.color = color;
 	ghost.z_index = z_index;
-	ghost.y_sort_offset = stage.y_sort_offset;
+	ghost.y_sort_offset = stage.y_sort_offset + (float)y_sort_offset;
 	look_add_ghost(stage.ghosts, ghost);
 	const Ref<BulletSoundData2D> sound = held->get_sound();
 	if (sound.is_valid()) {

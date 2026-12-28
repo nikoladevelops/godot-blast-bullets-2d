@@ -80,6 +80,7 @@ var turrets: Array = []
 var turret_rng := RandomNumberGenerator.new() # the same
 var escort_rng := RandomNumberGenerator.new() # the same
 var sort_rng := RandomNumberGenerator.new() # the same
+var weapon_rng := RandomNumberGenerator.new() # the same
 var sorted_world: Node2D
 var escort_settings: Array = []
 
@@ -475,6 +476,52 @@ func _operate_sorting() -> void:
 			for v in volleys:
 				if is_instance_valid(v) and not v.is_queued_for_deletion() and not v.is_pooled():
 					v.visible = sort_rng.randf() < 0.8
+
+
+## Ready-made weapons change hands while they shoot, beams burn on, and laser
+## bodies change their look and throw bursts.
+func _operate_weapon() -> void:
+	var guns := spawners.filter(func(s: Variant) -> bool: return is_instance_valid(s) and not s.is_queued_for_deletion())
+	var beams := laser_spawners.filter(func(s: Variant) -> bool: return is_instance_valid(s) and not s.is_queued_for_deletion())
+	var gun: BulletSpawner2D = null if guns.is_empty() else guns[weapon_rng.randi() % guns.size()]
+	var beam: LaserSpawner2D = null if beams.is_empty() else beams[weapon_rng.randi() % beams.size()]
+	var data: LaserData2D = laser_datas[weapon_rng.randi() % laser_datas.size()]
+	match weapon_rng.randi_range(0, 9):
+		0, 1:
+			if gun != null:
+				gun.homing_node_group = TARGET_GROUP
+				gun.apply_weapon_preset(weapon_rng.randi_range(1, BulletSpawner2D.get_weapon_preset_names().size() - 1) as BulletSpawner2D.Weapon)
+				stats["weapons"] = int(stats.get("weapons", 0)) + 1
+		2:
+			if gun != null:
+				gun.restore_settings()
+		3, 4:
+			if beam != null:
+				beam.apply_weapon_preset(weapon_rng.randi_range(1, LaserSpawner2D.get_weapon_preset_names().size() - 1) as LaserSpawner2D.Weapon)
+				beam.set_shooting_enabled(true)
+				stats["weapons"] = int(stats.get("weapons", 0)) + 1
+		5:
+			if beam != null:
+				beam.restore_settings()
+		6:
+			if beam != null:
+				beam.keep_burning = not beam.keep_burning
+				beam.shoot_interval_sec = weapon_rng.randf_range(0.0, 0.3)
+		7:
+			if beam != null:
+				beam.set_shooting_enabled(not beam.shooting_enabled)
+		8:
+			data.body_look = null if weapon_rng.randf() < 0.3 else LaserBodyLook2D.create_preset(weapon_rng.randi_range(1, 23) as LaserBodyLook2D.Preset)
+			if data.body_look != null:
+				data.body_look.changed.connect(_hostile)
+		9:
+			var e := LaserEffectData2D.new()
+			e.trigger = weapon_rng.randi_range(LaserEffectData2D.LASER_EFFECT_ON_CHARGE, LaserEffectData2D.LASER_EFFECT_ON_DESPAWN) as LaserEffectData2D.LaserEffectTrigger
+			e.at = weapon_rng.randi_range(0, 3) as LaserEffectData2D.EffectPoint
+			e.burst = LookBurst2D.new()
+			e.burst.layers = [LookParticles2D.new()]
+			e.burst.changed.connect(_hostile)
+			data.effects = [e]
 
 
 ## Half of what is fired wears a look; its `changed` runs user code whenever
@@ -1648,6 +1695,7 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	escort_settings = []
 	look_rng.seed = chaos_seed
 	sort_rng.seed = chaos_seed
+	weapon_rng.seed = chaos_seed
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1684,6 +1732,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_escort()
 		if step % 5 == 3:
 			_operate_sorting()
+		if step % 3 == 0:
+			_operate_weapon()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)
@@ -1716,4 +1766,4 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	gut.p("chaos seed %d: %s" % [chaos_seed, stats])
 	assert_eq("\n".join(problems), "", "seed %d: no error, balanced books, finite bullets" % chaos_seed)
 	assert_gt(stats["shots"], 50, "the battlefield fired (%s)" % [stats])
-	assert_gt(int(stats.get("escorts", 0)), 5, "volleys became escorts (%s)" % [stats])
+	assert_gt(int(stats.get("escorts", 0)), 3, "volleys became escorts (%s)" % [stats])

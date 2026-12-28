@@ -1226,6 +1226,8 @@ void PatternSpawner2D::_notification(int p_what) {
 		// Setters only refresh the process flag inside the tree: settings changed
 		// while out of it (a pooled spawner) take effect on re-entry.
 		refresh_process_state();
+	} else if (p_what == NOTIFICATION_DISABLED) {
+		on_disabled_owned();
 	} else if (p_what == NOTIFICATION_EXIT_TREE) {
 		// Leaving the tree (reparent, scene change, quit). Reparenting must
 		// not lose state, so assigned nodes (id-validated caches), tracked
@@ -1617,6 +1619,9 @@ void PatternSpawner2D::run_frame(double delta) {
 	// anti-spiral contract as the bullet animation timer: a bounded number
 	// of pulls per tick, then resync (drop the remaining hitch backlog)
 	// instead of looping forever.
+	if (has_burning_shot()) {
+		return;
+	}
 	const bool was_held = cadence.held && cadence.shoot_time_left <= 0.0;
 	if (!was_held) {
 		cadence.shoot_time_left -= delta;
@@ -1642,7 +1647,7 @@ void PatternSpawner2D::run_frame(double delta) {
 		// A handler inside the pull that reset the wave or armed a budget
 		// owns the cadence: its restarted delay is never rearmed over.
 		const uint32_t cadence_before = cadence.serial;
-		if (cadence.burst_enabled && cadence.burst_count > 1) {
+		if (cadence.burst_enabled && cadence.burst_count > 1 && !fires_burning_shots()) {
 			set_shot_overshoot(-cadence.shoot_time_left); // the chain's first shot
 			begin_burst_chain(true);
 			clear_shot_timing();

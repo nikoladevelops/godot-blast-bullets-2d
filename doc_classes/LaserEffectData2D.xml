@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="LaserEffectData2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
 	<brief_description>
-		A one-shot effect a laser plays on one of its events.
+		What a laser plays on one of its events: a one-shot effect, a burst of particles, or both.
 	</brief_description>
 	<description>
-		An entry of [member LaserData2D.effects]: on [member trigger] (the same event ids as [member LaserSoundData2D.trigger]) the laser plays [member effect] once through the factory's one-shot effect engine (the engine of [method BulletFactory2D.spawn_layer_effect]; the effect outlives the laser), at [member at] and turned with the beam there while [member align_to_beam]. Beam events play where they happen on their beam; laser-wide events play once per beam: On Charge and On Fire at each muzzle, On Finish and On Ended Early at each tip. The laser reads its data at every event, so edits reach lasers that are firing. A layer that cannot play (no playable time, unreadable frames) reports once per edit of the layer, never once per event; effects run on the factory's [member BulletFactory2D.time_scale].
+		An entry of [member LaserData2D.effects]: on [member trigger] (the same event ids as [member LaserSoundData2D.trigger]) the laser throws [member burst] and plays [member effect] once through the factory's one-shot effect engine (the engine of [method BulletFactory2D.spawn_layer_effect]; the effect outlives the laser), at [member at] and turned with the beam there while [member align_to_beam]. Beam events play where they happen on their beam; laser-wide events play once per beam: On Charge and On Fire at each muzzle, On Finish and On Ended Early at each tip. The laser reads its data at every event, so edits reach lasers that are firing. A layer that cannot play (no playable time, unreadable frames) reports once per edit of the layer, never once per event; effects run on the factory's [member BulletFactory2D.time_scale].
 	</description>
 	<tutorials>
 	</tutorials>
@@ -13,7 +13,16 @@
 			On (default): the effect turns with the beam at its point. Off: it keeps the layer's own rotation in world space.
 		</member>
 		<member name="at" type="int" setter="set_at" getter="get_at" enum="LaserEffectData2D.EffectPoint" default="0">
-			Where the effect plays: [constant AT_EVENT] (default) where the event happened (the contact, the wall point, where a head left the bounds), [constant AT_MUZZLE] or [constant AT_TIP] of the event's beam.
+			Where the effect plays: [constant AT_EVENT] (default) where the event happened (the contact, the wall point, where a head left the bounds), [constant AT_MUZZLE] or [constant AT_TIP] of the event's beam, [constant AT_BODY] anywhere on it.
+		</member>
+		<member name="burst" type="LookBurst2D" setter="set_burst" getter="get_burst">
+			A [LookBurst2D] thrown at the event: sparks where the beam hits, embers along a flame. It may come together with [member effect]. The burst's own [member LookBurst2D.triggers] and [member LookBurst2D.every_sec] mean nothing here, [member trigger] decides.
+		</member>
+		<member name="burst_color" type="Color" setter="set_burst_color" getter="get_burst_color" default="Color(1, 1, 1, 1)">
+			The hue the burst takes, as the bullets of a volley with colors give theirs to what they throw. White leaves the burst its own colors.
+		</member>
+		<member name="burst_size" type="float" setter="set_burst_size" getter="get_burst_size" default="32.0">
+			The size of the bullet the burst is thrown as if by, in pixels: what the sizes and distances of its layers are measured in.
 		</member>
 		<member name="effect" type="EffectLayerData2D" setter="set_effect" getter="get_effect">
 			The one-shot layer to play (its own offsets, scale, spin, tint and draw settings apply; its [member EffectLayerData2D.trigger] is ignored). A trail layer is refused with one error (a trail follows a bullet); one turned into a trail later plays nothing, with one warning.
@@ -70,6 +79,9 @@
 		</constant>
 		<constant name="AT_TIP" value="2" enum="EffectPoint">
 			The end of the event's beam (the head of a bolt or curvy laser).
+		</constant>
+		<constant name="AT_BODY" value="3" enum="EffectPoint">
+			Anywhere along the event's beam, somewhere else each time.
 		</constant>
 	</constants>
 </class>

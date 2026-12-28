@@ -286,8 +286,17 @@ void LaserData2D::set_body_frames(const Ref<SpriteFrames> &value) {
 }
 
 void LaserData2D::set_lightning(const Ref<LaserLightning2D> &value) {
-	const Ref<LaserLightning2D> old = lightning; // dropped last: a script's own may run code
-	if (!assign_if_changed2d(lightning, value)) {
+	swap_look(lightning, value);
+}
+
+void LaserData2D::set_body_look(const Ref<LaserBodyLook2D> &value) {
+	swap_look(body_look, value);
+}
+
+template <typename T>
+void LaserData2D::swap_look(Ref<T> &r_field, const Ref<T> &value) {
+	const Ref<T> old = r_field; // dropped last: a script's own may run code
+	if (!assign_if_changed2d(r_field, value)) {
 		return;
 	}
 	const Callable on_changed = callable_mp_safe(this, &LaserData2D::_on_look_changed);
@@ -299,6 +308,7 @@ void LaserData2D::set_lightning(const Ref<LaserLightning2D> &value) {
 		value->connect(changed, on_changed);
 	}
 	++looks_serial;
+	notify_property_list_changed(); // a body_look hides what it replaces
 	changed_with_menu();
 }
 
@@ -530,7 +540,9 @@ void LaserData2D::_validate_property(PropertyInfo &p_property) const {
 	} else if (name == "reflections") {
 		show = wall_mask != 0;
 	} else if (name == "body_scroll_speed") {
-		show = body_mode == BODY_TILE;
+		show = body_mode == BODY_TILE && body_look.is_null();
+	} else if (name == "body_frames" || name == "body_mode") {
+		show = body_look.is_null();
 	}
 	if (!show) {
 		p_property.usage &= ~PROPERTY_USAGE_EDITOR;
@@ -596,6 +608,7 @@ void LaserData2D::_bind_methods() {
 	LASER_BIND(modulate, COLOR, PROPERTY_HINT_NONE, "")
 	LASER_BIND(color_ramp, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "Gradient")
 	LASER_BIND(lightning, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "LaserLightning2D")
+	LASER_BIND(body_look, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "LaserBodyLook2D")
 	LASER_BIND(body_frames, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "SpriteFrames")
 	LASER_BIND(body_mode, INT, PROPERTY_HINT_ENUM, "Stretch,Tile")
 	LASER_BIND(body_scroll_speed, FLOAT, PROPERTY_HINT_RANGE, "-2000,2000,1,or_less,or_greater,suffix:px/s")

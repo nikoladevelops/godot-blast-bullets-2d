@@ -18,6 +18,7 @@ namespace BlastBullets2D {
 using namespace godot;
 
 class BulletFactory2D;
+class BulletVolley2D;
 
 // Physics queries that never lose a target behind the plugin's own bullets
 // (laser hits and walls, continuous collision, sound occlusion).
@@ -62,7 +63,10 @@ public:
 
 	// The first wall along from -> to, like intersect_ray (which it is, once,
 	// unless the line is crowded). Sets the query's from and to.
-	Dictionary intersect_ray(PhysicsDirectSpaceState2D *space, const Ref<PhysicsRayQueryParameters2D> &query, const Vector2 &from, const Vector2 &to);
+	Dictionary intersect_ray(PhysicsDirectSpaceState2D *space, const Ref<PhysicsRayQueryParameters2D> &query, const Vector2 &from, const Vector2 &to) {
+		int cuts = useful_cuts();
+		return ray_in_pieces(space, query, from, to, cuts);
+	}
 
 	// intersect_shape whose results are never used up by bullet areas (they
 	// go into the query's exclude list, which it keeps).
@@ -72,29 +76,16 @@ public:
 	// the whole of it at once, or halves of halves while one is too crowded.
 	template <typename Piece>
 	void for_pieces(const Vector2 &from, const Vector2 &to, real_t half_width, const Piece &piece) {
-		if (!fits(piece_box(from, to, half_width)) && segment_length2d(from, to) > MIN_PIECE) {
-			const Vector2 mid = from + (to - from) * (real_t)0.5;
-			if (mid.is_finite() && mid != from && mid != to) {
-				for_pieces(from, mid, half_width, piece);
-				for_pieces(mid, to, half_width, piece);
-				return;
-			}
-		}
-		piece(from, to);
+		int cuts = useful_cuts();
+		cut_line(from, to, half_width, cuts, piece);
 	}
 
 	// Runs tile(box) over the parts of `box`: all of it at once, or quarters
 	// of quarters while one is too crowded.
 	template <typename Tile>
 	void for_tiles(const Rect2 &box, const Tile &tile) {
-		if (Math::min(box.size.x, box.size.y) > MIN_PIECE && !fits(box)) {
-			const Vector2 half = box.size * (real_t)0.5;
-			for (int k = 0; k < 4; ++k) {
-				for_tiles(Rect2(box.position + Vector2(k & 1 ? half.x : (real_t)0.0, k & 2 ? half.y : (real_t)0.0), half), tile);
-			}
-			return;
-		}
-		tile(box);
+		int cuts = useful_cuts();
+		cut_box(box, cuts, tile);
 	}
 
 private:
@@ -124,15 +115,53 @@ private:
 	std::vector<float> cell_center_x;
 	std::vector<float> cell_center_y;
 	std::vector<int> cell_bullets;
-	// Bullets that reach farther than MAX_CELL_REACH, one by one: a few huge
-	// ones never make every piece look crowded, thousands of them do.
+	// Counted one by one: bullets that reach farther than MAX_CELL_REACH (a few
+	// huge ones never make every piece look crowded, thousands of them do), and
+	// all of them in a world so large that the cells would get coarser than
+	// MAX_CELL (one full cell would make all of its pieces look crowded).
 	static constexpr real_t MAX_CELL_REACH = 128.0;
+	static constexpr real_t MAX_CELL = 1024.0;
 	static constexpr real_t MOVED = 16.0; // since the physics server read them
-	std::vector<float> huge_x;
-	std::vector<float> huge_y;
-	std::vector<float> huge_reach;
+	std::vector<float> single_x;
+	std::vector<float> single_y;
+	std::vector<float> single_reach;
 	TypedArray<RID> areas; // every active volley's area (listed on demand)
 	bool areas_listed = false;
+
+	void count_singly(const BulletVolley2D &volley);
+
+	// A bullet lies in two halves at most, so few of the pieces of one size
+	// meet more than SAFE_SHAPES of them, and pieces come in some 40 sizes. A
+	// query that wants more cuts than that meets bullets as large as a map:
+	// every piece would meet them all.
+	int useful_cuts() const { return 64 + total / 8; }
+
+	template <typename Piece>
+	void cut_line(const Vector2 &from, const Vector2 &to, real_t half_width, int &r_cuts, const Piece &piece) {
+		if (!fits(piece_box(from, to, half_width)) && segment_length2d(from, to) > MIN_PIECE && r_cuts-- > 0) {
+			const Vector2 mid = from + (to - from) * (real_t)0.5;
+			if (mid.is_finite() && mid != from && mid != to) {
+				cut_line(from, mid, half_width, r_cuts, piece);
+				cut_line(mid, to, half_width, r_cuts, piece);
+				return;
+			}
+		}
+		piece(from, to);
+	}
+
+	template <typename Tile>
+	void cut_box(const Rect2 &box, int &r_cuts, const Tile &tile) {
+		if (Math::min(box.size.x, box.size.y) > MIN_PIECE && !fits(box) && r_cuts-- > 0) {
+			const Vector2 half = box.size * (real_t)0.5;
+			for (int k = 0; k < 4; ++k) {
+				cut_box(Rect2(box.position + Vector2(k & 1 ? half.x : (real_t)0.0, k & 2 ? half.y : (real_t)0.0), half), r_cuts, tile);
+			}
+			return;
+		}
+		tile(box);
+	}
+
+	Dictionary ray_in_pieces(PhysicsDirectSpaceState2D *space, const Ref<PhysicsRayQueryParameters2D> &query, const Vector2 &from, const Vector2 &to, int &r_cuts);
 
 	template <typename Visit>
 	static void each_volley(const BulletFactory2D &factory, const Visit &visit);

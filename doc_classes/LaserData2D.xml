@@ -58,6 +58,9 @@
 		<member name="body_frames" type="SpriteFrames" setter="set_body_frames" getter="get_body_frames">
 			The body texture ([code]default[/code] when it has frames, else the first animation with frames), playing from the growing start. Empty draws a solid body in [member modulate].
 		</member>
+		<member name="body_look" type="LaserBodyLook2D" setter="set_body_look" getter="get_body_look">
+			Paints the body by a shader (flames, ice, water, neon...): see [LaserBodyLook2D]. While it is set, [member body_frames] and [member body_material] rest. [member modulate], [member color_ramp] and [member body_width_scale] work on it as on any body.
+		</member>
 		<member name="body_material" type="Material" setter="set_body_material" getter="get_body_material">
 			The material of the laser node: the body and the charging warning line. Point looks carry their own ([member LaserSpriteLook2D.material]). Scenes saved before it named [code]material[/code] load into it.
 		</member>

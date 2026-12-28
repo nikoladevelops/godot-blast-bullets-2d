@@ -1,0 +1,105 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/23_arsenal.gd" id="script"]
+[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/actors/any_gun.tscn" id="gun"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/pad.png" id="pad"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/gatling_2.png" id="head"]
+[ext_resource type="Texture2D" path="res://shared/art/towers/gatling_3.png" id="hand"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
+
+[node name="Arsenal" type="Node2D"]
+script = ExtResource("script")
+title = "23  Arsenal"
+tip = "31 finished weapons: choose one in a spawner's Weapon Preset menu, or call apply_weapon_preset(weapon, color). Under a BulletTurret2D each of them is a tower."
+
+[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Drones" type="Node2D" parent="."]
+
+[node name="Drone1" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(230, 300)
+
+[node name="Drone2" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(400, 170)
+
+[node name="Drone3" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(560, 250)
+
+[node name="Drone4" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(700, 140)
+
+[node name="Drone5" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(830, 290)
+
+[node name="Drone6" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(980, 200)
+
+[node name="Drone7" parent="Drones" instance=ExtResource("e5")]
+position = Vector2(740, 400)
+
+[node name="Towers" type="Node2D" parent="."]
+
+[node name="Left" type="BulletTurret2D" parent="Towers"]
+position = Vector2(400, 510)
+rotation = -1.5707964
+target_group = &"enemy"
+max_range = 460.0
+turn_speed_degrees = 420.0
+fire_angle_degrees = 8.0
+
+[node name="Pad" type="Sprite2D" parent="Towers/Left"]
+z_index = -1
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("pad")
+
+[node name="Head" type="Sprite2D" parent="Towers/Left"]
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("head")
+
+[node name="Gun" parent="Towers/Left" instance=ExtResource("gun")]
+automatic = true
+
+[node name="Right" type="BulletTurret2D" parent="Towers"]
+position = Vector2(850, 510)
+rotation = -1.5707964
+target_group = &"enemy"
+max_range = 460.0
+turn_speed_degrees = 420.0
+fire_angle_degrees = 8.0
+
+[node name="Pad" type="Sprite2D" parent="Towers/Right"]
+z_index = -1
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("pad")
+
+[node name="Head" type="Sprite2D" parent="Towers/Right"]
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("head")
+
+[node name="Gun" parent="Towers/Right" instance=ExtResource("gun")]
+automatic = true
+
+[node name="Hand" type="Node2D" parent="."]
+position = Vector2(625, 560)
+rotation = -1.5707964
+
+[node name="Head" type="Sprite2D" parent="Hand"]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("hand")
+
+[node name="Gun" parent="Hand" instance=ExtResource("gun")]
+
+[node name="LiveInspector" parent="." instance=ExtResource("e9")]
+
+[node name="HUD" parent="." instance=ExtResource("e10")]

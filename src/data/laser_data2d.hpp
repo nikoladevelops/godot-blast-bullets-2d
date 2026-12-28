@@ -3,6 +3,7 @@
 #include "core/variant_enum_cast2d.hpp"
 #include "data/laser_lightning2d.hpp"
 #include "data/laser_sprite_look2d.hpp"
+#include "look/laser_body_look2d.hpp"
 #include <godot_cpp/classes/gradient.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/resource.hpp>
@@ -95,6 +96,7 @@ public:
 	Color modulate = Color(1, 1, 1, 1);
 	Ref<Gradient> color_ramp; // along the length
 	Ref<LaserLightning2D> lightning; // drawn as lightning instead of the plain body
+	Ref<LaserBodyLook2D> body_look; // the body painted by a shader (body_frames and body_material rest)
 	Ref<SpriteFrames> body_frames;
 	BodyMode body_mode = BODY_STRETCH;
 	double body_scroll_speed = 0.0;
@@ -192,6 +194,8 @@ public:
 	void set_color_ramp(const Ref<Gradient> &value);
 	Ref<LaserLightning2D> get_lightning() const { return lightning; }
 	void set_lightning(const Ref<LaserLightning2D> &value);
+	Ref<LaserBodyLook2D> get_body_look() const { return body_look; }
+	void set_body_look(const Ref<LaserBodyLook2D> &value);
 	Ref<SpriteFrames> get_body_frames() const { return body_frames; }
 	void set_body_frames(const Ref<SpriteFrames> &value);
 	BodyMode get_body_mode() const { return body_mode; }
@@ -259,6 +263,8 @@ protected:
 private:
 	void store(double &field, double value);
 	void _on_look_changed();
+	template <typename T>
+	void swap_look(Ref<T> &r_field, const Ref<T> &value);
 	// Old effects_scale, applied to the looks the migration created.
 	double legacy_effects_scale = 1.0;
 	uint32_t legacy_looks = 0; // bit per slot: created by the migration

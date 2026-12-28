@@ -5,6 +5,7 @@
 #include "bullet_spawner/spawner_preview2d.hpp"
 #include "bullet_spawner/spawner_property_binder2d.hpp"
 #include "bullet_spawner/spawner_spin2d.hpp"
+#include "bullet_spawner/weapon_presets2d.hpp"
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/native_callbacks2d.hpp"
@@ -643,6 +644,14 @@ public:
 	// were handed to their setters. restore_settings puts back every
 	// property changed this way at its value before the first change.
 	int apply_settings(const Dictionary &p_settings, bool restore_first = false);
+	// Makes the spawner a ready-made weapon through apply_settings (so
+	// restore_settings puts the old one back). What it hits, whom it aims at
+	// and its place in the drawing order stay the spawner's own. False when
+	// there is no such weapon.
+	bool arm_with_weapon(int weapon, const Color &color);
+	// The inspector's menu: 0 puts back what the last choice replaced (that is
+	// what the editor's undo asks for).
+	void use_weapon_menu(int weapon);
 	void restore_settings();
 	bool has_applied_settings() const;
 	void stop_pattern_list();
@@ -1177,6 +1186,12 @@ public:
 	virtual void on_predelete_owned(BulletFactory2D *factory) {}
 	// EXIT_TREE: drop scratch that may hold scene nodes.
 	virtual void on_exit_tree_owned() {}
+	// Its process_mode (or a parent's) has just stopped it.
+	virtual void on_disabled_owned() {}
+	// Auto fire that lights one shot and keeps it burning (no bursts), and
+	// whether that shot burns now: the wait for the next begins when it is out.
+	virtual bool fires_burning_shots() const { return false; }
+	virtual bool has_burning_shot() const { return false; }
 	// Every config setter (on_config_changed): re-arm warn-once latches.
 	virtual void on_config_changed_owned() {}
 	// teleport(..., carry_live_bullets = true): move what this spawner fired.
@@ -1240,6 +1255,10 @@ public:
 	// per misconfiguration (warned_half_configured; fixed then broken again
 	// warns again).
 	virtual void append_half_configured(uint32_t &r_bits, std::vector<String> &r_texts) const;
+	// The ready-made weapons of this spawner type, and what of a weapon stays
+	// as it is on this spawner.
+	virtual const std::vector<WeaponPreset2D> &weapon_list() const = 0;
+	virtual void keep_own_wiring(Dictionary &r_settings) = 0;
 	void warn_half_configured_once();
 	uint32_t warned_half_configured = 0;
 
@@ -1447,6 +1466,7 @@ protected:
 	void end_pattern_batch();
 	// apply_settings: name -> the value before the first change.
 	Dictionary settings_baseline;
+	std::vector<Dictionary> replaced_weapons; // by the editor's weapon menu, newest last
 	// Pattern-list entries are temporary overrides: snapshot every knob an
 	// entry or a preset can touch (Bullet Patterns, Spin, spawn_data) and
 	// restore the ones the entry changed (saved vs applied) that still differ.

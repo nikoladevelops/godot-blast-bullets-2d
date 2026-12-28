@@ -12,6 +12,7 @@
 #include "core/color_math2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
+#include "laser/laser_body_strip2d.hpp"
 #include "laser/laser_geometry2d.hpp"
 #include "laser/laser_mesh2d.hpp"
 #include "laser/lightning_arc2d.hpp"
@@ -385,6 +386,11 @@ LaserMesh2D &body_mesh_scratch() {
 	return mesh;
 }
 
+LaserBodyStrip2D &body_strip_scratch() {
+	static LaserBodyStrip2D strip;
+	return strip;
+}
+
 LightningArc2D &arc_scratch() {
 	static LightningArc2D arc;
 	return arc;
@@ -465,7 +471,7 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::v
 	if (d->antialiased) {
 		style.feather = feather();
 	}
-	const bool bodies = style.half > (real_t)0.0 && (lightning_layer.look.is_null() || lightning_layer.look->get_settings().keep_body);
+	const bool bodies = style.half > (real_t)0.0 && body_layer.look.is_null() && (lightning_layer.look.is_null() || lightning_layer.look->get_settings().keep_body);
 	BeamDrawFrame2D local;
 	for (const Beam &b : beams) {
 		if (b.spent && (r_frames == nullptr || b.impacts.empty())) {
@@ -479,6 +485,28 @@ void LaserVolley2D::build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::v
 		if (bodies && frame.points.size() >= 2) {
 			append_body_strip(r_mesh, frame.points, style);
 		}
+	}
+}
+
+void LaserVolley2D::build_body_look(double fraction, const std::vector<BeamDrawFrame2D> &frames, LaserBodyStrip2D &r_strip) const {
+	const LaserData2D &d = *data.ptr();
+	const double scale = d.body_width_scale;
+	r_strip.begin(body_layer.look->get_settings(), d.modulate, d.color_ramp, draw_width(fraction) * scale, get_full_width() * scale, d.body_end_fade);
+	size_t at = 0;
+	for (int i = 0; i < (int)beams.size(); ++i) {
+		if (beams[i].spent && beams[i].impacts.empty()) {
+			continue; // no frame of its own (build_body_mesh)
+		}
+		if (at >= frames.size()) {
+			break;
+		}
+		const BeamDrawFrame2D &frame = frames[at++];
+		if (!beams[i].spent && frame.points.size() >= 2) {
+			r_strip.add_beam(frame.points, body_layer.place + (double)(i % 256) * 5.31);
+		}
+	}
+	if (factory != nullptr && factory_life != nullptr && *factory_life) {
+		body_layer.look->show_at(factory->laser_picture_sec(fraction));
 	}
 }
 
@@ -640,6 +668,15 @@ void LaserVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &from_c
 		body.texture = Ref<Texture2D>(anim_body.texture_at(clock - grow_started));
 	}
 	stage.add_mesh(body, mesh, to_root, tint, offset);
+	if (body_layer.look.is_valid() && !frames.empty()) {
+		LaserBodyStrip2D &strip = body_strip_scratch();
+		strip.mesh.cuts = &cuts;
+		build_body_look(fraction, frames, strip);
+		strip.mesh.cuts = nullptr;
+		YSortLook2D painted = look;
+		painted.material = body_layer.material;
+		stage.add_mesh(painted, strip.mesh, to_root, tint, offset);
+	}
 	if (lightning_layer.look.is_valid() && !frames.empty()) {
 		LightningArc2D &arc = arc_scratch();
 		arc.set_cuts(&cuts);
@@ -698,6 +735,11 @@ void LaserVolley2D::_draw() {
 		build_body_mesh(fraction, mesh, &frames);
 		const Texture2D *body = anim_body.texture_at(clock - grow_started);
 		mesh.draw_on(get_canvas_item(), body != nullptr ? body->get_rid() : RID());
+	}
+	if (body_layer.look.is_valid() && !frames.empty()) {
+		LaserBodyStrip2D &strip = body_strip_scratch();
+		build_body_look(fraction, frames, strip);
+		strip.mesh.draw_on(body_layer.item, RID());
 	}
 	if (lightning_layer.look.is_valid() && !frames.empty()) {
 		LightningArc2D &arc = arc_scratch();
@@ -763,6 +805,21 @@ Dictionary LaserVolley2D::debug_get_body_mesh(double fraction) const {
 	LaserMesh2D mesh;
 	build_body_mesh(fraction < 0.0 ? draw_fraction() : fraction, mesh, nullptr);
 	return mesh.describe();
+}
+
+Dictionary LaserVolley2D::debug_get_body_look(double fraction) const {
+	if (data.is_null() || body_layer.look.is_null()) {
+		return Dictionary();
+	}
+	const double f = fraction < 0.0 ? draw_fraction() : fraction;
+	LaserMesh2D plain;
+	std::vector<BeamDrawFrame2D> frames;
+	build_body_mesh(f, plain, &frames);
+	LaserBodyStrip2D strip;
+	build_body_look(f, frames, strip);
+	Dictionary out = strip.mesh.describe();
+	out["material"] = body_layer.material;
+	return out;
 }
 
 Dictionary LaserVolley2D::debug_get_lightning(double fraction) const {

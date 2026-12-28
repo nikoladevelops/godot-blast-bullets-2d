@@ -116,6 +116,23 @@ inline real_t polyline_angle_at2d(const std::vector<Vector2> &pts, const Vector2
 	return angle;
 }
 
+// The point `share` (0..1) of the way along a polyline.
+inline Vector2 point_along2d(const std::vector<Vector2> &pts, double share) {
+	double left = 0.0;
+	for (size_t k = 1; k < pts.size(); ++k) {
+		left += (double)segment_length2d(pts[k - 1], pts[k]);
+	}
+	left *= share;
+	for (size_t k = 1; k < pts.size(); ++k) {
+		const double length = (double)segment_length2d(pts[k - 1], pts[k]);
+		if (left <= length && length > 0.0) {
+			return pts[k - 1].lerp(pts[k], (real_t)(left / length));
+		}
+		left -= length;
+	}
+	return pts.empty() ? Vector2() : pts.back();
+}
+
 // Whether the segment a-b touches the rectangle `r` (normalized), edges
 // included (Liang-Barsky clipping).
 inline bool segment_touches_rect2d(const Vector2 &a, const Vector2 &b, const Rect2 &r) {

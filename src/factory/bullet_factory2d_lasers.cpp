@@ -396,6 +396,8 @@ bool BulletFactory2D::tick_lasers(double delta, const bool &alive) {
 			laser_iteration_scratch.push_back({ laser, (uint64_t)laser->get_instance_id() });
 		}
 	}
+	laser_clock_step = capped_volley_delta(delta, time_scale);
+	laser_clock_sec += laser_clock_step;
 	const uint64_t snapshot_epoch = laser_free_epoch;
 	for (const auto &entry : laser_iteration_scratch) {
 		LaserVolley2D *laser = entry.first;
@@ -433,6 +435,15 @@ bool BulletFactory2D::flush_laser_effects() {
 	batch.swap(pending_laser_effects);
 	const LifeWatch watch = watch_life();
 	for (const PendingLaserEffect2D &e : batch) {
+		if (e.burst.is_valid()) {
+			throw_burst(e.burst, e.at, Vector2(1, 1) * (real_t)e.burst_size, Vector2(), e.burst_color, e.z_index, e.y_sort_offset);
+			if (watch.died()) {
+				return false;
+			}
+		}
+		if (e.layer.is_null()) {
+			continue;
+		}
 		if (fx_play_laser_effect(e.layer, e.at, e.y_sort_offset)) {
 			if (watch.died()) {
 				return false;

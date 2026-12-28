@@ -878,3 +878,41 @@ func _visible_rows(list: Control) -> int:
 		if c.is_visible_in_tree():
 			shown += 1
 	return shown
+
+
+## 23_arsenal: every weapon shoots from the hand in a color and in its own; T
+## arms the towers with it, and they shoot it at the drones.
+func test_every_weapon_of_the_arsenal_shoots() -> void:
+	var scene := await _play("res://examples/23_arsenal.tscn")
+	var arsenal: BulletFactory2D = scene.factory
+	var count: int = scene.gun.weapon_names().size()
+	assert_eq(count, 31, "as the tip says")
+	scene.gun.trigger = true
+	for tower: Node in scene.towers:
+		tower.enabled = false
+	for weapon in count:
+		scene.choose(weapon, Color.CYAN if weapon % 2 else Color.TRANSPARENT)
+		arsenal.clear_active_bullets()
+		arsenal.clear_active_lasers()
+		var most := 0
+		for i in 90:
+			await idle(1)
+			most = maxi(most, arsenal.get_active_bullet_count() + arsenal.get_active_lasers().size())
+			if most > 0 and i > 10:
+				break
+		assert_gt(most, 0, "%s shoots" % scene.gun.weapon_names()[weapon])
+	scene.gun.trigger = false
+	scene.choose(scene.gun.weapon_names().find("Flame Jet"))
+	for tower: Node in scene.towers:
+		tower.enabled = true
+	_key(KEY_T, true)
+	var hits := [0]
+	for tower: Node in scene.towers:
+		var lasers: LaserSpawner2D = tower.get_node("Gun").lasers
+		lasers.laser_hit.connect(func(_t: Object, _l: LaserVolley2D, _b: int, _p: Vector2) -> void: hits[0] += 1)
+	for i in 600:
+		await idle(1)
+		if hits[0] > 10:
+			break
+	assert_gt(hits[0], 10, "the towers burn drones")
+	_key(KEY_T, false)

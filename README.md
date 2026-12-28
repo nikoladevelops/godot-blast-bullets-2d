@@ -88,7 +88,8 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Flocking (boids)** | Swarms that chase together but keep their distance | Flocking, `BulletFlock2D` |
 | **Splitting** | Bullets that burst into children on death, a hit, a bounce or a timer, generation after generation | Splitting, `BulletSplitData2D` |
 | **Bullets that shoot** | Every flying bullet fires another spawner's whole pattern (fireworks, mines, carriers) | Emitter Bullets |
-| **Lasers** | Charging and sweeping beams, bolts, curvy snakes; walls, reflections, piercing, lock-on, presets; **lightning** in ready-made colors, shapes and textures (`LaserLightning2D`) | `LaserSpawner2D`, `LaserData2D` |
+| **Ready-made weapons** | 31 of them, picked from a menu on the spawner: flamethrower, freeze ray, homing missiles, tesla coil, shotgun, water jet, fireworks... in any color. Under a `BulletTurret2D` each is a finished tower | `weapon_preset`, `apply_weapon_preset()` |
+| **Lasers** | Charging and sweeping beams, beams that burn while the trigger is held, bolts, curvy snakes; walls, reflections, piercing, lock-on, presets; **lightning** in ready-made colors, shapes and textures (`LaserLightning2D`); 23 bodies drawn by a shader: flames, ice, water, plasma, rainbow (`LaserBodyLook2D`) | `LaserSpawner2D`, `LaserData2D` |
 | **Bullet vs bullet** | Shots that cancel enemy bullets, beams that cut them, bullets that bounce off each other, shields and bombs | Clash, `BulletClash2D` |
 | **Pickups** | A bomb turns every bullet into coins or gems that burst out and fly to the player | `BulletPickupData2D` |
 | **Bullet looks** | 60 ready-made ones (fireballs, ice shards, lightning balls, poison, smoke, sand...): body, tail, particles and circling shapes drawn by one shader on the graphics card, in one draw call per volley. Any color or gradient, your own textures and shader code; bursts when a bullet hits, fires or flies | `BulletLook2D` in the bullet's data |
@@ -157,7 +158,7 @@ Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three sm
 
 The games are built the way a Godot game usually is: every enemy, boss, creep, tower, level and piece of UI is a scene of its own, set up in the inspector. A boss scene holds its phases as nodes and each attack as a spawner node; a level is a tree of stages, waves and spawn points; health and hurtboxes are small reusable components. One hit handler on the factory serves every bullet, hit-stop goes through `BulletFactory2D.hit_stop`, and pausing the tree pauses the bullet world with it.
 
-### Twenty-two examples ([`test_project/examples/`](test_project/examples))
+### Twenty-three examples ([`test_project/examples/`](test_project/examples))
 
 Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
@@ -185,6 +186,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `20_fireworks` | rockets that become hearts, stars and roses: one bullet with an emitter, one spawner with a Shape Burst; click to aim the next one |
 | `21_escorts` | bullets that fly around bullets (`BulletEscort2D`): ice splinters that shoot needles and circle the first drone they find, flames that dive, an atom, a solar system; all of them wear looks, C recolors them |
 | `22_y_sorting` | a top-down grove: fireballs, darts, their sparks and an arc pass behind the trees and in front of who stands behind them (Y-Sorting group of the factory); Tab shows it without |
+| `23_arsenal` | all 31 ready-made weapons, one in your hand and two on towers: each is one call (`apply_weapon_preset`), C paints it in any color |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
@@ -458,6 +460,20 @@ lasers.laser_hit.connect(func(target, laser_volley, beam_index, hit_position):
 		target.take_damage(2))
 ```
 Presets: instant beam, charged sweep, wall beam, reflecting beam, bolt, homing curvy laser, lock-on, chain lightning.
+</details>
+
+<details>
+<summary><b>Ready-made weapons</b> (flamethrowers, freeze rays, missiles, tesla coils)</summary>
+
+Pick one in **Weapon Preset** at the top of a `BulletSpawner2D` or `LaserSpawner2D`, or in code:
+
+```gdscript
+var gun: BulletSpawner2D = $Player/BulletSpawner2D
+gun.apply_weapon_preset(BulletSpawner2D.WEAPON_FLAMETHROWER)
+gun.apply_weapon_preset(BulletSpawner2D.WEAPON_FLAMETHROWER, Color.CYAN)   # cold fire
+gun.shooting_enabled = true                                                # while the trigger is held
+```
+A weapon sets looks, sparks, pattern, speed and rate of fire. It keeps what is yours: the collision masks, the targets and the custom data. Everything it sets is an ordinary property, so change any of it afterwards. As a child of a `BulletTurret2D` the same spawner is a tower.
 </details>
 
 <details>

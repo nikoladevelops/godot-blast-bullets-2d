@@ -40,6 +40,7 @@ class LaserSpawner2D;
 // Lasers read their LaserData2D every tick: edits reach lasers firing now.
 struct LaserMesh2D;
 class LightningArc2D;
+struct LaserBodyStrip2D;
 class YSortStage2D;
 
 class LaserVolley2D : public Node2D {
@@ -369,6 +370,9 @@ public:
 	// The arcs drawn at `fraction` ({} without lightning): {glow, arcs,
 	// texture, material}, each mesh {points, uvs, colors, indices}.
 	Dictionary debug_get_lightning(double fraction = -1.0) const;
+	// The strips of its body_look ({} without one): {points, uvs, colors,
+	// indices, material}.
+	Dictionary debug_get_body_look(double fraction = -1.0) const;
 	String debug_check_invariants() const;
 
 	// ---- C++ (factory) ----
@@ -553,6 +557,16 @@ private:
 	};
 	LightningLayer2D lightning_layer;
 	void configure_lightning();
+	// LaserData2D::body_look as applied: drawn instead of the plain body, below
+	// the lightning. `place`: where in its picture this laser starts.
+	struct BodyLookLayer2D {
+		Ref<LaserBodyLook2D> look;
+		Ref<Material> material;
+		RID item;
+		double place = 0.0;
+	};
+	BodyLookLayer2D body_layer;
+	void configure_body_look();
 	void configure_canvas_item(const RID &item, const Ref<Material> &material) const;
 	void configure_look_layers();
 	void clear_look_layers();
@@ -700,6 +714,8 @@ private:
 	void build_warning_mesh(double fraction, LaserMesh2D &r_mesh) const;
 	// The arcs of LaserData2D::lightning along the bodies of these frames.
 	void build_lightning(double fraction, const std::vector<BeamDrawFrame2D> &frames, LightningArc2D &r_arc) const;
+	// The strips LaserData2D::body_look paints along these frames.
+	void build_body_look(double fraction, const std::vector<BeamDrawFrame2D> &frames, LaserBodyStrip2D &r_strip) const;
 	// This laser's clock at `fraction` between the last tick and this one.
 	double draw_clock(double fraction) const { return clock - (1.0 - Math::clamp(fraction, 0.0, 1.0)) * last_tick_delta; }
 	// The frame of a look slot `t` seconds into its clock (its speed_scale

@@ -1,5 +1,6 @@
 #include "look/look_library2d.hpp"
 
+#include "look/laser_body_shader2d.hpp"
 #include "look/look_shapes2d.hpp"
 
 #include <godot_cpp/classes/image.hpp>
@@ -88,6 +89,15 @@ Ref<Shader> LookLibrary2D::shader(const LookFeatures2D &features, const LookOwnC
 	made.instantiate();
 	made->set_code(look_shader_code2d(features, own));
 	shaders.emplace(features.key(), made);
+	return made;
+}
+
+Ref<Shader> LookLibrary2D::laser_body_shader(int pattern, bool adds, bool hue) {
+	Ref<Shader> &made = laser_body_shaders[pattern * 4 + (adds ? 2 : 0) + (hue ? 1 : 0)];
+	if (made.is_null()) {
+		made.instantiate();
+		made->set_code(laser_body_shader_code2d(pattern, adds, hue));
+	}
 	return made;
 }
 

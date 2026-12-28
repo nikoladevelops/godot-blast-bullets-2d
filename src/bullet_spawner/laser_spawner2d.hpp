@@ -40,7 +40,34 @@ public:
 		LASER_TARGET_TURRET = 7 // the target of the BulletTurret2D this spawner is under (read every frame)
 	};
 
+	// Ready-made weapons (weapon_presets2d.cpp lists them in this order).
+	enum Weapon : int {
+		WEAPON_NONE,
+		WEAPON_LASER_RIFLE,
+		WEAPON_LASER_BEAM,
+		WEAPON_FLAME_JET,
+		WEAPON_FREEZE_RAY,
+		WEAPON_WATER_JET,
+		WEAPON_ACID_STREAM,
+		WEAPON_TESLA_COIL,
+		WEAPON_RAIL_GUN,
+		WEAPON_DEATH_RAY,
+		WEAPON_PLASMA_SNAKE,
+		WEAPON_PRISM,
+	};
+	bool apply_weapon_preset(Weapon weapon, const Color &color = Color(0, 0, 0, 0)) { return arm_with_weapon((int)weapon, color); }
+	void choose_weapon(Weapon weapon) { use_weapon_menu((int)weapon); }
+	Weapon get_weapon_preset() const { return WEAPON_NONE; } // the menu always offers a choice
+	static PackedStringArray get_weapon_preset_names();
+	static Dictionary get_weapon_preset_settings(Weapon weapon, const Color &color = Color(0, 0, 0, 0));
+
 	Ref<LaserData2D> laser_data;
+	uint64_t weapon_data_id = 0; // the laser_data a weapon preset made: straight or aiming, it knows best
+	bool keep_burning = false;
+	uint64_t burning_id = 0; // the laser keep_burning holds, in this life of it
+	int burning_life = 0;
+	LaserVolley2D *burning_laser() const; // null: it is out
+	void put_out(); // that laser fades
 	OrphanedLasers orphaned_lasers = ORPHANED_LASERS_FADE_OUT;
 	int max_live_lasers = 0;
 	LaserTargetSource laser_target_source = LASER_TARGET_NONE;
@@ -57,6 +84,11 @@ public:
 	bool laser_target_children_recursive = false;
 
 	Ref<LaserData2D> get_laser_data() const { return laser_data; }
+	// Auto fire of a Beam: one laser burns as long as the spawner shoots (not
+	// LaserData2D.active_sec), and goes out when it stops: shooting off, no
+	// target for the turret above it, other laser_data, out of the tree.
+	bool get_keep_burning() const { return keep_burning; }
+	void set_keep_burning(bool value) { keep_burning = value; }
 	void set_laser_data(const Ref<LaserData2D> &value);
 	// Upgrades worked into every shot (laser_spawner2d_modifiers.cpp).
 	TypedArray<LaserModifiers2D> get_modifiers() const { return modifiers.entries; }
@@ -127,6 +159,10 @@ public:
 	bool needs_process_owned() const override;
 	bool process_owned(double delta) override;
 	void restart_owned_clocks() override;
+	void on_exit_tree_owned() override { put_out(); }
+	void on_disabled_owned() override { put_out(); }
+	bool fires_burning_shots() const override;
+	bool has_burning_shot() const override { return burning_laser() != nullptr; }
 	void on_predelete_owned(BulletFactory2D *factory) override;
 	void on_teleported_owned(const Vector2 &jump, bool carry) override;
 	void append_payload_warnings(PackedStringArray &r_warnings) const override;
@@ -136,6 +172,8 @@ public:
 	String shot_signal_names() const override { return "laser_fired, volley_skipped"; }
 	const char *payload_key() const override { return "laser_data"; }
 	String payload_class_name() const override { return "LaserData2D"; }
+	const std::vector<WeaponPreset2D> &weapon_list() const override;
+	void keep_own_wiring(Dictionary &r_settings) override;
 	const char *sound_entry_class() const override { return "LaserSoundData2D"; }
 	SoundMix2D *sound_entry_of(const Variant &entry) const override { return live_object2d<LaserSoundData2D>(entry); }
 	int spawner_sound_trigger(SpawnerSoundEvent2D event) const override {
@@ -178,3 +216,4 @@ private:
 
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::LaserSpawner2D::OrphanedLasers);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::LaserSpawner2D::LaserTargetSource);
+BLAST_VARIANT_ENUM_CAST(BlastBullets2D::LaserSpawner2D::Weapon);

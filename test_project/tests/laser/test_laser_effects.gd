@@ -73,18 +73,18 @@ func test_the_entry_is_bound_and_refuses_bad_input() -> void:
 	for m in ["set_trigger", "set_at", "set_effect", "set_align_to_beam", "set_enabled"]:
 		assert_true(e.has_method(m), "LaserEffectData2D.%s is bound" % m)
 	assert_eq([LaserEffectData2D.LASER_EFFECT_ON_CHARGE, LaserEffectData2D.LASER_EFFECT_ON_HIT, LaserEffectData2D.LASER_EFFECT_ON_DESPAWN], [LaserSoundData2D.LASER_SOUND_ON_CHARGE, LaserSoundData2D.LASER_SOUND_ON_HIT, LaserSoundData2D.LASER_SOUND_ON_DESPAWN], "the laser sound trigger ids")
-	assert_eq([LaserEffectData2D.AT_EVENT, LaserEffectData2D.AT_MUZZLE, LaserEffectData2D.AT_TIP], [0, 1, 2], "serialized points")
+	assert_eq([LaserEffectData2D.AT_EVENT, LaserEffectData2D.AT_MUZZLE, LaserEffectData2D.AT_TIP, LaserEffectData2D.AT_BODY], [0, 1, 2, 3], "serialized points")
 	assert_eq([e.trigger, e.at, e.align_to_beam, e.enabled], [LaserEffectData2D.LASER_EFFECT_ON_HIT, LaserEffectData2D.AT_EVENT, true, true], "defaults")
 	e.trigger = 1 as LaserEffectData2D.LaserEffectTrigger
 	e.trigger = 14 as LaserEffectData2D.LaserEffectTrigger
-	e.at = 3 as LaserEffectData2D.EffectPoint
+	e.at = 4 as LaserEffectData2D.EffectPoint
 	var trail := _layer()
 	trail.trigger = EffectLayerData2D.EFFECT_TRAIL_FOLLOW
 	e.effect = trail
 	expect_error_sequence([
 		"LaserEffectData2D: trigger must be 2 (On Charge), 3 (On Fire), 4 (On Active), 5 (On Hit), 6 (On Pierce Start), 7 (On Pierce End), 8 (On Wall Hit), 9 (On Graze), 10 (On Graze Exit), 11 (On Finish), 12 (On Ended Early) or 13 (On Despawn), keeping the old value.",
 		"LaserEffectData2D: trigger must be 2 (On Charge), 3 (On Fire), 4 (On Active), 5 (On Hit), 6 (On Pierce Start), 7 (On Pierce End), 8 (On Wall Hit), 9 (On Graze), 10 (On Graze Exit), 11 (On Finish), 12 (On Ended Early) or 13 (On Despawn), keeping the old value.",
-		"LaserEffectData2D: at must be 0 (Event), 1 (Muzzle) or 2 (Tip), keeping the old value.",
+		"LaserEffectData2D: at must be 0 (Event), 1 (Muzzle), 2 (Tip) or 3 (Body), keeping the old value.",
 		"LaserEffectData2D: effect must be a one-shot layer (a trail follows a bullet), keeping the old value.",
 	])
 	assert_eq([e.trigger, e.at], [LaserEffectData2D.LASER_EFFECT_ON_HIT, LaserEffectData2D.AT_EVENT], "old values kept")
@@ -276,3 +276,125 @@ func test_the_failed_layer_latch_map_forgets_dead_layers() -> void:
 	expect_errors_containing("EffectLayerData2D: sprite_frames is null", 70)
 	var latched := int(factory.debug_get_effect_state().get("failed_laser_layers", 999))
 	assert_lte(latched, 64, "the map never grows past its bound (dead layers were dropped)")
+
+
+## A burst of one particle at `at`, thrown on `trigger`.
+func _burst_entry(trigger: int, at := 0, size := 20.0) -> LaserEffectData2D:
+	var e := LaserEffectData2D.new()
+	e.trigger = trigger as LaserEffectData2D.LaserEffectTrigger
+	e.at = at as LaserEffectData2D.EffectPoint
+	var burst := LookBurst2D.new()
+	var particles := LookParticles2D.new()
+	particles.count = 1
+	particles.life_sec = 0.5
+	burst.layers = [particles]
+	e.burst = burst
+	e.burst_size = size
+	return e
+
+
+## Where bursts are in the air and how big, as the shader reads them.
+func _thrown() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row: Dictionary in factory.debug_get_look_stats().get("drawn", []):
+		var mm := row["multimesh"] as MultiMesh
+		var buf := mm.buffer
+		var stride := buf.size() / mm.instance_count
+		for i in mm.instance_count:
+			var x := Vector2(buf[i * stride], buf[i * stride + 4])
+			if x.length() > 0.0:
+				out.append({"at": Vector2(buf[i * stride + 3], buf[i * stride + 7]), "x": x, "color": Color(buf[i * stride + 8], buf[i * stride + 9], buf[i * stride + 10], buf[i * stride + 11])})
+	return out
+
+
+func test_a_burst_flies_at_each_point_as_big_as_told() -> void:
+	make_area(Vector2(100, 0), Vector2(20, 60))
+	await idle(2)
+	var expected := {LaserEffectData2D.AT_EVENT: Vector2(100, 0), LaserEffectData2D.AT_MUZZLE: Vector2(0, 0), LaserEffectData2D.AT_TIP: Vector2(200, 0)}
+	for at: int in expected:
+		factory.reset()
+		await idle(1)
+		var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 200.0)
+		d.effects = [_burst_entry(LaserEffectData2D.LASER_EFFECT_ON_HIT, at, 44.0)]
+		d.effects[0].burst_color = Color.RED
+		_fire(d, [Transform2D()] as Array[Transform2D])
+		step_factory(1, DT)
+		var thrown := _thrown()
+		assert_eq(thrown.size(), 1, "point %d: one burst" % at)
+		assert_almost_eq(thrown[0].at, expected[at], Vector2(0.5, 0.5), "point %d" % at)
+		assert_almost_eq((thrown[0].x as Vector2).length(), 44.0, 0.01, "44 px")
+		assert_eq(thrown[0].color, Color.RED, "in its color")
+
+
+func test_a_burst_on_the_body_flies_anywhere_along_a_bent_beam() -> void:
+	make_wall(Vector2(200, 0), Vector2(20, 400), 16)
+	await idle(2)
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 600.0)
+	d.wall_mask = 16
+	d.reflections = 1
+	d.effects = [_burst_entry(LaserEffectData2D.LASER_EFFECT_ON_ACTIVE, LaserEffectData2D.AT_BODY)]
+	var l := _fire(d, [Transform2D(0.5, Vector2.ZERO)] as Array[Transform2D])
+	step_factory(6, DT) # each lives 0.5 s
+	var thrown := _thrown()
+	assert_gt(thrown.size(), 3, "one per hitting tick")
+	var points: PackedVector2Array = l.get_beam_points(0)
+	assert_eq(points.size(), 3, "reflected once")
+	var spots := {}
+	for one in thrown:
+		var off := INF
+		for k in range(1, points.size()):
+			off = minf(off, (one.at as Vector2).distance_to(Geometry2D.get_closest_point_to_segment(one.at, points[k - 1], points[k])))
+		assert_lt(off, 0.1, "on the beam")
+		spots[(one.at as Vector2).round()] = true
+	assert_gt(spots.size(), 2, "at other places each time")
+
+
+func test_a_burst_and_a_layer_of_one_entry_both_play() -> void:
+	var e := _burst_entry(LaserEffectData2D.LASER_EFFECT_ON_FIRE)
+	e.effect = _layer()
+	var d := H.make_laser()
+	d.effects = [e]
+	_fire(d, [Transform2D(0.0, Vector2(30, 40))] as Array[Transform2D])
+	step_factory(1, DT)
+	assert_eq(_played(LaserEffectData2D.LASER_EFFECT_ON_FIRE).size(), 1, "the layer")
+	assert_eq(_thrown().size(), 1, "the burst")
+	e.enabled = false
+	_fire(d, [Transform2D()] as Array[Transform2D])
+	step_factory(1, DT)
+	assert_eq(_thrown().size(), 1, "switched off")
+
+
+func test_the_burst_size_is_shown_and_checked() -> void:
+	var e := LaserEffectData2D.new()
+	var shown := func(property: String) -> bool:
+		for p in e.get_property_list():
+			if p.name == property:
+				return (p.usage & PROPERTY_USAGE_EDITOR) != 0
+		return false
+	assert_false(shown.call("burst_size"), "nothing to size")
+	e.burst = LookBurst2D.new()
+	assert_true(shown.call("burst_size"), "a burst has a size")
+	assert_true(shown.call("burst_color"), "and a color")
+	e.burst_size = NAN
+	e.burst_size = -1.0
+	e.burst_color = Color(INF, 0, 0)
+	expect_error_sequence([
+		"LaserEffectData2D: burst_size must be a finite number > 0, keeping the old value.",
+		"LaserEffectData2D: burst_size must be a finite number > 0, keeping the old value.",
+		"LaserEffectData2D: burst_color must be finite, keeping the old value.",
+	])
+	assert_eq(e.burst_size, 32.0, "the default stays")
+
+
+func test_a_burst_handler_that_frees_the_factory_is_survived() -> void:
+	var d := H.make_laser()
+	var e := _burst_entry(LaserEffectData2D.LASER_EFFECT_ON_FIRE)
+	d.effects = [e, _burst_entry(LaserEffectData2D.LASER_EFFECT_ON_FIRE)]
+	_fire(d, [Transform2D()] as Array[Transform2D])
+	e.burst.changed.connect(func() -> void:
+		if is_instance_valid(factory):
+			factory.free())
+	(e.burst.layers as Array).append(LookParticles2D.new()) # heard when it is thrown
+	step_factory(1, DT)
+	await idle(2)
+	pass_test("no crash")

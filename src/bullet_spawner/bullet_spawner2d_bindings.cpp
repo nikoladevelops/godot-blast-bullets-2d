@@ -150,6 +150,13 @@ void BulletSpawner2D::_bind_methods() {
 	const StringName cls = get_class_static();
 	bind_spawner_group(cls, SPAWNER_GROUP_SETUP);
 	ADD_GROUP("Bullets", "");
+	// Editor only (never saved): choosing a weapon writes its settings.
+	ClassDB::bind_method(D_METHOD("choose_weapon", "weapon"), &BulletSpawner2D::choose_weapon);
+	ClassDB::bind_method(D_METHOD("get_weapon_preset"), &BulletSpawner2D::get_weapon_preset);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "weapon_preset", PROPERTY_HINT_ENUM, weapon_menu2d(bullet_weapons2d()), PROPERTY_USAGE_EDITOR), "choose_weapon", "get_weapon_preset");
+	ClassDB::bind_method(D_METHOD("apply_weapon_preset", "weapon", "color"), &BulletSpawner2D::apply_weapon_preset, DEFVAL(Color(0, 0, 0, 0)));
+	ClassDB::bind_static_method("BulletSpawner2D", D_METHOD("get_weapon_preset_names"), &BulletSpawner2D::get_weapon_preset_names);
+	ClassDB::bind_static_method("BulletSpawner2D", D_METHOD("get_weapon_preset_settings", "weapon", "color"), &BulletSpawner2D::get_weapon_preset_settings, DEFVAL(Color(0, 0, 0, 0)));
 	ClassDB::bind_method(D_METHOD("get_spawn_data"), &BulletSpawner2D::get_spawn_data);
 	ClassDB::bind_method(D_METHOD("set_spawn_data", "new_spawn_data"), &BulletSpawner2D::set_spawn_data);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "spawn_data", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolleyData2D"), "set_spawn_data", "get_spawn_data");
@@ -573,6 +580,27 @@ void BulletSpawner2D::_bind_methods() {
 			PropertyInfo(Variant::OBJECT, "zone", PROPERTY_HINT_RESOURCE_TYPE, "GrazeZone2D"),
 			PropertyInfo(Variant::INT, "deepest_ring_index")));
 	ClassDB::bind_method(D_METHOD("debug_explain_features"), &BulletSpawner2D::debug_explain_features);
+	BIND_ENUM_CONSTANT(WEAPON_NONE);
+	BIND_ENUM_CONSTANT(WEAPON_FLAMETHROWER);
+	BIND_ENUM_CONSTANT(WEAPON_FROST_THROWER);
+	BIND_ENUM_CONSTANT(WEAPON_POISON_SPRAYER);
+	BIND_ENUM_CONSTANT(WEAPON_WATER_CANNON);
+	BIND_ENUM_CONSTANT(WEAPON_SANDBLASTER);
+	BIND_ENUM_CONSTANT(WEAPON_MACHINE_GUN);
+	BIND_ENUM_CONSTANT(WEAPON_SHOTGUN);
+	BIND_ENUM_CONSTANT(WEAPON_SNIPER_RIFLE);
+	BIND_ENUM_CONSTANT(WEAPON_ROCKET_LAUNCHER);
+	BIND_ENUM_CONSTANT(WEAPON_HOMING_MISSILES);
+	BIND_ENUM_CONSTANT(WEAPON_PLASMA_RIFLE);
+	BIND_ENUM_CONSTANT(WEAPON_LIGHTNING_BALL);
+	BIND_ENUM_CONSTANT(WEAPON_ICE_SHARDS);
+	BIND_ENUM_CONSTANT(WEAPON_FIREBALL);
+	BIND_ENUM_CONSTANT(WEAPON_SHURIKENS);
+	BIND_ENUM_CONSTANT(WEAPON_BOW);
+	BIND_ENUM_CONSTANT(WEAPON_MAGIC_MISSILES);
+	BIND_ENUM_CONSTANT(WEAPON_SOUND_CANNON);
+	BIND_ENUM_CONSTANT(WEAPON_NOVA);
+	BIND_ENUM_CONSTANT(WEAPON_FLAK_CANNON);
 	BIND_ENUM_CONSTANT(ORPHANED_VOLLEYS_KEEP_FLYING);
 	BIND_ENUM_CONSTANT(ORPHANED_VOLLEYS_HAND_TO_FACTORY);
 	BIND_ENUM_CONSTANT(ORPHANED_VOLLEYS_CLEAR);

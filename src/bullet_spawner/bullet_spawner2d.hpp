@@ -76,6 +76,35 @@ public:
 		HOMING_PER_BULLET // every bullet owns its own deque (same queue each)
 	};
 
+	// Ready-made weapons (weapon_presets2d.cpp lists them in this order).
+	enum Weapon : int {
+		WEAPON_NONE,
+		WEAPON_FLAMETHROWER,
+		WEAPON_FROST_THROWER,
+		WEAPON_POISON_SPRAYER,
+		WEAPON_WATER_CANNON,
+		WEAPON_SANDBLASTER,
+		WEAPON_MACHINE_GUN,
+		WEAPON_SHOTGUN,
+		WEAPON_SNIPER_RIFLE,
+		WEAPON_ROCKET_LAUNCHER,
+		WEAPON_HOMING_MISSILES,
+		WEAPON_PLASMA_RIFLE,
+		WEAPON_LIGHTNING_BALL,
+		WEAPON_ICE_SHARDS,
+		WEAPON_FIREBALL,
+		WEAPON_SHURIKENS,
+		WEAPON_BOW,
+		WEAPON_MAGIC_MISSILES,
+		WEAPON_SOUND_CANNON,
+		WEAPON_NOVA,
+		WEAPON_FLAK_CANNON,
+	};
+	bool apply_weapon_preset(Weapon weapon, const Color &color = Color(0, 0, 0, 0)) { return arm_with_weapon((int)weapon, color); }
+	void choose_weapon(Weapon weapon) { use_weapon_menu((int)weapon); }
+	Weapon get_weapon_preset() const { return WEAPON_NONE; } // the menu always offers a choice
+	static PackedStringArray get_weapon_preset_names();
+	static Dictionary get_weapon_preset_settings(Weapon weapon, const Color &color = Color(0, 0, 0, 0));
 	// Where volley homing targets come from. Each source owns its own
 	// setting group below (same dropdown-and-details pattern as
 	// pattern_source): only the active source's options show in the
@@ -652,6 +681,8 @@ public:
 	String shot_signal_names() const override { return "pre_shoot, homing_targets_resolved, volley_homing_configured, volley_fired, volley_skipped"; }
 	const char *payload_key() const override { return "spawn_data"; }
 	String payload_class_name() const override { return "BulletVolleyData2D"; }
+	const std::vector<WeaponPreset2D> &weapon_list() const override;
+	void keep_own_wiring(Dictionary &r_settings) override;
 	const char *sound_entry_class() const override { return "BulletSoundData2D"; }
 	SoundMix2D *sound_entry_of(const Variant &entry) const override { return live_object2d<BulletSoundData2D>(entry); }
 	int spawner_sound_trigger(SpawnerSoundEvent2D event) const override {
@@ -886,3 +917,4 @@ BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::HomingTargetSelection);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::HomingRetargetMode);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::BulletColorMode);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::ShapeBurstMode);
+BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletSpawner2D::Weapon);

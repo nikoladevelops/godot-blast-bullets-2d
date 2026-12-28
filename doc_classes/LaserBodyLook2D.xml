@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LaserBodyLook2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Draws the body of a laser by a shader: a jet of flames, a freezing ray, a stream of water, a neon beam.
+	</brief_description>
+	<description>
+		Assign it to [member LaserData2D.body_look]. It works for beams, bolts and curvy lasers, around every corner of a reflected or chained beam, and costs one draw call per laser. [method apply_preset] fills in every setting from a list of finished looks, [method recolor] gives any of them another color, and [member gradient] paints it with a color ramp of your own.
+		[codeblock]
+		var data := LaserData2D.create_preset(LaserData2D.PRESET_INSTANT_BEAM)
+		data.width = 40
+		data.body_look = LaserBodyLook2D.create_preset(LaserBodyLook2D.PRESET_FLAME_JET, Color.LIME_GREEN)
+		[/codeblock]
+		Only the picture changes: hits, graze and walls go by [member LaserData2D.width]. Lengths, speeds and flares count in widths of the beam, so one look fits a thin ray and a huge cannon. It moves with the bullet world: [member BulletFactory2D.time_scale] and a hit-stop slow it too. Lasers in flight show every edit at once.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create_preset" qualifiers="static">
+			<return type="LaserBodyLook2D" />
+			<param index="0" name="preset" type="int" enum="LaserBodyLook2D.Preset" />
+			<param index="1" name="color" type="Color" default="Color(0, 0, 0, 0)" />
+			<description>
+				A new look with the settings of [param preset], in its own colors or, unless [param color] is transparent, in shades of that color.
+			</description>
+		</method>
+		<method name="get_matching_preset" qualifiers="const">
+			<return type="int" enum="LaserBodyLook2D.Preset" />
+			<description>
+				The preset whose settings are exactly these, or [constant PRESET_CUSTOM].
+			</description>
+		</method>
+		<method name="get_preset_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				The names of the presets, by id. The first one stands for [constant PRESET_CUSTOM].
+			</description>
+		</method>
+		<method name="recolor">
+			<return type="void" />
+			<param index="0" name="color" type="Color" />
+			<description>
+				Gives the look the hue of [param color] and keeps what is light and what is dark in it: a white-hot core stays white. Takes [member gradient] away.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="blend" type="int" setter="set_blend" getter="get_blend" enum="LaserBodyLook2D.Blend" default="0">
+			How the beam covers what is behind it.
+		</member>
+		<member name="brightness" type="float" setter="set_brightness" getter="get_brightness" default="1.1">
+			Multiplies the colors. Above 1 it glows in a project with HDR 2D and a glow environment.
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(0.15, 0.65, 1, 1)">
+			The color between the outside and the core.
+		</member>
+		<member name="core_color" type="Color" setter="set_core_color" getter="get_core_color" default="Color(0.95, 1, 1, 1)">
+			The color of the hottest part.
+		</member>
+		<member name="core_size" type="float" setter="set_core_size" getter="get_core_size" default="0.08">
+			How much of the width the core fills.
+		</member>
+		<member name="edge_color" type="Color" setter="set_edge_color" getter="get_edge_color" default="Color(0.05, 0.25, 1, 1)">
+			The color at the outside, where the beam fades out.
+		</member>
+		<member name="gradient" type="Gradient" setter="set_gradient" getter="get_gradient">
+			Colors the beam instead of the three colors: its left end is the outside, its right end the core.
+		</member>
+		<member name="hue_along_degrees" type="float" setter="set_hue_along_degrees" getter="get_hue_along_degrees" default="0.0">
+			Turns the hue along the beam, in degrees per width: a rainbow.
+		</member>
+		<member name="hue_cycle_degrees" type="float" setter="set_hue_cycle_degrees" getter="get_hue_cycle_degrees" default="0.0">
+			Turns the hue over time, in degrees per second.
+		</member>
+		<member name="muzzle_flare" type="float" setter="set_muzzle_flare" getter="get_muzzle_flare" default="1.3">
+			The size of the ball of light at the muzzle, in widths. 0 has none.
+		</member>
+		<member name="muzzle_width" type="float" setter="set_muzzle_width" getter="get_muzzle_width" default="1.0">
+			The width at the muzzle, as a multiple: small here and large at [member tip_width] makes the cone of a flamethrower.
+		</member>
+		<member name="pattern" type="int" setter="set_pattern" getter="get_pattern" enum="LaserBodyLook2D.Pattern" default="0">
+			What moves along the beam.
+		</member>
+		<member name="pattern_length" type="float" setter="set_pattern_length" getter="get_pattern_length" default="4.0">
+			How long one piece of the pattern is, in widths.
+		</member>
+		<member name="pattern_speed" type="float" setter="set_pattern_speed" getter="get_pattern_speed" default="6.0">
+			How fast the pattern runs to the far end, in widths per second. Negative values run to the muzzle.
+		</member>
+		<member name="pattern_strength" type="float" setter="set_pattern_strength" getter="get_pattern_strength" default="0.5">
+			How strongly the pattern shows.
+		</member>
+		<member name="preset" type="int" setter="apply_preset" getter="get_preset" enum="LaserBodyLook2D.Preset" default="1">
+			Fills in every property from a list of finished looks. Not saved: the properties are.
+		</member>
+		<member name="pulse_rate" type="float" setter="set_pulse_rate" getter="get_pulse_rate" default="0.0">
+			How often per second the beam swells and dims. 0 keeps it steady.
+		</member>
+		<member name="pulse_strength" type="float" setter="set_pulse_strength" getter="get_pulse_strength" default="0.2">
+			How deep a pulse is.
+		</member>
+		<member name="round_ends" type="bool" setter="set_round_ends" getter="get_round_ends" default="true">
+			Rounds both ends off. Off, the beam is cut straight.
+		</member>
+		<member name="softness" type="float" setter="set_softness" getter="get_softness" default="1.4">
+			How the beam fades out to its sides: small values give a hard edge, large ones a thin core in a wide glow.
+		</member>
+		<member name="tip_flare" type="float" setter="set_tip_flare" getter="get_tip_flare" default="1.3">
+			The size of the ball of light at the far end, in widths. 0 has none.
+		</member>
+		<member name="tip_width" type="float" setter="set_tip_width" getter="get_tip_width" default="1.0">
+			The width at the far end, as a multiple.
+		</member>
+		<member name="width_scale" type="float" setter="set_width_scale" getter="get_width_scale" default="2.5">
+			How wide the picture is, as a multiple of [member LaserData2D.width]. A soft glow needs room around the part that hits.
+		</member>
+		<member name="wobble" type="float" setter="set_wobble" getter="get_wobble" default="0.0">
+			How much the edges and the middle move about, in widths.
+		</member>
+	</members>
+	<constants>
+		<constant name="BLEND_ADD" value="0" enum="Blend">
+			Light: brightens what is behind it (fire, plasma, neon).
+		</constant>
+		<constant name="BLEND_MIX" value="1" enum="Blend">
+			Matter: covers what is behind it (water, smoke, sand).
+		</constant>
+		<constant name="PATTERN_PLAIN" value="0" enum="Pattern">
+			Nothing moves.
+		</constant>
+		<constant name="PATTERN_FLAMES" value="1" enum="Pattern">
+			Tongues of fire.
+		</constant>
+		<constant name="PATTERN_PLASMA" value="2" enum="Pattern">
+			Slow glowing knots.
+		</constant>
+		<constant name="PATTERN_LIQUID" value="3" enum="Pattern">
+			Streaks and ripples of a jet of water.
+		</constant>
+		<constant name="PATTERN_CRYSTAL" value="4" enum="Pattern">
+			Sharp facets of ice.
+		</constant>
+		<constant name="PATTERN_RINGS" value="5" enum="Pattern">
+			Rings that run along the beam.
+		</constant>
+		<constant name="PATTERN_HELIX" value="6" enum="Pattern">
+			Two strands wound around each other.
+		</constant>
+		<constant name="PATTERN_BUBBLES" value="7" enum="Pattern">
+			Bubbles of all sizes.
+		</constant>
+		<constant name="PATTERN_DASHES" value="8" enum="Pattern">
+			Short dashes.
+		</constant>
+		<constant name="PATTERN_CLOUD" value="9" enum="Pattern">
+			Billowing smoke or dust.
+		</constant>
+		<constant name="PRESET_CUSTOM" value="0" enum="Preset">
+			No preset: settings of your own.
+		</constant>
+		<constant name="PRESET_NEON" value="1" enum="Preset">
+			A bright tube of light.
+		</constant>
+		<constant name="PRESET_FLAME_JET" value="2" enum="Preset">
+			A cone of fire.
+		</constant>
+		<constant name="PRESET_FREEZE_RAY" value="3" enum="Preset">
+			A ray of ice crystals.
+		</constant>
+		<constant name="PRESET_FROST_BREATH" value="4" enum="Preset">
+			A cone of cold mist.
+		</constant>
+		<constant name="PRESET_POISON_SPRAY" value="5" enum="Preset">
+			A cone of green clouds.
+		</constant>
+		<constant name="PRESET_ACID" value="6" enum="Preset">
+			A bubbling stream.
+		</constant>
+		<constant name="PRESET_WATER_JET" value="7" enum="Preset">
+			A jet of water.
+		</constant>
+		<constant name="PRESET_PLASMA" value="8" enum="Preset">
+			Glowing knots in a violet tube.
+		</constant>
+		<constant name="PRESET_ARCANE" value="9" enum="Preset">
+			Two strands of magic.
+		</constant>
+		<constant name="PRESET_HOLY" value="10" enum="Preset">
+			Golden rings of light.
+		</constant>
+		<constant name="PRESET_SHADOW" value="11" enum="Preset">
+			Dark smoke with a violet edge.
+		</constant>
+		<constant name="PRESET_VOID" value="12" enum="Preset">
+			Darkness that swallows light.
+		</constant>
+		<constant name="PRESET_BLOOD" value="13" enum="Preset">
+			A red stream.
+		</constant>
+		<constant name="PRESET_NATURE" value="14" enum="Preset">
+			Green strands.
+		</constant>
+		<constant name="PRESET_SMOKE" value="15" enum="Preset">
+			A cone of smoke.
+		</constant>
+		<constant name="PRESET_STEAM" value="16" enum="Preset">
+			A cone of white steam.
+		</constant>
+		<constant name="PRESET_SAND" value="17" enum="Preset">
+			A cone of dust.
+		</constant>
+		<constant name="PRESET_MAGMA" value="18" enum="Preset">
+			Slow glowing rock.
+		</constant>
+		<constant name="PRESET_SUN" value="19" enum="Preset">
+			A blinding white-gold beam.
+		</constant>
+		<constant name="PRESET_SOUND_WAVE" value="20" enum="Preset">
+			Rings of sound.
+		</constant>
+		<constant name="PRESET_DATA_STREAM" value="21" enum="Preset">
+			Short green dashes.
+		</constant>
+		<constant name="PRESET_RAINBOW" value="22" enum="Preset">
+			Every color, along and over time.
+		</constant>
+		<constant name="PRESET_SOUL_FIRE" value="23" enum="Preset">
+			Blue-green fire.
+		</constant>
+	</constants>
+</class>

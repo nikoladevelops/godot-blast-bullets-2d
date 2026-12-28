@@ -24,6 +24,8 @@ public:
 	const godot::Ref<godot::ImageTexture> &shapes();
 	const godot::Ref<godot::ImageTexture> &noise();
 	godot::Ref<godot::Shader> shader(const LookFeatures2D &features, const LookOwnCode2D &own);
+	// LaserBodyLook2D's (laser_body_shader2d.hpp).
+	godot::Ref<godot::Shader> laser_body_shader(int pattern, bool adds, bool hue);
 	int shader_count() const { return (int)(shaders.size() + own_shaders.size()); }
 
 	// Whether Godot could compile it (own code may be wrong).
@@ -38,6 +40,7 @@ private:
 	godot::Ref<godot::ImageTexture> shapes_texture;
 	godot::Ref<godot::ImageTexture> noise_texture;
 	std::map<std::pair<uint64_t, uint64_t>, godot::Ref<godot::Shader>> shaders;
+	std::map<int, godot::Ref<godot::Shader>> laser_body_shaders;
 	std::map<godot::String, godot::Ref<godot::Shader>> own_shaders; // by their code
 	std::set<godot::String> given_up;
 	std::unordered_map<uint64_t, uint32_t> complained; // ShaderInclude id -> what was said last

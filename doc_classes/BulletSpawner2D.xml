@@ -5,6 +5,7 @@
 	</brief_description>
 	<description>
 		Assign a [BulletFactory2D], a [BulletVolleyData2D], and a [member pattern_source]. Each volley collects one global transform per bullet from the [member transforms_generator] (empty means this node; a generator outside the tree while the spawner is inside also falls back to this node) and spawns it through the factory. It never fires in the editor.
+		Weapon quick-start: choose one in [member weapon_preset] (a flamethrower, a shotgun, homing missiles...) or call [method apply_weapon_preset], set [member BulletVolleyData2D.collision_mask] to what it hits, and change what you like. Under a [BulletTurret2D] it is a tower.
 		Homing quick-start: turn on [member homing_enabled], leave [member homing_target_source] on Node Group, and put your targets (any Node2D) in a group and name it in [member homing_node_group] (there is no default group: you decide who is chased). Every volley then chases [member homing_target_selection] targets with [member homing_smoothing] turn rate. Set [member homing_target_source] to Mouse to chase the cursor instead, and turn on [member orbiting_enabled] to make bullets ring their target once they arrive. Use [member homing_retarget_mode] so flying volleys keep following fresh targets, and [signal volley_bullet_homing_target_reached] to react when a bullet arrives.
 		Pattern quick-start: pick a [member pattern_source] helper (Ring, Fan, Spiral, Rose, Corridor...) or call [method apply_pattern_preset] for a starter, tune the matching helper_* group, and call [method shoot_once] (or enable [member shooting_enabled] for the auto loop). Add [member pattern_scale] / spin for motion, [member helper_skip_indices] for dodge doors, and [method spawn_pattern_list] for phased sequences. See [member pattern_source] for the full 33-mode list.
 		[b]Steering features and how they mix[/b] (each group has a master switch; every switch works on its own with sane defaults):
@@ -45,6 +46,19 @@
 			<param index="0" name="groups" type="int" enum="PatternSpawner2D.LiveVolleyGroup" is_bitfield="true" default="2147483647" />
 			<description>
 				Applies the chosen groups ([constant PatternSpawner2D.LIVE_ALL] by default) as they stand now to every volley this spawner owns (live or parked): change a setting mid-fight, then call this and the bullets already flying follow. Graze and sound arm the volleys not armed with the current settings and disarm them while their group is off; flocking and splitting arm the volleys fired while off (turning them off already reaches flying bullets); homing arms the volleys fired without it (targets resolved now, with [signal homing_targets_resolved] and [signal volley_homing_configured]; a parked volley, whose frozen bullets take no targets, is armed the same way when it wakes) and clears every chase while off, parked volleys included (a cleared volley leaves the retarget list, so turning homing on again arms it again); a volley that [method BulletVolley2D.homing_follow]s a [BulletTargets2D] keeps its own targets, also when it wakes. A volley already armed alike is left alone, so spent graze rings stay spent. Returns how many volleys changed.
+			</description>
+		</method>
+		<method name="apply_weapon_preset">
+			<return type="bool" />
+			<param index="0" name="weapon" type="int" enum="BulletSpawner2D.Weapon" />
+			<param index="1" name="color" type="Color" default="Color(0, 0, 0, 0)" />
+			<description>
+				Turns the spawner into a finished weapon: its bullets ([member spawn_data], with a look, a speed and hits of their own), its pattern, rate of fire, spin, homing and splitting. A [param color] that is not transparent paints all of it, sparks included. Everything it sets is an ordinary property, so any part can be changed afterwards. Returns [code]false[/code] (and an error) without such a weapon.
+				[codeblock]
+				$Tower/Spawner.apply_weapon_preset(BulletSpawner2D.WEAPON_FLAMETHROWER)
+				$Tower/Spawner.spawn_data.collision_mask = 4
+				[/codeblock]
+				What the weapon hits and what belongs to your game stays: collision layers and masks, custom data, targets, draw order, sounds, colors, movement. [method PatternSpawner2D.restore_settings] brings back what the spawner was before. See [method get_weapon_preset_settings] for the values.
 			</description>
 		</method>
 		<method name="clear_active_bullets">
@@ -144,6 +158,20 @@
 			<return type="int" />
 			<description>
 				How many volleys are on the retarget list (every live or parked homing volley this spawner fired or adopted; no cap). A parked volley stays on it and is retargeted again once woken.
+			</description>
+		</method>
+		<method name="get_weapon_preset_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				The names of the weapons, by id. The first one stands for [constant WEAPON_NONE].
+			</description>
+		</method>
+		<method name="get_weapon_preset_settings" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="weapon" type="int" enum="BulletSpawner2D.Weapon" />
+			<param index="1" name="color" type="Color" default="Color(0, 0, 0, 0)" />
+			<description>
+				What [param weapon] sets (in [param color], unless that is transparent): property names and values, the resources newly made. Change a few and hand them to [method PatternSpawner2D.apply_settings] for a weapon of your own.
 			</description>
 		</method>
 		<method name="home_live_volleys_to">
@@ -1502,6 +1530,9 @@
 		<member name="volley_time_scale" type="float" setter="set_volley_time_scale" getter="get_volley_time_scale" default="1.0">
 			A time scale for everything this spawner fired, never for the spawner itself: [code]0.0[/code] freezes its bullets in place (the classic time stop) while it keeps moving and firing, [code]0.5[/code] halves their speed, animations, timers and lifetimes. Multiplies the factory's [member BulletFactory2D.time_scale] and, while [member time_scale_affects_volleys] is on, [member time_scale]. Orphans (the spawner freed) leave it. Must be finite and [code]&gt;= 0[/code].
 		</member>
+		<member name="weapon_preset" type="int" setter="choose_weapon" getter="get_weapon_preset" enum="BulletSpawner2D.Weapon" default="0">
+			A menu of finished weapons: choosing one calls [method apply_weapon_preset], and the menu jumps back. Undo brings back the old settings. Not saved: the properties it set are.
+		</member>
 	</members>
 	<signals>
 		<signal name="area_entered">
@@ -1717,6 +1748,69 @@
 		</constant>
 		<constant name="HOMING_RETARGET_ON_INTERVAL" value="1" enum="HomingRetargetMode">
 			Flying volleys are re-aimed every [member homing_retarget_interval_sec].
+		</constant>
+		<constant name="WEAPON_NONE" value="0" enum="Weapon">
+			No weapon.
+		</constant>
+		<constant name="WEAPON_FLAMETHROWER" value="1" enum="Weapon">
+			A cone of flames that die after a short way.
+		</constant>
+		<constant name="WEAPON_FROST_THROWER" value="2" enum="Weapon">
+			A cone of cold breath.
+		</constant>
+		<constant name="WEAPON_POISON_SPRAYER" value="3" enum="Weapon">
+			A cloud of poison that hangs in the air.
+		</constant>
+		<constant name="WEAPON_WATER_CANNON" value="4" enum="Weapon">
+			A hard stream of drops.
+		</constant>
+		<constant name="WEAPON_SANDBLASTER" value="5" enum="Weapon">
+			A wide spray of sand.
+		</constant>
+		<constant name="WEAPON_MACHINE_GUN" value="6" enum="Weapon">
+			Fast single shots with a little spread.
+		</constant>
+		<constant name="WEAPON_SHOTGUN" value="7" enum="Weapon">
+			A fan of pellets at once.
+		</constant>
+		<constant name="WEAPON_SNIPER_RIFLE" value="8" enum="Weapon">
+			One very fast shot through up to four targets.
+		</constant>
+		<constant name="WEAPON_ROCKET_LAUNCHER" value="9" enum="Weapon">
+			A rocket that gains speed.
+		</constant>
+		<constant name="WEAPON_HOMING_MISSILES" value="10" enum="Weapon">
+			A salvo that turns after its targets.
+		</constant>
+		<constant name="WEAPON_PLASMA_RIFLE" value="11" enum="Weapon">
+			Bursts of three plasma balls.
+		</constant>
+		<constant name="WEAPON_LIGHTNING_BALL" value="12" enum="Weapon">
+			A slow ball that flies through everything.
+		</constant>
+		<constant name="WEAPON_ICE_SHARDS" value="13" enum="Weapon">
+			A fan of ice shards.
+		</constant>
+		<constant name="WEAPON_FIREBALL" value="14" enum="Weapon">
+			A ball of fire that explodes.
+		</constant>
+		<constant name="WEAPON_SHURIKENS" value="15" enum="Weapon">
+			Three spinning stars that fly on through the first target.
+		</constant>
+		<constant name="WEAPON_BOW" value="16" enum="Weapon">
+			Single fast arrows.
+		</constant>
+		<constant name="WEAPON_MAGIC_MISSILES" value="17" enum="Weapon">
+			Bolts that swirl out and home in.
+		</constant>
+		<constant name="WEAPON_SOUND_CANNON" value="18" enum="Weapon">
+			Waves that grow wider as they fly.
+		</constant>
+		<constant name="WEAPON_NOVA" value="19" enum="Weapon">
+			A ring in every direction.
+		</constant>
+		<constant name="WEAPON_FLAK_CANNON" value="20" enum="Weapon">
+			Shells that burst in the air.
 		</constant>
 		<constant name="ORPHANED_VOLLEYS_KEEP_FLYING" value="0" enum="OrphanedVolleys">
 			Freed spawner: its bullets keep flying; their hits reach nobody (one warning explains why).

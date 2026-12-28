@@ -5,7 +5,7 @@ extends SceneTree
 ## 1. A crowd: what the tests take for Godot's painting order (YSortProbe) is what
 ##    is on the screen, bullets and enemies overlapping at random heights.
 ## 2. Everything the plugin draws looks the same sorted and unsorted: bullets,
-##    tints, looks, trails, effects, bursts, lasers, lightning; in an HDR
+##    tints, looks, trails, effects, bursts, lasers, their looks, lightning; in an HDR
 ##    viewport and without, in a sorted node that is moved, turned and stretched.
 
 const SIZE := Vector2i(1280, 720)
@@ -33,8 +33,8 @@ func _run() -> void:
 			await _crowd(hdr, snap)
 		root.snap_2d_transforms_to_pixel = false
 		for place: Transform2D in [Transform2D(), Transform2D(0.4, Vector2(1.5, 0.7), 0.0, Vector2(200, -120))]:
-			await _same(hdr, place, false)
-			await _same(hdr, place, true)
+			for what: String in ["same", "lightning", "beams"]:
+				await _same(hdr, place, what)
 	print("Y-SORT PIXELS: %s (%s)" % ["OK" if wrong == 0 else "%d WRONG" % wrong, RenderingServer.get_current_rendering_method()])
 	quit()
 
@@ -227,10 +227,24 @@ func _lightning() -> void:
 		factory.spawn_laser(arc, [Transform2D(0.8 * i, Vector2(200 + 260 * i, 200))])
 
 
-func _same(hdr: bool, place: Transform2D, is_lightning: bool) -> void:
+func _beams() -> void:
+	for i in 23: # apart: where two cross, Y-Sorting orders them
+		var beam := LaserData2D.new()
+		beam.length = 150.0
+		beam.width = 9.0
+		beam.charge_sec = 0.0
+		beam.grow_sec = 0.0
+		beam.active_sec = 600.0
+		beam.body_look = LaserBodyLook2D.create_preset(i + 1 as LaserBodyLook2D.Preset)
+		factory.spawn_laser(beam, [Transform2D(0.4 + 0.02 * i, Vector2(60 + 210 * (i % 6), 50 + 170 * (i / 6)))])
+
+
+func _same(hdr: bool, place: Transform2D, what: String) -> void:
 	_new_world(place)
-	if is_lightning:
+	if what == "lightning":
 		_lightning()
+	elif what == "beams":
+		_beams()
 	else:
 		await _everything()
 	await _frames(4)
@@ -240,7 +254,7 @@ func _same(hdr: bool, place: Transform2D, is_lightning: bool) -> void:
 	factory.y_sort_bullets = true
 	await _frames(3)
 	var after := await _picture()
-	var name := "%s_%s_%s" % ["lightning" if is_lightning else "same", hdr, place != Transform2D()]
+	var name := "%s_%s_%s" % [what, hdr, place != Transform2D()]
 	_save(before, name + "_off")
 	_save(after, name + "_on")
 	var worst := 0.0
@@ -257,8 +271,8 @@ func _same(hdr: bool, place: Transform2D, is_lightning: bool) -> void:
 				worst = diff
 				at = Vector2i(x, y)
 	# A turned node is one more matrix: edges may round to the other side. The
-	# texture of an arc spreads a little evener over more pieces.
-	var allowed := 2500 if is_lightning else (150 if place != Transform2D() else 20)
+	# texture of an arc or a widening jet spreads a little evener over more pieces.
+	var allowed := 2500 if what != "same" else (150 if place != Transform2D() else 20)
 	print("%s: %d pixels differ, the most by %.3f at %s" % [name, off, worst, at])
 	wrong += off if off > allowed else 0
 	await _drop_world()

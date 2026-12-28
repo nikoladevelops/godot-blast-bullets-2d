@@ -12,6 +12,7 @@
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "core/cached_string_names2d.hpp"
+#include "core/cosmetic_rng2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/graze_targets2d.hpp"
 #include "core/live_object2d.hpp"
@@ -858,7 +859,7 @@ void LaserVolley2D::play_effects(int event, const Vector2 &pos, int beam) {
 	const Array &entries = d->effects;
 	for (int64_t i = 0; i < entries.size(); ++i) {
 		const LaserEffectData2D *entry = live_object2d<LaserEffectData2D>(entries[i]);
-		if (entry == nullptr || !entry->enabled || entry->trigger != event || entry->effect.is_null()) {
+		if (entry == nullptr || !entry->enabled || entry->trigger != event || (entry->effect.is_null() && entry->burst.is_null())) {
 			continue;
 		}
 		const bool laser_wide = beam < 0 || beam >= (int)beams.size();
@@ -873,7 +874,10 @@ void LaserVolley2D::play_effects(int event, const Vector2 &pos, int beam) {
 			const real_t tip_angle = n >= 2 ? (b.points[n - 1] - b.points[n - 2]).angle() : muzzle_angle;
 			Vector2 at;
 			real_t angle = 0.0;
-			if (entry->at == LaserEffectData2D::AT_MUZZLE || (entry->at == LaserEffectData2D::AT_EVENT && laser_wide && (event == LaserEffectData2D::LASER_EFFECT_ON_CHARGE || event == LaserEffectData2D::LASER_EFFECT_ON_FIRE))) {
+			if (entry->at == LaserEffectData2D::AT_BODY && n >= 2) {
+				at = point_along2d(b.points, CosmeticRng2D::randf());
+				angle = polyline_angle_at2d(b.points, at);
+			} else if (entry->at == LaserEffectData2D::AT_MUZZLE || (entry->at == LaserEffectData2D::AT_EVENT && laser_wide && (event == LaserEffectData2D::LASER_EFFECT_ON_CHARGE || event == LaserEffectData2D::LASER_EFFECT_ON_FIRE))) {
 				at = muzzle;
 				angle = muzzle_angle;
 			} else if (entry->at == LaserEffectData2D::AT_TIP || laser_wide) {
@@ -887,7 +891,19 @@ void LaserVolley2D::play_effects(int event, const Vector2 &pos, int beam) {
 				continue;
 			}
 			// Queued, played right after this laser's tick (no user code here).
-			factory->queue_laser_effect(entry->effect, Transform2D(entry->align_to_beam ? angle : (real_t)0.0, at), event, get_instance_id(), (int)life_id, k, data->y_sort_offset);
+			BulletFactory2D::PendingLaserEffect2D effect;
+			effect.layer = entry->effect;
+			effect.burst = entry->burst;
+			effect.burst_size = entry->burst_size;
+			effect.burst_color = entry->burst_color;
+			effect.z_index = get_z_index();
+			effect.at = Transform2D(entry->align_to_beam ? angle : (real_t)0.0, at);
+			effect.event = event;
+			effect.laser_id = get_instance_id();
+			effect.life_id = (int)life_id;
+			effect.beam = k;
+			effect.y_sort_offset = data->y_sort_offset;
+			factory->queue_laser_effect(std::move(effect));
 		}
 	}
 }

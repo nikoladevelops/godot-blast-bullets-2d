@@ -673,6 +673,11 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	if (aims_at_targets()) {
 		assign_targets(laser, resolve_laser_targets());
 	}
+	if (auto_fire_in_progress && fires_burning_shots()) {
+		laser->set_active_time_left(0.0); // until put_out
+		burning_id = laser->get_instance_id();
+		burning_life = laser->get_life_id();
+	}
 	const int shot_number = cadence.count_shot();
 	const int beams = laser->get_beam_count();
 	const uint32_t cadence_before = cadence.serial;
@@ -682,7 +687,27 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	return result;
 }
 
+bool LaserSpawner2D::fires_burning_shots() const {
+	return keep_burning && laser_data.is_valid() && laser_data->type == LaserData2D::LASER_BEAM;
+}
+
+LaserVolley2D *LaserSpawner2D::burning_laser() const {
+	LaserVolley2D *laser = burning_id != 0 ? Object::cast_to<LaserVolley2D>(ObjectDB::get_instance(ObjectID(burning_id))) : nullptr;
+	const bool lit = laser != nullptr && laser->get_life_id() == burning_life && laser->is_laser_active() && laser->get_phase() < LaserVolley2D::PHASE_FADING;
+	return lit && laser->owner_spawner_id == get_instance_id() && !laser->is_queued_for_deletion() ? laser : nullptr;
+}
+
+void LaserSpawner2D::put_out() {
+	if (LaserVolley2D *laser = burning_laser()) {
+		laser->end_laser(true); // no user code
+	}
+	burning_id = 0;
+}
+
 bool LaserSpawner2D::needs_process_owned() const {
+	if (burning_id != 0) {
+		return true;
+	}
 	// The Mouse and the Turret are read every frame; every other source (a Global Position
 	// too: a script may move it) is re-picked on the retarget interval.
 	if (laser_target_source == LASER_TARGET_NONE || !(reads_target_every_frame() || laser_retarget_interval_sec > 0.0)) {
@@ -704,6 +729,12 @@ bool LaserSpawner2D::needs_process_owned() const {
 }
 
 bool LaserSpawner2D::process_owned(double delta) {
+	if (burning_id != 0) {
+		const LaserVolley2D *laser = burning_laser();
+		if (laser == nullptr || !fires_burning_shots() || !cadence.shooting_enabled || held_by_turret() || laser->get_laser_data() != laser_data) {
+			put_out();
+		}
+	}
 	// retarget_live_lasers picks the aiming lasers by their own data (and
 	// resolves nothing while none aims).
 	if (laser_target_source == LASER_TARGET_NONE) {
@@ -728,6 +759,7 @@ void LaserSpawner2D::restart_owned_clocks() {
 }
 
 void LaserSpawner2D::on_predelete_owned(BulletFactory2D *factory) {
+	put_out(); // whatever becomes of its lasers: this one had no end of its own
 	if (factory == nullptr) {
 		return;
 	}
@@ -763,6 +795,9 @@ real_t LaserSpawner2D::preview_beam_width() const {
 void LaserSpawner2D::append_payload_warnings(PackedStringArray &r_warnings) const {
 	if (laser_data.is_null()) {
 		r_warnings.push_back("laser_data is empty: the spawner fires nothing. Assign a LaserData2D.");
+	}
+	if (keep_burning && laser_data.is_valid() && laser_data->type != LaserData2D::LASER_BEAM) {
+		r_warnings.push_back("keep_burning works with a Beam only: laser_data's type fires shot by shot.");
 	}
 	modifiers.append_warnings(r_warnings);
 }
@@ -803,7 +838,7 @@ String LaserSpawner2D::aim_mismatch_warning() const {
 	if (aims && laser_target_source == LASER_TARGET_NONE) {
 		return "laser_data aims with Track or Lock On but laser_target_source is None: the beams keep their pattern direction.";
 	}
-	if (!aims && laser_target_source != LASER_TARGET_NONE) {
+	if (!aims && laser_target_source != LASER_TARGET_NONE && laser_data->get_instance_id() != weapon_data_id) {
 		return "laser_target_source is set but laser_data aims along the pattern: set its aim to Track or Lock On to use the targets.";
 	}
 	return String();
@@ -916,7 +951,15 @@ void LaserSpawner2D::_bind_methods() {
 	};
 	bind_spawner_group(cls, SPAWNER_GROUP_SETUP);
 	ADD_GROUP("Lasers", "");
+	// Editor only (never saved): choosing a weapon writes its settings.
+	ClassDB::bind_method(D_METHOD("choose_weapon", "weapon"), &LaserSpawner2D::choose_weapon);
+	ClassDB::bind_method(D_METHOD("get_weapon_preset"), &LaserSpawner2D::get_weapon_preset);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "weapon_preset", PROPERTY_HINT_ENUM, weapon_menu2d(laser_weapons2d()), PROPERTY_USAGE_EDITOR), "choose_weapon", "get_weapon_preset");
+	ClassDB::bind_method(D_METHOD("apply_weapon_preset", "weapon", "color"), &LaserSpawner2D::apply_weapon_preset, DEFVAL(Color(0, 0, 0, 0)));
+	ClassDB::bind_static_method("LaserSpawner2D", D_METHOD("get_weapon_preset_names"), &LaserSpawner2D::get_weapon_preset_names);
+	ClassDB::bind_static_method("LaserSpawner2D", D_METHOD("get_weapon_preset_settings", "weapon", "color"), &LaserSpawner2D::get_weapon_preset_settings, DEFVAL(Color(0, 0, 0, 0)));
 	LASER_SPAWNER_BIND(laser_data, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "LaserData2D")
+	LASER_SPAWNER_BIND(keep_burning, BOOL, PROPERTY_HINT_NONE, "")
 	LASER_SPAWNER_BIND(modifiers, ARRAY, PROPERTY_HINT_ARRAY_TYPE, "LaserModifiers2D")
 	LASER_SPAWNER_BIND(orphaned_lasers, INT, PROPERTY_HINT_ENUM, "Fade Out,Keep Firing,Hand To Factory,Remove")
 	LASER_SPAWNER_BIND(max_live_lasers, INT, PROPERTY_HINT_RANGE, "0,64,1,or_greater")
@@ -1002,6 +1045,18 @@ void LaserSpawner2D::_bind_methods() {
 			PropertyInfo(Variant::OBJECT, "zone", PROPERTY_HINT_RESOURCE_TYPE, "GrazeZone2D"),
 			PropertyInfo(Variant::INT, "deepest_ring_index")));
 
+	BIND_ENUM_CONSTANT(WEAPON_NONE);
+	BIND_ENUM_CONSTANT(WEAPON_LASER_RIFLE);
+	BIND_ENUM_CONSTANT(WEAPON_LASER_BEAM);
+	BIND_ENUM_CONSTANT(WEAPON_FLAME_JET);
+	BIND_ENUM_CONSTANT(WEAPON_FREEZE_RAY);
+	BIND_ENUM_CONSTANT(WEAPON_WATER_JET);
+	BIND_ENUM_CONSTANT(WEAPON_ACID_STREAM);
+	BIND_ENUM_CONSTANT(WEAPON_TESLA_COIL);
+	BIND_ENUM_CONSTANT(WEAPON_RAIL_GUN);
+	BIND_ENUM_CONSTANT(WEAPON_DEATH_RAY);
+	BIND_ENUM_CONSTANT(WEAPON_PLASMA_SNAKE);
+	BIND_ENUM_CONSTANT(WEAPON_PRISM);
 	BIND_ENUM_CONSTANT(ORPHANED_LASERS_FADE_OUT);
 	BIND_ENUM_CONSTANT(ORPHANED_LASERS_KEEP_FIRING);
 	BIND_ENUM_CONSTANT(ORPHANED_LASERS_HAND_TO_FACTORY);
@@ -1017,5 +1072,41 @@ void LaserSpawner2D::_bind_methods() {
 }
 
 #undef LASER_SPAWNER_BIND
+
+// ---- Weapons -----------------------------------------------------------------------
+
+const std::vector<WeaponPreset2D> &LaserSpawner2D::weapon_list() const {
+	return laser_weapons2d();
+}
+
+void LaserSpawner2D::keep_own_wiring(Dictionary &r_settings) {
+	const Ref<LaserData2D> laser = r_settings["laser_data"];
+	if (laser_data.is_valid()) {
+		laser->set_collision_mask(laser_data->get_collision_mask());
+		laser->set_collide_with_bodies(laser_data->get_collide_with_bodies());
+		laser->set_collide_with_areas(laser_data->get_collide_with_areas());
+		laser->set_wall_mask(laser_data->get_wall_mask());
+		laser->set_custom_data(laser_data->get_custom_data());
+		laser->set_ignore_despawn_bounds(laser_data->get_ignore_despawn_bounds());
+		laser->set_z_index(laser_data->get_z_index());
+		laser->set_y_sort_offset(laser_data->get_y_sort_offset());
+	}
+	weapon_data_id = laser->get_instance_id();
+	// Under a turret a weapon that looks for its target takes the turret's; one
+	// that shoots straight needs none.
+	const bool aims = laser->get_aim() != LaserData2D::LASER_AIM_PATTERN;
+	const LaserTargetSource taken = aims ? LASER_TARGET_NONE : LASER_TARGET_TURRET;
+	if (laser_target_source == taken && BulletTurret2D::above(*this) != nullptr) {
+		r_settings["laser_target_source"] = aims ? LASER_TARGET_TURRET : LASER_TARGET_NONE;
+	}
+}
+
+PackedStringArray LaserSpawner2D::get_weapon_preset_names() {
+	return weapon_names2d(laser_weapons2d());
+}
+
+Dictionary LaserSpawner2D::get_weapon_preset_settings(Weapon weapon, const Color &color) {
+	return weapon_settings2d(laser_weapons2d(), weapon, color, "LaserSpawner2D");
+}
 
 } // namespace BlastBullets2D

@@ -42,7 +42,7 @@ const FEATURES := [
 	"sound",
 	# spawner
 	"burst", "telegraph", "spin", "muzzle_offset", "pattern_list", "spawner_movement", "max_live_bullets", "modifiers",
-	"turret", "shape_burst", "escort",
+	"turret", "shape_burst", "escort", "weapon",
 ]
 ## A feature that only works with others on.
 const NEEDS := {"orbit": ["homing"], "retarget": ["homing"], "inherited_velocity": ["spawner_movement"]}
@@ -85,6 +85,8 @@ var formation: BulletFormation2D
 var shield: BulletZone2D # "zone": it reflects
 var turret: BulletTurret2D
 var coils: Array = [] # "lightning" jumps along them
+var jet: LaserSpawner2D # "weapon": a beam that burns while it shoots
+var gun: BulletSpawner2D # "weapon": shoots once in between
 var sorted_world: Node2D # "y_sort": enemies among the bullets
 var sort_probe: YSortProbe
 var volleys: Array = [] # every volley seen (fired, split, converted)
@@ -176,6 +178,9 @@ func _build_world() -> void:
 		world.add_child(area)
 	if has("ccd"): # far thinner than one tick of flight
 		world.add_child(_body(Vector2(0, -60), Vector2(6000, 2), 4)) # layer 3
+	if has("weapon"): # layer 6: only the jet's, which turns past it
+		var post := _body(Vector2(20, 45), Vector2(20, 20), 32)
+		world.add_child(post)
 	if has("lightning"):
 		for at: Vector2 in [Vector2(90, 20), Vector2(130, -10), Vector2(170, 20)]:
 			var coil := Area2D.new()
@@ -514,6 +519,26 @@ func _configure() -> void:
 				var carrier: BulletVolley2D = factory.spawn_volley(B.make_volley_data(1, 100.0, 0.5))
 				volleys.append(carrier)
 				_stat("carried", v.escort_bullets(carrier, brief)))
+	if has("weapon"):
+		jet = LaserSpawner2D.new()
+		jet.set_shooting_enabled(false)
+		jet.position = Vector2(-40, 0)
+		t.add(jet)
+		jet.set_bullet_factory(factory)
+		var burning := [LaserSpawner2D.WEAPON_FLAME_JET, LaserSpawner2D.WEAPON_FREEZE_RAY, LaserSpawner2D.WEAPON_WATER_JET, LaserSpawner2D.WEAPON_LASER_BEAM]
+		jet.apply_weapon_preset(burning[seed_value % 4], Color.CYAN if seed_value % 2 else Color.TRANSPARENT)
+		jet.laser_data.collision_mask = 4 | 32
+		jet.laser_hit.connect(func(_target, _l, _b, _at) -> void: _stat("jet_hits"))
+		jet.laser_fired.connect(func(l, _n) -> void:
+			_stat("jet_shots")
+			lasers.append(l))
+		gun = BulletSpawner2D.new()
+		gun.set_shooting_enabled(false)
+		t.add(gun)
+		gun.set_bullet_factory(factory)
+		gun.volley_fired.connect(func(v, _n) -> void:
+			_stat("gun_shots")
+			volleys.append(v))
 	if has("emitter"):
 		# Every flying bullet fires a small template's ring twice.
 		var tpl := BulletSpawner2D.new()
@@ -748,6 +773,18 @@ func _act(frame: int) -> void:
 				_check_moved_now("after a parked wake", [[v, 0]])
 	if has("retarget") and t2 != null:
 		t2.position += Vector2(2, 1)
+	if has("weapon"):
+		if frame in [10, 60]: # one laser burns from the first to the second
+			jet.shooting_enabled = frame == 10
+		if frame == 50 and is_instance_valid(lasers.back()):
+			_stat("jet_paints", (jet.get_live_lasers()[0] as LaserVolley2D).debug_get_body_look(1.0).get("points", []).size() if not jet.get_live_lasers().is_empty() else 0)
+		jet.rotation += 0.02
+		if frame in [20, 45, 70]:
+			gun.apply_weapon_preset(1 + (seed_value * 3 + frame) % 20 as BulletSpawner2D.Weapon)
+			gun.bullet_random_seed = seed_value
+			gun.spawn_data.collision_mask = 4
+			gun.homing_enabled = false
+			gun.shoot_once()
 	if has("orphan") and frame == 50 and is_instance_valid(spawner):
 		spawner.queue_free()
 		_stat("orphaned")
@@ -781,6 +818,8 @@ func _evidence(f: String) -> String:
 			ok = int(c.get("disable:hit", 0)) > 0 and int(stats.get("went_through", 0)) == 0
 		"lightning":
 			ok = range(3).all(func(i: int) -> bool: return int(stats.get("struck:%d" % i, 0)) == int(stats.get("fired", -1)))
+		"weapon":
+			ok = int(stats.get("jet_shots", 0)) == 1 and int(stats.get("jet_paints", 0)) > 0 and int(stats.get("jet_hits", 0)) > 1 and int(stats.get("gun_shots", 0)) == 3
 		"turret":
 			ok = int(stats.get("locks", 0)) > 0 and int(stats.get("fired", 0)) == 3 and int(stats.get("fired_off_target", 0)) == 0
 		"retarget":

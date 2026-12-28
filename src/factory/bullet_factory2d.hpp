@@ -631,6 +631,8 @@ public:
 	LookRenderer2D &look_renderer();
 	void look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost); // runs no user code
 	bool play_burst(const Ref<LookBurst2D> &burst, const Vector2 &position, double rotation = 0.0, const Vector2 &size = Vector2(32, 32), const Vector2 &velocity = Vector2(), const Color &color = Color(1, 1, 1, 1), int z_index = 0);
+	// play_burst after its checks (user code inside).
+	bool throw_burst(const Ref<LookBurst2D> &burst, const Transform2D &pose, const Vector2 &size, const Vector2 &velocity, const Color &color, int z_index, double y_sort_offset);
 	bool look_sweep_begins(double delta, const bool &alive); // false: the sweep stops
 	void look_sweep_ends();
 	void drop_looks();
@@ -646,6 +648,10 @@ public:
 	// never runs user code between resolving a target and emitting it.
 	struct PendingLaserEffect2D {
 		Ref<EffectLayerData2D> layer;
+		Ref<LookBurst2D> burst;
+		double burst_size = 32.0;
+		Color burst_color = Color(1, 1, 1, 1);
+		int z_index = 0;
 		Transform2D at;
 		int event = 0;
 		uint64_t laser_id = 0;
@@ -654,9 +660,12 @@ public:
 		double y_sort_offset = 0.0;
 	};
 	std::vector<PendingLaserEffect2D> pending_laser_effects;
-	void queue_laser_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, int event, uint64_t laser_id, int life_id, int beam, double y_sort_offset) {
-		pending_laser_effects.push_back({ layer, at, event, laser_id, life_id, beam, y_sort_offset });
-	}
+	double laser_clock_sec = 0.0;
+	double laser_clock_step = 0.0;
+	void queue_laser_effect(PendingLaserEffect2D &&effect) { pending_laser_effects.push_back(std::move(effect)); }
+	// The time LaserBodyLook2D's pictures show: bullet time, going on while any
+	// laser is in the world. `fraction`: between the last sweep and this one.
+	double laser_picture_sec(double fraction) const { return laser_clock_sec - (1.0 - Math::clamp(fraction, 0.0, 1.0)) * laser_clock_step; }
 	// Plays the queued laser effects (user code inside). False: this factory
 	// was freed by it.
 	bool flush_laser_effects();

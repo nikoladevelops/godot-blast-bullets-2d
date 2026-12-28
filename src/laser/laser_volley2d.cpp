@@ -122,6 +122,8 @@ bool LaserVolley2D::apply_looks(const LaserData2D &d, bool force) {
 				configure_look_layers();
 				lightning_layer.look = d.lightning;
 				configure_lightning();
+				body_layer.look = d.body_look;
+				configure_body_look();
 			}
 			if (material_changed) {
 				applied_material = d.body_material;
@@ -232,8 +234,36 @@ void LaserVolley2D::configure_lightning() {
 	}
 }
 
+// Where in the picture a laser's beams start.
+static double picture_place(uint32_t roll) {
+	return (double)(roll % 4096u) * 0.173;
+}
+
+void LaserVolley2D::configure_body_look() {
+	BodyLookLayer2D &layer = body_layer;
+	layer.material = layer.look.is_valid() ? Ref<Material>(layer.look->material_in_use()) : Ref<Material>();
+	if (layer.look.is_valid() && !layer.item.is_valid()) {
+		RenderingServer *rs = RenderingServer::get_singleton();
+		layer.item = rs->canvas_item_create();
+		rs->canvas_item_set_parent(layer.item, get_canvas_item());
+		rs->canvas_item_set_draw_index(layer.item, -2); // the lightning is at -1
+		layer.place = picture_place(CosmeticRng2D::next_u32());
+	}
+	if (layer.look.is_valid() && owner_spawner_id != 0) {
+		// Beams of one spawner that take over from each other show one picture
+		// that goes on.
+		layer.place = picture_place((uint32_t)((owner_spawner_id * 0x9E3779B97F4A7C15ull) >> 40));
+	}
+	if (layer.item.is_valid()) {
+		configure_canvas_item(layer.item, layer.material);
+	}
+}
+
 void LaserVolley2D::clear_look_layers() {
 	RenderingServer *rs = RenderingServer::get_singleton();
+	if (body_layer.item.is_valid()) {
+		rs->canvas_item_clear(body_layer.item);
+	}
 	if (lightning_layer.item.is_valid()) {
 		rs->canvas_item_clear(lightning_layer.item);
 	}
@@ -251,6 +281,10 @@ void LaserVolley2D::free_look_layers() {
 		rs->free_rid(lightning_layer.item);
 	}
 	lightning_layer = LightningLayer2D();
+	if (body_layer.item.is_valid()) {
+		rs->free_rid(body_layer.item);
+	}
+	body_layer = BodyLookLayer2D();
 	for (LookLayer2D &layer : look_layers) {
 		if (layer.item.is_valid()) {
 			rs->free_rid(layer.item);
@@ -393,6 +427,8 @@ void LaserVolley2D::release_life() {
 		lightning_layer.look.unref();
 		lightning_layer.seed = 0;
 		configure_lightning();
+		body_layer.look.unref();
+		configure_body_look();
 		clear_look_layers();
 		++graze_generation;
 		graze_zones.clear();
@@ -1549,6 +1585,7 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("debug_get_look_draws", "fraction"), &LaserVolley2D::debug_get_look_draws, DEFVAL(-1.0));
 	ClassDB::bind_method(D_METHOD("debug_get_look_layers"), &LaserVolley2D::debug_get_look_layers);
 	ClassDB::bind_method(D_METHOD("debug_get_lightning", "fraction"), &LaserVolley2D::debug_get_lightning, DEFVAL(-1.0));
+	ClassDB::bind_method(D_METHOD("debug_get_body_look", "fraction"), &LaserVolley2D::debug_get_body_look, DEFVAL(-1.0));
 	ClassDB::bind_method(D_METHOD("get_inherited_velocity"), &LaserVolley2D::get_inherited_velocity);
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &LaserVolley2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "time_scale"), &LaserVolley2D::set_time_scale);

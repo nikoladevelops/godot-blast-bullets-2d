@@ -70,6 +70,8 @@ func _ready() -> void:
 		"zone": _snap_zone,
 		"turret": _snap_turret,
 		"look": _snap_look,
+		"laser_look": _snap_laser_look,
+		"weapons": _snap_weapons,
 		"escort": _snap_escort,
 		"y_sort": _snap_y_sort,
 		"lasers": _snap_lasers,
@@ -592,7 +594,7 @@ func _probe_setters(section: String, label: String, obj: Object) -> void:
 		if (usage & PROPERTY_USAGE_EDITOR) == 0 or (usage & (PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_CATEGORY)) != 0:
 			continue
 		var pname: String = p["name"]
-		if pname in ["shooting_enabled", "process_mode", "visible", "physics_interpolation_mode"]:
+		if pname in ["shooting_enabled", "process_mode", "visible", "physics_interpolation_mode", "weapon_preset"]: # (a weapon sets all the others)
 			continue
 		var old: Variant = obj.get(pname)
 		for v in _probes(int(p["type"])):
@@ -1684,6 +1686,60 @@ func _snap_look(section: String) -> void:
 		factory.reset()
 	factory.queue_free()
 	await get_tree().process_frame
+
+
+## Every look of a laser's body: shader, colors, uniforms, the mesh of a beam, a
+## bolt and a snake in flight.
+func _snap_laser_look(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for id in range(1, LaserBodyLook2D.get_preset_names().size()):
+		for kind in 3:
+			factory.debug_seed_cosmetic_rng(7)
+			var data := _snap_laser(kind, 200.0)
+			data.body_look = LaserBodyLook2D.create_preset(id as LaserBodyLook2D.Preset, Color.TRANSPARENT if id % 2 else Color.ORANGE)
+			var laser: LaserVolley2D = factory.spawn_laser(data, [Transform2D(0.4, Vector2(30, -20))] as Array[Transform2D])
+			for step in 12:
+				factory.debug_advance_time(TRACE_STEP)
+			var drawn := laser.debug_get_body_look(1.0)
+			var paint: ShaderMaterial = drawn.material
+			drawn.erase("material")
+			var given: Array = [paint.shader.code.sha256_text()]
+			for uniform: Dictionary in paint.shader.get_shader_uniform_list():
+				var value: Variant = paint.get_shader_parameter(uniform.name)
+				given.append([uniform.name, (value as Texture2D).get_image().get_data() if value is Texture2D else null if value is Object else value])
+			_rec(section, "preset_%d.kind_%d" % [id, kind], [given, drawn])
+			factory.reset()
+	factory.queue_free()
+	await get_tree().process_frame
+
+
+## A value with every resource in it spelled out: its class and stored properties.
+func _spelled(value: Variant) -> Variant:
+	if value is Resource:
+		var stored := {"class": (value as Resource).get_class()}
+		for p in (value as Resource).get_property_list():
+			if p.usage & PROPERTY_USAGE_STORAGE and not String(p.name).begins_with("resource_") and p.name != "script":
+				stored[p.name] = _spelled((value as Resource).get(p.name))
+		return stored
+	if value is Array:
+		return (value as Array).map(_spelled)
+	return value
+
+
+## What every ready-made weapon sets, and its first shots.
+func _snap_weapons(section: String) -> void:
+	for lasers: bool in [false, true]:
+		var names := LaserSpawner2D.get_weapon_preset_names() if lasers else BulletSpawner2D.get_weapon_preset_names()
+		_rec(section, "names.%s" % lasers, names)
+		for weapon in range(1, names.size()):
+			var settings: Dictionary = LaserSpawner2D.get_weapon_preset_settings(weapon, Color.ORANGE if weapon % 2 else Color.TRANSPARENT) if lasers else BulletSpawner2D.get_weapon_preset_settings(weapon, Color.ORANGE if weapon % 2 else Color.TRANSPARENT)
+			var plain := {}
+			for key: String in settings:
+				plain[key] = _spelled(settings[key])
+			_rec(section, "%s.settings" % names[weapon], plain)
 
 
 ## Escorts around two bullets that turn, hunting two runners, until one leader

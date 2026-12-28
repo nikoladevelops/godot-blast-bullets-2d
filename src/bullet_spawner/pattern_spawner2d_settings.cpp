@@ -234,6 +234,45 @@ void PatternSpawner2D::restore_settings() {
 	end_pattern_batch();
 }
 
+bool PatternSpawner2D::arm_with_weapon(int weapon, const Color &color) {
+	Dictionary settings = weapon_settings2d(weapon_list(), weapon, color, get_class(), ", keeping the old value");
+	if (settings.is_empty()) {
+		return false;
+	}
+	keep_own_wiring(settings);
+	return apply_settings(settings) == settings.size();
+}
+
+void PatternSpawner2D::use_weapon_menu(int weapon) {
+	if (!Engine::get_singleton()->is_editor_hint()) {
+		if (weapon != 0) {
+			arm_with_weapon(weapon, Color(0, 0, 0, 0));
+		}
+		return;
+	}
+	// The editor's undo sets the menu back to 0: what the choice replaced is
+	// kept here, not in what restore_settings knows (a tool script's own).
+	const Dictionary known = settings_baseline.duplicate();
+	settings_baseline.clear();
+	bool done = false;
+	if (weapon != 0) {
+		done = arm_with_weapon(weapon, Color(0, 0, 0, 0));
+		if (done) {
+			replaced_weapons.push_back(settings_baseline.duplicate());
+		}
+	} else if (!replaced_weapons.empty()) {
+		const Dictionary before = replaced_weapons.back();
+		replaced_weapons.pop_back();
+		apply_settings(before);
+		done = true;
+	}
+	settings_baseline.clear();
+	settings_baseline.merge(known);
+	if (done) {
+		notify_property_list_changed(); // the menu offers a choice again
+	}
+}
+
 bool PatternSpawner2D::has_applied_settings() const {
 	return !settings_baseline.is_empty();
 }

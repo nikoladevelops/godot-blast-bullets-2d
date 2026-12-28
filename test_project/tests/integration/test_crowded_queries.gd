@@ -275,3 +275,61 @@ func test_a_wall_muffles_a_sound_behind_a_line_of_bullets(count: int = use_param
 	assert_almost_eq(float((busy_voices()[0] as Dictionary)["volume_db"]), -12.0, 0.05, "muffled behind %d bullets" % count)
 	factory.stop_sounds()
 	await idle(1)
+
+
+## Bullets as large as a map (`reach` px) or with a few of them light years
+## away: no cut makes a query meet fewer of them, so none is looked for (a beam
+## was once cut into billions of 16 px pieces).
+func _hopeless_crowd(kind: String) -> void:
+	var data := H.make_still_data(1500)
+	var poses: Array[Transform2D] = []
+	for i in 1500:
+		poses.append(Transform2D(0.0, Vector2(fposmod(i * 7.3, 300.0), fposmod(i * 3.7, 300.0) - 150.0)))
+	data.collision_layer = 1
+	data.collision_mask = 0
+	if kind == "huge":
+		var shape := CircleShape2D.new()
+		shape.radius = 1.0e9
+		data.collision_shape = shape
+		for i in range(0, 1500, 2):
+			poses[i].origin.y = 1.0e9 # these end right along the x axis
+	data.transforms = poses
+	factory.spawn_volley(data)
+	if kind == "far":
+		var points := PackedVector2Array()
+		for i in 5000:
+			points.append(Vector2.from_angle(i * 0.7) * i * 2.0e8)
+		_cloud(5000, points, 1)
+
+
+func test_a_crowd_no_cut_can_thin_out_never_freezes_a_laser(kind: String = use_parameters(["huge", "far"])) -> void:
+	make_wall(Vector2(1.0e6, 0), Vector2(20, 400), 16)
+	_named(make_area(Vector2(200, 0), Vector2(20, 60)), "Enemy")
+	_hopeless_crowd(kind)
+	await idle(2)
+	var hits := _laser_hits()
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 1.0e7)
+	d.collision_mask = 4
+	d.wall_mask = 16
+	var laser := _fire(d)
+	var start := work_msec()
+	step_factory(3)
+	assert_lt(work_msec() - start, time_budget_ms(300), "three ticks of a beam 10000 screens long")
+	assert_eq(hits, ["Enemy"], "and it hits what stands on it")
+	assert_almost_eq(laser.get_beam_points(0)[-1].x, 1.0e6 - 10.0, 1.0, "up to the wall")
+
+
+func test_a_crowd_no_cut_can_thin_out_never_freezes_a_chain(kind: String = use_parameters(["huge", "far"])) -> void:
+	_named(make_area(Vector2(200, 0), Vector2(20, 60)), "A")
+	_named(make_area(Vector2(200, 5000), Vector2(20, 60)), "B")
+	_hopeless_crowd(kind)
+	await idle(2)
+	var hits := _laser_hits()
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 400.0)
+	d.chain_jumps = 1
+	d.chain_range = 1.0e6
+	_fire(d)
+	var start := work_msec()
+	step_factory(2)
+	assert_lt(work_msec() - start, time_budget_ms(300), "a jump over a range of 1000 screens")
+	assert_eq(hits, ["A", "B"], "to the next target")
