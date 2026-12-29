@@ -87,6 +87,13 @@ void BulletClash2D::set_radius_scale(real_t value) {
 	}
 }
 
+TypedArray<BulletStatus2D> BulletClash2D::get_gives_statuses() const { return gives_statuses; }
+void BulletClash2D::set_gives_statuses(const TypedArray<BulletStatus2D> &value) {
+	const TypedArray<BulletStatus2D> old = gives_statuses; // the last holder lets go at the end
+	gives_statuses = value;
+	emit_changed();
+}
+
 void BulletClash2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_response"), &BulletClash2D::get_response);
 	ClassDB::bind_method(D_METHOD("set_response", "value"), &BulletClash2D::set_response);
@@ -119,6 +126,10 @@ void BulletClash2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_radius_scale"), &BulletClash2D::get_radius_scale);
 	ClassDB::bind_method(D_METHOD("set_radius_scale", "value"), &BulletClash2D::set_radius_scale);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "radius_scale", PROPERTY_HINT_RANGE, "0.01,4,0.01,or_greater"), "set_radius_scale", "get_radius_scale");
+
+	ClassDB::bind_method(D_METHOD("get_gives_statuses"), &BulletClash2D::get_gives_statuses);
+	ClassDB::bind_method(D_METHOD("set_gives_statuses", "value"), &BulletClash2D::set_gives_statuses);
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "gives_statuses", PROPERTY_HINT_ARRAY_TYPE, vformat("%d/%d:BulletStatus2D", (int64_t)Variant::OBJECT, (int64_t)PROPERTY_HINT_RESOURCE_TYPE)), "set_gives_statuses", "get_gives_statuses");
 
 	BIND_ENUM_CONSTANT(CLASH_BOUNCE);
 	BIND_ENUM_CONSTANT(CLASH_DESTROY);

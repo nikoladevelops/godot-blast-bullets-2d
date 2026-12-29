@@ -66,10 +66,18 @@ void BulletVolley2D::tick(double delta) {
 	if (escort_ride != nullptr && (!prepare_escort_tick(delta) || !tick_may_continue(self_id) || !is_active)) {
 		return;
 	}
+	// 1d. Bullet statuses: advance clocks and queue bursts/endings (plain data,
+	// no user code; dispatched after the move).
+	if (statuses != nullptr) {
+		advance_statuses(delta);
+	}
 	// 2. Integration (no user code runs inside; homing reaches and grazes
 	// are queued).
 	const bool may_miss = prepare_target_stops();
 	move_bullets(delta);
+	if (statuses != nullptr) {
+		sync_status_paces();
+	}
 	// 2a. A bullet that would leave a target before a physics step saw it there
 	// stops at it (no user code: physics queries only).
 	if (may_miss) {
@@ -104,6 +112,12 @@ void BulletVolley2D::tick(double delta) {
 	// 3c. Escorts that broke away, came back or lost their leader (live).
 	if (escort_ride != nullptr && (!escort_events.empty() || escort_ride->members <= 0)) {
 		if (!dispatch_escort_events() || !tick_may_continue(self_id) || !is_active) {
+			return;
+		}
+	}
+	// 3d. Status bursts and timed-out statuses (live).
+	if (statuses != nullptr && (statuses->has_pending() || statuses->entries.empty())) {
+		if (!dispatch_status_events() || !tick_may_continue(self_id) || !is_active) {
 			return;
 		}
 	}
@@ -151,7 +165,7 @@ void BulletVolley2D::tick(double delta) {
 	}
 	// 7. Emitter bullets: records the shots that are due (no user code).
 	if (emitter_config != nullptr && is_active) {
-		emitter_tick();
+		emitter_tick(delta);
 	}
 }
 
@@ -222,6 +236,8 @@ struct BulletVolley2D::MoveTick2D {
 	bool may_be_held = false; // either of the two: one test per bullet
 	// Zones: what they do to each bullet this sweep (null = nothing).
 	const ZoneField2D *zone_field = nullptr;
+	// Status pace per bullet (null = 1.0 for every bullet).
+	const float *status_pace = nullptr;
 	// Flocking: this volley's slice of the factory's pass (null = no turn).
 	const Vector2 *flock_steer = nullptr;
 	const float *flock_crowd = nullptr; // 0..1 per bullet: separation's priority over homing
@@ -257,6 +273,7 @@ struct BulletVolley2D::BulletStep2D {
 	const BulletCurvesData2D *curves = nullptr; // per-bullet curves, null when none
 	Vector2 velocity_delta; // this tick's displacement
 	Vector2 pre_homing; // the heading before step_homing (flocking volleys only)
+	real_t pace = (real_t)1.0; // status speed_scale for this bullet this tick
 	// Culling only: every hitbox placed so far, and how many left or joined
 	// the space.
 	CollisionCull2D::Bounds cull_bounds;
@@ -269,6 +286,7 @@ struct BulletVolley2D::BulletStep2D {
 		direction_updated = false;
 		steering_deque = nullptr;
 		curves = nullptr;
+		pace = (real_t)1.0;
 	}
 };
 
@@ -480,6 +498,9 @@ void BulletVolley2D::move_bullets(double delta) {
 		if (zone_fields_sweep != 0 && bullet_factory != nullptr && zone_fields_sweep == bullet_factory->get_sweep_counter() && (int)zone_fields.size() >= amount_bullets) {
 			t.zone_field = zone_fields.data();
 		}
+		if (statuses != nullptr && (int)statuses->pace.size() >= amount_bullets) {
+			t.status_pace = statuses->pace.data();
+		}
 		if (flock_config != nullptr && flock_config->enabled && flock_config->flock.is_valid() && flock_view_current()) {
 			t.flock_steer = bullet_factory->get_flock_solver().steer_data() + flock_view.base;
 			t.flock_crowd = bullet_factory->get_flock_solver().crowding_data() + flock_view.base;
@@ -504,7 +525,7 @@ void BulletVolley2D::move_bullets(double delta) {
 		t.carries = given_attachments || !fx_trail_bakes.empty();
 		const bool turns = is_rotation_data_active || (adjust_direction_based_on_rotation && !rotate_only_textures) || is_wobble_feature_enabled || given_curves || t.shared_curves != nullptr;
 		const bool is_led = t.shared_homing || t.per_bullet_homing || t.orbiting || t.may_be_held || t.flock_steer != nullptr;
-		const bool is_pushed = given_patterns || t.shared_pattern || t.zone_field != nullptr || (gravity_active && t.gravity_window) || t.bounce || t.bounce_frames != nullptr;
+		const bool is_pushed = given_patterns || t.shared_pattern || t.zone_field != nullptr || t.status_pace != nullptr || (gravity_active && t.gravity_window) || t.bounce || t.bounce_frames != nullptr;
 		t.flies_straight = !turns && !is_led && !is_pushed;
 		return t;
 	}();
@@ -536,7 +557,7 @@ void BulletVolley2D::move_bullets(double delta) {
 				if (bullet_accelerate_speed(i, delta)) { // nothing else changes a velocity here
 					refresh_cached_velocity(i);
 				}
-				step_drag(t, i);
+				step_drag(delta, i);
 				continue;
 			}
 			if (i < 0 || i >= amount_bullets || !all_bullets_enabled_set.contains(i)) {
@@ -557,6 +578,23 @@ void BulletVolley2D::move_bullets(double delta) {
 			b.begin(i, all_cached_instance_transforms[i], all_cached_direction[i]);
 			// A formation or a leader moves it: nothing else steers it.
 			if (t.may_be_held && step_held_or_escorting(t, b)) {
+				step_place(t, b);
+				if (t.graze) {
+					step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
+				}
+				continue;
+			}
+			// Frozen by a status (pace 0): nothing steers, pulls or spins it;
+			// it can still be hit, grazed and culled.
+			b.pace = t.status_pace != nullptr ? (real_t)t.status_pace[i] : (real_t)1.0;
+			if (!(b.pace > (real_t)0.0)) {
+				if (t.orbiting && i < (int)all_orbiting_status.size() && all_orbiting_status[i] && i < (int)all_orbiting_data.size()) {
+					OrbitingData &o = all_orbiting_data[i];
+					if (o.is_locked_orbiting && o.rigid_follow && o.follow_mode != Anchored) {
+						o.is_locked_orbiting = false;
+					}
+				}
+				b.velocity_delta = Vector2();
 				step_place(t, b);
 				if (t.graze) {
 					step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
@@ -585,7 +623,7 @@ void BulletVolley2D::move_bullets(double delta) {
 			// steering (advance_movement_pattern measures |velocity_delta|,
 			// so the offset would stretch the pattern step instead of adding
 			// world-space drift).
-			b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)delta;
+			b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)(delta * (double)b.pace);
 			if (t.zone_field != nullptr) {
 				step_zone_field(t, b);
 			}
@@ -915,7 +953,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_homing(const MoveTick2D &t, BulletStep
 	if (deque == nullptr) {
 		return;
 	}
-	update_homing(*deque, i, t.delta, b.bullet_pos, b.target_pos);
+	update_homing(*deque, i, t.delta * (double)b.pace, b.bullet_pos, b.target_pos);
 	b.direction_updated = true;
 	b.steering_deque = deque;
 }
@@ -983,7 +1021,8 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_flock(const MoveTick2D &t, BulletStep2
 	const real_t fy = dir.y * sign * inv_heading;
 	// cross = |V| sin(phi): the sideways part of V (radians per second).
 	const real_t cross = fx * v.y - fy * v.x;
-	const real_t dt = (real_t)t.delta * t.flock_blend;
+	const double bdelta = t.delta * (double)b.pace;
+	const real_t dt = (real_t)bdelta * t.flock_blend;
 	real_t theta = cross * dt;
 	// |V| dt <= 1 can never turn past V (|sin phi| <= |phi|); beyond that the
 	// turn stops at V's direction.
@@ -993,18 +1032,20 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_flock(const MoveTick2D &t, BulletStep2
 			theta = phi;
 		}
 	}
-	if (t.flock_rate != nullptr) {
+	if (t.flock_rate != nullptr && bdelta > 0.0) {
 		// Turn inertia: the rate eases toward the rules' rate (a crowd whose
 		// push flips side every tick never makes the bullet vibrate).
-		const real_t wanted = theta / (real_t)t.delta;
+		const real_t wanted = theta / (real_t)bdelta;
+		const real_t rate_keep = b.pace == (real_t)1.0 ? t.flock_rate_keep : (real_t)Math::exp(-bdelta / (double)flock_view.turn_smoothing_sec);
 		real_t &rate = t.flock_rate[i];
-		rate = wanted + (rate - wanted) * t.flock_rate_keep;
-		theta = rate * (real_t)t.delta;
+		rate = wanted + (rate - wanted) * rate_keep;
+		theta = rate * (real_t)bdelta;
 	}
 	if (t.flock_max_turn > 0.0) {
-		theta = CLAMP(theta, -t.flock_max_turn, t.flock_max_turn);
-		if (t.flock_rate != nullptr) {
-			t.flock_rate[i] = theta / (real_t)t.delta; // no wind-up past the cap
+		const real_t max_turn = t.flock_max_turn * b.pace;
+		theta = CLAMP(theta, -max_turn, max_turn);
+		if (t.flock_rate != nullptr && bdelta > 0.0) {
+			t.flock_rate[i] = theta / (real_t)bdelta; // no wind-up past the cap
 		}
 	}
 	// A calm flock (or a zero-delta tick) changes nothing, bit for bit.
@@ -1198,7 +1239,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 // reflected heading.
 _ALWAYS_INLINE_ void BulletVolley2D::step_rotation(const MoveTick2D &t, BulletStep2D &b) {
 	const int i = b.i;
-	const double delta = t.delta;
+	const double delta = t.delta * (double)b.pace;
 	if (b.curves != nullptr && b.curves->rotation_speed_curve.is_valid()) {
 		bullet_accelerate_rotation_speed_using_curve(i, delta, b.curves);
 		update_rotation_using_curve(i, delta);
@@ -1243,9 +1284,10 @@ _NO_INLINE_ void BulletVolley2D::step_zone_field(const MoveTick2D &t, BulletStep
 	const int i = b.i;
 	const ZoneField2D &field = t.zone_field[i];
 	const bool orbit_locked = t.orbit_locked != nullptr && i < (int)t.orbit_locked->size() && (*t.orbit_locked)[i] && b.steering_deque != nullptr && !b.steering_deque->empty();
+	const double scale = (double)field.speed_scale * (double)b.pace;
 	if (field.pull != Vector2() && t.delta > 0.0 && !orbit_locked) {
 		const Vector2 old_dir = *b.direction;
-		const double time = t.delta * (double)field.speed_scale;
+		const double time = t.delta * scale;
 		const double x = (double)old_dir.x * all_cached_speed[i] + (double)field.pull.x * time;
 		const double y = (double)old_dir.y * all_cached_speed[i] + (double)field.pull.y * time;
 		const double speed = std::hypot(x, y);
@@ -1271,7 +1313,7 @@ _NO_INLINE_ void BulletVolley2D::step_zone_field(const MoveTick2D &t, BulletStep
 			refresh_cached_velocity(i);
 		}
 	}
-	b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)(t.delta * (double)field.speed_scale);
+	b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)(t.delta * scale);
 }
 
 // 6. MOVEMENT PATTERN, WIND, GRAVITY. The own pattern wins over the shared
@@ -1281,7 +1323,7 @@ _NO_INLINE_ void BulletVolley2D::step_zone_field(const MoveTick2D &t, BulletStep
 // integrates the fall speed (semi-implicit) inside its time window.
 _ALWAYS_INLINE_ void BulletVolley2D::step_pattern_and_forces(const MoveTick2D &t, BulletStep2D &b) {
 	const int i = b.i;
-	const double delta = t.zone_field == nullptr ? t.delta : t.delta * (double)t.zone_field[i].speed_scale;
+	const double delta = (t.zone_field == nullptr ? t.delta : t.delta * (double)t.zone_field[i].speed_scale) * (double)b.pace;
 	const bool orbit_locked = t.orbit_locked != nullptr && i < (int)t.orbit_locked->size() && (*t.orbit_locked)[i] && b.steering_deque != nullptr && !b.steering_deque->empty();
 	if (!orbit_locked) {
 		if (check_exists_bullet_movement_pattern_data(i)) {
@@ -1344,7 +1386,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_orbit(const MoveTick2D &t, BulletStep2
 	if (!all_orbiting_status[i]) {
 		return;
 	}
-	const double delta = t.delta;
+	const double delta = t.delta * (double)b.pace;
 	// RelockOnTargetChange watches identity, not distance: a new front
 	// target unlocks so the bullet re-acquires the ring around it; the same
 	// target moving keeps the lock.
@@ -1796,7 +1838,7 @@ _NO_INLINE_ void BulletVolley2D::graze_visit(int z, int bullet_index, const Vect
 // resumes where that bullet left off).
 _ALWAYS_INLINE_ void BulletVolley2D::step_speed(const MoveTick2D &t, BulletStep2D &b) {
 	const int i = b.i;
-	const double delta = t.delta;
+	const double delta = t.delta * (double)b.pace;
 	const bool curve_drives_speed = (b.curves != nullptr && b.curves->movement_speed_curve.is_valid()) || t.shared_speed;
 	if (b.curves != nullptr && b.curves->movement_speed_curve.is_valid()) {
 		bullet_accelerate_speed_using_curve(i, delta, b.curves);
@@ -1814,12 +1856,12 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_speed(const MoveTick2D &t, BulletStep2
 			refresh_cached_velocity(i);
 		}
 	}
-	step_drag(t, i);
+	step_drag(delta, i);
 }
 
-_ALWAYS_INLINE_ void BulletVolley2D::step_drag(const MoveTick2D &t, int i) {
+_ALWAYS_INLINE_ void BulletVolley2D::step_drag(double delta, int i) {
 	if (linear_drag > 0.0 && Math::is_finite(linear_drag) && !pickup_is_pulled(i)) {
-		const real_t keep = Math::max((real_t)0.0, (real_t)1.0 - linear_drag * (real_t)t.delta);
+		const real_t keep = Math::max((real_t)0.0, (real_t)1.0 - linear_drag * (real_t)delta);
 		all_cached_speed[i] *= keep;
 		refresh_cached_velocity(i);
 	}

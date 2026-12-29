@@ -70,7 +70,21 @@ void BulletVolley2D::emitter_on_wake(int bullet_index, bool fresh_life) {
 	emit_next_min = Math::min(emit_next_min, emit_next_at[bullet_index]);
 }
 
-void BulletVolley2D::emitter_tick() {
+void BulletVolley2D::emitter_tick(double delta) {
+	if (statuses != nullptr && delta > 0.0 && emit_next_at.size() == (size_t)amount_bullets) {
+		for (const BulletStatusEntry2D &entry : statuses->entries) {
+			if (entry.bullet < 0 || entry.bullet >= amount_bullets || !all_bullets_enabled_set.contains(entry.bullet)) {
+				continue;
+			}
+			const double rate = entry.stack.fire_rate_scale();
+			if (rate != 1.0) {
+				emit_next_at[(size_t)entry.bullet] += delta * (1.0 - rate);
+				if (rate > 0.0) {
+					emit_next_min = Math::min(emit_next_min, emit_next_at[(size_t)entry.bullet]);
+				}
+			}
+		}
+	}
 	if (life_age < emit_next_min && emit_rules_seen == BulletEmitterData2D::rules_epoch) {
 		return; // nobody is due and nothing was edited: two compares per tick
 	}
@@ -105,6 +119,11 @@ void BulletVolley2D::emitter_tick() {
 		if (max_shots > 0 && emit_shots[i] >= max_shots) {
 			continue; // done firing this life
 		}
+		const double rate = statuses != nullptr ? status_fire_rate_for(i) : 1.0;
+		if (!(rate > 0.0)) {
+			next = Math::min(next, due);
+			continue; // frozen emitter: fires nothing, does not catch up
+		}
 		if (due > life_age) {
 			next = Math::min(next, due);
 			continue;
@@ -112,7 +131,7 @@ void BulletVolley2D::emitter_tick() {
 		// One shot per bullet per tick: a hitch never fires a burst of
 		// catch-up shots, the schedule simply moves on. How late it is (this
 		// tick ended after it was due) times its bullets, at most an interval.
-		const double late = Math::min(life_age - due, interval);
+		const double late = Math::min((life_age - due) / rate, interval);
 		const int shot = emit_shots[i]++;
 		due += interval;
 		if (due <= life_age) {
@@ -150,7 +169,8 @@ void BulletVolley2D::emitter_tick() {
 		// its bullets then move from there for the time they are late.
 		Vector2 origin = pose.columns[2];
 		if (late > 0.0 && i < (int)all_cached_velocity.size()) {
-			const Vector2 back = all_cached_velocity[i] * (real_t)late;
+			const real_t pace = statuses != nullptr && i < (int)statuses->pace.size() ? (real_t)statuses->pace[(size_t)i] : (real_t)1.0;
+			const Vector2 back = all_cached_velocity[i] * (real_t)(late * (double)pace);
 			if (back.is_finite() && (origin - back).is_finite()) {
 				origin -= back;
 				request.overshoot_sec = time_factor > 0.0 ? late / time_factor : 0.0;

@@ -118,6 +118,7 @@ void BulletFactory2D::debug_bullet_leaves(const BulletVolley2D &volley, int bull
 		{ "collect", "collected" },
 		{ "pickup", "became a pickup" },
 		{ "reflect", "reflected" },
+		{ "status", "ended by a status" },
 	};
 	for (const auto &word : WORDS) {
 		if (std::strcmp(word.cause, cause) == 0) {

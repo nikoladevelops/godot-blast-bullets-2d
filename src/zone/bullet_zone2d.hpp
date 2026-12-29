@@ -1,5 +1,6 @@
 #pragma once
 
+#include "combat/bullet_status2d.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/node_preview2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
@@ -91,6 +92,8 @@ public:
 	void set_pickup(const Ref<BulletPickupData2D> &value);
 	NodePath get_collector_path() const { return settings.collector_path; }
 	void set_collector_path(const NodePath &value);
+	Ref<BulletStatus2D> get_bullet_status() const { return bullet_status; }
+	void set_bullet_status(const Ref<BulletStatus2D> &value);
 	Vector2 get_wind() const { return settings.wind; }
 	void set_wind(const Vector2 &value);
 	NODE_PREVIEW_DECLARATIONS2D()
@@ -161,6 +164,7 @@ private:
 	ZoneSettings2D settings;
 	Ref<BulletVolleyData2D> reflected_data;
 	Ref<BulletPickupData2D> pickup;
+	Ref<BulletStatus2D> bullet_status;
 	std::vector<Sight> sights;
 	int taken = 0;
 	bool refused = false;

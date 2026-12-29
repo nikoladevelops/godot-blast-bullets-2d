@@ -482,12 +482,13 @@ bool BulletHurtbox2D::give(const Ref<BulletStatus2D> &status, double duration_se
 	std::vector<Ref<BulletStatus2D>> ended;
 	Ref<BulletStatus2D> replaced;
 	const float seed = (float)CosmeticRng2D::randf();
-	const bool started = carrier.stack.add(status, duration_sec, strength, source_id, seed, ended, replaced) == StatusStack2D::Added::STARTED;
+	const bool started = carrier.stack.add(status, duration_sec, strength, source_id, seed, ended, replaced, false) == StatusStack2D::Added::STARTED;
+	const uint64_t started_token = started ? carrier.stack.all().back().token : 0;
 	if (started) {
 		carrier.look_again();
 	}
 	announce_ended(ended);
-	if (started) {
+	if (started && !dead && !is_queued_for_deletion() && carrier.stack.mark_announced(started_token)) {
 		emit_guarded2d(this, emit_guard, "status_started", status);
 	}
 	return true;
@@ -515,9 +516,9 @@ bool BulletHurtbox2D::add_status(const Ref<BulletStatus2D> &status, double durat
 bool BulletHurtbox2D::clear_status(const StringName &status_name) {
 	GuardedScope2D scope(this, emit_guard);
 	std::vector<Ref<BulletStatus2D>> ended;
-	carrier.stack.end([&](const BulletStatus2D &status) { return status.read().status_name == status_name; }, ended);
+	const bool cleared = carrier.stack.end([&](const BulletStatus2D &status) { return status.read().status_name == status_name; }, ended);
 	announce_ended(ended);
-	return !ended.empty();
+	return cleared;
 }
 
 void BulletHurtbox2D::clear_statuses() {

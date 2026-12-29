@@ -1606,6 +1606,22 @@
 				A bullet of this spawner split: [param children] is the new volley (owned by this spawner, already armed), spawned at [param position] where the parent died. [param cause] is one of the [code]BulletVolley2D.SPLIT_CAUSE_*[/code] constants and [param depth] the children's generation. Emitted once per parent after the factory sweep in which it died. An orphaned volley's splits are silent (like its hits) unless [member orphaned_volleys] handed it to the factory.
 			</description>
 		</signal>
+		<signal name="bullet_status_ended">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="status" type="BulletStatus2D" />
+			<description>
+				A status ended on one of this spawner's bullets (see [signal BulletFactory2D.bullet_status_ended]). With nothing connected here the event goes to the factory.
+			</description>
+		</signal>
+		<signal name="bullet_status_started">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="status" type="BulletStatus2D" />
+			<description>
+				A new status started on one of this spawner's bullets (see [signal BulletFactory2D.bullet_status_started]). With nothing connected here the event goes to the factory.
+			</description>
+		</signal>
 		<signal name="escort_broke_away">
 			<param index="0" name="volley" type="BulletVolley2D" />
 			<param index="1" name="bullet_index" type="int" />

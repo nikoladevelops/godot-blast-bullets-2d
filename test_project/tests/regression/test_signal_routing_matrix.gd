@@ -29,6 +29,7 @@ const ROUTED := [&"area_entered", &"body_entered", &"bounce_area_entered", &"bou
 const SHARED_VOLLEY_PAYLOADS := [
 	"area_entered", "body_entered", "bounce_area_entered", "bounce_body_entered",
 	"bullet_clashed", "bullet_graze_exited", "bullet_grazed", "bullet_split",
+	"bullet_status_ended", "bullet_status_started",
 	"escort_broke_away", "escort_leader_lost", "escort_returned", "life_time_over",
 ]
 

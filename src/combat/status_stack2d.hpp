@@ -19,7 +19,9 @@ struct ActiveStatus2D {
 	double grown = 0.0; // how far it has spread, 0..1
 	bool is_over = false; // it only fades
 	bool is_new = true; // no tick yet
+	bool announced = true; // false until status_started / bullet_status_started fires
 	uint64_t source_id = 0; // who gave it
+	uint64_t token = 0; // unique per STARTED addition
 	float seed = 0.0f;
 	float clock = 0.0f; // of its picture
 
@@ -51,18 +53,27 @@ public:
 	};
 
 	// `duration_sec` below 0: the status's own. `r_ended`: what it put an end
-	// to. `r_replaced`: the resource it took the place of.
-	Added add(const Ref<BulletStatus2D> &status, double duration_sec, double strength, uint64_t source_id, float seed, std::vector<Ref<BulletStatus2D>> &r_ended, Ref<BulletStatus2D> &r_replaced);
+	// to. `r_replaced`: the resource it took the place of. `announced`: false
+	// when a started signal is still pending (call mark_announced right before
+	// emitting it so an unannounced status never emits ended).
+	Added add(const Ref<BulletStatus2D> &status, double duration_sec, double strength, uint64_t source_id, float seed, std::vector<Ref<BulletStatus2D>> &r_ended, Ref<BulletStatus2D> &r_replaced, bool announced = true);
+	bool mark_announced(uint64_t token);
 	void advance(double delta, Tick &r_tick);
-	// Ends what `is_it` picks: it fades from now on.
+	// Ends what `is_it` picks: it fades from now on. Returns true if any
+	// running status was ended; only announced ones are pushed to `r_ended`.
 	template <typename F>
-	void end(const F &is_it, std::vector<Ref<BulletStatus2D>> &r_ended) {
+	bool end(const F &is_it, std::vector<Ref<BulletStatus2D>> &r_ended) {
+		bool any = false;
 		for (ActiveStatus2D &one : active) {
 			if (!one.is_over && is_it(*one.status.ptr())) {
 				finish(one);
-				r_ended.push_back(one.status);
+				any = true;
+				if (one.announced) {
+					r_ended.push_back(one.status);
+				}
 			}
 		}
+		return any;
 	}
 	// All of it, at once.
 	std::vector<ActiveStatus2D> take_all() { return std::move(active); }
@@ -81,6 +92,7 @@ public:
 
 private:
 	std::vector<ActiveStatus2D> active; // the oldest first
+	uint64_t next_token = 0;
 
 	static void finish(ActiveStatus2D &one);
 	double product(double BulletStatus2D::Settings::*what) const;

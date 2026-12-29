@@ -327,6 +327,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 			volley->storage_index = reuse_id;
 		}
 		living_volleys.enter(*volley);
+		volley->life_spawn_data_id = spawn_data.is_valid() ? (uint64_t)spawn_data->get_instance_id() : 0;
 		stats_spawned_bullets_total += (uint64_t)volley->amount_bullets;
 		note_volley_spawned(volley, spawner_id);
 		return volley;
@@ -369,6 +370,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	if (drained || volley->is_queued_for_deletion()) {
 		return nullptr; // tracked (frees reach it), never ticked or handed out
 	}
+	volley->life_spawn_data_id = spawn_data.is_valid() ? (uint64_t)spawn_data->get_instance_id() : 0;
 	stats_spawned_bullets_total += (uint64_t)volley->amount_bullets;
 	note_volley_spawned(volley, spawner_id);
 	return volley;

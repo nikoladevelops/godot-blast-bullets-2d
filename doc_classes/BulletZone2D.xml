@@ -91,6 +91,9 @@
 		<member name="arc_degrees" type="float" setter="set_arc_degrees" getter="get_arc_degrees" default="360.0">
 			Circle: how much of the circle or ring the zone covers, centered on the way the node points (its x axis, to the right while unrotated). 360 = all around. With [member inner_radius] this is a curved shield that guards one side, without it a cone: a breath that slows, a fan that blows bullets away. Bullets come around its ends, and one that flies in from behind meets the shield's hollow side. Must be between 0 and 360.
 		</member>
+		<member name="bullet_status" type="BulletStatus2D" setter="set_bullet_status" getter="get_bullet_status">
+			Let Through and Reflect: every bullet that meets the zone and flies on gets this status once per visit, after the zone's own signal and answer (including replacement bullets from [member reflected_data]).
+		</member>
 		<member name="can_hit_mask" type="int" setter="set_can_hit_mask" getter="get_can_hit_mask" default="0">
 			Only bullets whose collision mask has one of these layers: with the player's layer the zone takes what could hit the player and leaves the player's own bullets alone. 0 = every bullet.
 		</member>

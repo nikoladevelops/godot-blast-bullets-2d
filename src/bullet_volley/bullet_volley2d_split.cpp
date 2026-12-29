@@ -93,6 +93,10 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 	if (data.is_null()) {
 		return 0;
 	}
+	return split_capture_stage(bullet_index, cause, pose, split_config, stage, data, split_depth, split_shot_salt);
+}
+
+int BulletVolley2D::split_capture_stage(int bullet_index, int cause, const Transform2D &pose, const std::shared_ptr<SplitConfig2D> &config, const Ref<BulletSplitStage2D> &stage, const Ref<BulletVolleyData2D> &data, int depth, uint64_t shot_salt) {
 	// A bullet that already split max_splits_per_bullet times (it survived
 	// its earlier splits) splits no more; the limit only counts surviving
 	// parents (a bullet that died splitting and was revived splits again).
@@ -104,7 +108,7 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 		if (stage->chance <= 0.0) {
 			return 0;
 		}
-		const double roll = stage->seed != 0 ? split_seeded_unit(stage->seed, split_roll_salt(split_shot_salt, split_count_of(bullet_index)), split_depth, bullet_index, 0, SPLIT_ROLL_CHANCE) : UtilityFunctions::randf();
+		const double roll = stage->seed != 0 ? split_seeded_unit(stage->seed, split_roll_salt(shot_salt, split_count_of(bullet_index)), depth, bullet_index, 0, SPLIT_ROLL_CHANCE) : UtilityFunctions::randf();
 		if (roll >= (double)stage->chance) {
 			return 0;
 		}
@@ -114,7 +118,7 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 		return 0; // the queue is full: no split (counted and warned once)
 	}
 	SplitRequest2D request;
-	request.config = split_config;
+	request.config = config;
 	request.stage = stage;
 	request.data = data;
 	request.stage_data = stage->child_data.is_valid();
@@ -139,11 +143,11 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 	request.owner_id = owner_spawner_id;
 	request.source_volley_id = get_instance_id();
 	request.source_life = volley_generation;
-	request.shot_salt = split_shot_salt;
-	request.roll_salt = split_roll_salt(split_shot_salt, split_count_of(bullet_index));
+	request.shot_salt = shot_salt;
+	request.roll_salt = split_roll_salt(shot_salt, split_count_of(bullet_index));
 	request.parent_key = get_pool_key();
 	request.parent_index = bullet_index;
-	request.child_depth = split_depth + 1;
+	request.child_depth = depth + 1;
 	request.cause = cause;
 	request.collision_count = bullet_index < (int)bullets_current_collision_count.size() ? bullets_current_collision_count[bullet_index] : 0;
 	if (stage->keep_custom_data) {
@@ -239,6 +243,142 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 		flags |= SPLIT_PARENT_SURVIVES;
 	}
 	return flags;
+}
+
+Ref<BulletVolleyData2D> BulletVolley2D::build_status_split_fallback_data() const {
+	Ref<BulletVolleyData2D> data;
+	data.instantiate();
+	// Visuals and drawing
+	data->look = get_look();
+	data->sprite_frames = anim_source;
+	data->animation = anim_name;
+	data->texture_size = texture_size;
+	data->texture_rotation_radians = cache_texture_rotation_radians;
+	data->rotate_only_textures = rotate_only_textures;
+	data->is_texture_rotation_permanent = cache_texture_rotation_permanent;
+	data->z_index = get_z_index();
+	data->y_sort_offset = y_sort_offset;
+	data->light_mask = get_light_mask();
+	data->visibility_layer = get_visibility_layer();
+	data->self_modulate = fade_base_modulate;
+	data->use_bullet_colors = colors_enabled;
+	data->override_frame_color = anim_override_frame_color;
+	data->scale_in_sec = scale_in_sec;
+	data->scale_in_from = scale_in_from;
+	data->fade_in_sec = fade_in_sec;
+	data->fade_out_sec = fade_out_sec;
+	data->modulate_ramp = fade_modulate_ramp;
+	if (!look_enabled) {
+		if (multi.is_valid()) {
+			data->mesh = multi->get_mesh();
+		}
+		data->material = get_material();
+		if (!applied_instance_shader_keys.empty()) {
+			Dictionary params;
+			for (const String &key : applied_instance_shader_keys) {
+				params[key] = get_instance_shader_parameter(StringName(key));
+			}
+			data->instance_shader_parameters = params;
+		}
+	}
+	// Lifetime
+	data->is_life_time_infinite = is_life_time_infinite;
+	data->max_life_time = max_life_time > 0.0 ? max_life_time : 1.0;
+	data->is_life_time_over_signal_enabled = is_life_time_over_signal_enabled;
+	data->ignore_despawn_bounds = ignore_despawn_bounds;
+	// Motion, rotation, curves, wobble, gravity, drag
+	data->shared_bullet_speed_data = shared_bullet_speed_data;
+	data->shared_bullet_curves_data = shared_bullet_curves_data;
+	data->adjust_direction_based_on_rotation = adjust_direction_based_on_rotation;
+	data->shared_bullet_rotation_data = shared_bullet_rotation_data;
+	data->stop_rotation_when_max_reached = stop_rotation_when_max_reached;
+	data->shared_bullet_wobble_data = shared_bullet_wobble_data;
+	data->gravity = gravity;
+	data->gravity_delay_sec = gravity_delay_sec;
+	data->gravity_duration_sec = gravity_duration_sec;
+	data->linear_drag = linear_drag;
+	// Shared movement pattern flags
+	data->shared_movement_pattern_face_movement_direction = shared_movement_pattern_face_movement_direction;
+	data->shared_movement_pattern_repeat = shared_movement_pattern_repeat;
+	// Bounce and ricochet
+	data->bounce_mask = bounce_mask;
+	data->bounce_tilemap_layers = bounce_tilemap_layers;
+	data->bounce_strength = (double)bounce_strength;
+	data->bounce_push_assist = bounce_push_assist;
+	data->bounce_charge_amplify = bounce_charge_amplify;
+	data->bounce_hit_consumed = bounce_hit_consumed;
+	data->bounce_max_count = bounce_max_count;
+	data->bounce_mode = bounce_mode;
+	data->bounce_rotate_texture = bounce_rotate_texture;
+	data->bounce_rotation_smooth = (double)bounce_rotation_smooth;
+	data->bounce_randomness_deg = (double)bounce_randomness_deg;
+	data->bounce_cooldown_sec = (double)bounce_cooldown_sec;
+	data->bounce_debounce_sec = (double)bounce_debounce_sec;
+	// Homing
+	data->homing_smoothing = (double)homing_smoothing;
+	data->homing_update_interval = (double)homing_update_interval;
+	data->homing_distance_before_reached = (double)homing_distance_before_reached;
+	data->homing_reach_counts_bullet_size = homing_reach_counts_bullet_size;
+	data->homing_take_control_of_texture_rotation = homing_take_control_of_texture_rotation;
+	data->bullet_homing_auto_pop_after_target_reached = bullet_homing_auto_pop_after_target_reached;
+	data->shared_homing_deque_auto_pop_after_target_reached = shared_homing_deque_auto_pop_after_target_reached;
+	data->homing_delay_sec = (double)homing_delay_sec;
+	data->homing_duration_sec = (double)homing_duration_sec;
+	data->homing_lose_range_px = (double)homing_lose_range_px;
+	// Collision, combat hits, custom data, attachments, effect layers
+	if (physics_server != nullptr && area.is_valid()) {
+		data->collision_layer = (int)get_collision_layer();
+		data->collision_mask = (int)get_collision_mask();
+	}
+	data->collision_shape = cached_collision_shape;
+	data->collision_shape_offset = cache_collision_shape_offset;
+	data->monitorable = get_monitorable();
+	data->continuous_collision = continuous_collision;
+	data->emit_collision_signals = emit_collision_signals;
+	data->collision_dedup_by_object = collision_dedup_by_object;
+	data->bullet_max_collision_count = bullet_max_collision_count;
+	data->shared_bullets_custom_data = shared_bullets_custom_data;
+	data->hits = hits;
+	data->shared_bullet_attachment = shared_attachment_scene;
+	data->shared_bullet_attachment_offset = shared_attachment_offset;
+	data->shared_bullet_attachment_stick_relative_to_bullet = shared_attachment_stick;
+	if (!fx_data_layers.is_empty()) {
+		data->effect_layers = fx_data_layers.duplicate();
+	}
+	return data;
+}
+
+bool BulletVolley2D::status_split_bullet(int bullet_index, const Ref<BulletSplitData2D> &status_split) {
+	if (status_split.is_null() || pickup_data.is_valid() || bullet_factory == nullptr || !factory_alive() || bullet_factory->get_is_tearing_down()) {
+		return false;
+	}
+	if (bullet_index < 0 || bullet_index >= amount_bullets || !all_bullets_enabled_set.contains(bullet_index) || bullet_index >= (int)all_cached_instance_transforms.size() || bullet_index >= (int)all_cached_speed.size() || bullet_index >= (int)all_cached_direction.size()) {
+		return false;
+	}
+	const Ref<BulletSplitStage2D> stage = status_split->get_stage_for_depth(0);
+	if (stage.is_null()) {
+		return false;
+	}
+	Ref<BulletVolleyData2D> data = stage->child_data;
+	if (data.is_null()) {
+		data = split_spawn_data;
+	}
+	if (data.is_null() && life_spawn_data_id != 0) {
+		if (BulletVolleyData2D *origin = Object::cast_to<BulletVolleyData2D>(ObjectDB::get_instance(ObjectID(life_spawn_data_id)))) {
+			data = Ref<BulletVolleyData2D>(origin);
+		}
+	}
+	if (data.is_null()) {
+		data = build_status_split_fallback_data();
+	}
+	std::shared_ptr<SplitConfig2D> config(new SplitConfig2D());
+	config->split = status_split;
+	const int flags = split_capture_stage(bullet_index, SPLIT_CAUSE_MANUAL, all_cached_instance_transforms[(size_t)bullet_index], config, stage, data, 0, (uint64_t)volley_generation);
+	if (!(flags & SPLIT_RECORDED)) {
+		return false;
+	}
+	disable_bullet_core(bullet_index, true, false, "split");
+	return true;
 }
 
 bool BulletVolley2D::split_on_event(int bullet_index, int cause, const Transform2D &pose) {

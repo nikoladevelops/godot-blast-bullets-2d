@@ -1,7 +1,9 @@
 #pragma once
 
+#include "combat/bullet_status2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
 #include <godot_cpp/classes/resource.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
 
 namespace BlastBullets2D {
 using namespace godot;
@@ -51,6 +53,7 @@ public:
 	real_t bounce_strength = 1.0;
 	int durability = 1;
 	real_t radius_scale = 1.0;
+	TypedArray<BulletStatus2D> gives_statuses;
 
 	ClashResponse get_response() const;
 	void set_response(ClashResponse value);
@@ -68,6 +71,8 @@ public:
 	void set_durability(int value);
 	real_t get_radius_scale() const;
 	void set_radius_scale(real_t value);
+	TypedArray<BulletStatus2D> get_gives_statuses() const;
+	void set_gives_statuses(const TypedArray<BulletStatus2D> &value);
 
 	// Whether this side reacts to something on `other_layer`.
 	bool reacts_to(uint32_t other_layer) const { return (clash_mask & other_layer) != 0; }

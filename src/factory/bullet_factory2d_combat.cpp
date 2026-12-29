@@ -3,6 +3,7 @@
 // what it does to targets and bullets waits for flush_combat in the next sweep:
 // physics queries and user code.
 
+#include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "combat/bullet_hurtbox2d.hpp"
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
@@ -232,6 +233,17 @@ bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive
 		clear_bullets_in_circle(call.position, (real_t)reach, settings.bullet_mask);
 	} else if (settings.bullet_response == BulletExplosion2D::BULLETS_PUSH_AWAY) {
 		push_bullets(call.position, reach, settings.push_speed, settings.bullet_mask);
+	} else if (settings.bullet_response == BulletExplosion2D::BULLETS_GET_STATUSES && !settings.statuses.is_empty()) {
+		std::vector<Ref<BulletStatus2D>> to_give;
+		for (int64_t k = 0; k < settings.statuses.size(); ++k) {
+			const Ref<BulletStatus2D> s = settings.statuses[k];
+			if (s.is_valid()) {
+				to_give.push_back(s);
+			}
+		}
+		if (!to_give.empty()) {
+			give_statuses_in_circle_picked(call.position, (real_t)reach, to_give, settings.bullet_mask, -1.0, call.damage_scale, call.source_id, &alive);
+		}
 	}
 	if (!sweep_may_continue(alive) || !is_inside_tree()) {
 		return false;
@@ -268,6 +280,93 @@ void BulletFactory2D::push_bullets(const Vector2 &center, double radius, double 
 			}
 		}
 	}
+}
+
+int BulletFactory2D::give_statuses_in_circle_picked(const Vector2 &center, real_t radius, std::vector<Ref<BulletStatus2D>> &to_give, int64_t can_hit_mask, double duration_sec, double strength, uint64_t source_id, const bool *alive) {
+	GuardedStatusDrop2D drop_guard{ this, life_token(), &to_give, nullptr };
+	if (!center.is_finite() || !is_finite_real2d(radius) || radius < (real_t)0.0 || to_give.empty()) {
+		return 0;
+	}
+	struct Picked {
+		BulletVolley2D *volley = nullptr;
+		uint64_t volley_id = 0;
+		int life_id = 0;
+		std::vector<std::pair<int, uint64_t>> bullets;
+	};
+	std::vector<Picked> picked;
+	std::vector<int> found;
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
+			continue;
+		}
+		found.clear();
+		volley->collect_indexes_in_circle(center, radius, found);
+		if (found.empty()) {
+			continue;
+		}
+		Picked entry;
+		entry.volley = volley;
+		entry.volley_id = volley->get_instance_id();
+		entry.life_id = volley->get_life_id();
+		entry.bullets.reserve(found.size());
+		for (const int idx : found) {
+			entry.bullets.emplace_back(idx, volley->collision_epoch_for_bullet(idx));
+		}
+		picked.push_back(std::move(entry));
+	}
+	const LifeWatch watch = watch_life();
+	int given = 0;
+	for (const Picked &entry : picked) {
+		for (const auto &[idx, epoch] : entry.bullets) {
+			for (const Ref<BulletStatus2D> &status : to_give) {
+				if (alive != nullptr ? (!sweep_may_continue(*alive) || !is_inside_tree()) : (watch.died() || is_queued_for_deletion())) {
+					return given;
+				}
+				BulletVolley2D *volley = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(entry.volley_id)));
+				if (volley != entry.volley || !volley->is_active || volley->is_queued_for_deletion() || volley->get_life_id() != entry.life_id) {
+					break;
+				}
+				if (!volley->all_bullets_enabled_set.contains(idx) || volley->collision_epoch_for_bullet(idx) != epoch) {
+					break;
+				}
+				if (volley->status_give_bullet(idx, status, duration_sec, strength, source_id)) {
+					++given;
+				}
+			}
+		}
+	}
+	return given;
+}
+
+int BulletFactory2D::give_status_in_circle(const Vector2 &center, real_t radius, const Ref<BulletStatus2D> &status, int64_t can_hit_mask, double duration_sec, double strength, const Variant &source) {
+	Rect2 unused;
+	if (!area_args_valid("give_status_in_circle", true, center, radius, Rect2(), unused) || !can_hit_mask_valid("give_status_in_circle", can_hit_mask)) {
+		return 0;
+	}
+	if (status.is_null()) {
+		UtilityFunctions::push_error("BulletFactory2D.give_status_in_circle: status is null, nothing changed.");
+		return 0;
+	}
+	if (!is_finite_real2d(duration_sec) || !is_finite_real2d(strength) || strength < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D.give_status_in_circle: duration_sec and strength must be finite, strength >= 0, nothing changed.");
+		return 0;
+	}
+	Object *by = nullptr;
+	if (!live_argument2d<Object>(source, "BulletFactory2D.give_status_in_circle", "source", "Object", by)) {
+		return 0;
+	}
+	if (is_factory_busy) {
+		UtilityFunctions::push_error("BulletFactory2D.give_status_in_circle: BulletFactory2D is busy (bullets are being taken out right now), nothing changed.");
+		return 0;
+	}
+	if (!is_ready || is_tearing_down) {
+		UtilityFunctions::push_error("BulletFactory2D.give_status_in_circle: BulletFactory2D is not ready or is being freed, nothing changed.");
+		return 0;
+	}
+	const uint64_t source_id = by != nullptr ? (uint64_t)by->get_instance_id() : 0;
+	std::vector<Ref<BulletStatus2D>> to_give;
+	to_give.push_back(status);
+	return give_statuses_in_circle_picked(center, radius, to_give, can_hit_mask, duration_sec, strength, source_id, nullptr);
 }
 
 bool BulletFactory2D::flush_combat(double delta, const bool &alive) {

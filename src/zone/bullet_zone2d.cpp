@@ -115,6 +115,13 @@ void BulletZone2D::set_collector_path(const NodePath &value) {
 	}
 }
 
+void BulletZone2D::set_bullet_status(const Ref<BulletStatus2D> &value) {
+	GuardedScope2D drop_guard(this, emit_guard);
+	if (assign_if_changed2d(bullet_status, value)) {
+		on_setting_changed(false);
+	}
+}
+
 void BulletZone2D::set_wind(const Vector2 &value) {
 	if (!value.is_finite()) {
 		reject_property2d<BulletZone2D>("wind", "must be finite");
@@ -129,6 +136,7 @@ void BulletZone2D::_validate_property(PropertyInfo &property) const {
 			: name == "size"																	  ? settings.shape == SHAPE_RECTANGLE
 			: name == "reflect_mode" || name == "reflect_speed_scale" || name == "reflected_data" ? settings.response == RESPONSE_REFLECT
 			: name == "pickup" || name == "collector_path"										  ? settings.response == RESPONSE_PICKUPS
+			: name == "bullet_status"															  ? (settings.response == RESPONSE_LET_THROUGH || settings.response == RESPONSE_REFLECT)
 			: name == "ends_lasers"																  ? settings.response == RESPONSE_CLEAR
 			: name == "capacity"																  ? settings.response != RESPONSE_LET_THROUGH
 																								  : true;
@@ -222,7 +230,7 @@ bool BulletZone2D::has_answer() {
 	}
 	switch (settings.response) {
 		case RESPONSE_LET_THROUGH:
-			return has_connections("bullets_entered") || has_connections("bullets_exited");
+			return bullet_status.is_valid() || has_connections("bullets_entered") || has_connections("bullets_exited");
 		case RESPONSE_PICKUPS:
 			if (pickup.is_null()) {
 				refused = true;

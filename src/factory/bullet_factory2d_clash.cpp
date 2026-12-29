@@ -54,6 +54,17 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 
 	// ---- Gather, meet and settle (no user code).
 	clash_solver.begin(BulletClash2D::CLASH_BOUNCE, BulletClash2D::CLASH_DESTROY, clash_max_contacts);
+	// Status Refs gathered into groups/beams must not outlive this pass (and
+	// dropping a last Ref runs script PREDELETE: guarded).
+	struct StatusDropGuard {
+		BulletFactory2D *factory;
+		const bool &alive;
+		~StatusDropGuard() {
+			if (alive) {
+				guarded_user_call2d(factory, factory->emit_guard, [&]() { factory->clash_solver.drop_statuses(); });
+			}
+		}
+	} status_drop_guard{ this, alive };
 	const auto each_armed_volley = [this](const auto &visit) {
 		for (BulletVolley2D *volley : living_volleys.in_order()) {
 			if (volley->is_active && !volley->is_queued_for_deletion() && volley->clash_rules() != nullptr) {
@@ -177,6 +188,46 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 				return false; // a disable callback freed this factory
 			}
 			note_gone(k.self, k.t);
+		}
+		// Fresh contact survived: the other side's gives_statuses apply.
+		if (lives(k.self)) {
+			const std::vector<Ref<BulletStatus2D>> *give = nullptr;
+			uint64_t give_source_id = 0;
+			if (k.beam >= 0) {
+				const ClashBeam2D &beam = clash_solver.get_beams()[(size_t)k.beam];
+				if (!beam.gives_statuses.empty()) {
+					give = &beam.gives_statuses;
+					give_source_id = beam.owner_id != 0 ? beam.owner_id : beam.laser_id;
+				}
+			} else if (k.other >= 0) {
+				const ClashGroup2D &other_group = clash_solver.group_of(k.other);
+				if (!other_group.gives_statuses.empty()) {
+					give = &other_group.gives_statuses;
+					give_source_id = other_group.owner_id;
+				}
+			}
+			if (give != nullptr) {
+				{
+					std::vector<Ref<BulletStatus2D>> to_give = *give;
+					GuardedStatusDrop2D drop_guard{ this, life_token(), &to_give, nullptr };
+					for (const Ref<BulletStatus2D> &status : to_give) {
+						if (!lives(k.self)) {
+							note_gone(k.self, k.t);
+							break;
+						}
+						group.volley->status_give_bullet(bullet, status, -1.0, 1.0, give_source_id);
+						if (!sweep_may_continue(alive)) {
+							return false;
+						}
+					}
+				}
+				if (!sweep_may_continue(alive)) {
+					return false;
+				}
+				if (!lives(k.self)) {
+					note_gone(k.self, k.t);
+				}
+			}
 		}
 	}
 	clash_stats.pass_usec = Time::get_singleton()->get_ticks_usec() - started;
@@ -306,6 +357,14 @@ int BulletFactory2D::clash_bullets_in_area(const char *function_name, bool circl
 	}
 	// ---- Signals, then Destroy (user code: re-check everything by id).
 	const LifeWatch watch = watch_life();
+	std::vector<Ref<BulletStatus2D>> to_give;
+	GuardedStatusDrop2D drop_guard{ this, life_token(), &to_give, nullptr };
+	for (int64_t k = 0; k < clash->gives_statuses.size(); ++k) {
+		const Ref<BulletStatus2D> s = clash->gives_statuses[k];
+		if (s.is_valid()) {
+			to_give.push_back(s);
+		}
+	}
 	const StringName &clash_signal = CachedStringNames2D::get().bullet_clashed;
 	auto live = [&](const Hit &h) -> bool {
 		BulletVolley2D *v = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(h.volley_id)));
@@ -339,6 +398,17 @@ int BulletFactory2D::clash_bullets_in_area(const char *function_name, bool circl
 			h.volley->clash_hit(h.bullet, h.durability);
 			if (watch.died()) {
 				return reacted;
+			}
+		}
+		if (!to_give.empty() && live(h)) {
+			for (const Ref<BulletStatus2D> &status : to_give) {
+				if (!live(h)) {
+					break;
+				}
+				h.volley->status_give_bullet(h.bullet, status, -1.0, 1.0, 0);
+				if (watch.died()) {
+					return reacted;
+				}
 			}
 		}
 	}

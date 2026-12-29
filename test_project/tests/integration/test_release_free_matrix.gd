@@ -180,6 +180,9 @@ func test_freeing_the_spawner_from_its_own_signal(sig: String = use_parameters(_
 	if sig.begins_with("escort_"):
 		sp.spawn_data = H.make_volley_data(6, 100.0, 5.0)
 		sp.volley_fired.connect(func(v: BulletVolley2D, _n: int) -> void: _escort(v))
+	if sig.begins_with("bullet_status_"):
+		sp.spawn_data = H.make_volley_data(4, 0.0, 5.0)
+		sp.volley_fired.connect(func(v: BulletVolley2D, _n: int) -> void: v.bullet_add_status(0, _short_status()))
 	_handle_all(sp)
 	sp.orphaned_volleys = BulletSpawner2D.ORPHANED_VOLLEYS_REMOVE # its bullets leave with it (no unhandled-hit warnings after)
 	var fired: Array = []
@@ -298,6 +301,9 @@ func test_freeing_the_factory_from_its_own_signal(sig: String = use_parameters(_
 		v.clash_join(clash)
 	if sig.begins_with("escort_"):
 		_escort(f.spawn_volley(H.make_volley_data(4, 100.0, 5.0)))
+	if sig.begins_with("bullet_status_"):
+		var sv: BulletVolley2D = f.spawn_volley(H.make_volley_data(4, 0.0, 5.0))
+		sv.bullet_add_status(0, _short_status())
 	var pickup := BulletPickupData2D.new()
 	for k in 200:
 		if not fired.is_empty() or not is_instance_valid(f):

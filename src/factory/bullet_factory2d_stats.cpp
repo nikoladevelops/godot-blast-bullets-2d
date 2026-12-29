@@ -406,6 +406,12 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 			if (volley->split_config != nullptr || volley->split_spawn_data.is_valid() || volley->split_arming_cache != nullptr || !volley->split_counts.empty()) {
 				return fail("pooled volley still splits" + at);
 			}
+			if (volley->statuses != nullptr) {
+				return fail("pooled volley still holds bullet statuses" + at);
+			}
+			if (volley->life_spawn_data_id != 0) {
+				return fail("pooled volley still remembers spawn data" + at);
+			}
 		}
 		const String problem = volley->debug_check_invariants();
 		if (!problem.is_empty()) {
@@ -436,6 +442,13 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 	}
 	if (escorting != escort_armed_volleys) {
 		return fail("escort armed count (" + String::num_int64(escort_armed_volleys) + ") != volleys that escort (" + String::num_int64(escorting) + ")");
+	}
+	int with_statuses = 0;
+	for (const BulletVolley2D *volley : all_volleys) {
+		with_statuses += volley->statuses != nullptr ? 1 : 0;
+	}
+	if (with_statuses != status_armed_volleys) {
+		return fail("status armed count (" + String::num_int64(status_armed_volleys) + ") != volleys with statuses (" + String::num_int64(with_statuses) + ")");
 	}
 	if (looks != nullptr) {
 		std::unordered_map<const LookStage2D *, int> paths;

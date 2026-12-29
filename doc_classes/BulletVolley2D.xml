@@ -39,6 +39,18 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="all_bullets_add_status">
+			<return type="int" />
+			<param index="0" name="status" type="BulletStatus2D" />
+			<param index="1" name="duration_sec" type="float" default="-1.0" />
+			<param index="2" name="strength" type="float" default="1.0" />
+			<param index="3" name="source" type="Variant" default="null" />
+			<param index="4" name="bullet_index_start" type="int" default="0" />
+			<param index="5" name="bullet_index_end_inclusive" type="int" default="-1" />
+			<description>
+				Gives [param status] to every live bullet in [[param bullet_index_start], [param bullet_index_end_inclusive]] ([code]-1[/code] = last bullet) and returns how many got it. [param duration_sec] below 0 takes the status's own time, 0 lasts until something ends it. Refused on a pooled handle, invalid range, null status, non-finite numbers, or freed [param source].
+			</description>
+		</method>
 		<method name="all_bullets_assign_homing_targets_array">
 			<return type="void" />
 			<param index="0" name="node2ds_or_global_positions_array" type="Array" />
@@ -832,6 +844,17 @@
 				Timers are released when the volley returns to the pool. Attaching and detaching apply immediately, even from inside a timer callback. At most 64 timers per volley.
 			</description>
 		</method>
+		<method name="bullet_add_status">
+			<return type="bool" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="status" type="BulletStatus2D" />
+			<param index="2" name="duration_sec" type="float" default="-1.0" />
+			<param index="3" name="strength" type="float" default="1.0" />
+			<param index="4" name="source" type="Variant" default="null" />
+			<description>
+				Gives [param status] to bullet [param bullet_index] (false if disabled). [param duration_sec] below 0 takes the status's own time, 0 lasts until something ends it. Several statuses stack and multiply; [member BulletStatus2D.speed_scale] scales per-bullet flight, steering, acceleration, drag, and spin (whole-volley clocks such as shared curves and wobble stay on the volley's clock). Refused on a pooled handle, bad index, null status, non-finite numbers, or freed [param source].
+			</description>
+		</method>
 		<method name="bullet_break_off">
 			<return type="bool" />
 			<param index="0" name="bullet_index" type="int" />
@@ -856,6 +879,14 @@
 				Clears all homing targets from the specified bullet's per-bullet deque. Resets individual path; shared unaffected.
 
 				If you want to clear all bullet targets for a shared deque, use [method shared_homing_deque_clear_homing_targets] instead.
+			</description>
+		</method>
+		<method name="bullet_clear_status">
+			<return type="bool" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="status_name" type="StringName" default="&amp;&quot;&quot;" />
+			<description>
+				Ends [param status_name] early on bullet [param bullet_index] (empty string ends all of its statuses) and returns true if any status ended. Emits [signal BulletFactory2D.bullet_status_ended] without triggering [member BulletStatus2D.end_explosion] or [member BulletStatus2D.bullet_end]. Refused on a pooled handle or bad index.
 			</description>
 		</method>
 		<method name="bullet_disable_attachment">
@@ -1095,6 +1126,36 @@
 				How many times bullet [param bullet_index] split this life (counted toward [member BulletSplitStage2D.max_splits_per_bullet] for a surviving parent). 0 for a bullet that never split.
 			</description>
 		</method>
+		<method name="bullet_get_status_speed_scale" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				The product of [member BulletStatus2D.speed_scale] across all active statuses on bullet [param bullet_index] (1.0 when it has none).
+			</description>
+		</method>
+		<method name="bullet_get_status_stacks" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="status_name" type="StringName" />
+			<description>
+				How many stacks of [param status_name] bullet [param bullet_index] currently carries (0 when absent).
+			</description>
+		</method>
+		<method name="bullet_get_status_time_left" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="status_name" type="StringName" />
+			<description>
+				Seconds remaining for [param status_name] on bullet [param bullet_index] (0.0 when absent, -1.0 when indefinite).
+			</description>
+		</method>
+		<method name="bullet_get_statuses" qualifiers="const">
+			<return type="BulletStatus2D[]" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				All active statuses currently on bullet [param bullet_index], oldest first.
+			</description>
+		</method>
 		<method name="bullet_get_wobble_amplitude" qualifiers="const">
 			<return type="float" />
 			<param index="0" name="bullet_index" type="int" />
@@ -1121,6 +1182,14 @@
 			<param index="0" name="bullet_index" type="int" />
 			<description>
 				Slew limit of the bullet's wobble texture follow in rad/s (seeded value, 0 when inactive).
+			</description>
+		</method>
+		<method name="bullet_has_status" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="status_name" type="StringName" />
+			<description>
+				True while bullet [param bullet_index] carries an active status named [param status_name].
 			</description>
 		</method>
 		<method name="bullet_homing_check_current_target_type" qualifiers="const">
@@ -1725,6 +1794,12 @@
 			<return type="Dictionary" />
 			<description>
 				Collision shape state: valid, type, circle_radius, rect_size, capsule_radius, capsule_height, rid_count. Asserts set_collision_shape_runtime same-type vs type-change paths.
+			</description>
+		</method>
+		<method name="debug_get_status_split_fallback_data" qualifiers="const">
+			<return type="BulletVolleyData2D" />
+			<description>
+				Debug helper: builds the fallback [BulletVolleyData2D] used when a timed [constant BulletStatus2D.BULLET_END_SPLIT] splits a bullet whose original spawn data was already freed.
 			</description>
 		</method>
 		<method name="debug_get_timer_count" qualifiers="const">

@@ -678,6 +678,15 @@ String BulletVolley2D::debug_check_invariants() const {
 		if (homing_wake_owner_id != 0) {
 			return "pooled volley still waits to be armed for homing";
 		}
+		if (statuses != nullptr) {
+			return "pooled volley still holds bullet statuses";
+		}
+		if (life_spawn_data_id != 0) {
+			return "pooled volley still remembers spawn data";
+		}
+		if (shared_attachment_scene.is_valid()) {
+			return "pooled volley still holds shared attachment scene";
+		}
 	}
 	// Per-bullet storage covers every bullet (the tick indexes it without
 	// bounds checks up to MoveTick2D::core_limit).
@@ -732,6 +741,53 @@ String BulletVolley2D::debug_check_invariants() const {
 		if (emitter_config != nullptr && (emit_next_at.size() != n || emit_shots.size() != n)) {
 			return "emitter clocks do not cover the bullets";
 		}
+		if (statuses != nullptr) {
+			if (statuses->pace.size() != n || statuses->slot.size() != n) {
+				return "bullet status paces or slots do not cover the bullets";
+			}
+			std::vector<uint8_t> seen(n, 0);
+			int counted_live = 0;
+			for (size_t k = 0; k < statuses->entries.size(); ++k) {
+				const BulletStatusEntry2D &entry = statuses->entries[k];
+				if (entry.bullet < 0) {
+					continue; // removed tombstone
+				}
+				if (entry.bullet >= amount_bullets) {
+					return "bullet status entry has an out-of-range bullet index";
+				}
+				if (statuses->slot[(size_t)entry.bullet] != (int)k) {
+					return "bullet status slot index disagrees with entries";
+				}
+				if (seen[(size_t)entry.bullet]) {
+					return "duplicate bullet status entry";
+				}
+				seen[(size_t)entry.bullet] = 1;
+				++counted_live;
+				if (!all_bullets_enabled_set.contains(entry.bullet)) {
+					return "a disabled bullet still carries a status";
+				}
+				if (collision_epoch_for_bullet(entry.bullet) != entry.epoch) {
+					return "bullet status epoch drifted";
+				}
+				if (entry.stack.is_empty()) {
+					return "empty bullet status entry";
+				}
+				if (entry.serial_sum() == entry.pace_serial) {
+					const float expected = (float)entry.stack.speed_scale();
+					if (std::abs(statuses->pace[(size_t)entry.bullet] - expected) > 1e-5f) {
+						return "bullet status pace disagrees with its stack";
+					}
+				}
+			}
+			if (counted_live != statuses->live_entries) {
+				return "bullet status live_entries count drifted";
+			}
+			for (size_t i = 0; i < n; ++i) {
+				if (!seen[i] && (statuses->slot[i] != -1 || statuses->pace[i] != 1.0f)) {
+					return "status slot or pace drifted for a bullet without statuses";
+				}
+			}
+		}
 	}
 	int asleep = 0;
 	for (size_t i = 0; i < shape_asleep.size(); ++i) {
@@ -768,6 +824,10 @@ String BulletVolley2D::debug_check_invariants() const {
 		return "homing counter (" + String::num_int64(active_homing_count) + ") != per-bullet targets (" + String::num_int64(homing) + ")";
 	}
 	return String();
+}
+
+Ref<BulletVolleyData2D> BulletVolley2D::debug_get_status_split_fallback_data() const {
+	return build_status_split_fallback_data();
 }
 
 } // namespace BlastBullets2D

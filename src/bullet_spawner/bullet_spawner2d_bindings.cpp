@@ -558,6 +558,14 @@ void BulletSpawner2D::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("escort_leader_lost",
 			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
 			PropertyInfo(Variant::INT, "bullet_index")));
+	ADD_SIGNAL(MethodInfo("bullet_status_started",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index"),
+			PropertyInfo(Variant::OBJECT, "status", PROPERTY_HINT_RESOURCE_TYPE, "BulletStatus2D")));
+	ADD_SIGNAL(MethodInfo("bullet_status_ended",
+			PropertyInfo(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D"),
+			PropertyInfo(Variant::INT, "bullet_index"),
+			PropertyInfo(Variant::OBJECT, "status", PROPERTY_HINT_RESOURCE_TYPE, "BulletStatus2D")));
 	ADD_SIGNAL(MethodInfo("bullet_split",
 			PropertyInfo(Variant::VECTOR2, "position"),
 			PropertyInfo(Variant::INT, "cause"),

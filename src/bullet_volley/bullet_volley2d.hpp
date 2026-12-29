@@ -7,6 +7,7 @@
 #include "bullet_volley/homing_target_deque.hpp"
 #include "bullet_volley/paused_overlaps2d.hpp"
 #include "bullet_volley/target_stops2d.hpp"
+#include "combat/volley_statuses2d.hpp"
 #include "core/cached_string_names2d.hpp"
 #include "core/collision_shape_helper2d.hpp"
 #include "core/dynamic_sparse_set.hpp"
@@ -1389,6 +1390,38 @@ public:
 	bool explode_bullet(int bullet_index);
 	int all_bullets_explode(int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
 	void explode_at(const Transform2D &at); // runs no user code
+
+	// ---- Bullet statuses (bullet_volley2d_status.cpp, combat/volley_statuses2d.hpp) ----
+	// Null until a bullet gets a status (one pointer test per tick otherwise),
+	// dropped when the last status goes or at release_life.
+	std::unique_ptr<VolleyStatuses2D> statuses;
+	uint64_t life_spawn_data_id = 0; // non-owning id of spawn_data for status splits without child_data
+	Ref<PackedScene> shared_attachment_scene; // spawn-data shared attachment, for status-split fallback
+	Vector2 shared_attachment_offset = Vector2(0, 0);
+	bool shared_attachment_stick = true;
+	Ref<BulletVolleyData2D> build_status_split_fallback_data() const;
+	Ref<BulletVolleyData2D> debug_get_status_split_fallback_data() const;
+	void status_drop_all();
+	void status_drop_if_empty();
+	void status_remove_bullet(int bullet_index, std::vector<ActiveStatus2D> *r_deferred_drop = nullptr);
+	void status_collect_death_explosions(int bullet_index, const Transform2D &pose, std::vector<ExplosionCall2D> &r_out) const;
+	static void status_fire_explosions(BulletFactory2D *factory, const std::shared_ptr<bool> &life, std::vector<ExplosionCall2D> &calls);
+	Vector2 status_bullet_size(int bullet_index) const;
+	void status_emit_signal(const StringName &signal, int bullet_index, const Ref<BulletStatus2D> &status);
+	double status_fire_rate_for(int bullet_index) const;
+	bool status_give_bullet(int bullet_index, const Ref<BulletStatus2D> &status, double duration_sec, double strength, uint64_t source_id);
+	void advance_statuses(double delta);
+	void sync_status_paces();
+	bool dispatch_status_events();
+	bool status_split_bullet(int bullet_index, const Ref<BulletSplitData2D> &status_split);
+	bool bullet_add_status(int bullet_index, const Ref<BulletStatus2D> &status, double duration_sec = -1.0, double strength = 1.0, const Variant &source = Variant());
+	int all_bullets_add_status(const Ref<BulletStatus2D> &status, double duration_sec = -1.0, double strength = 1.0, const Variant &source = Variant(), int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
+	bool bullet_clear_status(int bullet_index, const StringName &status_name = StringName());
+	bool bullet_has_status(int bullet_index, const StringName &status_name) const;
+	TypedArray<BulletStatus2D> bullet_get_statuses(int bullet_index) const;
+	double bullet_get_status_time_left(int bullet_index, const StringName &status_name) const;
+	int bullet_get_status_stacks(int bullet_index, const StringName &status_name) const;
+	double bullet_get_status_speed_scale(int bullet_index) const;
 	Ref<Shape2D> cached_collision_shape;
 
 	// Typed cache resolved once at spawn/enable via casting. Physics + debugger branch on this, no per-bullet cast.
@@ -2607,7 +2640,7 @@ public:
 	_ALWAYS_INLINE_ void step_place(const MoveTick2D &t, BulletStep2D &b);
 	_ALWAYS_INLINE_ void place_culled_shape(const MoveTick2D &t, BulletStep2D &b, const Transform2D &shape);
 	_ALWAYS_INLINE_ void step_speed(const MoveTick2D &t, BulletStep2D &b);
-	_ALWAYS_INLINE_ void step_drag(const MoveTick2D &t, int bullet_index);
+	_ALWAYS_INLINE_ void step_drag(double delta, int bullet_index);
 	// A bullet its formation holds: the way to its slot, or the slot's motion.
 	// A bullet that a formation or a leader moves; false: it steers itself.
 	_NO_INLINE_ bool step_held_or_escorting(const MoveTick2D &t, BulletStep2D &b);
@@ -3732,6 +3765,7 @@ public:
 	// no user code. Call only while split_config is set (hot paths test the
 	// pointer first).
 	_NO_INLINE_ int split_capture(int bullet_index, int cause, const Transform2D &pose);
+	int split_capture_stage(int bullet_index, int cause, const Transform2D &pose, const std::shared_ptr<SplitConfig2D> &config, const Ref<BulletSplitStage2D> &stage, const Ref<BulletVolleyData2D> &data, int depth, uint64_t shot_salt);
 	// Non-lethal triggers (bounce, non-lethal hit, homing reached, graze):
 	// records the split and, unless the stage keeps the parent, takes the
 	// parent out (disable_bullet: attachment callbacks run). True when the
@@ -3792,7 +3826,7 @@ public:
 	// emitter_shared).
 	void emitter_arm(std::shared_ptr<EmitterConfig2D> config, uint64_t salt = 0);
 	// The timer pass (tick, after the split timer): records the due shots.
-	void emitter_tick();
+	void emitter_tick(double delta);
 	// A woken bullet takes part in the gate again.
 	// fresh_life: the bullet's life had run out (an expired parked volley, or
 	// its own lifetime): its count starts over and its schedule restarts

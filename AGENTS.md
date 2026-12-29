@@ -108,7 +108,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 324 files / 3952 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 326 files / 3983 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -3310,8 +3310,8 @@ freed in the middle of battles). Cost while on: `debugger_10k_flight`.
 
 ## 42. Combat (`src/combat/`: hurtboxes, damage, statuses, explosions)
 
-What happens to whoever is hit, without a script. In progress: statuses on
-flying bullets are NOT built yet (last list of this section).
+What happens to whoever is hit, without a script, including statuses on flying
+bullets (`src/combat/volley_statuses2d.hpp`, `src/bullet_volley/bullet_volley2d_status.cpp`).
 
 | Piece | Where | Notes |
 |---|---|---|
@@ -3323,6 +3323,7 @@ flying bullets are NOT built yet (last list of this section).
 | Explosions | `combat/bullet_explosion2d.*`, `explosion_properties2d.inc`, `explosion_presets2d.*`, `look/look_presets_explosions2d.cpp` | the resource, 20 presets made of `LookBurst2D`s (`delay_sec`, `offset`, `scatter` in explosion sizes) |
 | Pass | `factory/bullet_factory2d_combat.cpp`, `combat/combat_queue2d.hpp` | `set_off` throws the picture at once (no physics, no hits), everything else waits in `CombatQueue2D` for `flush_combat` (after the clash pass, before splits). What goes off in it waits for the next sweep: no endless chain. `find_targets_in_circle`: exact distances through `ShapeFootprint2D`, nearest first, then the older id |
 | Any node | `BulletFactory2D.give_status` | `WornStatuses2D` per node; its damage is only told (`status_damage`) |
+| Flying bullets | `combat/volley_statuses2d.hpp`, `bullet_volley/bullet_volley2d_status.cpp` | `std::unique_ptr<VolleyStatuses2D>` on `BulletVolley2D` (null = one pointer test per tick, `flies_straight` skips it). Per-bullet `StatusStack2D` in `entries` + O(1) `slot` index + `pace` float array; linear compaction in `advance_statuses`. Given via `BulletVolley2D` API, `BulletFactory2D.give_status_in_circle`, `BulletExplosion2D.BULLETS_GET_STATUSES`, `BulletZone2D.bullet_status`, and `BulletClash2D.gives_statuses` (bullets and beams) |
 | Camera | `core/camera_shake2d.hpp` | adds to `Camera2D.offset` and takes back exactly what it added |
 
 Rules and facts:
@@ -3340,11 +3341,27 @@ Rules and facts:
 - A status preset may hold explosions, an explosion preset statuses: no preset
   explosion may give a status whose end explosion gives it again.
 - Whoever hurts is told by id: a spawner, a hurtbox or null, never a volley.
+- Flying-bullet statuses: `advance_statuses` runs before `move_bullets` (plain
+  data, refreshes `pace` before advancing so the expiry tick moves at the old
+  pace), `sync_status_paces` right after `move_bullets`, and
+  `dispatch_status_events` after escort dispatch. Pace 0 skips steering/forces/spin
+  (after formation/escort check) while keeping hits, graze, clashes, expiry, and
+  culling; non-zero pace scales movement, homing, flock, acceleration, drag,
+  orbit, rotation, and CCD (whole-volley clocks such as shared curves and wobble
+  stay on `curves_elapsed_time`). Emitter bullets scale by `fire_rate_scale` (0
+  holds without catch-up); `damage_per_sec`/`damage_taken_scale` are no-ops.
+- Timed endings run `bullet_status_ended` -> `end_explosion` -> `bullet_end`
+  (Fly On, Destroy cause `"status"`, Split stage 0); a handler that disables,
+  wakes, or re-applies the same status vetoes the explosion and `bullet_end`.
+  Unannounced statuses (`ActiveStatus2D::announced == false`) never emit `ended`
+  (both bullets and hurtboxes). `death_explosion` fires on hit/clash kills only.
+  Leaving, `disable_bullet`, and pooling drop statuses silently; split/pickup/emitted
+  children inherit none. All last `Ref<BulletStatus2D>` drops in givers run under
+  `GuardedStatusDrop2D`.
 
-Not built yet: `BulletStatus2D.bullet_end`, `bullet_split`,
-`bullet_shell_scale` and `BulletExplosion2D.BULLETS_GET_STATUSES` are properties
-nothing reads (their docs say so), and FeatureMix, the chaos fuzz, the snapshot
-flights and the benchmarks do not know combat.
+Not built yet: drawing status shells around flying bullets (`bullet_shell_scale`,
+y-sorting of shells), and FeatureMix, chaos fuzz, snapshot flights, and
+benchmarks for combat.
 
 Tests: `test_project/tests/combat/`, `integration/test_release_free_matrix`
 (freeing from every signal). Look at it: `tools/showcase/statuses.gd` draws

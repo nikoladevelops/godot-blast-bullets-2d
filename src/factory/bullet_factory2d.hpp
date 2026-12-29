@@ -662,6 +662,7 @@ public:
 	// another node looks the part and slows the guns below it, its damage
 	// comes as status_damage.
 	bool give_status(const Variant &target, const Ref<BulletStatus2D> &status, double duration_sec = -1.0, double strength = 1.0, const Variant &source = Variant());
+	int give_status_in_circle(const Vector2 &center, real_t radius, const Ref<BulletStatus2D> &status, int64_t can_hit_mask = 0, double duration_sec = -1.0, double strength = 1.0, const Variant &source = Variant());
 	bool clear_status(const Variant &target, const StringName &status_name); // empty: all
 	TypedArray<BulletStatus2D> get_statuses(const Variant &target) const;
 	// Shakes the viewport's Camera2D.
@@ -695,6 +696,33 @@ private:
 	bool flush_combat(double delta, const bool &alive);
 	bool explode_now(const ExplosionCall2D &call, const bool &alive);
 	void push_bullets(const Vector2 &center, double radius, double speed, int64_t can_hit_mask);
+	// Single circle picker for give_status_in_circle and BulletExplosion2D.BULLETS_GET_STATUSES.
+	int give_statuses_in_circle_picked(const Vector2 &center, real_t radius, std::vector<Ref<BulletStatus2D>> &to_give, int64_t can_hit_mask, double duration_sec, double strength, uint64_t source_id, const bool *alive);
+	// Drops local Ref<BulletStatus2D> holders under the factory's emit_guard so
+	// a last Ref's scripted NOTIFICATION_PREDELETE never frees this factory mid-sweep.
+	struct GuardedStatusDrop2D {
+		BulletFactory2D *factory = nullptr;
+		std::shared_ptr<bool> life;
+		std::vector<Ref<BulletStatus2D>> *vec = nullptr;
+		Ref<BulletStatus2D> *one = nullptr;
+		~GuardedStatusDrop2D() {
+			auto drop = [&]() {
+				if (vec != nullptr) {
+					vec->clear();
+				}
+				if (one != nullptr) {
+					one->unref();
+				}
+			};
+			if (factory != nullptr && life != nullptr && *life) {
+				guarded_user_call2d(factory, factory->emit_guard, drop);
+			} else {
+				drop();
+			}
+		}
+		GuardedStatusDrop2D(const GuardedStatusDrop2D &) = delete;
+		GuardedStatusDrop2D &operator=(const GuardedStatusDrop2D &) = delete;
+	};
 	bool tick_worn_statuses(double delta, const bool &alive);
 	WornStatuses2D *worn_by(uint64_t node_id);
 	static void strip(WornStatuses2D &worn);
@@ -1122,6 +1150,9 @@ public:
 	// Escorts (bullet_factory2d_escort.cpp): volleys whose bullets fly around
 	// the bullets of another one.
 	void escort_note_armed(int delta) { escort_armed_volleys += delta; }
+	// Bullet statuses (bullet_volley2d_status.cpp): volleys whose bullets carry
+	// at least one status.
+	void status_note_armed(int delta) { status_armed_volleys += delta; }
 	TypedArray<BulletVolley2D> escorts_of(const BulletVolley2D &leaders) const;
 	// The last clash pass at a glance: {armed_volleys, bullets, pairs_tested,
 	// contacts, full, bounces, destroyed, reports, pass_usec}.
@@ -1498,6 +1529,7 @@ private:
 	int clash_max_contacts = 100000;
 	bool clash_full_warned = false;
 	int escort_armed_volleys = 0;
+	int status_armed_volleys = 0;
 	// Reorders this sweep's snapshot: whoever escorts ticks after its leaders.
 	void put_escorts_after_leaders();
 	std::vector<std::pair<int, VolleyIterationEntry>> escort_order_scratch;

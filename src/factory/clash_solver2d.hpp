@@ -11,6 +11,7 @@
 // at one moment is looked at in the one pair of pieces they are in just then,
 // so every pair is found once.
 
+#include "combat/bullet_status2d.hpp"
 #include "factory/clash_pair_set2d.hpp"
 
 #include <godot_cpp/variant/vector2.hpp>
@@ -42,6 +43,7 @@ struct ClashGroup2D {
 	uint64_t owner_id = 0;
 	uint32_t life = 0;
 	ClashRules2D rules;
+	std::vector<godot::Ref<BulletStatus2D>> gives_statuses;
 
 	bool reacts_to(uint32_t layer, uint64_t id, uint64_t owner) const {
 		if ((rules.clash_mask & layer) == 0) {
@@ -74,6 +76,7 @@ struct ClashBeam2D {
 	int beam = -1;
 	uint32_t clash_layer = 0;
 	godot::real_t half = 0.0; // half its width
+	std::vector<godot::Ref<BulletStatus2D>> gives_statuses;
 };
 
 struct ClashContact2D {
@@ -135,6 +138,15 @@ public:
 	// bounce. Remembers who touches for the next sweep.
 	void settle();
 	void forget_pairs() { known.clear(); }
+	// Drops status Refs held by groups/beams so nothing outlives the sweep.
+	void drop_statuses() {
+		for (ClashGroup2D &g : groups) {
+			g.gives_statuses.clear();
+		}
+		for (ClashBeam2D &b : beams) {
+			b.gives_statuses.clear();
+		}
+	}
 
 	const std::vector<ClashGroup2D> &get_groups() const { return groups; }
 	const std::vector<ClashBody2D> &get_bodies() const { return bodies; }

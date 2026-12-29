@@ -338,11 +338,30 @@ bool BulletFactory2D::answer_zone(BulletZone2D &zone, const ZoneLook2D &look, co
 		case BulletZone2D::RESPONSE_PICKUPS:
 			zone_convert(zone, catches, r_answered);
 			break;
-		default:
+		default: {
 			for (const ZoneCatch2D &found : catches) {
 				r_answered += (int)found.touches.size();
 			}
+			Ref<BulletStatus2D> status = !user_code_freed2d(&zone, zone_id) ? zone.get_bullet_status() : Ref<BulletStatus2D>();
+			GuardedStatusDrop2D drop_guard{ this, life_token(), nullptr, &status };
+			if (status.is_valid()) {
+				for (const ZoneCatch2D &found : catches) {
+					for (const ZoneTouch2D &touch : found.touches) {
+						if (!touch.fresh) {
+							continue;
+						}
+						if (!goes_on()) {
+							return !watch.died();
+						}
+						BulletVolley2D *volley = same_volley(found.seen);
+						if (volley != nullptr && still_flies(*volley, touch)) {
+							volley->status_give_bullet(touch.bullet, status, -1.0, 1.0, zone_id);
+						}
+					}
+				}
+			}
 			break;
+		}
 	}
 	if (watch.died()) {
 		return false;
@@ -513,7 +532,41 @@ void BulletFactory2D::zone_reflect(BulletZone2D &zone, const ZoneShape2D &shape,
 			note_user_code();
 			emit_guarded2d(&zone, zone.emit_guard, "bullets_reflected", volley, indexes);
 		}
-		if (watch.died() || user_code_freed2d(&zone, zone_id) || !zone.is_usable() || !(pulse || zone.get_settings().enabled)) {
+		if (watch.died() || user_code_freed2d(&zone, zone_id)) {
+			return;
+		}
+		{
+			Ref<BulletStatus2D> status = zone.get_bullet_status();
+			GuardedStatusDrop2D drop_guard{ this, life_token(), nullptr, &status };
+			if (status.is_valid() && (pulse || zone.get_settings().enabled)) {
+				const uint64_t volley_id = (uint64_t)volley->get_instance_id();
+				const int volley_life = volley->get_life_id();
+				for (size_t k = 0; k < turned.size(); ++k) {
+					if (!turned[k].fresh) {
+						continue;
+					}
+					BulletVolley2D *live = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(volley_id)));
+					if (live != volley || !live->is_active || live->is_queued_for_deletion() || live->get_life_id() != volley_life) {
+						break;
+					}
+					const int bullet = data.is_valid() ? (int)k : turned[k].bullet;
+					if (!live->all_bullets_enabled_set.contains(bullet)) {
+						continue;
+					}
+					if (data.is_null() && live->collision_epoch_for_bullet(bullet) != turned[k].epoch) {
+						continue;
+					}
+					live->status_give_bullet(bullet, status, -1.0, 1.0, zone_id);
+					if (watch.died() || user_code_freed2d(&zone, zone_id)) {
+						return;
+					}
+				}
+			}
+		}
+		if (watch.died() || user_code_freed2d(&zone, zone_id)) {
+			return;
+		}
+		if (!zone.is_usable() || !(pulse || zone.get_settings().enabled)) {
 			return;
 		}
 	}

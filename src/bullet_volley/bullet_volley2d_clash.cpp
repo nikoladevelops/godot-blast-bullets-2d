@@ -103,6 +103,12 @@ void BulletVolley2D::clash_gather(ClashSolver2D &solver, uint64_t sweep) {
 	group.rules.bounce_strength = rules->bounce_strength;
 	group.rules.with_same_volley = rules->with_same_volley;
 	group.rules.with_same_spawner = rules->with_same_spawner;
+	for (int64_t k = 0; k < rules->gives_statuses.size(); ++k) {
+		const Ref<BulletStatus2D> s = rules->gives_statuses[k];
+		if (s.is_valid()) {
+			group.gives_statuses.push_back(s);
+		}
+	}
 	ClashBody2D body;
 	body.group = solver.add_group(group);
 	const size_t bullets = all_cached_instance_origin.size();
@@ -213,8 +219,15 @@ bool BulletVolley2D::clash_hit(int bullet_index, int durability) {
 	}
 	sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact.get_origin());
 	fire_event(EFFECT_ON_ANY_HIT, bullet_index, impact);
+	std::vector<ExplosionCall2D> death_explosions;
+	if (statuses != nullptr) {
+		status_collect_death_explosions(bullet_index, impact, death_explosions);
+	}
+	BulletFactory2D *const factory = bullet_factory;
+	const std::shared_ptr<bool> f_life = factory_life;
 	const uint64_t self_id = get_instance_id();
 	disable_bullet_core(bullet_index, true, false, "clash");
+	status_fire_explosions(factory, f_life, death_explosions);
 	if (!survived_user_code(self_id)) {
 		return true; // on_bullet_disable freed this volley or the factory
 	}

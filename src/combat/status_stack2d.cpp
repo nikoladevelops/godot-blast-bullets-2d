@@ -13,7 +13,7 @@ void StatusStack2D::finish(ActiveStatus2D &one) {
 	one.age_sec = 0.0; // counts its fading now
 }
 
-StatusStack2D::Added StatusStack2D::add(const Ref<BulletStatus2D> &status, double duration_sec, double strength, uint64_t source_id, float seed, std::vector<Ref<BulletStatus2D>> &r_ended, Ref<BulletStatus2D> &r_replaced) {
+StatusStack2D::Added StatusStack2D::add(const Ref<BulletStatus2D> &status, double duration_sec, double strength, uint64_t source_id, float seed, std::vector<Ref<BulletStatus2D>> &r_ended, Ref<BulletStatus2D> &r_replaced, bool announced) {
 	const BulletStatus2D::Settings &s = status->read();
 	end([&](const BulletStatus2D &other) { return !other.is_same_as(**status) && !other.read().status_name.is_empty() && s.ends_statuses.has(String(other.read().status_name)); }, r_ended);
 
@@ -55,9 +55,21 @@ StatusStack2D::Added StatusStack2D::add(const Ref<BulletStatus2D> &status, doubl
 	made.lasts_sec = std::max(lasts, 0.0);
 	made.grown = grown;
 	made.source_id = source_id;
+	made.token = ++next_token;
+	made.announced = announced;
 	made.seed = seed;
 	active.push_back(made);
 	return Added::STARTED;
+}
+
+bool StatusStack2D::mark_announced(uint64_t token) {
+	for (ActiveStatus2D &one : active) {
+		if (!one.is_over && one.token == token) {
+			one.announced = true;
+			return true;
+		}
+	}
+	return false;
 }
 
 void StatusStack2D::advance(double delta, Tick &r_tick) {
@@ -107,7 +119,9 @@ void StatusStack2D::advance(double delta, Tick &r_tick) {
 		one.is_new = false;
 		if (ends_now) {
 			finish(one);
-			r_tick.ended.push_back(one.status);
+			if (one.announced) {
+				r_tick.ended.push_back(one.status);
+			}
 		}
 		++i;
 	}

@@ -1202,8 +1202,15 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		// Destroy explosion only (never the hit spark too): the killing blow
 		// gets one visual, at the impact pose. The attachment goes back to
 		// the pool with the bullet (the handler already saw it).
+		std::vector<ExplosionCall2D> death_explosions;
+		if (statuses != nullptr) {
+			status_collect_death_explosions(bullet_index, impact_transf, death_explosions);
+		}
+		BulletFactory2D *const factory = bullet_factory;
+		const std::shared_ptr<bool> f_life = factory_life;
 		const uint64_t self_id = get_instance_id();
 		disable_bullet_core(bullet_index, true, false, "hit");
+		status_fire_explosions(factory, f_life, death_explosions);
 		if (!survived_user_code(self_id)) {
 			return; // on_bullet_disable freed this volley or the factory
 		}

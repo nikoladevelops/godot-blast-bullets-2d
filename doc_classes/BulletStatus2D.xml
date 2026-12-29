@@ -5,8 +5,8 @@
 	</brief_description>
 	<description>
 		A status is a resource: what it does ([member damage_per_sec], [member speed_scale], [member fire_rate_scale], [member damage_taken_scale]), how it looks (a [member surface] painted over the sprites of whoever has it, and [member bursts] of particles) and how it ends ([member end_explosion], [member death_explosion]). Choose a [member preset] and change what you like: a preset is an ordinary set of these properties.
-		- [b]Who hands it out[/b]: bullets ([member BulletVolleyData2D.hit_statuses]), lasers ([member LaserData2D.hit_statuses]), explosions ([member BulletExplosion2D.statuses]), touching ([member BulletHurtbox2D.touch_statuses]) and scripts ([method BulletHurtbox2D.add_status], [method BulletFactory2D.give_status]).
-		- [b]Who can have one[/b]: every [BulletHurtbox2D] and, through [method BulletFactory2D.give_status], every other [CanvasItem]: a door, a crate, a label.
+		- [b]Who hands it out[/b]: bullets ([member BulletVolleyData2D.hit_statuses]), lasers ([member LaserData2D.hit_statuses]), explosions ([member BulletExplosion2D.statuses], including [constant BulletExplosion2D.BULLETS_GET_STATUSES]), zones ([member BulletZone2D.bullet_status]), clashes ([member BulletClash2D.gives_statuses]), touching ([member BulletHurtbox2D.touch_statuses]) and scripts ([method BulletHurtbox2D.add_status], [method BulletFactory2D.give_status], [method BulletFactory2D.give_status_in_circle], [method BulletVolley2D.bullet_add_status]).
+		- [b]Who can have one[/b]: every [BulletHurtbox2D], every flying bullet of a [BulletVolley2D], and, through [method BulletFactory2D.give_status], every other [CanvasItem]: a door, a crate, a label.
 		- [b]Several at once[/b]: they lie over each other and their numbers multiply. The same one again (the same [member status_name], or the same resource) follows [member stacking]. [member ends_statuses] lets fire melt ice.
 		- [b]Movement[/b]: the plugin slows down the spawners below a target by itself. A script that moves it multiplies its speed by [method BulletHurtbox2D.get_speed_scale].
 		[codeblock]
@@ -36,13 +36,13 @@
 	</methods>
 	<members>
 		<member name="bullet_end" type="int" setter="set_bullet_end" getter="get_bullet_end" enum="BulletStatus2D.BulletEnd" default="0">
-			What happens to a bullet when the status is over. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+			What happens to a flying bullet when the time of the status runs out: fly on, be destroyed (cause [code]"status"[/code]), or split into [member bullet_split] (stage 0). Ignored when ended early, or when a [signal BulletFactory2D.bullet_status_ended] handler removes, wakes, or re-applies the same status to the bullet.
 		</member>
 		<member name="bullet_shell_scale" type="float" setter="set_bullet_shell_scale" getter="get_bullet_shell_scale" default="1.35">
 			How large the surface is drawn around a bullet, in sizes of the bullet. 0 draws none. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
 		</member>
 		<member name="bullet_split" type="BulletSplitData2D" setter="set_bullet_split" getter="get_bullet_split">
-			What a bullet splits into with [constant BULLET_END_SPLIT]. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+			What a flying bullet splits into (stage 0, at its place, along its flight heading) when the status times out with [constant BULLET_END_SPLIT].
 		</member>
 		<member name="bursts" type="LookBurst2D[]" setter="set_bursts" getter="get_bursts" default="[]">
 			Particles thrown from the target: once when it starts, and again every [member LookBurst2D.every_sec].
@@ -51,13 +51,13 @@
 			How often the damage is dealt. The sum stays [member damage_per_sec], also for a part of an interval at the end.
 		</member>
 		<member name="damage_per_sec" type="float" setter="set_damage_per_sec" getter="get_damage_per_sec" default="0.0">
-			Damage per second. Below 0 it heals. A [BulletHurtbox2D] takes it by itself, any other node hears of it through [signal BulletFactory2D.status_damage]. It neither flashes nor makes invulnerable, and it goes through invulnerability.
+			Damage per second. Below 0 it heals. A [BulletHurtbox2D] takes it by itself, any other node hears of it through [signal BulletFactory2D.status_damage], and a flying bullet ignores it (a bullet has no health). It neither flashes nor makes invulnerable, and it goes through invulnerability.
 		</member>
 		<member name="damage_taken_scale" type="float" setter="set_damage_taken_scale" getter="get_damage_taken_scale" default="1.0">
-			Multiplies every damage a target takes meanwhile: 1.5 makes it weak, 0.5 armored, 0 untouchable.
+			Multiplies every damage a target takes meanwhile: 1.5 makes it weak, 0.5 armored, 0 untouchable. Ignored on flying bullets (a bullet has no health).
 		</member>
 		<member name="death_explosion" type="BulletExplosion2D" setter="set_death_explosion" getter="get_death_explosion">
-			Goes off when a [BulletHurtbox2D] dies while it has the status: a frozen enemy shatters and hurts those next to it.
+			Goes off when a [BulletHurtbox2D] dies or when a flying bullet is destroyed by a hit or a clash while it has the status: a frozen enemy or orb shatters. Not on clear, despawn, expiry, or pickup conversion.
 		</member>
 		<member name="duration_sec" type="float" setter="set_duration_sec" getter="get_duration_sec" default="3.0">
 			How long it lasts. [code]0[/code]: until something ends it ([method BulletHurtbox2D.clear_status], [member ends_statuses], death).
@@ -72,7 +72,7 @@
 			How long the picture takes to leave once the status is over. It does nothing any more meanwhile.
 		</member>
 		<member name="fire_rate_scale" type="float" setter="set_fire_rate_scale" getter="get_fire_rate_scale" default="1.0">
-			How fast the spawners below a target shoot: 0.5 is half as fast, 0 not at all.
+			How fast the spawners below a target, or an emitter bullet ([BulletEmitterData2D]), shoot: 0.5 is half as fast, 0 fires nothing and does not catch up afterwards.
 		</member>
 		<member name="grow_sec" type="float" setter="set_grow_sec" getter="get_grow_sec" default="0.25">
 			How long it takes to spread over the target.
@@ -84,7 +84,7 @@
 			Sets every property to a ready-made status. Shows Custom as soon as something was changed. Only a menu: it isn't saved, the properties are.
 		</member>
 		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
-			How fast a target moves: 0.5 is half as fast, 0 can't move at all. For scripts: see [method BulletHurtbox2D.get_speed_scale].
+			How fast a target moves: 0.5 is half as fast, 0 stands still. On a flying bullet this scales its per-bullet pace, steering, acceleration, drag, and spin (whole-volley clocks such as shared curves and wobble stay on the volley's clock); stored speed and velocity readouts stay untouched, and bullets held by a formation or flying as an escort ignore it until on their own. For scripts: see [method BulletHurtbox2D.get_speed_scale] and [method BulletVolley2D.bullet_get_status_speed_scale].
 		</member>
 		<member name="stacking" type="int" setter="set_stacking" getter="get_stacking" enum="BulletStatus2D.Stacking" default="0">
 			What happens when a target that has it gets it again.

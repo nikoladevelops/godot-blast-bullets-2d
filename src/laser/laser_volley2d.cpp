@@ -933,6 +933,12 @@ void LaserVolley2D::clash_meet(ClashSolver2D &solver) {
 	beam.life = (uint32_t)get_life_id();
 	beam.clash_layer = clash_rules()->clash_layer;
 	beam.half = half;
+	for (int64_t k = 0; k < clash_rules()->gives_statuses.size(); ++k) {
+		const Ref<BulletStatus2D> s = clash_rules()->gives_statuses[k];
+		if (s.is_valid()) {
+			beam.gives_statuses.push_back(s);
+		}
+	}
 	for (int i = 0; i < (int)beams.size(); ++i) {
 		const Beam &b = beams[(size_t)i];
 		if (b.spent || b.points.size() < 2) {

@@ -19,6 +19,7 @@ ROW_REAL(reflect_speed_scale, "0,5,0.01,or_greater", v >= 0.0, "must be a finite
 ROW_OWN(PropertyInfo(Variant::OBJECT, "reflected_data", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolleyData2D"), reflected_data)
 ROW_OWN(PropertyInfo(Variant::OBJECT, "pickup", PROPERTY_HINT_RESOURCE_TYPE, "BulletPickupData2D"), pickup)
 ROW_OWN(PropertyInfo(Variant::NODE_PATH, "collector_path", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node2D"), collector_path)
+ROW_OWN(PropertyInfo(Variant::OBJECT, "bullet_status", PROPERTY_HINT_RESOURCE_TYPE, "BulletStatus2D"), bullet_status)
 ROW_BOOL(ends_lasers, false)
 ROW_INT(capacity, "0,1000,1,or_greater", v >= 0, "must be at least 0 (0 = endless)")
 

@@ -174,7 +174,7 @@
 			Bullets in its circle are pushed outward ([member push_speed]).
 		</constant>
 		<constant name="BULLETS_GET_STATUSES" value="3" enum="BulletResponse">
-			Bullets in its circle get its [member statuses]. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+			Bullets in its circle on [member bullet_mask] get its [member statuses].
 		</constant>
 	</constants>
 </class>

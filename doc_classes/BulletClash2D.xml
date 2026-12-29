@@ -25,6 +25,9 @@
 		<member name="durability" type="int" setter="set_durability" getter="get_durability" default="1">
 			Destroy response: how many separate clashes the bullet takes before it is destroyed (1 = the first). A clash it survives fires its On Hit and On Any Hit triggers; the killing one its On Destroy and On Any Hit triggers and, with a split armed, a split on a killing hit. The count belongs to the bullet's life ([method BulletVolley2D.bullet_get_clash_count]). Must be at least 1.
 		</member>
+		<member name="gives_statuses" type="BulletStatus2D[]" setter="set_gives_statuses" getter="get_gives_statuses" default="[]">
+			Statuses given to any bullet that clashes with this side on a fresh contact and survives it. Works for bullets, laser beams (a freezing beam freezes the bullets it sweeps over), and [method BulletFactory2D.clash_bullets_in_circle] / [method BulletFactory2D.clash_bullets_in_rect].
+		</member>
 		<member name="radius_scale" type="float" setter="set_radius_scale" getter="get_radius_scale" default="1.0">
 			Scales the bullet's clash size: its collision shape's size (see the class description: a rectangle counts half its shorter side) times its own scale times this (1 = the shape's size). Above 1 for a wide shield, below 1 for forgiving near misses. Must be finite, above 0 and at most 1000.
 		</member>

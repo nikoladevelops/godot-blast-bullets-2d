@@ -912,6 +912,19 @@
 				Gives any [CanvasItem] a status: a door burns, a label freezes. A [BulletHurtbox2D] gets it like [method BulletHurtbox2D.add_status]. Any other node wears its picture and its spawners slow down; its damage comes as [signal status_damage]. [param duration_sec] below 0 takes the status's own time, 0 lasts until something ends it. [param strength] multiplies its damage.
 			</description>
 		</method>
+		<method name="give_status_in_circle">
+			<return type="int" />
+			<param index="0" name="center" type="Vector2" />
+			<param index="1" name="radius" type="float" />
+			<param index="2" name="status" type="BulletStatus2D" />
+			<param index="3" name="can_hit_mask" type="int" default="0" />
+			<param index="4" name="duration_sec" type="float" default="-1.0" />
+			<param index="5" name="strength" type="float" default="1.0" />
+			<param index="6" name="source" type="Variant" default="null" />
+			<description>
+				Gives [param status] to every live bullet within [param radius] of [param center] (edge included, filtered by [param can_hit_mask] with 0 matching all, like [method clear_bullets_in_circle]). [param duration_sec] below 0 takes the status's own time, 0 lasts until something ends it. Returns how many bullets got it. Refused with an error while the factory is busy or on invalid arguments.
+			</description>
+		</method>
 		<method name="hit_stop">
 			<return type="void" />
 			<param index="0" name="duration_sec" type="float" />
@@ -1413,6 +1426,22 @@
 			<param index="3" name="depth" type="int" />
 			<description>
 				A bullet of a factory volley split: [param children] is the new volley (exactly [member BulletSplitStage2D.count] bullets, already moving and armed), spawned at [param position] where the parent died. [param cause] is one of the [code]BulletVolley2D.SPLIT_CAUSE_*[/code] constants and [param depth] the children's generation (1 = children of fired bullets). Emitted once per parent right after its children spawned, after the sweep in which it died. Spawner volleys report on their spawner instead ([signal BulletSpawner2D.bullet_split]), or here while nothing is connected there.
+			</description>
+		</signal>
+		<signal name="bullet_status_ended">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="status" type="BulletStatus2D" />
+			<description>
+				A status ended on bullet [param bullet_index] of [param volley] (timed out, cleared by script, or ended by [member BulletStatus2D.ends_statuses]; never when a bullet leaves or is disabled). On a timed ending this fires before [member BulletStatus2D.end_explosion] and [member BulletStatus2D.bullet_end]; a handler that takes the bullet out, gives it a new life, or gives it the same status again vetoes both. Spawner volleys report on their spawner first ([signal BulletSpawner2D.bullet_status_ended]), or here while nothing is connected there.
+			</description>
+		</signal>
+		<signal name="bullet_status_started">
+			<param index="0" name="volley" type="BulletVolley2D" />
+			<param index="1" name="bullet_index" type="int" />
+			<param index="2" name="status" type="BulletStatus2D" />
+			<description>
+				A new status started on bullet [param bullet_index] of [param volley] (not emitted on renewal/stacking of an already active status). Spawner volleys report on their spawner first ([signal BulletSpawner2D.bullet_status_started]), or here while nothing is connected there.
 			</description>
 		</signal>
 		<signal name="bullets_cleared">

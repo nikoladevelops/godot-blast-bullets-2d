@@ -185,6 +185,7 @@ void BulletVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_life_id"), &BulletVolley2D::get_life_id);
 	ClassDB::bind_method(D_METHOD("debug_get_life_state"), &BulletVolley2D::debug_get_life_state);
 	ClassDB::bind_method(D_METHOD("debug_check_invariants"), &BulletVolley2D::debug_check_invariants);
+	ClassDB::bind_method(D_METHOD("debug_get_status_split_fallback_data"), &BulletVolley2D::debug_get_status_split_fallback_data);
 	ClassDB::bind_method(D_METHOD("debug_get_clocks"), &BulletVolley2D::debug_get_clocks);
 	ClassDB::bind_method(D_METHOD("clear_bullet", "bullet_index"), &BulletVolley2D::clear_bullet);
 	ClassDB::bind_method(D_METHOD("clear_all_bullets"), &BulletVolley2D::clear_all_bullets);
@@ -690,6 +691,14 @@ void BulletVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_explosion_triggers", "value"), &BulletVolley2D::set_explosion_triggers);
 	ClassDB::bind_method(D_METHOD("explode_bullet", "bullet_index"), &BulletVolley2D::explode_bullet);
 	ClassDB::bind_method(D_METHOD("all_bullets_explode", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_explode, DEFVAL(0), DEFVAL(-1));
+	ClassDB::bind_method(D_METHOD("bullet_add_status", "bullet_index", "status", "duration_sec", "strength", "source"), &BulletVolley2D::bullet_add_status, DEFVAL(-1.0), DEFVAL(1.0), DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("all_bullets_add_status", "status", "duration_sec", "strength", "source", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_add_status, DEFVAL(-1.0), DEFVAL(1.0), DEFVAL(Variant()), DEFVAL(0), DEFVAL(-1));
+	ClassDB::bind_method(D_METHOD("bullet_clear_status", "bullet_index", "status_name"), &BulletVolley2D::bullet_clear_status, DEFVAL(StringName()));
+	ClassDB::bind_method(D_METHOD("bullet_has_status", "bullet_index", "status_name"), &BulletVolley2D::bullet_has_status);
+	ClassDB::bind_method(D_METHOD("bullet_get_statuses", "bullet_index"), &BulletVolley2D::bullet_get_statuses);
+	ClassDB::bind_method(D_METHOD("bullet_get_status_time_left", "bullet_index", "status_name"), &BulletVolley2D::bullet_get_status_time_left);
+	ClassDB::bind_method(D_METHOD("bullet_get_status_stacks", "bullet_index", "status_name"), &BulletVolley2D::bullet_get_status_stacks);
+	ClassDB::bind_method(D_METHOD("bullet_get_status_speed_scale", "bullet_index"), &BulletVolley2D::bullet_get_status_speed_scale);
 
 	ClassDB::bind_method(D_METHOD("get_monitorable"), &BulletVolley2D::get_monitorable);
 	ClassDB::bind_method(D_METHOD("set_monitorable", "value"), &BulletVolley2D::set_monitorable);

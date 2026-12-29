@@ -317,6 +317,11 @@ void BulletVolley2D::release_life() {
 		formation_drop();
 		escort_drop(); // the escort settings (and the factory's count)
 		escort_events.clear();
+		status_drop_all(); // bullet statuses (and the factory's armed count)
+		life_spawn_data_id = 0;
+		shared_attachment_scene.unref();
+		shared_attachment_offset = Vector2(0, 0);
+		shared_attachment_stick = true;
 		led_jumps.clear();
 		zone_way.end();
 		clash_way.end();
@@ -455,6 +460,9 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	set_up_multimesh(amount_bullets, data.mesh, dressed ? look_quad_size(data) : resolve_quad_size(data.shown_frames(), data.animation, data.texture_size), data.wants_bullet_colors() || spawn_colors_ptr != nullptr, dressed);
 	set_up_bullet_instances(data);
 	reset_attachment_state_for_reuse();
+	shared_attachment_scene = data.shared_bullet_attachment;
+	shared_attachment_offset = data.shared_bullet_attachment_offset;
+	shared_attachment_stick = data.shared_bullet_attachment_stick_relative_to_bullet;
 	set_rotation_data(data.all_bullet_rotation_data, data.rotate_only_textures, data.tile_all_bullet_rotation_data);
 	all_previous_instance_transf.resize(amount_bullets);
 	all_previous_attachment_transf.resize(amount_bullets);
@@ -576,6 +584,11 @@ void BulletVolley2D::predelete_teardown() {
 	flock_set_config(nullptr);
 	clash_set_config(nullptr);
 	escort_drop();
+	status_drop_all();
+	life_spawn_data_id = 0;
+	shared_attachment_scene.unref();
+	shared_attachment_offset = Vector2(0, 0);
+	shared_attachment_stick = true;
 
 	y_sort_touch();
 	clear_homing_state_for_teardown();
@@ -1044,6 +1057,8 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 	}
 	// Records queued before this disable must not fire after a re-enable.
 	bump_collision_epoch_for_bullet(bullet_index);
+	std::vector<ActiveStatus2D> dropped_statuses;
+	status_remove_bullet(bullet_index, &dropped_statuses);
 	if (reset_state) {
 		reset_bullet_runtime_state(bullet_index);
 	}
@@ -1054,6 +1069,12 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 	write_shape_disabled(bullet_index, true);
 
 	const uint64_t self_id = get_instance_id();
+	if (!dropped_statuses.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { dropped_statuses.clear(); });
+		if (user_code_freed2d(this, self_id)) {
+			return;
+		}
+	}
 	// on_bullet_disable / on_time_scale_changed run user code inside the
 	// sweep (graze target lists re-validate when the epoch moved, §20.2).
 	note_user_code();
@@ -1102,6 +1123,7 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 	if (defer_shapes) {
 		request_physics_sync();
 	}
+	std::vector<ActiveStatus2D> dropped_statuses;
 	{
 		ReentrancyGuard bullet_disable_guard(_bullet_enable_depth, this);
 		for (size_t k = 0; k < indexes.size(); ++k) {
@@ -1142,6 +1164,7 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 				bullet_factory->debug_bullet_leaves(*this, i, collision_epoch_for_bullet(i), cause);
 			}
 			bump_collision_epoch_for_bullet(i);
+			status_remove_bullet(i, &dropped_statuses);
 			++disabled_count;
 			if (r_disabled != nullptr) {
 				r_disabled->push_back(i);
@@ -1161,6 +1184,12 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 			if (fx_have_pose) {
 				fx_fire_oneshot(fx_trigger, i, fx_pose);
 			}
+		}
+	}
+	if (!dropped_statuses.empty()) {
+		guarded_user_call2d(this, emit_guard, [&]() { dropped_statuses.clear(); });
+		if (user_code_freed2d(this, self_id)) {
+			return disabled_count;
 		}
 	}
 	if (disabled_count == 0) {

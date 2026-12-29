@@ -413,6 +413,7 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("explode", "explosion", "position", "rotation", "scale", "color", "collision_mask", "source"), &BulletFactory2D::explode, DEFVAL(0.0), DEFVAL(1.0), DEFVAL(Color(1, 1, 1, 1)), DEFVAL(0), DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("shake_camera", "strength_px", "duration_sec"), &BulletFactory2D::shake_camera, DEFVAL(0.3));
 	ClassDB::bind_method(D_METHOD("give_status", "target", "status", "duration_sec", "strength", "source"), &BulletFactory2D::give_status, DEFVAL(-1.0), DEFVAL(1.0), DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("give_status_in_circle", "center", "radius", "status", "can_hit_mask", "duration_sec", "strength", "source"), &BulletFactory2D::give_status_in_circle, DEFVAL(0), DEFVAL(-1.0), DEFVAL(1.0), DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("clear_status", "target", "status_name"), &BulletFactory2D::clear_status, DEFVAL(StringName()));
 	ClassDB::bind_method(D_METHOD("get_statuses", "target"), &BulletFactory2D::get_statuses);
 	ClassDB::bind_method(D_METHOD("debug_get_combat_stats"), &BulletFactory2D::debug_get_combat_stats);
@@ -424,6 +425,9 @@ void BulletFactory2D::_bind_methods() {
 		ADD_SIGNAL(MethodInfo("explosion_hit", target, explosion, PropertyInfo(Variant::VECTOR2, "position"), PropertyInfo(Variant::FLOAT, "damage")));
 		ADD_SIGNAL(MethodInfo("status_damage", target, status, PropertyInfo(Variant::FLOAT, "amount")));
 		ADD_SIGNAL(MethodInfo("status_ended", target, status));
+		const PropertyInfo volley(Variant::OBJECT, "volley", PROPERTY_HINT_RESOURCE_TYPE, "BulletVolley2D");
+		ADD_SIGNAL(MethodInfo("bullet_status_started", volley, PropertyInfo(Variant::INT, "bullet_index"), status));
+		ADD_SIGNAL(MethodInfo("bullet_status_ended", volley, PropertyInfo(Variant::INT, "bullet_index"), status));
 	}
 
 	ADD_GROUP("Time", "time_");
