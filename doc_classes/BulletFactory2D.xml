@@ -1163,7 +1163,7 @@
 		<member name="debugger_bounce_color" type="Color" setter="set_debugger_bounce_color" getter="get_debugger_bounce_color" default="Color(1, 0.8, 0.1, 0.9)">
 			The color of the marks where bullets bounced ([member debugger_mark_sec]).
 		</member>
-		<member name="debugger_color" type="Color" setter="set_debugger_color" getter="get_debugger_color" default="Color(0, 0, 1, 0.8)">
+		<member name="debugger_color" type="Color" setter="set_debugger_color" getter="get_debugger_color" default="Color(0, 0.9, 1, 0.5)">
 			The color of the hitboxes of flying bullets and of the boxes lasers test, while [member is_debugger_enabled] is on. Its lines of motion ([member debugger_motion_sec]) are a lighter shade of it.
 		</member>
 		<member name="debugger_draw_inactive" type="bool" setter="set_debugger_draw_inactive" getter="get_debugger_draw_inactive" default="true">
