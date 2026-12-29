@@ -561,6 +561,24 @@ func test_a_queued_shape_change_ends_with_its_life(reused: bool = use_parameters
 	expect_no_errors("silently, like a call queued for a volley freed since")
 
 
+## A call queued before it may run a handler that frees the volley: a free there
+## acts like queue_free(), so the volley is still an object, but its hitboxes are
+## gone (it printed "physics not ready", found by a chaos soak).
+func test_a_queued_shape_change_ends_with_a_volley_freed_by_a_call_before_it() -> void:
+	var cleared: BulletVolley2D = factory.spawn_volley(H.make_volley_data(2))
+	var freed: BulletVolley2D = factory.spawn_volley(H.make_volley_data(3))
+	await idle(1)
+	factory.bullets_cleared.connect(func(_places: PackedVector2Array, _volley: BulletVolley2D, _indexes: Array) -> void:
+		if is_instance_valid(freed) and not freed.is_queued_for_deletion():
+			freed.free())
+	factory.clear_active_bullets_deferred(VolleyPoolKey2D.make(2, PhysicsServer2D.SHAPE_CIRCLE))
+	freed.set_collision_shape_runtime_deferred(RectangleShape2D.new())
+	await idle(3)
+	assert_true(cleared.is_pooled(), "the clear ran")
+	assert_false(is_instance_valid(freed), "its handler freed the other volley")
+	expect_no_errors("the shape change went with it")
+
+
 ## A call made ON a pooled volley is a wish about the pooled entry, not about a
 ## life that ended: it still applies.
 func test_a_shape_change_queued_on_a_pooled_volley_still_applies() -> void:

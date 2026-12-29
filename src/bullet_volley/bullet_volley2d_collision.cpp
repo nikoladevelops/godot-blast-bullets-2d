@@ -887,14 +887,15 @@ void BulletVolley2D::set_collision_shape_runtime_deferred(const Ref<Shape2D> &ne
 	}
 	// The factory's idle queue (not call_deferred): it flushes on the next
 	// process frame, outside the physics step, in call order. The call finds
-	// this volley by id, so a volley freed before the flush is skipped; so is
+	// this volley by id, so a volley freed before the flush is skipped (queued
+	// for deletion by a handler counts: its hitboxes are gone already); so is
 	// one whose life ended since (pooled, or already flying as another shot).
 	const uint64_t self_id = get_instance_id();
 	const int life = volley_generation;
 	const bool was_pooled = is_pooled_in_pool;
 	bullet_factory->queue_structural_call([self_id, life, was_pooled, new_shape]() {
 		BulletVolley2D *volley = Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(self_id)));
-		if (volley != nullptr && volley->volley_generation == life && volley->is_pooled_in_pool == was_pooled) {
+		if (volley != nullptr && !volley->is_queued_for_deletion() && volley->volley_generation == life && volley->is_pooled_in_pool == was_pooled) {
 			volley->set_collision_shape_runtime(new_shape);
 		}
 	});

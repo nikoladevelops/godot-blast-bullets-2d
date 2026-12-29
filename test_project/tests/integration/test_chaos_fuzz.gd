@@ -38,7 +38,7 @@ const TARGET_GROUP := &"chaos_targets"
 ## explanation, never a failure): orphaned hits nobody hears, empty homing
 ## or graze sources while targets are freed, the per-sweep children cap, the
 ## emitter queue cap (a storm of emitter bullets: the documented drop).
-const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "clash_max_contacts", "emitter_spawner_path is empty", "formation_path does not point", "collector_path does not point", "escorts_spawner_path", "y_sort_bullets"]
+const WARNING_OK := ["no one", "orphan", "homing", "graze", "target", "split", "sound", "listener", "flock", "direction curve", "emitter_max_pending", "clash is empty", "clash_max_contacts", "emitter_spawner_path is empty", "formation_path does not point", "collector_path does not point", "escorts_spawner_path", "y_sort_bullets", "left the world box"] # (the last: a bullet at 3e38 px per second fires its emitter shot out there)
 
 var rng := RandomNumberGenerator.new()
 var spawners: Array = []
