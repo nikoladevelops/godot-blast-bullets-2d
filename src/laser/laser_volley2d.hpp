@@ -391,7 +391,8 @@ public:
 	// BulletFactory2D's Y-Sorting: the factory draws the beams, cut into rows,
 	// and this laser's own canvas items stay hidden.
 	bool y_sorted = false;
-	uint64_t y_sort_age = 0; // the newer life over the older one
+	uint64_t life_number = 0; // like a volley's: the newer life over the older one
+	int living_place = -1; // LivingList2D's own
 	void set_y_sorted(bool value);
 	void draw_y_sorted(YSortStage2D &stage, const Transform2D &from_canvas) const;
 

@@ -1,6 +1,6 @@
 // Structural operations: reset, free_*/clear_* (refused inside physics frames),
 // their *_deferred twins (queued to the next idle frame) and the bookkeeping that
-// keeps all_volleys, volley_set and volley_pool in sync.
+// keeps all_volleys, living_volleys and volley_pool in sync.
 
 #include "core/emit_on2d.hpp"
 #include "core/safe_callable2d.hpp"
@@ -11,40 +11,32 @@ using namespace godot;
 namespace BlastBullets2D {
 
 // ---------------------------------------------------------------------------
-// Volley bookkeeping: all_volleys (source of truth), volley_set (indexes of
-// the active volleys) and volley_pool (disabled volleys) stay in sync here.
+// Volley bookkeeping: all_volleys (source of truth), living_volleys (in a life,
+// the first fired in front) and volley_pool (waiting) stay in sync here.
 // ---------------------------------------------------------------------------
 
-// Splits out every volley matching a predicate, leaving survivors in `volleys`.
-// Returned matches are still alive: the caller unlinks/frees them, then
-// calls reindex_volleys().
-template <typename TPred>
-static std::vector<BulletVolley2D *> extract_matching_volleys(std::vector<BulletVolley2D *> &volleys, TPred matches) {
-	std::vector<BulletVolley2D *> removed;
-	auto new_end = std::remove_if(volleys.begin(), volleys.end(), [&removed, &matches](BulletVolley2D *volley) {
+// (pointer, id) pairs of volleys that are alive NOW: deleting one runs its
+// attachment callbacks, user code that may free any other one, or this
+// factory. Each is re-validated through ObjectDB before it is deleted.
+template <typename Matches>
+std::vector<BulletFactory2D::VolleyIterationEntry> BulletFactory2D::take_out_volleys(const Matches &matches) {
+	std::vector<VolleyIterationEntry> removed;
+	const auto new_end = std::remove_if(all_volleys.begin(), all_volleys.end(), [this, &removed, &matches](BulletVolley2D *volley) {
 		if (volley == nullptr || !matches(volley)) {
 			return false;
 		}
-		removed.push_back(volley);
-		return true;
-	});
-	volleys.erase(new_end, volleys.end());
-	return removed;
-}
-
-// (pointer, id) for volleys that are alive NOW: deleting one runs its
-// attachment callbacks, user code that may free any other one, or this
-// factory. Each is re-validated through ObjectDB before it is deleted.
-static std::vector<BulletFactory2D::VolleyIterationEntry> entries_of(const std::vector<BulletVolley2D *> &volleys) {
-	std::vector<BulletFactory2D::VolleyIterationEntry> entries;
-	entries.reserve(volleys.size());
-	for (BulletVolley2D *volley : volleys) {
-		BulletFactory2D::VolleyIterationEntry entry;
+		living_volleys.leave(*volley);
+		VolleyIterationEntry entry;
 		entry.volley = volley;
 		entry.id = volley->get_cached_instance_id();
-		entries.push_back(entry);
-	}
-	return entries;
+		removed.push_back(entry);
+		return true;
+	});
+	all_volleys.erase(new_end, all_volleys.end());
+	// The survivors' indexes are right before any deletion runs user code:
+	// a callback freeing a survivor untracks it by its own index.
+	reindex_volleys();
+	return removed;
 }
 
 static bool entry_alive(const BulletFactory2D::VolleyIterationEntry &entry) {
@@ -70,21 +62,16 @@ void BulletFactory2D::forget_volley(BulletVolley2D *volley) {
 	volley->is_pooled_in_pool = false;
 	// Identity only (no scan): a tracked volley's index is always current,
 	// an untracked one (a mass free extracted it) is left alone.
-	const int id = volley->sparse_set_id;
+	const int id = volley->storage_index;
 	if (id >= 0 && id < (int)all_volleys.size() && all_volleys[id] == volley) {
 		remove_volley_from_tracking(volley);
 	}
 }
 
 void BulletFactory2D::reindex_volleys() {
-	volley_set.clear();
 	for (int i = 0; i < (int)all_volleys.size(); ++i) {
-		if (all_volleys[i] == nullptr) {
-			continue;
-		}
-		all_volleys[i]->sparse_set_id = i;
-		if (all_volleys[i]->is_active) {
-			volley_set.activate_data(i);
+		if (all_volleys[i] != nullptr) {
+			all_volleys[i]->storage_index = i;
 		}
 	}
 }
@@ -92,10 +79,9 @@ void BulletFactory2D::reindex_volleys() {
 void BulletFactory2D::free_pooled_volleys(const PoolKey *key) {
 	// Disabled volleys only, never a PARKED one (auto pooling off: frozen,
 	// still the caller's, documented as wakeable; reset() frees it).
-	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
+	const std::vector<VolleyIterationEntry> removed = take_out_volleys([key](BulletVolley2D *volley) {
 		return !volley->is_active && !volley->is_parked() && (key == nullptr || volley->get_pool_key() == *key);
-	}));
-	reindex_volleys();
+	});
 	const LifeWatch watch = watch_life();
 	for (const VolleyIterationEntry &entry : removed) {
 		if (!entry_alive(entry)) {
@@ -124,7 +110,7 @@ void BulletFactory2D::free_all_volleys(const PoolKey *key) {
 		const std::vector<VolleyIterationEntry> doomed = snapshot_volley_entries();
 		volley_pool.clear();
 		all_volleys.clear();
-		volley_set.clear();
+		living_volleys.clear();
 		for (const VolleyIterationEntry &entry : doomed) {
 			if (!entry_alive(entry)) {
 				continue; // freed by a callback of an earlier delete
@@ -138,12 +124,9 @@ void BulletFactory2D::free_all_volleys(const PoolKey *key) {
 	}
 	// Unlink matches from the pool first when present (disabled + auto
 	// pooling on), then free exactly once. Active volleys are never pooled.
-	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
+	const std::vector<VolleyIterationEntry> removed = take_out_volleys([key](BulletVolley2D *volley) {
 		return volley->get_pool_key() == *key;
-	}));
-	// The survivors' indexes are right before any deletion runs user code:
-	// a callback freeing a survivor untracks it by its own index.
-	reindex_volleys();
+	});
 	for (const VolleyIterationEntry &entry : removed) {
 		if (!entry_alive(entry)) {
 			continue;
@@ -159,12 +142,9 @@ void BulletFactory2D::free_all_volleys(const PoolKey *key) {
 }
 
 void BulletFactory2D::free_active_volleys(const PoolKey *key) {
-	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
+	const std::vector<VolleyIterationEntry> removed = take_out_volleys([key](BulletVolley2D *volley) {
 		return volley->is_active && (key == nullptr || volley->get_pool_key() == *key);
-	}));
-	// The survivors' indexes are right before any deletion runs user code:
-	// a callback freeing a survivor untracks it by its own index.
-	reindex_volleys();
+	});
 	const LifeWatch watch = watch_life();
 	for (const VolleyIterationEntry &entry : removed) {
 		if (!entry_alive(entry)) {
@@ -180,12 +160,9 @@ void BulletFactory2D::free_active_volleys(const PoolKey *key) {
 
 void BulletFactory2D::free_disabled_volleys(const PoolKey *key) {
 	// Same rule as free_pooled_volleys: a parked volley is spared.
-	const std::vector<VolleyIterationEntry> removed = entries_of(extract_matching_volleys(all_volleys, [key](BulletVolley2D *volley) {
+	const std::vector<VolleyIterationEntry> removed = take_out_volleys([key](BulletVolley2D *volley) {
 		return !volley->is_active && !volley->is_parked() && (key == nullptr || volley->get_pool_key() == *key);
-	}));
-	// The survivors' indexes are right before any deletion runs user code:
-	// a callback freeing a survivor untracks it by its own index.
-	reindex_volleys();
+	});
 	const LifeWatch watch = watch_life();
 	for (const VolleyIterationEntry &entry : removed) {
 		if (!entry_alive(entry)) {
@@ -213,7 +190,7 @@ void BulletFactory2D::free_disabled_volleys(const PoolKey *key) {
 
 void BulletFactory2D::remove_volley_from_tracking(BulletVolley2D *target) {
 	++volley_free_epoch;
-	int id_to_remove = target->sparse_set_id;
+	int id_to_remove = target->storage_index;
 	const int last_idx = static_cast<int>(all_volleys.size()) - 1;
 	if (last_idx < 0) {
 		return;
@@ -232,28 +209,19 @@ void BulletFactory2D::remove_volley_from_tracking(BulletVolley2D *target) {
 		if (id_to_remove < 0) {
 			return;
 		}
-		target->sparse_set_id = id_to_remove;
+		target->storage_index = id_to_remove;
 	}
 
+	living_volleys.leave(*target);
 	BulletVolley2D *last_volley = all_volleys[last_idx];
-	const bool last_was_active = last_volley != nullptr && last_volley->is_active;
-
-	// Remove both ids from the active set (target first).
-	volley_set.disable_data(id_to_remove);
-	if (last_idx != id_to_remove) {
-		volley_set.disable_data(last_idx);
-	}
 	// Move the last volley into the hole, unless the target IS the last.
 	if (id_to_remove < last_idx) {
 		all_volleys[id_to_remove] = last_volley;
 		if (last_volley != nullptr) {
-			last_volley->sparse_set_id = id_to_remove;
+			last_volley->storage_index = id_to_remove;
 		}
 	}
 	all_volleys.pop_back();
-	if (last_was_active && id_to_remove < last_idx) {
-		volley_set.activate_data(id_to_remove);
-	}
 }
 
 void BulletFactory2D::reset_factory_state(const PoolKey *key) {
@@ -399,7 +367,7 @@ int BulletFactory2D::clear_active_bullets(const Ref<VolleyPoolKey2D> &key, int64
 	// Snapshot first: each clear mutates live sets below (the last cleared
 	// bullet funnels its volley into the pool). The callbacks may free any
 	// volley or this factory (life).
-	const std::vector<VolleyIterationEntry> snapshot = snapshot_volley_entries();
+	const std::vector<VolleyIterationEntry> snapshot = snapshot_living_volleys();
 	const std::shared_ptr<bool> life = alive_flag;
 
 	PoolKey resolved;
@@ -501,7 +469,7 @@ int BulletFactory2D::clear_bullets_owned_by(uint64_t owner_spawner_id, bool fire
 	// handlers, busy latch held across the user callbacks of the sweep.
 	const bool saved_busy = is_factory_busy;
 	is_factory_busy = true;
-	const std::vector<VolleyIterationEntry> snapshot = snapshot_volley_entries();
+	const std::vector<VolleyIterationEntry> snapshot = snapshot_living_volleys();
 	const std::shared_ptr<bool> life = alive_flag;
 	int cleared = 0;
 	for (const VolleyIterationEntry &entry : snapshot) {
@@ -555,8 +523,8 @@ void BulletFactory2D::apply_orphan_policy(uint64_t owner_spawner_id, int policy,
 		});
 		policy = 0;
 	}
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley == nullptr || volley->owner_spawner_id != owner_spawner_id) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->owner_spawner_id != owner_spawner_id) {
 			continue;
 		}
 		if (policy == 1) {
@@ -617,29 +585,18 @@ void BulletFactory2D::handle_manual_volley_deletion(BulletVolley2D &bullet_multi
 }
 
 void BulletFactory2D::track_volley_active(BulletVolley2D &bullet_multi) {
-	if (is_tearing_down) {
+	// Pooled: nothing to move. In the list already: a parked one that woke.
+	if (is_tearing_down || bullet_multi.life_released || living_volleys.contains(bullet_multi)) {
 		return;
 	}
 	if (is_factory_busy) {
 		UtilityFunctions::push_error("track_volley_active: BulletFactory2D is busy, so the multimesh was left out of the active set. It will not move until the factory processes it again.");
 		return;
 	}
-	// A volley with no live bullet (pooled, parked, drained) is never ticked:
-	// listing it broke the active set's invariant (a stale id).
-	if (!bullet_multi.is_active) {
-		return;
-	}
-	// Identity-check the id first: activating a stale id would drive the wrong volley.
-	const int id = bullet_multi.sparse_set_id;
+	// Identity-check the index first: a volley this factory does not track is not its own.
+	const int id = bullet_multi.storage_index;
 	if (id >= 0 && id < (int)all_volleys.size() && all_volleys[id] == &bullet_multi) {
-		volley_set.activate_data(id);
-	}
-}
-
-void BulletFactory2D::track_volley_inactive(BulletVolley2D &bullet_multi) {
-	const int id = bullet_multi.sparse_set_id;
-	if (id >= 0 && id < (int)all_volleys.size() && all_volleys[id] == &bullet_multi) {
-		volley_set.disable_data(id);
+		living_volleys.enter(bullet_multi);
 	}
 }
 

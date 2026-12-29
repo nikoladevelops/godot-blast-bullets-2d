@@ -24,8 +24,8 @@ void BulletFactory2D::put_escorts_after_leaders() {
 
 TypedArray<BulletVolley2D> BulletFactory2D::escorts_of(const BulletVolley2D &leaders) const {
 	TypedArray<BulletVolley2D> found;
-	for (BulletVolley2D *volley : all_volleys) {
-		if (escort_armed_volleys > 0 && volley != nullptr && volley->escort_ride != nullptr && volley->escort_leaders() == &leaders) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (escort_armed_volleys > 0 && volley->escort_ride != nullptr && volley->escort_leaders() == &leaders) {
 			found.push_back(volley);
 		}
 	}

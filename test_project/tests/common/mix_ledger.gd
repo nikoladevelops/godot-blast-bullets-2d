@@ -34,7 +34,8 @@ const S_TELEGRAPH := 9
 
 ## Offers per life and trigger allowed (one sound entry per trigger).
 var entry_limit := 1
-## On Flight / On Bounce at most `entry_limit` per bullet per physics frame.
+## On Flight / On Bounce at most `entry_limit` per bullet per physics frame, and
+## one more ricochet per shield (watch_zone) that turned the bullet in it.
 ## Off where extra ticks run inside one physics frame (debug_advance_time).
 var per_frame_limits := true
 ## Problems found so far (first 32 kept, `problem_count` counts all).
@@ -49,6 +50,7 @@ var _intervals := {} # "volley:bullet" -> Array of [open_frame, close_frame (-1 
 var _watched := {} # volley id -> true (volley-level signals connected)
 var _per_life := {} # "volley:bullet:life:open_frame:trigger" -> count (death and spawn triggers)
 var _per_frame := {} # "volley:bullet:frame:trigger" -> count (flight, bounce)
+var _turned := {} # "volley:bullet:frame" -> how many shields turned it
 var _pending_out := [] # [frame, volley id, indexes, cause, life]: bullets_cleared / despawned reports
 var _links: Array = [] # [object, signal, callable]: every connection, cut by detach()
 
@@ -95,6 +97,14 @@ func watch_volley(v: BulletVolley2D) -> void:
 		_count("signal:sprite_animation_finished")
 		if not is_instance_valid(vv) or vv.is_pooled() or vv.debug_get_life_state() != "active":
 			_problem("sprite_animation_finished from a pooled or inactive volley"))
+
+
+## A shield: it meets a bullet after the walls of the same tick did.
+func watch_zone(zone: BulletZone2D) -> void:
+	_link(zone, "bullets_reflected", func(v, idx) -> void:
+		for i in idx:
+			var k := "%s:%d" % [_key(v.get_instance_id(), i), Engine.get_physics_frames()]
+			_turned[k] = int(_turned.get(k, 0)) + 1)
 
 
 func _connect_bullet_signals(emitter: Object) -> void:
@@ -297,7 +307,8 @@ func _check_report(label: String, trigger: int, sound: bool, volley: int, life: 
 	elif sound and per_frame_limits and (trigger == S_FLIGHT or trigger == S_BOUNCE):
 		var k := "%s:%d:%d:%d" % [_key(volley, bullet), life, frame, trigger]
 		_per_frame[k] = int(_per_frame.get(k, 0)) + 1
-		if int(_per_frame[k]) > entry_limit:
+		var turned := int(_turned.get("%s:%d" % [_key(volley, bullet), frame], 0)) if trigger == S_BOUNCE else 0
+		if int(_per_frame[k]) > entry_limit * (1 + turned):
 			_problem("%s offered %d times in one tick for bullet %d of volley %d" % [label, int(_per_frame[k]), bullet, volley])
 
 

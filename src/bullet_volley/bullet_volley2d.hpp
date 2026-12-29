@@ -135,8 +135,11 @@ public:
 	// Whether all the bullets should be processed/moved/rotated etc.. or just skipped (basically this value should be equal to false only when ALL bullets are completely disabled)
 	bool is_active = false;
 
-	// The id of the multimesh inside the bullet factory's sparse set
-	int sparse_set_id = -1;
+	int storage_index = -1; // its place in the factory's all_volleys
+	int living_place = -1; // LivingList2D's own
+	// Grows with every life a factory begins: which of two was fired first
+	// (never read off the instance id: the pool hands out old nodes).
+	uint64_t life_number = 0;
 
 	// Counts spawn/enable cycles. Deferred attachment disables carry the value they were
 	// queued with so pool reuse in between can't misfire them onto a new owner.
@@ -200,7 +203,7 @@ public:
 	// spawner_id stamps signal ownership BEFORE any physics/tree activation
 	// (configure-then-attach): a spawner passes its instance id so the volley
 	// is never observable as factory-owned. 0 = factory-owned (default).
-	void spawn(const BulletVolleyData2D &spawn_data, VolleyPool *pool, BulletFactory2D *factory, Node *bullets_container, const Vector2 &new_inherited_velocity_offset, int new_sparse_set_id, bool spawn_in_pool, uint64_t spawner_id = 0);
+	void spawn(const BulletVolleyData2D &spawn_data, VolleyPool *pool, BulletFactory2D *factory, Node *bullets_container, const Vector2 &new_inherited_velocity_offset, int new_storage_index, bool spawn_in_pool, uint64_t spawner_id = 0);
 
 	// Resource id of the data being applied (spawn/enable): keys the
 	// once-per-resource configuration warnings (WarnOnce2D).
@@ -324,7 +327,6 @@ public:
 	bool y_sorted = false;
 	double y_sort_offset = 0.0; // px farther down than they are drawn
 	int y_sort_hint = -1;
-	uint64_t y_sort_age = 0; // the newer life over the older one
 	std::vector<float> y_sort_trail_floats; // scratch
 	std::vector<int> y_sort_trail_bullets;
 	std::vector<int> y_sort_shown;

@@ -46,9 +46,8 @@ void BulletCrowd2D::each_volley(const BulletFactory2D &factory, const Visit &vis
 		if (other == nullptr || other->physics_space != factory.physics_space) {
 			continue;
 		}
-		for (int index : other->volley_set.get_active_indexes()) {
-			const BulletVolley2D *volley = index >= 0 && index < (int)other->all_volleys.size() ? other->all_volleys[index] : nullptr;
-			if (volley != nullptr && volley->is_active) {
+		for (const BulletVolley2D *volley : other->living_volleys.in_order()) {
+			if (volley->is_active) {
 				visit(*volley);
 			}
 		}

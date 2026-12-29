@@ -29,8 +29,8 @@ Dictionary BulletFactory2D::debug_get_factory_state() {
 
 int BulletFactory2D::get_active_bullet_count() const {
 	int total = 0;
-	for (const BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion()) {
+	for (const BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->is_active && !volley->is_queued_for_deletion()) {
 			total += volley->active_bullets_counter;
 		}
 	}
@@ -285,8 +285,8 @@ Dictionary BulletFactory2D::debug_check_interpolation_status() {
 
 PackedInt64Array BulletFactory2D::debug_get_live_volley_ids(uint64_t owner_spawner_id) {
 	PackedInt64Array ids;
-	for (const BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
+	for (const BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
 			ids.push_back((int64_t)volley->get_instance_id());
 		}
 	}
@@ -338,20 +338,22 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 		if (volley == nullptr) {
 			return fail("null entry at index " + String::num_int64(i));
 		}
-		if (volley->sparse_set_id != i) {
-			return fail("sparse_set_id mismatch at index " + String::num_int64(i));
+		if (volley->storage_index != i) {
+			return fail("storage_index mismatch at index " + String::num_int64(i));
 		}
 		if (volley->is_queued_for_deletion()) {
 			return fail("queued-for-deletion entry still tracked at index " + String::num_int64(i));
 		}
 	}
-	for (int id : volley_set.get_active_indexes()) {
-		if (id < 0 || id >= (int)all_volleys.size() || all_volleys[id] == nullptr || !all_volleys[id]->is_active) {
-			return fail("active set holds stale id " + String::num_int64(id));
+	// The living ones: exactly the volleys in a life, each once.
+	const std::unordered_set<const BulletVolley2D *> tracked(all_volleys.begin(), all_volleys.end());
+	for (const BulletVolley2D *volley : living_volleys.in_order()) {
+		if (tracked.count(volley) == 0) {
+			return fail("the living list holds an untracked volley");
 		}
-	}
-	if (!volley_set.debug_validate()) {
-		return fail("tick set sparse/dense invariants broke");
+		if (volley->life_released || !living_volleys.contains(*volley)) {
+			return fail("the living list holds a volley without a life, or one twice");
+		}
 	}
 	// Life-state invariants (ACTIVE / PARKED / POOLED, see BulletVolley2D):
 	// the counter mirrors the live set, an active volley is ticked, and a
@@ -366,8 +368,8 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 		if (volley->is_active != (volley->active_bullets_counter > 0)) {
 			return fail("is_active disagrees with the live counter" + at);
 		}
-		if (volley->is_active && !volley_set.contains(i)) {
-			return fail("active volley missing from the tick set" + at);
+		if (!volley->life_released && !living_volleys.contains(*volley)) {
+			return fail("a volley in a life is missing from the living list" + at);
 		}
 		if (volley->is_pooled_in_pool) {
 			if (volley->is_active) {
@@ -451,7 +453,7 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 		if (!pooled_seen.insert(volley).second) {
 			return fail("pool holds a volley twice");
 		}
-		if (volley->sparse_set_id < 0 || volley->sparse_set_id >= (int)all_volleys.size() || all_volleys[volley->sparse_set_id] != volley) {
+		if (volley->storage_index < 0 || volley->storage_index >= (int)all_volleys.size() || all_volleys[volley->storage_index] != volley) {
 			return fail("pool holds an untracked volley");
 		}
 		if (!(entry.first == volley->get_pool_key())) {
@@ -491,7 +493,8 @@ int BulletFactory2D::debug_get_total_bullets_amount() {
 }
 
 int BulletFactory2D::debug_get_active_volleys_amount() {
-	return (int)std::count_if(all_volleys.begin(), all_volleys.end(), [](BulletVolley2D *b) { return b != nullptr && b->is_active && !b->is_queued_for_deletion(); });
+	const std::vector<BulletVolley2D *> &living = living_volleys.in_order();
+	return (int)std::count_if(living.begin(), living.end(), [](const BulletVolley2D *b) { return b->is_active && !b->is_queued_for_deletion(); });
 }
 
 int BulletFactory2D::debug_get_bullets_pool_amount() {
@@ -523,12 +526,9 @@ int BulletFactory2D::debug_get_total_attachments_amount() {
 int BulletFactory2D::debug_get_active_attachments_amount() {
 	int count_active_attachments = 0;
 
-	int volley_amount = static_cast<int>(all_volleys.size());
-	for (int i = 0; i < volley_amount; ++i) {
-		BulletVolley2D *bullets = all_volleys[i];
-
-		if (bullets != nullptr && bullets->is_active && !bullets->is_queued_for_deletion()) {
-			count_active_attachments += bullets->get_amount_active_attachments();
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->is_active && !volley->is_queued_for_deletion()) {
+			count_active_attachments += volley->get_amount_active_attachments();
 		}
 	}
 
@@ -541,11 +541,11 @@ int BulletFactory2D::debug_get_attachments_pool_amount() {
 
 int BulletFactory2D::count_active_bullets_owned_by(uint64_t owner_spawner_id) const {
 	int total = 0;
-	for (const BulletVolley2D *volley : all_volleys) {
+	for (const BulletVolley2D *volley : living_volleys.in_order()) {
 		// Queued-for-deletion volleys are still is_active until the flush:
 		// counting them would hold the budget fuse shut for one frame on a
 		// corpse (fail-safe direction, but a corpse all the same).
-		if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
+		if (volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
 			total += volley->active_bullets_counter;
 		}
 	}
@@ -554,8 +554,8 @@ int BulletFactory2D::count_active_bullets_owned_by(uint64_t owner_spawner_id) co
 
 Array BulletFactory2D::get_active_volleys_owned_by(uint64_t owner_spawner_id) const {
 	Array out;
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
 			out.push_back(volley);
 		}
 	}
@@ -585,7 +585,7 @@ bool BulletFactory2D::listing_owner_id(const Variant &spawner, const char *fn, u
 
 TypedArray<BulletVolley2D> BulletFactory2D::get_active_volleys(bool include_parked) const {
 	TypedArray<BulletVolley2D> out;
-	for (BulletVolley2D *volley : all_volleys) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
 		if (volley_listed(volley, include_parked)) {
 			out.push_back(volley);
 		}
@@ -599,7 +599,7 @@ TypedArray<BulletVolley2D> BulletFactory2D::get_volleys_owned_by(const Variant &
 	if (!listing_owner_id(spawner, "get_volleys_owned_by", owner_id)) {
 		return out;
 	}
-	for (BulletVolley2D *volley : all_volleys) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
 		if (volley_listed(volley, include_parked) && volley->owner_spawner_id == owner_id) {
 			out.push_back(volley);
 		}
@@ -612,8 +612,8 @@ void BulletFactory2D::collect_volleys_owned_by(uint64_t owner_spawner_id, std::v
 	if (owner_spawner_id == 0) {
 		return;
 	}
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->owner_spawner_id == owner_spawner_id && !volley->is_pooled_in_pool) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->owner_spawner_id == owner_spawner_id && !volley->is_pooled_in_pool) {
 			r_volleys.push_back(volley);
 		}
 	}
@@ -621,8 +621,8 @@ void BulletFactory2D::collect_volleys_owned_by(uint64_t owner_spawner_id, std::v
 
 int BulletFactory2D::count_active_volleys_owned_by(uint64_t owner_spawner_id) const {
 	int total = 0;
-	for (const BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
+	for (const BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->is_active && !volley->is_queued_for_deletion() && volley->owner_spawner_id == owner_spawner_id) {
 			++total;
 		}
 	}

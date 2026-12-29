@@ -48,8 +48,8 @@ bool BulletFactory2D::formation_bind(const std::shared_ptr<FormationState2D> &st
 }
 
 void BulletFactory2D::formation_release_members(FormationState2D &state) {
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->formation.get() == &state) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->formation.get() == &state) {
 			volley->formation_release_all();
 		}
 	}
@@ -63,8 +63,8 @@ void BulletFactory2D::formation_unbind(FormationState2D &state) {
 
 void BulletFactory2D::formation_sync(FormationState2D &state) {
 	state.begin_sync();
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && volley->formation.get() == &state) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (volley->formation.get() == &state) {
 			note_member_clock(state, volley->formation_report(), volley_time_factor(*volley));
 		}
 	}

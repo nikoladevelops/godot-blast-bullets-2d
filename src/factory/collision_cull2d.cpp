@@ -111,10 +111,8 @@ void CollisionCull2D::forget() {
 
 int CollisionCull2D::live_bullets(const BulletFactory2D &factory) {
 	int live = 0;
-	for (int index : factory.volley_set.get_active_indexes()) {
-		if (index >= 0 && index < (int)factory.all_volleys.size() && factory.all_volleys[index] != nullptr) {
-			live += factory.all_volleys[index]->active_bullets_counter;
-		}
+	for (const BulletVolley2D *volley : factory.living_volleys.in_order()) {
+		live += volley->active_bullets_counter;
 	}
 	return live;
 }
@@ -316,9 +314,8 @@ void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
 			g.frame = now;
 		}
 		std::vector<int> bullets;
-		for (int index : factory.volley_set.get_active_indexes()) {
-			BulletVolley2D *volley = index >= 0 && index < (int)factory.all_volleys.size() ? factory.all_volleys[index] : nullptr;
-			if (volley == nullptr || volley->shapes_asleep == 0) {
+		for (BulletVolley2D *volley : factory.living_volleys.in_order()) {
+			if (!volley->is_active || volley->shapes_asleep == 0) {
 				continue;
 			}
 			if (volley->shape_reach < 0.0f) {
@@ -885,9 +882,8 @@ void CollisionCull2D::check(BulletFactory2D &factory, PhysicsDirectSpaceState2D 
 Dictionary CollisionCull2D::get_stats(const BulletFactory2D &factory) const {
 	int awake = 0;
 	int asleep = 0;
-	for (int index : factory.volley_set.get_active_indexes()) {
-		if (index >= 0 && index < (int)factory.all_volleys.size() && factory.all_volleys[index] != nullptr) {
-			const BulletVolley2D *volley = factory.all_volleys[index];
+	for (const BulletVolley2D *volley : factory.living_volleys.in_order()) {
+		if (volley->is_active) {
 			asleep += volley->shapes_asleep;
 			awake += volley->active_bullets_counter - volley->shapes_asleep;
 		}

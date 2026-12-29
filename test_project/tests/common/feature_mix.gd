@@ -351,6 +351,7 @@ func _configure() -> void:
 		slow.wind = Vector2(0, 40)
 		slow.bullets_entered.connect(func(_v, bullets, _p) -> void: _stat("zone_entered", bullets.size()))
 		shield.bullets_reflected.connect(func(_v, bullets) -> void: _stat("zone_reflected", bullets.size()))
+		ledger.watch_zone(shield)
 	if has("formation"):
 		# The first shots orbit the muzzle, leave one by one and come back once.
 		formation = BulletFormation2D.new()

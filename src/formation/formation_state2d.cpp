@@ -141,10 +141,9 @@ public:
 	void add(int slot) { order.push_back(slot); }
 };
 
-// An older bullet first (its volley's age, then its index): never the order
-// the factory happens to list its volleys in.
+// The bullet fired first in front (its volley's life, then its index).
 bool older(const FormationState2D::Member &a, const FormationState2D::Member &b) {
-	return a.volley_id != b.volley_id ? a.volley_id < b.volley_id : a.bullet < b.bullet;
+	return a.volley != b.volley ? a.volley->life_number < b.volley->life_number : a.bullet < b.bullet;
 }
 
 } // namespace

@@ -27,7 +27,6 @@
 
 #include "attachments/bullet_attachment_object_pool2d.hpp"
 #include "core/collision_shape_helper2d.hpp"
-#include "core/dynamic_sparse_set.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/graze_targets2d.hpp"
 #include "core/owned_node2d.hpp"
@@ -44,6 +43,7 @@
 #include "factory/emit_queue2d.hpp"
 #include "factory/flock_solver2d.hpp"
 #include "factory/graze_detector2d.hpp"
+#include "factory/living_list2d.hpp"
 #include "factory/sound_mixer2d.hpp"
 #include "factory/split_queue2d.hpp"
 #include "factory/sweep_query2d.hpp"
@@ -106,6 +106,7 @@ private:
 	// private setters, so it is a friend instead of going through Godot binds.
 	friend class FactoryOperationGuard;
 	friend class BulletVolley2D; // note_volley_spawned from enable_volley
+	friend class LaserVolley2D; // a life begins: its number, its place in living_lasers
 	friend class BulletCrowd2D; // reads the volleys it counts
 	friend class CollisionCull2D; // reads (and wakes) the volleys it culls
 
@@ -762,7 +763,6 @@ public:
 	uint64_t y_sort_root_id = 0;
 	bool y_sort_changed = false; // the rows are older than the bullets
 	bool y_sort_warned = false;
-	uint64_t y_sort_lives = 0; // volleys and lasers so far
 	Transform2D y_sort_drawn_from; // where the sorted node stood
 	uint64_t y_sort_drawings = 0;
 	void y_sort_before_frame();
@@ -1204,11 +1204,6 @@ public:
 	// so the factory processes it again. No-op when already active or tearing down.
 	void track_volley_active(BulletVolley2D &bullet_multi);
 
-	// Removes a volley that just went inactive (last bullet disabled) from the
-	// set of volleys the tick walks. Identity-checked: a stale sparse id never
-	// deactivates another volley. The volley stays tracked (and poolable).
-	void track_volley_inactive(BulletVolley2D &bullet_multi);
-
 	// GDScript entry for the same: enable_bullet() wake from script can't pass a
 	// C++ reference, so this validates the node first. Unbound C++ path stays.
 	void reactivate_volley_for_script(const Variant &volley);
@@ -1375,6 +1370,9 @@ private:
 	// entry through ObjectDB before touching it, never by reading the id
 	// from a pointer that may be freed.
 	std::vector<VolleyIterationEntry> snapshot_volley_entries() const;
+	// The same of the volleys in a life, the first fired in front: whoever
+	// acts on bullets walks these (LivingList2D).
+	std::vector<VolleyIterationEntry> snapshot_living_volleys() const;
 	std::vector<VolleyIterationEntry> timer_iteration_scratch;
 	// The formations with bullets of this factory (their nodes may be gone).
 	std::vector<std::shared_ptr<FormationState2D>> formations;
@@ -1657,15 +1655,14 @@ private:
 	// VOLLEYS (every spawned BulletVolley2D, active or pooled)
 	//
 	// Ownership rule: all_volleys is the source of truth. volley_pool holds a
-	// subset (disabled volleys only), volley_set holds the indexes of the
-	// ACTIVE volleys (the ones the tick walks). Every volley stores its own
-	// index in all_volleys as sparse_set_id; the helpers below keep the three
-	// in sync.
+	// subset (disabled volleys only), living_volleys the ones in a life
+	// (active and parked) in the order they were fired. Every volley stores
+	// its own index in all_volleys as storage_index; the helpers below keep
+	// the three in sync.
 
 	std::vector<BulletVolley2D *> all_volleys;
-
-	// Indexes (into all_volleys) of the active volleys.
-	DynamicSparseSet volley_set;
+	LivingList2D<BulletVolley2D> living_volleys;
+	uint64_t lives_begun = 0; // volleys and lasers so far (their life_number)
 
 	// Disabled volleys waiting for reuse, bucketed by PoolKey (amount + shape).
 	VolleyPool volley_pool;
@@ -1676,6 +1673,7 @@ private:
 	// count, the sweep snapshot, and a bump per freed laser.
 	OwnedNode2D<Node> laser_container;
 	std::vector<LaserVolley2D *> all_lasers;
+	LivingList2D<LaserVolley2D> living_lasers; // fired and not pooled yet, in that order
 	std::unordered_map<int, std::vector<LaserVolley2D *>> laser_pool;
 	std::vector<std::pair<LaserVolley2D *, uint64_t>> laser_iteration_scratch;
 	uint64_t laser_free_epoch = 0;
@@ -1751,11 +1749,13 @@ private:
 	// handle_manual_user_deletion while is_factory_busy.
 	void unlink_and_delete_volley(BulletVolley2D *volley);
 
-	// Re-indexes survivors after a removal: sparse ids must equal vec indexes
-	// or the factory drives the wrong volley (crash). Actives rejoin the
-	// dense list. Never shrinks volley_set (it auto-grows; shrinking only
-	// causes realloc churn and fragile ids).
+	// Re-indexes survivors after a removal: storage_index must equal the place
+	// in all_volleys or the factory frees the wrong volley (crash).
 	void reindex_volleys();
+	// Takes every volley that matches out of the lists, still alive: the caller
+	// deletes them. The survivors are indexed right before that runs user code.
+	template <typename Matches>
+	std::vector<VolleyIterationEntry> take_out_volleys(const Matches &matches);
 	// Takes a volley about to be deleted out of the pool and the volley list
 	// wherever user code left it (force_delete, after its tree removal).
 	void forget_volley(BulletVolley2D *volley);
@@ -1776,7 +1776,7 @@ private:
 	// free_disabled_bullets().
 	void free_disabled_volleys(const PoolKey *key = nullptr);
 
-	// Swap-removes one volley from all_volleys + volley_set. No pool touch:
+	// Swap-removes one volley from all_volleys + living_volleys. No pool touch:
 	// callers must call volley_pool.try_remove_instance() FIRST with the
 	// exact PoolKey, or the pool keeps a dangling pointer.
 	void remove_volley_from_tracking(BulletVolley2D *target);
@@ -1788,8 +1788,8 @@ private:
 	// colors_ptr: transforms_count colors (span path only; see spawn_volley_span).
 	BulletVolley2D *spawn_volley_internal(const Ref<BulletVolleyData2D> &spawn_data, const Vector2 &new_inherited_velocity_offset, uint64_t spawner_id = 0, const Transform2D *transforms_ptr = nullptr, int transforms_count = -1, const Color *colors_ptr = nullptr);
 
-	// Copies the active volley indexes AND their occupants into
-	// iteration_scratch, so the sweeps below survive re-entrant frees.
+	// Copies the active volleys into iteration_scratch, the first fired in
+	// front, so the sweeps below survive re-entrant frees.
 	void snapshot_active_volleys();
 
 	// Physics tick of every active volley: movement, animation, lifetime.

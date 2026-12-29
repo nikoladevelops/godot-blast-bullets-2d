@@ -203,7 +203,7 @@ void BulletFactory2D::refresh_laser_debug_layer() {
 		return;
 	}
 	const bool enabled = get_is_debugger_enabled();
-	if (!laser_debug_item.valid() && (!enabled || all_lasers.empty())) {
+	if (!laser_debug_item.valid() && (!enabled || living_lasers.in_order().empty())) {
 		return; // nothing drawn yet and nothing to draw
 	}
 	if (!laser_debug_item.valid()) {
@@ -213,7 +213,7 @@ void BulletFactory2D::refresh_laser_debug_layer() {
 	const bool had_boxes = !laser_debug_boxes.empty();
 	laser_debug_boxes.clear();
 	if (enabled) {
-		for (const LaserVolley2D *laser : all_lasers) {
+		for (const LaserVolley2D *laser : living_lasers.in_order()) {
 			if (laser_listed(laser)) {
 				laser->append_debug_boxes(laser_debug_boxes);
 			}
@@ -327,7 +327,7 @@ int BulletFactory2D::clear_bullets_in_area(const char *function_name, bool circl
 	const bool saved_busy = is_factory_busy;
 	is_factory_busy = true;
 	// The callbacks may free any volley or this factory (life).
-	const std::vector<VolleyIterationEntry> snapshot = snapshot_volley_entries();
+	const std::vector<VolleyIterationEntry> snapshot = snapshot_living_volleys();
 	const std::shared_ptr<bool> life = alive_flag;
 	std::vector<BulletsTaken2D> records;
 	int cleared = 0;
@@ -427,8 +427,8 @@ int BulletFactory2D::end_lasers_in_area(const char *function_name, bool circle, 
 	}
 	// end_laser runs no user code (the next tick announces and signals).
 	int n = 0;
-	for (LaserVolley2D *laser : all_lasers) {
-		if (laser != nullptr && laser_listed(laser) && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
+		if (laser_listed(laser) && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
 			laser->end_laser(fade);
 			++n;
 		}
@@ -440,7 +440,7 @@ namespace {
 TypedArray<LaserVolley2D> lasers_in_area(const std::vector<LaserVolley2D *> &lasers, bool circle, const Vector2 &center, real_t radius, const Rect2 &normalized, int64_t can_hit_mask) {
 	TypedArray<LaserVolley2D> out;
 	for (LaserVolley2D *laser : lasers) {
-		if (laser != nullptr && BulletFactory2D::laser_listed(laser) && (can_hit_mask == 0 || (laser->get_laser_data().is_valid() && BulletFactory2D::can_hit(can_hit_mask, laser->get_laser_data()->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
+		if (BulletFactory2D::laser_listed(laser) && (can_hit_mask == 0 || (laser->get_laser_data().is_valid() && BulletFactory2D::can_hit(can_hit_mask, laser->get_laser_data()->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
 			out.push_back(laser);
 		}
 	}
@@ -453,7 +453,7 @@ TypedArray<LaserVolley2D> BulletFactory2D::get_lasers_in_circle(const Vector2 &c
 	if (!area_args_valid("get_lasers_in_circle", true, center, radius, Rect2(), unused) || !can_hit_mask_valid("get_lasers_in_circle", can_hit_mask)) {
 		return TypedArray<LaserVolley2D>();
 	}
-	return lasers_in_area(all_lasers, true, center, radius, Rect2(), can_hit_mask);
+	return lasers_in_area(living_lasers.in_order(), true, center, radius, Rect2(), can_hit_mask);
 }
 
 TypedArray<LaserVolley2D> BulletFactory2D::get_lasers_in_rect(const Rect2 &rect, int64_t can_hit_mask) const {
@@ -461,7 +461,7 @@ TypedArray<LaserVolley2D> BulletFactory2D::get_lasers_in_rect(const Rect2 &rect,
 	if (!area_args_valid("get_lasers_in_rect", false, Vector2(), 0.0, rect, normalized) || !can_hit_mask_valid("get_lasers_in_rect", can_hit_mask)) {
 		return TypedArray<LaserVolley2D>();
 	}
-	return lasers_in_area(all_lasers, false, Vector2(), 0.0, normalized, can_hit_mask);
+	return lasers_in_area(living_lasers.in_order(), false, Vector2(), 0.0, normalized, can_hit_mask);
 }
 
 int BulletFactory2D::count_bullets_in_circle(const Vector2 &center, real_t radius, int64_t can_hit_mask) const {
@@ -471,8 +471,8 @@ int BulletFactory2D::count_bullets_in_circle(const Vector2 &center, real_t radiu
 	}
 	std::vector<int> found;
 	int total = 0;
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley == nullptr || !volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue; // like get_bullets_in_* and the clears
 		}
 		found.clear();
@@ -487,7 +487,7 @@ TypedArray<Dictionary> bullets_in_area(const std::vector<BulletVolley2D *> &voll
 	TypedArray<Dictionary> out;
 	std::vector<int> found;
 	for (BulletVolley2D *volley : volleys) {
-		if (volley == nullptr || !volley->is_active || volley->is_queued_for_deletion() || !BulletFactory2D::can_hit(can_hit_mask, volley->get_collision_mask())) {
+		if (!volley->is_active || volley->is_queued_for_deletion() || !BulletFactory2D::can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue;
 		}
 		found.clear();
@@ -522,7 +522,7 @@ TypedArray<Dictionary> BulletFactory2D::get_bullets_in_circle(const Vector2 &cen
 	if (!area_args_valid("get_bullets_in_circle", true, center, radius, Rect2(), unused) || !can_hit_mask_valid("get_bullets_in_circle", can_hit_mask)) {
 		return TypedArray<Dictionary>();
 	}
-	return bullets_in_area(all_volleys, true, center, radius, Rect2(), can_hit_mask);
+	return bullets_in_area(living_volleys.in_order(), true, center, radius, Rect2(), can_hit_mask);
 }
 
 PackedVector2Array BulletFactory2D::get_bullet_positions_in_circle(const Vector2 &center, real_t radius, int64_t can_hit_mask) const {
@@ -534,8 +534,8 @@ PackedVector2Array BulletFactory2D::get_bullet_positions_in_circle(const Vector2
 	// The positions get_bullets_in_circle lists, in the same order, without a
 	// Dictionary per volley (dodge AI and aim assist call it every frame).
 	std::vector<int> found;
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley == nullptr || !volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue;
 		}
 		found.clear();
@@ -563,8 +563,8 @@ Dictionary BulletFactory2D::get_nearest_bullet(const Vector2 &position, real_t m
 	int best_index = -1;
 	Vector2 best_position;
 	real_t best_d2 = 0.0;
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley == nullptr || !volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue;
 		}
 		found.clear();
@@ -595,7 +595,7 @@ TypedArray<Dictionary> BulletFactory2D::get_bullets_in_rect(const Rect2 &rect, i
 	if (!area_args_valid("get_bullets_in_rect", false, Vector2(), 0.0, rect, normalized) || !can_hit_mask_valid("get_bullets_in_rect", can_hit_mask)) {
 		return TypedArray<Dictionary>();
 	}
-	return bullets_in_area(all_volleys, false, Vector2(), 0.0, normalized, can_hit_mask);
+	return bullets_in_area(living_volleys.in_order(), false, Vector2(), 0.0, normalized, can_hit_mask);
 }
 
 int BulletFactory2D::count_bullets_in_rect(const Rect2 &rect, int64_t can_hit_mask) const {
@@ -605,8 +605,8 @@ int BulletFactory2D::count_bullets_in_rect(const Rect2 &rect, int64_t can_hit_ma
 	}
 	std::vector<int> found;
 	int total = 0;
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley == nullptr || !volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue; // like get_bullets_in_* and the clears
 		}
 		found.clear();

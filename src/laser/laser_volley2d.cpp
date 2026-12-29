@@ -386,7 +386,8 @@ void LaserVolley2D::begin_life(BulletFactory2D *p_factory, const Ref<LaserData2D
 	const uint32_t show_life = life_id;
 	note_user_code(); // visibility_changed handlers are user code inside the sweep (graze lists re-validate)
 	set_y_sorted(p_factory->is_y_sorting);
-	y_sort_age = ++p_factory->y_sort_lives;
+	life_number = ++p_factory->lives_begun;
+	p_factory->living_lasers.enter(*this);
 	guarded_user_call2d(this, emit_guard, [&]() { set_visible(true); });
 	if (!alive_after_user_code(show_self_id, show_life)) {
 		return;

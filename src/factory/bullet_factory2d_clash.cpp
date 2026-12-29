@@ -55,9 +55,8 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	// ---- Gather, meet and settle (no user code).
 	clash_solver.begin(BulletClash2D::CLASH_BOUNCE, BulletClash2D::CLASH_DESTROY, clash_max_contacts);
 	const auto each_armed_volley = [this](const auto &visit) {
-		for (int index : volley_set.get_active_indexes()) {
-			BulletVolley2D *volley = index >= 0 && index < (int)all_volleys.size() ? all_volleys[index] : nullptr;
-			if (volley != nullptr && volley->is_active && !volley->is_queued_for_deletion() && volley->clash_rules() != nullptr) {
+		for (BulletVolley2D *volley : living_volleys.in_order()) {
+			if (volley->is_active && !volley->is_queued_for_deletion() && volley->clash_rules() != nullptr) {
 				visit(volley, *volley->clash_rules());
 			}
 		}
@@ -66,8 +65,8 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 	each_armed_volley([&census](BulletVolley2D *, const BulletClash2D &rules) {
 		census.add(rules.clash_layer, rules.clash_mask);
 	});
-	for (const LaserVolley2D *laser : all_lasers) {
-		if (laser != nullptr && !laser->is_queued_for_deletion() && laser->can_clash()) {
+	for (const LaserVolley2D *laser : living_lasers.in_order()) {
+		if (!laser->is_queued_for_deletion() && laser->can_clash()) {
 			census.add(laser->clash_rules()->clash_layer, 0); // beams never react
 		}
 	}
@@ -90,8 +89,8 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		UtilityFunctions::push_warning(vformat("BulletFactory2D: clash_max_contacts (%d) reached, too many bullets overlap each other: the rest of this frame's clashes between bullets are skipped (smaller clash radius_scale, with_same_volley off, or raise it, 0 = no cap).", clash_max_contacts));
 	}
 	clash_full_warned = clash_stats.full;
-	for (LaserVolley2D *laser : all_lasers) {
-		if (laser != nullptr && !laser->is_queued_for_deletion() && laser->can_clash()) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
+		if (!laser->is_queued_for_deletion() && laser->can_clash()) {
 			laser->clash_meet(clash_solver);
 		}
 	}
@@ -230,7 +229,7 @@ int BulletFactory2D::clash_bullets_in_area(const char *function_name, bool circl
 	const uint32_t layer = clash->clash_layer;
 	std::vector<Hit> hits;
 	// ---- Gather (no user code).
-	for (const VolleyIterationEntry &entry : snapshot_volley_entries()) {
+	for (const VolleyIterationEntry &entry : snapshot_living_volleys()) {
 		BulletVolley2D *volley = entry.volley;
 		if (ObjectDB::get_instance(ObjectID(entry.id)) != volley || !volley->is_active || volley->is_queued_for_deletion()) {
 			continue;

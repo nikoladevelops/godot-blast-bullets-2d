@@ -218,8 +218,8 @@ void BulletFactory2D::populate_pool_bucket(const PoolKey &key, const Ref<BulletV
 		}
 		BulletVolley2D *volley = memnew(BulletVolley2D);
 		volley->spawn_colors_ptr = whites.empty() ? nullptr : whites.data(); // consumed by the spawn
-		// The index is claimed now so a later pop() + activate_data() reuses a
-		// stable slot. Disabled volleys stay out of volley_set's dense list.
+		// The index is claimed now so a later pop() reuses a
+		// stable slot. A volley without a life stays out of living_volleys.
 		volley->spawn(*spawn_data.ptr(), &volley_pool, this, volley_container.get(), Vector2(0, 0), (int)all_volleys.size(), true);
 #ifdef DEV_ENABLED
 		ERR_FAIL_COND(!(volley->get_pool_key() == key));
@@ -228,7 +228,7 @@ void BulletFactory2D::populate_pool_bucket(const PoolKey &key, const Ref<BulletV
 #endif
 		// The slot is taken AFTER the spawn: its on_spawn_in_pool callbacks
 		// may have spawned or freed volleys, which moves the list's end.
-		volley->sparse_set_id = (int)all_volleys.size();
+		volley->storage_index = (int)all_volleys.size();
 		all_volleys.emplace_back(volley);
 	}
 }
@@ -309,7 +309,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 		++pool_hits;
 		// Identity-checked: a stale pooled id must never activate a foreign
 		// entry. Pooled volleys normally stay tracked, so this is a lookup.
-		int reuse_id = volley->sparse_set_id;
+		int reuse_id = volley->storage_index;
 		if (reuse_id < 0 || reuse_id >= (int)all_volleys.size() || all_volleys[reuse_id] != volley) {
 			reuse_id = -1;
 			for (int i = 0; i < (int)all_volleys.size(); ++i) {
@@ -324,9 +324,9 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 				reuse_id = (int)all_volleys.size();
 				all_volleys.push_back(volley);
 			}
-			volley->sparse_set_id = reuse_id;
+			volley->storage_index = reuse_id;
 		}
-		volley_set.activate_data(reuse_id);
+		living_volleys.enter(*volley);
 		stats_spawned_bullets_total += (uint64_t)volley->amount_bullets;
 		note_volley_spawned(volley, spawner_id);
 		return volley;
@@ -353,20 +353,22 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	// A callback may also have drained it and a NESTED same-key spawn taken the
 	// very same instance out of the pool again (on_bullet_spawn): that life
 	// belongs to the nested caller, which already tracks it. Appending it here
-	// would file the instance twice (its sparse_set_id would name the second
+	// would file the instance twice (its storage_index would name the second
 	// entry, and freeing it later would leave the first one dangling).
 	if (volley->get_life_id() != fresh_generation + 1) {
 		return nullptr;
 	}
 	// The slot is taken AFTER the spawn: its on_bullet_spawn callbacks may
 	// have spawned or freed other volleys, which moves the list's end.
-	const int sparse_set_id = (int)all_volleys.size();
-	volley->sparse_set_id = sparse_set_id;
+	const int storage_index = (int)all_volleys.size();
+	volley->storage_index = storage_index;
 	all_volleys.emplace_back(volley);
+	if (!volley->life_released) {
+		living_volleys.enter(*volley);
+	}
 	if (drained || volley->is_queued_for_deletion()) {
 		return nullptr; // tracked (frees reach it), never ticked or handed out
 	}
-	volley_set.activate_data(sparse_set_id);
 	stats_spawned_bullets_total += (uint64_t)volley->amount_bullets;
 	note_volley_spawned(volley, spawner_id);
 	return volley;

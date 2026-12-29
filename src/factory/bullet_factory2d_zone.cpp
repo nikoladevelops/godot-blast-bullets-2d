@@ -157,8 +157,8 @@ void BulletFactory2D::prepare_zones() {
 
 void BulletFactory2D::measure_volleys_for_zones(const std::vector<BulletZone2D *> &zones, std::vector<ZoneVolley2D> &r_seen) const {
 	r_seen.clear();
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && any_zone_may_take(zones, *volley)) {
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (any_zone_may_take(zones, *volley)) {
 			r_seen.push_back(volley->zone_measure());
 		}
 	}
@@ -199,10 +199,8 @@ bool BulletFactory2D::run_zone_pass() {
 			break;
 		}
 	}
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr) {
-			volley->zone_way.end();
-		}
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		volley->zone_way.end();
 	}
 	if (!zones.empty()) {
 		zone_stats.pass_usec += Time::get_singleton()->get_ticks_usec() - started;
@@ -239,8 +237,8 @@ int BulletFactory2D::zone_pulse(BulletZone2D &zone) {
 
 int BulletFactory2D::zone_count(const BulletZone2D &zone, const ZoneShape2D &shape) const {
 	int count = 0;
-	for (const BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && zone_may_take(zone, *volley)) {
+	for (const BulletVolley2D *volley : living_volleys.in_order()) {
+		if (zone_may_take(zone, *volley)) {
 			count += volley->zone_count(shape, zone.get_settings().count_bullet_size);
 		}
 	}
@@ -385,8 +383,8 @@ void BulletFactory2D::zone_clear(BulletZone2D &zone, const ZoneLook2D &look, con
 	is_factory_busy = false;
 	if (!user_code_freed2d(&zone, zone_id)) {
 		if (zone.get_settings().ends_lasers) {
-			for (LaserVolley2D *laser : all_lasers) {
-				if (room > 0 && laser != nullptr && laser_listed(laser) && laser->get_laser_data().is_valid() && can_hit(zone.get_settings().can_hit_mask, laser->get_laser_data()->get_collision_mask()) && laser->touches_zone(look)) {
+			for (LaserVolley2D *laser : living_lasers.in_order()) {
+				if (room > 0 && laser_listed(laser) && laser->get_laser_data().is_valid() && can_hit(zone.get_settings().can_hit_mask, laser->get_laser_data()->get_collision_mask()) && laser->touches_zone(look)) {
 					laser->end_laser(true); // no user code: the next tick announces it
 					++cleared;
 					--room;

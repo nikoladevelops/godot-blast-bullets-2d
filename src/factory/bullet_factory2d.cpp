@@ -15,19 +15,22 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
+static BulletFactory2D::VolleyIterationEntry entry_of(BulletVolley2D *volley) {
+	BulletFactory2D::VolleyIterationEntry entry;
+	entry.volley = volley;
+	entry.id = volley->get_cached_instance_id();
+	return entry;
+}
+
 void BulletFactory2D::snapshot_active_volleys() {
 	// Snapshot (id, pointer) per active volley; see VolleyIterationEntry.
-	const std::vector<int> &dense = volley_set.get_active_indexes();
+	const std::vector<BulletVolley2D *> &living = living_volleys.in_order();
 	iteration_scratch.clear();
-	iteration_scratch.reserve(dense.size());
-	for (int index : dense) {
-		if (index < 0 || index >= (int)all_volleys.size() || all_volleys[index] == nullptr) {
-			continue;
+	iteration_scratch.reserve(living.size());
+	for (BulletVolley2D *volley : living) {
+		if (volley->is_active) {
+			iteration_scratch.push_back(entry_of(volley));
 		}
-		VolleyIterationEntry entry;
-		entry.volley = all_volleys[index];
-		entry.id = entry.volley->get_cached_instance_id();
-		iteration_scratch.push_back(entry);
 	}
 }
 
@@ -36,12 +39,16 @@ std::vector<BulletFactory2D::VolleyIterationEntry> BulletFactory2D::snapshot_vol
 	entries.reserve(all_volleys.size());
 	for (BulletVolley2D *volley : all_volleys) {
 		if (volley != nullptr) {
-			VolleyIterationEntry entry;
-			entry.volley = volley;
-			entry.id = volley->get_cached_instance_id();
-			entries.push_back(entry);
+			entries.push_back(entry_of(volley));
 		}
 	}
+	return entries;
+}
+
+std::vector<BulletFactory2D::VolleyIterationEntry> BulletFactory2D::snapshot_living_volleys() const {
+	const std::vector<BulletVolley2D *> &living = living_volleys.in_order();
+	std::vector<VolleyIterationEntry> entries(living.size());
+	std::transform(living.begin(), living.end(), entries.begin(), entry_of);
 	return entries;
 }
 
@@ -546,7 +553,7 @@ void BulletFactory2D::native_ready() {
 	}
 
 	all_volleys.reserve(2048);
-	volley_set.resize(2048);
+	living_volleys.reserve(2048);
 
 	// Built first and added LAST: adding a child runs user code (its tree
 	// signals), and a spawn there must find a ready factory instead of
@@ -705,7 +712,7 @@ void BulletFactory2D::set_is_factory_processing_bullets(bool is_processing_enabl
 	// is user code: it may free volleys or this factory), so walk a snapshot.
 	if (resuming) {
 		const LifeWatch watch = watch_life();
-		for (const VolleyIterationEntry &entry : snapshot_volley_entries()) {
+		for (const VolleyIterationEntry &entry : snapshot_living_volleys()) {
 			BulletVolley2D *volley = entry.volley;
 			if (ObjectDB::get_instance(ObjectID(entry.id)) != volley || !volley->is_active) {
 				continue;
@@ -819,12 +826,9 @@ void BulletFactory2D::native_physics_process(double delta) {
 	// may spawn (new volleys wait for the next step), free (swap-remove) or
 	// respawn, and each volley runs its timers at most once per step.
 	timer_iteration_scratch.clear();
-	for (BulletVolley2D *volley : all_volleys) {
-		if (volley != nullptr && !volley->custom_timers.empty()) {
-			VolleyIterationEntry entry;
-			entry.volley = volley;
-			entry.id = volley->get_cached_instance_id();
-			timer_iteration_scratch.push_back(entry);
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!volley->custom_timers.empty()) {
+			timer_iteration_scratch.push_back(entry_of(volley));
 		}
 	}
 	const uint64_t timer_snapshot_epoch = volley_free_epoch;

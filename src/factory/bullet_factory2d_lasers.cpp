@@ -358,6 +358,7 @@ void BulletFactory2D::laser_forget(LaserVolley2D *laser) {
 			break;
 		}
 	}
+	living_lasers.leave(*laser);
 	auto bucket = laser_pool.find(laser->pool_key);
 	if (bucket != laser_pool.end()) {
 		std::vector<LaserVolley2D *> &list = bucket->second;
@@ -372,6 +373,7 @@ void BulletFactory2D::laser_finished_now(LaserVolley2D *laser) {
 	}
 	const uint64_t laser_id = (uint64_t)laser->get_instance_id();
 	const LifeWatch watch = watch_life();
+	living_lasers.leave(*laser);
 	// release_life hides the laser: its visibility_changed handlers may free
 	// this factory or queue/free the laser. No `this` or `laser` use after a
 	// handler that did (release_life itself re-checks and returns early).
@@ -386,13 +388,13 @@ void BulletFactory2D::laser_finished_now(LaserVolley2D *laser) {
 }
 
 bool BulletFactory2D::tick_lasers(double delta, const bool &alive) {
-	if (all_lasers.empty()) {
+	if (living_lasers.in_order().empty()) {
 		return true;
 	}
 	// (pointer, id) pairs: a handler may free any laser, or this factory.
 	laser_iteration_scratch.clear();
-	for (LaserVolley2D *laser : all_lasers) {
-		if (laser != nullptr && laser->active && !laser->is_queued_for_deletion()) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
+		if (laser->active && !laser->is_queued_for_deletion()) {
 			laser_iteration_scratch.push_back({ laser, (uint64_t)laser->get_instance_id() });
 		}
 	}
@@ -464,8 +466,8 @@ bool BulletFactory2D::laser_listed(const LaserVolley2D *laser) {
 }
 
 void BulletFactory2D::redraw_lasers() {
-	for (LaserVolley2D *laser : all_lasers) {
-		if (laser != nullptr && laser->active) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
+		if (laser->active) {
 			laser->request_redraw();
 		}
 	}
@@ -477,7 +479,7 @@ TypedArray<LaserVolley2D> BulletFactory2D::get_lasers_owned_by(const Variant &sp
 	if (!listing_owner_id(spawner, "get_lasers_owned_by", owner_id)) {
 		return out;
 	}
-	for (LaserVolley2D *laser : all_lasers) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
 		if (laser_listed(laser) && laser->owner_spawner_id == owner_id) {
 			out.push_back(laser);
 		}
@@ -487,7 +489,7 @@ TypedArray<LaserVolley2D> BulletFactory2D::get_lasers_owned_by(const Variant &sp
 
 Array BulletFactory2D::get_active_lasers() const {
 	Array out;
-	for (LaserVolley2D *laser : all_lasers) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
 		if (laser_listed(laser)) {
 			out.push_back(laser);
 		}
@@ -497,7 +499,7 @@ Array BulletFactory2D::get_active_lasers() const {
 
 int BulletFactory2D::get_active_laser_count() const {
 	int n = 0;
-	for (LaserVolley2D *laser : all_lasers) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
 		n += laser_listed(laser) ? 1 : 0;
 	}
 	return n;
@@ -516,7 +518,7 @@ int BulletFactory2D::clear_active_lasers(bool fade, int64_t can_hit_mask) {
 		return 0;
 	}
 	int n = 0;
-	for (LaserVolley2D *laser : all_lasers) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
 		if (laser_listed(laser) && laser->phase != LaserVolley2D::PHASE_FINISHED && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask())))) {
 			laser->end_laser(fade);
 			++n;
@@ -527,7 +529,7 @@ int BulletFactory2D::clear_active_lasers(bool fade, int64_t can_hit_mask) {
 
 void BulletFactory2D::collect_lasers_owned_by(uint64_t owner_id, std::vector<LaserVolley2D *> &r_out, bool firing_only) const {
 	r_out.clear();
-	for (LaserVolley2D *laser : all_lasers) {
+	for (LaserVolley2D *laser : living_lasers.in_order()) {
 		// Still firing: a finished/pooled laser is no longer its spawner's,
 		// and a fading one no longer hits (firing_only default).
 		if (!laser_listed(laser) || laser->owner_spawner_id != owner_id || laser->phase == LaserVolley2D::PHASE_FINISHED) {
@@ -545,6 +547,7 @@ void BulletFactory2D::free_all_lasers() {
 	// never calls back into these lists.
 	std::vector<LaserVolley2D *> doomed;
 	doomed.swap(all_lasers);
+	living_lasers.clear();
 	laser_pool.clear();
 	++laser_free_epoch;
 	// By id: removing one laser fires tree signals (user code) that may free a
@@ -572,6 +575,7 @@ void BulletFactory2D::detach_lasers_for_teardown() {
 		}
 	}
 	all_lasers.clear();
+	living_lasers.clear();
 	laser_pool.clear();
 	++laser_free_epoch;
 }
@@ -587,6 +591,9 @@ String BulletFactory2D::debug_check_lasers() const {
 		}
 		if (laser->factory != this) {
 			return "a tracked laser belongs to another factory";
+		}
+		if (laser->active != living_lasers.contains(*laser)) {
+			return "the list of living lasers is not the lasers in a life";
 		}
 	}
 	for (const auto &bucket : laser_pool) {

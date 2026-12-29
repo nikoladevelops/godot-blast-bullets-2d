@@ -107,7 +107,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 318 files / 3872 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 319 files / 3883 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -977,6 +977,7 @@ src/
   factory/bullet_factory2d_ysort.cpp      the Y-Sorting group, the sorted node, one drawing per frame (§40)
   factory/bullet_factory2d_warm_up.cpp    warm_up: looks, shaders and frames ready before the first shot (§38); factory/warm_up2d.* what there is to do
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
+  factory/living_list2d.hpp               LivingList2D: the volleys / lasers in a life, the first fired in front (§12.2)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
   factory/bullet_factory2d_lasers.cpp     spawn_laser(+_span), the laser list and pool, tick_lasers, redraws, clears (§27)
@@ -1029,6 +1030,14 @@ src/
   `enable_volley` (validates EVERYTHING before mutating; a refused enable
   changes nothing) → `set_up_bullet_instances` (one `set_buffer`). The
   spawner uses the span path (`spawn_volley_span`, no Variant boxing).
+- Order: whatever acts on bullets (sweep, signals, timers, clears, zones,
+  formations, clashes, pickups, listings) walks `living_volleys` /
+  `living_lasers` (`LivingList2D`: active and parked ones, sorted by
+  `life_number`), never `all_volleys` / `all_lasers`: there a reused node stands
+  where it was MADE, and a level plays differently on a warm pool (another
+  bullet gets the last formation slot). Which of two volleys is older is
+  `life_number`, never the instance id. Only bookkeeping about nodes (teardown,
+  world moves, invariants) walks the storage.
 - Factory sweep: the snapshot is (instance id, pointer) pairs, never slots
   (a handler `free()` swap-removes `all_volleys`); `volley_free_epoch` skips
   the ObjectDB lookup unless something was freed; `sweep_tick_stamp` /
@@ -1447,6 +1456,7 @@ replayed once on resume.
 | A timed shot's first-tick lead applies only in the physics frame it was measured for (`first_tick_due_frame`): a shot fired while the bullet world is paused takes a plain full first step after it (a stale lead once left such bullets a step off) | `spawner/test_spawner_cadence`, `integration/test_gameplay_soak` (SOAK_SEED=777) |
 | `BulletFactory2D.set_time_scale_for_mask(mask, scale)`: slow motion for everything that can hit a layer of the mask (volleys and lasers of any owner, new ones from their first tick, and the clocks of the spawners that fire them through `shot_collision_mask()`), once on top of every other scale; a changed mask joins or leaves at once; pickups keep the world's speed; `reset()` keeps the entries | `factory/test_factory_mask_time_scale`, `spawner/test_spawner_cadence` |
 | Stops at targets (`bullet_volley2d_ccd.cpp`, `TargetStops2D`): a physics step sees a bullet only where it stands. (1) Every volley: a bullet at a place no step has tested (spawned, woken, teleported) that touches a target there and would leave it faster than its own size stays for this tick (at 100 px per tick a point-blank shot hit nothing). (2) `continuous_collision` (spawn data, off by default): everything that stands on the path at the start of the tick is hit, once, at any speed; the bullet is placed where its OWN shape first touches (a circle of the bound radius once let upright capsules fly through 20 of 20 targets). "Hit already" is what Godot (or the culling: `has_reported`) reported, never a guess from the poses (5 to 30 of 100 shots flew through CharacterBody2D enemies walking at them). A touch no step reports (the target dashed on, its layer changed under the bullet) is recorded by the volley itself a tick later (`settle_stops`), and Godot's late report of it swallowed (`OwnReport`). Off, a 100 px/tick bullet skips an 8 px target later in its flight (the documented limit). It stops exactly at what a slow bullet hits (`is_reported_target`). Checked against a half-pixel walk (`CCD_SEEDS=<n>`, `CCD_FROM`) | `volley/test_volley_continuous_collision` |
+| Volleys and lasers act in the order they were FIRED, whichever node the pool handed out: signals, timers, clears, pickups and listings name the first fired first, it gets the last free slot of a formation and the last room of a zone, a nearest search takes it on a tie. A woken parked one keeps its place; a shot fired from inside another one's spawn comes after it (found by the 24:30 and 25:14 mixes, whose second round on the warm pool played differently) | `pooling/test_pool_order` |
 | The hits of one volley in one tick are handled by bullet, then by the older target (instance id), then as Godot found them (`sort_collision_records`): the order Godot reports pairs in depends on its broadphase | `volley/test_volley_hit_contract` |
 | A one-value effect `random_scale` pair applies its value (only (1, 1) is off); `face_heading` off holds with homing that does not steer through the rotation; the laser preset menu repaints when a knob leaves the preset | `volley/test_volley_fx_layers`, `volley/test_volley_flock_mixing`, `laser/test_laser_data_contract` |
 | A paused overlap belongs to its bullet's life: a woken life's pairs replace what an older life parked (a mid-drain record of the old life is dropped, never merged into: `PausedOverlaps2D::restart_for_life`) | `volley/test_volley_pause_overlaps` |
@@ -2395,7 +2405,7 @@ checked by an oracle instead of hand-picked expectations.
 | Piece | Where | Notes |
 |---|---|---|
 | Debug logs | `factory/bullet_factory2d_effects.cpp`, `_sound.cpp` | `debug_set_bullet_event_log_enabled` (every life start, wake and disable with its cause: hit, lifetime, despawn, clear, split, split_manual, pickup, collect, manual), `debug_set_sound_offer_log_enabled` (every `sound_offer` BEFORE audibility and limits), the effect log (now with `life`). One bool check each while off. A new disable path passes its cause to `disable_bullet_core` / `disable_bullets_bulk` |
-| Oracle | `tests/common/mix_ledger.gd` | Bullet life intervals from the event log; rules: one death per life, every offer / effect names a live bullet of its life (closed that frame at the latest), death triggers match the death cause, signals see live bullets (it connects FIRST: attach before any test handler), `bullets_cleared` / `bullets_despawned` name bullets that left that way in the life they name. `per_frame_limits` off where `debug_advance_time` ticks inside a physics frame |
+| Oracle | `tests/common/mix_ledger.gd` | Bullet life intervals from the event log; rules: one death per life, every offer / effect names a live bullet of its life (closed that frame at the latest), death triggers match the death cause, signals see live bullets (it connects FIRST: attach before any test handler), `bullets_cleared` / `bullets_despawned` name bullets that left that way in the life they name; at most one ricochet a tick, and one more per shield that turned the bullet in it (`watch_zone`). `per_frame_limits` off where `debug_advance_time` ticks inside a physics frame |
 | Catalog | `tests/common/feature_mix.gd` | 62 features (`FEATURES`), each = setup in `_configure`, timeline actions in `_act` (teleports 9-27, freeze 12/22, clear 24, pickups 36, orphan 50, park wake 100), proof in `_evidence` (`emitter`: the bullets fire a template whose bullets fire short lasers through a LaserSpawner2D). A run checks the ledger, books, finiteness and what is drawn every frame, then winds down (every bullet out, every volley pooled / parked / freed, every laser finished and pooled, no emitter shot queued); `run_twice` repeats it on the warm pool (no new volleys, the same deaths) |
 | Suites | `integration/test_feature_mix_solo.gd`, `test_feature_mix_cover_{a,b,c}.gd`, `test_mix_{teleport,interpolation,animation,speed_curves,trigger_ledger}.gd` | Solo: each feature alone + evidence. Cover: a seeded greedy covering array (every pair, 8 features a mix) + the kitchen sink, sliced over 3 files. The `test_mix_*` suites pin the exact contracts of the named crosses |
 
@@ -3049,6 +3059,10 @@ physics; nothing armed = one empty loop per sweep.
   (`met_side`), and a way out must prove that it leads out of the WHOLE arc
   (`offer`): out of one end of the gap may be into the other. Between two ends
   that close in, a bullet moves farther than the zone did (`WayOut::leverage`).
+  A bullet without a size (`count_bullet_size` off) stands ON the edge it was
+  put on, give or take float32: its side comes from the edge (`Nearest`), never
+  from the difference of two equal places. A way out deeper than the zone moved
+  is tried on the other open side before the bullet counts as let in.
 - Reflections come after the volley's buffer went out: a turned bullet goes out
   with one more upload at the end of the sweep.
 - `reset_physics_interpolation()` reaches a node only while the project's

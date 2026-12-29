@@ -271,6 +271,9 @@ void BulletVolley2D::release_life() {
 	// A dead factory (freed from an attachment callback) must never be touched:
 	// the scope only holds it to toggle the busy flag.
 	FactoryBusyScope2D busy(factory_alive() ? bullet_factory : nullptr);
+	if (factory_alive() && bullet_factory != nullptr) {
+		bullet_factory->living_volleys.leave(*this);
+	}
 	forget_all_shape_sleep();
 	const uint64_t self_id = get_instance_id();
 	for (int i = 0; i < (int)attachments.size(); ++i) {
@@ -404,7 +407,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 		sweep_tick_stamp = bullet_factory->get_sweep_counter();
 		first_tick_lead = 0.0; // a timed spawner shot sets its own right after
 		sweep_timer_stamp = sweep_tick_stamp;
-		y_sort_age = ++bullet_factory->y_sort_lives;
+		life_number = ++bullet_factory->lives_begun;
 	}
 	// One generation (life id) per life: stale handles compare against it.
 	++volley_generation;
@@ -645,10 +648,10 @@ void BulletVolley2D::predelete_teardown() {
 }
 
 // Used to spawn brand new bullets.
-void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, BulletFactory2D *factory, Node *bullets_container, const Vector2 &new_inherited_velocity_offset, int new_sparse_set_id, bool spawn_in_pool, uint64_t spawner_id) {
+void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, BulletFactory2D *factory, Node *bullets_container, const Vector2 &new_inherited_velocity_offset, int new_storage_index, bool spawn_in_pool, uint64_t spawner_id) {
 	this->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF); // We have custom physics interpolation logic, so disable the Godot one that comes from Godot 4.5
 
-	sparse_set_id = new_sparse_set_id;
+	storage_index = new_storage_index;
 	bullets_pool = pool;
 	bullet_factory = factory;
 	factory_life = factory != nullptr ? factory->life_token() : std::shared_ptr<bool>();
@@ -789,6 +792,9 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	// reused volley read half-initialized there and a clear was lost).
 	all_bullets_enabled_set.activate_all_data();
 	is_active = true;
+	if (bullet_factory != nullptr && factory_alive()) {
+		bullet_factory->track_volley_active(*this); // it ticks, and a clear from such a handler finds it
+	}
 	if (bullet_factory != nullptr && factory_alive() && bullet_factory->debug_bullet_event_log_enabled) {
 		bullet_factory->debug_log_bullet_event("life", "", get_instance_id(), get_life_id(), amount_bullets, 0);
 	}
@@ -829,21 +835,9 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	}
 	// Shared spawn-data attachments (slots were blanked by begin_life).
 	apply_shared_bullet_attachment_from_data(data);
-	if (!survived_user_code(self_id)) {
-		return false; // an attachment callback freed this volley or the factory
-	}
-	if (!is_active) {
-		// A callback drained this volley: it is back in the pool (or
-		// parked). The enable itself succeeded; the caller checks is_active.
-		return true;
-	}
-	// Join the factory tick (the spawn path does this too; the sparse set
-	// dedups). Without it a direct enable_volley() call left an active
-	// volley that never moved.
-	if (bullet_factory != nullptr && factory_alive()) {
-		bullet_factory->track_volley_active(*this);
-	}
-	return true;
+	// Drained by a callback it is back in the pool or parked: the enable
+	// itself succeeded, the caller checks is_active.
+	return survived_user_code(self_id); // or it freed this volley or the factory
 }
 
 void BulletVolley2D::enable_bullet(int bullet_index, int collision_amount, bool should_enable_attachment) {
@@ -1437,9 +1431,6 @@ void BulletVolley2D::on_volley_deactivated() {
 	// Dying life: reached events collected this tick die with it.
 	homing_reached_events.clear();
 	shared_pop_requested = false;
-	if (bullet_factory != nullptr && factory_alive()) {
-		bullet_factory->track_volley_inactive(*this);
-	}
 }
 
 } // namespace BlastBullets2D

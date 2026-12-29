@@ -353,7 +353,7 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 		}
 	} else {
 		Rect2 normalized = selection.rect.abs();
-		for (BulletVolley2D *volley : all_volleys) {
+		for (BulletVolley2D *volley : living_volleys.in_order()) {
 			if (!eligible(volley) || !can_hit(selection.can_hit_mask, volley->get_collision_mask())) {
 				continue;
 			}

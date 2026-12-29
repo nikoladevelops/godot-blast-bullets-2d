@@ -119,8 +119,12 @@ void BulletFactory2D::follow_y_sort_root() {
 }
 
 void BulletFactory2D::warn_without_y_sort_root() {
-	if (y_sort_warned || is_y_sorting || volley_set.get_active_indexes().empty()) {
+	if (y_sort_warned || is_y_sorting) {
 		return;
+	}
+	const std::vector<BulletVolley2D *> &living = living_volleys.in_order();
+	if (std::none_of(living.begin(), living.end(), [](const BulletVolley2D *volley) { return volley->is_active; })) {
+		return; // nothing to sort yet (parked volleys draw nothing)
 	}
 	y_sort_warned = true;
 	UtilityFunctions::push_warning(y_sort_root.is_empty()
@@ -183,11 +187,11 @@ void BulletFactory2D::draw_y_sorted() {
 		const Viewport *viewport = root->get_viewport();
 		const bool to_linear = viewport != nullptr && viewport->is_using_hdr_2d() && RenderingServer::get_singleton()->get_current_rendering_method() != String("gl_compatibility");
 		// The newer ones over the older ones, whoever came out of the pool.
-		const auto is_older = [](const auto *a, const auto *b) { return a->y_sort_age < b->y_sort_age; };
+		const auto is_older = [](const auto *a, const auto *b) { return a->life_number < b->life_number; };
 		y_sort_volleys.clear();
-		for (const int index : volley_set.get_active_indexes()) {
-			if (index >= 0 && index < (int)all_volleys.size() && all_volleys[(size_t)index] != nullptr) {
-				y_sort_volleys.push_back(all_volleys[(size_t)index]);
+		for (BulletVolley2D *volley : living_volleys.in_order()) {
+			if (volley->is_active) {
+				y_sort_volleys.push_back(volley);
 			}
 		}
 		std::sort(y_sort_volleys.begin(), y_sort_volleys.end(), is_older);
@@ -195,8 +199,8 @@ void BulletFactory2D::draw_y_sorted() {
 			volley->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas(), to_linear);
 		}
 		y_sort_lasers.clear();
-		for (LaserVolley2D *laser : all_lasers) {
-			if (laser != nullptr && laser->active) {
+		for (LaserVolley2D *laser : living_lasers.in_order()) {
+			if (laser->active) {
 				y_sort_lasers.push_back(laser);
 			}
 		}
