@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletStatus2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Something that befalls a target for a while: burning, frozen, poisoned, shocked.
+	</brief_description>
+	<description>
+		A status is a resource: what it does ([member damage_per_sec], [member speed_scale], [member fire_rate_scale], [member damage_taken_scale]), how it looks (a [member surface] painted over the sprites of whoever has it, and [member bursts] of particles) and how it ends ([member end_explosion], [member death_explosion]). Choose a [member preset] and change what you like: a preset is an ordinary set of these properties.
+		- [b]Who hands it out[/b]: bullets ([member BulletVolleyData2D.hit_statuses]), lasers ([member LaserData2D.hit_statuses]), explosions ([member BulletExplosion2D.statuses]), touching ([member BulletHurtbox2D.touch_statuses]) and scripts ([method BulletHurtbox2D.add_status], [method BulletFactory2D.give_status]).
+		- [b]Who can have one[/b]: every [BulletHurtbox2D] and, through [method BulletFactory2D.give_status], every other [CanvasItem]: a door, a crate, a label.
+		- [b]Several at once[/b]: they lie over each other and their numbers multiply. The same one again (the same [member status_name], or the same resource) follows [member stacking]. [member ends_statuses] lets fire melt ice.
+		- [b]Movement[/b]: the plugin slows down the spawners below a target by itself. A script that moves it multiplies its speed by [method BulletHurtbox2D.get_speed_scale].
+		[codeblock]
+		# A bullet that sets on fire whatever it hits, longer than usual.
+		var burning := BulletStatus2D.create_preset(BulletStatus2D.PRESET_BURNING)
+		burning.duration_sec = 6.0
+		$BulletSpawner2D.spawn_data.hit_statuses = [burning]
+		[/codeblock]
+		Statuses run on the time of the bullet world: they slow down and stop with [member BulletFactory2D.time_scale]. Sprites with a material of their own keep it: the surface isn't painted there (one warning), everything else works. Up to 8 surfaces show at once.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create_preset" qualifiers="static">
+			<return type="BulletStatus2D" />
+			<param index="0" name="preset" type="int" enum="BulletStatus2D.Preset" />
+			<description>
+				Makes a new status that is already set up as [param preset]. [code]null[/code] and an error for [constant PRESET_CUSTOM] or an unknown number.
+			</description>
+		</method>
+		<method name="get_preset_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				The names of the presets as the inspector shows them. The place of a name in the list is its [enum Preset] number.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="bullet_end" type="int" setter="set_bullet_end" getter="get_bullet_end" enum="BulletStatus2D.BulletEnd" default="0">
+			What happens to a bullet when the status is over. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+		</member>
+		<member name="bullet_shell_scale" type="float" setter="set_bullet_shell_scale" getter="get_bullet_shell_scale" default="1.35">
+			How large the surface is drawn around a bullet, in sizes of the bullet. 0 draws none. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+		</member>
+		<member name="bullet_split" type="BulletSplitData2D" setter="set_bullet_split" getter="get_bullet_split">
+			What a bullet splits into with [constant BULLET_END_SPLIT]. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+		</member>
+		<member name="bursts" type="LookBurst2D[]" setter="set_bursts" getter="get_bursts" default="[]">
+			Particles thrown from the target: once when it starts, and again every [member LookBurst2D.every_sec].
+		</member>
+		<member name="damage_interval_sec" type="float" setter="set_damage_interval_sec" getter="get_damage_interval_sec" default="0.5">
+			How often the damage is dealt. The sum stays [member damage_per_sec], also for a part of an interval at the end.
+		</member>
+		<member name="damage_per_sec" type="float" setter="set_damage_per_sec" getter="get_damage_per_sec" default="0.0">
+			Damage per second. Below 0 it heals. A [BulletHurtbox2D] takes it by itself, any other node hears of it through [signal BulletFactory2D.status_damage]. It neither flashes nor makes invulnerable, and it goes through invulnerability.
+		</member>
+		<member name="damage_taken_scale" type="float" setter="set_damage_taken_scale" getter="get_damage_taken_scale" default="1.0">
+			Multiplies every damage a target takes meanwhile: 1.5 makes it weak, 0.5 armored, 0 untouchable.
+		</member>
+		<member name="death_explosion" type="BulletExplosion2D" setter="set_death_explosion" getter="get_death_explosion">
+			Goes off when a [BulletHurtbox2D] dies while it has the status: a frozen enemy shatters and hurts those next to it.
+		</member>
+		<member name="duration_sec" type="float" setter="set_duration_sec" getter="get_duration_sec" default="3.0">
+			How long it lasts. [code]0[/code]: until something ends it ([method BulletHurtbox2D.clear_status], [member ends_statuses], death).
+		</member>
+		<member name="end_explosion" type="BulletExplosion2D" setter="set_end_explosion" getter="get_end_explosion">
+			Goes off where the target is when the time of the status is up: a frozen enemy breaks out of its ice. Not when something else ends it. Without a [member BulletExplosion2D.collision_mask] it hits the target's own layer, never the target itself.
+		</member>
+		<member name="ends_statuses" type="PackedStringArray" setter="set_ends_statuses" getter="get_ends_statuses" default="PackedStringArray()">
+			The names of the statuses it ends as it starts: burning ends frozen, soaked ends burning.
+		</member>
+		<member name="fade_sec" type="float" setter="set_fade_sec" getter="get_fade_sec" default="0.25">
+			How long the picture takes to leave once the status is over. It does nothing any more meanwhile.
+		</member>
+		<member name="fire_rate_scale" type="float" setter="set_fire_rate_scale" getter="get_fire_rate_scale" default="1.0">
+			How fast the spawners below a target shoot: 0.5 is half as fast, 0 not at all.
+		</member>
+		<member name="grow_sec" type="float" setter="set_grow_sec" getter="get_grow_sec" default="0.25">
+			How long it takes to spread over the target.
+		</member>
+		<member name="max_stacks" type="int" setter="set_max_stacks" getter="get_max_stacks" default="5">
+			How many stacks it can grow to with [constant STACKING_ADD_STACK]. Damage counts once per stack, the scales are multiplied once per stack.
+		</member>
+		<member name="preset" type="int" setter="apply_preset" getter="get_matching_preset" enum="BulletStatus2D.Preset" default="0">
+			Sets every property to a ready-made status. Shows Custom as soon as something was changed. Only a menu: it isn't saved, the properties are.
+		</member>
+		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
+			How fast a target moves: 0.5 is half as fast, 0 can't move at all. For scripts: see [method BulletHurtbox2D.get_speed_scale].
+		</member>
+		<member name="stacking" type="int" setter="set_stacking" getter="get_stacking" enum="BulletStatus2D.Stacking" default="0">
+			What happens when a target that has it gets it again.
+		</member>
+		<member name="status_name" type="StringName" setter="set_status_name" getter="get_status_name" default="&amp;&quot;&quot;">
+			What scripts, [member ends_statuses] and [member BulletHurtbox2D.immune_to] call it. Two resources with the same name are the same thing: a second burning bullet of another gun renews the fire instead of lighting a second one. Empty: only the very same resource is the same.
+		</member>
+		<member name="surface" type="int" setter="set_surface" getter="get_surface" enum="BulletStatus2D.Surface" default="1">
+			The picture painted over the sprites of whoever has it. It spreads over them in [member grow_sec] and leaves in [member fade_sec].
+		</member>
+		<member name="surface_color" type="Color" setter="set_surface_color" getter="get_surface_color" default="Color(1, 1, 1, 1)">
+			The main color of the surface.
+		</member>
+		<member name="surface_cover" type="float" setter="set_surface_cover" getter="get_surface_cover" default="1.0">
+			How much of the target it spreads over: 1 all of it, 0.5 patches on about half.
+		</member>
+		<member name="surface_glow" type="float" setter="set_surface_glow" getter="get_surface_glow" default="1.0">
+			How bright its bright parts are. Above 1 they glow in a project with 2D HDR and a glow environment.
+		</member>
+		<member name="surface_second_color" type="Color" setter="set_surface_second_color" getter="get_surface_second_color" default="Color(0.5, 0.5, 0.5, 1)">
+			The second color: the depth of ice, the dark crust of lava, the smoke in fire.
+		</member>
+		<member name="surface_shader" type="ShaderInclude" setter="set_surface_shader" getter="get_surface_shader">
+			Your own picture for [constant SURFACE_OWN_SHADER]: a [ShaderInclude] with the function [code]vec4 status_surface(vec4 color, vec2 spot, float time, float amount)[/code]. [code]color[/code] is the sprite there, [code]spot[/code] the place in pixels divided by [member surface_size], [code]time[/code] its clock and [code]amount[/code] how far it has spread (0 to 1). It gives back the new color. [code]look_noise(uv)[/code] gives two smooth noises. Uniforms are allowed.
+		</member>
+		<member name="surface_size" type="float" setter="set_surface_size" getter="get_surface_size" default="28.0">
+			How large its pattern is: the flames, the cracks, the bubbles. Choose about a third of the size of the target.
+		</member>
+		<member name="surface_speed" type="float" setter="set_surface_speed" getter="get_surface_speed" default="1.0">
+			How fast the pattern moves. 0 holds it still.
+		</member>
+		<member name="surface_strength" type="float" setter="set_surface_strength" getter="get_surface_strength" default="1.0">
+			How much of the sprite the surface hides: 1 all it can, 0 nothing.
+		</member>
+	</members>
+	<constants>
+		<constant name="PRESET_CUSTOM" value="0" enum="Preset">
+			None of the presets: its own mix of settings.
+		</constant>
+		<constant name="PRESET_BURNING" value="1" enum="Preset">
+			Fire: damage for 3 seconds. Ends ice and water.
+		</constant>
+		<constant name="PRESET_FROZEN" value="2" enum="Preset">
+			Solid ice for 2 seconds: no moving, no shooting, more damage taken. It shatters at the end.
+		</constant>
+		<constant name="PRESET_CHILLED" value="3" enum="Preset">
+			Frost patches: half the speed, slower shots.
+		</constant>
+		<constant name="PRESET_POISONED" value="4" enum="Preset">
+			Poison that grows with every hit (stacks) for 5 seconds.
+		</constant>
+		<constant name="PRESET_SHOCKED" value="5" enum="Preset">
+			Lightning crawling over the target: short, slow, more damage taken.
+		</constant>
+		<constant name="PRESET_MOLTEN" value="6" enum="Preset">
+			Lava: heavy damage and slower steps.
+		</constant>
+		<constant name="PRESET_PETRIFIED" value="7" enum="Preset">
+			Stone: no moving, no shooting, half the damage taken. It crumbles at the end.
+		</constant>
+		<constant name="PRESET_SOAKED" value="8" enum="Preset">
+			Wet: a little slower. Puts out fire.
+		</constant>
+		<constant name="PRESET_CORRODED" value="9" enum="Preset">
+			Acid: a little damage, and every hit hurts half as much again.
+		</constant>
+		<constant name="PRESET_CURSED" value="10" enum="Preset">
+			Dark smoke: more damage taken, slower shots.
+		</constant>
+		<constant name="PRESET_BLESSED" value="11" enum="Preset">
+			Golden light that heals and protects. Ends curses, poison and bleeding.
+		</constant>
+		<constant name="PRESET_BLEEDING" value="12" enum="Preset">
+			Wounds that add up (stacks).
+		</constant>
+		<constant name="PRESET_ENRAGED" value="13" enum="Preset">
+			Red veins: faster steps, much faster shots.
+		</constant>
+		<constant name="PRESET_GHOSTLY" value="14" enum="Preset">
+			Half see-through: nothing hurts it.
+		</constant>
+		<constant name="PRESET_GLITCHED" value="15" enum="Preset">
+			A broken picture: slower, and it hardly shoots.
+		</constant>
+		<constant name="PRESET_SLIMED" value="16" enum="Preset">
+			Slime that runs down: less than half the speed.
+		</constant>
+		<constant name="PRESET_SANDED" value="17" enum="Preset">
+			Covered in sand: slower in everything.
+		</constant>
+		<constant name="PRESET_SHIELDED" value="18" enum="Preset">
+			An energy shield: a third of the damage.
+		</constant>
+		<constant name="SURFACE_NONE" value="0" enum="Surface">
+			Nothing is painted.
+		</constant>
+		<constant name="SURFACE_TINT" value="1" enum="Surface">
+			The color laid over the sprite.
+		</constant>
+		<constant name="SURFACE_FIRE" value="2" enum="Surface">
+			Flames that climb over the sprite.
+		</constant>
+		<constant name="SURFACE_ICE" value="3" enum="Surface">
+			A crust of ice with cracks and a light edge.
+		</constant>
+		<constant name="SURFACE_POISON" value="4" enum="Surface">
+			Bubbling poison.
+		</constant>
+		<constant name="SURFACE_LIGHTNING" value="5" enum="Surface">
+			Small arcs that jump over the sprite.
+		</constant>
+		<constant name="SURFACE_LAVA" value="6" enum="Surface">
+			Dark crust with glowing cracks.
+		</constant>
+		<constant name="SURFACE_STONE" value="7" enum="Surface">
+			Gray rock.
+		</constant>
+		<constant name="SURFACE_WATER" value="8" enum="Surface">
+			Running water with light in it.
+		</constant>
+		<constant name="SURFACE_ACID" value="9" enum="Surface">
+			Acid that eats holes with bright rims.
+		</constant>
+		<constant name="SURFACE_DARK" value="10" enum="Surface">
+			Dark smoke.
+		</constant>
+		<constant name="SURFACE_HOLY" value="11" enum="Surface">
+			Golden light that runs over the sprite.
+		</constant>
+		<constant name="SURFACE_BLOOD" value="12" enum="Surface">
+			Blood that runs down.
+		</constant>
+		<constant name="SURFACE_RAGE" value="13" enum="Surface">
+			Pulsing red veins.
+		</constant>
+		<constant name="SURFACE_GHOST" value="14" enum="Surface">
+			Pale and half see-through.
+		</constant>
+		<constant name="SURFACE_GLITCH" value="15" enum="Surface">
+			Shifted stripes and split colors.
+		</constant>
+		<constant name="SURFACE_SLIME" value="16" enum="Surface">
+			Slime that runs down from above.
+		</constant>
+		<constant name="SURFACE_DISSOLVE" value="17" enum="Surface">
+			The sprite burns away in holes: for a death, or something that appears.
+		</constant>
+		<constant name="SURFACE_SAND" value="18" enum="Surface">
+			Grains of sand.
+		</constant>
+		<constant name="SURFACE_SHIELD" value="19" enum="Surface">
+			A shimmering energy shield.
+		</constant>
+		<constant name="SURFACE_OWN_SHADER" value="20" enum="Surface">
+			Your own code: [member surface_shader].
+		</constant>
+		<constant name="STACKING_START_AGAIN" value="0" enum="Stacking">
+			Its time starts again.
+		</constant>
+		<constant name="STACKING_ADD_TIME" value="1" enum="Stacking">
+			The new time is added to what is left.
+		</constant>
+		<constant name="STACKING_ADD_STACK" value="2" enum="Stacking">
+			It gets one stack stronger, up to [member max_stacks], and its time starts again.
+		</constant>
+		<constant name="BULLET_END_FLY_ON" value="0" enum="BulletEnd">
+			The bullet flies on as before.
+		</constant>
+		<constant name="BULLET_END_DESTROY" value="1" enum="BulletEnd">
+			The bullet is gone.
+		</constant>
+		<constant name="BULLET_END_SPLIT" value="2" enum="BulletEnd">
+			The bullet splits ([member bullet_split]).
+		</constant>
+	</constants>
+</class>

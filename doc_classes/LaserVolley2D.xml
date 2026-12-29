@@ -386,6 +386,9 @@
 		<member name="custom_data" type="Variant" setter="set_custom_data" getter="get_custom_data">
 			Anything of yours: its damage, who fired it. Starts as [member LaserData2D.custom_data] and is dropped when the laser goes back to the pool.
 		</member>
+		<member name="damage_scale" type="float" setter="set_damage_scale" getter="get_damage_scale">
+			Makes this one laser hurt more or less than its data says, its explosions and the damage of its statuses included: a charged shot. Every life starts at 1. Must be finite and 0 or more.
+		</member>
 		<member name="laser_data" type="LaserData2D" setter="" getter="get_laser_data">
 			The data the laser was fired with (read only). It is shared: a change reaches every laser that uses it.
 		</member>

@@ -278,6 +278,9 @@ void vertex() {
 	float alpha = 1.0;
 	vec2 center = head;
 	bool shown = unit > 0.0;
+#ifdef BB_BURST
+	shown = shown && bb_now_sec >= MODEL_MATRIX[2].x; // its time has come (LookBurst2D.delay_sec)
+#endif
 )glsl";
 
 const char *const VERTEX_TAIL = R"glsl(

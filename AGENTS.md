@@ -54,6 +54,7 @@ is not an explanation; skipping a step is.
 |  |  | 39 | Escorts (BulletEscort2D: bullets that fly around bullets, hunt and come back) |
 |  |  | 40 | Y-Sorting (YSortStage2D: everything the factory draws, in rows below a y-sorted node) |
 |  |  | 41 | The bullet debugger (hitboxes, marks, lines, the card of a bullet) |
+|  |  | 42 | Combat (BulletHurtbox2D, damage, BulletStatus2D, BulletExplosion2D) |
 
 ## 0. Golden rules
 
@@ -107,7 +108,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 320 files / 3894 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 324 files / 3952 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -875,6 +876,7 @@ bullet_volley2d_look.cpp       what a dressed volley hands the shader per tick, 
 bullet_volley2d_formation.cpp  the bullets' seats in a BulletFormation2D: hold, launch, release, wake; the script API (§35)
 bullet_volley2d_zone.cpp       the bullets' side of BulletZone2D: which met a zone, turning one back, field forces (§36)
 bullet_volley2d_escort.cpp     escorts: joining a leader, leaving it, the signals and the script API (§39)
+bullet_volley2d_combat.cpp     what its bullets do to whom they hit, explode_bullet, all_bullets_explode (§42)
 bullet_volley2d_emitter.cpp    emitter arming (emitter_arm = THE choke point), the timer pass, emitter_set (§28)
 bullet_volley2d_describe.cpp   what the debugger asks a volley: hitboxes, lines, one bullet in words (§41)
 bullet_volley2d_readouts.cpp   script readouts (live count/indexes, life age, split/bounce/emitter per bullet, scale-in, pickup data)
@@ -976,6 +978,8 @@ src/
   ysort/       YSortStage2D (the rows and who hangs in them), y_sort_cuts2d (where a line crosses rows) (§40)
   factory/bullet_factory2d_ysort.cpp      the Y-Sorting group, the sorted node, one drawing per frame (§40)
   factory/bullet_factory2d_warm_up.cpp    warm_up: looks, shaders and frames ready before the first shot (§38); factory/warm_up2d.* what there is to do
+  combat/      BulletHurtbox2D (the node), BulletStatus2D, BulletExplosion2D, HitPayload2D (what a hit does) (§42)
+  factory/bullet_factory2d_combat.cpp     explosions, statuses on any node, the shaking camera (§42)
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/living_list2d.hpp               LivingList2D: the volleys / lasers in a life, the first fired in front (§12.2)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
@@ -1505,6 +1509,9 @@ replayed once on resume.
 | `BulletFactory2D.clash_max_contacts` (default 100000, 0 = none) stops a clash pass at that many contacts between bullets, both sides of a pair or none, one warning while it lasts: n bullets on one spot touch n * n times (23000 asked for 16 GB: chaos seed 87). Beams do not count | `clash/test_clash` |
 | An escort stands exactly on its place around its leader at every tick (leaders tick first), also around a teleported one; a leader that is hit, expired, cleared, frozen or gone lets its escorts go ONCE and never takes them back; the last of `formation` / `escort_bullets` wins; a way back to a leader is refused with one warning | `escort/test_escort_flight`, `escort/test_escort_hunting`, `escort/test_escort_spawner` |
 | `collision_culling_enabled` (on by default, from `collision_culling_min_bullets` = 1000 bullets on) never changes a hit or a bounce: same hits, same order, same frames as a plain factory, also from a target that jumped onto sleeping bullets, just appeared, or hit them right before a pause (§34). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; a write by hand (teleport, scale, mask) never wakes a bullet itself: the next map covers it (`note_shape_placed`); a paused factory, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
+| A `BulletHurtbox2D` takes damage and statuses after the hit signal's handler (statuses first), stands where its node stands, dies once, and is never hit while dead or invulnerable; `revive` inside `died` spares it | `combat/test_hurtbox`, `combat/test_combat_hits` |
+| An explosion hurts exactly what its circle reaches (checked against plain distances), the nearest first; what it sets off waits for the next sweep | `combat/test_explosions` |
+| A status deals exactly `damage_per_sec` x its time whatever the tick; the same name is the same thing; its picture leaves a sprite's own material alone | `combat/test_statuses` |
 | A pre-populated volley's shapes are disabled BEFORE its area joins the space (40000 bullets: 166 ms -> 17 ms) | measured (`populate_bullets_pool`) |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
@@ -3172,7 +3179,7 @@ Rules and facts:
   resource with frames) = a line in `WarmUpList2D::add`. The shaders themselves
   live in `LookLibrary2D` until the plugin is unloaded: 13 to 24 ms per look
   after every reset or level change otherwise.
-- `look_fire(trigger, ...)` stands BEFORE the disable at every event site: the
+- `fire_event(trigger, ...)` stands BEFORE the disable at every event site: the
   last bullet's disable ends the life. A new trigger site needs it next to
   `sound_fire`.
 - The format (custom data) is part of the pool key (`use_look`).
@@ -3298,3 +3305,45 @@ runs while it is off (`debugger_hears_bullets`, one bool where bullets leave).
 Tests: `factory/test_factory_debugger`, `laser/test_laser_debugger`, the
 `debugger` feature of FeatureMix, the chaos fuzz (switched, reconfigured and
 freed in the middle of battles). Cost while on: `debugger_10k_flight`.
+
+## 42. Combat (`src/combat/`: hurtboxes, damage, statuses, explosions)
+
+What happens to whoever is hit, without a script. In progress: statuses on
+flying bullets are NOT built yet (last list of this section).
+
+| Piece | Where | Notes |
+|---|---|---|
+| What a hit does | `combat/hit_payload2d.*`, `hit_payload_properties2d.inc` | `HitPayload2D`: damage, statuses, explosion + trigger bits, `damage_scale`. One set of properties for `BulletVolleyData2D` and `LaserData2D` (group Combat); a volley holds its own copy (`hits`, changed in flight, forgotten by the pool), a laser reads its data live. `deal_to` runs AFTER the hit signal's handler, `explode` stands in `fire_event` (both classes) |
+| Whom | `combat/bullet_hurtbox2d.*`, `hurtbox_properties2d.inc` | `BulletHurtbox2D` (an Area2D): health, flash, touching, death, health bar (canvas items). Every way to lose health ends in `hurt`. Its circle is a shape owner without a node; CollisionShape2D children replace it. `draws_itself`, `run_character`, `on_hurt` / `on_died` / `on_revived` are there for characters built on it |
+| Statuses | `combat/bullet_status2d.*`, `status_properties2d.inc`, `status_presets2d.*`, `status_surfaces2d.inc` | the resource, 18 presets; a new surface = a row in `status_surfaces2d.inc` + `bb_surface_<id>` in `status_shader2d.cpp` |
+| Who has which | `combat/status_stack2d.*` | `StatusStack2D`: plain data and time, no user code: `add`, `advance` (gives back damage, bursts, ended ones), products of the scales |
+| How it looks | `combat/status_paint2d.*`, `status_shader2d.*`, `status_carrier2d.*` | one `ShaderMaterial` per carrier, up to 8 surfaces, put on the pictures below the body. A picture with a material of its own is left alone (one warning). `slow_guns` sets `PatternSpawner2D::status_fire_rate` |
+| Explosions | `combat/bullet_explosion2d.*`, `explosion_properties2d.inc`, `explosion_presets2d.*`, `look/look_presets_explosions2d.cpp` | the resource, 20 presets made of `LookBurst2D`s (`delay_sec`, `offset`, `scatter` in explosion sizes) |
+| Pass | `factory/bullet_factory2d_combat.cpp`, `combat/combat_queue2d.hpp` | `set_off` throws the picture at once (no physics, no hits), everything else waits in `CombatQueue2D` for `flush_combat` (after the clash pass, before splits). What goes off in it waits for the next sweep: no endless chain. `find_targets_in_circle`: exact distances through `ShapeFootprint2D`, nearest first, then the older id |
+| Any node | `BulletFactory2D.give_status` | `WornStatuses2D` per node; its damage is only told (`status_damage`) |
+| Camera | `core/camera_shake2d.hpp` | adds to `Camera2D.offset` and takes back exactly what it added |
+
+Rules and facts:
+- `fire_event(trigger, ...)` is THE place of a bullet's looks, bursts and
+  explosion; it stands before the disable (§38).
+- An explosion's picture may roll dice, its fragments may not (they fly the same
+  way in every run).
+- A beam, bolt, chain or explosion passes an area whose `monitorable` is off,
+  like bullets do: that is how the dead are flown through. `settle_monitorable`
+  is deferred (the server may be handing out hits).
+- `NodePreview2D` switches transform notifications off only if it switched them
+  on: an Area2D needs its own, without them its body stays where it was.
+- `TEXTURE` can't be handed to a function in a canvas shader (the headless
+  renderer prints `custom_samplers`): sample it in `fragment()`.
+- A status preset may hold explosions, an explosion preset statuses: no preset
+  explosion may give a status whose end explosion gives it again.
+- Whoever hurts is told by id: a spawner, a hurtbox or null, never a volley.
+
+Not built yet: `BulletStatus2D.bullet_end`, `bullet_split`,
+`bullet_shell_scale` and `BulletExplosion2D.BULLETS_GET_STATUSES` are properties
+nothing reads (their docs say so), and FeatureMix, the chaos fuzz, the snapshot
+flights and the benchmarks do not know combat.
+
+Tests: `test_project/tests/combat/`, `integration/test_release_free_matrix`
+(freeing from every signal). Look at it: `tools/showcase/statuses.gd` draws
+every status or explosion as a sheet.

@@ -1,0 +1,37 @@
+// BulletStatus2D's inspector (rows: core/property_table_declarations2d.inc).
+
+ROW_OWN(PropertyInfo(Variant::STRING_NAME, "status_name"), status_name)
+ROW_REAL(duration_sec, "0,60,0.05,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0 (0 = until something ends it)")
+ROW_ENUM(stacking, Stacking, STACKING_ADD_STACK, "Start Again:0,Add Time:1,Add Stack:2", true)
+ROW_INT(max_stacks, "1,99,1,or_greater", v >= 1, "must be at least 1")
+ROW_OWN(PropertyInfo(Variant::PACKED_STRING_ARRAY, "ends_statuses"), ends_statuses)
+
+ROW_GROUP("Effect")
+ROW_REAL(damage_per_sec, "-100,100,0.1,or_less,or_greater,suffix:/s", true, "must be a finite number (below 0 it heals)")
+ROW_REAL(damage_interval_sec, "0.05,5,0.05,or_greater,suffix:s", v >= 0.01, "must be a finite number >= 0.01")
+ROW_REAL(speed_scale, "0,3,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0 (0 = it can't move)")
+ROW_REAL(fire_rate_scale, "0,3,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0 (0 = it can't shoot)")
+ROW_REAL(damage_taken_scale, "0,5,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0")
+
+ROW_GROUP("Surface")
+ROW_ENUM(surface, Surface, SURFACE_OWN_SHADER, status_surface_hint2d(), true)
+ROW_OWN(PropertyInfo(Variant::OBJECT, "surface_shader", PROPERTY_HINT_RESOURCE_TYPE, "ShaderInclude"), surface_shader)
+ROW_COLOR(surface_color)
+ROW_COLOR(surface_second_color)
+ROW_REAL(surface_strength, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 and 1")
+ROW_REAL(surface_cover, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 and 1")
+ROW_REAL(surface_glow, "0,4,0.01,or_greater", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(surface_size, "4,200,1,or_greater,suffix:px", v >= 1.0, "must be a finite number >= 1")
+ROW_REAL(surface_speed, "0,5,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(grow_sec, "0,2,0.01,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0")
+ROW_REAL(fade_sec, "0,2,0.01,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0")
+
+ROW_GROUP("Particles and Ends")
+ROW_OWN(PropertyInfo(Variant::ARRAY, "bursts", PROPERTY_HINT_ARRAY_TYPE, vformat("%d/%d:LookBurst2D", (int64_t)Variant::OBJECT, (int64_t)PROPERTY_HINT_RESOURCE_TYPE)), bursts)
+ROW_OWN(PropertyInfo(Variant::OBJECT, "end_explosion", PROPERTY_HINT_RESOURCE_TYPE, "BulletExplosion2D"), end_explosion)
+ROW_OWN(PropertyInfo(Variant::OBJECT, "death_explosion", PROPERTY_HINT_RESOURCE_TYPE, "BulletExplosion2D"), death_explosion)
+
+ROW_GROUP("On Bullets")
+ROW_ENUM(bullet_end, BulletEnd, BULLET_END_SPLIT, "Fly On:0,Destroy:1,Split:2", true)
+ROW_OWN(PropertyInfo(Variant::OBJECT, "bullet_split", PROPERTY_HINT_RESOURCE_TYPE, "BulletSplitData2D"), bullet_split)
+ROW_REAL(bullet_shell_scale, "0,4,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0 (0 = no shell)")

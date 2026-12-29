@@ -17,6 +17,12 @@ public:
 	bool afterglow = true;
 
 	static LookPresets2D make(int preset);
+	// What BulletStatus2D's presets throw off a target, and the parts of
+	// BulletExplosion2D's.
+	static TypedArray<LookBurst2D> make_status_bursts(int preset);
+	static TypedArray<LookBurst2D> make_explosion_bursts(int preset);
+	// Everything the shader would be told of them, in one number.
+	static uint64_t fingerprint(const TypedArray<LookLayer2D> &layers, const TypedArray<LookBurst2D> &bursts, bool afterglow);
 	// The preset these layers and bursts are (0: none).
 	static int matching(const TypedArray<LookLayer2D> &layers, const TypedArray<LookBurst2D> &bursts, bool afterglow);
 	static String name_of(int preset);
@@ -61,6 +67,8 @@ private:
 	void sound(int preset);
 	void joy(int preset);
 	void omen(int preset);
+	void status(int preset); // look_presets_status2d.cpp
+	void explosion(int preset); // look_presets_explosions2d.cpp
 };
 
 } // namespace BlastBullets2D

@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletHurtbox2D" inherits="Area2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Something that can be hurt: health, statuses, a flash, a death. No script needed.
+	</brief_description>
+	<description>
+		Put it under an enemy, a player or a crate and choose its [member CollisionObject2D.collision_layer]. Bullets, lasers and explosions that hit it deal their damage and give their statuses by themselves. Its [b]body[/b] (the parent, or [member body_path]) is what flashes, burns, freezes and is gone when it dies.
+		- [b]Its shape[/b]: a circle of [member hit_radius], or [CollisionShape2D] children, which then replace the circle.
+		- [b]How much a hit takes[/b]: [member BulletVolleyData2D.damage], [member LaserData2D.damage] and [member BulletExplosion2D.damage], times [member damage_taken_scale] and what its statuses say.
+		- [b]Touching[/b]: with [member touch_damage] it hurts other hurtboxes on its [member CollisionObject2D.collision_mask]: spikes, a charging enemy.
+		- [b]Dying[/b]: [signal died], then [member death_explosion], then [member on_death]. Bullets fly through the dead. [method revive] brings it back: for enemies that are used again.
+		[codeblock]
+		# Enemy (Sprite2D) with a BulletHurtbox2D under it.
+		var kill_points := 0
+
+		func _ready() -&gt; void:
+		    $BulletHurtbox2D.died.connect(func(_source: Object) -&gt; void: kill_points += 10)
+		    $BulletHurtbox2D.damaged.connect(func(amount: float, _source: Object) -&gt; void: print("-", amount))
+		[/codeblock]
+		It runs on the time of the bullet world: while the factory is paused or its time stands still, so do statuses, healing and invulnerability. Without a [BulletFactory2D] in its world it runs on the scene's time and throws no particles.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_status">
+			<return type="bool" />
+			<param index="0" name="status" type="BulletStatus2D" />
+			<param index="1" name="duration_sec" type="float" default="-1.0" />
+			<param index="2" name="strength" type="float" default="1.0" />
+			<param index="3" name="source" type="Variant" default="null" />
+			<description>
+				Gives it [param status]. [param duration_sec] below 0 takes the status's own time, 0 lasts until something ends it. [param strength] multiplies its damage. [param source] is told as the source of that damage. [code]false[/code] when it is dead or immune.
+			</description>
+		</method>
+		<method name="clear_status">
+			<return type="bool" />
+			<param index="0" name="status_name" type="StringName" />
+			<description>
+				Ends the status with this name. [code]false[/code] when it had none. Its end explosion stays silent.
+			</description>
+		</method>
+		<method name="clear_statuses">
+			<return type="void" />
+			<description>
+				Ends all of its statuses.
+			</description>
+		</method>
+		<method name="debug_get_health_bar" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				For tests and tools: the health bar ([code]drawn[/code], and how [code]full[/code] it is, 0 to 1).
+			</description>
+		</method>
+		<method name="debug_get_painted_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				For tests and tools: how many sprites wear the picture of its statuses or its flash right now.
+			</description>
+		</method>
+		<method name="debug_get_preview" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				For tests and tools: the circle drawn in the editor ([code]alive[/code], [code]visible[/code], [code]radius[/code], [code]draws[/code]).
+			</description>
+		</method>
+		<method name="get_body" qualifiers="const">
+			<return type="Node" />
+			<description>
+				Whatever flashes, wears the statuses and is gone when it dies: [member body_path], else its parent, else itself.
+			</description>
+		</method>
+		<method name="get_bullet_factory" qualifiers="const">
+			<return type="BulletFactory2D" />
+			<description>
+				The [BulletFactory2D] of its world, or [code]null[/code].
+			</description>
+		</method>
+		<method name="get_damage_taken_now" qualifiers="const">
+			<return type="float" />
+			<description>
+				[member damage_taken_scale] times what its statuses say.
+			</description>
+		</method>
+		<method name="get_fire_rate_scale" qualifiers="const">
+			<return type="float" />
+			<description>
+				What all of its statuses do to how fast it shoots, multiplied. The spawners below its body follow it by themselves.
+			</description>
+		</method>
+		<method name="get_setup_warnings" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				What the editor would warn about: a hurtbox without a shape or a layer, touching that notices nobody.
+			</description>
+		</method>
+		<method name="get_speed_scale" qualifiers="const">
+			<return type="float" />
+			<description>
+				What all of its statuses do to its speed, multiplied: 1 as usual, 0 frozen. Multiply your movement by it.
+			</description>
+		</method>
+		<method name="get_status_stacks" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="status_name" type="StringName" />
+			<description>
+				How many stacks of the status with this name it has. 0: none.
+			</description>
+		</method>
+		<method name="get_status_time_left" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="status_name" type="StringName" />
+			<description>
+				How long the status with this name still lasts. 0: it has none. -1: until something ends it.
+			</description>
+		</method>
+		<method name="get_statuses" qualifiers="const">
+			<return type="BulletStatus2D[]" />
+			<description>
+				The statuses it has now, the oldest first.
+			</description>
+		</method>
+		<method name="has_status" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="status_name" type="StringName" />
+			<description>
+				Whether it has the status with this name now. One whose picture only fades out doesn't count.
+			</description>
+		</method>
+		<method name="heal">
+			<return type="float" />
+			<param index="0" name="amount" type="float" />
+			<description>
+				Gives health back, up to [member max_health]. Gives back how much it was. The dead don't heal: see [method revive].
+			</description>
+		</method>
+		<method name="is_dead" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether it is dead.
+			</description>
+		</method>
+		<method name="is_invulnerable" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether hits do nothing to it right now.
+			</description>
+		</method>
+		<method name="kill">
+			<return type="void" />
+			<param index="0" name="source" type="Variant" default="null" />
+			<description>
+				It dies at once, invulnerable or not.
+			</description>
+		</method>
+		<method name="make_invulnerable">
+			<return type="void" />
+			<param index="0" name="duration_sec" type="float" />
+			<description>
+				No hit does anything to it for this long: while it rolls, or right after it appeared. Damage of statuses goes on. A longer time already running stays.
+			</description>
+		</method>
+		<method name="revive">
+			<return type="void" />
+			<param index="0" name="health" type="float" default="0.0" />
+			<description>
+				Brings it back with [param health] (0 or less: all of it), without invulnerability. A hidden body is shown again. Also fills up one that is alive.
+			</description>
+		</method>
+		<method name="take_damage">
+			<return type="float" />
+			<param index="0" name="amount" type="float" />
+			<param index="1" name="source" type="Variant" default="null" />
+			<description>
+				Hurts it like a hit: it flashes and is invulnerable for [member invulnerable_sec] afterwards. Gives back what it really took. 0 while it is dead or invulnerable. [param source] is handed to [signal damaged] and [signal died].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="body_path" type="NodePath" setter="set_body_path" getter="get_body_path" default="NodePath(&quot;&quot;)">
+			What flashes, wears the statuses and is gone when it dies. Empty: its parent.
+		</member>
+		<member name="collision_mask" type="int" setter="set_collision_mask" getter="get_collision_mask" overrides="CollisionObject2D" default="0" />
+		<member name="damage_taken_scale" type="float" setter="set_damage_taken_scale" getter="get_damage_taken_scale" default="1.0">
+			Multiplies every damage: 0.5 for armor, 0 for something nothing hurts.
+		</member>
+		<member name="death_explosion" type="BulletExplosion2D" setter="set_death_explosion" getter="get_death_explosion">
+			Goes off where it dies. Without a [member BulletExplosion2D.collision_mask] of its own it hurts whom this hurtbox touches (its [member CollisionObject2D.collision_mask]).
+		</member>
+		<member name="flash_color" type="Color" setter="set_flash_color" getter="get_flash_color" default="Color(1, 1, 1, 0.85)">
+			The color its body flashes in when it is hit. Its alpha is how strong.
+		</member>
+		<member name="flash_sec" type="float" setter="set_flash_sec" getter="get_flash_sec" default="0.1">
+			How long the flash takes. 0: none.
+		</member>
+		<member name="health" type="float" setter="set_health" getter="get_health">
+			Its health now. Set it to 0 and it dies; set it above 0 on a dead one and it is revived. Setting it is no hit: no flash, no [signal damaged].
+		</member>
+		<member name="health_bar_back_color" type="Color" setter="set_health_bar_back_color" getter="get_health_bar_back_color" default="Color(0, 0, 0, 0.55)">
+			The color behind it.
+		</member>
+		<member name="health_bar_color" type="Color" setter="set_health_bar_color" getter="get_health_bar_color" default="Color(0.45, 0.9, 0.4, 1)">
+			The color of the health that is left.
+		</member>
+		<member name="health_bar_enabled" type="bool" setter="set_health_bar_enabled" getter="get_health_bar_enabled" default="false">
+			Draws a health bar above it, always upright.
+		</member>
+		<member name="health_bar_offset" type="Vector2" setter="set_health_bar_offset" getter="get_health_bar_offset" default="Vector2(0, -32)">
+			Where the middle of the bar is, from the hurtbox.
+		</member>
+		<member name="health_bar_size" type="Vector2" setter="set_health_bar_size" getter="get_health_bar_size" default="Vector2(40, 5)">
+			The size of the bar.
+		</member>
+		<member name="health_bar_when_full" type="bool" setter="set_health_bar_when_full" getter="get_health_bar_when_full" default="false">
+			Shows the bar also while nothing is missing.
+		</member>
+		<member name="hit_radius" type="float" setter="set_hit_radius" getter="get_hit_radius" default="16.0">
+			The radius of its round shape. [CollisionShape2D] or [CollisionPolygon2D] children replace it. 0: only those.
+		</member>
+		<member name="immune_to" type="PackedStringArray" setter="set_immune_to" getter="get_immune_to" default="PackedStringArray()">
+			Names of statuses that can't befall it ([member BulletStatus2D.status_name]).
+		</member>
+		<member name="invulnerable_sec" type="float" setter="set_invulnerable_sec" getter="get_invulnerable_sec" default="0.0">
+			How long nothing hits it after a hit: a second for players, 0 for enemies.
+		</member>
+		<member name="max_health" type="float" setter="set_max_health" getter="get_max_health" default="10.0">
+			Its full health. It starts with it. Raising it keeps a full one full.
+		</member>
+		<member name="on_death" type="int" setter="set_on_death" getter="get_on_death" enum="BulletHurtbox2D.OnDeath" default="1">
+			What becomes of its body when it dies.
+		</member>
+		<member name="preview_color" type="Color" setter="set_preview_color" getter="get_preview_color" default="Color(0.4, 0.9, 1, 0.7)">
+			The color of the drawn shape.
+		</member>
+		<member name="preview_during_runtime" type="bool" setter="set_preview_during_runtime" getter="get_preview_during_runtime" default="false">
+			Draws it in the running game too.
+		</member>
+		<member name="preview_enabled" type="bool" setter="set_preview_enabled" getter="get_preview_enabled" default="true">
+			Draws its round shape in the editor.
+		</member>
+		<member name="preview_z_as_relative" type="bool" setter="set_preview_z_as_relative" getter="get_preview_z_as_relative" default="true">
+			Whether [member preview_z_index] counts from the hurtbox's own z index.
+		</member>
+		<member name="preview_z_index" type="int" setter="set_preview_z_index" getter="get_preview_z_index" default="4000">
+			How far in front the shape is drawn.
+		</member>
+		<member name="regeneration_delay_sec" type="float" setter="set_regeneration_delay_sec" getter="get_regeneration_delay_sec" default="2.0">
+			How long nothing may have hurt it before it regenerates.
+		</member>
+		<member name="regeneration_per_sec" type="float" setter="set_regeneration_per_sec" getter="get_regeneration_per_sec" default="0.0">
+			Health it gets back per second.
+		</member>
+		<member name="start_statuses" type="BulletStatus2D[]" setter="set_start_statuses" getter="get_start_statuses" default="[]">
+			Statuses it has from the start: a burning enemy, a shielded boss.
+		</member>
+		<member name="touch_damage" type="float" setter="set_touch_damage" getter="get_touch_damage" default="0.0">
+			What it does to other hurtboxes that touch it. Its [member CollisionObject2D.collision_mask] says whom, and [member Area2D.monitoring] must be on.
+		</member>
+		<member name="touch_interval_sec" type="float" setter="set_touch_interval_sec" getter="get_touch_interval_sec" default="0.5">
+			How often the same one is hurt while they keep touching.
+		</member>
+		<member name="touch_statuses" type="BulletStatus2D[]" setter="set_touch_statuses" getter="get_touch_statuses" default="[]">
+			Statuses for whoever touches it.
+		</member>
+	</members>
+	<signals>
+		<signal name="damaged">
+			<param index="0" name="amount" type="float" />
+			<param index="1" name="source" type="Object" />
+			<description>
+				It lost [param amount] health, by a hit or a status. [param source]: the spawner whose bullet or laser it was, the hurtbox that touched it, whatever a script named, or [code]null[/code]. Comes after [signal health_changed] and before [signal died].
+			</description>
+		</signal>
+		<signal name="died">
+			<param index="0" name="source" type="Object" />
+			<description>
+				Its health is gone. Call [method revive] in here and it lives on: neither an explosion nor [member on_death] follows.
+			</description>
+		</signal>
+		<signal name="health_changed">
+			<param index="0" name="health" type="float" />
+			<param index="1" name="max_health" type="float" />
+			<description>
+				Its health is another one now, for whatever reason: for health bars.
+			</description>
+		</signal>
+		<signal name="revived">
+			<description>
+				It was dead and is back.
+			</description>
+		</signal>
+		<signal name="status_ended">
+			<param index="0" name="status" type="BulletStatus2D" />
+			<description>
+				A status is over: its time, [method clear_status], or another status that ends it. Not told when it dies.
+			</description>
+		</signal>
+		<signal name="status_started">
+			<param index="0" name="status" type="BulletStatus2D" />
+			<description>
+				It has a status it didn't have before. A renewed one isn't told again.
+			</description>
+		</signal>
+		<signal name="touched">
+			<param index="0" name="other" type="BulletHurtbox2D" />
+			<description>
+				It is about to hurt [param other], which touches it. Comes again after every [member touch_interval_sec].
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="DEATH_NOTHING" value="0" enum="OnDeath">
+			Nothing: a script decides. Bullets fly through it.
+		</constant>
+		<constant name="DEATH_FREE_BODY" value="1" enum="OnDeath">
+			The body is freed at the end of the frame.
+		</constant>
+		<constant name="DEATH_HIDE_BODY" value="2" enum="OnDeath">
+			The body is hidden until [method revive]: for enemies that are used again.
+		</constant>
+	</constants>
+</class>

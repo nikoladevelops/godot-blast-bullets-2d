@@ -1,0 +1,63 @@
+#pragma once
+
+#include "combat/status_paint2d.hpp"
+#include "combat/status_stack2d.hpp"
+
+#include <godot_cpp/classes/canvas_item.hpp>
+#include <godot_cpp/classes/node.hpp>
+
+#include <cstdint>
+#include <vector>
+
+namespace BlastBullets2D {
+using namespace godot;
+
+class BulletFactory2D;
+
+// Where the particles of a status come from: the middle of who has it, how
+// large it is and in front of what they are drawn.
+struct StatusSpot2D {
+	Vector2 at;
+	double size = 32.0;
+	int z_index = 0;
+};
+
+// The statuses of a node: what it has, painted over its pictures, thrown around
+// it, and slowing the guns under it. BulletHurtbox2D has one, the factory one
+// per node a script gave a status to. Whoever owns it passes the damage on.
+class StatusCarrier2D {
+public:
+	StatusStack2D stack;
+
+	// The pictures of `body`: itself, or everything under it that draws (without
+	// the parts that have a life of their own). None: its parent's.
+	static std::vector<CanvasItem *> pictures_of(Node &body);
+	static StatusSpot2D spot_of(Node &body);
+
+	// All of these run user code (resources' and nodes' signals): the owner
+	// guards them.
+	void look_again() { pictures_known = false; } // the body has other pictures now
+	void paint(Node &body, const Color &flash);
+	// False: that ended the factory.
+	static bool throw_bursts(BulletFactory2D &factory, const std::vector<Ref<LookBurst2D>> &bursts, const StatusSpot2D &spot);
+	void take_off();
+	int worn_count() const { return (int)worn.size(); }
+
+	// The guns under `body` shoot this much slower; 1 gives them their speed
+	// back. No user code.
+	void slow_guns(Node &body, double rate);
+
+private:
+	StatusPaint2D painter;
+	bool pictures_known = false;
+	std::vector<uint64_t> pictures;
+	std::vector<uint64_t> worn; // the nodes that have our material
+	bool refusal_said = false;
+	double guns_rate = 1.0;
+	std::vector<uint64_t> slowed_guns;
+
+	void dress(CanvasItem &picture, const Ref<ShaderMaterial> &material);
+	void undress(uint64_t id);
+};
+
+} // namespace BlastBullets2D

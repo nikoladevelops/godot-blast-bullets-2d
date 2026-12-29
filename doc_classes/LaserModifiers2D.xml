@@ -34,6 +34,9 @@
 		<member name="custom_data" type="Resource" setter="set_custom_data" getter="get_custom_data">
 			Replaces the custom data of the lasers ([member LaserData2D.custom_data]): the damage, element or owner your hit handler reads. The last modifier in the list that has one wins; empty = the laser data's own.
 		</member>
+		<member name="damage_scale" type="float" setter="set_damage_scale" getter="get_damage_scale" default="1.0">
+			Multiplies the damage of what is fired, the damage of its explosions and of the statuses they give. 0 takes it all away. Must be finite and &gt;= 0.
+		</member>
 		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
 			Off, this modifier counts for nothing, as if it were not in the list.
 		</member>

@@ -1376,7 +1376,7 @@ Variant PatternSpawner2D::get_turret_target() const {
 }
 
 double PatternSpawner2D::get_process_time_scale() const {
-	double scale = time_scale;
+	double scale = time_scale * status_fire_rate;
 	const BulletFactory2D *factory = get_bullet_factory();
 	if (factory != nullptr) {
 		scale *= factory->get_time_scale();

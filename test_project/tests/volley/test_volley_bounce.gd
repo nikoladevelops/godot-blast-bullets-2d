@@ -853,7 +853,7 @@ func test_t20_inspector_groups_stay_coherent() -> void:
 	# One class, one workflow: what the bullets are and look like, how they
 	# move, then collision, attachments, effects and rendering (Godot's own
 	# Resource group follows, hence the slice).
-	var want_data_groups := ["Bullets", "Appearance", "Movement Speed", "Bullet Rotation", "Wobble", "Gravity", "Bounce and Ricochet", "Movement Pattern Paths", "Homing", "Collision", "Attachments", "Sprite Effects", "Rendering and Material"]
+	var want_data_groups := ["Bullets", "Appearance", "Movement Speed", "Bullet Rotation", "Wobble", "Gravity", "Bounce and Ricochet", "Movement Pattern Paths", "Homing", "Collision", "Combat", "Attachments", "Sprite Effects", "Rendering and Material"]
 	assert_eq(data_groups.slice(0, want_data_groups.size()), want_data_groups, "data group order matches workflow")
 	# Group titles must be unique across the FULL list: two sections with one
 	# name is exactly the confusion being removed.

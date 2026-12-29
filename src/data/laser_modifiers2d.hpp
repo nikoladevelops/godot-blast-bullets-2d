@@ -32,6 +32,7 @@ public:
 	double speed_scale = 1.0;
 	double charge_time_scale = 1.0;
 	double active_time_scale = 1.0;
+	double damage_scale = 1.0;
 	Ref<Resource> custom_data;
 	double hit_rate_scale = 1.0;
 	int extra_pierces = 0;
@@ -66,6 +67,7 @@ struct LaserTuning2D {
 	double charge_time_scale = 1.0;
 	double active_time_scale = 1.0;
 	double hit_rate_scale = 1.0;
+	double damage_scale = 1.0;
 	int64_t extra_pierces = 0;
 	int64_t extra_chain_jumps = 0;
 	int64_t extra_reflections = 0;

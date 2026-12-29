@@ -67,6 +67,16 @@ void BulletModifiers2D::set_life_time_scale(double value) {
 	store_scale(life_time_scale, value, "life_time_scale");
 }
 
+void BulletModifiers2D::set_damage_scale(double value) {
+	if (!is_finite_real2d(value) || value < 0.0) {
+		UtilityFunctions::push_error("BulletModifiers2D: damage_scale must be finite and >= 0, keeping the old value.");
+		return;
+	}
+	if (assign_if_changed2d(damage_scale, value)) {
+		emit_changed();
+	}
+}
+
 void BulletModifiers2D::set_custom_data(const Ref<Resource> &value) {
 	if (value.ptr() == (Resource *)this) {
 		UtilityFunctions::push_error("BulletModifiers2D: custom_data can't be the modifiers themselves, keeping the old value.");
@@ -115,6 +125,7 @@ BulletModifierSum2D BulletModifierSum2D::of(const Array &modifiers) {
 		scale_modifier_by(sum.size_scale, each->size_scale);
 		scale_modifier_by(sum.speed_scale, each->speed_scale);
 		scale_modifier_by(sum.life_time_scale, each->life_time_scale);
+		scale_modifier_down_to_0(sum.damage_scale, each->damage_scale);
 		if (each->custom_data.is_valid()) {
 			sum.custom_data_id = each->custom_data->get_instance_id();
 		}
@@ -139,6 +150,7 @@ void BulletModifierSum2D::apply_to_data(BulletVolleyData2D &copy) const {
 			copy.all_bullet_life_times = scaled;
 		}
 	}
+	copy.hits.damage_scale = damage_scale;
 	if (custom_data_id != 0) {
 		if (Resource *data = Object::cast_to<Resource>(ObjectDB::get_instance(ObjectID(custom_data_id)))) {
 			copy.shared_bullets_custom_data = Ref<Resource>(data);
@@ -193,6 +205,9 @@ void BulletModifiers2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_life_time_scale"), &BulletModifiers2D::get_life_time_scale);
 	ClassDB::bind_method(D_METHOD("set_life_time_scale", "value"), &BulletModifiers2D::set_life_time_scale);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "life_time_scale", PROPERTY_HINT_RANGE, "0.01,10,0.01,or_greater"), "set_life_time_scale", "get_life_time_scale");
+	ClassDB::bind_method(D_METHOD("get_damage_scale"), &BulletModifiers2D::get_damage_scale);
+	ClassDB::bind_method(D_METHOD("set_damage_scale", "value"), &BulletModifiers2D::set_damage_scale);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "damage_scale", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater"), "set_damage_scale", "get_damage_scale");
 	ClassDB::bind_method(D_METHOD("get_custom_data"), &BulletModifiers2D::get_custom_data);
 	ClassDB::bind_method(D_METHOD("set_custom_data", "value"), &BulletModifiers2D::set_custom_data);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "custom_data", PROPERTY_HINT_RESOURCE_TYPE, "Resource"), "set_custom_data", "get_custom_data");

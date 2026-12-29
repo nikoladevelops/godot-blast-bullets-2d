@@ -98,6 +98,14 @@
 				Stops every active sprite visual. Volley bakes keep their configs (triggers keep working); the manual hatch bakes are dropped entirely.
 			</description>
 		</method>
+		<method name="clear_status">
+			<return type="bool" />
+			<param index="0" name="target" type="Variant" />
+			<param index="1" name="status_name" type="StringName" default="&amp;&quot;&quot;" />
+			<description>
+				Ends the status with this name on [param target]. On a node that isn't a [BulletHurtbox2D] an empty name ends all of them. [code]false[/code] when there was none.
+			</description>
+		</method>
 		<method name="clear_time_scales_for_masks">
 			<return type="void" />
 			<description>
@@ -310,6 +318,12 @@
 			<return type="Dictionary" />
 			<description>
 				Returns what collision culling did in the last physics tick: [code]running[/code], [code]awake[/code] and [code]asleep[/code] (bullets with and without a hitbox in the physics space), [code]maps[/code] (one per collision mask: [code]mask[/code], [code]area[/code], [code]cell_size[/code], [code]marked_cells[/code]), [code]cells[/code], [code]marked_cells[/code], [code]painted[/code] (whether a few queries over the whole area listed everything; otherwise the maps are asked box by box), [code]found[/code] (shapes on the masks), [code]queries[/code], [code]switches[/code] (hitboxes put to sleep or woken), [code]late_hits[/code] (hits on sleeping bullets the last physics step missed, reported together with its own), [code]resting[/code] (it did not pay off here and pauses for a few seconds) and [code]usec[/code] (time spent on the maps). See [member collision_culling_enabled].
+			</description>
+		</method>
+		<method name="debug_get_combat_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				For tests and tools: [code]explosions_last[/code] and [code]targets_hit_last[/code] of the last physics frame, [code]explosions_waiting[/code], [code]sounds_waiting[/code] and [code]nodes_with_statuses[/code].
 			</description>
 		</method>
 		<method name="debug_get_debugger_layers" qualifiers="const">
@@ -605,6 +619,19 @@
 				Starts the factory now if it has not started yet (a spawn from a script [code]_ready()[/code] can come before the factory's own start) and returns whether it is ready. A script may define its own [code]_ready()[/code], [code]_physics_process()[/code] and [code]_process()[/code]: the factory runs its work from notifications, so both run. Called automatically by every spawn and populate call.
 			</description>
 		</method>
+		<method name="explode">
+			<return type="bool" />
+			<param index="0" name="explosion" type="BulletExplosion2D" />
+			<param index="1" name="position" type="Vector2" />
+			<param index="2" name="rotation" type="float" default="0.0" />
+			<param index="3" name="scale" type="float" default="1.0" />
+			<param index="4" name="color" type="Color" default="Color(1, 1, 1, 1)" />
+			<param index="5" name="collision_mask" type="int" default="0" />
+			<param index="6" name="source" type="Variant" default="null" />
+			<description>
+				Sets off [param explosion] at [param position]. [param scale] makes it larger or smaller (not its damage), [param color] tints it unless it has a color of its own. [param collision_mask] is whom it hurts when the explosion has no layers of its own; 0 is every layer. A [BulletHurtbox2D] as [param source] isn't hurt by it. [code]false[/code] and an error for bad arguments. Safe in signal handlers: only the picture starts at once.
+			</description>
+		</method>
 		<method name="free_active_bullets">
 			<return type="void" />
 			<param index="0" name="key" type="VolleyPoolKey2D" default="null" />
@@ -852,6 +879,13 @@
 				Get the physics world space in which the bullets interact.
 			</description>
 		</method>
+		<method name="get_statuses" qualifiers="const">
+			<return type="BulletStatus2D[]" />
+			<param index="0" name="target" type="Variant" />
+			<description>
+				The statuses [param target] has now, a [BulletHurtbox2D] or any node that got one from [method give_status].
+			</description>
+		</method>
 		<method name="get_time_scale_for_mask" qualifiers="const">
 			<return type="float" />
 			<param index="0" name="can_hit_mask" type="int" />
@@ -865,6 +899,17 @@
 			<param index="1" name="include_parked" type="bool" default="false" />
 			<description>
 				The live volleys [param spawner] fired (a [BulletSpawner2D], read by id), or with [code]null[/code] the ones this factory fired itself ([method spawn_volley], pickups, splits of factory volleys, orphans handed to the factory), in factory order. Parked volleys (auto pooling off, every bullet out) only with [param include_parked]; pooled ones never. A freed or wrong object lists nothing with one error.
+			</description>
+		</method>
+		<method name="give_status">
+			<return type="bool" />
+			<param index="0" name="target" type="Variant" />
+			<param index="1" name="status" type="BulletStatus2D" />
+			<param index="2" name="duration_sec" type="float" default="-1.0" />
+			<param index="3" name="strength" type="float" default="1.0" />
+			<param index="4" name="source" type="Variant" default="null" />
+			<description>
+				Gives any [CanvasItem] a status: a door burns, a label freezes. A [BulletHurtbox2D] gets it like [method BulletHurtbox2D.add_status]. Any other node wears its picture and its spawners slow down; its damage comes as [signal status_damage]. [param duration_sec] below 0 takes the status's own time, 0 lasts until something ends it. [param strength] multiplies its damage.
 			</description>
 		</method>
 		<method name="hit_stop">
@@ -1030,6 +1075,14 @@
 				It counts once, on top of [member time_scale] and every spawner's, volley's and laser's own time scale. A bullet that gets another mask in flight leaves or joins the slow motion at once. Each mask has its own entry; the entries a bullet matches multiply. [method reset] keeps them.
 			</description>
 		</method>
+		<method name="shake_camera">
+			<return type="bool" />
+			<param index="0" name="strength_px" type="float" />
+			<param index="1" name="duration_sec" type="float" default="0.3" />
+			<description>
+				Shakes the current [Camera2D] by up to [param strength_px], less and less for [param duration_sec]. A weaker shake never cuts off a stronger one. It moves [member Camera2D.offset] and takes away exactly what it added, so your own offset stays.
+			</description>
+		</method>
 		<method name="spawn_laser">
 			<return type="LaserVolley2D" />
 			<param index="0" name="data" type="LaserData2D" />
@@ -1143,6 +1196,9 @@
 		</method>
 	</methods>
 	<members>
+		<member name="camera_shake_scale" type="float" setter="set_camera_shake_scale" getter="get_camera_shake_scale" default="1.0">
+			Multiplies every camera shake of explosions and [method shake_camera]: put it in your game's options. 0: the camera never shakes.
+		</member>
 		<member name="clash_max_contacts" type="int" setter="set_clash_max_contacts" getter="get_clash_max_contacts" default="100000">
 			The most contacts between bullets that one clash pass (one physics frame) looks at. Bullets that lie on one spot all touch each other: a pile of 1000 has a million contacts, and every one of them would be a signal. Past the limit the rest of that frame's clashes between bullets are skipped, with one warning for as long as it lasts (see [code]full[/code] in [method debug_get_clash_stats]). Laser beams do not count. [code]0[/code] means no limit. See [BulletClash2D].
 		</member>
@@ -1404,6 +1460,22 @@
 				An escort is back in its place around its leader. Bullets of a spawner report to that spawner when something is connected there, all others to the factory.
 			</description>
 		</signal>
+		<signal name="exploded">
+			<param index="0" name="explosion" type="BulletExplosion2D" />
+			<param index="1" name="position" type="Vector2" />
+			<description>
+				An explosion does its work now (after its [member BulletExplosion2D.damage_delay_sec]), before anybody is hurt.
+			</description>
+		</signal>
+		<signal name="explosion_hit">
+			<param index="0" name="target" type="Object" />
+			<param index="1" name="explosion" type="BulletExplosion2D" />
+			<param index="2" name="position" type="Vector2" />
+			<param index="3" name="damage" type="float" />
+			<description>
+				An explosion reached [param target], a body or an area. [param damage] is what is left of its damage there. A [BulletHurtbox2D] takes it by itself right after; for everything else this is the place to do it.
+			</description>
+		</signal>
 		<signal name="laser_despawned">
 			<param index="0" name="laser" type="LaserVolley2D" />
 			<param index="1" name="beam_index" type="int" />
@@ -1500,6 +1572,21 @@
 		<signal name="reset_finished">
 			<description>
 				Emitted once after an accepted [method reset] (full or scoped) or [method reset_deferred] has completed and the factory is processing again, so a handler can spawn the next wave right away. A rejected reset emits nothing.
+			</description>
+		</signal>
+		<signal name="status_damage">
+			<param index="0" name="target" type="Object" />
+			<param index="1" name="status" type="BulletStatus2D" />
+			<param index="2" name="amount" type="float" />
+			<description>
+				A status from [method give_status] hurts a node that isn't a [BulletHurtbox2D] (which loses its health by itself). Below 0 it heals.
+			</description>
+		</signal>
+		<signal name="status_ended">
+			<param index="0" name="target" type="Object" />
+			<param index="1" name="status" type="BulletStatus2D" />
+			<description>
+				A status of a node that isn't a [BulletHurtbox2D] is over.
 			</description>
 		</signal>
 		<signal name="volley_spawned">

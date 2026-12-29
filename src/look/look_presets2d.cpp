@@ -737,10 +737,7 @@ LookPresets2D LookPresets2D::make(int preset) {
 	return made;
 }
 
-namespace {
-
-// Everything the shader would be told, in one number.
-uint64_t fingerprint(const TypedArray<LookLayer2D> &layers, const TypedArray<LookBurst2D> &bursts, bool afterglow) {
+uint64_t LookPresets2D::fingerprint(const TypedArray<LookLayer2D> &layers, const TypedArray<LookBurst2D> &bursts, bool afterglow) {
 	uint64_t hash = 1469598103934665603ull;
 	const auto mix = [&hash](double value) {
 		union {
@@ -792,6 +789,10 @@ uint64_t fingerprint(const TypedArray<LookLayer2D> &layers, const TypedArray<Loo
 		mix(burst->get_direction());
 		mix(burst->get_scale());
 		mix(burst->get_every_sec());
+		mix(burst->get_delay_sec());
+		mix(burst->get_offset().x);
+		mix(burst->get_offset().y);
+		mix(burst->get_scatter());
 		mix(burst->get_chance());
 		mix(burst->get_flash_sec());
 		mix(burst->get_flash_from());
@@ -801,8 +802,6 @@ uint64_t fingerprint(const TypedArray<LookLayer2D> &layers, const TypedArray<Loo
 	}
 	return hash;
 }
-
-} // namespace
 
 int LookPresets2D::matching(const TypedArray<LookLayer2D> &layers, const TypedArray<LookBurst2D> &bursts, bool afterglow) {
 	static uint64_t known[P::PRESET_COUNT] = {};

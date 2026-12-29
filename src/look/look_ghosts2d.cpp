@@ -77,7 +77,7 @@ bool LookGhosts2D::add(CanvasItem *parent, const LookGhost2D &ghost, double now_
 	}
 	Block *block = block_for(parent, ghost);
 	float *out = block->floats.ptrw() + (int64_t)block->used * STRIDE;
-	write_look_pose2d(out, ghost.axis_x, ghost.axis_y, ghost.origin, Vector2((real_t)now_sec, (real_t)ghost.number));
+	write_look_pose2d(out, ghost.axis_x, ghost.axis_y, ghost.origin, Vector2((real_t)(now_sec + ghost.delay_sec), (real_t)ghost.number));
 	out[8] = ghost.color.r;
 	out[9] = ghost.color.g;
 	out[10] = ghost.color.b;
@@ -88,9 +88,10 @@ bool LookGhosts2D::add(CanvasItem *parent, const LookGhost2D &ghost, double now_
 		block->path_codes.push_back(ghost.path);
 		block->path_epoch = paths->get_epoch();
 	}
-	block->over_at = now_sec + paint.lasts_sec;
+	const double over_at = now_sec + ghost.delay_sec + paint.lasts_sec;
+	block->over_at = block->used == 0 ? over_at : std::max(block->over_at, over_at);
 	block->offsets[(size_t)block->used] = ghost.y_sort_offset;
-	block->over[(size_t)block->used] = block->over_at;
+	block->over[(size_t)block->used] = over_at;
 	++block->used;
 	block->is_new = true;
 	return true;

@@ -1,5 +1,8 @@
 #pragma once
 
+#include "combat/combat_queue2d.hpp"
+#include "combat/status_carrier2d.hpp"
+#include "core/camera_shake2d.hpp"
 #include "core/canvas_draw_item2d.hpp"
 #include "core/fx_shard2d.hpp"
 #include "core/live_object2d.hpp"
@@ -644,6 +647,61 @@ public:
 	void drop_looks();
 	Dictionary debug_get_look_stats() const;
 
+	// ---- Combat (factory/bullet_factory2d_combat.cpp) ----
+	// The factory a node's bullets world has (null without one); `r_known_id`
+	// is its cache.
+	static BulletFactory2D *find_for(const CanvasItem &node, uint64_t &r_known_id);
+	// An explosion where nobody else plays it. collision_mask 0: whoever is
+	// near, unless the explosion names layers itself.
+	bool explode(const Ref<BulletExplosion2D> &explosion, const Vector2 &position, double rotation = 0.0, double scale = 1.0, const Color &color = Color(1, 1, 1, 1), int64_t collision_mask = 0, const Variant &source = Variant());
+	// explode after its checks: draws it now (user code: resource signals),
+	// the rest of it comes with the next sweep.
+	bool set_off(const ExplosionCall2D &call);
+	void play_sound_later(const Ref<BulletSoundData2D> &sound, const Vector2 &position, double delay_sec, float volume_offset_db = 0.0f, const SoundListenerSpec2D &listener = SoundListenerSpec2D(), int volley_amount = 1);
+	// A status for any node that draws. A BulletHurtbox2D takes it itself;
+	// another node looks the part and slows the guns below it, its damage
+	// comes as status_damage.
+	bool give_status(const Variant &target, const Ref<BulletStatus2D> &status, double duration_sec = -1.0, double strength = 1.0, const Variant &source = Variant());
+	bool clear_status(const Variant &target, const StringName &status_name); // empty: all
+	TypedArray<BulletStatus2D> get_statuses(const Variant &target) const;
+	// Shakes the viewport's Camera2D.
+	bool shake_camera(double strength_px, double duration_sec);
+	double get_camera_shake_scale() const { return camera_shake_scale; }
+	void set_camera_shake_scale(double value);
+	Dictionary debug_get_combat_stats() const;
+	struct BlastTarget2D {
+		uint64_t id = 0;
+		double away = 0.0; // px from the middle to its nearest shape
+	};
+	// Every body and every area that can be hit within `radius`, nearest first.
+	std::vector<BlastTarget2D> find_targets_in_circle(const Vector2 &center, double radius, uint32_t mask);
+
+private:
+	static constexpr int MAX_BLAST_HITS = 64; // per query: more are asked again
+	struct WornStatuses2D {
+		uint64_t node_id = 0;
+		std::unique_ptr<StatusCarrier2D> carrier;
+	};
+	struct CombatStats2D {
+		int explosions = 0;
+		int targets_hit = 0;
+	};
+	CombatQueue2D combat;
+	std::vector<WornStatuses2D> worn_statuses;
+	CombatStats2D combat_stats;
+	CameraShake2D camera_shake;
+	double camera_shake_scale = 1.0;
+	// False: the sweep stops (user code ended the factory).
+	bool flush_combat(double delta, const bool &alive);
+	bool explode_now(const ExplosionCall2D &call, const bool &alive);
+	void push_bullets(const Vector2 &center, double radius, double speed, int64_t can_hit_mask);
+	bool tick_worn_statuses(double delta, const bool &alive);
+	WornStatuses2D *worn_by(uint64_t node_id);
+	static void strip(WornStatuses2D &worn);
+	void drop_combat();
+	void advance_camera_shake();
+
+public:
 	// ---- Warm-up (factory/bullet_factory2d_warm_up.cpp) ----
 	DrawWarmUp2D draw_warm_up;
 	std::set<std::pair<uint64_t, uint64_t>> warmed_frames; // SpriteFrames, animation and whiteness

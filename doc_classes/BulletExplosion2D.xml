@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletExplosion2D" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A whole explosion as one resource: how it looks, whom it hurts, and how it feels.
+	</brief_description>
+	<description>
+		Choose a [member preset] (fireball, frost nova, thunderclap, confetti...) and change what you like, or build your own from [member bursts].
+		- [b]Where it goes off[/b]: at bullets ([member BulletVolleyData2D.explosion]) and lasers ([member LaserData2D.explosion]), when something dies ([member BulletHurtbox2D.death_explosion]), when a status ends ([member BulletStatus2D.end_explosion]), and anywhere with [method BulletFactory2D.explode].
+		- [b]Whom it hurts[/b]: every [BulletHurtbox2D] in its circle takes the damage and the statuses by itself. Every body and area hit is also told through [signal BulletFactory2D.explosion_hit].
+		- [b]How it feels[/b]: a [member sound], a shaking camera and a hit-stop.
+		[codeblock]
+		var blast := BulletExplosion2D.create_preset(BulletExplosion2D.PRESET_BIG_BLAST)
+		blast.damage = 20.0
+		$BulletFactory2D.explode(blast, get_global_mouse_position())
+		[/codeblock]
+		The picture starts at once. Damage, statuses and what it does to bullets follow in the factory's next physics frame ([member damage_delay_sec] later). An explosion that sets off another one never does so in the same frame, so a chain of barrels runs from one to the next. Explosions follow [member BulletFactory2D.time_scale].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create_preset" qualifiers="static">
+			<return type="BulletExplosion2D" />
+			<param index="0" name="preset" type="int" enum="BulletExplosion2D.Preset" />
+			<description>
+				Makes a new explosion that is already set up as [param preset]. [code]null[/code] and an error for [constant PRESET_CUSTOM] or an unknown number.
+			</description>
+		</method>
+		<method name="get_preset_names" qualifiers="static">
+			<return type="PackedStringArray" />
+			<description>
+				The names of the presets as the inspector shows them. The place of a name in the list is its [enum Preset] number.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="bullet_mask" type="int" setter="set_bullet_mask" getter="get_bullet_mask" default="0">
+			Only bullets that can hit one of these layers: choose the player's layer for enemy bullets. 0: every bullet.
+		</member>
+		<member name="bullet_response" type="int" setter="set_bullet_response" getter="get_bullet_response" enum="BulletExplosion2D.BulletResponse" default="0">
+			What it does to the bullets in its circle.
+		</member>
+		<member name="bursts" type="LookBurst2D[]" setter="set_bursts" getter="get_bursts" default="[]">
+			The parts of the picture. Their sizes count in how wide the explosion is (twice its radius). [member LookBurst2D.delay_sec] puts them one after another, [member LookBurst2D.offset] and [member LookBurst2D.scatter] beside each other.
+		</member>
+		<member name="collision_mask" type="int" setter="set_collision_mask" getter="get_collision_mask" default="0">
+			The layers it hurts. 0: whatever the one that exploded can hit (a bullet's own mask).
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(1, 1, 1, 1)">
+			The color while [member recolor] is on.
+		</member>
+		<member name="damage" type="float" setter="set_damage" getter="get_damage" default="0.0">
+			What it does to a target in its middle.
+		</member>
+		<member name="damage_delay_sec" type="float" setter="set_damage_delay_sec" getter="get_damage_delay_sec" default="0.0">
+			How long after the start it hurts: for one that grows or collapses first.
+		</member>
+		<member name="damage_falloff" type="float" setter="set_damage_falloff" getter="get_damage_falloff" default="0.5">
+			How much of the damage is gone at the edge: 0 is the same everywhere, 1 nothing at the edge. It counts from the nearest point of the target.
+		</member>
+		<member name="damage_radius" type="float" setter="set_damage_radius" getter="get_damage_radius" default="0.0">
+			How far the damage reaches. 0: as far as [member radius].
+		</member>
+		<member name="fragment_count" type="int" setter="set_fragment_count" getter="get_fragment_count" default="12">
+			How many [member fragments] fly, evenly around.
+		</member>
+		<member name="fragments" type="BulletVolleyData2D" setter="set_fragments" getter="get_fragments">
+			Bullets it throws all around. They belong to the spawner whose bullet or laser exploded, else to the factory.
+		</member>
+		<member name="hit_stop_sec" type="float" setter="set_hit_stop_sec" getter="get_hit_stop_sec" default="0.0">
+			How long the bullet world stands still ([method BulletFactory2D.hit_stop]).
+		</member>
+		<member name="preset" type="int" setter="apply_preset" getter="get_matching_preset" enum="BulletExplosion2D.Preset" default="0">
+			Sets everything to a ready-made explosion, except whom it hits ([member collision_mask], [member bullet_mask]) and its [member sound], which stay yours. Shows Custom as soon as something was changed. Only a menu: it isn't saved, the properties are.
+		</member>
+		<member name="push_speed" type="float" setter="set_push_speed" getter="get_push_speed" default="400.0">
+			How much speed [constant BULLETS_PUSH_AWAY] gives a bullet in the middle, less farther out.
+		</member>
+		<member name="radius" type="float" setter="set_radius" getter="get_radius" default="80.0">
+			How far it reaches: the picture, and the damage unless [member damage_radius] says otherwise.
+		</member>
+		<member name="random_rotation" type="bool" setter="set_random_rotation" getter="get_random_rotation" default="true">
+			Turns the picture by chance, so no two look the same. Fragments fly the same way every time.
+		</member>
+		<member name="recolor" type="bool" setter="set_recolor" getter="get_recolor" default="false">
+			Gives the whole explosion the color of [member color]: a green fireball.
+		</member>
+		<member name="shake_px" type="float" setter="set_shake_px" getter="get_shake_px" default="0.0">
+			How far the camera shakes at most. Of several explosions the strongest one counts. [member BulletFactory2D.camera_shake_scale] weakens all of them.
+		</member>
+		<member name="shake_sec" type="float" setter="set_shake_sec" getter="get_shake_sec" default="0.3">
+			How long the camera shakes.
+		</member>
+		<member name="sound" type="BulletSoundData2D" setter="set_sound" getter="get_sound">
+			Played where it goes off. Its trigger doesn't matter here.
+		</member>
+		<member name="statuses" type="BulletStatus2D[]" setter="set_statuses" getter="get_statuses" default="[]">
+			Statuses for everybody it hits.
+		</member>
+		<member name="z_index" type="int" setter="set_z_index" getter="get_z_index" default="10">
+			How far in front it is drawn.
+		</member>
+	</members>
+	<constants>
+		<constant name="PRESET_CUSTOM" value="0" enum="Preset">
+			None of the presets: its own mix of settings.
+		</constant>
+		<constant name="PRESET_FIREBALL" value="1" enum="Preset">
+			Fire and sparks. Sets on fire.
+		</constant>
+		<constant name="PRESET_BIG_BLAST" value="2" enum="Preset">
+			A large one with smoke, a strong shake and a short stop.
+		</constant>
+		<constant name="PRESET_FROST_NOVA" value="3" enum="Preset">
+			A ring of frost that freezes.
+		</constant>
+		<constant name="PRESET_ICE_SHATTER" value="4" enum="Preset">
+			Ice that breaks: a picture without damage.
+		</constant>
+		<constant name="PRESET_TOXIC_CLOUD" value="5" enum="Preset">
+			A slow green cloud that poisons.
+		</constant>
+		<constant name="PRESET_ACID_SPLASH" value="6" enum="Preset">
+			Acid drops that corrode.
+		</constant>
+		<constant name="PRESET_THUNDERCLAP" value="7" enum="Preset">
+			Arcs and a bright flash. Shocks.
+		</constant>
+		<constant name="PRESET_LAVA_BURST" value="8" enum="Preset">
+			Glowing lumps of lava.
+		</constant>
+		<constant name="PRESET_SAND_BLAST" value="9" enum="Preset">
+			A cloud of sand.
+		</constant>
+		<constant name="PRESET_STONE_CRUMBLE" value="10" enum="Preset">
+			Stones and dust: a picture without damage.
+		</constant>
+		<constant name="PRESET_WATER_SPLASH" value="11" enum="Preset">
+			A splash that soaks.
+		</constant>
+		<constant name="PRESET_VOID_COLLAPSE" value="12" enum="Preset">
+			It draws in first and bursts after 0.3 seconds. Curses.
+		</constant>
+		<constant name="PRESET_HOLY_FLASH" value="13" enum="Preset">
+			Golden light that takes the bullets out of its circle.
+		</constant>
+		<constant name="PRESET_PLASMA_BURST" value="14" enum="Preset">
+			A bright plasma ring that glitches.
+		</constant>
+		<constant name="PRESET_SHOCKWAVE" value="15" enum="Preset">
+			A ring that pushes bullets away.
+		</constant>
+		<constant name="PRESET_SMOKE_PUFF" value="16" enum="Preset">
+			A small puff of smoke: a picture without damage.
+		</constant>
+		<constant name="PRESET_SCRAP_METAL" value="17" enum="Preset">
+			Sparks and pieces of metal: for machines.
+		</constant>
+		<constant name="PRESET_BLOOD_BURST" value="18" enum="Preset">
+			Drops of blood: a picture without damage.
+		</constant>
+		<constant name="PRESET_CONFETTI" value="19" enum="Preset">
+			For a victory: a picture without damage.
+		</constant>
+		<constant name="PRESET_CLUSTER" value="20" enum="Preset">
+			Seven small fireballs, one after another.
+		</constant>
+		<constant name="BULLETS_NOTHING" value="0" enum="BulletResponse">
+			Bullets don't notice it.
+		</constant>
+		<constant name="BULLETS_CLEAR" value="1" enum="BulletResponse">
+			Bullets in its circle are taken out ([method BulletFactory2D.clear_bullets_in_circle]).
+		</constant>
+		<constant name="BULLETS_PUSH_AWAY" value="2" enum="BulletResponse">
+			Bullets in its circle are pushed outward ([member push_speed]).
+		</constant>
+		<constant name="BULLETS_GET_STATUSES" value="3" enum="BulletResponse">
+			Bullets in its circle get its [member statuses]. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+		</constant>
+	</constants>
+</class>

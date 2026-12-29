@@ -1,5 +1,6 @@
 #pragma once
 
+#include "combat/hit_payload2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
 #include "data/laser_lightning2d.hpp"
 #include "data/laser_sprite_look2d.hpp"
@@ -92,6 +93,10 @@ public:
 	int chain_jumps = 0;
 	double chain_range = 180.0; // px a jump may reach
 	int max_hits_per_beam = 32; // physics query results per beam segment
+	// What every hit does and where it explodes (LaserSoundData2D event ids,
+	// the ones with a place of their own).
+	static constexpr int64_t EXPLOSION_TRIGGERS = 0x21E0;
+	HitPayload2D hits{ int64_t(1) << 5 }; // on every hit
 	// Looks.
 	Color modulate = Color(1, 1, 1, 1);
 	Ref<Gradient> color_ramp; // along the length
@@ -125,6 +130,13 @@ public:
 	// edited): lasers in flight re-bake and re-apply their looks once
 	// (LaserVolley2D::apply_looks).
 	uint64_t looks_serial = 0;
+
+#define PROPERTY_FIELD(name) hits.name
+#define PROPERTY_TABLE "combat/hit_payload_properties2d.inc"
+#include "core/property_table_declarations2d.inc"
+#undef PROPERTY_TABLE
+#undef PROPERTY_FIELD
+	HIT_PAYLOAD_DECLARATIONS2D()
 
 	LaserType get_type() const { return type; }
 	void set_type(LaserType value);
@@ -262,6 +274,7 @@ protected:
 
 private:
 	void store(double &field, double value);
+	void on_setting_changed(bool gates);
 	void _on_look_changed();
 	template <typename T>
 	void swap_look(Ref<T> &r_field, const Ref<T> &value);

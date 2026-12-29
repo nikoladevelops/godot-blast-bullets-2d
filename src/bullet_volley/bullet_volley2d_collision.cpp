@@ -4,6 +4,7 @@
 // Bounce decisions live in bullet_volley2d_bounce.cpp.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "combat/bullet_hurtbox2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/physics_flush2d.hpp"
@@ -927,9 +928,12 @@ static bool handled_on2d(Object *emitter, Object *factory, const StringName &a, 
 	return factory != nullptr && factory != emitter && (factory->has_connections(a) || (!b.is_empty() && factory->has_connections(b)));
 }
 
-Object *BulletVolley2D::resolve_hit_emitter_checked(const StringName &signal) {
+Object *BulletVolley2D::resolve_hit_emitter_checked(const StringName &signal, bool takes_care_of_itself) {
 	Object *emitter = resolve_signal_emitter();
 	Object *factory = routing_factory();
+	if (takes_care_of_itself) { // nothing is lost when nobody listens
+		return emitter != nullptr ? route_owned_signal2d(emitter, factory, signal) : nullptr;
+	}
 	// A bounce event handled by a bounce handler is handled (a pinball-only
 	// setup has no hit handler on purpose); the check then waits for a hit.
 	if (!drain_handlers_checked && emitter != nullptr) {
@@ -1152,10 +1156,20 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 	// destroy things from here; an immediate free() of this volley is
 	// survived (liveness token) but its pending work is lost.
 	const StringName &signal_name = record.collision_type == CollisionType::AREA ? CachedStringNames2D::get().area_entered : CachedStringNames2D::get().body_entered;
-	Object *emitter = emit_collision_signals ? resolve_hit_emitter_checked(signal_name) : nullptr;
+	const bool is_hurtbox = Object::cast_to<BulletHurtbox2D>(hit_target) != nullptr;
+	Object *emitter = emit_collision_signals ? resolve_hit_emitter_checked(signal_name, is_hurtbox) : nullptr;
 	if (emitter != nullptr) {
 		note_user_code();
 		emit_on2d(emitter, signal_name, hit_target, this, bullet_index);
+	}
+	// A hurtbox takes the damage and the statuses after the handler, which may
+	// have taken the bullet out or changed what it deals.
+	if (is_hurtbox && same_live_bullet()) {
+		BulletHurtbox2D *hurtbox = Object::cast_to<BulletHurtbox2D>(ObjectDB::get_instance(record.collided_instance_id));
+		if (!hit_target_gone2d(hurtbox)) {
+			note_user_code();
+			hits.deal_to(*hurtbox, hits.damage_scale, owner_spawner_id);
+		}
 	}
 
 	// The handler owns whatever it changed: a disable/clear/wake (epoch
@@ -1178,13 +1192,13 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		// (the last bullet's disable releases the life synchronously).
 		if (!(split & SPLIT_SILENCE_DEATH)) {
 			sound_fire(BulletSoundData2D::SOUND_ON_DESTROY, bullet_index, impact_transf.get_origin());
-			look_fire(EFFECT_ON_DESTROY, bullet_index, impact_transf);
+			fire_event(EFFECT_ON_DESTROY, bullet_index, impact_transf);
 		}
 		// On Any Hit is the impact's sound, not the death's: like the effect
 		// trigger of the same name it plays on every counted hit, a split's
 		// silenced death included. Before the disable, like the destroy sound.
 		sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact_transf.get_origin());
-		look_fire(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
+		fire_event(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		// Destroy explosion only (never the hit spark too): the killing blow
 		// gets one visual, at the impact pose. The attachment goes back to
 		// the pool with the bullet (the handler already saw it).
@@ -1205,8 +1219,8 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 		// fired its bounce spark, so it stays silent here).
 		sound_fire(BulletSoundData2D::SOUND_ON_HIT, bullet_index, impact_transf.get_origin());
 		sound_fire(BulletSoundData2D::SOUND_ON_ANY_HIT, bullet_index, impact_transf.get_origin());
-		look_fire(EFFECT_ON_HIT, bullet_index, impact_transf);
-		look_fire(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
+		fire_event(EFFECT_ON_HIT, bullet_index, impact_transf);
+		fire_event(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		fx_fire_oneshot(EFFECT_ON_HIT, bullet_index, impact_transf);
 		fx_fire_oneshot(EFFECT_ON_ANY_HIT, bullet_index, impact_transf);
 		// Split on a hit it survived, at the impact pose (a consumed bounce

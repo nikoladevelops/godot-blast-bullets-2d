@@ -1,5 +1,6 @@
 #include "look/look_library2d.hpp"
 
+#include "combat/status_shader2d.hpp"
 #include "look/laser_body_shader2d.hpp"
 #include "look/look_shapes2d.hpp"
 
@@ -67,22 +68,38 @@ const Ref<ImageTexture> &LookLibrary2D::noise() {
 	return noise_texture;
 }
 
+Ref<Shader> LookLibrary2D::own_shader(const String &code) {
+	const auto known = own_shaders.find(code);
+	if (known != own_shaders.end()) {
+		return known->second;
+	}
+	// Code that was edited away: nobody draws with it any more.
+	for (auto it = own_shaders.begin(); it != own_shaders.end();) {
+		it = it->second->get_reference_count() == 1 ? own_shaders.erase(it) : std::next(it);
+	}
+	Ref<Shader> made;
+	made.instantiate();
+	made->set_code(code);
+	own_shaders.emplace(code, made);
+	return made;
+}
+
+Ref<Shader> LookLibrary2D::status_shader(bool shell, const std::vector<String> &own) {
+	if (!own.empty()) {
+		return own_shader(status_shader_code2d(shell, own));
+	}
+	Ref<Shader> &made = status_shaders[shell ? 1 : 0];
+	if (made.is_null()) {
+		made.instantiate();
+		made->set_code(status_shader_code2d(shell, own));
+	}
+	return made;
+}
+
 Ref<Shader> LookLibrary2D::shader(const LookFeatures2D &features, const LookOwnCode2D &own) {
 	Ref<Shader> made;
 	if (!own.is_empty()) {
-		const String code = look_shader_code2d(features, own);
-		const auto known = own_shaders.find(code);
-		if (known != own_shaders.end()) {
-			return known->second;
-		}
-		// Code that was edited away: nobody draws with it any more.
-		for (auto it = own_shaders.begin(); it != own_shaders.end();) {
-			it = it->second->get_reference_count() == 1 ? own_shaders.erase(it) : std::next(it);
-		}
-		made.instantiate();
-		made->set_code(code);
-		own_shaders.emplace(code, made);
-		return made;
+		return own_shader(look_shader_code2d(features, own));
 	}
 	const auto known = shaders.find(features.key());
 	if (known != shaders.end()) {
@@ -117,13 +134,13 @@ void LookLibrary2D::give_up_on(const String &code) {
 	given_up.insert(code);
 }
 
-void LookLibrary2D::complain(const Ref<ShaderInclude> &code, const String &what) {
+void LookLibrary2D::complain(const Ref<ShaderInclude> &code, const String &what, const char *whose) {
 	uint32_t &last = complained[code->get_instance_id()];
 	const uint32_t now = (code->get_code() + what).hash();
 	if (last != now) {
 		last = now;
 		const String path = code->get_path();
-		UtilityFunctions::push_error("BulletLook2D: ", path.is_empty() ? String("a shader include") : path, " ", what);
+		UtilityFunctions::push_error(whose, ": ", path.is_empty() ? String("a shader include") : path, " ", what);
 	}
 }
 

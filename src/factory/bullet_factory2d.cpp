@@ -318,6 +318,7 @@ void BulletFactory2D::on_scene_physics_frame() {
 }
 
 void BulletFactory2D::on_scene_process_frame() {
+	advance_camera_shake();
 	collision_cull.look_after_step(*this);
 }
 
@@ -480,6 +481,7 @@ void BulletFactory2D::_notification(int p_what) {
 		// records (with their raw node pointers) before any volley PREDELETE
 		// below tries to unregister through them.
 		fx_unregister_all_bakes();
+		drop_combat();
 		drop_looks();
 		say_y_sort_farewells();
 		// A volley emitting its own signal whose handler freed this factory
@@ -860,6 +862,12 @@ void BulletFactory2D::native_physics_process(double delta) {
 	// Clashes: every armed bullet and beam where this sweep moved it (user
 	// code: the bullet_clashed signal, a destroyed bullet's callbacks).
 	if (!run_clash_pass(alive) || !sweep_may_continue(alive) || sweep_paused()) {
+		return;
+	}
+
+	// Explosions and statuses (user code: hurt targets, their signals): what
+	// they take out splits right after.
+	if (!flush_combat(delta, alive) || !sweep_may_continue(alive) || sweep_paused()) {
 		return;
 	}
 

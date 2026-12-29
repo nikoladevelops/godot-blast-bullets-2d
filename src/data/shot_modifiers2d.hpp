@@ -20,6 +20,8 @@ struct PatternKnobs2D;
 // A product that leaves float32 (thousands of stacked scales) stops growing
 // instead of turning a shot into INF or nothing.
 void scale_modifier_by(double &total, double value);
+// For what may be nothing at all: a 0 in the list wins over everything.
+void scale_modifier_down_to_0(double &total, double value);
 int clamp_modifier_to_int(int64_t value, int64_t lowest);
 
 struct ShotModifierSum2D {

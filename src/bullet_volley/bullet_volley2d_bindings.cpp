@@ -678,6 +678,19 @@ void BulletVolley2D::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("get_continuous_collision"), &BulletVolley2D::get_continuous_collision);
 	ClassDB::bind_method(D_METHOD("set_continuous_collision", "value"), &BulletVolley2D::set_continuous_collision);
+	ClassDB::bind_method(D_METHOD("get_damage"), &BulletVolley2D::get_damage);
+	ClassDB::bind_method(D_METHOD("set_damage", "value"), &BulletVolley2D::set_damage);
+	ClassDB::bind_method(D_METHOD("get_damage_scale"), &BulletVolley2D::get_damage_scale);
+	ClassDB::bind_method(D_METHOD("set_damage_scale", "value"), &BulletVolley2D::set_damage_scale);
+	ClassDB::bind_method(D_METHOD("get_hit_statuses"), &BulletVolley2D::get_hit_statuses);
+	ClassDB::bind_method(D_METHOD("set_hit_statuses", "value"), &BulletVolley2D::set_hit_statuses);
+	ClassDB::bind_method(D_METHOD("get_explosion"), &BulletVolley2D::get_explosion);
+	ClassDB::bind_method(D_METHOD("set_explosion", "value"), &BulletVolley2D::set_explosion);
+	ClassDB::bind_method(D_METHOD("get_explosion_triggers"), &BulletVolley2D::get_explosion_triggers);
+	ClassDB::bind_method(D_METHOD("set_explosion_triggers", "value"), &BulletVolley2D::set_explosion_triggers);
+	ClassDB::bind_method(D_METHOD("explode_bullet", "bullet_index"), &BulletVolley2D::explode_bullet);
+	ClassDB::bind_method(D_METHOD("all_bullets_explode", "bullet_index_start", "bullet_index_end_inclusive"), &BulletVolley2D::all_bullets_explode, DEFVAL(0), DEFVAL(-1));
+
 	ClassDB::bind_method(D_METHOD("get_monitorable"), &BulletVolley2D::get_monitorable);
 	ClassDB::bind_method(D_METHOD("set_monitorable", "value"), &BulletVolley2D::set_monitorable);
 

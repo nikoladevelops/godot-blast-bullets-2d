@@ -1,5 +1,7 @@
 #include "factory/warm_up2d.hpp"
 
+#include "combat/bullet_explosion2d.hpp"
+#include "combat/status_paint2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "data/bullet_pickup_data2d.hpp"
 #include "data/bullet_split_data2d.hpp"
@@ -8,6 +10,7 @@
 #include "data/laser_data2d.hpp"
 #include "data/laser_effect_data2d.hpp"
 #include "look/look_instance2d.hpp"
+#include "look/look_library2d.hpp"
 
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -39,6 +42,13 @@ void WarmUpList2D::add_layer(const EffectLayerData2D &layer) {
 	materials.emplace_back(layer.material, DrawnAs2D::BULLETS);
 }
 
+void WarmUpList2D::add_hits(const HitPayload2D &hits) {
+	for (int64_t i = 0; i < hits.hit_statuses.size(); ++i) {
+		add(hits.hit_statuses[i]);
+	}
+	add(hits.explosion);
+}
+
 bool WarmUpList2D::add(const Ref<Resource> &resource) {
 	Resource *given = resource.ptr();
 	if (const BulletVolleyData2D *data = Object::cast_to<BulletVolleyData2D>(given)) {
@@ -54,6 +64,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource) {
 				add_layer(**layer);
 			}
 		}
+		add_hits(data->hits);
 		return true;
 	}
 	if (const BulletSplitData2D *data = Object::cast_to<BulletSplitData2D>(given)) {
@@ -90,6 +101,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource) {
 				add(effect);
 			}
 		}
+		add_hits(data->hits);
 		return true;
 	}
 	if (const LaserEffectData2D *data = Object::cast_to<LaserEffectData2D>(given)) {
@@ -98,6 +110,36 @@ bool WarmUpList2D::add(const Ref<Resource> &resource) {
 		}
 		if (data->burst.is_valid()) {
 			bursts.push_back(data->burst);
+		}
+		return true;
+	}
+	if (BulletStatus2D *data = Object::cast_to<BulletStatus2D>(given)) {
+		if (known.insert((uint64_t)data->get_instance_id()).second) {
+			const BulletStatus2D::Settings &s = data->read();
+			std::vector<Ref<ShaderInclude>> own;
+			Ref<ShaderMaterial> painted;
+			painted.instantiate();
+			painted->set_shader(StatusPaint2D::settle(*LookLibrary2D::get(), false, { Ref<BulletStatus2D>(data) }, own));
+			materials.emplace_back(painted, DrawnAs2D::SPRITE);
+			for (int64_t i = 0; i < s.bursts.size(); ++i) {
+				add(s.bursts[i]);
+			}
+			add(s.end_explosion);
+			add(s.death_explosion);
+			add(s.bullet_split);
+		}
+		return true;
+	}
+	if (const BulletExplosion2D *data = Object::cast_to<BulletExplosion2D>(given)) {
+		if (known.insert((uint64_t)data->get_instance_id()).second) {
+			const BulletExplosion2D::Settings &s = data->read();
+			for (int64_t i = 0; i < s.bursts.size(); ++i) {
+				add(s.bursts[i]);
+			}
+			for (int64_t i = 0; i < s.statuses.size(); ++i) {
+				add(s.statuses[i]);
+			}
+			add(s.fragments);
 		}
 		return true;
 	}

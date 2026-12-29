@@ -406,6 +406,26 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("debug_get_y_sort_stats"), &BulletFactory2D::debug_get_y_sort_stats);
 	ClassDB::bind_method(D_METHOD("debug_get_y_sort_rows"), &BulletFactory2D::debug_get_y_sort_rows);
 
+	ADD_GROUP("Combat", "");
+	ClassDB::bind_method(D_METHOD("get_camera_shake_scale"), &BulletFactory2D::get_camera_shake_scale);
+	ClassDB::bind_method(D_METHOD("set_camera_shake_scale", "value"), &BulletFactory2D::set_camera_shake_scale);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "camera_shake_scale", PROPERTY_HINT_RANGE, "0,2,0.01,or_greater,suffix:x"), "set_camera_shake_scale", "get_camera_shake_scale");
+	ClassDB::bind_method(D_METHOD("explode", "explosion", "position", "rotation", "scale", "color", "collision_mask", "source"), &BulletFactory2D::explode, DEFVAL(0.0), DEFVAL(1.0), DEFVAL(Color(1, 1, 1, 1)), DEFVAL(0), DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("shake_camera", "strength_px", "duration_sec"), &BulletFactory2D::shake_camera, DEFVAL(0.3));
+	ClassDB::bind_method(D_METHOD("give_status", "target", "status", "duration_sec", "strength", "source"), &BulletFactory2D::give_status, DEFVAL(-1.0), DEFVAL(1.0), DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("clear_status", "target", "status_name"), &BulletFactory2D::clear_status, DEFVAL(StringName()));
+	ClassDB::bind_method(D_METHOD("get_statuses", "target"), &BulletFactory2D::get_statuses);
+	ClassDB::bind_method(D_METHOD("debug_get_combat_stats"), &BulletFactory2D::debug_get_combat_stats);
+	{
+		const PropertyInfo explosion(Variant::OBJECT, "explosion", PROPERTY_HINT_RESOURCE_TYPE, "BulletExplosion2D");
+		const PropertyInfo status(Variant::OBJECT, "status", PROPERTY_HINT_RESOURCE_TYPE, "BulletStatus2D");
+		const PropertyInfo target(Variant::OBJECT, "target", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT, "Object");
+		ADD_SIGNAL(MethodInfo("exploded", explosion, PropertyInfo(Variant::VECTOR2, "position")));
+		ADD_SIGNAL(MethodInfo("explosion_hit", target, explosion, PropertyInfo(Variant::VECTOR2, "position"), PropertyInfo(Variant::FLOAT, "damage")));
+		ADD_SIGNAL(MethodInfo("status_damage", target, status, PropertyInfo(Variant::FLOAT, "amount")));
+		ADD_SIGNAL(MethodInfo("status_ended", target, status));
+	}
+
 	ADD_GROUP("Time", "time_");
 	ClassDB::bind_method(D_METHOD("get_time_scale"), &BulletFactory2D::get_time_scale);
 	ClassDB::bind_method(D_METHOD("set_time_scale", "value"), &BulletFactory2D::set_time_scale);

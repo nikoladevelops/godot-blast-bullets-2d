@@ -1,5 +1,7 @@
 #include "data/bullet_volley_data2d.hpp"
+#include "combat/bullet_explosion2d.hpp"
 #include "core/assign_if_changed2d.hpp"
+#include "core/property_table2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "godot_cpp/core/class_db.hpp"
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -7,6 +9,29 @@
 using namespace godot;
 
 namespace BlastBullets2D {
+
+// ---- Combat ------------------------------------------------------------------------
+
+#define PROPERTY_CLASS BulletVolleyData2D
+#define PROPERTY_TABLE "combat/hit_payload_properties2d.inc"
+#define PROPERTY_FIELD(name) hits.name
+#define HIT_TRIGGER_HINT "Hit:4,Destroy:8,Bounce:16,Lifetime Over:32,Clear:64,Despawn:128,Split:256,Any Hit:512"
+#include "core/property_table_accessors2d.inc"
+HIT_PAYLOAD_ACCESSORS2D(BulletVolleyData2D, EXPLOSION_TRIGGERS)
+#undef PROPERTY_FIELD
+
+void BulletVolleyData2D::on_setting_changed(bool gates) {
+	if (gates) {
+		notify_property_list_changed();
+	}
+	emit_changed();
+}
+
+void BulletVolleyData2D::_validate_property(PropertyInfo &property) const {
+	if (hits.explosion.is_null() && property.name == StringName("explosion_triggers")) {
+		property.usage &= ~PROPERTY_USAGE_EDITOR;
+	}
+}
 
 int BulletVolleyData2D::calculate_bitmask(const TypedArray<int> &numbers) {
 	int bitmask_value = 0;
@@ -1609,6 +1634,10 @@ void BulletVolleyData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_tile_all_bullets_custom_data"), &BulletVolleyData2D::get_tile_all_bullets_custom_data);
 	ClassDB::bind_method(D_METHOD("set_tile_all_bullets_custom_data", "value"), &BulletVolleyData2D::set_tile_all_bullets_custom_data);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "tile_all_bullets_custom_data"), "set_tile_all_bullets_custom_data", "get_tile_all_bullets_custom_data");
+
+#include "core/property_table_binds2d.inc"
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
 
 	ADD_GROUP("Attachments", "");
 	ClassDB::bind_method(D_METHOD("get_shared_bullet_attachment"), &BulletVolleyData2D::get_shared_bullet_attachment);

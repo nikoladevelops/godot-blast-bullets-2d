@@ -106,7 +106,9 @@ func test_every_documented_entry_has_a_description() -> void:
 				entry = "%s %s" % [parser.get_node_name(), parser.get_named_attribute_value_safe("name")]
 				text = ""
 				if parser.get_node_name() in ["member", "constant"] and parser.is_empty():
-					empty.append("%s: %s" % [f, entry])
+					# Another default for an engine class's property: Godot never writes a text there.
+					if parser.get_named_attribute_value_safe("overrides") == "":
+						empty.append("%s: %s" % [f, entry])
 					entry = ""
 			elif type == XMLParser.NODE_TEXT and entry != "":
 				text += parser.get_node_data()

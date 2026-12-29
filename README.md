@@ -81,6 +81,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Formations** | Bullets that fly into slots around a node, ride along as a shield, wingmen or a tail, leave on command as a salvo and come back like boomerangs | `BulletFormation2D`, Formation |
 | **Escorts** | Bullets that fly around other bullets: shards circling an ice bolt, moons, an atom, a shield. They follow every curve, shoot on their own, break away to circle or dive at enemies and come back; escorts can have escorts | `BulletEscort2D`, Escorts |
 | **Y-Sorting** | Top-down worlds: bullets, trails, attachments, effects and lasers pass behind trees and in front of enemies like any y-sorted node; a beam is cut where it passes something. One switch, nothing moves in the scene tree, free while off | `BulletFactory2D`, Y-Sorting |
+| **Health, statuses and explosions** | Enemies that take damage, flash, burn, freeze and die without a script; 18 ready-made statuses (fire, ice, poison, lightning, lava, stone...) that stack and lie over each other, 20 explosions with area damage, camera shake and fragments. All of them can be changed, or drawn by your own shader | `BulletHurtbox2D`, `BulletStatus2D`, `BulletExplosion2D` |
 | **Zones** | Areas that answer the bullets they touch: shields that throw them back (as the player's own if you like), parries, bomb rings, bullets into pickups, black holes, wind and time bubbles; nothing is too fast for them | `BulletZone2D` |
 | **Turrets** | A node that finds a target (nearest, weakest, the one that walked farthest...), turns to it, leads it and lets the guns under it shoot only while it points there: towers, tanks, aiming enemies, a mouse-aimed arm | `BulletTurret2D` |
 | **Bounce and ricochet** | Bullets that bounce off walls and bodies (round or flat), with sparks, sounds and the wall's normal | Bounce and Ricochet |
@@ -616,6 +617,30 @@ data.effect_layers[0].y_sort_offset = 30.0   # its hit spark in front of the ene
 ```
 
 A long laser is cut where it passes something, so one beam runs behind the first enemy and in front of the second. **Y Sort Step** is how finely it sorts.
+</details>
+
+<details>
+<summary><b>Enemies that burn, freeze and blow up</b> (Hurtboxes, statuses, explosions)</summary>
+
+Put a `BulletHurtbox2D` under the enemy's sprite, give it the enemy's collision layer and a **Max Health**. Bullets, lasers and explosions now hurt it by themselves: it flashes, loses health and is freed when it dies. No script needed.
+
+What a hit does stands in the bullet's (or laser's) data, group **Combat**: **Damage**, **Hit Statuses**, an **Explosion** and when it goes off. A new `BulletStatus2D` or `BulletExplosion2D` has a **Preset** menu; everything a preset sets can be changed afterwards.
+
+```gdscript
+# An ice shell: damage 3, freezes what it hits, and bursts in a frost nova.
+var shell: BulletVolleyData2D = $BulletSpawner2D.spawn_data
+shell.damage = 3.0
+shell.hit_statuses = [BulletStatus2D.create_preset(BulletStatus2D.PRESET_FROZEN)]
+shell.explosion = BulletExplosion2D.create_preset(BulletExplosion2D.PRESET_FROST_NOVA)
+
+# From anywhere: a blast at the mouse, a door on fire.
+$BulletFactory2D.explode(shell.explosion, get_global_mouse_position())
+$BulletFactory2D.give_status($Door, BulletStatus2D.create_preset(BulletStatus2D.PRESET_BURNING))
+```
+
+- **Your movement:** a frozen enemy stops shooting by itself. Multiply its speed by `get_speed_scale()` and it stops walking too.
+- **Signals:** `damaged`, `health_changed`, `died`, `status_started`, `status_ended` on the hurtbox; `exploded` and `explosion_hit` on the factory.
+- **Used again:** `on_death` = Hide the Body, then `revive()`.
 </details>
 
 <details>

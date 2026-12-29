@@ -1,5 +1,6 @@
 #pragma once
 
+#include "combat/hit_payload2d.hpp"
 #include "core/assign_if_changed2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
 #include "data/bullet_curves_data2d.hpp"
@@ -102,6 +103,10 @@ public:
 	// bullets without their own entry start at 0 hits. Values still clamp
 	// (negatives to 0, at/above max to max - 1).
 	bool tile_bullets_current_collision_count = false;
+
+	// What a hit does and where they explode (EffectLayerData2D trigger ids).
+	static constexpr int64_t EXPLOSION_TRIGGERS = 0x3FC;
+	HitPayload2D hits{ int64_t(1) << EFFECT_ON_ANY_HIT };
 
 	// The collision layer that all bullets share. Note: pass a bitmask, it's not just a simple int. Use the calculate_bitmask function.
 	int collision_layer = 1;
@@ -339,6 +344,13 @@ public:
 
 	Ref<Material> get_material() const;
 	void set_material(const Ref<Material> &new_material);
+
+#define PROPERTY_FIELD(name) hits.name
+#define PROPERTY_TABLE "combat/hit_payload_properties2d.inc"
+#include "core/property_table_declarations2d.inc"
+#undef PROPERTY_TABLE
+#undef PROPERTY_FIELD
+	HIT_PAYLOAD_DECLARATIONS2D()
 
 	Ref<BulletLook2D> get_look() const { return look; }
 	void set_look(const Ref<BulletLook2D> &new_look);
@@ -854,6 +866,10 @@ public:
 
 protected:
 	static void _bind_methods();
+	void _validate_property(PropertyInfo &property) const;
+
+private:
+	void on_setting_changed(bool gates);
 };
 } //namespace BlastBullets2D
 

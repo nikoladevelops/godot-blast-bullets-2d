@@ -35,6 +35,7 @@ public:
 	double size_scale = 1.0;
 	double speed_scale = 1.0;
 	double life_time_scale = 1.0;
+	double damage_scale = 1.0;
 	Ref<Resource> custom_data;
 	// Hits and bounces.
 	int extra_hits = 0;
@@ -59,6 +60,8 @@ public:
 	void set_speed_scale(double value);
 	double get_life_time_scale() const { return life_time_scale; }
 	void set_life_time_scale(double value);
+	double get_damage_scale() const { return damage_scale; }
+	void set_damage_scale(double value);
 	Ref<Resource> get_custom_data() const { return custom_data; }
 	void set_custom_data(const Ref<Resource> &value);
 	int get_extra_hits() const { return extra_hits; }
@@ -83,6 +86,7 @@ struct BulletModifierSum2D {
 	double size_scale = 1.0;
 	double speed_scale = 1.0;
 	double life_time_scale = 1.0;
+	double damage_scale = 1.0;
 	uint64_t custom_data_id = 0; // the last one set wins; an id, so the sum never keeps a Resource
 	int64_t extra_hits = 0;
 	int64_t extra_bounces = 0;
@@ -92,8 +96,8 @@ struct BulletModifierSum2D {
 
 	// The part a shot carries as a copy of the spawn data (its split children
 	// inherit it): lifetime, custom data, hits and bounces.
-	bool changes_data() const { return life_time_scale != 1.0 || custom_data_id != 0 || extra_hits != 0 || extra_bounces != 0; }
-	bool same_data(const BulletModifierSum2D &o) const { return life_time_scale == o.life_time_scale && custom_data_id == o.custom_data_id && extra_hits == o.extra_hits && extra_bounces == o.extra_bounces && bounce_mask == o.bounce_mask; }
+	bool changes_data() const { return life_time_scale != 1.0 || damage_scale != 1.0 || custom_data_id != 0 || extra_hits != 0 || extra_bounces != 0; }
+	bool same_data(const BulletModifierSum2D &o) const { return life_time_scale == o.life_time_scale && damage_scale == o.damage_scale && custom_data_id == o.custom_data_id && extra_hits == o.extra_hits && extra_bounces == o.extra_bounces && bounce_mask == o.bounce_mask; }
 
 	void apply_to_data(BulletVolleyData2D &copy) const;
 	// The mask of bullets fired with `collision_mask`.

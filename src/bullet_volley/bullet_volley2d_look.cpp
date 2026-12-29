@@ -339,14 +339,18 @@ void BulletVolley2D::look_throw(LookBurstStage2D &burst, int bullet_index, const
 		front = along * front.length();
 		aside = Vector2(-along.y, along.x) * (aside.length() * side);
 	}
+	ghost.origin += burst.place_off(front, aside);
 	ghost.axis_x = front * burst.scale;
 	ghost.axis_y = aside * burst.scale;
+	ghost.delay_sec = burst.delay_sec;
 	ghost.y_sort_offset += burst.y_sort_offset;
 	ghost.seed = (int)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 	ghost.number = bullet_factory->looks->next_number();
 	bullet_factory->look_add_ghost(burst.ghosts, ghost);
 	const Ref<BulletSoundData2D> sound = burst.burst->get_sound();
-	if (sound.is_valid() && sound->get_enabled()) {
+	if (sound.is_valid() && sound->get_enabled() && burst.delay_sec > 0.0) {
+		bullet_factory->play_sound_later(sound, ghost.origin, burst.delay_sec, sound_volume_offset_db, sound_listener_spec(), amount_bullets);
+	} else if (sound.is_valid() && sound->get_enabled()) {
 		bullet_factory->sound_offer(sound.ptr(), ghost.origin, sound_volume_offset_db, sound_listener_spec(), amount_bullets); // it stays where the burst is
 	}
 }

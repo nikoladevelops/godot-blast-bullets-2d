@@ -107,6 +107,14 @@
 				Enables orbiting with concentric radii: bullet (start + k) orbits at radius_start + radius_step * k. Useful for shield rings. Bullets that already orbit take their new radius and settings in place (see [method bullet_enable_orbiting]).
 			</description>
 		</method>
+		<method name="all_bullets_explode">
+			<return type="int" />
+			<param index="0" name="bullet_index_start" type="int" default="0" />
+			<param index="1" name="bullet_index_end_inclusive" type="int" default="-1" />
+			<description>
+				Sets off the explosion of every live bullet in the range, and they are gone: grenades on a button. Gives back how many it were. An error when they have no explosion.
+			</description>
+		</method>
 		<method name="all_bullets_get_attachments">
 			<return type="BulletAttachment2D[]" />
 			<param index="0" name="bullet_index_start" type="int" default="0" />
@@ -1837,6 +1845,13 @@
 				An escort leaves its formation, and [method BulletFormation2D.join] ends the escort: the last one that takes a bullet has it. Both volleys must belong to the same factory, and nobody can escort itself, also not in a longer ring.
 			</description>
 		</method>
+		<method name="explode_bullet">
+			<return type="bool" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				Sets off the explosion of one bullet where it is, and the bullet is gone. [code]false[/code] when it was gone already.
+			</description>
+		</method>
 		<method name="flock_get" qualifiers="const">
 			<return type="BulletFlock2D" />
 			<description>
@@ -2052,6 +2067,18 @@
 				Whether this volley's fast bullets use continuous collision (see [member BulletVolleyData2D.continuous_collision]); every spawn or reuse reads it from the spawn data.
 			</description>
 		</method>
+		<method name="get_damage" qualifiers="const">
+			<return type="float" />
+			<description>
+				What a hit of these bullets takes from a [BulletHurtbox2D], before [method set_damage_scale].
+			</description>
+		</method>
+		<method name="get_damage_scale" qualifiers="const">
+			<return type="float" />
+			<description>
+				See [method set_damage_scale].
+			</description>
+		</method>
 		<method name="get_escort" qualifiers="const">
 			<return type="BulletEscort2D" />
 			<description>
@@ -2070,6 +2097,18 @@
 				The volley this one's bullets escort, or [code]null[/code].
 			</description>
 		</method>
+		<method name="get_explosion" qualifiers="const">
+			<return type="BulletExplosion2D" />
+			<description>
+				The explosion of these bullets, or [code]null[/code].
+			</description>
+		</method>
+		<method name="get_explosion_triggers" qualifiers="const">
+			<return type="int" />
+			<description>
+				When the explosion goes off, as in [member BulletVolleyData2D.explosion_triggers].
+			</description>
+		</method>
 		<method name="get_fade_base_modulate" qualifiers="const">
 			<return type="Color" />
 			<description>
@@ -2086,6 +2125,12 @@
 			<return type="Array" />
 			<description>
 				The zones armed on this volley, with null in empty slots (the index is the zone index used by the readouts).
+			</description>
+		</method>
+		<method name="get_hit_statuses" qualifiers="const">
+			<return type="BulletStatus2D[]" />
+			<description>
+				The statuses these bullets give to a [BulletHurtbox2D] they hit.
 			</description>
 		</method>
 		<method name="get_is_wobble_enabled" qualifiers="const">
@@ -2650,11 +2695,46 @@
 				Turns continuous collision on or off for this volley's bullets in flight (see [member BulletVolleyData2D.continuous_collision]). The next spawn or reuse reads the spawn data again.
 			</description>
 		</method>
+		<method name="set_damage">
+			<return type="void" />
+			<param index="0" name="value" type="float" />
+			<description>
+				Changes the damage of these bullets in flight ([member BulletVolleyData2D.damage]). The spawn data stays as it is.
+			</description>
+		</method>
+		<method name="set_damage_scale">
+			<return type="void" />
+			<param index="0" name="value" type="float" />
+			<description>
+				Multiplies the damage of these bullets, of their explosions and of the statuses they give. Every shot starts with what its spawner's modifiers say, else 1.
+			</description>
+		</method>
+		<method name="set_explosion">
+			<return type="void" />
+			<param index="0" name="value" type="BulletExplosion2D" />
+			<description>
+				Changes the explosion of these bullets in flight. [code]null[/code]: none.
+			</description>
+		</method>
+		<method name="set_explosion_triggers">
+			<return type="void" />
+			<param index="0" name="value" type="int" />
+			<description>
+				Changes when the explosion of these bullets goes off, as in [member BulletVolleyData2D.explosion_triggers].
+			</description>
+		</method>
 		<method name="set_fade_base_modulate">
 			<return type="void" />
 			<param index="0" name="value" type="Color" />
 			<description>
 				Retints the fade base at runtime and re-arms the fade tick so the next frame writes even when the value matches the stale snapshot.
+			</description>
+		</method>
+		<method name="set_hit_statuses">
+			<return type="void" />
+			<param index="0" name="value" type="BulletStatus2D[]" />
+			<description>
+				Changes the statuses these bullets give in flight: arrows that fly through a fire and burn from then on.
 			</description>
 		</method>
 		<method name="set_life_time_left">

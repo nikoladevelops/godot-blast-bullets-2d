@@ -30,6 +30,8 @@ public:
 	void set_layers(const TypedArray<LookLayer2D> &value);
 	Ref<BulletSoundData2D> get_sound() const { return sound; }
 	void set_sound(const Ref<BulletSoundData2D> &value);
+	Vector2 get_offset() const { return offset; }
+	void set_offset(const Vector2 &value);
 
 #define PROPERTY_FIELD(name) name
 #define PROPERTY_TABLE "look/look_burst_properties2d.inc"
@@ -54,6 +56,9 @@ private:
 	double scale = 1.0;
 	double every_sec = 0.0; // on the way: once every so often
 	double chance = 1.0;
+	double delay_sec = 0.0; // a later part of something bigger
+	Vector2 offset; // where it goes off, in sizes: ahead, aside
+	double scatter = 0.0; // and how far off that by chance
 	double y_sort_offset = 0.0; // BulletFactory2D's Y-Sorting: px farther down than drawn
 	double flash_sec = 0.15;
 	double flash_from = 0.6;

@@ -18,6 +18,7 @@ struct NodePreview2D {
 	bool during_runtime = false;
 	godot::Color color;
 	CanvasDrawItem2D item;
+	bool made_it_listen = false;
 
 	explicit NodePreview2D(const godot::Color &p_color) :
 			color(p_color) { item.z_index = 4000; }
@@ -27,11 +28,13 @@ struct NodePreview2D {
 	}
 
 	// Ready for a repaint on `node`'s canvas; false (and hidden) while nothing
-	// is to be drawn. The node hears its own moves only while it draws.
+	// is to be drawn. The node hears its own moves only while it draws, unless
+	// somebody else needs that (an Area2D moves its shapes by it, or a script).
 	bool begin(godot::Node2D &node) {
 		const bool want = wanted();
-		if (node.is_transform_notification_enabled() != want) {
+		if (want ? !node.is_transform_notification_enabled() : made_it_listen) {
 			node.set_notify_transform(want);
+			made_it_listen = want;
 		}
 		if (!want) {
 			item.hide();

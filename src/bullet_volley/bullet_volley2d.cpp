@@ -307,6 +307,7 @@ void BulletVolley2D::release_life() {
 		pickup_time_scale_owner_id = 0;
 		anim_finished_event_pending = false;
 		look_forget();
+		hits.forget(); // statuses and the explosion
 		graze_release(); // user resources (zones) and queued events
 		sound_release(); // user resources (sounds) and the listener ref
 		graze_detector.reset(); // the arming spawner's target settings
@@ -485,7 +486,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	if (dressed) {
 		look_put_on(data.look);
 		for (int i = 0; worn != nullptr && i < amount_bullets; ++i) {
-			look_fire(EFFECT_ON_SPAWN, i, all_cached_instance_transforms[(size_t)i]);
+			fire_event(EFFECT_ON_SPAWN, i, all_cached_instance_transforms[(size_t)i]);
 		}
 	}
 }
@@ -1129,7 +1130,7 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 				if (sound_trigger >= 0) {
 					sound_fire(sound_trigger, i, fx_pose.get_origin());
 				}
-				look_fire(fx_trigger, i, fx_pose);
+				fire_event(fx_trigger, i, fx_pose);
 			}
 			look_bullet_leaves(i, fx_trigger != EFFECT_ON_DESPAWN);
 			all_bullets_enabled_set.disable_data(i);
@@ -1287,7 +1288,7 @@ bool BulletVolley2D::clear_bullet(int bullet_index) {
 		}
 		if (!(split & SPLIT_SILENCE_DEATH)) {
 			sound_fire(BulletSoundData2D::SOUND_ON_CLEAR, bullet_index, fx_clear_transf.get_origin());
-			look_fire(EFFECT_ON_CLEAR, bullet_index, fx_clear_transf);
+			fire_event(EFFECT_ON_CLEAR, bullet_index, fx_clear_transf);
 		}
 	}
 	const uint64_t self_id = get_instance_id();

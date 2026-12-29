@@ -20,6 +20,7 @@
 namespace BlastBullets2D {
 
 class EffectLayerData2D;
+struct HitPayload2D;
 
 // How something is drawn. A renderer compiles a shader once per way.
 enum class DrawnAs2D : uint8_t {
@@ -53,6 +54,8 @@ struct WarmUpList2D {
 private:
 	void add_frames(const Ref<SpriteFrames> &of, const StringName &animation, bool whiten);
 	void add_layer(const EffectLayerData2D &layer);
+	void add_hits(const HitPayload2D &hits);
+	std::set<uint64_t> known; // statuses and explosions may lead back to each other
 };
 
 // A renderer finishes a shader only once something is drawn with it, and the

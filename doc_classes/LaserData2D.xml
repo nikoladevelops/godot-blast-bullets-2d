@@ -101,8 +101,17 @@
 		<member name="custom_data" type="Resource" setter="set_custom_data" getter="get_custom_data">
 			Your own data (damage, an element, a team), like [member BulletVolleyData2D.shared_bullets_custom_data] for bullets: every laser fired with this data starts with it, so [method LaserVolley2D.get_custom_data] returns it in every laser signal, from [signal LaserSpawner2D.laser_fired] and the first [signal LaserSpawner2D.laser_hit] on. One laser's own value set with [method LaserVolley2D.set_custom_data] replaces it for that laser only.
 		</member>
+		<member name="damage" type="float" setter="set_damage" getter="get_damage" default="1.0">
+			What a hit takes from a [BulletHurtbox2D]. For any other target it is a number for your script. A beam that stays on it hits again every [member hit_interval_sec].
+		</member>
 		<member name="effects" type="Array" setter="set_effects" getter="get_effects" default="[]">
 			One-shot effects on laser events ([LaserEffectData2D] entries; nulls are skipped, anything else is refused with one error). Read at every event: edits reach lasers that are firing.
+		</member>
+		<member name="explosion" type="BulletExplosion2D" setter="set_explosion" getter="get_explosion">
+			An explosion that goes off where something happens to the laser, when [member explosion_triggers] says. Without layers of its own it hurts whatever the laser can hit.
+		</member>
+		<member name="explosion_triggers" type="int" setter="set_explosion_triggers" getter="get_explosion_triggers" default="32">
+			When [member explosion] goes off: at a hit, where the laser goes into a target or comes out of it, at a wall, or where a head left the despawn bounds.
 		</member>
 		<member name="extend_speed" type="float" setter="set_extend_speed" getter="get_extend_speed" default="0.0">
 			Beams: how fast the beam grows out of its muzzle into its full length, in px/s (the warning line already shows the whole path). 0 = full length at once. Must be finite and &gt;= 0.
@@ -118,6 +127,9 @@
 		</member>
 		<member name="hit_interval_sec" type="float" setter="set_hit_interval_sec" getter="get_hit_interval_sec" default="0.0">
 			0 (default) sends one [signal BulletFactory2D.laser_hit] per contact (when it starts). &gt; 0 repeats it every this many seconds while the target stays in the beam (damage ticks); after a hitch the next hit simply comes, never a burst of missed ones.
+		</member>
+		<member name="hit_statuses" type="BulletStatus2D[]" setter="set_hit_statuses" getter="get_hit_statuses" default="[]">
+			Statuses for every [BulletHurtbox2D] the laser hits, before the damage.
 		</member>
 		<member name="hit_while_growing" type="bool" setter="set_hit_while_growing" getter="get_hit_while_growing" default="true">
 			Whether the growing phase already hits (default on). Off, only the active phase hits.

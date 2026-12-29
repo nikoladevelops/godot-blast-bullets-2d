@@ -93,7 +93,6 @@ bool BulletFactory2D::throw_burst(const Ref<LookBurst2D> &burst, const Transform
 	if (!look_listen([&]() { held->refresh(); }) || !is_inside_tree()) {
 		return false;
 	}
-	const Vector2 position = pose.get_origin();
 	fx_ensure_effects_container();
 	FrameImageReader2D reader;
 	LookBurstStage2D &stage = look_renderer().burst_for(held, [&](const Ref<Texture2D> &texture) { return frame_cache.drawable(texture, reader); });
@@ -101,9 +100,13 @@ bool BulletFactory2D::throw_burst(const Ref<LookBurst2D> &burst, const Transform
 		return false;
 	}
 	LookGhost2D ghost;
-	ghost.axis_x = pose.columns[0] * size.x * stage.scale;
-	ghost.axis_y = pose.columns[1] * size.y * stage.scale;
+	ghost.axis_x = pose.columns[0] * size.x;
+	ghost.axis_y = pose.columns[1] * size.y;
+	const Vector2 position = pose.get_origin() + stage.place_off(ghost.axis_x, ghost.axis_y);
+	ghost.axis_x *= stage.scale;
+	ghost.axis_y *= stage.scale;
 	ghost.origin = position;
+	ghost.delay_sec = stage.delay_sec;
 	ghost.wake = wake_of2d(velocity);
 	ghost.seed = (int)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 	ghost.number = looks->next_number();
@@ -112,7 +115,9 @@ bool BulletFactory2D::throw_burst(const Ref<LookBurst2D> &burst, const Transform
 	ghost.y_sort_offset = stage.y_sort_offset + (float)y_sort_offset;
 	look_add_ghost(stage.ghosts, ghost);
 	const Ref<BulletSoundData2D> sound = held->get_sound();
-	if (sound.is_valid()) {
+	if (sound.is_valid() && stage.delay_sec > 0.0) {
+		play_sound_later(sound, position, stage.delay_sec);
+	} else if (sound.is_valid()) {
 		play_sound(sound, position);
 	}
 	return true;

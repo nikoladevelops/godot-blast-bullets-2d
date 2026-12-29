@@ -18,6 +18,7 @@ ROW_REAL(length_scale, "0.01,10,0.01,or_greater", (real_t)v > 0.0f, "must be fin
 ROW_REAL(speed_scale, "0.01,10,0.01,or_greater", (real_t)v > 0.0f, "must be finite and > 0")
 ROW_REAL(charge_time_scale, "0,10,0.01,or_greater", v >= 0.0, "must be finite and >= 0")
 ROW_REAL(active_time_scale, "0.01,10,0.01,or_greater", (real_t)v > 0.0f, "must be finite and > 0")
+ROW_REAL(damage_scale, "0,10,0.01,or_greater", v >= 0.0, "must be finite and >= 0")
 ROW_OWN(PropertyInfo(Variant::OBJECT, "custom_data", PROPERTY_HINT_RESOURCE_TYPE, "Resource"), custom_data)
 
 ROW_GROUP("Hits and Walls")

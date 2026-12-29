@@ -12,6 +12,7 @@ void BulletVolley2D::set_up_bullet_instances(const BulletVolleyData2D &data) {
 	active_bullets_counter = amount_bullets;
 
 	bullet_max_collision_count = data.bullet_max_collision_count;
+	hits = data.hits;
 
 	if (data.bullets_current_collision_count.size() == 0) {
 		bullets_current_collision_count.clear();

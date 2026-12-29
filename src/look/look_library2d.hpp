@@ -11,6 +11,7 @@
 #include <set>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace BlastBullets2D {
 
@@ -28,6 +29,8 @@ public:
 	godot::Ref<godot::Shader> shader(const LookFeatures2D &features, const LookOwnCode2D &own);
 	// LaserBodyLook2D's (laser_body_shader2d.hpp).
 	godot::Ref<godot::Shader> laser_body_shader(int pattern, bool adds, bool hue);
+	// BulletStatus2D's (combat/status_shader2d.hpp); `own`: the users' surfaces.
+	godot::Ref<godot::Shader> status_shader(bool shell, const std::vector<godot::String> &own);
 	int shader_count() const { return (int)(shaders.size() + own_shaders.size()); }
 
 	// Whether Godot could compile it (own code may be wrong).
@@ -36,13 +39,15 @@ public:
 	void give_up_on(const godot::String &code);
 	bool has_given_up_on(const godot::String &code) const { return given_up.count(code) != 0; }
 	// One error per piece of code and what is wrong with it.
-	void complain(const godot::Ref<godot::ShaderInclude> &code, const godot::String &what);
+	void complain(const godot::Ref<godot::ShaderInclude> &code, const godot::String &what, const char *whose = "BulletLook2D");
 
 private:
+	godot::Ref<godot::Shader> own_shader(const godot::String &code);
 	godot::Ref<godot::ImageTexture> shapes_texture;
 	godot::Ref<godot::ImageTexture> noise_texture;
 	std::map<std::pair<uint64_t, uint64_t>, godot::Ref<godot::Shader>> shaders;
 	std::map<int, godot::Ref<godot::Shader>> laser_body_shaders;
+	godot::Ref<godot::Shader> status_shaders[2]; // on a picture, a shell
 	std::map<godot::String, godot::Ref<godot::Shader>> own_shaders; // by their code
 	std::set<godot::String> given_up;
 	std::unordered_map<uint64_t, uint32_t> complained; // ShaderInclude id -> what was said last

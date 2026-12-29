@@ -1,6 +1,8 @@
 #include "data/laser_data2d.hpp"
 #include "core/safe_callable2d.hpp"
 
+#include "combat/bullet_explosion2d.hpp"
+#include "core/property_table2d.hpp"
 #include "core/transform_math2d.hpp"
 
 #include "core/live_object2d.hpp"
@@ -91,6 +93,21 @@ LASER_DOUBLE_SETTER(body_width_scale, value >= 0.0, ">= 0")
 LASER_DOUBLE_SETTER(body_end_fade, value >= 0.0, ">= 0 (0 = square ends)")
 
 #undef LASER_DOUBLE_SETTER
+
+#define PROPERTY_CLASS LaserData2D
+#define PROPERTY_TABLE "combat/hit_payload_properties2d.inc"
+#define PROPERTY_FIELD(name) hits.name
+#define HIT_TRIGGER_HINT "Hit:32,Pierce Start:64,Pierce End:128,Wall Hit:256,Despawn:8192"
+#include "core/property_table_accessors2d.inc"
+HIT_PAYLOAD_ACCESSORS2D(LaserData2D, EXPLOSION_TRIGGERS)
+#undef PROPERTY_FIELD
+
+void LaserData2D::on_setting_changed(bool gates) {
+	if (gates) {
+		notify_property_list_changed();
+	}
+	changed_with_menu();
+}
 
 void LaserData2D::set_type(LaserType value) {
 	if (value < LASER_BEAM || value > LASER_CURVY) {
@@ -537,6 +554,8 @@ void LaserData2D::_validate_property(PropertyInfo &p_property) const {
 		show = type == LASER_BEAM;
 	} else if (name == "chain_range") {
 		show = type == LASER_BEAM && chain_jumps > 0;
+	} else if (name == "explosion_triggers") {
+		show = hits.explosion.is_valid();
 	} else if (name == "reflections") {
 		show = wall_mask != 0;
 	} else if (name == "body_scroll_speed") {
@@ -603,6 +622,10 @@ void LaserData2D::_bind_methods() {
 	LASER_BIND(chain_range, FLOAT, PROPERTY_HINT_RANGE, "0,1000,1,or_greater,suffix:px")
 	LASER_BIND(max_hits_per_beam, INT, PROPERTY_HINT_RANGE, "1,256,1,or_greater")
 	LASER_BIND(custom_data, OBJECT, PROPERTY_HINT_RESOURCE_TYPE, "Resource")
+
+#include "core/property_table_binds2d.inc"
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
 
 	ADD_GROUP("Looks", "");
 	LASER_BIND(modulate, COLOR, PROPERTY_HINT_NONE, "")

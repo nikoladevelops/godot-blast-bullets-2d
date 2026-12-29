@@ -87,6 +87,7 @@ struct LookGhost2D {
 	int visibility_layer = 1;
 	int light_mask = 1;
 	float y_sort_offset = 0.0f; // px farther down than it is drawn
+	double delay_sec = 0.0; // until it is seen
 };
 
 } // namespace BlastBullets2D

@@ -673,6 +673,8 @@ func _mutated_data_value(p: Dictionary, current: Variant) -> Variant:
 		TYPE_BOOL:
 			return not bool(current)
 		TYPE_INT:
+			if int(p.hint) == PROPERTY_HINT_FLAGS: # its first flag, the other way round
+				return int(current) ^ int(String(p.hint_string).get_slice(",", 0).get_slice(":", 1))
 			return int(current) + 1
 		TYPE_FLOAT:
 			return 0.37 if not is_equal_approx(float(current), 0.37) else 0.21

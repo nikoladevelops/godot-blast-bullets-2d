@@ -13,6 +13,9 @@
 		<member name="chance" type="float" setter="set_chance" getter="get_chance" default="1.0">
 			How likely it is thrown each time (1: always).
 		</member>
+		<member name="delay_sec" type="float" setter="set_delay_sec" getter="get_delay_sec" default="0.0">
+			How long after its trigger it is thrown, its sound too: several bursts, one after another.
+		</member>
 		<member name="direction" type="int" setter="set_direction" getter="get_direction" enum="LookBurst2D.Direction" default="0">
 			Where the burst looks to: along the flight, or back from where the bullet came.
 		</member>
@@ -31,8 +34,14 @@
 		<member name="layers" type="LookLayer2D[]" setter="set_layers" getter="get_layers" default="[]">
 			What is thrown. The first layer is the lowest.
 		</member>
+		<member name="offset" type="Vector2" setter="set_offset" getter="get_offset" default="Vector2(0, 0)">
+			Where it is thrown, in sizes of whatever throws it: x ahead, y to its side.
+		</member>
 		<member name="scale" type="float" setter="set_scale" getter="get_scale" default="1.0">
 			Multiplies the size of the whole burst.
+		</member>
+		<member name="scatter" type="float" setter="set_scatter" getter="get_scatter" default="0.0">
+			How far from there it may be by chance, in the same sizes.
 		</member>
 		<member name="sound" type="BulletSoundData2D" setter="set_sound" getter="get_sound">
 			A sound for it. All its settings (limits, distance, pitch) count but [member BulletSoundData2D.trigger].

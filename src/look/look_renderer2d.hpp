@@ -17,10 +17,15 @@ struct LookBurstStage2D {
 	uint32_t trigger_mask = 0; // bit = EffectLayerData2D trigger
 	double every_sec = 0.0;
 	double chance = 1.0;
+	double delay_sec = 0.0;
 	float scale = 1.0f; // negative: thrown backwards
 	float y_sort_offset = 0.0f;
+	Vector2 offset;
+	double scatter = 0.0;
 	uint64_t idle_since = 0;
 
+	// How far from `ghost`'s place it goes off (its axes as long as the size).
+	Vector2 place_off(const Vector2 &axis_x, const Vector2 &axis_y) const;
 	void read(const LookColoring2D &coloring, double art, LookLibrary2D &library, const LookPaint2D::TextureBake &bake);
 	bool is_thrown_now() const; // the dice of `chance`
 };

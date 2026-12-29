@@ -15,6 +15,14 @@ void scale_modifier_by(double &total, double value) {
 	}
 }
 
+void scale_modifier_down_to_0(double &total, double value) {
+	if (value == 0.0) {
+		total = 0.0;
+	} else if (total > 0.0) {
+		scale_modifier_by(total, value);
+	}
+}
+
 int clamp_modifier_to_int(int64_t value, int64_t lowest) {
 	return (int)Math::clamp(value, lowest, (int64_t)INT32_MAX);
 }

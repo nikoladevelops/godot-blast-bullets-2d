@@ -178,6 +178,49 @@ int ShapeFootprint2D::read(PhysicsServer2D *server, const RID &rid, bool is_area
 	return (int)points.size();
 }
 
+double ShapeFootprint2D::distance_to(double x, double y) const {
+	const auto to_segment = [&](const Point &a, const Point &b) {
+		const double dx = b.x - a.x;
+		const double dy = b.y - a.y;
+		const double length = dx * dx + dy * dy;
+		const double t = length > 0.0 ? std::clamp(((x - a.x) * dx + (y - a.y) * dy) / length, 0.0, 1.0) : 0.0;
+		return std::hypot(a.x + dx * t - x, a.y + dy * t - y);
+	};
+	double away = INFINITY;
+	switch (kind) {
+		case KIND_CONVEX: {
+			const size_t count = points.size();
+			int left = 0;
+			int right = 0;
+			for (size_t i = 0; i < count; ++i) {
+				const Point &a = points[i];
+				const Point &b = points[(i + 1) % count];
+				away = std::min(away, to_segment(a, b));
+				const double side = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+				left += side > 0.0 ? 1 : 0;
+				right += side < 0.0 ? 1 : 0;
+			}
+			if (count > 2 && (left == 0 || right == 0)) {
+				return 0.0; // inside
+			}
+			return std::max(0.0, away - std::max(round_x, round_y));
+		}
+		case KIND_SEGMENTS:
+			for (size_t i = 0; i + 1 < points.size(); i += 2) {
+				away = std::min(away, to_segment(points[i], points[i + 1]));
+			}
+			return away;
+		case KIND_HALF_PLANE:
+			return std::max(0.0, (x - points[0].x) * normal.x + (y - points[0].y) * normal.y);
+		case KIND_CLOUD: {
+			const Box box = get_box();
+			return std::hypot(std::max({ box.x0 - x, 0.0, x - box.x1 }), std::max({ box.y0 - y, 0.0, y - box.y1 }));
+		}
+		default:
+			return 0.0;
+	}
+}
+
 void ShapeFootprint2D::paint_box(const Grid &grid, double x0, double y0, double x1, double y1) {
 	// Compared in floating point first: an int cast out of range is undefined.
 	const double inv = 1.0 / grid.cell;

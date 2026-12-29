@@ -178,11 +178,20 @@
 			Costs one physics query for a group of bullets with nothing on their way, and a few more for a bullet that meets something: turn it on for fast player shots, snipers and railgun bullets (hundreds to a few thousand: 2000 shots at 4000 px/s among 24 targets measured ~1.8 ms per tick), not for dense curtains of tens of thousands.
 			With or without it, a bullet hits the targets it appears on: spawned, woken or teleported onto an enemy, a bullet too fast to be seen there by a physics step stays for one tick.
 		</member>
+		<member name="damage" type="float" setter="set_damage" getter="get_damage" default="1.0">
+			What a hit takes from a [BulletHurtbox2D]. For any other target it is a number for your script. Every hit of a piercing bullet counts.
+		</member>
 		<member name="effect_layers" type="EffectLayerData2D[]" setter="set_effect_layers" getter="get_effect_layers" default="[]">
 			Stackable sprite-effect layers (trails, spawn flashes, hit sparks, destroy explosions, bounce sparks, lifetime fizzles, manual-clear puffs). Each entry renders through its own per-frame shards: one extra draw call per animation frame while anything is visible, zero when idle. Empty (default) disables the whole feature. Assign custom SpriteFrames per layer. Cost scales with art (frames), bullets, and active one-shots, not with layer count alone.
 		</member>
 		<member name="emit_collision_signals" type="bool" setter="set_emit_collision_signals" getter="get_emit_collision_signals" default="true">
 			When [code]false[/code], these bullets still collide, die and bounce, but no hit or bounce signal fires for them and no unhandled-hit warning is printed: say so for bullets that intentionally report nothing (a decorative barrage). Bullets that should not collide at all need [member collision_mask] = 0 instead.
+		</member>
+		<member name="explosion" type="BulletExplosion2D" setter="set_explosion" getter="get_explosion">
+			An explosion that goes off at a bullet, when [member explosion_triggers] says. Without layers of its own it hurts whatever the bullet can hit.
+		</member>
+		<member name="explosion_triggers" type="int" setter="set_explosion_triggers" getter="get_explosion_triggers" default="512">
+			When [member explosion] goes off. The bits follow [enum EffectLayerData2D.EffectTrigger].
 		</member>
 		<member name="fade_in_sec" type="float" setter="set_fade_in_sec" getter="get_fade_in_sec" default="0.0">
 			Fade-in seconds after spawn (0 disables). The volley starts at transparent base tint and reaches full tint at fade_in_sec. Works with infinite lifetimes (age since spawn).
@@ -198,6 +207,9 @@
 		</member>
 		<member name="gravity_duration_sec" type="float" setter="set_gravity_duration_sec" getter="get_gravity_duration_sec" default="0.0">
 			Seconds of falling before gravity stops integrating (shells that drop, then glide on with frozen fall speed). 0 = infinite.
+		</member>
+		<member name="hit_statuses" type="BulletStatus2D[]" setter="set_hit_statuses" getter="get_hit_statuses" default="[]">
+			Statuses for every [BulletHurtbox2D] a bullet hits, before the damage.
 		</member>
 		<member name="homing_delay_sec" type="float" setter="set_homing_delay_sec" getter="get_homing_delay_sec" default="0.0">
 			Seconds of straight flight before homing steering starts (classic aimed-then-homing). 0 steers immediately.

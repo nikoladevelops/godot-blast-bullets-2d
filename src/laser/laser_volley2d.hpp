@@ -246,7 +246,12 @@ public:
 	void set_width_scale(double value);
 	Color get_lightning_color() const { return own_lightning_color; }
 	void set_lightning_color(const Color &value);
+	// What it deals is the data's damage times this and its modifiers' share.
+	double get_damage_scale() const { return own_damage_scale; }
+	void set_damage_scale(double value);
+	double get_damage_factor() const;
 	double own_width_scale = 1.0;
+	double own_damage_scale = 1.0;
 	Color own_lightning_color = Color(0.0f, 0.0f, 0.0f, 0.0f);
 	// The upgrades this laser was fired with (its spawner's modifiers) or got
 	// since: replaces them all, for the rest of this life. The data is read

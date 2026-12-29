@@ -22,12 +22,25 @@ void LookBurstStage2D::read(const LookColoring2D &coloring, double art, LookLibr
 	every_sec = burst->get_every_sec();
 	chance = burst->get_chance();
 	y_sort_offset = (float)burst->get_y_sort_offset();
+	delay_sec = burst->get_delay_sec();
+	offset = burst->get_offset();
+	scatter = burst->get_scatter();
 	scale = (float)burst->get_scale() * (burst->get_direction() == LookBurst2D::DIRECTION_BACK ? -1.0f : 1.0f);
 	std::vector<LookLayerPlan2D> plans;
 	collect_look_layers2d(burst->get_layers(), plans);
 	ghosts.paint.paint(plans, coloring, LookFeatures2D::BURST, library, bake);
 	ghosts.paint.set_flash(burst->get_flash_sec(), burst->get_flash_from(), burst->get_flash_to());
 	ghosts.paint.material->set_shader_parameter("bb_art", art);
+}
+
+Vector2 LookBurstStage2D::place_off(const Vector2 &axis_x, const Vector2 &axis_y) const {
+	Vector2 at = offset;
+	if (scatter > 0.0) {
+		const double turn = Math::TAU * CosmeticRng2D::randf();
+		const double far = scatter * Math::sqrt(CosmeticRng2D::randf());
+		at += Vector2((real_t)(Math::cos(turn) * far), (real_t)(Math::sin(turn) * far));
+	}
+	return axis_x * at.x + axis_y * at.y;
 }
 
 bool LookBurstStage2D::is_thrown_now() const {

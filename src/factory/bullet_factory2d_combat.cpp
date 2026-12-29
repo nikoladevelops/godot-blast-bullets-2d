@@ -1,0 +1,517 @@
+// Explosions, the statuses of nodes that are no hurtbox, late sounds and the
+// shaking camera. An explosion's picture is thrown at once (it is only drawn);
+// what it does to targets and bullets waits for flush_combat in the next sweep:
+// physics queries and user code.
+
+#include "combat/bullet_hurtbox2d.hpp"
+#include "core/color_math2d.hpp"
+#include "core/cosmetic_rng2d.hpp"
+#include "core/emit_on2d.hpp"
+#include "core/live_object2d.hpp"
+#include "core/node_scan2d.hpp"
+#include "factory/bullet_factory2d_internal.hpp"
+#include "factory/shape_footprint2d.hpp"
+
+#include <godot_cpp/classes/camera2d.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace godot;
+
+namespace BlastBullets2D {
+
+BulletFactory2D *BulletFactory2D::find_for(const CanvasItem &node, uint64_t &r_known_id) {
+	const Ref<World2D> world = node.get_world_2d();
+	if (r_known_id != 0) {
+		BulletFactory2D *known = Object::cast_to<BulletFactory2D>(ObjectDB::get_instance(ObjectID(r_known_id)));
+		if (known != nullptr && known->is_inside_tree() && !known->is_queued_for_deletion() && known->get_world_2d() == world) {
+			return known;
+		}
+		r_known_id = 0;
+	}
+	for (BulletFactory2D *factory : factories_in_tree) {
+		if (!factory->is_queued_for_deletion() && factory->get_world_2d() == world) {
+			r_known_id = (uint64_t)factory->get_instance_id();
+			return factory;
+		}
+	}
+	return nullptr;
+}
+
+// ---- Later sounds ------------------------------------------------------------------
+
+void BulletFactory2D::play_sound_later(const Ref<BulletSoundData2D> &sound, const Vector2 &position, double delay_sec, float volume_offset_db, const SoundListenerSpec2D &listener, int volley_amount) {
+	if (is_tearing_down || sound.is_null()) {
+		return;
+	}
+	CombatQueue2D::LateSound late;
+	late.sound = sound;
+	late.position = position;
+	late.left_sec = delay_sec;
+	late.volume_offset_db = volume_offset_db;
+	late.listener = listener;
+	late.volley_amount = volley_amount;
+	combat.sounds.push_back(late);
+}
+
+// ---- Explosions --------------------------------------------------------------------
+
+bool BulletFactory2D::explode(const Ref<BulletExplosion2D> &explosion, const Vector2 &position, double rotation, double scale, const Color &color, int64_t collision_mask, const Variant &source) {
+	const auto refuse = [](const char *why) {
+		UtilityFunctions::push_error(String("BulletFactory2D.explode: ") + why);
+		return false;
+	};
+	if (explosion.is_null()) {
+		return refuse("explosion is null, nothing explodes.");
+	}
+	if (!position.is_finite() || !is_finite_real2d(rotation) || !color_is_finite2d(color)) {
+		return refuse("position, rotation and color must be finite, nothing explodes.");
+	}
+	if (!is_finite_real2d(scale) || !(scale > 0.0)) {
+		return refuse("scale must be a finite number > 0, nothing explodes.");
+	}
+	if (collision_mask < 0 || collision_mask > (int64_t)UINT32_MAX) {
+		return refuse("collision_mask must be between 0 and 4294967295, nothing explodes.");
+	}
+	if (is_tearing_down || !is_inside_tree()) {
+		return refuse("the factory is not in the scene tree, nothing explodes.");
+	}
+	Object *by = nullptr;
+	if (!live_argument2d<Object>(source, "BulletFactory2D.explode", "source", "Object", by)) {
+		return false;
+	}
+	ExplosionCall2D call;
+	call.explosion = explosion;
+	call.position = position;
+	call.rotation = rotation;
+	call.scale = scale;
+	call.color = color;
+	call.collision_mask = collision_mask != 0 ? (uint32_t)collision_mask : UINT32_MAX;
+	call.source_id = by != nullptr ? (uint64_t)by->get_instance_id() : 0;
+	call.spared_id = Object::cast_to<BulletHurtbox2D>(by) != nullptr ? call.source_id : 0;
+	return set_off(call);
+}
+
+bool BulletFactory2D::set_off(const ExplosionCall2D &asked) {
+	if (is_tearing_down || !is_inside_tree() || asked.explosion.is_null()) {
+		return false;
+	}
+	GuardedScope2D scope(this, emit_guard); // the last Ref of a part may go below
+	ExplosionCall2D call = asked; // holds the explosion, whatever a handler does
+	const BulletExplosion2D::Settings settings = call.explosion->read();
+	if (settings.recolor) {
+		call.color = settings.color;
+	}
+	// Only the picture: fragments fly the same way in every run.
+	const double turned = call.rotation + (settings.random_rotation ? CosmeticRng2D::randf() * Math::TAU : 0.0);
+	const LifeWatch watch = watch_life();
+	const real_t across = (real_t)(2.0 * settings.radius * call.scale);
+	for (int64_t i = 0; i < settings.bursts.size(); ++i) {
+		const Ref<LookBurst2D> burst = settings.bursts[i];
+		if (burst.is_valid()) {
+			throw_burst(burst, Transform2D((real_t)turned, call.position), Vector2(across, across), Vector2(), call.color, settings.z_index, 0.0);
+			if (watch.died() || !is_inside_tree()) {
+				return true;
+			}
+		}
+	}
+	if (settings.sound.is_valid()) {
+		SoundListenerSpec2D everybody;
+		sound_offer(settings.sound.ptr(), call.position, 0.0f, everybody);
+	}
+	camera_shake.start(settings.shake_px, settings.shake_sec);
+	if (settings.hit_stop_sec > 0.0) {
+		hit_stop(settings.hit_stop_sec);
+	}
+	call.left_sec = settings.damage_delay_sec;
+	combat.explosions.push_back(call);
+	return true;
+}
+
+std::vector<BulletFactory2D::BlastTarget2D> BulletFactory2D::find_targets_in_circle(const Vector2 &center, double radius, uint32_t mask) {
+	std::vector<BlastTarget2D> found;
+	PhysicsServer2D *server = PhysicsServer2D::get_singleton();
+	PhysicsDirectSpaceState2D *space = is_inside_tree() && mask != 0 && radius > 0.0 ? server->space_get_direct_state(get_world_2d()->get_space()) : nullptr;
+	if (space == nullptr) {
+		return found;
+	}
+	const Ref<PhysicsShapeQueryParameters2D> query = sweep_query.query();
+	query->set_collision_mask(mask);
+	query->set_collide_with_bodies(true);
+	query->set_collide_with_areas(true);
+	query->set_margin(0.0);
+	query->set_motion(Vector2());
+	ShapeFootprint2D footprint;
+	const real_t reach = (real_t)radius;
+	BulletCrowd2D &crowd = bullet_crowd();
+	// Every shape its box touches, also behind a crowd of bullets; how far each
+	// of them really is, is worked out from the shape.
+	crowd.for_tiles(Rect2(center - Vector2(reach, reach), Vector2(reach, reach) * (real_t)2.0), [&](const Rect2 &tile) {
+		const Vector2 half = tile.size * (real_t)0.5;
+		sweep_query.set_box(half, Transform2D(0.0, tile.position + half));
+		query->set_exclude(TypedArray<RID>());
+		for (int turn = 0; turn < 64; ++turn) {
+			const TypedArray<Dictionary> hits = crowd.intersect_shape(*this, space, query, MAX_BLAST_HITS);
+			TypedArray<RID> seen = query->get_exclude();
+			for (int64_t i = 0; i < hits.size(); ++i) {
+				const Dictionary hit = hits[i];
+				const RID rid = hit["rid"];
+				const uint64_t id = (uint64_t)(int64_t)hit["collider_id"];
+				CollisionObject2D *target = Object::cast_to<CollisionObject2D>(ObjectDB::get_instance(ObjectID(id)));
+				const Area2D *area = Object::cast_to<Area2D>(target);
+				if (target == nullptr || (area != nullptr && !area->is_monitorable()) || hit_target_gone2d(target)) {
+					continue;
+				}
+				const bool is_area = area != nullptr;
+				const Transform2D stands = is_area ? server->area_get_transform(rid) : (Transform2D)server->body_get_state(rid, PhysicsServer2D::BODY_STATE_TRANSFORM);
+				footprint.read(server, rid, is_area, (int)hit["shape"], stands);
+				const double away = footprint.distance_to(center.x, center.y);
+				if (!(away <= radius)) {
+					continue;
+				}
+				const auto known = std::find_if(found.begin(), found.end(), [&](const BlastTarget2D &one) { return one.id == id; });
+				if (known == found.end()) {
+					found.push_back({ id, away });
+				} else {
+					known->away = std::min(known->away, away);
+				}
+			}
+			if (hits.size() < MAX_BLAST_HITS) {
+				break;
+			}
+			// More than one answer holds: those are left out of the next.
+			for (int64_t i = 0; i < hits.size(); ++i) {
+				seen.push_back(((Dictionary)hits[i])["rid"]);
+			}
+			query->set_exclude(seen);
+		}
+	});
+	query->set_exclude(TypedArray<RID>());
+	// The nearest first, then the older: the same in every run.
+	std::sort(found.begin(), found.end(), [](const BlastTarget2D &a, const BlastTarget2D &b) { return a.away != b.away ? a.away < b.away : a.id < b.id; });
+	return found;
+}
+
+bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive) {
+	const BulletExplosion2D::Settings settings = call.explosion->read();
+	emit_on2d(this, "exploded", call.explosion, call.position);
+	if (!sweep_may_continue(alive) || !is_inside_tree()) {
+		return false;
+	}
+	const uint32_t mask = settings.collision_mask != 0 ? settings.collision_mask : call.collision_mask;
+	const double reach = (settings.damage_radius > 0.0 ? settings.damage_radius : settings.radius) * call.scale;
+	if (settings.damage > 0.0 || !settings.statuses.is_empty()) {
+		for (const BlastTarget2D &target : find_targets_in_circle(call.position, reach, mask)) {
+			if (target.id == call.spared_id) {
+				continue;
+			}
+			Object *node = ObjectDB::get_instance(ObjectID(target.id));
+			if (hit_target_gone2d(node)) {
+				continue;
+			}
+			const double share = 1.0 - settings.damage_falloff * std::clamp(target.away / reach, 0.0, 1.0);
+			const double damage = settings.damage * share * call.damage_scale;
+			++combat_stats.targets_hit;
+			emit_on2d(this, "explosion_hit", Variant(node), call.explosion, call.position, damage);
+			if (!sweep_may_continue(alive) || !is_inside_tree()) {
+				return false;
+			}
+			BulletHurtbox2D *hurtbox = Object::cast_to<BulletHurtbox2D>(ObjectDB::get_instance(ObjectID(target.id)));
+			if (!hit_target_gone2d(hurtbox)) {
+				hurtbox->take_hit(damage, settings.statuses, call.damage_scale, call.source_id);
+				if (!sweep_may_continue(alive) || !is_inside_tree()) {
+					return false;
+				}
+			}
+		}
+	}
+	if (settings.bullet_response == BulletExplosion2D::BULLETS_CLEAR) {
+		clear_bullets_in_circle(call.position, (real_t)reach, settings.bullet_mask);
+	} else if (settings.bullet_response == BulletExplosion2D::BULLETS_PUSH_AWAY) {
+		push_bullets(call.position, reach, settings.push_speed, settings.bullet_mask);
+	}
+	if (!sweep_may_continue(alive) || !is_inside_tree()) {
+		return false;
+	}
+	if (settings.fragments.is_valid()) {
+		std::vector<Transform2D> ways((size_t)settings.fragment_count);
+		for (size_t i = 0; i < ways.size(); ++i) {
+			ways[i] = Transform2D((real_t)(call.rotation + Math::TAU * (double)i / (double)ways.size()), call.position);
+		}
+		// They belong to whoever's bullet blew up: its spawner hears their hits.
+		const BulletSpawner2D *owner = Object::cast_to<BulletSpawner2D>(ObjectDB::get_instance(ObjectID(call.source_id)));
+		spawn_volley_span(settings.fragments, ways.data(), (int)ways.size(), Vector2(), owner != nullptr && !owner->is_queued_for_deletion() ? call.source_id : 0);
+	}
+	return sweep_may_continue(alive) && is_inside_tree();
+}
+
+// The farther out, the weaker the push. Runs no user code.
+void BulletFactory2D::push_bullets(const Vector2 &center, double radius, double speed, int64_t can_hit_mask) {
+	std::vector<int> found;
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
+			continue;
+		}
+		found.clear();
+		volley->collect_indexes_in_circle(center, (real_t)radius, found);
+		for (const int index : found) {
+			const Vector2 way = volley->get_bullet_transform(index).get_origin() - center;
+			const double away = std::hypot((double)way.x, (double)way.y);
+			const double share = 1.0 - 0.75 * std::clamp(away / radius, 0.0, 1.0);
+			const Vector2 out = away > 0.001 ? way / (real_t)away : Vector2::from_angle((real_t)(CosmeticRng2D::randf() * Math::TAU));
+			const Vector2 velocity = volley->get_bullet_velocity(index) + out * (real_t)(speed * share);
+			if (velocity.is_finite()) {
+				volley->bullet_set_velocity(index, velocity);
+			}
+		}
+	}
+}
+
+bool BulletFactory2D::flush_combat(double delta, const bool &alive) {
+	combat_stats.targets_hit = 0;
+	combat_stats.explosions = 0;
+	if (combat.is_empty() && worn_statuses.empty()) {
+		return true;
+	}
+	const double step = capped_volley_delta(delta, time_scale);
+	// Both batches hold the last Refs of what they play: they go under the guard.
+	bool goes_on = true;
+	guarded_user_call2d(this, emit_guard, [&]() {
+		{
+			const std::vector<CombatQueue2D::LateSound> sounds = CombatQueue2D::take_due(combat.sounds, step);
+			for (const CombatQueue2D::LateSound &late : sounds) {
+				sound_offer(late.sound.ptr(), late.position, late.volume_offset_db, late.listener, late.volley_amount);
+			}
+		}
+		{
+			// What these set off waits for the next sweep: no endless chain.
+			std::vector<ExplosionCall2D> due = CombatQueue2D::take_due(combat.explosions, step);
+			for (size_t i = 0; i < due.size() && goes_on; ++i) {
+				if (sweep_paused()) { // a handler paused the factory: the rest waits
+					combat.explosions.insert(combat.explosions.begin(), due.begin() + (ptrdiff_t)i, due.end());
+					break;
+				}
+				++combat_stats.explosions;
+				goes_on = explode_now(due[i], alive);
+			}
+		}
+		if (goes_on && !worn_statuses.empty() && !sweep_paused()) {
+			goes_on = tick_worn_statuses(step, alive);
+		}
+	});
+	return goes_on && alive;
+}
+
+Dictionary BulletFactory2D::debug_get_combat_stats() const {
+	Dictionary info;
+	info["explosions_last"] = combat_stats.explosions;
+	info["targets_hit_last"] = combat_stats.targets_hit;
+	info["explosions_waiting"] = (int64_t)combat.explosions.size();
+	info["sounds_waiting"] = (int64_t)combat.sounds.size();
+	info["nodes_with_statuses"] = (int64_t)worn_statuses.size();
+	return info;
+}
+
+// What waited goes with a reset: its last Refs may run a script's farewell.
+void BulletFactory2D::drop_combat() {
+	camera_shake.stop();
+	if (combat.is_empty() && worn_statuses.empty()) {
+		return;
+	}
+	guarded_user_call2d(this, emit_guard, [&]() {
+		const CombatQueue2D gone = std::move(combat);
+		combat = CombatQueue2D();
+		std::vector<WornStatuses2D> worn;
+		worn.swap(worn_statuses);
+		for (WornStatuses2D &one : worn) {
+			strip(one);
+		}
+	});
+}
+
+// ---- Statuses on any node ----------------------------------------------------------
+
+void BulletFactory2D::strip(WornStatuses2D &worn) {
+	worn.carrier->take_off();
+	if (Node *node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(worn.node_id)))) {
+		worn.carrier->slow_guns(*node, 1.0);
+	}
+}
+
+BulletFactory2D::WornStatuses2D *BulletFactory2D::worn_by(uint64_t node_id) {
+	const auto found = std::find_if(worn_statuses.begin(), worn_statuses.end(), [&](const WornStatuses2D &one) { return one.node_id == node_id; });
+	return found == worn_statuses.end() ? nullptr : &*found;
+}
+
+bool BulletFactory2D::give_status(const Variant &target, const Ref<BulletStatus2D> &status, double duration_sec, double strength, const Variant &source) {
+	CanvasItem *node = nullptr;
+	Object *by = nullptr;
+	if (!live_argument2d<CanvasItem>(target, "BulletFactory2D.give_status", "target", "CanvasItem", node) || !live_argument2d<Object>(source, "BulletFactory2D.give_status", "source", "Object", by)) {
+		return false;
+	}
+	if (node == nullptr || status.is_null()) {
+		UtilityFunctions::push_error("BulletFactory2D.give_status: target and status can't be null, nothing changed.");
+		return false;
+	}
+	if (!is_finite_real2d(duration_sec) || !is_finite_real2d(strength) || strength < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D.give_status: duration_sec and strength must be finite, strength >= 0, nothing changed.");
+		return false;
+	}
+	if (BulletHurtbox2D *hurtbox = Object::cast_to<BulletHurtbox2D>(node)) {
+		return hurtbox->add_status(status, duration_sec, strength, source);
+	}
+	const uint64_t id = (uint64_t)node->get_instance_id();
+	WornStatuses2D *worn = worn_by(id);
+	if (worn == nullptr) {
+		worn_statuses.push_back({ id, std::unique_ptr<StatusCarrier2D>(new StatusCarrier2D()) });
+		worn = &worn_statuses.back();
+	}
+	std::vector<Ref<BulletStatus2D>> ended;
+	Ref<BulletStatus2D> replaced;
+	worn->carrier->look_again();
+	worn->carrier->stack.add(status, duration_sec, strength, by != nullptr ? (uint64_t)by->get_instance_id() : 0, (float)CosmeticRng2D::randf(), ended, replaced);
+	guarded_user_call2d(this, emit_guard, [&]() {
+		for (const Ref<BulletStatus2D> &one : ended) {
+			emit_on2d(this, "status_ended", Variant(ObjectDB::get_instance(ObjectID(id))), one);
+		}
+		ended.clear();
+		replaced.unref();
+	});
+	return true;
+}
+
+bool BulletFactory2D::clear_status(const Variant &target, const StringName &status_name) {
+	CanvasItem *node = live_object2d<CanvasItem>(target);
+	if (node == nullptr) {
+		return false;
+	}
+	if (BulletHurtbox2D *hurtbox = Object::cast_to<BulletHurtbox2D>(node)) {
+		return hurtbox->clear_status(status_name);
+	}
+	WornStatuses2D *worn = worn_by((uint64_t)node->get_instance_id());
+	if (worn == nullptr) {
+		return false;
+	}
+	std::vector<Ref<BulletStatus2D>> ended;
+	worn->carrier->stack.end([&](const BulletStatus2D &status) { return status_name.is_empty() || status.read().status_name == status_name; }, ended);
+	const bool any = !ended.empty();
+	guarded_user_call2d(this, emit_guard, [&]() {
+		for (const Ref<BulletStatus2D> &one : ended) {
+			emit_on2d(this, "status_ended", target, one);
+		}
+	});
+	return any;
+}
+
+TypedArray<BulletStatus2D> BulletFactory2D::get_statuses(const Variant &target) const {
+	const CanvasItem *node = live_object2d<CanvasItem>(target);
+	if (const BulletHurtbox2D *hurtbox = Object::cast_to<BulletHurtbox2D>(node)) {
+		return hurtbox->get_statuses();
+	}
+	TypedArray<BulletStatus2D> all;
+	const WornStatuses2D *worn = node != nullptr ? const_cast<BulletFactory2D *>(this)->worn_by((uint64_t)node->get_instance_id()) : nullptr;
+	if (worn != nullptr) {
+		for (const ActiveStatus2D &one : worn->carrier->stack.all()) {
+			if (!one.is_over) {
+				all.push_back(one.status);
+			}
+		}
+	}
+	return all;
+}
+
+bool BulletFactory2D::tick_worn_statuses(double delta, const bool &alive) {
+	std::vector<uint64_t> ids;
+	for (const WornStatuses2D &worn : worn_statuses) {
+		ids.push_back(worn.node_id);
+	}
+	for (const uint64_t id : ids) {
+		WornStatuses2D *worn = worn_by(id);
+		if (worn == nullptr) {
+			continue; // a handler ended it
+		}
+		CanvasItem *node = Object::cast_to<CanvasItem>(ObjectDB::get_instance(ObjectID(id)));
+		if (node == nullptr || node->is_queued_for_deletion()) {
+			const WornStatuses2D gone = std::move(*worn); // (under the caller's guard)
+			worn_statuses.erase(worn_statuses.begin() + (worn - worn_statuses.data()));
+			continue;
+		}
+		if (!node->is_inside_tree()) {
+			continue; // it waits outside, and they with it
+		}
+		StatusStack2D::Tick tick;
+		worn->carrier->stack.advance(delta, tick);
+		worn->carrier->slow_guns(*node, worn->carrier->stack.fire_rate_scale());
+		const StatusSpot2D spot = tick.thrown.empty() && tick.ended.empty() ? StatusSpot2D() : StatusCarrier2D::spot_of(*node);
+		if (!StatusCarrier2D::throw_bursts(*this, tick.thrown, spot) || !sweep_may_continue(alive)) {
+			return false;
+		}
+		for (const StatusStack2D::Damage &damage : tick.damage) {
+			emit_on2d(this, "status_damage", Variant(ObjectDB::get_instance(ObjectID(id))), damage.status, damage.amount);
+			if (!sweep_may_continue(alive)) {
+				return false;
+			}
+		}
+		for (const Ref<BulletStatus2D> &status : tick.ended) {
+			ExplosionCall2D call;
+			call.explosion = status->read().end_explosion;
+			call.position = spot.at;
+			call.source_id = id;
+			call.spared_id = id;
+			set_off(call);
+			emit_on2d(this, "status_ended", Variant(ObjectDB::get_instance(ObjectID(id))), status);
+			if (!sweep_may_continue(alive)) {
+				return false;
+			}
+		}
+		worn = worn_by(id);
+		node = Object::cast_to<CanvasItem>(ObjectDB::get_instance(ObjectID(id)));
+		if (worn == nullptr || node == nullptr) {
+			continue;
+		}
+		if (worn->carrier->stack.is_empty()) {
+			WornStatuses2D gone = std::move(*worn);
+			worn_statuses.erase(worn_statuses.begin() + (worn - worn_statuses.data()));
+			strip(gone);
+		} else {
+			worn->carrier->paint(*node, Color(0, 0, 0, 0)); // (no list of ours is touched under it: the carrier stays where it is)
+		}
+		if (!sweep_may_continue(alive)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// ---- The camera --------------------------------------------------------------------
+
+bool BulletFactory2D::shake_camera(double strength_px, double duration_sec) {
+	if (!is_finite_real2d(strength_px) || !is_finite_real2d(duration_sec) || strength_px < 0.0 || duration_sec < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D.shake_camera: strength_px and duration_sec must be finite and >= 0, nothing shakes.");
+		return false;
+	}
+	camera_shake.start(strength_px, duration_sec);
+	return true;
+}
+
+void BulletFactory2D::set_camera_shake_scale(double value) {
+	if (!is_finite_real2d(value) || value < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D: camera_shake_scale must be a finite number >= 0 (0 = no shaking), keeping the old value.");
+		return;
+	}
+	camera_shake_scale = value;
+}
+
+void BulletFactory2D::advance_camera_shake() {
+	if (!camera_shake.is_on() || !is_inside_tree()) {
+		return;
+	}
+	const SceneTree *tree = get_tree();
+	const Viewport *viewport = get_viewport();
+	camera_shake.advance(tree->is_paused() ? 0.0 : get_process_delta_time(), tree->is_paused() ? 0.0 : camera_shake_scale, viewport != nullptr ? viewport->get_camera_2d() : nullptr);
+}
+
+} // namespace BlastBullets2D

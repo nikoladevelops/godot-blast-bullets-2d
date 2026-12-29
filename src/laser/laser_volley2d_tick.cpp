@@ -11,6 +11,7 @@
 #include "laser/laser_volley2d.hpp"
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
+#include "combat/bullet_hurtbox2d.hpp"
 #include "core/cached_string_names2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/emit_on2d.hpp"
@@ -783,6 +784,16 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 		if (!alive_after_user_code(self_id, life) || !hitting_phase() || k >= beams[beam_index].contacts.size()) {
 			return drop_unstarted();
 		}
+		// A hurtbox takes the damage and the statuses after the handler, which
+		// may have changed them.
+		BulletHurtbox2D *hurtbox = Object::cast_to<BulletHurtbox2D>(ObjectDB::get_instance(ObjectID(c.id)));
+		if (hurtbox != nullptr && !hit_target_gone2d(hurtbox)) {
+			factory->note_user_code();
+			d->hits.deal_to(*hurtbox, get_damage_factor(), owner_spawner_id);
+			if (!alive_after_user_code(self_id, life) || !hitting_phase() || k >= beams[beam_index].contacts.size()) {
+				return drop_unstarted();
+			}
+		}
 		if (beams[beam_index].spent) {
 			return drop_unstarted(); // used up its pierce_limit: the rest of this tick's targets never start
 		}
@@ -865,6 +876,11 @@ void LaserVolley2D::append_debug_boxes(std::vector<LaserDebugBox2D> &r_boxes) co
 void LaserVolley2D::fire_event(int event, const Vector2 &pos, int beam, int ring, int zone) {
 	sound_fire(event, pos, beam, ring, zone);
 	play_effects(event, pos, beam);
+	if (data.is_valid() && factory != nullptr && data->hits.explodes_on(event)) {
+		const bool has_line = beam >= 0 && beam < (int)beams.size() && beams[(size_t)beam].points.size() >= 2;
+		const double angle = has_line ? (double)polyline_angle_at2d(beams[(size_t)beam].points, pos) : 0.0;
+		data->hits.explode(*factory, pos, angle, get_damage_factor(), (uint32_t)data->collision_mask, owner_spawner_id);
+	}
 }
 
 void LaserVolley2D::play_effects(int event, const Vector2 &pos, int beam) {

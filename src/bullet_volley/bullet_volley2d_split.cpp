@@ -229,7 +229,7 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 	// The split's own report, at the parent's pose (no user code: offers and
 	// one-shot effects only).
 	sound_fire(BulletSoundData2D::SOUND_ON_SPLIT, bullet_index, pose.get_origin());
-	look_fire(EFFECT_ON_SPLIT, bullet_index, pose);
+	fire_event(EFFECT_ON_SPLIT, bullet_index, pose);
 	fx_fire_oneshot(EFFECT_ON_SPLIT, bullet_index, pose);
 	int flags = SPLIT_RECORDED;
 	if (!stage->fire_death_effects) {

@@ -290,7 +290,7 @@ bool BulletVolley2D::zone_turn(int bullet_index, const Vector2 &heading, real_t 
 void BulletVolley2D::zone_fire_reflect_triggers(int bullet_index) {
 	const Transform2D &pose = all_cached_instance_transforms[(size_t)bullet_index];
 	sound_fire(BulletSoundData2D::SOUND_ON_BOUNCE, bullet_index, pose.get_origin());
-	look_fire(EFFECT_ON_BOUNCE, bullet_index, pose);
+	fire_event(EFFECT_ON_BOUNCE, bullet_index, pose);
 	fx_fire_oneshot(EFFECT_ON_BOUNCE, bullet_index, pose);
 }
 

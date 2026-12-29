@@ -309,11 +309,15 @@ public:
 	void look_tick(double delta);
 	void look_draw_turns(double fraction);
 	void look_write(int bullet_index, float *w, const Transform2D &to_local, bool is_identity) const;
-	// The bullet threw the look's bursts for this EffectLayerData2D trigger.
-	// Runs no user code; before a disable, which may end the life.
-	void look_fire(int trigger, int bullet_index, const Transform2D &at) {
+	// Something happened to a bullet (an EffectLayerData2D trigger): its look
+	// throws its bursts, it explodes. Runs no user code; before a disable,
+	// which may end the life.
+	void fire_event(int trigger, int bullet_index, const Transform2D &at) {
 		if (worn != nullptr && (worn->trigger_mask & (1u << trigger)) != 0) {
 			look_throw_all(trigger, bullet_index, at);
+		}
+		if (hits.explodes_on(trigger)) {
+			explode_at(at);
 		}
 	}
 	void look_throw_all(int trigger, int bullet_index, const Transform2D &at);
@@ -843,7 +847,8 @@ public:
 	// or the factory when nothing is connected to that signal on the spawner
 	// (core/signal_route2d.hpp). The first call of a drain also warns once when
 	// nobody handles the event at all.
-	Object *resolve_hit_emitter_checked(const StringName &signal);
+	// `takes_care_of_itself`: whatever was hit needs no handler (a hurtbox).
+	Object *resolve_hit_emitter_checked(const StringName &signal, bool takes_care_of_itself = false);
 	Object *resolve_lifetime_emitter_checked();
 	Object *routing_factory() const;
 	// Path of the owning spawner, recorded by the spawner when it is freed
@@ -1364,6 +1369,26 @@ public:
 	real_t shape_inner_radius(const Transform2D &pose) const;
 	bool get_continuous_collision() const { return continuous_collision; }
 	void set_continuous_collision(bool value) { continuous_collision = value; }
+
+	// ---- Combat (bullet_volley2d_combat.cpp) ----
+	// What a hit of these bullets does; the spawn data's, until a script changes
+	// it for this volley. Damage and statuses reach a BulletHurtbox2D natively.
+	HitPayload2D hits;
+	double get_damage() const { return hits.damage; }
+	void set_damage(double value);
+	double get_damage_scale() const { return hits.damage_scale; }
+	void set_damage_scale(double value);
+	TypedArray<BulletStatus2D> get_hit_statuses() const { return hits.hit_statuses; }
+	void set_hit_statuses(const TypedArray<BulletStatus2D> &value);
+	Ref<BulletExplosion2D> get_explosion() const;
+	void set_explosion(const Ref<BulletExplosion2D> &value);
+	int64_t get_explosion_triggers() const { return hits.explosion_triggers; }
+	void set_explosion_triggers(int64_t value);
+	// They blow up where they are and leave like cleared bullets. Returns how
+	// many did.
+	bool explode_bullet(int bullet_index);
+	int all_bullets_explode(int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
+	void explode_at(const Transform2D &at); // runs no user code
 	Ref<Shape2D> cached_collision_shape;
 
 	// Typed cache resolved once at spawn/enable via casting. Physics + debugger branch on this, no per-bullet cast.

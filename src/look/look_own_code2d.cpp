@@ -80,11 +80,12 @@ std::string last_name(const std::string &text) {
 }
 
 // One user's code as it stands next to the others': `mark` keeps its names
-// apart, `r_uniforms` are the uniforms declared before it.
-std::string kept_apart(const std::string &raw, const std::string &mark, std::set<std::string> &r_uniforms) {
+// apart, `entry` is the function we call (also when an included file holds it),
+// `r_uniforms` are the uniforms declared before it.
+std::string kept_apart(const std::string &raw, const std::string &mark, const std::string &entry, std::set<std::string> &r_uniforms) {
 	const std::string code = without_comments(raw);
 	std::string out;
-	std::set<std::string> names{ "look_picture" }; // also when an included file holds it
+	std::set<std::string> names{ entry };
 	std::set<std::string> macros;
 	int depth = 0;
 	size_t from = 0; // of the statement at the top level being read
@@ -198,15 +199,29 @@ String look_own_code_text2d(const LookOwnCode2D &own, String &rest) {
 	std::set<std::string> uniforms;
 	for (size_t k = 0; k < own.pictures.size(); ++k) {
 		const std::string mark = "own" + std::to_string(k);
-		text += kept_apart(own.pictures[k].utf8().get_data(), mark, uniforms);
+		text += kept_apart(own.pictures[k].utf8().get_data(), mark, "look_picture", uniforms);
 		choice += "\tif (bb_which == " + std::to_string(k) + ") { return bb_" + mark + "_look_picture(bb_p, bb_time, bb_seed, bb_heat); }\n";
 	}
 	if (own.colors || own.moves) {
-		text += kept_apart(own.whole.utf8().get_data(), "whole", uniforms);
+		text += kept_apart(own.whole.utf8().get_data(), "whole", "look_picture", uniforms);
 	}
 	if (!own.pictures.empty()) {
 		text += "vec4 bb_own_picture(int bb_which, vec2 bb_p, float bb_time, float bb_seed, inout float bb_heat) {\n" + choice + "\treturn vec4(1.0);\n}\n";
 	}
+	rest = String::utf8(with_private_names(rest.utf8().get_data()).c_str());
+	return String::utf8(text.c_str());
+}
+
+String status_own_code_text2d(const std::vector<String> &surfaces, String &rest) {
+	std::string text;
+	std::string choice;
+	std::set<std::string> uniforms;
+	for (size_t k = 0; k < surfaces.size(); ++k) {
+		const std::string mark = "own" + std::to_string(k);
+		text += kept_apart(surfaces[k].utf8().get_data(), mark, "status_surface", uniforms);
+		choice += "\tif (bb_which == " + std::to_string(k) + ") { return bb_" + mark + "_status_surface(bb_base, bb_p, bb_time, bb_amount); }\n";
+	}
+	text += "vec4 bb_own_surface(int bb_which, vec4 bb_base, vec2 bb_p, float bb_time, float bb_amount) {\n" + choice + "\treturn bb_base;\n}\n";
 	rest = String::utf8(with_private_names(rest.utf8().get_data()).c_str());
 	return String::utf8(text.c_str());
 }

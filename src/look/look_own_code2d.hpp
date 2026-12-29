@@ -30,4 +30,8 @@ bool look_code_defines2d(const godot::String &code, const char *function);
 // gets names nobody else has: a uniform called "size" is everybody's idea.
 godot::String look_own_code_text2d(const LookOwnCode2D &own, godot::String &rest);
 
+// The same for the surfaces of statuses (BulletStatus2D.surface_shader):
+//   vec4 status_surface(vec4 color, vec2 spot, float time, float amount)
+godot::String status_own_code_text2d(const std::vector<godot::String> &surfaces, godot::String &rest);
+
 } // namespace BlastBullets2D

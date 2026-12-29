@@ -84,6 +84,14 @@ func _split_chain() -> BulletSplitData2D:
 	return chain
 
 
+func _short_status() -> BulletStatus2D:
+	var status := BulletStatus2D.new()
+	status.duration_sec = 0.2
+	status.damage_per_sec = 5.0
+	status.damage_interval_sec = 0.1
+	return status
+
+
 ## Escorts of a leader that lives for half a second: they break away to the
 ## graze target, come back, and lose the leader.
 func _escort(v: BulletVolley2D) -> void:
@@ -295,6 +303,11 @@ func test_freeing_the_factory_from_its_own_signal(sig: String = use_parameters(_
 		if not fired.is_empty() or not is_instance_valid(f):
 			break
 		match k:
+			10:
+				var blast := BulletExplosion2D.new()
+				blast.damage = 1.0
+				f.explode(blast, Vector2(100, 0)) # exploded, explosion_hit
+				f.give_status(target, _short_status()) # status_damage, status_ended
 			50:
 				f.spawn_volley(_busy_data(4))
 				f.clear_active_bullets()
@@ -377,3 +390,115 @@ func test_a_factory_queued_by_a_hit_handler_ticks_no_further_volley() -> void:
 	await idle(2)
 	assert_false(is_instance_valid(f), "the freed factory is gone")
 	assert_eq(hits.size(), 1, "the sweep stopped at the queued factory: one handler ran")
+
+
+## A hurtbox that raises every signal of its own: it wears a status, touches
+## another one, dies of an explosion and comes back.
+func _busy_hurtbox() -> BulletHurtbox2D:
+	var h := BulletHurtbox2D.new()
+	h.max_health = 5.0
+	h.collision_layer = 1
+	h.collision_mask = 1
+	h.touch_damage = 0.5
+	h.on_death = BulletHurtbox2D.DEATH_NOTHING
+	h.death_explosion = BulletExplosion2D.new()
+	h.position = Vector2(0, 300)
+	return h
+
+
+func _play_hurtbox(h: BulletHurtbox2D, fired: Array) -> void:
+	var other := _busy_hurtbox()
+	other.max_health = 1000.0
+	other.position.x = 10.0
+	add(other)
+	for k in 60:
+		if not fired.is_empty():
+			return
+		match k:
+			5:
+				h.add_status(_short_status())
+			25:
+				var blast := BulletExplosion2D.new()
+				blast.damage = 100.0
+				factory.explode(blast, h.global_position)
+			40:
+				h.revive()
+		await idle(1)
+
+
+func test_freeing_a_hurtbox_from_its_own_signal(sig: String = use_parameters(_signal_names("BulletHurtbox2D"))) -> void:
+	var h := _busy_hurtbox()
+	_handle_all(h)
+	var fired: Array = []
+	_arm(h, sig, fired)
+	add(h)
+	await _play_hurtbox(h, fired)
+	assert_false(fired.is_empty(), "%s was raised by the scenario" % sig)
+	assert_true(not fired.is_empty() and fired[0], "%s: its handler ran inside the user-code scope" % sig)
+	await idle(2)
+	assert_false(is_instance_valid(h), "%s: the freed hurtbox is gone" % sig)
+	assert_eq(_errors(), [], "%s: freeing the emitter reported nothing" % sig)
+	var books: Dictionary = factory.debug_assert_no_dangling()
+	assert_true(books["ok"], "%s: %s" % [sig, books["error"]])
+
+
+## The factory freed inside a signal of a hurtbox it was just hitting.
+func test_freeing_the_factory_from_a_hurtboxs_signal(sig: String = use_parameters(_signal_names("BulletHurtbox2D"))) -> void:
+	check_factory_after = false
+	var h := _busy_hurtbox()
+	_handle_all(h)
+	var f := factory
+	var its_id := f.get_instance_id()
+	var fired: Array = []
+	h.connect(sig, _taking(func() -> void:
+		if fired.is_empty():
+			fired.append(true)
+			BulletFactory2D.debug_free_like_release(instance_from_id(its_id)), _arg_count(h, sig)))
+	add(h)
+	await _play_hurtbox(h, fired)
+	assert_false(fired.is_empty(), "%s was raised by the scenario" % sig)
+	await idle(2)
+	assert_false(is_instance_valid(f), "%s: the freed factory is gone" % sig)
+	h.add_status(_short_status()) # it lives on without one
+	await idle(30)
+	assert_eq(_errors(), [], "%s: reported nothing" % sig)
+
+
+## The one that was hit freed inside a signal of the factory.
+func test_freeing_the_hurtbox_from_the_factorys_signal(sig: String = use_parameters(["exploded", "explosion_hit", "area_entered", "laser_hit"])) -> void:
+	var h := _busy_hurtbox()
+	h.collision_layer = 8 | 4
+	h.position = Vector2(60, 200)
+	add(h)
+	_handle_all(factory)
+	var fired: Array = []
+	factory.connect(sig, _taking(func() -> void:
+		if fired.is_empty():
+			fired.append(true)
+			BulletFactory2D.debug_free_like_release(h), _arg_count(factory, sig)))
+	await idle(3)
+	var blast := BulletExplosion2D.create_preset(BulletExplosion2D.PRESET_FIREBALL)
+	match sig:
+		"area_entered":
+			var data := H.make_volley_data(1, 600.0)
+			data.explosion = blast
+			data.hit_statuses = [_short_status()] as Array[BulletStatus2D]
+			factory.spawn_volley(_moved(data, Vector2(0, 200)))
+		"laser_hit":
+			var data := H.make_laser(0.0, 0.0, 0.3)
+			data.explosion = blast
+			factory.spawn_laser(data, [Transform2D(0.0, Vector2(0, 200))] as Array[Transform2D])
+		_:
+			factory.explode(blast, h.global_position)
+	await idle(30)
+	assert_false(fired.is_empty(), "%s was raised" % sig)
+	assert_false(is_instance_valid(h), "%s: the hurtbox is gone" % sig)
+	assert_eq(_errors(), [], "%s: reported nothing" % sig)
+
+
+func _moved(data: BulletVolleyData2D, by: Vector2) -> BulletVolleyData2D:
+	var all := data.transforms
+	for i in all.size():
+		all[i] = Transform2D(0.0, by) * (all[i] as Transform2D)
+	data.transforms = all
+	return data

@@ -41,6 +41,9 @@ public:
 		bool reaches(double x, double y, double pad) const { return x >= x0 - pad && x <= x1 + pad && y >= y0 - pad && y <= y1 + pad; }
 	};
 	Box get_box() const;
+	// How far a place is from the shape, 0 on it (a scaled circle counts as
+	// round, points in no useful order as their box).
+	double distance_to(double x, double y) const;
 
 private:
 	enum Kind {

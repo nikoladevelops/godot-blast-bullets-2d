@@ -55,6 +55,14 @@ void LookBurst2D::set_sound(const Ref<BulletSoundData2D> &value) {
 	}
 }
 
+void LookBurst2D::set_offset(const Vector2 &value) {
+	if (!value.is_finite()) {
+		reject_property2d<LookBurst2D>("offset", "must be finite");
+	} else if (assign_if_changed2d(offset, value)) {
+		on_setting_changed(false);
+	}
+}
+
 #define PROPERTY_CLASS LookBurst2D
 #define PROPERTY_FIELD(name) name
 #define PROPERTY_TABLE "look/look_burst_properties2d.inc"

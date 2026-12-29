@@ -1,0 +1,242 @@
+extends BlastTest
+## BulletHurtbox2D: health and its signals, what makes it invulnerable, how it
+## heals, what happens to its body when it dies, coming back, hurting by touch,
+## its round hitbox, whom it paints.
+
+
+func _hurtbox(at := Vector2.ZERO, health := 10.0) -> BulletHurtbox2D:
+	var h := BulletHurtbox2D.new()
+	h.max_health = health
+	h.position = at
+	h.on_death = BulletHurtbox2D.DEATH_NOTHING
+	add(h)
+	return h
+
+
+func test_health_and_its_signals() -> void:
+	var h := _hurtbox()
+	watch_signals(h)
+	assert_eq(h.health, 10.0, "full")
+	assert_eq(h.take_damage(3.0, self), 3.0, "took it")
+	assert_signal_emitted_with_parameters(h, "damaged", [3.0, self])
+	assert_signal_emitted_with_parameters(h, "health_changed", [7.0, 10.0])
+	assert_eq(h.heal(1.0), 1.0, "healed")
+	assert_eq(h.heal(100.0), 2.0, "no more than fits")
+	assert_eq(h.take_damage(25.0, self), 10.0, "only what was left")
+	assert_true(h.is_dead(), "dead")
+	assert_signal_emitted_with_parameters(h, "died", [self])
+	assert_eq(h.take_damage(1.0), 0.0, "the dead feel nothing")
+	assert_eq(h.heal(1.0), 0.0, "nor does it help them")
+	assert_signal_emit_count(h, "died", 1)
+
+
+func test_refused_numbers() -> void:
+	var h := _hurtbox()
+	assert_eq(h.take_damage(NAN), 0.0)
+	expect_error("BulletHurtbox2D.take_damage: amount must be a finite number >= 0, nothing changed.")
+	assert_eq(h.heal(-1.0), 0.0)
+	expect_error("BulletHurtbox2D.heal: amount must be a finite number >= 0, nothing changed.")
+	h.max_health = 0.0
+	expect_error("BulletHurtbox2D: max_health must be a finite number > 0, keeping the old value.")
+	h.health = INF
+	expect_error("BulletHurtbox2D: health must be a finite number, keeping the old value.")
+	assert_eq([h.health, h.max_health], [10.0, 10.0], "as before")
+
+
+func test_a_new_maximum_keeps_a_full_one_full() -> void:
+	var h := _hurtbox()
+	h.max_health = 50.0
+	assert_eq(h.health, 50.0, "still full")
+	h.take_damage(20.0)
+	h.max_health = 20.0
+	assert_eq(h.health, 20.0, "never above it")
+
+
+func test_invulnerable_after_a_hit() -> void:
+	var h := _hurtbox()
+	h.invulnerable_sec = 0.5
+	h.take_damage(1.0)
+	assert_true(h.is_invulnerable(), "for a while")
+	assert_eq(h.take_damage(5.0), 0.0, "nothing gets through")
+	await idle(31)
+	assert_false(h.is_invulnerable(), "over")
+	assert_eq(h.take_damage(1.0), 1.0, "hit again")
+	h.make_invulnerable(0.0)
+	h.make_invulnerable(-1.0)
+	expect_error("BulletHurtbox2D.make_invulnerable: duration_sec must be a finite number >= 0, nothing changed.")
+
+
+func test_regeneration_waits_for_quiet() -> void:
+	var h := _hurtbox(Vector2.ZERO, 100.0)
+	h.regeneration_per_sec = 10.0
+	h.regeneration_delay_sec = 1.0
+	h.take_damage(50.0)
+	await idle(55)
+	assert_eq(h.health, 50.0, "not yet")
+	await idle(66)
+	assert_almost_eq(h.health, 60.0, 0.5, "a second of it")
+
+
+func test_what_becomes_of_the_body() -> void:
+	for how: int in [BulletHurtbox2D.DEATH_NOTHING, BulletHurtbox2D.DEATH_FREE_BODY, BulletHurtbox2D.DEATH_HIDE_BODY]:
+		var body := Node2D.new()
+		add_child(body)
+		var h := BulletHurtbox2D.new()
+		h.on_death = how
+		body.add_child(h)
+		await idle(1)
+		assert_same(h.get_body(), body, "its parent")
+		h.kill()
+		if how != BulletHurtbox2D.DEATH_FREE_BODY:
+			await idle(1)
+			assert_eq(body.visible, how == BulletHurtbox2D.DEATH_NOTHING, "seen or not")
+			assert_false(h.monitorable, "bullets fly through it")
+			h.revive()
+			await idle(1)
+			assert_true(body.visible and h.monitorable and h.health == 10.0, "all of it back")
+			body.free()
+		else:
+			assert_true(body.is_queued_for_deletion(), "gone")
+			await idle(1)
+
+
+func test_dying_and_coming_back_in_one_frame_leaves_it_as_it_was() -> void:
+	var h := _hurtbox()
+	for i in 3:
+		h.kill()
+		h.revive()
+	h.kill()
+	await idle(1)
+	assert_false(h.monitorable, "dead in the end")
+	h.revive()
+	h.kill()
+	h.revive(4.0)
+	await idle(1)
+	assert_true(h.monitorable, "alive in the end")
+	assert_eq(h.health, 4.0, "with what it was given")
+	h.monitorable = false # the game's own choice
+	h.kill()
+	await idle(1)
+	h.revive()
+	await idle(1)
+	assert_false(h.monitorable, "which stays")
+
+
+func test_a_handler_may_save_it() -> void:
+	var h := _hurtbox()
+	h.health_changed.connect(func(health: float, _most: float) -> void:
+		if health <= 0.0:
+			h.health = 5.0)
+	watch_signals(h)
+	h.take_damage(100.0)
+	assert_false(h.is_dead(), "a last-second heal")
+	assert_eq(h.health, 5.0)
+	assert_signal_emit_count(h, "died", 0)
+
+
+func test_its_round_hitbox_gives_way_to_shapes_of_its_own() -> void:
+	var h := _hurtbox()
+	assert_eq(h.debug_get_preview().radius, 16.0, "round")
+	assert_eq(h.get_shape_owners().size(), 1, "one shape")
+	var shape := CollisionShape2D.new()
+	shape.shape = H.make_circle_shape(5.0)
+	h.add_child(shape)
+	await idle(1)
+	assert_eq(h.debug_get_preview().radius, 0.0, "the child's instead")
+	assert_eq(h.get_shape_owners().size(), 1, "one shape")
+	shape.free()
+	await idle(1)
+	assert_eq(h.debug_get_preview().radius, 16.0, "round again")
+	h.hit_radius = 0.0
+	assert_has(Array(h.get_setup_warnings()), "hit_radius is 0 and there is no CollisionShape2D below: nothing can hit it.")
+
+
+func test_it_hurts_by_touching() -> void:
+	var foe := _hurtbox()
+	foe.collision_layer = 0
+	foe.collision_mask = 1
+	foe.touch_damage = 2.0
+	foe.touch_interval_sec = 0.5
+	var poison := BulletStatus2D.create_preset(BulletStatus2D.PRESET_CHILLED)
+	foe.touch_statuses = [poison]
+	var hero := _hurtbox(Vector2(20, 0))
+	var away := _hurtbox(Vector2(200, 0))
+	watch_signals(foe)
+	await idle(20)
+	assert_eq(hero.health, 8.0, "once")
+	assert_true(hero.has_status(poison.status_name), "and chilled")
+	assert_eq(away.health, 10.0, "out of reach")
+	assert_signal_emitted_with_parameters(foe, "touched", [hero])
+	await idle(30)
+	assert_eq(hero.health, 6.0, "again after the interval")
+	hero.position.x = 500.0
+	await idle(60)
+	assert_eq(hero.health, 6.0, "it got away")
+	assert_eq(foe.health, 10.0, "nobody hurts the foe")
+
+
+func test_a_flash_and_statuses_are_painted_on_the_body_only() -> void:
+	var body := Node2D.new()
+	add(body)
+	var picture := Sprite2D.new()
+	picture.texture = H.make_texture(16)
+	body.add_child(picture)
+	var h := BulletHurtbox2D.new()
+	h.on_death = BulletHurtbox2D.DEATH_NOTHING
+	body.add_child(h)
+	await idle(2)
+	assert_null(picture.material, "plain")
+	h.take_damage(1.0)
+	await idle(1)
+	assert_true(picture.material is ShaderMaterial, "it flashes")
+	assert_eq(h.debug_get_painted_count(), 1, "one picture")
+	await idle(12)
+	assert_null(picture.material, "and is done")
+	h.add_status(BulletStatus2D.create_preset(BulletStatus2D.PRESET_PETRIFIED))
+	await idle(2)
+	assert_true(picture.material is ShaderMaterial, "stone")
+	h.free()
+	assert_null(picture.material, "it leaves nothing behind")
+
+
+func test_the_health_bar() -> void:
+	var h := _hurtbox()
+	h.health_bar_enabled = true
+	await idle(2)
+	assert_false(h.debug_get_health_bar().drawn, "full: not shown")
+	h.take_damage(4.0)
+	await idle(2)
+	assert_true(h.debug_get_health_bar().drawn, "hurt: shown")
+	assert_almost_eq(h.debug_get_health_bar().full, 0.6, 0.001)
+	h.kill()
+	await idle(2)
+	assert_false(h.debug_get_health_bar().drawn, "dead: gone")
+
+
+func test_start_statuses_and_a_body_of_another_name() -> void:
+	var root := Node2D.new()
+	add(root)
+	var picture := Sprite2D.new()
+	picture.name = "Picture"
+	picture.texture = H.make_texture(8)
+	root.add_child(picture)
+	var h := BulletHurtbox2D.new()
+	h.on_death = BulletHurtbox2D.DEATH_NOTHING
+	h.body_path = NodePath("../Picture")
+	h.start_statuses = [BulletStatus2D.create_preset(BulletStatus2D.PRESET_SHIELDED)]
+	root.add_child(h)
+	await idle(2)
+	assert_same(h.get_body(), picture, "named")
+	assert_eq(h.get_statuses().size(), 1, "from the start")
+	assert_true(picture.material is ShaderMaterial, "seen")
+
+
+func test_setup_warnings() -> void:
+	var h := _hurtbox()
+	assert_eq(Array(h.get_setup_warnings()), [], "ready to use as it is")
+	h.touch_damage = 1.0
+	assert_eq(Array(h.get_setup_warnings()), ["touch_damage is set, but collision_mask is empty: choose the layers of whom it hurts by touching."])
+	h.collision_mask = 2
+	h.monitoring = false
+	h.collision_layer = 0
+	assert_eq(Array(h.get_setup_warnings()), ["touch_damage is set, but monitoring is off: it notices nobody.", "collision_layer is empty: no bullet can hit it."])

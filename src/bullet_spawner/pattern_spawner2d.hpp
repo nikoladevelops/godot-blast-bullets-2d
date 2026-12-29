@@ -662,6 +662,8 @@ public:
 	int get_burst_shots_left() const;
 
 	double time_scale = 1.0;
+	// How fast whoever carries this gun can shoot (its statuses: StatusCarrier2D).
+	double status_fire_rate = 1.0;
 	bool time_scale_affects_volleys = true;
 	// Everything this spawner fired runs on this too (the spawner itself does
 	// not): 0 freezes its bullets in place while it keeps moving and firing.

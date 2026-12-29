@@ -46,7 +46,7 @@ double LaserTuning2D::scaled(double value, double scale) {
 }
 
 bool LaserTuning2D::operator==(const LaserTuning2D &o) const {
-	return width_scale == o.width_scale && length_scale == o.length_scale && speed_scale == o.speed_scale && charge_time_scale == o.charge_time_scale && active_time_scale == o.active_time_scale && hit_rate_scale == o.hit_rate_scale && extra_pierces == o.extra_pierces && extra_chain_jumps == o.extra_chain_jumps && extra_reflections == o.extra_reflections && reflect_mask == o.reflect_mask && custom_data_id == o.custom_data_id;
+	return width_scale == o.width_scale && length_scale == o.length_scale && speed_scale == o.speed_scale && charge_time_scale == o.charge_time_scale && active_time_scale == o.active_time_scale && hit_rate_scale == o.hit_rate_scale && damage_scale == o.damage_scale && extra_pierces == o.extra_pierces && extra_chain_jumps == o.extra_chain_jumps && extra_reflections == o.extra_reflections && reflect_mask == o.reflect_mask && custom_data_id == o.custom_data_id;
 }
 
 LaserModifierSum2D LaserModifierSum2D::of(const Array &modifiers) {
@@ -61,11 +61,8 @@ LaserModifierSum2D LaserModifierSum2D::of(const Array &modifiers) {
 		scale_modifier_by(sum.laser.width_scale, each->width_scale);
 		scale_modifier_by(sum.laser.length_scale, each->length_scale);
 		scale_modifier_by(sum.laser.speed_scale, each->speed_scale);
-		if (each->charge_time_scale == 0.0) {
-			sum.laser.charge_time_scale = 0.0; // fires at once, whatever the others say
-		} else if (sum.laser.charge_time_scale > 0.0) {
-			scale_modifier_by(sum.laser.charge_time_scale, each->charge_time_scale);
-		}
+		scale_modifier_down_to_0(sum.laser.charge_time_scale, each->charge_time_scale); // 0 fires at once
+		scale_modifier_down_to_0(sum.laser.damage_scale, each->damage_scale);
 		scale_modifier_by(sum.laser.active_time_scale, each->active_time_scale);
 		scale_modifier_by(sum.laser.hit_rate_scale, each->hit_rate_scale);
 		sum.laser.extra_pierces += each->extra_pierces;

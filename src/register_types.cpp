@@ -10,6 +10,9 @@
 // Shared
 #include "attachments/bullet_attachment2d.hpp"
 #include "bullet_spawner/laser_spawner2d.hpp"
+#include "combat/bullet_explosion2d.hpp"
+#include "combat/bullet_hurtbox2d.hpp"
+#include "combat/bullet_status2d.hpp"
 #include "core/cached_string_names2d.hpp"
 #include "data/bullet_curves_data2d.hpp"
 #include "data/bullet_emitter_data2d.hpp"
@@ -161,6 +164,8 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(LookSatellites2D)
 	GDREGISTER_CLASS(LookBurst2D)
 	GDREGISTER_CLASS(BulletLook2D)
+	GDREGISTER_CLASS(BulletStatus2D)
+	GDREGISTER_CLASS(BulletExplosion2D)
 	GDREGISTER_CLASS(BulletPickupData2D)
 	GDREGISTER_CLASS(VolleyPoolKey2D)
 	GDREGISTER_CLASS(BulletAttachment2D)
@@ -170,6 +175,7 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	// its static methods and enums are what GDScript uses.
 	GDREGISTER_ABSTRACT_CLASS(BulletPatterns2D)
 	GDREGISTER_CLASS(BulletFactory2D)
+	GDREGISTER_CLASS(BulletHurtbox2D)
 	GDREGISTER_CLASS(BulletFormation2D)
 	GDREGISTER_CLASS(BulletZone2D)
 	GDREGISTER_CLASS(BulletTurret2D)

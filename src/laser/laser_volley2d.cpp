@@ -552,6 +552,22 @@ void LaserVolley2D::set_width_scale(double value) {
 	request_redraw();
 }
 
+void LaserVolley2D::set_damage_scale(double value) {
+	if (reject_stale_handle("set_damage_scale")) {
+		return;
+	}
+	if (!is_finite_real2d(value) || value < 0.0) {
+		UtilityFunctions::push_error("set_damage_scale: damage_scale must be finite and >= 0, keeping the old value.");
+		return;
+	}
+	own_damage_scale = value;
+}
+
+double LaserVolley2D::get_damage_factor() const {
+	const double both = own_damage_scale * tuning.damage_scale;
+	return is_finite_real2d(both) ? both : own_damage_scale;
+}
+
 void LaserVolley2D::set_lightning_color(const Color &value) {
 	if (reject_stale_handle("set_lightning_color")) {
 		return;
@@ -567,6 +583,7 @@ void LaserVolley2D::set_lightning_color(const Color &value) {
 void LaserVolley2D::forget_own_settings() {
 	own_time_scale = 1.0;
 	own_width_scale = 1.0;
+	own_damage_scale = 1.0;
 	own_lightning_color = Color(0.0f, 0.0f, 0.0f, 0.0f);
 	tuning = LaserTuning2D();
 }
@@ -1593,6 +1610,8 @@ void LaserVolley2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_modifiers", "modifiers"), &LaserVolley2D::set_modifiers);
 	ClassDB::bind_method(D_METHOD("get_width_scale"), &LaserVolley2D::get_width_scale);
 	ClassDB::bind_method(D_METHOD("set_width_scale", "width_scale"), &LaserVolley2D::set_width_scale);
+	ClassDB::bind_method(D_METHOD("get_damage_scale"), &LaserVolley2D::get_damage_scale);
+	ClassDB::bind_method(D_METHOD("set_damage_scale", "damage_scale"), &LaserVolley2D::set_damage_scale);
 	ClassDB::bind_method(D_METHOD("get_lightning_color"), &LaserVolley2D::get_lightning_color);
 	ClassDB::bind_method(D_METHOD("set_lightning_color", "lightning_color"), &LaserVolley2D::set_lightning_color);
 	ClassDB::bind_method(D_METHOD("debug_check_invariants"), &LaserVolley2D::debug_check_invariants);
@@ -1608,6 +1627,7 @@ void LaserVolley2D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "anchor", PROPERTY_HINT_NODE_TYPE, "Node2D", PROPERTY_USAGE_NONE), "set_anchor", "get_anchor");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "time_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_time_scale", "get_time_scale");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "width_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_width_scale", "get_width_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "damage_scale", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_damage_scale", "get_damage_scale");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "lightning_color", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_lightning_color", "get_lightning_color");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "active_time_left", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_active_time_left", "get_active_time_left");
 	ADD_PROPERTY(PropertyInfo(Variant::NIL, "custom_data", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NIL_IS_VARIANT), "set_custom_data", "get_custom_data");
