@@ -1609,7 +1609,7 @@
 			<return type="Dictionary" />
 			<param index="0" name="bullet_index" type="int" />
 			<description>
-				Returns what the look knows of a bullet: [code]step[/code] (the way of its last tick), [code]wake[/code] (its eased velocity), [code]clock_sec[/code], [code]seed[/code], [code]steady[/code] (0 to 1: how evenly it turns; 0 after a bounce or a sudden turn) and [code]is_old[/code]. Empty without a look.
+				Returns what the look knows of a bullet: [code]step[/code] (the way of its last tick), [code]wake[/code] (its eased velocity), [code]clock_sec[/code], [code]seed[/code], [code]has_path[/code] (whether the look remembers where it flew, for tails and what is left in the air) and [code]is_old[/code]. Empty without a look.
 			</description>
 		</method>
 		<method name="debug_get_bullet_shape_transform" qualifiers="const">
@@ -1676,6 +1676,14 @@
 			<return type="String" />
 			<description>
 				Debug/test helper: [code]"active"[/code], [code]"parked"[/code] or [code]"pooled"[/code].
+			</description>
+		</method>
+		<method name="debug_get_look_path_place" qualifiers="const">
+			<return type="Vector2" />
+			<param index="0" name="bullet_index" type="int" />
+			<param index="1" name="sec_ago" type="float" />
+			<description>
+				Debug/test helper: where a dressed bullet was [param sec_ago] seconds of its own time ago, exactly as the shader of its look reads it: tails lie along these places, smoke and sparks stay at them. The bullet's own place when its look leaves nothing behind.
 			</description>
 		</method>
 		<method name="debug_get_orbiting_info" qualifiers="const">

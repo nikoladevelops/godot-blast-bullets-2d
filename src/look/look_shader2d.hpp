@@ -28,9 +28,10 @@ struct LookFeatures2D {
 	int own_textures = 0;
 	int gradient_mode = 0; // BulletLook2D.GradientMode, 0 while baked into the rows
 	bool hue = false;
+	bool leaves_behind = false; // a tail, or particles that stay in the world: it knows its path
 
 	std::pair<uint64_t, uint64_t> key() const {
-		return { pictures, (uint64_t)kinds | (uint64_t)mode << 8 | (uint64_t)layers << 16 | (uint64_t)own_textures << 32 | (uint64_t)gradient_mode << 40 | (uint64_t)hue << 48 };
+		return { pictures, (uint64_t)kinds | (uint64_t)mode << 8 | (uint64_t)layers << 16 | (uint64_t)own_textures << 32 | (uint64_t)gradient_mode << 40 | (uint64_t)hue << 48 | (uint64_t)leaves_behind << 49 };
 	}
 };
 

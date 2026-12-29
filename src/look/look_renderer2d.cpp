@@ -40,13 +40,22 @@ void LookStage2D::read(LookLibrary2D &library, const LookPaint2D::TextureBake &b
 	look->collect_layers(plans);
 	flight.paint(plans, look->get_coloring(), LookFeatures2D::FLIGHT, library, bake);
 	flight.material->set_shader_parameter("bb_art", art);
+	if (flight.streams_sec != paths_window) {
+		paths_window = flight.streams_sec;
+		afterglow.clear(); // what it left lies on the old paths
+		paths.set_window(paths_window);
+	}
 	// Only what streams leaves something behind: a bullet of bodies alone is
 	// gone at once.
 	leaves_afterglow = look->get_afterglow() && std::any_of(plans.begin(), plans.end(), [](const LookLayerPlan2D &plan) { return plan.kind != LookLayerPlan2D::BODY; });
 	if (leaves_afterglow) {
 		afterglow.paint.paint(plans, look->get_coloring(), LookFeatures2D::AFTERGLOW, library, bake);
 		afterglow.paint.material->set_shader_parameter("bb_art", art);
+		afterglow.paint.material->set_shader_parameter("bb_path_rate", paths.get_rate());
 	}
+	flight.material->set_shader_parameter("bb_path_rate", paths.get_rate());
+	paths.samplers = leaves_afterglow ? std::vector<RID>{ flight.material->get_rid(), afterglow.paint.material->get_rid() } : std::vector<RID>{ flight.material->get_rid() };
+	paths.show_to_samplers();
 
 	std::vector<std::unique_ptr<LookBurstStage2D>> old = std::move(bursts);
 	bursts.clear();
@@ -192,6 +201,13 @@ void LookRenderer2D::upkeep(const LookPaint2D::TextureBake &bake) {
 
 void LookRenderer2D::hand_over(const Transform2D &world) {
 	each_ghosts([&](LookGhosts2D &ghosts) { ghosts.update(world, clock_sec); });
+	upload_paths();
+}
+
+void LookRenderer2D::upload_paths() {
+	for (const std::shared_ptr<LookStage2D> &stage : stages) {
+		stage->paths.upload();
+	}
 }
 
 void LookRenderer2D::draw_between(double back) {
@@ -199,7 +215,11 @@ void LookRenderer2D::draw_between(double back) {
 	RenderingServer *rs = RenderingServer::get_singleton();
 	for (const std::shared_ptr<LookStage2D> &stage : stages) {
 		if (stage.use_count() > 1) {
-			rs->material_set_param(stage->flight.material->get_rid(), "bb_back", back);
+			const RID material = stage->flight.material->get_rid();
+			rs->material_set_param(material, "bb_back", back);
+			if (stage->paths.is_used()) {
+				rs->material_set_param(material, "bb_step_sec", last_step_sec);
+			}
 		}
 	}
 	each_ghosts([&](LookGhosts2D &ghosts) { ghosts.set_now(clock_sec - last_step_sec * back); });
@@ -211,9 +231,20 @@ bool LookRenderer2D::has_ghosts() const {
 	return any;
 }
 
+bool LookRenderer2D::debug_paths_add_up(const std::unordered_map<const LookStage2D *, int> &flying) const {
+	return std::all_of(stages.begin(), stages.end(), [&](const std::shared_ptr<LookStage2D> &stage) {
+		const auto held = flying.find(stage.get());
+		return stage->paths.count() == stage->afterglow.count_paths() + (held == flying.end() ? 0 : held->second);
+	});
+}
+
 Dictionary LookRenderer2D::describe() const {
 	int ghosts = 0;
 	int blocks = 0;
+	int paths = 0;
+	for (const std::shared_ptr<LookStage2D> &stage : stages) {
+		paths += stage->paths.count();
+	}
 	Array drawn;
 	each_ghosts([&](LookGhosts2D &some) {
 		ghosts += some.count();
@@ -226,6 +257,7 @@ Dictionary LookRenderer2D::describe() const {
 	out["shaders"] = library->shader_count();
 	out["ghosts"] = ghosts;
 	out["ghost_blocks"] = blocks;
+	out["paths"] = paths;
 	out["drawn"] = drawn;
 	out["now_sec"] = clock_sec;
 	out["back"] = drawn_back;

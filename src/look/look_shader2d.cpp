@@ -13,8 +13,11 @@
 //                        four floats and never reads the third of either). A
 //                        ghost (afterglow, burst): its birth on the ghosts'
 //                        clock and a number of its own.
-//   INSTANCE_CUSTOM      its wake (its velocity eased over LOOK_WAKE_SEC2D),
-//                        its clock, its seed and how steadily it turns
+//   INSTANCE_CUSTOM      zw its clock and its seed; xy its wake (its velocity
+//                        eased over LOOK_WAKE_SEC2D), or, for a look that
+//                        leaves something behind, where to find its path
+//                        (look/look_paths2d.hpp): tails bend along it, smoke
+//                        stays where it was left
 #include "look/look_shader2d.hpp"
 
 #include "look/look_layer2d.hpp"
@@ -64,6 +67,11 @@ uniform vec4 bb_flash = vec4(0.15, 0.6, 1.4, 0.0);   // seconds, from, to
 #else
 uniform float bb_back = 0.0;       // the part of the last tick still to be shown
 #endif
+#ifdef BB_PATHS
+uniform sampler2DArray bb_paths : filter_nearest, repeat_disable;
+uniform int bb_path_rate = 30;     // places per second
+uniform float bb_step_sec = 0.0;   // the world's last tick
+#endif
 uniform float bb_art = 0.0;        // how far the bullet's own texture is turned from its flight
 
 #ifdef BB_NOISE
@@ -112,24 +120,55 @@ vec2 look_turned(vec2 v, float angle) {
 	return bb_turned(v, angle);
 }
 
-// Where the bullet was `a` seconds ago, seen from where it is, and how fast it
-// flew then. `steady` 1: the bullet turns evenly, its past is an arc (how far the
-// wake lags says how tight). 0: a straight flight or a sudden turn (a bounce),
-// its past leads into the wake.
-vec2 bb_past(vec2 now, vec2 wake, float steady, float a, out vec2 flight) {
-	float ahead = dot(now, wake);
-	float turn = ahead > 0.0 ? (now.y * wake.x - now.x * wake.y) / ahead / BB_WAKE * steady : 0.0;
-	if (abs(turn) > 0.2) {
-		float s = sin(turn * a);
-		float c = cos(turn * a);
-		vec2 aside = vec2(now.y, -now.x);
-		flight = now * c + aside * s;
-		return -(now * s + aside * (1.0 - c)) / turn;
-	}
-	float mixed = clamp(a / (3.0 * BB_WAKE), 0.0, 1.0);
-	flight = mix(now, wake, mixed);
-	return -(a < 3.0 * BB_WAKE ? mix(now, wake, mixed * 0.5) * a : (now + wake) * 1.5 * BB_WAKE + wake * (a - 3.0 * BB_WAKE));
+#ifdef BB_PATHS
+struct BbPath {
+	ivec2 texel;
+	int shift;      // the layer its ring begins at
+	bool is_mended; // it jumped: an older path is still in the ring
+	float start;    // on its clock
+	vec2 head;      // where it is ...
+	float clock;    // ... at the end of the last tick
+};
+
+vec2 bb_place(BbPath path, int k) {
+	return texelFetch(bb_paths, ivec3(path.texel, (k + path.shift) & 31), 0).rg;
 }
+
+// Where the bullet was at a moment of its clock, and how fast it flew (px/s):
+// a smooth line through the places it noted (LookPaths2D::place_at is this one
+// on the CPU).
+vec2 bb_flown(BbPath path, float moment, out vec2 speed) {
+	float rate = float(bb_path_rate);
+	float end = path.clock * rate;
+	// The clock comes as a half float: the newest place counts once it is there
+	// for certain, the oldest one no longer.
+	int last = int(floor(end - 0.08));
+	int first = max(int(floor(path.start * rate)), last - 30);
+	last = max(last, first);
+	vec2 tip = path.head;
+	if (path.is_mended && moment < path.start) { // left before the jump
+		first = last - 30;
+		last = max(int(floor(path.start * rate)) - 1, first);
+		end = float(last);
+		tip = bb_place(path, last);
+	}
+	float at = clamp(moment * rate, float(first), end);
+	int k = min(int(floor(at)), last);
+	bool to_tip = k >= last;
+	float h = to_tip ? max(end - float(k), 0.01) : 1.0;
+	vec2 p0 = bb_place(path, k);
+	vec2 p1 = to_tip ? tip : bb_place(path, k + 1);
+	vec2 line = (p1 - p0) / h;
+	vec2 m0 = k > first ? (p1 - bb_place(path, k - 1)) / (h + 1.0) : line;
+	vec2 m1 = to_tip ? line * 2.0 - m0 : (k + 1 < last ? (bb_place(path, k + 2) - p0) * 0.5 : (tip - p0) / (end - float(k)));
+	float u = clamp((at - float(k)) / h, 0.0, 1.0);
+	vec2 a = m0 * h;
+	vec2 b = m1 * h;
+	vec2 d = p1 - p0;
+	speed = (a + ((d * 3.0 - a * 2.0 - b) * 2.0 + (a + b - d * 2.0) * 3.0 * u) * u) / h * rate;
+	return p0 + (a + (d * 3.0 - a * 2.0 - b + (a + b - d * 2.0) * u) * u) * u;
+}
+#endif
 )glsl";
 
 const char *const VERTEX_START = R"glsl(
@@ -176,10 +215,24 @@ void vertex() {
 	uint seed = uint((bits >> 5) & 15) + (INSTANCE_CUSTOM.z < 0.0 ? 16u : 0u) + (((part >> 23u) - 127u) & 15u) * 32u;
 	float clock = float(bits & 31) + uintBitsToFloat((part & 0x7FFFFFu) | 0x3F800000u) - 1.0;
 	vec2 wake = INSTANCE_CUSTOM.xy;
+#ifdef BB_PATHS
+	uint halves = packHalf2x16(INSTANCE_CUSTOM.xy);
+	int code = int((halves & 65535u) - 1024u) | int((halves >> 16u) - 1024u) << 14;
+	BbPath path;
+	path.texel = ivec2(code & 255, (code & 0x3FFFFF) >> 8);
+	path.shift = (code >> 22) & 31;
+	path.is_mended = ((code >> 27) & 1) == 1;
+	vec2 begun = texelFetch(bb_paths, ivec3(path.texel, 32), 0).rg;
+	path.start = begun.x;
+	path.head = head;
+	path.clock = clock;
+	float lag = min(BB_WAKE, clock - path.start);
+	vec2 flown_at;
+	wake = lag > 0.004 ? (head - bb_flown(path, clock - lag, flown_at)) / lag : vec2(0.0);
+#endif
 #ifdef BB_GHOST
 	float since = max(bb_now_sec - MODEL_MATRIX[2].x, 0.0);
 	vec2 now = wake;
-	const float steady = 0.0;
 	seed += uint(MODEL_MATRIX[2].y + 0.5) * 512u; // a turned canvas item leaves it a hair off
 	#ifndef BB_BURST
 	clock += since;
@@ -190,10 +243,15 @@ void vertex() {
 	#endif
 #else
 	const float since = 0.0;
-	float steady = float(bits >> 9) / 3.0;
 	vec2 step_px = MODEL_MATRIX[2].xy;
 	vec2 now = wake;
 	float moved = length(step_px);
+	#ifdef BB_PATHS
+	if (moved > 0.0001) {
+		now = step_px / moved * max(length(wake), 1.0);
+	}
+	clock = max(clock - bb_step_sec * begun.y * bb_back, 0.0); // its own slow motion included
+	#else
 	float wake_speed = length(wake);
 	if (moved > 0.0001 && wake_speed > 0.0001) {
 		// On a circle the eased velocity is shorter by just this lag.
@@ -202,8 +260,16 @@ void vertex() {
 		// The tick as the bullet lived it (its own slow motion included).
 		clock = max(clock - min(moved / length(now), 0.1) * bb_back, 0.0);
 	}
+	#endif
 	head -= step_px * bb_back;
 #endif
+	#ifdef BB_PATHS
+		#ifdef BB_GHOST
+	float drawn_clock = path.clock;
+		#else
+	float drawn_clock = clock;
+		#endif
+	#endif
 	unit *= bb_look.x;
 	vec4 dice = bb_roll(uvec4(seed, uint(l), 3u, 1u));
 #ifdef BB_HUE
@@ -218,12 +284,17 @@ const char *const VERTEX_TAIL = R"glsl(
 #ifdef BB_HAS_TAIL
 	if (kind.x == 1) {
 		float along = (float(quad) + corner.x) / float(kind.z);
-		float long_sec = min(size.x * unit / max(length(wake), 1.0), is_old ? 1.0 : min(clock, 1.0));
+		float long_sec = min(size.x * unit / max(length(wake), 1.0), clamp(path.clock - path.start, 0.0, 1.0));
 		float rest_sec = long_sec - since;
 		shown = shown && rest_sec > 0.0;
 		vec2 flight;
-		vec2 spot = bb_past(now, wake, steady, along * max(rest_sec, 0.0), flight);
-		vec2 dir = flight / max(length(flight), 0.0001);
+		vec2 spot = bb_flown(path, max(drawn_clock - along * max(rest_sec, 0.0), path.start), flight);
+	#ifndef BB_GHOST
+		// Between two ticks the bullet is drawn on a straight line: its tail
+		// begins at the bullet all the same.
+		spot += (head - bb_flown(path, max(drawn_clock, path.start), flown_at)) * (1.0 - along) * (1.0 - along);
+	#endif
+		vec2 dir = length(flight) > 0.01 ? flight / length(flight) : front;
 		vec2 aside = vec2(-dir.y, dir.x);
 		float gone = clamp((along * max(rest_sec, 0.0) + since) / max(long_sec, 0.0001), 0.0, 1.0);
 		float sway = own.y * sin(gone * own.z - clock * own.w + more.x) * smoothstep(0.0, 0.25, gone);
@@ -235,7 +306,7 @@ const char *const VERTEX_TAIL = R"glsl(
 	#ifdef BB_GHOST
 		half_width *= mix(1.0, smoothstep(0.0, 0.35, along), clamp(since * 12.0, 0.0, 1.0)); // nothing pushes the tip any more
 	#endif
-		VERTEX = head + spot + aside * (sway * unit + (corner.y * 2.0 - 1.0) * half_width);
+		VERTEX = spot + aside * (sway * unit + (corner.y * 2.0 - 1.0) * half_width);
 		bb_at = vec2(gone, corner.y * 2.0 - 1.0);
 		bb_shade = vec2(gone, 0.0);
 		bb_tint = vec4(1.0);
@@ -264,21 +335,29 @@ const char *const VERTEX_PARTICLES = R"glsl(
 	#endif
 		vec4 r = bb_roll(uvec4(seed, n, round_id, 1u + uint(l) * 8u));
 		vec4 q = bb_roll(uvec4(seed, n, round_id, 2u + uint(l) * 8u));
+	#ifdef BB_PATHS
+		// It stays where it was left, and leaves the way the bullet flew then.
+		vec2 flight;
+		vec2 left_at = bb_flown(path, drawn_clock + since - age, flight);
+		vec2 ahead = mix(flight, now, more.w);
+		vec2 nose = length(ahead) > 0.01 ? ahead / length(ahead) : front;
+	#elif defined(BB_BURST)
+		vec2 nose = front;
+	#else
 		vec2 nose = length(now) > 0.0001 ? now / length(now) : front;
-	#ifdef BB_BURST
-		nose = front;
 	#endif
 		vec2 out_dir = bb_turned(nose, own.z + own.w * (r.z - 0.5));
 		vec2 motion = out_dir * own.y * (0.4 + 0.6 * r.w) * unit;
 		float flown = more.z > 0.0 ? (1.0 - exp(-more.z * age)) / more.z : age;
 		vec2 offset = bb_turned(bb_turned(vec2(1.0, 0.0), r.x * TAU) * sqrt(r.y) * own.x * unit, turn.x * age);
 	#ifdef BB_BURST
-		vec2 way = wake * more.w * flown;
+		vec2 from = head + wake * more.w * flown;
+	#elif defined(BB_PATHS)
+		vec2 from = mix(left_at, head + wake * since, more.w);
 	#else
-		vec2 flight;
-		vec2 way = bb_past(now, wake, steady, max(age - since, 0.0), flight) * (1.0 - more.w) + wake * more.w * since;
+		vec2 from = head + wake * since;
 	#endif
-		center = head + way + offset + motion * flown + more.xy * unit * age * age * 0.5;
+		center = from + offset + motion * flown + more.xy * unit * age * age * 0.5;
 		float px = mix(size.x, size.y, age01) * (1.0 + size.z * (q.x * 2.0 - 1.0)) * unit;
 		px *= smoothstep(0.0, max(turn.w, 0.0001), age01);
 		float angle = q.y * TAU;
@@ -670,6 +749,7 @@ String look_shader_code2d(const LookFeatures2D &features, const LookOwnCode2D &o
 			1ull << LookLayer2D::PICTURE_ELECTRIC | 1ull << LookLayer2D::PICTURE_DARK |
 			1ull << LookLayer2D::PICTURE_BOULDER | 1ull << LookLayer2D::PICTURE_SAND;
 	const bool tail = (features.kinds & 1 << LookLayerPlan2D::TAIL) != 0;
+	const bool paths = features.leaves_behind && features.mode != LookFeatures2D::BURST;
 
 	String code = "shader_type canvas_item;\nrender_mode unshaded, blend_premul_alpha, skip_vertex_transform;\n";
 	const auto define = [&code](const char *name, int value) {
@@ -688,6 +768,9 @@ String look_shader_code2d(const LookFeatures2D &features, const LookOwnCode2D &o
 	}
 	if ((features.pictures & noisy) || tail || !own.is_empty()) {
 		define("BB_NOISE", 1);
+	}
+	if (paths) {
+		define("BB_PATHS", 1);
 	}
 	if (features.hue) {
 		define("BB_HUE", 1);

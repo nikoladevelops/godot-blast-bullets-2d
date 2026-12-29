@@ -107,7 +107,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 319 files / 3883 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 320 files / 3894 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -3122,18 +3122,28 @@ plain bullet.
 | Own code | `look/look_own_code2d.*`, `settle_shader` in `look_paint2d.cpp` | the user's `ShaderInclude`s (`look_picture` per layer, `look_color` / `look_move` per look): kept apart by `#define`s, uniforms of one name shared, every global of ours starts with `bb_` / `BB_`, every local of ours is renamed behind them. A shader without uniforms did not compile (headless too): the piece at fault is found alone, reported once, remembered (`give_up_on`) and left out |
 | Paint | `look/look_paint2d.*` | plans + coloring -> one `ArrayMesh` (all quads) and one `ShaderMaterial`; both objects survive every edit, so whatever draws with them follows live |
 | Factory | `look/look_renderer2d.*`, `factory/bullet_factory2d_look.cpp` | `LookStage2D` per look (and turn of the texture), shared by its volleys; `LookGhosts2D` (`look_ghosts2d.*`): bursts and afterglow, blocks of up to 1024 in one MultiMesh, written once and aged by the shader; a clock of their own (bullet time); stages nobody used for 1200 sweeps are dropped |
-| Volley | `look/volley_look2d.hpp`, `bullet_volley/bullet_volley2d_look.cpp` | 32 bytes per bullet; `worn` (null = no look) is all a plain volley ever tests |
+| Paths | `look/look_paths2d.*` | `LookPaths2D`, one per `LookStage2D` that leaves something behind (a tail, particles with `follow` < 1): where every bullet really flew, 32 places on even moments of its own clock, a row per bullet in a texture array. A layer is one moment of all rows, so a tick uploads a layer or two. What a gone bullet left in the air (afterglow) takes its row over. `place_at` is the CPU twin of the shader's `bb_place` |
+| Volley | `look/volley_look2d.hpp`, `bullet_volley/bullet_volley2d_look.cpp` | 36 bytes per bullet; `worn` (null = no look) is all a plain volley ever tests |
 
 Rules and facts:
 - Per bullet the shader gets: its axes as long as `texture_size`, its place, the
   way of its last tick (in the two floats of a 2D instance Godot fills but never
-  reads: `MODEL_MATRIX[2].xy`, both renderers, 4.5 to 4.8), its eased velocity,
-  clock (starts over at 32 s: `is_old`), its dice (one of `LOOK_SEEDS2D` = 512)
-  and how evenly it turns (`steady`: 0 right after a corner, so a tail does not
-  swing around). Never `INSTANCE_ID`: a y-sorted bullet has another number in
+  reads: `MODEL_MATRIX[2].xy`, both renderers, 4.5 to 4.8), its path (a code of
+  28 bits in two half floats, read with `packHalf2x16`) or, for a look that
+  leaves nothing behind, its eased velocity, its clock (starts over at 32 s:
+  `is_old`) and its dice (one of `LOOK_SEEDS2D` = 512).
+  Never `INSTANCE_ID`: a y-sorted bullet has another number in
   every row (§40). The Compatibility renderer keeps INSTANCE_CUSTOM as HALF
   floats: whole numbers up to 2048 only, so clock and dice share the last two
   numbers (`look_instance2d.hpp` packs them).
+- What a bullet leaves behind lies on the way it FLEW, never on one worked out
+  from its velocity: guessed from an even turn, the smoke of a homing missile
+  hung in the air in a wide wrong curve and swung around with every correction.
+  Newest sample: the shader counts a sample only once the bullet's clock is
+  surely past it (`floor(end - 0.08)`); one frame with an unwritten one smears
+  the tail across the screen. A teleport starts a new path (`jump`): nothing is
+  drawn between the two places. `tools/showcase/trail_pixels.gd` proves it in a
+  window (every painted trail pixel lies on the flown way, both renderers).
 - A velocity becomes a wake only through `wake_of2d` (60000 px/s at most, same
   direction): half floats end at 65504 and the squares of absurd speeds leave float32.
 - Interpolation is one uniform per look and frame (`back`); only bullets whose
@@ -3173,7 +3183,8 @@ Rules and facts:
   `laser_looks.gd` and `weapons.gd` next to it do it for beams and weapons.
 
 Tests: `test_project/tests/look/` (`test_look_shaders`: every picture in every
-layer compiles, own code), the `look` feature of FeatureMix, the chaos
+layer compiles, own code; `test_look_paths`: the remembered way against the
+flown one), the `look` feature of FeatureMix, the chaos
 fuzz, the API storm. New layer property = a row in its `.inc`, a number in
 `plan()`, its use in the shader. A class of Godot's used for the first time must
 be in `build_profiles/build_profile.json` (its header is generated from it).

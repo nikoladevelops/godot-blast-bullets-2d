@@ -3,6 +3,7 @@
 
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "sprite/frame_image2d.hpp"
@@ -35,11 +36,32 @@ std::shared_ptr<LookStage2D> BulletFactory2D::look_stage_for(const Ref<BulletLoo
 	return look_renderer().stage_for(look, art, [&](const Ref<Texture2D> &texture) { return frame_cache.drawable(texture, reader); });
 }
 
-void BulletFactory2D::look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost) {
+bool BulletFactory2D::look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost) {
 	Node2D *container = sprite_effects_container.get();
 	if (container != nullptr && looks != nullptr) { // a script may have freed it: the next look brings a new one
-		ghosts.add(container, ghost, looks->now_sec());
 		touch_y_sort();
+		return ghosts.add(container, ghost, looks->now_sec());
+	}
+	return false;
+}
+
+double BulletFactory2D::look_step_sec() const {
+	return looks != nullptr ? looks->step_sec() : 0.0;
+}
+
+// Places bullets noted reach Godot at the end of the sweep, or of the frame
+// outside one (a shot, a teleport).
+void BulletFactory2D::look_paths_changed() {
+	if (!sweep_running && !paths_upload_queued) {
+		paths_upload_queued = true;
+		callable_mp_safe(this, &BulletFactory2D::look_upload_paths).call_deferred();
+	}
+}
+
+void BulletFactory2D::look_upload_paths() {
+	paths_upload_queued = false;
+	if (looks != nullptr) {
+		looks->upload_paths();
 	}
 }
 

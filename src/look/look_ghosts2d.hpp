@@ -3,6 +3,7 @@
 #include "core/fx_shard2d.hpp"
 #include "look/look_instance2d.hpp"
 #include "look/look_paint2d.hpp"
+#include "look/look_paths2d.hpp"
 
 #include <godot_cpp/variant/packed_float32_array.hpp>
 
@@ -21,8 +22,9 @@ class YSortStage2D;
 class LookGhosts2D {
 public:
 	LookPaint2D paint;
+	LookPaths2D *paths = nullptr; // where the bullets flew that leave these ghosts
 
-	void add(CanvasItem *parent, const LookGhost2D &ghost, double now_sec);
+	bool add(CanvasItem *parent, const LookGhost2D &ghost, double now_sec);
 	// Hands what is new to Godot and puts blocks away that are over. `world`
 	// is where the parent stands: ghosts stay where they were left.
 	void update(const Transform2D &world, double now_sec);
@@ -32,6 +34,7 @@ public:
 	bool is_empty() const { return used_blocks == 0; }
 	int count() const; // slots taken by ghosts that may still be seen
 	int block_count() const { return (int)blocks.size(); }
+	int count_paths() const; // held for them
 	Array describe() const;
 	void clear();
 	void turn_clock_back(double by_sec);
@@ -42,6 +45,8 @@ private:
 		PackedFloat32Array floats;
 		std::vector<float> offsets; // each ghost's y_sort_offset
 		std::vector<double> over; // when each is
+		std::vector<uint32_t> path_codes;
+		uint32_t path_epoch = 0;
 		Transform2D world;
 		int size = 0;
 		int used = 0;
@@ -51,6 +56,7 @@ private:
 	std::vector<std::unique_ptr<Block>> blocks;
 	int used_blocks = 0;
 
+	void let_go_of_paths(Block &block);
 	Block *block_for(CanvasItem *parent, const LookGhost2D &ghost);
 };
 

@@ -5,6 +5,8 @@
 
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <algorithm>
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -22,6 +24,7 @@ LookGhosts2D::Block *LookGhosts2D::block_for(CanvasItem *parent, const LookGhost
 		Block &block = *blocks[i];
 		if (block.item.lost()) { // a script freed the effects container
 			used_blocks -= block.used > 0 ? 1 : 0;
+			let_go_of_paths(block);
 			blocks.erase(blocks.begin() + (ptrdiff_t)i);
 			continue;
 		}
@@ -68,9 +71,9 @@ LookGhosts2D::Block *LookGhosts2D::block_for(CanvasItem *parent, const LookGhost
 	return idle;
 }
 
-void LookGhosts2D::add(CanvasItem *parent, const LookGhost2D &ghost, double now_sec) {
+bool LookGhosts2D::add(CanvasItem *parent, const LookGhost2D &ghost, double now_sec) {
 	if (paint.quads == 0) {
-		return;
+		return false;
 	}
 	Block *block = block_for(parent, ghost);
 	float *out = block->floats.ptrw() + (int64_t)block->used * STRIDE;
@@ -79,12 +82,18 @@ void LookGhosts2D::add(CanvasItem *parent, const LookGhost2D &ghost, double now_
 	out[9] = ghost.color.g;
 	out[10] = ghost.color.b;
 	out[11] = ghost.color.a;
-	write_look_custom2d(out + 12, ghost.wake, ghost.clock_sec, ghost.is_old, ghost.seed, 0);
+	write_look_custom2d(out + 12, ghost.wake, ghost.clock_sec, ghost.is_old, ghost.seed);
+	if (ghost.path != 0) {
+		LookPaths2D::write_code(out + 12, ghost.path);
+		block->path_codes.push_back(ghost.path);
+		block->path_epoch = paths->get_epoch();
+	}
 	block->over_at = now_sec + paint.lasts_sec;
 	block->offsets[(size_t)block->used] = ghost.y_sort_offset;
 	block->over[(size_t)block->used] = block->over_at;
 	++block->used;
 	block->is_new = true;
+	return true;
 }
 
 void LookGhosts2D::draw_y_sorted(YSortStage2D &stage, const TextureSettings2D &settings, double now_sec) const {
@@ -135,6 +144,7 @@ void LookGhosts2D::update(const Transform2D &world, double now_sec) {
 		}
 		if (now_sec >= block.over_at) {
 			block.used = 0;
+			let_go_of_paths(block);
 			block.is_new = false;
 			--used_blocks;
 			block.item.set_visible(false);
@@ -182,7 +192,27 @@ Array LookGhosts2D::describe() const {
 	return rows;
 }
 
+void LookGhosts2D::let_go_of_paths(Block &block) {
+	for (const uint32_t code : block.path_codes) {
+		paths->end(code, block.path_epoch);
+	}
+	block.path_codes.clear();
+}
+
+int LookGhosts2D::count_paths() const {
+	int held = 0;
+	for (const std::unique_ptr<Block> &block : blocks) {
+		if (paths != nullptr && block->path_epoch == paths->get_epoch()) {
+			held += (int)std::count_if(block->path_codes.begin(), block->path_codes.end(), [](uint32_t code) { return code != 0; });
+		}
+	}
+	return held;
+}
+
 void LookGhosts2D::clear() {
+	for (const std::unique_ptr<Block> &block : blocks) {
+		let_go_of_paths(*block);
+	}
 	blocks.clear();
 	used_blocks = 0;
 }

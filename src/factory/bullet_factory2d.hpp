@@ -631,7 +631,11 @@ public:
 	// The look as this factory draws it (no user code).
 	std::shared_ptr<LookStage2D> look_stage_for(const Ref<BulletLook2D> &look, double art);
 	LookRenderer2D &look_renderer();
-	void look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost); // runs no user code
+	bool look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost); // runs no user code
+	double look_step_sec() const; // the bullet world's last tick
+	void look_paths_changed();
+	void look_upload_paths();
+	bool paths_upload_queued = false;
 	bool play_burst(const Ref<LookBurst2D> &burst, const Vector2 &position, double rotation = 0.0, const Vector2 &size = Vector2(32, 32), const Vector2 &velocity = Vector2(), const Color &color = Color(1, 1, 1, 1), int z_index = 0);
 	// play_burst after its checks (user code inside).
 	bool throw_burst(const Ref<LookBurst2D> &burst, const Transform2D &pose, const Vector2 &size, const Vector2 &velocity, const Color &color, int z_index, double y_sort_offset);

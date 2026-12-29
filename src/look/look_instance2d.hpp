@@ -54,13 +54,13 @@ inline constexpr int LOOK_SEEDS2D = 512;
 
 // The Compatibility renderer keeps these four as half floats: ten bits behind
 // the first one, numbers up to 65504. So w holds 1 + the clock's whole seconds
-// (0..31) + 32 x the seed's lowest four bits + 512 x how steadily the bullet
-// turns (0..3), negative once it is older than the clock is long; z holds
+// (0..31) + 32 x the seed's lowest four bits, negative once it is older than
+// the clock is long; z holds
 // 1 + the part of a second, times two to the power of the seed's highest four
 // bits, negative for the one between.
-inline void write_look_custom2d(float *out, const Vector2 &wake, float clock_sec, bool is_old, int seed, int steady) {
+inline void write_look_custom2d(float *out, const Vector2 &wake, float clock_sec, bool is_old, int seed) {
 	const float whole = std::min(std::floor(clock_sec), (float)LOOK_CLOCK_SEC2D - 1.0f);
-	const float w = 1.0f + whole + 32.0f * (float)(seed & 15) + 512.0f * (float)steady;
+	const float w = 1.0f + whole + 32.0f * (float)(seed & 15);
 	// Rounded up to 2 it would be another seed.
 	const float z = std::ldexp(1.0f + std::clamp(clock_sec - whole, 0.0f, 1023.0f / 1024.0f), (seed >> 5) & 15);
 	out[0] = (float)wake.x;
@@ -79,6 +79,7 @@ struct LookGhost2D {
 	float clock_sec = 0.0f;
 	bool is_old = false;
 	int seed = 0;
+	uint32_t path = 0; // of LookPaths2D, handed over by the bullet
 	int number = 0; // makes its dice differ from its neighbors'
 	Color color = Color(1, 1, 1, 1);
 	int z_index = 0;

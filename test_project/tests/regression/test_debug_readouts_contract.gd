@@ -15,6 +15,7 @@ const INDEX_GETTERS := [
 	"debug_get_bullet_flock_neighbors",
 	"debug_get_bullet_flock_info",
 	"debug_get_bullet_look_info",
+	"debug_get_look_path_place",
 	"debug_describe_bullet",
 ]
 

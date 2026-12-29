@@ -20,6 +20,7 @@ struct LookPaint2D {
 	Ref<ShaderMaterial> material;
 	double lasts_sec = 0.0; // a ghost's: until nothing of it is left
 	int quads = 0; // 0: nothing to draw
+	double streams_sec = 0.0; // how long what it leaves behind stays in the air (LookPaths2D)
 
 	// `bake` hands out what a shader may sample for a texture (an
 	// AtlasTexture's own region).

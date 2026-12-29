@@ -2,6 +2,7 @@
 
 #include "look/look_renderer2d.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -16,13 +17,48 @@ struct VolleyLook2D {
 		Vector2 step; // the px it moved in its last tick
 		Vector2 wake; // its velocity, eased
 		float clock_sec = 0.0f; // bullet time, starts over at LOOK_CLOCK_SEC2D
+		uint32_t path = 0; // where it flew (LookPaths2D), 0: its look leaves nothing behind
 		uint16_t seed = 0; // 0..LOOK_SEEDS2D - 1
-		uint8_t steady = 0; // how evenly it turns, 0..3 (3 also in straight flight)
 		bool is_old = false; // its clock has started over
 	};
 	std::shared_ptr<LookStage2D> stage; // null: this life wears no look
 	std::vector<Bullet> bullets;
+	uint32_t path_epoch = 0; // whose paths these are
 	bool turned = false; // a bullet's axes changed in the last tick
+
+	~VolleyLook2D() { end_paths(); }
+	int count_paths() const {
+		if (stage == nullptr || path_epoch != stage->paths.get_epoch()) {
+			return 0;
+		}
+		return (int)std::count_if(bullets.begin(), bullets.end(), [](const Bullet &bullet) { return bullet.path != 0; });
+	}
+	// An edit of the look may void every path: from then on nobody holds one of
+	// the old, their rows are somebody else's.
+	void catch_up_paths() {
+		if (stage != nullptr && path_epoch != stage->paths.get_epoch()) {
+			path_epoch = stage->paths.get_epoch();
+			for (Bullet &bullet : bullets) {
+				bullet.path = 0;
+			}
+		}
+	}
+	void end_path(Bullet &bullet) {
+		catch_up_paths();
+		stage->paths.end(bullet.path, path_epoch);
+		bullet.path = 0;
+	}
+	void end_paths() {
+		if (stage == nullptr) {
+			return;
+		}
+		catch_up_paths();
+		if (stage->paths.is_used()) {
+			for (Bullet &bullet : bullets) {
+				end_path(bullet);
+			}
+		}
+	}
 };
 
 } // namespace BlastBullets2D

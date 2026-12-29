@@ -937,6 +937,7 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 
 	if (look_enabled) {
 		look_begin_bullet(bullet_index);
+		look_begin_path(look->bullets[(size_t)bullet_index]);
 	}
 	draw_bullet(bullet_index);
 	write_trail_instances(bullet_index); // Wake resumes the trail with the bullet (a shard handler is user code)
@@ -1046,7 +1047,7 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 		reset_bullet_runtime_state(bullet_index);
 	}
 
-	look_leave_afterglow(bullet_index);
+	look_bullet_leaves(bullet_index, true);
 	hide_bullet(bullet_index);
 	hide_trail_instances(bullet_index); // Trail dies with its bullet, same frame
 	write_shape_disabled(bullet_index, true);
@@ -1130,9 +1131,7 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 				}
 				look_fire(fx_trigger, i, fx_pose);
 			}
-			if (fx_trigger != EFFECT_ON_DESPAWN) {
-				look_leave_afterglow(i);
-			}
+			look_bullet_leaves(i, fx_trigger != EFFECT_ON_DESPAWN);
 			all_bullets_enabled_set.disable_data(i);
 			--active_bullets_counter;
 			if (active_bullets_counter < 0) {

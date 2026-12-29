@@ -1,8 +1,8 @@
 extends BlastTest
 ## What a volley with a BulletLook2D hands the graphics card, read back from
 ## its MultiMesh: the pose in bullet sizes, the way of the last tick in the two
-## floats Godot leaves unused, and velocity, clock, seed and turning in
-## INSTANCE_CUSTOM. Also the format's life: colors, the pool, set_look in
+## floats Godot leaves unused, and velocity (or its path: test_look_paths.gd),
+## clock and seed in INSTANCE_CUSTOM. Also the format's life: colors, the pool, set_look in
 ## flight, interpolation, teleports, wakes, live edits.
 
 const DT := 1.0 / 60.0
@@ -11,6 +11,13 @@ const TOLERANCE := 0.001
 
 func _look(preset := BulletLook2D.PRESET_ICE_SHARD) -> BulletLook2D:
 	return BulletLook2D.create_preset(preset)
+
+
+## A look that leaves nothing behind: the shader gets the velocity itself.
+func _bodies() -> BulletLook2D:
+	var look := BulletLook2D.new()
+	look.layers = [LookBody2D.new(), LookSatellites2D.new()]
+	return look
 
 
 func _data(n := 4, speed := 300.0, look: BulletLook2D = null) -> BulletVolleyData2D:
@@ -43,7 +50,7 @@ static func _drawn(v: BulletVolley2D, i: int) -> Dictionary:
 		"x": Vector2(buf[b], buf[b + 4]), "y": Vector2(buf[b + 1], buf[b + 5]), "origin": Vector2(buf[b + 3], buf[b + 7]),
 		"step": Vector2(buf[b + 2], buf[b + 6]), "wake": Vector2(buf[c], buf[c + 1]),
 		"clock": fmod(w - 1.0, 32.0) + z - 1.0, "is_old": buf[c + 3] < 0.0,
-		"seed": (int(w - 1.0) / 32) % 16 + (16 if buf[c + 2] < 0.0 else 0) + twos * 32, "steady": int(w - 1.0) / 512,
+		"seed": (int(w - 1.0) / 32) % 16 + (16 if buf[c + 2] < 0.0 else 0) + twos * 32,
 		"color": Color(buf[b + 8], buf[b + 9], buf[b + 10], buf[b + 11]) if stride == 16 else Color.WHITE,
 	}
 
@@ -63,7 +70,7 @@ func test_a_dressed_volley_is_drawn_by_its_look() -> void:
 
 
 func test_every_number_the_shader_gets_is_the_bullets() -> void:
-	var d := _data(3)
+	var d := _data(3, 300.0, _bodies())
 	d.transforms = [Transform2D(0.0, Vector2(10, 20)), Transform2D(0.7, Vector2(50, -20)), Transform2D(-2.0, Vector2(-80, 5))]
 	var v := factory.spawn_volley(d)
 	for i in 3: # before its first tick: standing at the muzzle, ready to fly
@@ -83,7 +90,6 @@ func test_every_number_the_shader_gets_is_the_bullets() -> void:
 		assert_almost_eq(drawn.wake, v.get_bullet_velocity(i), Vector2(0.1, 0.1), "%d: a steady flight" % i)
 		assert_almost_eq(drawn.clock, 6.0 * DT, TOLERANCE, "%d: six ticks old" % i)
 		assert_eq(drawn.seed, v.debug_get_bullet_look_info(i)["seed"], "%d: its dice" % i)
-		assert_eq(drawn.steady, 3, "%d: a straight line is an even turn too" % i)
 
 
 ## Its number in the MultiMesh is no property of a bullet: y-sorted, it is drawn
@@ -106,20 +112,6 @@ func test_a_bullet_keeps_its_own_dice() -> void:
 	for preset in [BulletLook2D.PRESET_FIREBALL, BulletLook2D.PRESET_FROST_ORB, BulletLook2D.PRESET_ICE_SHARD]:
 		var code := (factory.spawn_volley(_data(1, 0.0, _look(preset))).material as ShaderMaterial).shader.code
 		assert_false(code.contains("INSTANCE_ID"), "never by the number")
-
-
-func test_an_even_turn_is_told_from_a_corner() -> void:
-	var d := _data(2, 300.0)
-	d.all_bullet_rotation_data = [H.make_rotation(4.0), H.make_rotation(0.0)] # radians per second
-	d.adjust_direction_based_on_rotation = true
-	var v := factory.spawn_volley(d)
-	step_factory(40)
-	assert_eq(_drawn(v, 0).steady, 3, "a circle: the tail bends along it")
-	v.set_bullet_direction(1, Vector2.UP)
-	step_factory(2)
-	assert_lt(_drawn(v, 1).steady, 3, "a corner: the tail must not swing around")
-	step_factory(40)
-	assert_eq(_drawn(v, 1).steady, 3, "it flies on straight")
 
 
 func test_the_clock_starts_over_and_the_bullet_stays_old() -> void:
@@ -501,4 +493,4 @@ func test_absurd_speeds_never_spoil_the_picture(fired_so_fast: bool = use_parame
 		step_factory(60)
 		var info := v.debug_get_bullet_look_info(0)
 		assert_almost_eq((info["wake"] as Vector2).length(), 100.0, 5.0, "slow again after %s px/s: its wake is that of its speed" % speed)
-		assert_eq(info["steady"], 1.0, "and it flies straight")
+		assert_true(v.debug_get_look_path_place(0, 0.5).is_finite(), "and so is the way it left")

@@ -3,6 +3,7 @@
 #include "look/look_ghosts2d.hpp"
 
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace BlastBullets2D {
@@ -32,6 +33,7 @@ public:
 	Ref<BulletLook2D> look;
 	double art = 0.0; // radians the bullet's texture is turned from its flight
 	LookPaint2D flight;
+	LookPaths2D paths; // where its bullets really flew
 	LookGhosts2D afterglow;
 	bool leaves_afterglow = false;
 	std::vector<std::unique_ptr<LookBurstStage2D>> bursts;
@@ -40,7 +42,10 @@ public:
 	uint32_t serial = 0;
 	uint32_t parameter_serial = 0;
 	uint64_t idle_since = 0;
+	double paths_window = 0.0;
 
+	LookStage2D() { afterglow.paths = &paths; }
+	~LookStage2D() { afterglow.clear(); } // its paths go first
 	void read(LookLibrary2D &library, const LookPaint2D::TextureBake &bake);
 	void read_parameters(); // the user's own uniforms alone: no picture is baked
 	void catch_up(LookLibrary2D &library, const LookPaint2D::TextureBake &bake);
@@ -89,6 +94,8 @@ public:
 	void upkeep(const LookPaint2D::TextureBake &bake);
 	// What was thrown is handed to Godot, what is over is put away.
 	void hand_over(const Transform2D &world);
+	// The places bullets noted since the last time.
+	void upload_paths();
 	// Everything in the air, for a factory that sorts by height.
 	void draw_y_sorted(YSortStage2D &stage, const TextureSettings2D &settings) const {
 		each_ghosts([&](const LookGhosts2D &ghosts) { ghosts.draw_y_sorted(stage, settings, clock_sec); });
@@ -98,9 +105,13 @@ public:
 	double get_back() const { return drawn_back; }
 
 	double now_sec() const { return clock_sec; }
+	double step_sec() const { return last_step_sec; }
 	bool has_ghosts() const; // anything in the air
 	int next_number() { return numbers = (numbers + 1) & 0xFFFF; }
 	Dictionary describe() const;
+	// Every path is somebody's: a flying bullet's (`flying`, per stage) or what
+	// a gone one left in the air.
+	bool debug_paths_add_up(const std::unordered_map<const LookStage2D *, int> &flying) const;
 
 private:
 	std::shared_ptr<LookLibrary2D> library;

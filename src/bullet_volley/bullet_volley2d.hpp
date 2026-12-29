@@ -298,6 +298,7 @@ public:
 	void set_look(const Ref<BulletLook2D> &new_look);
 	Ref<BulletLook2D> get_look() const;
 	Dictionary debug_get_bullet_look_info(int bullet_index) const;
+	Vector2 debug_get_look_path_place(int bullet_index, double sec_ago) const; // as the shader reads it
 	std::unique_ptr<VolleyLook2D> look; // made with the first look
 	LookStage2D *worn = nullptr; // look->stage; null: this life wears none
 	void look_put_on(const Ref<BulletLook2D> &new_look); // dresses the volley (the look was listened to before)
@@ -318,7 +319,8 @@ public:
 	void look_throw_all(int trigger, int bullet_index, const Transform2D &at);
 	void look_throw_timed(double delta);
 	void look_throw(LookBurstStage2D &burst, int bullet_index, const Transform2D &at);
-	void look_leave_afterglow(int bullet_index);
+	void look_bullet_leaves(int bullet_index, bool afterglow);
+	void look_begin_path(VolleyLook2D::Bullet &b);
 	LookGhost2D look_ghost_of(int bullet_index, const Transform2D &at) const;
 	static Vector2 look_quad_size(const BulletVolleyData2D &data);
 	// ---- Y-Sorting (bullet_volley2d_ysort.cpp) ----

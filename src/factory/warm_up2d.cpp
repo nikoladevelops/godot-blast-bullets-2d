@@ -176,7 +176,7 @@ Ref<MultiMesh> one_unseen_bullet(const Ref<Mesh> &mesh) {
 	float *out = floats.ptrw();
 	write_look_pose2d(out, Vector2(NEARLY_NOTHING, 0.0f), Vector2(0.0f, NEARLY_NOTHING), NOWHERE, Vector2());
 	std::fill(out + 8, out + 12, 0.0f); // its color
-	write_look_custom2d(out + 12, Vector2(), 0.0f, false, 0, 0);
+	write_look_custom2d(out + 12, Vector2(), 0.0f, false, 0);
 	bullets->set_buffer(floats);
 	return bullets;
 }

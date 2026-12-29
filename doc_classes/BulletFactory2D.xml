@@ -401,7 +401,7 @@
 		<method name="debug_get_look_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				Returns what the factory draws through looks: [code]looks[/code] (in use), [code]thrown_bursts[/code] (kinds played by [method play_burst]), [code]shaders[/code] (compiled in this session), [code]ghosts[/code] (bursts and afterglows in the air), [code]ghost_blocks[/code] (their draw calls), [code]drawn[/code] and [code]now_sec[/code]. Empty before the first look.
+				Returns what the factory draws through looks: [code]looks[/code] (in use), [code]thrown_bursts[/code] (kinds played by [method play_burst]), [code]shaders[/code] (compiled in this session), [code]ghosts[/code] (bursts and afterglows in the air), [code]ghost_blocks[/code] (their draw calls), [code]paths[/code] (bullets, flying or gone, whose way is remembered for tails and what is left in the air), [code]drawn[/code] and [code]now_sec[/code]. Empty before the first look.
 			</description>
 		</method>
 		<method name="debug_get_pool_bucket">

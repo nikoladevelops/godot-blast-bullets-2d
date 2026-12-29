@@ -325,6 +325,7 @@ void LookPaint2D::paint(const std::vector<LookLayerPlan2D> &all, const LookColor
 
 	quads = 0;
 	lasts_sec = 0.0;
+	streams_sec = 0.0;
 	LookFeatures2D features;
 	features.mode = mode;
 	features.layers = std::max((int)plans.size(), 1);
@@ -332,7 +333,13 @@ void LookPaint2D::paint(const std::vector<LookLayerPlan2D> &all, const LookColor
 	features.hue = coloring.hue_random_degrees != 0.0 || coloring.hue_cycle_degrees != 0.0;
 	for (const LookLayerPlan2D &plan : plans) {
 		features.hue = features.hue || plan.v[LOOK_ROW_LIGHT][2] != 0.0f;
+		if (plan.kind == LookLayerPlan2D::TAIL) {
+			streams_sec = std::max(streams_sec, 1.0);
+		} else if (plan.kind == LookLayerPlan2D::PARTICLES && plan.v[LOOK_ROW_MORE][3] < 1.0f) {
+			streams_sec = std::max(streams_sec, LOOK_CLOCK_SEC2D / (double)plan.v[LOOK_ROW_LIFE][0]);
+		}
 	}
+	features.leaves_behind = streams_sec > 0.0;
 	std::vector<Ref<Texture2D>> own_textures;
 	std::vector<int> texture_slots;
 	for (const LookLayerPlan2D &plan : plans) {

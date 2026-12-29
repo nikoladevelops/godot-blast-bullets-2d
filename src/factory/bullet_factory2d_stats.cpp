@@ -6,6 +6,7 @@
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 
+#include <unordered_map>
 #include <unordered_set>
 
 using namespace godot;
@@ -435,6 +436,17 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 	}
 	if (escorting != escort_armed_volleys) {
 		return fail("escort armed count (" + String::num_int64(escort_armed_volleys) + ") != volleys that escort (" + String::num_int64(escorting) + ")");
+	}
+	if (looks != nullptr) {
+		std::unordered_map<const LookStage2D *, int> paths;
+		for (const BulletVolley2D *volley : all_volleys) {
+			if (volley->look != nullptr && volley->look->stage != nullptr) {
+				paths[volley->look->stage.get()] += volley->look->count_paths();
+			}
+		}
+		if (!looks->debug_paths_add_up(paths)) {
+			return fail("a look keeps paths nobody flies, or bullets share one");
+		}
 	}
 	int pooled_flags = 0;
 	for (const BulletVolley2D *volley : all_volleys) {
