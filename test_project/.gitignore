@@ -1,7 +1,10 @@
 # Godot 4.4+ specific ignores
 .godot/
 .import/
-*.import
+# The *.import files belong in git: they hold the UIDs the scenes ask for and
+# the import settings (without them a fresh clone rolls new UIDs). Only the
+# vendored GUT comes without its own.
+addons/**/*.import
 export.cfg
 export_presets.cfg
 *.translation

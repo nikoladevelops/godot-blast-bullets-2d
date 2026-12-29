@@ -20,6 +20,9 @@ Rules (each one exists because a past change silently weakened the suites):
   R8  no suite defines a function that shadows a GutTest internal (a
       `func _fail(` helper replaced GUT's own: every failing assert of the
       file passed silently). The names come from addons/gut/test.gd.
+  R9  every picture, sound and font in git comes with its `.import` file: it
+      holds the UID the scenes ask for (without it a fresh clone rolls a new
+      one and every scene prints "invalid UID").
 
 Usage:
     python3 tools/lint_tests.py            # lint, exit 1 on violations
@@ -28,6 +31,7 @@ Usage:
 
 import os
 import re
+import subprocess
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,6 +45,9 @@ SWALLOW_ALLOW = {
 }
 
 GUT_WAIT = re.compile(r"\bwait_(physics|process|idle)_frames\s*\(")
+# R9: what Godot imports (and so gives a UID in an .import file).
+IMPORTED = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".wav", ".ogg", ".mp3", ".ttf", ".otf", ".glb")
+
 AT_LEAST = re.compile(r"expect_errors_containing\([^#]*,\s*true\s*\)")
 
 
@@ -73,6 +80,18 @@ def gut_internals():
     with open(path, encoding="utf-8") as handle:
         names = set(re.findall(r"^func\s+(_\w+)\s*\(", handle.read(), re.M))
     return names - GODOT_VIRTUALS
+
+
+def assets_without_import():
+    """Tracked assets (outside addons/) whose .import file is not in git."""
+    git = subprocess.run(["git", "-C", PROJECT, "ls-files", "-z"], capture_output=True, text=True)
+    if git.returncode != 0:
+        return [] # not a clone (a zip of the sources): nothing to compare with
+    tracked = set(git.stdout.split("\0"))
+    return sorted(
+        path for path in tracked
+        if path.lower().endswith(IMPORTED) and not path.startswith("addons/") and f"{path}.import" not in tracked
+    )
 
 
 def lint():
@@ -113,6 +132,7 @@ def lint():
                 problems.append(f"R7 tests/{rel}:{no}: stray print(); assert instead (or prefix BENCH for benchmark output)")
         if f"`{rel}`" not in readme:
             problems.append(f"R6 tests/{rel}: not listed in tests/README.md (add a `{rel}` entry)")
+    problems += [f"R9 {path}: its .import file is not in git (it holds the UID scenes ask for)" for path in assets_without_import()]
     return problems
 
 

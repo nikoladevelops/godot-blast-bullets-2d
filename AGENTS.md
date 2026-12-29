@@ -389,7 +389,9 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
   need a `# lint: at-least <reason>` comment; R6 every suite listed in
   `test_project/tests/README.md`; R7 no stray `print(` (only `print("BENCH`);
   R8 no suite function shadows a GutTest internal (names read from
-  `addons/gut/test.gd`).
+  `addons/gut/test.gd`); R9 every picture, sound and font in git has its
+  `.import` file in git (it holds the UID the scenes ask for: without it a
+  fresh clone rolls a new one and every scene prints "invalid UID").
 
 ### 7.2 Leak detection
 
