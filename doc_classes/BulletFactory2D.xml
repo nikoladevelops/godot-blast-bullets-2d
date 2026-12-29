@@ -1107,10 +1107,10 @@
 		<member name="clash_max_contacts" type="int" setter="set_clash_max_contacts" getter="get_clash_max_contacts" default="100000">
 			The most contacts between bullets that one clash pass (one physics frame) looks at. Bullets that lie on one spot all touch each other: a pile of 1000 has a million contacts, and every one of them would be a signal. Past the limit the rest of that frame's clashes between bullets are skipped, with one warning for as long as it lasts (see [code]full[/code] in [method debug_get_clash_stats]). Laser beams do not count. [code]0[/code] means no limit. See [BulletClash2D].
 		</member>
-		<member name="collision_culling_enabled" type="bool" setter="set_collision_culling_enabled" getter="get_collision_culling_enabled" default="false">
+		<member name="collision_culling_enabled" type="bool" setter="set_collision_culling_enabled" getter="get_collision_culling_enabled" default="true">
 			Takes bullets that have nothing to hit nearby out of Godot's physics until something is. With thousands of bullets on screen the physics server spends most of the frame sorting their hitboxes; culling usually cuts the whole frame by a third to two thirds. Hits and bounces stay the same.
-			A few things to know before you turn it on:
-			- Other areas and your own space queries that look for bullets on their collision layer miss the sleeping ones. Volleys that are [code]monitorable[/code] and on a collision layer are therefore never culled: set [member BulletVolleyData2D.collision_layer] to no layer when nothing looks for your bullets.
+			On by default. A few things to know:
+			- Other areas and your own space queries that look for bullets on their collision layer miss the sleeping ones. Volleys that are [code]monitorable[/code] and on a collision layer are therefore never culled: set [member BulletVolleyData2D.collision_layer] to no layer when nothing looks for your bullets. To find bullets yourself ask the factory ([method get_bullets_in_circle]).
 			- Bullets that reach farther than 128 px keep their hitbox.
 			- A [SeparationRayShape2D] farther than the margin from every other shape of its body is not noticed (Godot does not report it to queries).
 			- It starts at [member collision_culling_min_bullets] bullets and pauses by itself where it does not pay off (targets everywhere).

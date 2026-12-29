@@ -106,7 +106,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 315 files / 3815 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 315 files / 3818 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -898,6 +898,11 @@ attachment, trail, reached test) → `step_graze` (only while a zone has a
 live target; §20) → `step_speed` (next tick's speed).
 A bullet a formation holds (§35) skips every steering stage: `step_held` ->
 `step_place` -> `step_graze`; `step_launched` counts a launched one's way back.
+The loop is compiled twice (`move_all`): a volley that nothing steers, spins,
+holds or pushes (`MoveTick2D::flies_straight`) runs only place, graze and speed.
+A new stage must be part of that test, or it never runs for a plain volley.
+`given_curves` / `given_patterns` / `given_attachments` say whether any bullet of
+this life ever got one (`debug_check_invariants` finds a write that forgot them).
 All stages are `_ALWAYS_INLINE_` in this TU: keep per-bullet code in ONE
 translation unit; a `_ALWAYS_INLINE_` helper called from another file links
 but fails at extension LOAD time (CRASH) — move its definition to
@@ -1484,7 +1489,7 @@ replayed once on resume.
 | Zone signals come before the answer (a handler may spare or take bullets out), every answer names only bullets still in the life that met the zone; a refused `reflected_data` or pickup costs no bullet and reports once | `zone/test_zone_responses`, `zone/test_zone_contract` |
 | `BulletFactory2D.clash_max_contacts` (default 100000, 0 = none) stops a clash pass at that many contacts between bullets, both sides of a pair or none, one warning while it lasts: n bullets on one spot touch n * n times (23000 asked for 16 GB: chaos seed 87). Beams do not count | `clash/test_clash` |
 | An escort stands exactly on its place around its leader at every tick (leaders tick first), also around a teleported one; a leader that is hit, expired, cleared, frozen or gone lets its escorts go ONCE and never takes them back; the last of `formation` / `escort_bullets` wins; a way back to a leader is refused with one warning | `escort/test_escort_flight`, `escort/test_escort_hunting`, `escort/test_escort_spawner` |
-| `collision_culling_enabled` (off by default) never changes a hit or a bounce: same hits, same order, same frames as a plain factory, also from a target that jumped onto sleeping bullets, just appeared, or hit them right before a pause (§34). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; a write by hand (teleport, scale, mask) never wakes a bullet itself: the next map covers it (`note_shape_placed`); a paused factory, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
+| `collision_culling_enabled` (on by default, from `collision_culling_min_bullets` = 1000 bullets on) never changes a hit or a bounce: same hits, same order, same frames as a plain factory, also from a target that jumped onto sleeping bullets, just appeared, or hit them right before a pause (§34). New bullets sleep until their first tick judged them and never pass through the broadphase just to leave it; a write by hand (teleport, scale, mask) never wakes a bullet itself: the next map covers it (`note_shape_placed`); a paused factory, a stopped sweep or the switch wakes all | `integration/test_collision_culling` |
 | A pre-populated volley's shapes are disabled BEFORE its area joins the space (40000 bullets: 166 ms -> 17 ms) | measured (`populate_bullets_pool`) |
 
 - A warning or error that describes the DATA (a per-bullet array size, a
@@ -1680,7 +1685,7 @@ replayed once on resume.
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 50 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 53 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -1742,6 +1747,14 @@ project's `.so`). For quick numeric comparisons load two
   Same for the factory sweep itself: `native_physics_process` inlined into
   `_notification` cost `emitter_storm` / `spawner_warm_shot_5k` ~14% (the
   native callbacks are `_NO_INLINE_`).
+- Asking every stage per bullet whether it has something to do was 163 of the 237
+  instructions a plain bullet took: the loop without them made
+  `volley_10k_flight` 0.60 -> 0.54 ms per frame, with culling 0.226 -> 0.150.
+- A pose between two ticks of a turning bullet: `blend_small_turn2d` (no
+  trigonometry up to 41 degrees per tick), 710 -> 180 us per 10k spinning bullets.
+- A mesh written a few corners at a time: `MeshBuffer2D` hands out room to write
+  into (`std::vector::insert` is a library call per corner group):
+  `curvy_lasers_256` -16% instructions.
 - A `Ref<>` returned by value per bullet costs a reference()/unreference()
   pair (trail and effect shards hand out raw `MultiMesh *`).
 - Pattern layout: the pattern refactor (one `marker.affine_inverse()` per
@@ -2938,8 +2951,8 @@ the gallery (`13_pattern_gallery`) and the boss (`06_boss_phases`) use it.
 ## 34. Collision culling (`BulletFactory2D.collision_culling_*`)
 
 Bullets with nothing on their mask nearby are ASLEEP: their shape is disabled,
-so Godot's broadphase never sorts it. Off by default (a feature, never a
-behavior change).
+so Godot's broadphase never sorts it. On by default since 2026-12-29 (it was an
+opt-in while the twin soaks ran), from 1000 live bullets on. It never changes a hit.
 
 | Piece | Where | Notes |
 |---|---|---|
@@ -2969,8 +2982,9 @@ is (a, b); Godot tests a SKEWED rectangle or capsule along the wrong axes and
 reports hits out to its bounding box, so those are painted as boxes; a
 separation ray inside a query's box is never reported (only one that enters
 it): a ray farther than the margin from its body's other shapes is not seen.
-`BLAST_COLLISION_CULLING=1` turns it on for every factory of a test run or a
-benchmark: run the FULL suite that way after touching any of this.
+`BLAST_COLLISION_CULLING=1` culls every bullet of a test run, however few, `=0`
+none (benchmarks: `=0` is plain Godot): run the FULL suite with 1 after touching
+any of this.
 
 A new place that writes a bullet's shape (`area_set_shape_transform`,
 `area_set_shape_disabled`) goes through `sync_shape_transform_from_instance` /

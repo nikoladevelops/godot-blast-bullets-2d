@@ -51,11 +51,13 @@ func before_each() -> void:
 	BulletPatterns2D.set_max_bullets_per_pattern(20000)
 	factory = BulletFactory2D.new()
 	factory.debug_set_collision_culling_verify(true)
-	# The whole suite with every bullet culled: BLAST_COLLISION_CULLING=1.
+	# The whole suite with every bullet culled: BLAST_COLLISION_CULLING=1 (with none: 0).
 	if OS.get_environment("BLAST_COLLISION_CULLING") == "1":
 		factory.collision_culling_enabled = true
 		factory.collision_culling_min_bullets = 0
 		factory.debug_set_collision_culling_always(true)
+	elif OS.get_environment("BLAST_COLLISION_CULLING") == "0":
+		factory.collision_culling_enabled = false
 	add_child_autofree(factory)
 	await idle()
 

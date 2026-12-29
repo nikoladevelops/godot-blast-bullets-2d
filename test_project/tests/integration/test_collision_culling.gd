@@ -1289,3 +1289,23 @@ func test_the_settings_refuse_bad_values() -> void:
 		f.collision_culling_margin = bad
 		expect_error_sequence(["BulletFactory2D: collision_culling_margin must be a finite number >= 0, keeping the old value."])
 	assert_eq([f.collision_culling_min_bullets, f.collision_culling_margin], [1000, 64.0], "kept")
+
+
+## Out of the box: a crowd of bullets over empty ground sleeps, a few do not
+## (there is nothing to save).
+func test_a_factory_culls_by_default_once_there_are_many_bullets() -> void:
+	var fresh := BulletFactory2D.new()
+	assert_true(fresh.collision_culling_enabled, "on")
+	assert_eq(fresh.collision_culling_min_bullets, 1000, "from a thousand on")
+	add(fresh)
+	await idle()
+	var few: BulletVolley2D = fresh.spawn_volley(H.make_volley_data(600, 10.0, 60.0))
+	await idle(4)
+	assert_eq(int(_stats(fresh).asleep), 0, "600 bullets keep their hitboxes")
+	fresh.spawn_volley(H.make_volley_data(600, 10.0, 60.0))
+	await idle(4)
+	assert_eq(int(_stats(fresh).asleep), 1200, "1200 over empty ground sleep")
+	watch_signals(fresh)
+	make_area(few.get_bullet_transform(0).origin, Vector2(6, 6), 8)
+	await idle(4)
+	assert_signal_emit_count(fresh, "area_entered", 2, "one bullet of each volley hits what appears on them")

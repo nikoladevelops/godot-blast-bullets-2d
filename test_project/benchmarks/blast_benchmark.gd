@@ -62,8 +62,8 @@ func run() -> Dictionary:
 	rng.seed = 1234567
 	factory = BulletFactory2D.new()
 	factory.name = "BenchFactory"
-	# Any scenario with collision culling on: BLAST_COLLISION_CULLING=1.
-	factory.collision_culling_enabled = OS.get_environment("BLAST_COLLISION_CULLING") == "1"
+	# Any scenario without collision culling: BLAST_COLLISION_CULLING=0.
+	factory.collision_culling_enabled = OS.get_environment("BLAST_COLLISION_CULLING") != "0"
 	# ... or without moving reused volleys to the front: BLAST_KEEP_ORDER=1.
 	factory.newest_volleys_on_top = OS.get_environment("BLAST_KEEP_ORDER") != "1"
 	add_child(factory)

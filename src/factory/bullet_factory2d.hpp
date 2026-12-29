@@ -1399,7 +1399,7 @@ public:
 private:
 	// Every sleeping shape back in the space, and no map until the next sweep.
 	void stop_collision_culling();
-	bool collision_culling = false;
+	bool collision_culling = true;
 	int collision_culling_min_bullets = 1000;
 	double collision_culling_margin = 64.0;
 	FlockSolver2D flock_solver;
