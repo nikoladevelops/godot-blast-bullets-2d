@@ -106,7 +106,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 317 files / 3834 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 317 files / 3835 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -1600,7 +1600,8 @@ replayed once on resume.
 - Bullet math never turns INF/NaN from finite input: `safe_normalized2d`
   normalizes vectors whose square overflows (`normalized()` returns (0, 0)
   there and the bullet stalls); integrated values (speed, rotation speed,
-  fall speed, orbit angle) hold their last finite value; `step_place` keeps
+  fall speed, orbit angle) hold their last finite value; a velocity whose parts
+  add up past a float stays at the largest one (`within_real2d`); `step_place` keeps
   a bullet whose step overflows where it is; angles wrap through
   `wrap_angle_pi2d` (a `while (a > PI) a -= TAU` loop never ends at 1e30).
   Pinned by `volley/test_volley_core` (huge directions, extreme motion).

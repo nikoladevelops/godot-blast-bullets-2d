@@ -539,7 +539,9 @@ void BulletVolley2D::move_bullets(double delta) {
 				if (t.graze) {
 					step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
 				}
-				bullet_accelerate_speed(i, delta);
+				if (bullet_accelerate_speed(i, delta)) { // nothing else changes a velocity here
+					refresh_cached_velocity(i);
+				}
 				step_drag(t, i);
 				continue;
 			}
@@ -1809,6 +1811,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_speed(const MoveTick2D &t, BulletStep2
 		refresh_cached_velocity(i);
 	} else {
 		bullet_accelerate_speed(i, delta);
+		refresh_cached_velocity(i);
 	}
 	if (curve_drives_speed && bounce_speed_scaled && i < (int)all_bounce_speed_multiplier.size()) {
 		const real_t bmult = all_bounce_speed_multiplier[i];
@@ -1884,7 +1887,8 @@ _ALWAYS_INLINE_ void BulletVolley2D::apply_direction_curve_texture_rotation_if_n
 	rotate_transform_locally(curr_bullet_transf, Math::clamp(diff, -step, step));
 }
 
-_ALWAYS_INLINE_ void BulletVolley2D::bullet_accelerate_speed(int bullet_index, double delta) {
+// True when the speed changed: the velocity is the caller's to refresh.
+_ALWAYS_INLINE_ bool BulletVolley2D::bullet_accelerate_speed(int bullet_index, double delta) {
 	real_t &curr_bullet_speed = all_cached_speed[bullet_index];
 	real_t curr_max_bullet_speed = all_cached_max_speed[bullet_index];
 
@@ -1897,11 +1901,11 @@ _ALWAYS_INLINE_ void BulletVolley2D::bullet_accelerate_speed(int bullet_index, d
 		new_speed = Math::clamp(new_speed, -curr_max_bullet_speed, curr_max_bullet_speed);
 	}
 	// Unlimited acceleration holds the last finite speed.
-	if (std::isfinite(new_speed)) {
-		curr_bullet_speed = new_speed;
+	if (new_speed == curr_bullet_speed || !std::isfinite(new_speed)) {
+		return false;
 	}
-
-	refresh_cached_velocity(bullet_index);
+	curr_bullet_speed = new_speed;
+	return true;
 }
 
 _ALWAYS_INLINE_ void BulletVolley2D::bullet_accelerate_speed_using_curve(int bullet_index, double delta, const BulletCurvesData2D *curves_data) {

@@ -1484,7 +1484,7 @@ public:
 	// speed). max_speed <= 0 means unlimited; otherwise speed clamps
 	// symmetrically to [-max, max] so reverse flight survives instead of
 	// snapping to 0 the way the old deceleration floor did.
-	_ALWAYS_INLINE_ void bullet_accelerate_speed(int bullet_index, double delta);
+	_ALWAYS_INLINE_ bool bullet_accelerate_speed(int bullet_index, double delta);
 
 	// Same, but the speed comes straight from this bullet's curve sample
 	// (negative samples fly backwards, same as negative speed above).

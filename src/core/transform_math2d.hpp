@@ -5,6 +5,9 @@
 #include "godot_cpp/variant/transform2d.hpp"
 #include "godot_cpp/variant/vector2.hpp"
 
+#include <algorithm>
+#include <limits>
+
 namespace BlastBullets2D {
 using namespace godot;
 
@@ -33,6 +36,13 @@ inline bool is_finite_float2d(double v) {
 inline AABB never_culled_aabb2d() {
 	constexpr real_t extent = (real_t)1.0e12;
 	return AABB(Vector3(-extent, -extent, -1.0f), Vector3(2.0f * extent, 2.0f * extent, 2.0f));
+}
+
+// Finite parts can add up to INF: then the largest number of that sign, so
+// whatever reads the sum stays finite.
+_ALWAYS_INLINE_ Vector2 within_real2d(const Vector2 &sum) {
+	constexpr real_t most = std::numeric_limits<real_t>::max();
+	return Vector2(std::max(-most, std::min(most, sum.x)), std::max(-most, std::min(most, sum.y)));
 }
 
 // An angle wrapped into [-PI, PI) in constant time. Subtracting TAU in a loop

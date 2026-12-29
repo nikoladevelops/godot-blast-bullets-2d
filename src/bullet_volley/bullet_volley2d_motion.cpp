@@ -1300,7 +1300,7 @@ void BulletVolley2D::set_up_movement_data(const TypedArray<BulletSpeedData2D> &n
 
 		Vector2 dir = Vector2(Math::cos(rot), Math::sin(rot));
 		all_cached_direction[i] = dir;
-		all_cached_velocity[i] = (dir * s) + bullet_drift(i);
+		all_cached_velocity[i] = within_real2d((dir * s) + bullet_drift(i));
 	}
 }
 

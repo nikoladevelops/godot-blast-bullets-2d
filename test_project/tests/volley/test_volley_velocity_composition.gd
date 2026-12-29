@@ -299,3 +299,34 @@ func test_scaling_speed_scales_what_a_speed_curve_gives(own: bool = use_paramete
 	v.all_bullets_scale_speed(0.0)
 	step_factory(2)
 	assert_eq(v.get_bullet_velocity(1), Vector2.ZERO, "0 stops them")
+
+
+## Parts that each fit a float add up to more than one: the reported velocity
+## stops at the largest number and keeps its direction (it was infinite; a
+## chaos soak found it).
+func test_huge_parts_never_add_up_to_an_infinite_velocity(order: int = use_parameters([0, 1, 2])) -> void:
+	var v: BulletVolley2D = factory.spawn_volley(H.make_volley_data(1, 0.0, 30.0))
+	v.set_bullet_direction(0, Vector2(0, 1))
+	match order:
+		0: # the tick adds up what grew
+			v.set_bullet_speed_data(0, H.make_speed(300.0, 0.0, 3e38))
+			v.bullet_set_gravity(0, Vector2(0, 3e38))
+		1: # the inherited part
+			v.set_inherited_velocity_offset(Vector2(0, 3e38))
+			v.set_bullet_speed(0, 3e38)
+		2: # the data of a shot
+			v.set_inherited_velocity_offset(Vector2(0, 3e38))
+			v.set_bullet_speed_data(0, H.make_speed(3e38, 0.0, 0.0))
+	var at := v.get_bullet_transform(0).origin
+	for tick in 120:
+		assert_true(v.get_bullet_velocity(0).is_finite(), "tick %d: %s" % [tick, v.get_bullet_velocity(0)])
+		factory.debug_advance_time(DT)
+		assert_true(v.get_bullet_transform(0).is_finite(), "tick %d: %s" % [tick, v.get_bullet_transform(0)])
+		if is_failing():
+			return
+	assert_gt(v.get_bullet_velocity(0).y, 3e38, "still as fast as a number can say")
+	assert_gt(v.get_bullet_transform(0).origin.y, at.y, "and on its way")
+	for write: Callable in [v.set_bullet_direction.bind(0, Vector2(0.1, 1)), v.bullet_turn.bind(0, 0.2), v.all_bullets_turn.bind(0.1), v.set_inherited_velocity_offset.bind(Vector2(3e38, 3e38)), v.bullet_set_gravity.bind(0, Vector2(3e38, 0))]:
+		write.call()
+		assert_true(v.get_bullet_velocity(0).is_finite(), "%s: %s" % [write.get_method(), v.get_bullet_velocity(0)])
+	expect_no_errors()

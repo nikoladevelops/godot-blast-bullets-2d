@@ -13,6 +13,7 @@
 #include "core/collision_shape_helper2d.hpp"
 #include "core/color_math2d.hpp"
 #include "core/drop_ref2d.hpp"
+#include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "data/bullet_curves_data2d.hpp"
@@ -80,9 +81,10 @@ inline Vector2 homing_aim_through_drift(const Vector2 &diff, const Vector2 &drif
 }
 
 // The documented velocity composition: direction x speed + inherited
-// offset + the integrated fall speed (zero while gravity never acted).
+// offset + the integrated fall speed (zero while gravity never acted). Never
+// infinite, however large its parts are.
 _ALWAYS_INLINE_ void BulletVolley2D::refresh_cached_velocity(int bullet_index) {
-	all_cached_velocity[bullet_index] = all_cached_direction[bullet_index] * all_cached_speed[bullet_index] + bullet_drift(bullet_index) + ((bullet_index < (int)all_gravity_velocity.size()) ? all_gravity_velocity[bullet_index] : Vector2(0, 0));
+	all_cached_velocity[bullet_index] = within_real2d(all_cached_direction[bullet_index] * all_cached_speed[bullet_index] + bullet_drift(bullet_index) + ((bullet_index < (int)all_gravity_velocity.size()) ? all_gravity_velocity[bullet_index] : Vector2(0, 0)));
 }
 
 _ALWAYS_INLINE_ void BulletVolley2D::refresh_velocity_if_cached(int bullet_index) {
