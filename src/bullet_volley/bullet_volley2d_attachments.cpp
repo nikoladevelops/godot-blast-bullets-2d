@@ -319,6 +319,9 @@ void BulletVolley2D::bullet_enable_attachment(int bullet_index) {
 }
 
 int BulletVolley2D::get_amount_active_attachments() const {
+	if (!given_attachments) {
+		return 0; // nobody of this life ever got one
+	}
 	int amount_active_attachments = 0;
 
 	// min(): the vector is sized to amount_bullets by spawn(), but this can be

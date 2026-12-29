@@ -207,6 +207,7 @@ private:
 		// The cells a target may touch a bullet in (no margin): filled by
 		// look_after_step only.
 		std::vector<uint8_t> near;
+		bool any_near = false; // some cell of `near` is set
 		View view;
 	};
 	// A target shape and the bullet it touches.

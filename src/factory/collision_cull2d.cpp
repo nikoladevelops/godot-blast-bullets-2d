@@ -374,7 +374,7 @@ void CollisionCull2D::list_late(const BulletVolley2D &volley, std::vector<int> &
 	const View view = view_for(volley);
 	const uint8_t *near = nullptr;
 	for (const Group &g : groups) {
-		if (view.is_set() && g.marked.data() == view.marked && g.near.size() == g.marked.size()) {
+		if (view.is_set() && g.marked.data() == view.marked && g.any_near && g.near.size() == g.marked.size()) {
 			near = g.near.data();
 		}
 	}
@@ -679,6 +679,7 @@ void CollisionCull2D::measure(BulletFactory2D &factory, Group *maps, int count, 
 				maps[i].near = maps[i].marked; // (it does not ask how near)
 			}
 		}
+		maps[i].any_near = std::any_of(maps[i].near.begin(), maps[i].near.end(), [](uint8_t cell) { return cell != 0; });
 		if (verify) {
 			check(factory, state, maps[i]);
 		}
