@@ -38,6 +38,7 @@ void LaserSpawner2D::connect_laser_data(bool connect) {
 }
 
 void LaserSpawner2D::_on_laser_data_changed() {
+	queue_warm_up();
 	on_config_changed();
 	rebuild_preview(); // the preview beams are the laser's length
 	refresh_process_state(); // Track / Lock On may need the retarget loop now
@@ -58,6 +59,7 @@ void LaserSpawner2D::set_laser_data(const Ref<LaserData2D> &value) {
 		return;
 	}
 	connect_laser_data(true);
+	queue_warm_up();
 	on_config_changed();
 	rebuild_preview();
 	refresh_process_state();

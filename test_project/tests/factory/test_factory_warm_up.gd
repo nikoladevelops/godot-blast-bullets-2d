@@ -1,0 +1,230 @@
+extends BlastTest
+## Warm-up: what the first shot of something needs (looks painted, shaders
+## compiled, frames cut out of their sheet) is made ready before it, by the
+## spawners themselves or by `BulletFactory2D.warm_up(resource)`. Nothing of it
+## is seen, nothing stays, nothing changes a shot.
+
+
+func _stages() -> int:
+	return factory.debug_get_look_stats().get("looks", 0)
+
+
+func _dressed(preset: int) -> BulletVolleyData2D:
+	var data := H.make_volley_data(4, 50.0, 5.0)
+	data.look = BulletLook2D.create_preset(preset)
+	return data
+
+
+## Until nothing of the warm-up is drawn any more.
+func _drawn_out(limit: int = 600) -> int:
+	for i in limit:
+		if factory.debug_get_warm_up_draws() == 0:
+			return i
+		await idle(1)
+	return limit
+
+
+func test_a_spawner_makes_its_look_ready_before_its_first_shot() -> void:
+	var sp := make_spawner(_dressed(BulletLook2D.PRESET_FIREBALL), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	assert_eq(_stages(), 0, "not in the middle of _ready")
+	await idle(1)
+	assert_eq(_stages(), 1, "its look is painted")
+	assert_gt(factory.debug_get_warm_up_draws(), 1, "the flight, the bursts and the afterglow are drawn once")
+	assert_eq(factory.debug_get_active_volleys_amount(), 0, "nothing was fired")
+	assert_lt(await _drawn_out(), 600, "and put away again")
+	assert_true(sp.shoot_once(), "fires")
+	await idle(3)
+	assert_eq(_stages(), 1, "the shot wears what was made ready")
+	assert_eq(factory.debug_get_warm_up_draws(), 0, "nothing new to compile")
+	expect_no_errors()
+
+
+## A level's spawners come in together: everything is drawn in the next frame.
+## Later on every new shader waits for a frame of its own.
+func test_a_level_in_progress_gets_one_new_shader_per_frame() -> void:
+	make_spawner(_dressed(BulletLook2D.PRESET_FIREBALL), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	await idle(1)
+	var shaders: int = factory.debug_get_warm_up_draws()
+	assert_lt(await _drawn_out(), 6, "all %d at once while the level begins" % shaders)
+	await idle(20)
+	make_spawner(_dressed(BulletLook2D.PRESET_WATER), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	await idle(1)
+	shaders = factory.debug_get_warm_up_draws()
+	assert_gt(shaders, 2, "the case is there")
+	assert_between(await _drawn_out(), shaders + 1, shaders + 5, "one after the other")
+
+
+func test_new_data_and_edited_data_are_made_ready_too() -> void:
+	var sp := make_spawner(H.make_volley_data(4, 50.0, 5.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	await idle(1)
+	assert_eq(_stages(), 0, "a plain bullet has no look")
+	sp.spawn_data = _dressed(BulletLook2D.PRESET_ICE_SHARD)
+	await idle(1)
+	assert_eq(_stages(), 1, "another resource")
+	sp.spawn_data.look = BulletLook2D.create_preset(BulletLook2D.PRESET_WATER)
+	await idle(1)
+	assert_eq(_stages(), 2, "the same resource with another look")
+	var split := BulletSplitData2D.new()
+	var stage := BulletSplitStage2D.new()
+	stage.child_data = _dressed(BulletLook2D.PRESET_SMOKE)
+	split.stages = [stage] as Array[BulletSplitStage2D]
+	sp.split_data = split
+	await idle(1)
+	assert_eq(_stages(), 2, "splitting is off")
+	sp.split_enabled = true
+	await idle(1)
+	assert_eq(_stages(), 3, "what its bullets burst into")
+
+
+func test_a_laser_spawner_does_it_as_well() -> void:
+	var sp := LaserSpawner2D.new()
+	sp.shooting_enabled = false
+	var data := LaserData2D.new()
+	data.body_look = LaserBodyLook2D.create_preset(LaserBodyLook2D.PRESET_FLAME_JET)
+	data.lightning = LaserLightning2D.new()
+	sp.laser_data = data
+	add(sp)
+	await idle(1)
+	assert_gt(factory.debug_get_warm_up_draws(), 1, "the body's shader and the lightning's material")
+	assert_lt(await _drawn_out(), 600, "put away again")
+
+
+func test_a_spawner_without_a_factory_says_nothing() -> void:
+	var sp := BulletSpawner2D.new()
+	sp.shooting_enabled = false
+	sp.spawn_data = _dressed(BulletLook2D.PRESET_FIREBALL)
+	add_in_own_world(sp)
+	await idle(3)
+	expect_warning_sequence([])
+	expect_no_errors()
+
+
+func test_everything_that_draws_can_be_made_ready_by_hand() -> void:
+	var layer := H.make_effect_layer(EffectLayerData2D.EFFECT_ON_HIT)
+	var effect := LaserEffectData2D.new()
+	effect.effect = layer
+	effect.burst = LookBurst2D.new()
+	var laser := LaserData2D.new()
+	laser.muzzle_look = LaserSpriteLook2D.new()
+	laser.muzzle_look.frames = H.make_sprite_frames()
+	laser.effects = [effect]
+	var pickup := BulletPickupData2D.new()
+	pickup.look = BulletLook2D.create_preset(BulletLook2D.PRESET_GOLD)
+	for resource: Resource in [_dressed(BulletLook2D.PRESET_FLAME), BulletLook2D.create_preset(BulletLook2D.PRESET_POISON_DROP), LaserBodyLook2D.new(), LaserLightning2D.new(), LookBurst2D.new(), layer, effect, laser, pickup, BulletSplitData2D.new()]:
+		assert_true(factory.warm_up(resource), resource.get_class())
+		assert_true(factory.warm_up(resource), "%s again" % resource.get_class())
+	assert_eq(_stages(), 3, "flame, poison and the pickup's gold")
+	expect_no_errors()
+
+
+func test_what_draws_nothing_is_refused() -> void:
+	assert_false(factory.warm_up(null))
+	expect_error_sequence(["BulletFactory2D.warm_up: resource is null."])
+	assert_false(factory.warm_up(BulletSpeedData2D.new()))
+	expect_error_sequence(["BulletFactory2D.warm_up: nothing is drawn with a BulletSpeedData2D. Pass a BulletVolleyData2D, LaserData2D, BulletPickupData2D, BulletSplitData2D, BulletLook2D, LookBurst2D, LaserBodyLook2D, LaserLightning2D, EffectLayerData2D or LaserEffectData2D."])
+	var outside: BulletFactory2D = BulletFactory2D.new()
+	assert_false(outside.warm_up(LookBurst2D.new()))
+	expect_error_sequence(["BulletFactory2D.warm_up: the factory is not in the scene tree. Add it first."])
+	outside.free()
+
+
+## A sheet is cut before the shot, once however many spawners share it.
+func test_frames_of_a_sheet_are_cut_before_the_shot() -> void:
+	var sheet := ImageTexture.create_from_image(Image.create_empty(64, 16, false, Image.FORMAT_RGBA8))
+	var frames := SpriteFrames.new()
+	for i in 4:
+		var part := AtlasTexture.new()
+		part.atlas = sheet
+		part.region = Rect2(16 * i, 0, 16, 16)
+		frames.add_frame("default", part)
+	var data := H.make_volley_data(4, 50.0, 5.0)
+	data.sprite_frames = frames
+	var sp := make_spawner(data, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	make_spawner(data, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	await idle(1)
+	var cut: Dictionary = factory.debug_get_frame_cache_stats()
+	assert_eq(cut.builds, 4, "every frame, once")
+	assert_eq(cut.sheet_reads, 1, "the sheet was read once")
+	assert_true(sp.shoot_once())
+	assert_eq(factory.debug_get_frame_cache_stats().builds, 4, "the shot finds them")
+
+
+func test_a_full_reset_keeps_the_shaders_but_lets_go_of_the_rest() -> void:
+	factory.warm_up(_dressed(BulletLook2D.PRESET_FIREBALL))
+	assert_gt(factory.debug_get_warm_up_draws(), 0)
+	var shaders: int = factory.debug_get_look_stats().shaders
+	await idle(1)
+	factory.reset()
+	assert_eq(factory.debug_get_warm_up_draws(), 0, "nothing left to draw")
+	assert_eq(_stages(), 0, "no look either")
+	factory.warm_up(_dressed(BulletLook2D.PRESET_FIREBALL))
+	assert_eq(factory.debug_get_look_stats().shaders, shaders, "compiled once per game")
+
+
+## Handlers of a look edited in place run inside the warm-up: they may free the
+## factory or the spawner.
+func test_user_code_inside_may_free_everything(who: String = use_parameters(["factory", "spawner", "both"])) -> void:
+	var data := _dressed(BulletLook2D.PRESET_FIREBALL)
+	var sp := make_spawner(data, BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	await idle(2)
+	var bursts: Array = data.look.bursts
+	var fresh := LookBurst2D.new()
+	data.look.changed.connect(func() -> void:
+		if who != "spawner" and is_instance_valid(factory):
+			factory.queue_free()
+		if who != "factory" and is_instance_valid(sp):
+			sp.queue_free())
+	bursts.append(fresh)
+	factory.warm_up(data)
+	await idle(3)
+	assert_eq(is_instance_valid(factory), who == "spawner", "the factory")
+	assert_eq(is_instance_valid(sp), who == "factory", "the spawner")
+	expect_no_errors()
+
+
+## Nobody's material lives longer for the warm-up. A shader does, for a moment:
+## the last thing that holds a scripted one may be the warm-up itself.
+func test_a_shaders_farewell_may_ask_for_more() -> void:
+	var script := GDScript.new()
+	script.source_code = "extends Shader\nvar on_farewell: Callable\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_PREDELETE and on_farewell.is_valid():\n\t\ton_farewell.call()\n"
+	script.reload()
+	var said: Array = []
+	var f := factory
+	var data := H.make_volley_data(4, 50.0, 5.0)
+	var shader := Shader.new()
+	shader.set_script(script)
+	shader.set("code", "shader_type canvas_item;\nuniform float own = 1.0;\nvoid fragment() { COLOR.r = own; }")
+	shader.set("on_farewell", func() -> void:
+		said.append(f.warm_up(LookBurst2D.new())))
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	data.material = material
+	var held: WeakRef = weakref(material)
+	factory.warm_up(data)
+	shader = null
+	material = null
+	data = null
+	assert_null(held.get_ref(), "the material went with its data")
+	assert_eq(said, [], "the shader is still needed")
+	for i in 600:
+		if not said.is_empty():
+			break
+		await idle(1)
+	assert_eq(said, [true], "and one more was made ready")
+	assert_lt(await _drawn_out(), 600, "which goes away too")
+
+
+## The dice of looks and sounds are where they were: a level plays the same.
+func test_warming_up_rolls_nothing() -> void:
+	var rolls: Array = []
+	for warm: bool in [false, true]:
+		factory.debug_seed_cosmetic_rng(7)
+		seed(7)
+		if warm:
+			factory.warm_up(_dressed(BulletLook2D.PRESET_SAND))
+		var volley: BulletVolley2D = factory.spawn_volley(_dressed(BulletLook2D.PRESET_WATER))
+		await idle(2)
+		rolls.append([randi(), Array(volley.multimesh.buffer)])
+		factory.reset()
+		await idle(1)
+	assert_eq(rolls[0], rolls[1])

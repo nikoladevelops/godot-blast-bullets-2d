@@ -35,6 +35,7 @@
 #include "laser/laser_volley2d.hpp"
 #include "look/bullet_look2d.hpp"
 #include "look/laser_body_look2d.hpp"
+#include "look/look_library2d.hpp"
 #include "pooling/volley_pool_key2d.hpp"
 #include "targets/bullet_targets2d.hpp"
 #include "turret/bullet_turret2d.hpp"
@@ -211,6 +212,7 @@ void uninitialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 		memdelete(load_check);
 		load_check = nullptr;
 	}
+	LookLibrary2D::forget();
 	CachedStringNames2D::destroy();
 	WarnOnce2D::destroy();
 }

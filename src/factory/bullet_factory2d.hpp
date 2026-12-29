@@ -46,6 +46,7 @@
 #include "factory/sound_mixer2d.hpp"
 #include "factory/split_queue2d.hpp"
 #include "factory/sweep_query2d.hpp"
+#include "factory/warm_up2d.hpp"
 #include "formation/formation_state2d.hpp"
 #include "godot_cpp/core/math.hpp"
 #include "godot_cpp/variant/dictionary.hpp"
@@ -637,6 +638,20 @@ public:
 	void look_sweep_ends();
 	void drop_looks();
 	Dictionary debug_get_look_stats() const;
+
+	// ---- Warm-up (factory/bullet_factory2d_warm_up.cpp) ----
+	DrawWarmUp2D draw_warm_up;
+	std::set<std::pair<uint64_t, uint64_t>> warmed_frames; // SpriteFrames, animation and whiteness
+	// Makes ready what the first bullets or beams of `resource` need, so the
+	// game does not stutter at their first shot. The spawners do it themselves.
+	bool warm_up(const Ref<Resource> &resource);
+	// User code inside; false: that ended the factory. `at_once`: see DrawWarmUp2D.
+	bool warm_up_all(const WarmUpList2D &list, bool at_once);
+	// While a level begins its spawners come in all together: one long frame
+	// is better there than many.
+	bool level_begins() const { return sweep_counter < 10; }
+	void step_draw_warm_up();
+	int debug_get_warm_up_draws() const { return draw_warm_up.count(); }
 	// The laser effect hatch (LaserVolley2D::fire_event): plays `layer` once
 	// at `at` through the same manual bakes, silently skipping a missing,
 	// disabled or trail layer; a layer that cannot play reports once per edit

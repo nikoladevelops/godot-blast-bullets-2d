@@ -811,7 +811,8 @@ void BulletFactory2D::native_physics_process(double delta) {
 			}
 		}
 	} iteration_scope{ this, life };
-	if (looks != nullptr && !look_sweep_begins(delta, alive)) {
+	step_draw_warm_up();
+	if (!sweep_may_continue(alive) || (looks != nullptr && !look_sweep_begins(delta, alive))) {
 		return;
 	}
 	// Volleys started since the last sweep are announced before any of them

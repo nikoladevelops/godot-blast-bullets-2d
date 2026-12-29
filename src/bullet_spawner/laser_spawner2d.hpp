@@ -166,6 +166,7 @@ public:
 	void on_predelete_owned(BulletFactory2D *factory) override;
 	void on_teleported_owned(const Vector2 &jump, bool carry) override;
 	void append_payload_warnings(PackedStringArray &r_warnings) const override;
+	void collect_warm_up(WarmUpList2D &r_list) const override { r_list.add(laser_data); }
 	void append_setup_warnings(PackedStringArray &r_warnings) const override;
 	real_t preview_beam_length() const override;
 	real_t preview_beam_width() const override;

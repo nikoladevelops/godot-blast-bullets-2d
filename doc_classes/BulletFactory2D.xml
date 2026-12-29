@@ -446,6 +446,12 @@
 				Returns how many volleys the factory tracks (active and pooled).
 			</description>
 		</method>
+		<method name="debug_get_warm_up_draws" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many shaders are being drawn once, unseen, for [method warm_up] right now (0 a few frames later).
+			</description>
+		</method>
 		<method name="debug_get_y_sort_rows">
 			<return type="Dictionary[]" />
 			<description>
@@ -1100,6 +1106,20 @@
 			<description>
 				Shifts all bullets in the scene by a certain amount (only bullets spawned by this particular [b]BulletFactory2D[/b]). Every [BulletVolley2D] volley is moved, with shape, attachment and interpolation state synced per bullet.
 				Warning (shared factories): this moves EVERY spawner's live volleys at once - there is no per-spawner or per-bucket variant.
+			</description>
+		</method>
+		<method name="warm_up">
+			<return type="bool" />
+			<param index="0" name="resource" type="Resource" />
+			<description>
+				Makes ready everything the first shot of [param resource] would have to wait for: looks are painted, shaders are compiled (by drawing something nobody can see once), frames of an [AtlasTexture] are cut out of their sheet. Without it the first bullet with a [BulletLook2D] can make the game stand still for a moment, mostly in the Compatibility renderer (web, older phones).
+Spawners do this by themselves when they come into the level and when they get other spawn data, laser data or split data, and [method populate_bullets_pool] does it for its data. Call it for what only code fires, best while a level loads:
+[codeblock]
+func _ready() -&gt; void:
+    $BulletFactory2D.warm_up(preload("res://boss_bullets.tres"))
+    $BulletFactory2D.warm_up(preload("res://coin_pickup.tres"))
+[/codeblock]
+Takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitData2D], [BulletLook2D], [LookBurst2D], [LaserBodyLook2D], [LaserLightning2D], [EffectLayerData2D] or [LaserEffectData2D]. Asking twice costs nothing. Returns [code]false[/code] with an error for anything else, or outside the scene tree.
 			</description>
 		</method>
 	</methods>

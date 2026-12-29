@@ -916,6 +916,8 @@ var laser := factory.spawn_laser(beam, [Transform2D(0.0, global_position)], self
 factory.laser_hit.connect(func(target, _laser, _beam_index, _position) -> void: print("burned ", target))
 laser.end_laser()   # or let its phases run out
 ```
+Shots timed by your own script stay evenly spaced when you hand the spawner what is left of your timer: `spawner.shoot_late(late_sec)` instead of `shoot_once()`.
+
 To tag, track or debug every volley in one place, whoever fired it, connect the factory's `volley_spawned(volley, spawner)`: it fires once per volley (spawn_volley, spawner shots, splits, pickups) before the volley's first move, with `spawner` null for factory volleys:
 
 ```gdscript
@@ -931,6 +933,7 @@ The plugin is fast by default ([How it is so fast](#how-it-is-so-fast)); these h
 
 - **Fewer, bigger volleys beat many tiny ones.** One volley is one draw call and one physics area; a pattern of 200 bullets is one volley.
 - **Keep volley sizes steady.** The pool reuses volleys with the exact same bullet count and shape. Pre-warm a size at load time: `factory.populate_bullets_pool(factory.debug_expected_pool_key(data), data, 5)`.
+- **No stutter at the first shot.** Godot compiles a shader when something is first drawn with it, which can stop the game for a moment (35 to 50 ms per look in the Compatibility renderer on a desktop, more on a phone). Spawners get their looks, lasers and frames ready as soon as they enter the level, before they fire. For what only your code fires, call `factory.warm_up(data)` while the level loads.
 - **Leave `collision_culling_enabled` on** (factory, *Collision Culling*). Godot's physics sorts every hitbox every tick, and that costs more than moving the bullets; culling leaves out the ones with nothing to hit within `collision_culling_margin` px. Hits stay the same, in the same tick. Volleys that are `monitorable` and on a collision layer are never culled (your own areas may look for them), so tick `monitorable` only where you need it. Your own space queries do not find sleeping bullets: ask the factory instead (`get_bullets_in_circle`). See the difference in `test_project/stress/stress_test.tscn` with the K key.
 - **Hundreds of small volleys at once?** Turn off `newest_volleys_on_top` (factory). Volleys reused from the pool then stay where they are in the draw order instead of moving to the front, which costs Godot a pass over every volley. Up to a quarter of the frame; the price is that a newer volley may be drawn under an older one it overlaps.
 - **Use `Area2D` hurtboxes** for players and enemies. Physics bodies cost more, and static ones (`StaticBody2D`, tile maps) are only hit with `monitorable` on.
@@ -1024,6 +1027,21 @@ Yes, through the Clash group ([`BulletClash2D`](#recipes)): player shots that ca
 <summary><b>Is motion smooth on 120 Hz and 144 Hz monitors?</b></summary>
 
 Yes: turn on *Project Settings → Physics → Common → Physics Interpolation* and every bullet, attachment, trail and laser is drawn between physics ticks at your screen's refresh rate.
+
+The physics rate itself (*Physics Ticks per Second*) is yours to choose: distances, turns, weaves, lifetimes and streams come out the same from 20 to 240 ticks per second, also when it changes in the middle of a flight. With interpolation on, 60 looks smooth on every screen, and it costs half as much as 120.
+</details>
+
+<details>
+<summary><b>Does it fit Google Play's quality rules?</b></summary>
+
+The plugin gives your game room for them; the rest of the game decides the result. What Google measures (December 2026):
+
+| Google Play looks at | The rule for games | What the plugin does |
+|---|---|---|
+| [16 KB memory pages](https://developer.android.com/guide/practices/page-sizes) | needed to publish updates for Android 15+ | every 64-bit Android library is built for them; the release is refused otherwise |
+| [Memory](https://developer.android.com/google/play/vitals) (from February 15, 2027) | at most 2.25 GB on a phone with 4 GB, more on bigger ones | a bullet in a big volley takes about 0.7 KB, Godot's physics included: 10,000 bullets are 7 MB. Pools are reused, so memory stays flat over long sessions |
+| [Crashes and freezes](https://developer.android.com/google/play/vitals) | under 1.09% of daily users see a crash, under 0.47% a freeze ("not responding") | the suites also run with memory checkers, and random battles look for crashes, leaks and endless loops |
+| [Slow sessions](https://developer.android.com/google/play/vitals/slow-session) | at most a quarter of the frames slower than 20 FPS | see [Performance](#performance); `factory.get_frame_stats()` shows what bullets cost on the phone itself |
 </details>
 
 ## Reference

@@ -46,6 +46,17 @@ public:
 	void catch_up(LookLibrary2D &library, const LookPaint2D::TextureBake &bake);
 	bool is_up_to_date() const { return serial == look->get_serial() && parameter_serial == look->get_parameter_serial(); }
 	bool has_ghosts() const;
+	// Everything it draws with: the flight, the afterglow, every burst.
+	template <typename F>
+	void each_paint(F &&fn) const {
+		fn(flight);
+		if (leaves_afterglow) {
+			fn(afterglow.paint);
+		}
+		for (const std::unique_ptr<LookBurstStage2D> &burst : bursts) {
+			fn(burst->ghosts.paint);
+		}
+	}
 	template <typename F>
 	void each_ghosts(F &&fn) {
 		fn(afterglow);

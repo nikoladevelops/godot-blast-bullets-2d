@@ -1644,6 +1644,7 @@ func _look_paint(v: BulletVolley2D) -> Array:
 ## differ between builds).
 func _look_stats(factory: BulletFactory2D) -> Dictionary:
 	var stats := factory.debug_get_look_stats()
+	stats.erase("shaders") # kept from one look to the next, however many came before
 	for row: Dictionary in stats.get("drawn", []):
 		row["multimesh"] = (row["multimesh"] as MultiMesh).buffer.slice(0, 16 * int(row["count"]))
 		row.erase("material")

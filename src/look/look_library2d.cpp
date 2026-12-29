@@ -19,6 +19,7 @@ namespace BlastBullets2D {
 namespace {
 
 constexpr int NOISE = 128;
+std::shared_ptr<LookLibrary2D> shared;
 
 Ref<ImageTexture> with_mipmaps(int width, int height, const PackedByteArray &pixels) {
 	Ref<Image> image = Image::create_from_data(width, height, false, Image::FORMAT_RG8, pixels);
@@ -28,14 +29,15 @@ Ref<ImageTexture> with_mipmaps(int width, int height, const PackedByteArray &pix
 
 } // namespace
 
-std::shared_ptr<LookLibrary2D> LookLibrary2D::get() {
-	static std::weak_ptr<LookLibrary2D> shared;
-	std::shared_ptr<LookLibrary2D> library = shared.lock();
-	if (!library) {
-		library = std::shared_ptr<LookLibrary2D>(new LookLibrary2D());
-		shared = library;
+const std::shared_ptr<LookLibrary2D> &LookLibrary2D::get() {
+	if (!shared) {
+		shared.reset(new LookLibrary2D());
 	}
-	return library;
+	return shared;
+}
+
+void LookLibrary2D::forget() {
+	shared.reset();
 }
 
 const Ref<ImageTexture> &LookLibrary2D::shapes() {

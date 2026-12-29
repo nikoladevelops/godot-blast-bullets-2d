@@ -1,0 +1,95 @@
+#pragma once
+
+#include "data/laser_lightning2d.hpp"
+#include "look/bullet_look2d.hpp"
+#include "look/laser_body_look2d.hpp"
+#include "look/look_burst2d.hpp"
+
+#include <godot_cpp/classes/canvas_item.hpp>
+#include <godot_cpp/classes/material.hpp>
+#include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/classes/multi_mesh.hpp>
+#include <godot_cpp/classes/resource.hpp>
+#include <godot_cpp/classes/sprite_frames.hpp>
+
+#include <cstdint>
+#include <set>
+#include <utility>
+#include <vector>
+
+namespace BlastBullets2D {
+
+class EffectLayerData2D;
+
+// How something is drawn. A renderer compiles a shader once per way.
+enum class DrawnAs2D : uint8_t {
+	BULLETS, // instances of a MultiMesh
+	BEAM, // triangles
+	SPRITE, // a textured rectangle
+};
+
+// Everything the first bullets or beams of a resource would have to wait for,
+// one entry per thing to make ready.
+struct WarmUpList2D {
+	struct Frames {
+		Ref<SpriteFrames> frames;
+		StringName animation;
+		bool whiten = false;
+	};
+	struct Look {
+		Ref<BulletLook2D> look;
+		double art = 0.0; // radians the bullet's texture is turned
+	};
+	std::vector<Frames> frames;
+	std::vector<Look> looks;
+	std::vector<Ref<LookBurst2D>> bursts;
+	std::vector<Ref<LaserBodyLook2D>> beam_looks;
+	std::vector<Ref<LaserLightning2D>> arcs;
+	std::vector<std::pair<Ref<Material>, DrawnAs2D>> materials;
+
+	// Takes in what `resource` draws with. False: it is nothing that draws.
+	bool add(const Ref<Resource> &resource);
+
+private:
+	void add_frames(const Ref<SpriteFrames> &of, const StringName &animation, bool whiten);
+	void add_layer(const EffectLayerData2D &layer);
+};
+
+// A renderer finishes a shader only once something is drawn with it, and the
+// game stands still until it is done (35 to 50 ms per look in the Compatibility
+// renderer of a desktop). So a new shader draws something nobody can see in the
+// next frames: while a level begins, not in the middle of a fight. It draws with
+// a material of its own, so nobody's material lives longer for it. Only letting
+// go of a shader (step, clear) may run user code: its script's farewell.
+class DrawWarmUp2D {
+public:
+	DrawWarmUp2D() = default;
+	DrawWarmUp2D(const DrawWarmUp2D &) = delete;
+	DrawWarmUp2D &operator=(const DrawWarmUp2D &) = delete;
+	~DrawWarmUp2D() { clear(); }
+
+	// `mesh`: what the bullets are instances of (null: a plain quad).
+	// `at_once`: in the next frame (a level begins, a loading screen), else one
+	// new shader per frame, first come, first served.
+	void draw_once(CanvasItem *parent, const Ref<Material> &material, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh = Ref<Mesh>());
+	// One sweep: what a frame has shown by now is put away.
+	void step();
+	void clear();
+	bool is_empty() const { return items.empty(); }
+	int count() const { return (int)items.size(); }
+
+private:
+	struct Item {
+		RID item;
+		Ref<Material> material; // our own; the renderer needs it until the item is gone
+		Ref<Mesh> mesh;
+		Ref<MultiMesh> bullets;
+		bool waits = false; // for its turn, unseen by the renderer
+		uint64_t since = 0; // the frame in which it was handed over
+	};
+	uint64_t last_turn = 0; // the frame in which the last one that waited was handed over
+	std::vector<Item> items;
+	std::set<std::pair<uint64_t, uint8_t>> drawn; // which shader, which way
+};
+
+} // namespace BlastBullets2D

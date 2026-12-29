@@ -672,6 +672,7 @@ public:
 	void on_config_changed_owned() override;
 	void shift_owned_shots(const Vector2 &jump) override;
 	void append_payload_warnings(PackedStringArray &r_warnings) const override;
+	void collect_warm_up(WarmUpList2D &r_list) const override;
 	void append_setup_warnings(PackedStringArray &r_warnings) const override;
 	real_t preview_collision_ring_radius() const override;
 	bool shots_ignore_despawn_bounds() const override;

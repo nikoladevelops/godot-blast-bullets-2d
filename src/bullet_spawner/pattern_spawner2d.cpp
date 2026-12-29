@@ -2,6 +2,7 @@
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include <algorithm>
 
@@ -134,6 +135,31 @@ BulletFactory2D *PatternSpawner2D::find_world_factory() const {
 	world_factory_id = first->get_instance_id();
 	world_factory_candidates = candidates;
 	return first;
+}
+
+void PatternSpawner2D::queue_warm_up() {
+	if (warm_up_queued || !is_node_ready() || !is_inside_tree() || Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+	warm_up_queued = true;
+	callable_mp_safe(this, &PatternSpawner2D::warm_up_payload).call_deferred();
+}
+
+void PatternSpawner2D::warm_up_payload() {
+	warm_up_queued = false;
+	if (!is_inside_tree() || is_queued_for_deletion()) {
+		return;
+	}
+	BulletFactory2D *factory = get_bullet_factory();
+	if (bullet_factory_path.is_empty()) {
+		world_factory_id = 0; // the first shot looks again: factories may still join
+	}
+	if (factory == nullptr || !factory->is_inside_tree()) {
+		return; // nobody to do it yet, and nothing to say about it before a shot
+	}
+	WarmUpList2D list;
+	collect_warm_up(list);
+	factory->warm_up_all(list, factory->level_begins()); // user code: neither of us may be left
 }
 
 void PatternSpawner2D::warn_if_world_factory_ambiguous(const BulletFactory2D *factory) const {
@@ -1124,6 +1150,7 @@ void PatternSpawner2D::native_ready() {
 	cadence.shoot_initial_wait = true;
 	// The derived spawner's clocks (bullets: the retarget stagger).
 	restart_owned_clocks();
+	queue_warm_up();
 	// Movement autostart: the spawner's pose when it enters play is the
 	// RELATIVE_TO_START anchor.
 	movement.autostart_pending = false;
@@ -1226,6 +1253,7 @@ void PatternSpawner2D::_notification(int p_what) {
 		// Setters only refresh the process flag inside the tree: settings changed
 		// while out of it (a pooled spawner) take effect on re-entry.
 		refresh_process_state();
+		queue_warm_up(); // maybe another factory
 	} else if (p_what == NOTIFICATION_DISABLED) {
 		on_disabled_owned();
 	} else if (p_what == NOTIFICATION_EXIT_TREE) {

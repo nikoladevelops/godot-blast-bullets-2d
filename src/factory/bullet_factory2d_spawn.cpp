@@ -432,8 +432,12 @@ void BulletFactory2D::populate_bullets_pool(const Ref<VolleyPoolKey2D> &key, con
 		return;
 	}
 
-	if (spawn_data.is_valid() && spawn_data->look.is_valid() && !look_listen(spawn_data->look)) {
-		return;
+	if (spawn_data.is_valid()) {
+		WarmUpList2D list; // hears what was edited in its look, too
+		list.add(spawn_data);
+		if (!warm_up_all(list, true)) {
+			return;
+		}
 	}
 
 	// From here on every return is state-safe: the guard pauses processing,

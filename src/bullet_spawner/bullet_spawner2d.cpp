@@ -101,9 +101,18 @@ void BulletSpawner2D::set_spawn_data(const Ref<BulletVolleyData2D> &new_data) {
 	if (preview.draw_collision_rings) {
 		rebuild_preview();
 	}
+	queue_warm_up();
+}
+
+void BulletSpawner2D::collect_warm_up(WarmUpList2D &r_list) const {
+	r_list.add(spawn_data);
+	if (split_enabled) {
+		r_list.add(split_data);
+	}
 }
 
 void BulletSpawner2D::_on_spawn_data_changed() {
+	queue_warm_up();
 	// In-place edit of the user's resource: drop the cached duplicate so the
 	// next shoot_once() re-duplicates fresh data instead of stale template.
 	// The duplicate keeps the data's script (its PREDELETE may free this

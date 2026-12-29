@@ -15,11 +15,13 @@
 namespace BlastBullets2D {
 
 // What every look shares: the atlas of small pictures, the noise and the
-// compiled shaders (one per set of features, one per piece of own code). Made by the first factory that
-// draws a look and gone with the last one, so nothing outlives Godot.
+// compiled shaders (one per set of features, one per piece of own code). Made
+// with the first look and kept until the plugin is unloaded: compiling them
+// again for every level (or after a reset) cost 15 to 25 ms per look.
 class LookLibrary2D {
 public:
-	static std::shared_ptr<LookLibrary2D> get();
+	static const std::shared_ptr<LookLibrary2D> &get();
+	static void forget(); // the plugin is unloaded: nothing outlives Godot
 
 	const godot::Ref<godot::ImageTexture> &shapes();
 	const godot::Ref<godot::ImageTexture> &noise();

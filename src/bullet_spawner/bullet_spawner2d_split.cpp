@@ -26,6 +26,7 @@ void BulletSpawner2D::set_split_enabled(bool value) {
 	if (user_code_freed2d(this, self_id)) {
 		return; // the replaced chain's PREDELETE freed this spawner
 	}
+	queue_warm_up();
 	on_config_changed();
 	notify_property_list_changed();
 }
@@ -53,6 +54,7 @@ void BulletSpawner2D::set_split_data(const Ref<BulletSplitData2D> &value) {
 	if (user_code_freed2d(this, self_id)) {
 		return; // the shared config's own Ref drop freed this spawner
 	}
+	queue_warm_up();
 	on_config_changed();
 }
 

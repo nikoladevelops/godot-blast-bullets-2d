@@ -1,0 +1,261 @@
+#include "factory/warm_up2d.hpp"
+
+#include "core/transform_math2d.hpp"
+#include "data/bullet_pickup_data2d.hpp"
+#include "data/bullet_split_data2d.hpp"
+#include "data/bullet_volley_data2d.hpp"
+#include "data/effect_layer_data2d.hpp"
+#include "data/laser_data2d.hpp"
+#include "data/laser_effect_data2d.hpp"
+#include "look/look_instance2d.hpp"
+
+#include <godot_cpp/classes/canvas_item_material.hpp>
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/quad_mesh.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/variant/packed_color_array.hpp>
+#include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
+
+#include <algorithm>
+
+using namespace godot;
+
+namespace BlastBullets2D {
+
+// ---- What there is to make ready ------------------------------------------------------
+
+void WarmUpList2D::add_frames(const Ref<SpriteFrames> &of, const StringName &animation, bool whiten) {
+	if (of.is_valid()) {
+		frames.push_back({ of, animation, whiten });
+	}
+}
+
+void WarmUpList2D::add_layer(const EffectLayerData2D &layer) {
+	add_frames(layer.sprite_frames, layer.animation, layer.override_frame_color);
+	materials.emplace_back(layer.material, DrawnAs2D::BULLETS);
+}
+
+bool WarmUpList2D::add(const Ref<Resource> &resource) {
+	Resource *given = resource.ptr();
+	if (const BulletVolleyData2D *data = Object::cast_to<BulletVolleyData2D>(given)) {
+		add_frames(data->shown_frames(), data->animation, false);
+		if (data->look.is_valid()) {
+			looks.push_back({ data->look, data->texture_rotation_radians });
+		} else {
+			materials.emplace_back(data->material, DrawnAs2D::BULLETS);
+		}
+		for (int64_t i = 0; i < data->effect_layers.size(); ++i) {
+			const Ref<EffectLayerData2D> layer = data->effect_layers[i];
+			if (layer.is_valid()) {
+				add_layer(**layer);
+			}
+		}
+		return true;
+	}
+	if (const BulletSplitData2D *data = Object::cast_to<BulletSplitData2D>(given)) {
+		const TypedArray<BulletSplitStage2D> stages = data->get_stages();
+		for (int64_t i = 0; i < stages.size(); ++i) {
+			const Ref<BulletSplitStage2D> stage = stages[i];
+			if (stage.is_valid() && stage->get_child_data().is_valid()) {
+				add(stage->get_child_data());
+			}
+		}
+		return true;
+	}
+	if (BulletPickupData2D *data = Object::cast_to<BulletPickupData2D>(given)) {
+		return add(data->volley_data());
+	}
+	if (const LaserData2D *data = Object::cast_to<LaserData2D>(given)) {
+		add_frames(data->body_frames, StringName(), false);
+		materials.emplace_back(data->body_material, DrawnAs2D::BEAM);
+		if (data->body_look.is_valid()) {
+			beam_looks.push_back(data->body_look);
+		}
+		if (data->lightning.is_valid()) {
+			arcs.push_back(data->lightning);
+		}
+		for (const Ref<LaserSpriteLook2D> &sprite : data->looks) {
+			if (sprite.is_valid()) {
+				add_frames(sprite->frames, sprite->animation, false);
+				materials.emplace_back(sprite->material, DrawnAs2D::SPRITE);
+			}
+		}
+		for (int64_t i = 0; i < data->effects.size(); ++i) {
+			const Ref<LaserEffectData2D> effect = data->effects[i];
+			if (effect.is_valid()) {
+				add(effect);
+			}
+		}
+		return true;
+	}
+	if (const LaserEffectData2D *data = Object::cast_to<LaserEffectData2D>(given)) {
+		if (data->effect.is_valid()) {
+			add_layer(**data->effect);
+		}
+		if (data->burst.is_valid()) {
+			bursts.push_back(data->burst);
+		}
+		return true;
+	}
+	if (const EffectLayerData2D *data = Object::cast_to<EffectLayerData2D>(given)) {
+		add_layer(*data);
+		return true;
+	}
+	if (BulletLook2D *data = Object::cast_to<BulletLook2D>(given)) {
+		looks.push_back({ Ref<BulletLook2D>(data), 0.0 });
+		return true;
+	}
+	if (LookBurst2D *data = Object::cast_to<LookBurst2D>(given)) {
+		bursts.emplace_back(data);
+		return true;
+	}
+	if (LaserBodyLook2D *data = Object::cast_to<LaserBodyLook2D>(given)) {
+		beam_looks.emplace_back(data);
+		return true;
+	}
+	if (LaserLightning2D *data = Object::cast_to<LaserLightning2D>(given)) {
+		arcs.emplace_back(data);
+		return true;
+	}
+	return false;
+}
+
+// ---- Drawing it once ------------------------------------------------------------------
+
+namespace {
+constexpr size_t MOST_KNOWN = 4096; // past it everything is new again: one more unseen drawing each
+constexpr uint64_t FRAMES_SHOWN = 3;
+
+// What a renderer compiles for a material: its shader, or how Godot's own is
+// set up (0: the plain one).
+uint64_t shader_of(const Ref<Material> &material) {
+	if (const ShaderMaterial *painted = Object::cast_to<ShaderMaterial>(material.ptr())) {
+		const Ref<Shader> shader = painted->get_shader();
+		return shader.is_valid() ? (uint64_t)shader->get_instance_id() : 0;
+	}
+	if (const CanvasItemMaterial *plain = Object::cast_to<CanvasItemMaterial>(material.ptr())) {
+		return (uint64_t)plain->get_blend_mode() * 8 + (uint64_t)plain->get_light_mode();
+	}
+	return 0;
+}
+
+Ref<Material> stand_in_for(const Ref<Material> &material) {
+	if (const ShaderMaterial *painted = Object::cast_to<ShaderMaterial>(material.ptr())) {
+		Ref<ShaderMaterial> own;
+		own.instantiate();
+		own->set_shader(painted->get_shader());
+		return own;
+	}
+	const CanvasItemMaterial *plain = Object::cast_to<CanvasItemMaterial>(material.ptr());
+	Ref<CanvasItemMaterial> own;
+	own.instantiate();
+	own->set_blend_mode(plain->get_blend_mode());
+	own->set_light_mode(plain->get_light_mode());
+	return own;
+}
+
+// Far outside, a thousandth of a pixel long and transparent.
+const Vector2 NOWHERE(-1.0e6f, -1.0e6f);
+constexpr float NEARLY_NOTHING = 1.0e-3f;
+const Color UNSEEN(0.0f, 0.0f, 0.0f, 0.0f);
+
+Ref<MultiMesh> one_unseen_bullet(const Ref<Mesh> &mesh) {
+	Ref<MultiMesh> bullets;
+	bullets.instantiate();
+	bullets->set_transform_format(MultiMesh::TRANSFORM_2D);
+	bullets->set_use_colors(true);
+	bullets->set_use_custom_data(true);
+	bullets->set_mesh(mesh);
+	bullets->set_instance_count(1);
+	PackedFloat32Array floats;
+	floats.resize(16);
+	float *out = floats.ptrw();
+	write_look_pose2d(out, Vector2(NEARLY_NOTHING, 0.0f), Vector2(0.0f, NEARLY_NOTHING), NOWHERE, Vector2());
+	std::fill(out + 8, out + 12, 0.0f); // its color
+	write_look_custom2d(out + 12, Vector2(), 0.0f, false, 0, 0);
+	bullets->set_buffer(floats);
+	return bullets;
+}
+} // namespace
+
+void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh) {
+	if (drawn.size() >= MOST_KNOWN) {
+		drawn.clear();
+	}
+	const uint64_t shader = shader_of(material);
+	if (!drawn.emplace(shader, (uint8_t)as).second) {
+		return;
+	}
+	RenderingServer *rs = RenderingServer::get_singleton();
+	Item made;
+	made.since = Engine::get_singleton()->get_process_frames();
+	made.waits = !at_once;
+	made.item = rs->canvas_item_create();
+	rs->canvas_item_set_visible(made.item, at_once);
+	rs->canvas_item_set_parent(made.item, parent->get_canvas_item());
+	rs->canvas_item_set_interpolated(made.item, false);
+	// It stands outside of every screen: Godot must not leave it out for that.
+	const AABB everywhere = never_culled_aabb2d();
+	rs->canvas_item_set_custom_rect(made.item, true, Rect2(everywhere.position.x, everywhere.position.y, everywhere.size.x, everywhere.size.y));
+	if (shader != 0) {
+		made.material = stand_in_for(material);
+		rs->canvas_item_set_material(made.item, made.material->get_rid());
+	}
+	switch (as) {
+		case DrawnAs2D::BULLETS: {
+			made.mesh = mesh;
+			if (made.mesh.is_null()) {
+				Ref<QuadMesh> quad;
+				quad.instantiate();
+				made.mesh = quad;
+			}
+			made.bullets = one_unseen_bullet(made.mesh);
+			rs->canvas_item_add_multimesh(made.item, made.bullets->get_rid());
+		} break;
+		case DrawnAs2D::BEAM: {
+			const Vector2 right(NEARLY_NOTHING, 0.0f);
+			const Vector2 down(0.0f, NEARLY_NOTHING);
+			rs->canvas_item_add_triangle_array(made.item, PackedInt32Array({ 0, 1, 2 }), PackedVector2Array({ NOWHERE, NOWHERE + right, NOWHERE + down }), PackedColorArray({ UNSEEN, UNSEEN, UNSEEN }), PackedVector2Array({ Vector2(), Vector2(), Vector2() }));
+		} break;
+		case DrawnAs2D::SPRITE:
+			rs->canvas_item_add_rect(made.item, Rect2(NOWHERE, Vector2(NEARLY_NOTHING, NEARLY_NOTHING)), UNSEEN);
+			break;
+	}
+	items.push_back(std::move(made));
+}
+
+void DrawWarmUp2D::step() {
+	const uint64_t frame = Engine::get_singleton()->get_process_frames();
+	std::vector<Item> over; // dropped last: a farewell may ask for more
+	for (size_t i = 0; i < items.size();) {
+		Item &item = items[i];
+		if (!item.waits && frame - item.since >= FRAMES_SHOWN) {
+			RenderingServer::get_singleton()->free_rid(item.item);
+			over.push_back(std::move(item));
+			items.erase(items.begin() + (ptrdiff_t)i);
+			continue;
+		}
+		if (item.waits && frame != last_turn) {
+			last_turn = frame;
+			item.waits = false;
+			item.since = frame;
+			RenderingServer::get_singleton()->canvas_item_set_visible(item.item, true);
+		}
+		++i;
+	}
+}
+
+void DrawWarmUp2D::clear() {
+	std::vector<Item> over;
+	over.swap(items);
+	drawn.clear();
+	for (const Item &item : over) {
+		RenderingServer::get_singleton()->free_rid(item.item);
+	}
+}
+
+} // namespace BlastBullets2D

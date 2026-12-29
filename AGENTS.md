@@ -106,7 +106,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 316 files / 3821 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 317 files / 3833 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -972,6 +972,7 @@ src/
   escort/      BulletEscort2D (the settings), escort_ride2d (a volley's escorts as plain data, the math of their places), escort_properties2d.inc (§39)
   ysort/       YSortStage2D (the rows and who hangs in them), y_sort_cuts2d (where a line crosses rows) (§40)
   factory/bullet_factory2d_ysort.cpp      the Y-Sorting group, the sorted node, one drawing per frame (§40)
+  factory/bullet_factory2d_warm_up.cpp    warm_up: looks, shaders and frames ready before the first shot (§38); factory/warm_up2d.* what there is to do
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
@@ -3132,6 +3133,15 @@ Rules and facts:
   Heard in the middle of a spawn, a handler freeing the factory crashed the
   volley's own `add_child`. Letting go of an unused look (`upkeep`) runs its
   script's farewell under the guard. Ticking, throwing and ghosts run none.
+- Warm-up (`factory/warm_up2d.*`, `bullet_factory2d_warm_up.cpp`): a renderer
+  finishes a shader at its first DRAW (35 to 50 ms per look in Compatibility),
+  so `DrawWarmUp2D` draws every new shader once as nothing, with a material of
+  its own, one per frame once the level runs. Spawners queue it when they come
+  in or get other data (`queue_warm_up`, `collect_warm_up`), scripts call
+  `BulletFactory2D.warm_up(resource)`. A new way to draw something (a shader, a
+  resource with frames) = a line in `WarmUpList2D::add`. The shaders themselves
+  live in `LookLibrary2D` until the plugin is unloaded: 13 to 24 ms per look
+  after every reset or level change otherwise.
 - `look_fire(trigger, ...)` stands BEFORE the disable at every event site: the
   last bullet's disable ends the life. A new trigger site needs it next to
   `sound_fire`.

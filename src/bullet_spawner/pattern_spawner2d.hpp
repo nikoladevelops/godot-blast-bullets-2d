@@ -736,6 +736,12 @@ public:
 	// The plugin's processing switches (the gate of its callbacks).
 	NativeCallbacks2D callbacks;
 	void native_ready();
+	// The first shot must not make the game wait for shaders: what it draws
+	// with is made ready at the end of the frame in which the spawner comes
+	// into the game or gets other data.
+	bool warm_up_queued = false;
+	void queue_warm_up();
+	void warm_up_payload();
 	// Never inlined into _notification (the factory's sweep measured ~14%
 	// slower inlined there).
 	_NO_INLINE_ void native_process(double delta);
@@ -1208,6 +1214,8 @@ public:
 	// movement, before graze and sound).
 	virtual void append_payload_warnings(PackedStringArray &r_warnings) const {}
 	virtual void append_setup_warnings(PackedStringArray &r_warnings) const {}
+	// What its shots draw with (BulletFactory2D::warm_up).
+	virtual void collect_warm_up(WarmUpList2D &r_list) const {}
 	// The editor preview's hitbox ring radius (0 = none).
 	virtual real_t preview_collision_ring_radius() const { return 0.0; }
 	// >= 0: the preview's direction arrows are this long (a laser spawner
