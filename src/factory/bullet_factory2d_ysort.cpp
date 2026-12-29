@@ -186,27 +186,16 @@ void BulletFactory2D::draw_y_sorted() {
 		// but take the colors of a MultiMesh as they are.
 		const Viewport *viewport = root->get_viewport();
 		const bool to_linear = viewport != nullptr && viewport->is_using_hdr_2d() && RenderingServer::get_singleton()->get_current_rendering_method() != String("gl_compatibility");
-		// The newer ones over the older ones, whoever came out of the pool.
-		const auto is_older = [](const auto *a, const auto *b) { return a->life_number < b->life_number; };
-		y_sort_volleys.clear();
+		// The newer ones over the older ones. No user code runs in here.
 		for (BulletVolley2D *volley : living_volleys.in_order()) {
 			if (volley->is_active) {
-				y_sort_volleys.push_back(volley);
+				volley->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas(), to_linear);
 			}
 		}
-		std::sort(y_sort_volleys.begin(), y_sort_volleys.end(), is_older);
-		for (BulletVolley2D *volley : y_sort_volleys) {
-			volley->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas(), to_linear);
-		}
-		y_sort_lasers.clear();
-		for (LaserVolley2D *laser : living_lasers.in_order()) {
+		for (const LaserVolley2D *laser : living_lasers.in_order()) {
 			if (laser->active) {
-				y_sort_lasers.push_back(laser);
+				laser->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas());
 			}
-		}
-		std::sort(y_sort_lasers.begin(), y_sort_lasers.end(), is_older);
-		for (const LaserVolley2D *laser : y_sort_lasers) {
-			laser->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas());
 		}
 		const Node2D *effects = sprite_effects_container.get();
 		if (effects != nullptr) {

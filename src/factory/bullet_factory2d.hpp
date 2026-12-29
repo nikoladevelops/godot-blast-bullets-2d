@@ -766,8 +766,6 @@ public:
 	Transform2D y_sort_drawn_from; // where the sorted node stood
 	uint64_t y_sort_drawings = 0;
 	void y_sort_before_frame();
-	std::vector<BulletVolley2D *> y_sort_volleys; // scratch, never read later
-	std::vector<LaserVolley2D *> y_sort_lasers;
 	std::unique_ptr<YSortStage2D> y_sort_stage;
 	CanvasItem *find_y_sort_root();
 	CanvasItem *live_y_sort_root() const;
