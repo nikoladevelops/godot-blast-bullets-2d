@@ -428,6 +428,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	y_sort_offset = data.y_sort_offset;
 	set_y_sorted(bullet_factory != nullptr && factory_alive() && bullet_factory->is_y_sorting);
 	curves_elapsed_time = 0.0;
+	wobble_clock = -1.0;
 	split_timer_fired_chain = 0;
 	split_counts.clear();
 	// Pickup state belongs to one life (release_life drops it too; this
@@ -973,6 +974,7 @@ void BulletVolley2D::enable_bullet_core(int bullet_index, int collision_amount, 
 		if (!is_life_time_infinite && current_life_time <= 0.0) {
 			current_life_time = max_life_time;
 			curves_elapsed_time = 0.0;
+			wobble_clock = -1.0;
 			split_timer_fired_chain = 0; // the split timer runs on that clock
 		}
 		is_active = true;

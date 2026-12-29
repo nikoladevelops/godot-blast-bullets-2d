@@ -205,6 +205,7 @@ void BulletVolley2D::set_curves_elapsed_time(real_t new_time) {
 		return;
 	}
 	curves_elapsed_time = new_time;
+	wobble_clock = -1.0; // the weave goes on from there, without a jump
 }
 
 Ref<Curve2D> BulletVolley2D::get_bullet_movement_pattern_curve(int bullet_index) const {

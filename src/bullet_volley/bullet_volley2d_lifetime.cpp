@@ -22,6 +22,7 @@ void BulletVolley2D::set_is_life_time_infinite(bool value) {
 	}
 	is_life_time_infinite = value;
 	curves_elapsed_time = 0.0;
+	wobble_clock = -1.0;
 	if (!value) {
 		current_life_time = max_life_time;
 	}

@@ -308,3 +308,29 @@ func test_two_override_axes_ignore_the_launch_heading() -> void:
 		var dir := v.get_bullet_direction(0)
 		assert_almost_eq(dir.x, 0.8, 0.0001, "x from the curve, launch %s" % rot)
 		assert_almost_eq(dir.y, 0.6, 0.0001, "y from the curve, launch %s" % rot)
+
+
+## The weave is a function of the clock (or of the distance flown), so it comes out
+## the same whatever steps lead there: slow motion that starts and ends, a hit-stop,
+## another tick rate. It once took "one tick ago" for the last tick, and every
+## change of the step bent the course for good.
+func test_steps_of_any_length_weave_alike(phased: bool = use_parameters([false, true])) -> void:
+	var wob := BulletWobbleData2D.new()
+	wob.enabled = true
+	wob.mode = 1 # Angular: the heading swings by `amplitude` degrees
+	wob.amplitude = 30.0
+	wob.frequency_hz = 0.7
+	wob.distance_phased = phased
+	var d := H.make_volley_data(1, 100.0, 60.0)
+	d.shared_bullet_wobble_data = wob
+	var v: BulletVolley2D = factory.spawn_volley(d)
+	var clock := 0.0
+	var steps := [1.0, 1.0, 0.2, 0.2, 0.2, 1.0, 0.0, 0.0, 1.0, 2.0, 2.0, 0.5, 1.0, 0.0, 0.3, 1.0]
+	for k in 160:
+		var delta: float = steps[k % steps.size()] / 60.0
+		step_factory(1, delta)
+		if delta > 0.0: # turned by where the clock stood when the tick began
+			var phase := clock * 100.0 * 0.02 if phased else clock
+			var want := 30.0 * sin(TAU * 0.7 * phase)
+			assert_almost_eq(rad_to_deg(v.get_bullet_velocity(0).angle()), want, 0.02, "step %d" % k)
+		clock += delta

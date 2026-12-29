@@ -2311,8 +2311,8 @@ protected:
 		// applies (now - last) so the per-frame deltas telescope exactly; a
 		// reconstructed "previous" sample drifted for distance-phased waves
 		// (the ledger also grows by wind/gravity/acceleration). Any reseed
-		// resets has_last, and a clock jump (wake rewind, manual
-		// set_curves_elapsed_time) falls back to the analytic previous.
+		// resets has_last, and whoever missed a tick (woken, or the clock
+		// jumped: wobble_clock) falls back to the analytic previous.
 		bool has_last = false;
 		real_t last_offset = 0.0;
 		double last_time = 0.0;
@@ -2327,6 +2327,10 @@ protected:
 	}
 	std::vector<WobbleSeed> all_bullet_wobble;
 	bool is_wobble_feature_enabled = false;
+	// Where the volley clock stood in the last tick that moved it; -1 after the
+	// clock jumped. An offset sampled then is the one to go on from, however
+	// long the ticks are (slow motion, a hit-stop, another physics rate).
+	double wobble_clock = -1.0;
 	// Per-bullet distance ledger for distance-phased wobble (same idea as
 	// the shared pattern ledger; time-phased wobble uses curves_elapsed_time).
 	// double: the phase uses this distance directly and a float loses

@@ -155,12 +155,16 @@ void BulletVolley2D::tick(double delta) {
 	}
 }
 
+// The offsets were always tuned at 60 ticks per second: a project that runs its
+// physics at 120 or 30 gets the same turn.
+static constexpr double CURVE_ADDS_PER_SEC = 60.0;
+
 // Values move_bullets computes once per tick, before the bullet loop.
 struct BulletVolley2D::MoveTick2D {
 	double delta = 0.0;
-	// Additive direction curves add their offset once per NOMINAL physics
-	// tick: delta x ticks per second (exactly 1 at the project rate and
-	// time scale 1, so slow motion steers slower and a frozen tick not at all).
+	// Additive direction curves add their offset 60 times per second of bullet
+	// time, whatever the physics rate: 1 for a tick of 1/60 s, less in slow
+	// motion, nothing in a frozen tick.
 	real_t curve_add_scale = 1.0;
 	bool homing_interval_reached = false;
 	bool shared_homing = false; // the shared deque holds targets this tick
@@ -327,7 +331,7 @@ void BulletVolley2D::move_bullets(double delta) {
 		t.cull_hold = cull_on && bullet_factory->collision_cull.is_holding();
 		t.cull = cull_view;
 		if (shared_bullet_curves_data.is_valid() || given_curves) {
-			const double scale = delta * (double)Engine::get_singleton()->get_physics_ticks_per_second();
+			const double scale = delta * CURVE_ADDS_PER_SEC;
 			t.curve_add_scale = Math::abs(scale - 1.0) < 1e-6 ? (real_t)1.0 : (real_t)scale;
 		}
 		if (bounce_frames_active && (int)all_bounce_frame.size() >= amount_bullets) {
@@ -608,6 +612,9 @@ void BulletVolley2D::move_bullets(double delta) {
 		move_all(std::true_type());
 	} else {
 		move_all(std::false_type());
+		if (is_wobble_feature_enabled && delta > 0.0) {
+			wobble_clock = curves_elapsed_time;
+		}
 	}
 }
 
@@ -1114,6 +1121,9 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 		return;
 	}
 	const double delta = t.delta;
+	if (!(delta > 0.0)) {
+		return; // a frozen tick (time scale 0, a hit-stop) turns nothing
+	}
 	WobbleSeed &w = all_bullet_wobble[i];
 	const real_t now = (real_t)curves_elapsed_time;
 	const bool in_window = now >= w.delay_sec && (w.duration_sec <= 0.0 || now < w.delay_sec + w.duration_sec);
@@ -1138,12 +1148,10 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 	const real_t prev_t = now - (real_t)delta;
 	const bool prev_in = prev_t >= w.delay_sec && (w.duration_sec <= 0.0 || prev_t < w.delay_sec + w.duration_sec);
 	real_t prev_off = 0.0;
-	if (w.has_last && Math::abs((curves_elapsed_time - delta) - w.last_time) < 1e-6) {
-		// Clock continuous: exactly the offset applied last tick.
+	if (w.has_last && w.last_time == wobble_clock) {
+		// It was there in the last tick: exactly the offset applied then.
 		prev_off = w.last_offset;
-	} else if (delta == 0.0) {
-		prev_off = now_off; // a frozen tick (time scale 0, hit-stop) moves nothing
-	} else if (prev_in && delta > 0.0) {
+	} else if (prev_in) {
 		const double prev_base = phased ? (wobble_distance_traveled[i] - (double)(*b.direction * all_cached_speed[i]).length() * delta) * 0.02 : (curves_elapsed_time - delta) - (double)w.delay_sec;
 		const real_t prev_damp = (w.damping_per_sec > 0.0 && prev_t > w.delay_sec) ? (real_t)Math::exp(-(double)(w.damping_per_sec * (prev_t - w.delay_sec))) : 1.0;
 		prev_off = w.amplitude * prev_damp * evaluate_wobble_waveform(w.waveform, wobble_cycle_angle2d(w.frequency_hz, prev_base) + w.phase);
@@ -1171,7 +1179,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_wobble(const MoveTick2D &t, BulletStep
 		}
 	}
 	b.direction_updated = true;
-	if (w.face_movement_direction && !is_rotation_data_active && delta > 0.0) {
+	if (w.face_movement_direction && !is_rotation_data_active) {
 		// The basis carries the texture rotation (the art's forward offset).
 		const real_t target = dir.angle() + cache_texture_rotation_radians;
 		const real_t current = b.transf->get_rotation();

@@ -106,7 +106,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 315 files / 3818 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 316 files / 3821 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -1432,7 +1432,8 @@ replayed once on resume.
 | Such a beam finds its NEAREST targets however many stand in it: Godot names any `max_hits_per_beam` shapes, so a full answer is asked again in halves (the nearer one first); a chain's circle query is narrowed the same way | `laser/test_laser_pierce`, `laser/test_laser_chain` |
 | Chain lightning equals a plain search (nearest unused target in range, not behind a wall, from the first or locked target on); `strike_lightning` ends exactly at its target, however far, and stays where a freed one was | `laser/test_laser_chain` (`CHAIN_SEEDS=<n>`) |
 | Area enders skip queued lasers; FINISHED reads 0 s of phase time in its handlers | `laser/test_laser_pool_and_lifecycle`, `laser/test_laser_beam_phases` |
-| A frozen tick steers nothing (wobble, direction curves, bounce sprite pursuit); additive direction curves add per nominal tick (slow motion steers slower); both axes normalize once | `volley/test_volley_clock_audit`, `volley/test_volley_bounce` |
+| The same game at any physics rate (20 to 240 ticks a second, also changed in flight): distances, turns, clocks, streams and hits agree within what one tick can cover, and with interpolation everything drawn moves by an even step per frame. A weave goes on from the offset of the LAST tick (`wobble_clock`), never from "now minus this tick": every change of the step (slow motion, a hit-stop) once bent its course for good | `integration/test_tick_rates`, `volley/test_volley_clock_audit` |
+| A frozen tick steers nothing (wobble, direction curves, bounce sprite pursuit); additive direction curves add 60 times per second of bullet time at any physics rate (slow motion steers slower); both axes normalize once | `volley/test_volley_clock_audit`, `volley/test_volley_bounce` |
 | A bounce handler handles a free bounce (no "hit is not handled" warning); Precise Shape skips disabled CollisionShape2D children | `volley/test_volley_bounce` |
 | Switching homing Per Bullet -> Shared (spawner) or Each -> Shared (`homing_follow`) drops the per-bullet queues | `spawner/test_spawner_live_volleys` |
 | Bulk direction / velocity writes under a shared curve warn once per volley | `spawner/test_spawner_live_volleys` |
@@ -2932,7 +2933,7 @@ then the scale it had comes back. Overlaps keep the longer duration and the
 smaller scale; a script write of `time_scale` takes over (the hit-stop
 ends); `cancel_hit_stop` restores at once. Spawners on the factory slow too.
 Frozen ticks steer nothing: wobble, additive direction curves (offset per
-NOMINAL physics tick, `MoveTick2D::curve_add_scale`) and the bounce sprite
+1/60 s of bullet time, `MoveTick2D::curve_add_scale`) and the bounce sprite
 pursuit hold at delta 0 (`volley/test_volley_clock_audit.gd`,
 `factory/test_factory_hit_stop.gd`).
 
