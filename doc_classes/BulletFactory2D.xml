@@ -226,6 +226,19 @@
 				Diagnosis for one entry (a [BulletSoundData2D] or a [LaserSoundData2D]) at one pose: which gate would drop the play, with the measured numbers. Returns {audible, blocked_by (none/paused/disabled/streamless/chance_zero/amount_gate/distance/camera_view), distance, effective_max_distance, zoom, camera (pinned/viewport/none), in_camera_view, interval_open, trigger_chance, chance (always/never/rolling), listener, occluded, volume_base (deterministic mix without the random rolls), volley_amount}. Read-only except reusing the resolve paths (a bad camera_path fires its one warning); never queues candidates. When a sound stays silent, ask here first.
 			</description>
 		</method>
+		<method name="debug_follow_bullet">
+			<return type="void" />
+			<param index="0" name="volley" type="Variant" />
+			<param index="1" name="bullet_index" type="int" default="0" />
+			<description>
+				Pins the collision debugger's card to one bullet, wherever the mouse is: its facts ([method BulletVolley2D.debug_describe_bullet]), what last happened to it and the way it flew, with a cross at every place the physics saw it. When the bullet is gone the card stays and says how it ended. The bullet of a volley waiting in the pool can be followed too: the card goes on with it when the volley is fired again.
+				Pass [code]null[/code] to stop. Needs [member is_debugger_enabled].
+				[codeblock]
+				func _on_volley_fired(volley: BulletVolley2D, _index: int) -&gt; void:
+				    $BulletFactory2D.debug_follow_bullet(volley, 0)
+				[/codeblock]
+			</description>
+		</method>
 		<method name="debug_free_like_release" qualifiers="static">
 			<return type="void" />
 			<param index="0" name="object" type="Variant" />
@@ -299,10 +312,16 @@
 				Returns what collision culling did in the last physics tick: [code]running[/code], [code]awake[/code] and [code]asleep[/code] (bullets with and without a hitbox in the physics space), [code]maps[/code] (one per collision mask: [code]mask[/code], [code]area[/code], [code]cell_size[/code], [code]marked_cells[/code]), [code]cells[/code], [code]marked_cells[/code], [code]painted[/code] (whether a few queries over the whole area listed everything; otherwise the maps are asked box by box), [code]found[/code] (shapes on the masks), [code]queries[/code], [code]switches[/code] (hitboxes put to sleep or woken), [code]late_hits[/code] (hits on sleeping bullets the last physics step missed, reported together with its own), [code]resting[/code] (it did not pay off here and pauses for a few seconds) and [code]usec[/code] (time spent on the maps). See [member collision_culling_enabled].
 			</description>
 		</method>
+		<method name="debug_get_debugger_layers" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Debug/test helper: what the collision debugger draws besides the hitboxes, as plain data. [code]marks[/code] is an [Array] of dictionaries ([code]kind[/code]: "hit", "bounce" or "gone", [code]text[/code], [code]transform[/code], [code]shape[/code], [code]size[/code], [code]left_sec[/code]), [code]labels[/code] holds the words written beside them ([code]text[/code], [code]room[/code] in pixels of the screen), [code]motion[/code] and [code]targets[/code] hold two points per line, [code]card[/code] is the card of the bullet it shows (empty without one) and [code]stats[/code] the numbers in the corner. Empty while there is no debugger.
+			</description>
+		</method>
 		<method name="debug_get_debugger_meshes" qualifiers="const">
 			<return type="Array" />
 			<description>
-				Debug/test helper: the collision debugger's shapes, one entry per volley it draws: [code]provider[/code] (the volley's instance id), [code]visible[/code], [code]z_index[/code] and [code]multimesh[/code] (the [MultiMesh] it draws, 2D transform + color per shape). They are drawn as canvas items on the factory's canvas, never child nodes.
+				Debug/test helper: the collision debugger's hitboxes, one entry per volley it watches: [code]provider[/code] (the volley's instance id), [code]visible[/code], [code]z_index[/code] and [code]multimesh[/code] (the [MultiMesh] it draws, 2D transform + color per shape). They are drawn as canvas items on the factory's canvas, never child nodes.
 			</description>
 		</method>
 		<method name="debug_get_despawn_bounds_preview" qualifiers="const">
@@ -1113,13 +1132,13 @@
 			<param index="0" name="resource" type="Resource" />
 			<description>
 				Makes ready everything the first shot of [param resource] would have to wait for: looks are painted, shaders are compiled (by drawing something nobody can see once), frames of an [AtlasTexture] are cut out of their sheet. Without it the first bullet with a [BulletLook2D] can make the game stand still for a moment, mostly in the Compatibility renderer (web, older phones).
-Spawners do this by themselves when they come into the level and when they get other spawn data, laser data or split data, and [method populate_bullets_pool] does it for its data. Call it for what only code fires, best while a level loads:
-[codeblock]
-func _ready() -&gt; void:
-    $BulletFactory2D.warm_up(preload("res://boss_bullets.tres"))
-    $BulletFactory2D.warm_up(preload("res://coin_pickup.tres"))
-[/codeblock]
-Takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitData2D], [BulletLook2D], [LookBurst2D], [LaserBodyLook2D], [LaserLightning2D], [EffectLayerData2D] or [LaserEffectData2D]. Asking twice costs nothing. Returns [code]false[/code] with an error for anything else, or outside the scene tree.
+				Spawners do this by themselves when they come into the level and when they get other spawn data, laser data or split data, and [method populate_bullets_pool] does it for its data. Call it for what only code fires, best while a level loads:
+				[codeblock]
+				func _ready() -&gt; void:
+				    $BulletFactory2D.warm_up(preload("res://boss_bullets.tres"))
+				    $BulletFactory2D.warm_up(preload("res://coin_pickup.tres"))
+				[/codeblock]
+				Takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitData2D], [BulletLook2D], [LookBurst2D], [LaserBodyLook2D], [LaserLightning2D], [EffectLayerData2D] or [LaserEffectData2D]. Asking twice costs nothing. Returns [code]false[/code] with an error for anything else, or outside the scene tree.
 			</description>
 		</method>
 	</methods>
@@ -1141,17 +1160,54 @@ Takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitD
 		<member name="collision_culling_min_bullets" type="int" setter="set_collision_culling_min_bullets" getter="get_collision_culling_min_bullets" default="1000">
 			The number of live bullets from which [member collision_culling_enabled] works. With fewer bullets there is little to save.
 		</member>
+		<member name="debugger_bounce_color" type="Color" setter="set_debugger_bounce_color" getter="get_debugger_bounce_color" default="Color(1, 0.8, 0.1, 0.9)">
+			The color of the marks where bullets bounced ([member debugger_mark_sec]).
+		</member>
 		<member name="debugger_color" type="Color" setter="set_debugger_color" getter="get_debugger_color" default="Color(0, 0, 1, 0.8)">
-			The color of the debug collision shapes drawn for every volley while [member is_debugger_enabled] is on. Can be set before the factory enters the tree (it applies on ready).
+			The color of the hitboxes of flying bullets and of the boxes lasers test, while [member is_debugger_enabled] is on. Its lines of motion ([member debugger_motion_sec]) are a lighter shade of it.
 		</member>
 		<member name="debugger_draw_inactive" type="bool" setter="set_debugger_draw_inactive" getter="get_debugger_draw_inactive" default="true">
-			When false, pooled/frozen volleys are hidden in the debugger instead of drawn frozen. Default true preserves always-draw behavior.
+			Also draws the bullets that are out, in [member debugger_inactive_color]: volleys waiting in the pool, parked ones, and the bullets a flying volley has already lost. Each stands where it left, so you see what the pool holds and where bullets end. Off, only flying bullets are drawn.
+		</member>
+		<member name="debugger_draw_labels" type="bool" setter="set_debugger_draw_labels" getter="get_debugger_draw_labels" default="false">
+			Writes beside every mark what happened: "hit Goblin", "bounced off Wall", "expired", "left the bounds", "split"... Marks with the same words close together share one ("expired x12"). Needs [member debugger_mark_sec] above 0.
+		</member>
+		<member name="debugger_draw_stats" type="bool" setter="set_debugger_draw_stats" getter="get_debugger_draw_stats" default="false">
+			Writes the numbers of the moment into the corner of the screen: bullets and volleys flying, bullets with nothing to hit nearby, volleys waiting in the pool, reused and made new, contacts so far and the time of the last tick ([method get_frame_stats] has them as numbers).
+		</member>
+		<member name="debugger_draw_targets" type="bool" setter="set_debugger_draw_targets" getter="get_debugger_draw_targets" default="false">
+			Draws a line from every homing or orbiting bullet to the target it is after right now, in [member debugger_target_color].
+		</member>
+		<member name="debugger_gone_color" type="Color" setter="set_debugger_gone_color" getter="get_debugger_gone_color" default="Color(1, 1, 1, 0.5)">
+			The color of the marks where bullets left without a hit: expired, cleared, split, collected, out of the despawn bounds ([member debugger_mark_sec]).
+		</member>
+		<member name="debugger_hit_color" type="Color" setter="set_debugger_hit_color" getter="get_debugger_hit_color" default="Color(1, 0.25, 0.1, 0.9)">
+			The color of the marks where bullets and lasers hit something, and where bullets clashed ([member debugger_mark_sec]).
+		</member>
+		<member name="debugger_inactive_color" type="Color" setter="set_debugger_inactive_color" getter="get_debugger_inactive_color" default="Color(0.6, 0.6, 0.65, 0.25)">
+			The color of the hitboxes of bullets that are out, while [member debugger_draw_inactive] is on. Pale by default, so that nobody takes them for flying ones.
+		</member>
+		<member name="debugger_inspect_at_mouse" type="bool" setter="set_debugger_inspect_at_mouse" getter="get_debugger_inspect_at_mouse" default="true">
+			Shows a card with everything about the bullet under the mouse: its place, hitbox, who fired it, speed, age, hits, bounces, layers, target, formation, custom data and the features that are on, what last happened to it and the way it flew. The card stays with its bullet while the mouse rests, and for two seconds after the bullet is gone. Flying bullets come before waiting ones.
+			It works while the game is paused. To look at a barrage in peace set [member time_scale] to 0, then move the mouse over the bullets.
+		</member>
+		<member name="debugger_mark_sec" type="float" setter="set_debugger_mark_sec" getter="get_debugger_mark_sec" default="0.6">
+			How long the debugger marks the places where something happened to a bullet: where it hit, bounced, clashed or left, drawn as its hitbox at that moment. Hits show the pose the physics tested. The time is the bullets' own: marks stay while the game is paused or [member time_scale] is 0. 0 marks nothing.
 		</member>
 		<member name="debugger_max_providers" type="int" setter="set_debugger_max_providers" getter="get_debugger_max_providers" default="0">
-			Max debugger providers drawn per tick (0 = unlimited). Beyond the cap extra volleys are hidden, oldest first. Lower this on 10k-bullet demos where the always-draw debugger costs frames.
+			How many volleys the debugger draws at most, the oldest first (0 = every one). Lower it when thousands of volleys make it slow.
+		</member>
+		<member name="debugger_motion_sec" type="float" setter="set_debugger_motion_sec" getter="get_debugger_motion_sec" default="0.0">
+			Draws a line from every flying bullet to where it would be after this many seconds at its present speed and direction. 0 draws none.
+		</member>
+		<member name="debugger_target_color" type="Color" setter="set_debugger_target_color" getter="get_debugger_target_color" default="Color(0.2, 1, 0.45, 0.6)">
+			The color of the lines to targets ([member debugger_draw_targets]).
+		</member>
+		<member name="debugger_text_size" type="int" setter="set_debugger_text_size" getter="get_debugger_text_size" default="14">
+			The size of the debugger's labels, card and numbers, in pixels of the window whatever the camera's zoom. Between 4 and 512.
 		</member>
 		<member name="debugger_z_index" type="int" setter="set_debugger_z_index" getter="get_debugger_z_index" default="999">
-			The z index of the collision debugger's shapes (default 999: over the bullets). Edits reach the drawn shapes at once. Between -4096 and 4096.
+			The z index of everything the debugger draws (default 999: over the bullets). Edits reach what is drawn at once. Between -4096 and 4096.
 		</member>
 		<member name="despawn_bounds_color" type="Color" setter="set_despawn_bounds_color" getter="get_despawn_bounds_color" default="Color(1, 0, 0, 0.25)">
 			Color of the despawn bounds preview: the fill uses it as is (translucent red by default), the outline is the same color made more opaque. Every component must be finite.
@@ -1178,7 +1234,9 @@ Takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitD
 			Emitter-bullet shots fired per physics step at most (0 = no cap, the default). The rest wait for the next step in order and are never dropped, so a wall of emitters spreads its shots over a few frames instead of one heavy frame.
 		</member>
 		<member name="is_debugger_enabled" type="bool" setter="set_is_debugger_enabled" getter="get_is_debugger_enabled" default="false">
-			Whether the collision debugger is on: it draws every bullet's collision shape and, for lasers, every box their contact queries test this tick (one per segment of every unspent beam while it hits) in [member debugger_color] at [member debugger_z_index].
+			Switches the collision debugger on. It draws every hitbox exactly where the physics server has it: flying bullets in [member debugger_color], bullets that are out (also the ones waiting in the pool) in [member debugger_inactive_color], and every box a laser tests. It marks where bullets hit, bounced and left, and the mouse opens a card with everything about a bullet. The other properties of the Debugger group add labels, lines and numbers.
+			Off it costs nothing; it is meant for development, not for players. It changes nothing in the game: no hit, no random number, no signal.
+			With physics interpolation the sprites glide up to one tick behind the hitboxes: the debugger shows where the physics is, not where the picture is.
 		</member>
 		<member name="is_factory_processing_bullets" type="bool" setter="set_is_factory_processing_bullets" getter="get_is_factory_processing_bullets" default="true">
 			Use this if you want to pause processing of bullets - being able to stop bullets in place. Always use this instead of [code]set_process[/code]/[code]set_physics_process[/code]. While paused nothing is drained. Overlaps that START during the pause are parked per volley (no cap: one record per bullet, target and kind, deduplicated, cancelled when the overlap ends before resume) and replayed exactly once on resume. Overlaps counted before the pause are never re-reported, and nothing piles up into a resume hitch.

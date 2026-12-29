@@ -207,7 +207,7 @@ void BulletFactory2D::refresh_laser_debug_layer() {
 		return; // nothing drawn yet and nothing to draw
 	}
 	if (!laser_debug_item.valid()) {
-		laser_debug_item.set_z(debugger_z_index, true);
+		laser_debug_item.set_z(debugger_settings.debugger_z_index, true);
 		laser_debug_item.ensure(*this);
 	}
 	const bool had_boxes = !laser_debug_boxes.empty();
@@ -219,9 +219,9 @@ void BulletFactory2D::refresh_laser_debug_layer() {
 			}
 		}
 	}
-	laser_debug_color = get_debugger_color();
-	if (laser_debug_item.z_index != debugger_z_index) {
-		laser_debug_item.set_z(debugger_z_index, true);
+	laser_debug_color = debugger_settings.debugger_color;
+	if (laser_debug_item.z_index != debugger_settings.debugger_z_index) {
+		laser_debug_item.set_z(debugger_settings.debugger_z_index, true);
 	}
 	laser_debug_item.sync(*this, enabled);
 	if (!had_boxes && laser_debug_boxes.empty()) {

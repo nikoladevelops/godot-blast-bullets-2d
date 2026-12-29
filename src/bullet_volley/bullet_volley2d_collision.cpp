@@ -11,6 +11,8 @@
 #include "core/signal_route2d.hpp"
 #include "core/structural_gate2d.hpp"
 #include "core/user_code_scope2d.hpp"
+#include "debugger/bullet_marks2d.hpp"
+#include "debugger/hitbox_outline2d.hpp"
 
 #include <godot_cpp/classes/area2d.hpp>
 
@@ -366,26 +368,6 @@ void BulletVolley2D::mark_shape_data_applied() {
 	applied_circle_radius = cached_circle_radius;
 	applied_capsule_radius = cached_capsule_radius;
 	applied_capsule_height = cached_capsule_height;
-}
-
-const Vector2 BulletVolley2D::get_collision_shape_size_for_debugging() const {
-	// Full size from typed cache so math is exact per shape. No cast per tick.
-	switch (cached_effective_shape_type) {
-		case PhysicsServer2D::SHAPE_CIRCLE:
-			return Vector2(cached_circle_radius * 2.0f, cached_circle_radius * 2.0f);
-		case PhysicsServer2D::SHAPE_CAPSULE:
-			return Vector2(cached_capsule_radius * 2.0f, cached_capsule_height);
-		case PhysicsServer2D::SHAPE_RECTANGLE:
-		default:
-			return cached_rect_size;
-	}
-}
-
-bool BulletVolley2D::get_skip_debugging() const {
-	// NEVER skip: the debugger always inspects multimesh shapes, including pooled
-	// (inactive) instances - their frozen cached shape transforms keep rendering.
-	// The debugger's null-provider guard still protects against dangling entries.
-	return false;
 }
 
 void BulletVolley2D::set_up_area(const int collision_layer, const int collision_mask, bool new_monitorable, const RID &physics_space) {
@@ -1157,6 +1139,9 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 	// hits, so the counter saturates instead of overflowing an int (UB).
 	if (bullets_current_collision_count[bullet_index] < INT32_MAX) {
 		++bullets_current_collision_count[bullet_index];
+	}
+	if (bounce_decision != 2 && debugger_listens()) { // a consumed bounce has its mark
+		mark_touch(get_hitbox(bullet_index), bullet_index, BulletMarkKind2D::HIT, "hit ", hit_target);
 	}
 
 	// LIVE emit: the bullet is still enabled, its attachment still attached,

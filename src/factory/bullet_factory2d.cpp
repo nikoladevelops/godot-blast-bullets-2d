@@ -554,7 +554,6 @@ void BulletFactory2D::native_ready() {
 	Node *volleys = make_bullet_container();
 	Node *attachments = make_bullet_attachment_container();
 	Node *debugger = make_debugger();
-	apply_debugger_settings(*volley_debugger.ptr);
 
 	update_process_state();
 
@@ -646,14 +645,6 @@ Node *BulletFactory2D::make_bullet_attachment_container() {
 	return container;
 }
 
-Node *BulletFactory2D::make_debugger() {
-	BulletVolleyDebugger2D *debugger = memnew(BulletVolleyDebugger2D);
-	volley_debugger.set(debugger);
-	debugger->configure(volley_container.get(), "BulletVolleysDebugger", debugger_color_cached_before_ready);
-	debugger->set_debugger_z_index(debugger_z_index);
-	return debugger;
-}
-
 void BulletFactory2D::add_bullet_containers() {
 	Node *container = make_bullet_container();
 	run_user_code2d([&]() { add_child(container); });
@@ -662,18 +653,6 @@ void BulletFactory2D::add_bullet_containers() {
 void BulletFactory2D::add_bullet_attachment_container() {
 	Node *container = make_bullet_attachment_container();
 	run_user_code2d([&]() { add_child(container); });
-}
-
-void BulletFactory2D::add_debuggers() {
-	Node *debugger = make_debugger();
-	run_user_code2d([&]() { add_child(debugger); });
-}
-
-void BulletFactory2D::apply_debugger_settings(BulletVolleyDebugger2D &debugger) const {
-	debugger.set_debugger_color(debugger_color_cached_before_ready);
-	debugger.set_is_debugger_enabled(is_debugger_enabled_cached_before_ready);
-	debugger.set_max_debug_providers(debugger_max_providers_cached_before_ready);
-	debugger.set_draw_inactive_shapes(debugger_draw_inactive_cached_before_ready);
 }
 
 void BulletFactory2D::heal_owned_children() {
@@ -689,13 +668,9 @@ void BulletFactory2D::heal_owned_children() {
 	}
 	BulletVolleyDebugger2D *debugger = volley_debugger.get();
 	if (debugger == nullptr) {
-		add_debuggers();
-		apply_debugger_settings(*volley_debugger.ptr);
+		add_debugger();
 	} else if (volleys_lost) {
-		// configure() switches it off; on again watches the new container.
-		debugger->configure(volley_container.get(), "BulletVolleysDebugger", debugger->get_debugger_color());
-		debugger->set_debugger_z_index(debugger_z_index);
-		debugger->set_is_debugger_enabled(is_debugger_enabled_cached_before_ready);
+		watch_volley_container(*debugger);
 	}
 }
 

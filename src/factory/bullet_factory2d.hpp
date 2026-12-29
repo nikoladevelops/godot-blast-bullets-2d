@@ -36,6 +36,7 @@
 #include "data/effect_layer_data2d.hpp"
 #include "data/laser_data2d.hpp"
 #include "data/laser_modifiers2d.hpp"
+#include "debugger/debugger_settings2d.hpp"
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/bullet_crowd2d.hpp"
 #include "factory/clash_solver2d.hpp"
@@ -66,6 +67,8 @@ using namespace godot;
 // Using forward declaration to avoid circular dependencies
 class BulletVolleyData2D;
 class BulletVolleyDebugger2D;
+enum class BulletMarkKind2D : uint8_t;
+struct Hitbox2D;
 class BulletVolley2D;
 class LaserVolley2D;
 class BulletClash2D;
@@ -293,15 +296,12 @@ public:
 	void set_despawn_bounds_preview(bool value);
 	bool get_despawn_bounds_preview_during_runtime() const { return despawn_bounds_preview_during_runtime; }
 	void set_despawn_bounds_preview_during_runtime(bool value);
-	// Where the despawn-bounds preview and the collision debugger draw among
-	// the game's canvas items.
+	// Where the despawn-bounds preview draws among the game's canvas items.
 	int get_despawn_bounds_preview_z_index() const { return despawn_bounds_preview_z_index; }
 	void set_despawn_bounds_preview_z_index(int value);
-	int get_debugger_z_index() const { return debugger_z_index; }
 	// What the laser overlay draws: {visible, draws, color, z_index, boxes:
 	// [{laser, beam, transform, extents}]}.
 	Dictionary debug_get_laser_debug_boxes() const;
-	void set_debugger_z_index(int value);
 	bool despawn_bounds_preview_active() const;
 	void refresh_despawn_bounds_preview();
 	Dictionary debug_get_despawn_bounds_preview() const;
@@ -859,12 +859,28 @@ public:
 	std::vector<VolleyIterationEntry> physics_sync_queue;
 	bool physics_sync_call_queued = false;
 
-	// Debugger provider budget passthrough (applies to both debuggers).
-	// max_providers 0 = unlimited (default, preserves always-draw behavior).
-	int get_debugger_max_providers() const;
-	void set_debugger_max_providers(int v);
-	bool get_debugger_draw_inactive() const;
-	void set_debugger_draw_inactive(bool v);
+	// ---- The debugger (factory/bullet_factory2d_debugger.cpp) ----
+#define PROPERTY_FIELD(name) debugger_settings.name
+#define PROPERTY_TABLE "debugger/debugger_properties2d.inc"
+#include "core/property_table_declarations2d.inc"
+#undef PROPERTY_TABLE
+#undef PROPERTY_FIELD
+	bool get_is_debugger_enabled() const;
+	void set_is_debugger_enabled(bool value);
+	int64_t get_debugger_max_providers() const { return debugger_settings.debugger_max_providers; }
+	void set_debugger_max_providers(int64_t value);
+	// The card of this bullet, whatever becomes of it; a null volley: of none.
+	void debug_follow_bullet(const Variant &volley, int bullet_index);
+	// What it draws besides the hitboxes: {marks, motion, targets, card, stats}.
+	Dictionary debug_get_debugger_layers() const;
+	// Whether the debugger wants to hear what happens to bullets (asked at
+	// every hit: one flag).
+	bool debugger_listens() const { return debugger_hears_bullets; }
+	void debugger_mark(uint64_t volley_id, int bullet_index, const Hitbox2D &where, BulletMarkKind2D kind, const String &what);
+	// A bullet leaves and its cause (see debug_log_bullet_event): for the
+	// event log and the debugger. Ask bullet_leaves_heard() first.
+	bool bullet_leaves_heard() const { return debugger_hears_bullets || debug_bullet_event_log_enabled; }
+	void debug_bullet_leaves(const BulletVolley2D &volley, int bullet_index, uint64_t epoch, const char *cause);
 
 	//
 
@@ -1238,6 +1254,7 @@ public:
 protected:
 	// Responsible for exposing C++ methods/properties to Godot Engine
 	static void _bind_methods();
+	static void bind_debugger();
 
 private:
 	// Set when the factory enters the scene tree. Editor runs of getters/setters only
@@ -1258,7 +1275,6 @@ private:
 	bool despawn_bounds_preview = true;
 	bool despawn_bounds_preview_during_runtime = false;
 	int despawn_bounds_preview_z_index = 4000;
-	int debugger_z_index = 999;
 	// The despawn-bounds preview: a canvas item on this factory's canvas (no
 	// node: core/canvas_draw_item2d.hpp) and the snapshot it draws.
 	CanvasDrawItem2D despawn_preview_item;
@@ -1607,7 +1623,7 @@ private:
 	// Once-only _ready-missing warning (lazy init when _ready ran without super).
 	// The plugin's processing switches (the gate of its callbacks).
 	NativeCallbacks2D callbacks;
-	// Builds the containers, the debuggers and the monitors (once).
+	// Builds the containers, the debugger and the monitors (once).
 	void native_ready();
 	// Moves all bullets / handles bullet behavior. Never inlined into
 	// _notification (measured: a sweep inlined there ran ~14% slower).
@@ -1692,15 +1708,14 @@ private:
 
 	// DEBUGGER RELATED
 
-	// Whether the collision-shape debugger draws.
-	bool is_debugger_enabled_cached_before_ready = false;
-	bool get_is_debugger_enabled() const;
-	void set_is_debugger_enabled(bool new_is_enabled);
-
-	// Draws the collision shapes of every volley when enabled.
+	// What was asked for: a debugger made anew (a script may free it) gets it again.
+	bool debugger_wanted = false;
+	bool debugger_hears_bullets = false;
+	DebuggerSettings2D debugger_settings;
 	OwnedNode2D<BulletVolleyDebugger2D> volley_debugger;
-	// Pushes the cached debugger settings (always current) to a debugger.
-	void apply_debugger_settings(BulletVolleyDebugger2D &debugger) const;
+	// The debugger, while it can be used: ready, not being torn down, not freed.
+	BulletVolleyDebugger2D *living_debugger() const;
+	void on_setting_changed(bool gates); // a debugger property (its table calls this)
 
 public:
 	// Recreates the helper children (volley and attachment containers, the
@@ -1710,28 +1725,19 @@ public:
 	void heal_owned_children();
 
 private:
-	// The color of the debug collision shapes.
-	Color debugger_color_cached_before_ready = Color(0, 0, 1, 0.8);
-	Color get_debugger_color() const;
-	void set_debugger_color(const Color &new_color);
-
-	// Budget caches before ready (same pattern as debugger enabled flag).
-	int debugger_max_providers_cached_before_ready = 0;
-	bool debugger_draw_inactive_cached_before_ready = true;
-
 	// FACTORY CHILDREN
 
 	// Adds the container that holds every volley as a child of the factory
 	Node *make_bullet_container();
 	Node *make_bullet_attachment_container();
 	Node *make_debugger();
+	void watch_volley_container(BulletVolleyDebugger2D &debugger);
 	void add_bullet_containers();
 
 	// Adds a single container as a child of the factory, where bullet attachments are always spawned
 	void add_bullet_attachment_container();
 
-	// Adds the collision-shape debugger as a child of the factory
-	void add_debuggers();
+	void add_debugger();
 
 	// VOLLEY BOOKKEEPING (bodies in bullet_factory2d.cpp)
 

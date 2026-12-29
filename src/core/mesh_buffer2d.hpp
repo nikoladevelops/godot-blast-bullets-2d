@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <initializer_list>
 #include <vector>
 
@@ -47,5 +48,16 @@ private:
 	std::vector<T> room;
 	size_t used = 0;
 };
+
+// What is in it as one of Godot's packed arrays.
+template <typename Packed, typename T>
+Packed packed_copy(const MeshBuffer2D<T> &from) {
+	Packed out;
+	out.resize((int64_t)from.size());
+	if (!from.empty()) {
+		std::memcpy(out.ptrw(), from.data(), from.size() * sizeof(T));
+	}
+	return out;
+}
 
 } // namespace BlastBullets2D

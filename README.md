@@ -97,7 +97,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Sound** | A mixer for thousands of bullets: variations, voice limits, ducking, distance and camera culling, hums that ride bullets | Sound, `BulletSoundData2D` |
 | **Time and game feel** | Slow motion for the bullet world or one attack, hit-stop, area clears, despawn bounds | `BulletFactory2D` |
 | **Hits you can trust** | One handler for every hit in the game, the bullet still alive in it; custom data (damage, element, team) per bullet; piercing; continuous collision for very fast bullets | Collision, [Handle hits](#handle-hits) |
-| **Debugging** | Hitbox overlay, live monitors, setup warnings on the node, a live inspector in the examples (<kbd>F2</kbd>) | `BulletFactory2D` |
+| **Debugging** | See what the physics sees: every hitbox (the pool's too), marks where bullets hit, bounced and left, a card with everything about the bullet under the mouse, also while the game is paused; live monitors, setup warnings on the node, a live inspector in the examples (<kbd>F2</kbd>) | `BulletFactory2D`, [Debugging bullets](#debugging-bullets) |
 
 ## BlastBullets2D vs. one node per bullet
 
@@ -938,8 +938,24 @@ The plugin is fast by default ([How it is so fast](#how-it-is-so-fast)); these h
 - **Hundreds of small volleys at once?** Turn off `newest_volleys_on_top` (factory). Volleys reused from the pool then stay where they are in the draw order instead of moving to the front, which costs Godot a pass over every volley. Up to a quarter of the frame; the price is that a newer volley may be drawn under an older one it overlaps.
 - **Use `Area2D` hurtboxes** for players and enemies. Physics bodies cost more, and static ones (`StaticBody2D`, tile maps) are only hit with `monitorable` on.
 - **Smooth motion on 120 Hz+ screens:** turn on *Project Settings → Physics → Common → Physics Interpolation*; the factory follows it (`physics_interpolation`).
-- **Measure:** the factory registers live monitors (*Debugger → Monitors → BlastBullets2D*) and `factory.get_frame_stats()` returns the same numbers. Tick `is_debugger_enabled` on the factory to see every hitbox.
+- **Measure:** the factory registers live monitors (*Debugger → Monitors → BlastBullets2D*) and `factory.get_frame_stats()` returns the same numbers. The [debugger](#debugging-bullets) writes them on the screen.
 - **The 20,000 limit:** one volley holds at most 20,000 bullets by default (project setting `blastbullets2d/patterns/max_bullets_per_pattern`). It exists because one volley is one physics area, and Godot's broadphase stalls on tens of thousands of tightly packed shapes. For bigger barrages fire several smaller volleys.
+
+## Debugging bullets
+
+*"Why did that hit me?" "Where did it go?" "What is it chasing?"* Tick `is_debugger_enabled` in the factory's **Debugger** group:
+
+<p align="center">
+  <img src="showcase/screenshots/debugger.jpg" alt="The bullet debugger in Godot 4: hitboxes, marks where bullets hit and bounced, and a card with everything about the bullet under the mouse" width="720"/>
+</p>
+
+- **Every hitbox, exactly where the physics has it.** Bullets that are out (also the ones waiting in the pool) have a pale color of their own; `debugger_draw_inactive` hides them. Lasers show every box they test.
+- **A mark wherever something happened:** a hit, a bounce, a clash, a bullet that expired or left the bounds. Each in its own color, for `debugger_mark_sec`. `debugger_draw_labels` writes it beside them: *"hit Goblin"*, *"expired x12"*.
+- **Point at a bullet** and a card tells everything about it: who fired it, speed, age, hits and bounces, layers, target, the features that are on, how it ended, and the way it flew. From code: `factory.debug_follow_bullet(volley, 0)`.
+- **It works while the game is paused.** Or set `factory.time_scale = 0`: the bullets stop, you walk around and look at them.
+- `debugger_motion_sec` draws where every bullet is going, `debugger_draw_targets` whom it chases, `debugger_draw_stats` the numbers in the corner.
+
+It changes nothing in the game and costs nothing while it is off. With physics interpolation the sprites glide up to one tick behind the hitboxes: the debugger shows where the physics is. `volley.debug_describe_bullet(i)` gives your own tools the same facts.
 
 ## Limits
 

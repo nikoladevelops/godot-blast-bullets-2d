@@ -137,6 +137,9 @@ _NO_INLINE_ bool BulletFactory2D::run_clash_pass(const bool &alive) {
 		}
 		const ClashGroup2D &group = clash_solver.group_of(k.self);
 		const int bullet = clash_solver.get_bodies()[(size_t)k.self].bullet;
+		if (debugger_hears_bullets) {
+			group.volley->clash_mark(bullet, k.place, k.beam >= 0 ? "clashed with a laser" : "clashed with a bullet");
+		}
 		// The signal first, while the bullet is alive in the handler (like hits).
 		Object *emitter = this;
 		if (group.owner_id != 0) {
@@ -315,6 +318,9 @@ int BulletFactory2D::clash_bullets_in_area(const char *function_name, bool circl
 			continue;
 		}
 		++reacted;
+		if (debugger_hears_bullets) {
+			h.volley->clash_mark(h.bullet, h.from, "clashed");
+		}
 		Object *emitter = this;
 		if (h.owner_id != 0) {
 			Object *owner = ObjectDB::get_instance(ObjectID(h.owner_id));

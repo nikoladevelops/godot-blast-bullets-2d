@@ -1043,8 +1043,8 @@ void BulletVolley2D::disable_bullet_core(int bullet_index, bool release_attachme
 	if (active_bullets_counter < 0) {
 		active_bullets_counter = 0;
 	}
-	if (bullet_factory != nullptr && factory_alive() && bullet_factory->debug_bullet_event_log_enabled) {
-		bullet_factory->debug_log_bullet_event("disable", cause, get_instance_id(), get_life_id(), bullet_index, collision_epoch_for_bullet(bullet_index));
+	if (bullet_factory != nullptr && factory_alive() && bullet_factory->bullet_leaves_heard()) {
+		bullet_factory->debug_bullet_leaves(*this, bullet_index, collision_epoch_for_bullet(bullet_index), cause);
 	}
 	// Records queued before this disable must not fire after a re-enable.
 	bump_collision_epoch_for_bullet(bullet_index);
@@ -1096,9 +1096,10 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 	}
 	const uint64_t self_id = get_instance_id();
 	int disabled_count = 0;
-	// Tests' bullet event log: one check per batch, not per bullet (a
-	// callback inside cannot free the factory without this batch stopping).
-	const bool log_events = bullet_factory != nullptr && factory_alive() && bullet_factory->debug_bullet_event_log_enabled;
+	// The debugger and the tests' event log: one check per batch, not per
+	// bullet (a callback inside cannot free the factory without this batch
+	// stopping).
+	const bool leaves_heard = bullet_factory != nullptr && factory_alive() && bullet_factory->bullet_leaves_heard();
 	// Inside the physics flush the shapes sync right after it (one check
 	// for the batch, not one per bullet).
 	const bool defer_shapes = PhysicsFlush2D::flushing();
@@ -1143,8 +1144,8 @@ int BulletVolley2D::disable_bullets_bulk(const std::vector<int> &indexes, int fx
 			if (active_bullets_counter < 0) {
 				active_bullets_counter = 0;
 			}
-			if (log_events && factory_alive()) {
-				bullet_factory->debug_log_bullet_event("disable", cause, get_instance_id(), get_life_id(), i, collision_epoch_for_bullet(i));
+			if (leaves_heard && factory_alive()) {
+				bullet_factory->debug_bullet_leaves(*this, i, collision_epoch_for_bullet(i), cause);
 			}
 			bump_collision_epoch_for_bullet(i);
 			++disabled_count;

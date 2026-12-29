@@ -1538,6 +1538,18 @@
 				Dedup table introspection: used pairs, slot capacity, and the collision_dedup_by_object mode.
 			</description>
 		</method>
+		<method name="debug_describe_bullet" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="bullet_index" type="int" />
+			<description>
+				Everything about one bullet in words, for a game's own debug tools: name -&gt; text, in a readable order ("place", "hitbox", "fired by", "speed", "age", "hits", "homes on"...; only what applies). It is what the card of the collision debugger shows ([member BulletFactory2D.debugger_inspect_at_mouse]). A volley in the pool only knows its places and hitboxes. The words may change between versions: read numbers through the other getters.
+				[codeblock]
+				var facts := volley.debug_describe_bullet(3)
+				for name in facts:
+				    print(name, ": ", facts[name])
+				[/codeblock]
+			</description>
+		</method>
 		<method name="debug_get_active_set_stats" qualifiers="const">
 			<return type="Dictionary" />
 			<description>

@@ -5,6 +5,8 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/user_code_scope2d.hpp"
+#include "debugger/bullet_marks2d.hpp"
+#include "debugger/hitbox_outline2d.hpp"
 
 using namespace godot;
 
@@ -775,8 +777,12 @@ int BulletVolley2D::try_handle_bounce(CollisionType collision_type, int bullet_i
 	if (!Math::is_finite((double)bound_radius) || bound_radius <= 0.0) {
 		bound_radius = 8.0;
 	}
+	const Hitbox2D touched_at = debugger_listens() ? get_hitbox(bullet_index) : Hitbox2D();
 	if (!commit_reflection(bullet_index, surface_n, new_dir, new_speed, stored_dir, stored_speed, bounce_strength, all_cached_instance_origin[bullet_index] + surface_n * (real_t)(bound_radius + 2.0))) {
 		return 0;
+	}
+	if (debugger_listens()) {
+		mark_touch(touched_at, bullet_index, BulletMarkKind2D::BOUNCE, "bounced off ", hit_target);
 	}
 	if (bullet_index < (int)all_bounce_count.size()) {
 		// bounce_max_count 0 means unlimited: saturate instead of overflowing

@@ -43,6 +43,7 @@ const FEATURES := [
 	# spawner
 	"burst", "telegraph", "spin", "muzzle_offset", "pattern_list", "spawner_movement", "max_live_bullets", "modifiers",
 	"turret", "shape_burst", "escort", "weapon",
+	"debugger",
 ]
 ## A feature that only works with others on.
 const NEEDS := {"orbit": ["homing"], "retarget": ["homing"], "inherited_velocity": ["spawner_movement"]}
@@ -436,6 +437,12 @@ func _configure() -> void:
 		puff.every_sec = 0.2
 		puff.layers = [LookParticles2D.new()]
 		data.look.bursts = data.look.bursts + [puff]
+	if has("debugger"):
+		factory.debugger_draw_labels = true
+		factory.debugger_draw_targets = true
+		factory.debugger_draw_stats = true
+		factory.debugger_motion_sec = 0.1
+		factory.is_debugger_enabled = true
 	if has("y_sort"):
 		sorted_world = Node2D.new()
 		sorted_world.y_sort_enabled = true
@@ -705,6 +712,14 @@ func _act(frame: int) -> void:
 		var alt := data.duplicate() as BulletVolleyData2D
 		alt.collision_shape = RectangleShape2D.new()
 		spawner.spawn_pattern_list([{"pattern_source": BulletSpawner2D.PATTERN_FROM_HELPER_FAN, "helper_bullets_amount": 6}, {"spawn_data": alt}], false, 0.1)
+	if has("debugger"):
+		if frame in [55, 58]:
+			factory.is_debugger_enabled = not factory.is_debugger_enabled
+		if frame == 20 and not _live().is_empty():
+			factory.debug_follow_bullet(_live()[0], 0)
+		var shown := factory.debug_get_debugger_layers()
+		_stat("debug_marks", (shown["marks"] as Array).size())
+		_stat("debug_cards", 0 if (shown["card"] as Dictionary).is_empty() else 1)
 	if has("y_sort"):
 		sorted_world.position += Vector2(1.5, -2.0) # a level that scrolls
 		if frame % 10 == 0:
@@ -870,6 +885,8 @@ func _evidence(f: String) -> String:
 			ok = int(stats.get("dressed", 0)) > 0 and int(factory.debug_get_look_stats().get("shaders", 0)) > 1
 		"y_sort":
 			ok = int(stats.get("rows_checked", 0)) > 100
+		"debugger":
+			ok = int(stats.get("debug_marks", 0)) > 0 and int(stats.get("debug_cards", 0)) > 0
 		"life_times":
 			ok = float(_samples.get("life_spread", 0.0)) > 0.05
 		"scale_in":

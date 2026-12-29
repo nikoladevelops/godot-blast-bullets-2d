@@ -84,10 +84,6 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_physics_space"), &BulletFactory2D::get_physics_space);
 	ClassDB::bind_method(D_METHOD("set_physics_space", "new_physics_space"), &BulletFactory2D::set_physics_space);
 
-	ClassDB::bind_method(D_METHOD("get_is_debugger_enabled"), &BulletFactory2D::get_is_debugger_enabled);
-	ClassDB::bind_method(D_METHOD("set_is_debugger_enabled", "new_is_enabled"), &BulletFactory2D::set_is_debugger_enabled);
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "is_debugger_enabled"), "set_is_debugger_enabled", "get_is_debugger_enabled");
-
 	ClassDB::bind_method(D_METHOD("get_is_factory_processing_bullets"), &BulletFactory2D::get_is_factory_processing_bullets);
 	ClassDB::bind_method(D_METHOD("set_is_factory_processing_bullets", "is_processing_enabled"), &BulletFactory2D::set_is_factory_processing_bullets);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "is_factory_processing_bullets"), "set_is_factory_processing_bullets", "get_is_factory_processing_bullets");
@@ -106,13 +102,6 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("spawn_volley", "spawn_data", "inherited_velocity_offset", "spawner_id"), &BulletFactory2D::spawn_volley, DEFVAL(Vector2(0, 0)), DEFVAL(0));
 
 	ClassDB::bind_method(D_METHOD("reset", "key"), &BulletFactory2D::reset, DEFVAL(Ref<VolleyPoolKey2D>()));
-
-	ClassDB::bind_method(D_METHOD("get_debugger_color"), &BulletFactory2D::get_debugger_color);
-	ClassDB::bind_method(D_METHOD("set_debugger_color", "new_color"), &BulletFactory2D::set_debugger_color);
-	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "debugger_color"), "set_debugger_color", "get_debugger_color");
-	ClassDB::bind_method(D_METHOD("get_debugger_z_index"), &BulletFactory2D::get_debugger_z_index);
-	ClassDB::bind_method(D_METHOD("set_debugger_z_index", "value"), &BulletFactory2D::set_debugger_z_index);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "debugger_z_index", PROPERTY_HINT_RANGE, "-4096,4096,1"), "set_debugger_z_index", "get_debugger_z_index");
 
 	ClassDB::bind_method(D_METHOD("populate_bullets_pool", "key", "spawn_data", "instance_count"), &BulletFactory2D::populate_bullets_pool);
 	ClassDB::bind_method(D_METHOD("free_bullets_pool", "key"), &BulletFactory2D::free_bullets_pool, DEFVAL(Ref<VolleyPoolKey2D>()));
@@ -172,20 +161,12 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_static_method("BulletFactory2D", D_METHOD("debug_free_like_release", "object"), &BulletFactory2D::debug_free_like_release_script);
 	ClassDB::bind_static_method("BulletFactory2D", D_METHOD("debug_in_user_code_scope"), &BulletFactory2D::debug_in_user_code_scope);
 	ClassDB::bind_static_method("BulletFactory2D", D_METHOD("debug_get_structural_methods"), &BulletFactory2D::debug_get_structural_methods);
-	ClassDB::bind_method(D_METHOD("debug_get_debugger_meshes"), &BulletFactory2D::debug_get_debugger_meshes);
 	ClassDB::bind_method(D_METHOD("debug_check_interpolation_status"), &BulletFactory2D::debug_check_interpolation_status);
 	ClassDB::bind_method(D_METHOD("debug_get_live_volley_ids", "owner_spawner_id"), &BulletFactory2D::debug_get_live_volley_ids);
 	ClassDB::bind_static_method("BulletFactory2D", D_METHOD("debug_expected_pool_key", "spawn_data"), &BulletFactory2D::debug_expected_pool_key);
 	ClassDB::bind_method(D_METHOD("debug_assert_no_dangling"), &BulletFactory2D::debug_assert_no_dangling);
 	ClassDB::bind_method(D_METHOD("debug_advance_time", "delta"), &BulletFactory2D::debug_advance_time);
 	ClassDB::bind_method(D_METHOD("debug_get_pool_bucket", "volley"), &BulletFactory2D::debug_get_pool_bucket_script);
-
-	ClassDB::bind_method(D_METHOD("get_debugger_max_providers"), &BulletFactory2D::get_debugger_max_providers);
-	ClassDB::bind_method(D_METHOD("set_debugger_max_providers", "max_providers"), &BulletFactory2D::set_debugger_max_providers);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "debugger_max_providers", PROPERTY_HINT_RANGE, "0,10000,1"), "set_debugger_max_providers", "get_debugger_max_providers");
-	ClassDB::bind_method(D_METHOD("get_debugger_draw_inactive"), &BulletFactory2D::get_debugger_draw_inactive);
-	ClassDB::bind_method(D_METHOD("set_debugger_draw_inactive", "draw_inactive"), &BulletFactory2D::set_debugger_draw_inactive);
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "debugger_draw_inactive"), "set_debugger_draw_inactive", "get_debugger_draw_inactive");
 
 	// Static pattern helpers (helper_generate_transforms_*, helper_sample_outline_*,
 	// outline debug inspectors) and their enums: bullet_factory2d_patterns_bindings.cpp.
@@ -515,6 +496,8 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("debug_get_sound_stats"), &BulletFactory2D::debug_get_sound_stats);
 	ClassDB::bind_method(D_METHOD("debug_stop_sound_voices"), &BulletFactory2D::debug_stop_sound_voices);
 	ClassDB::bind_method(D_METHOD("debug_explain_sound", "sound", "global_position", "listener_group", "volley_amount"), &BulletFactory2D::debug_explain_sound, DEFVAL(StringName()), DEFVAL(1));
+
+	bind_debugger();
 }
 
 } // namespace BlastBullets2D

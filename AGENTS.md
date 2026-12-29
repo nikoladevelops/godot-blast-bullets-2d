@@ -53,6 +53,7 @@ is not an explanation; skipping a step is.
 |  |  | 38 | Looks (BulletLook2D: bullets drawn by one shader, bursts, afterglow) |
 |  |  | 39 | Escorts (BulletEscort2D: bullets that fly around bullets, hunt and come back) |
 |  |  | 40 | Y-Sorting (YSortStage2D: everything the factory draws, in rows below a y-sorted node) |
+|  |  | 41 | The bullet debugger (hitboxes, marks, lines, the card of a bullet) |
 
 ## 0. Golden rules
 
@@ -106,7 +107,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 317 files / 3840 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 318 files / 3870 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -875,6 +876,7 @@ bullet_volley2d_formation.cpp  the bullets' seats in a BulletFormation2D: hold, 
 bullet_volley2d_zone.cpp       the bullets' side of BulletZone2D: which met a zone, turning one back, field forces (§36)
 bullet_volley2d_escort.cpp     escorts: joining a leader, leaving it, the signals and the script API (§39)
 bullet_volley2d_emitter.cpp    emitter arming (emitter_arm = THE choke point), the timer pass, emitter_set (§28)
+bullet_volley2d_describe.cpp   what the debugger asks a volley: hitboxes, lines, one bullet in words (§41)
 bullet_volley2d_readouts.cpp   script readouts (live count/indexes, life age, split/bounce/emitter per bullet, scale-in, pickup data)
 homing_target_deque.hpp        per-bullet/shared target queue (RingDeque2D: allocates nothing while empty)
 ```
@@ -957,7 +959,8 @@ src/
   factory/bullet_factory2d_effects.cpp    factory-owned one-shot effects
   factory/bullet_factory2d_world.cpp      time_scale, despawn bounds (+ preview layer), area clears/counts + bullets_cleared
   factory/bullet_factory2d_pickups.cpp    bullets -> pickups conversion engine (§22.3)
-  factory/bullet_factory2d_stats.cpp      frame stats, monitors, debugger knobs, debug_*
+  factory/bullet_factory2d_stats.cpp      frame stats, monitors, debug_*
+  factory/bullet_factory2d_debugger.cpp   the Debugger group, making the debugger, telling it what happens to bullets (§41)
   factory/bullet_factory2d_graze.cpp      graze debug readouts (the factory's detector lives in it)
   factory/graze_detector2d.cpp            GrazeDetector2D: graze target lists (stable slots, scans on the update interval, x-sorted slab order)
   factory/bullet_factory2d_flock.cpp      the per-sweep flock pass over the volley snapshot + debug_get_flock_stats (§23)
@@ -1011,7 +1014,7 @@ src/
                `data/test_data_setter_contract.gd` sweeps it)
   pooling/     VolleyPool (parked volleys per key), VolleyPoolKey2D
   attachments/ BulletAttachment2D + its object pool
-  debugger/    BulletVolleyDebugger2D (collision-shape overlay)
+  debugger/    BulletVolleyDebugger2D and its parts: hitboxes, marks, lines, the card of a bullet (§41)
   sprite/      sprite_anim2d (THE SpriteFrames rules: resolver, timing, bake loop, SpriteAnim2D, frame_draw_size2d),
                frame_image2d (pixels as Godot draws a frame), frame_texture_cache2d (the factory's frame textures) (§30)
   core/        header-only: warn_once2d, cached_string_names2d, easing2d (Tween port), dynamic_sparse_set, live_object2d (script Variant -> live Object by id),
@@ -2393,7 +2396,7 @@ checked by an oracle instead of hand-picked expectations.
 |---|---|---|
 | Debug logs | `factory/bullet_factory2d_effects.cpp`, `_sound.cpp` | `debug_set_bullet_event_log_enabled` (every life start, wake and disable with its cause: hit, lifetime, despawn, clear, split, split_manual, pickup, collect, manual), `debug_set_sound_offer_log_enabled` (every `sound_offer` BEFORE audibility and limits), the effect log (now with `life`). One bool check each while off. A new disable path passes its cause to `disable_bullet_core` / `disable_bullets_bulk` |
 | Oracle | `tests/common/mix_ledger.gd` | Bullet life intervals from the event log; rules: one death per life, every offer / effect names a live bullet of its life (closed that frame at the latest), death triggers match the death cause, signals see live bullets (it connects FIRST: attach before any test handler), `bullets_cleared` / `bullets_despawned` name bullets that left that way in the life they name. `per_frame_limits` off where `debug_advance_time` ticks inside a physics frame |
-| Catalog | `tests/common/feature_mix.gd` | 61 features (`FEATURES`), each = setup in `_configure`, timeline actions in `_act` (teleports 9-27, freeze 12/22, clear 24, pickups 36, orphan 50, park wake 100), proof in `_evidence` (`emitter`: the bullets fire a template whose bullets fire short lasers through a LaserSpawner2D). A run checks the ledger, books, finiteness and what is drawn every frame, then winds down (every bullet out, every volley pooled / parked / freed, every laser finished and pooled, no emitter shot queued); `run_twice` repeats it on the warm pool (no new volleys, the same deaths) |
+| Catalog | `tests/common/feature_mix.gd` | 62 features (`FEATURES`), each = setup in `_configure`, timeline actions in `_act` (teleports 9-27, freeze 12/22, clear 24, pickups 36, orphan 50, park wake 100), proof in `_evidence` (`emitter`: the bullets fire a template whose bullets fire short lasers through a LaserSpawner2D). A run checks the ledger, books, finiteness and what is drawn every frame, then winds down (every bullet out, every volley pooled / parked / freed, every laser finished and pooled, no emitter shot queued); `run_twice` repeats it on the warm pool (no new volleys, the same deaths) |
 | Suites | `integration/test_feature_mix_solo.gd`, `test_feature_mix_cover_{a,b,c}.gd`, `test_mix_{teleport,interpolation,animation,speed_curves,trigger_ledger}.gd` | Solo: each feature alone + evidence. Cover: a seeded greedy covering array (every pair, 8 features a mix) + the kitchen sink, sliced over 3 files. The `test_mix_*` suites pin the exact contracts of the named crosses |
 
 Knobs: `MIX_SEEDS=<n>` soaks n cover seeds (~10 s per seed per file),
@@ -3234,3 +3237,37 @@ frame, `y_sort_volleys_800` (850 volleys, 40 lasers, effects) +1.3 ms.
 Tests: `factory/test_factory_y_sort`, `test_factory_y_sort_crowd` (enemies and
 bullets on top of each other; `Y_SORT_SEEDS=<n>` soaks), the `y_sort` feature of
 FeatureMix, the chaos fuzz, the `y_sort` snapshot, example 22.
+
+## 41. The bullet debugger (`BulletFactory2D.is_debugger_enabled`, `src/debugger/`)
+
+Shows what the physics sees and what happened to every bullet. It only looks:
+no hit, random number, signal or volley changes while it is on
+(`factory/test_factory_debugger` `test_it_changes_nothing`), and nothing of it
+runs while it is off (`debugger_hears_bullets`, one bool where bullets leave).
+
+| Piece | Where | Notes |
+|---|---|---|
+| Settings | `debugger/debugger_settings2d.hpp`, `debugger_properties2d.inc` | the factory's Debugger group (a property table, §36); every change hands the debugger all of them (`apply`) |
+| Node | `debugger/bullet_volley_debugger2d.*` | knows volleys by id only; one MultiMesh of hitboxes per volley, three canvas items over them (lines, marks, card). A canvas item, never a node, per drawing; `PROCESS_MODE_ALWAYS`, so a paused game can be looked at. It moves along when the factory changes its canvas |
+| Hitboxes | `debugger/hitbox_outline2d.*`, `BulletVolley2D::get_hitbox_poses` | the poses last written to the physics server (`all_cached_shape_transforms`), flying ones and those that are out in two colors. `debugger_draw_inactive` (on by default) also shows the pool: a contract, the user wants it. A volley that rests is drawn once (`settled`) |
+| Marks | `debugger/bullet_marks2d.*` | the hitbox at the moment of a hit, bounce, clash, laser hit or leaving; aged in bullet time (a pause or `time_scale` 0 keeps them). Same words close together share one label |
+| Card | `debugger/bullet_inspector2d.*`, `BulletVolley2D::debug_describe_bullet` | the bullet at the mouse, or the one a script follows; its way with a cross per tick; two seconds longer than its bullet |
+| Writing | `debugger/debug_pen2d.*`, `debugger/node_words2d.hpp` | text in window pixels whatever the camera does; a node is called "Goblin/Hurtbox": its scene, then its part |
+| What happened | `factory/bullet_factory2d_debugger.cpp` | `debugger_mark(...)` for a touch, `debug_bullet_leaves(...)` at every disable (its cause is the event log's: a new cause needs a row in `WORDS`) |
+
+- A new place where bullets touch something calls `mark_touch` / `clash_mark`
+  after the count and before the signal (a handler may free everything).
+- With physics interpolation the sprites glide up to one tick behind the
+  hitboxes. That is right: do not "fix" the hitboxes.
+- `debug_get_debugger_meshes()` and `debug_get_debugger_layers()` read back what
+  is drawn (headless Godot draws nothing).
+- In a real window `Input.parse_input_event` does not move the mouse Godot
+  reads: scripts use `root.warp_mouse(at)` (headless: `mouse_to(pos)`); pictures of
+  the showcase need `img.linear_to_srgb()` (HDR 2D).
+- A Godot class used for the first time needs a row in
+  `build_profiles/build_profile.json`, with the classes of its methods' arguments
+  (`Font.draw_string` was missing until `TextServer` was there).
+
+Tests: `factory/test_factory_debugger`, `laser/test_laser_debugger`, the
+`debugger` feature of FeatureMix, the chaos fuzz (switched, reconfigured and
+freed in the middle of battles). Cost while on: `debugger_10k_flight`.

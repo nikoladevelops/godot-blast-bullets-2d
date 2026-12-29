@@ -1,0 +1,21 @@
+// The Debugger group of BulletFactory2D's inspector, one row per property in inspector order (rows:
+// core/property_table_declarations2d.inc). Every row's field is DebuggerSettings2D's of the same name.
+
+ROW_GROUP("Debugger")
+ROW_OWN(PropertyInfo(Variant::BOOL, "is_debugger_enabled"), is_debugger_enabled)
+ROW_COLOR(debugger_color)
+ROW_BOOL(debugger_draw_inactive, false)
+ROW_COLOR(debugger_inactive_color)
+ROW_REAL(debugger_mark_sec, "0,5,0.05,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0")
+ROW_COLOR(debugger_hit_color)
+ROW_COLOR(debugger_bounce_color)
+ROW_COLOR(debugger_gone_color)
+ROW_BOOL(debugger_draw_labels, false)
+ROW_REAL(debugger_motion_sec, "0,2,0.01,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0")
+ROW_BOOL(debugger_draw_targets, false)
+ROW_COLOR(debugger_target_color)
+ROW_BOOL(debugger_inspect_at_mouse, false)
+ROW_BOOL(debugger_draw_stats, false)
+ROW_INT(debugger_text_size, "8,48,1", v >= 4 && v <= 512, "must be between 4 and 512")
+ROW_INT(debugger_z_index, "-4096,4096,1", v >= -4096 && v <= 4096, "must be between -4096 and 4096")
+ROW_OWN(PropertyInfo(Variant::INT, "debugger_max_providers", PROPERTY_HINT_RANGE, "0,10000,1"), debugger_max_providers)

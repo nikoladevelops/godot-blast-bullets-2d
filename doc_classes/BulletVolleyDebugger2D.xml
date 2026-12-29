@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="BulletVolleyDebugger2D" inherits="Node" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
 	<brief_description>
-		Draws the collision shapes of every [BulletVolley2D]. Created by [BulletFactory2D]; toggle it with [member BulletFactory2D.is_debugger_enabled] and color it with [member BulletFactory2D.debugger_color].
+		Shows what the physics sees: the hitboxes of a [BulletFactory2D]'s bullets, and what happens to them.
 	</brief_description>
 	<description>
-		Draws every bullet collision shape as colored geometry so you can see what the physics server sees. Owned and driven by [BulletFactory2D]; toggle it with the factory debugger properties. True-shape meshes (rectangles, circle fans, capsules) rebuild automatically when a pooled instance is reused with a different shape.
+		A [BulletFactory2D] makes this node by itself: switch it on with [member BulletFactory2D.is_debugger_enabled] and set it up in the factory's Debugger group.
+		It draws every hitbox where the physics server has it (bullets that are out, also in the pool, in a color of their own), marks where bullets hit, bounced, clashed and left, draws where they fly and what they chase, and shows a card with everything about the bullet under the mouse, also while the game is paused. [method BulletFactory2D.debug_follow_bullet] pins the card to a bullet from code.
 	</description>
 	<tutorials>
 	</tutorials>

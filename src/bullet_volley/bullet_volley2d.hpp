@@ -12,6 +12,7 @@
 #include "core/dynamic_sparse_set.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/fx_shard2d.hpp"
+#include "core/mesh_buffer2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/reentrancy_guard2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -2058,23 +2059,27 @@ protected:
 			const Dictionary &new_instance_shader_parameters);
 
 public:
-	// COLLISION-SHAPE DEBUGGER ACCESSORS (read by BulletVolleyDebugger2D once per volley per tick)
+	// FOR THE COLLISION DEBUGGER (src/debugger): where the hitboxes are and
+	// what there is to know about one bullet. It only reads.
 
-	PhysicsServer2D::ShapeType get_collision_shape_type_for_debugging() const {
-		return cached_effective_shape_type;
-	}
-
-	const Vector2 get_collision_shape_size_for_debugging() const;
-
-	const std::vector<Transform2D> &get_all_collision_shape_transforms_for_debugging() const {
-		return all_cached_shape_transforms;
-	}
-
-	bool get_skip_debugging() const;
-
-	bool is_active_for_debugging() const {
-		return is_active;
-	}
+	// Whether bullet `bullet_index` is in the game: not hit, expired, frozen or
+	// waiting in the pool.
+	bool has_bullet_flying(int bullet_index) const { return is_active && all_bullets_enabled_set.contains(bullet_index); }
+	// The hitbox of a bullet; of one that is out where it was last.
+	Hitbox2D get_hitbox(int bullet_index) const;
+	const std::vector<Transform2D> &get_hitbox_poses() const { return all_cached_shape_transforms; }
+	// Two points per flying bullet: where it is and where its velocity takes it in `sec`.
+	void append_motion_lines(double sec, MeshBuffer2D<Vector2> &r_lines) const;
+	// Two points per flying bullet that homes on something: from it to that place.
+	void append_target_lines(MeshBuffer2D<Vector2> &r_lines) const;
+	// Everything about a bullet in words, {name: value} in the order the
+	// debugger's card shows them; what does not apply is left out.
+	Dictionary debug_describe_bullet(int bullet_index) const;
+	// Whether the debugger wants to hear what happens to bullets.
+	bool debugger_listens() const { return bullet_factory != nullptr && factory_alive() && bullet_factory->debugger_listens(); }
+	// Tells it that the bullet touched something here: "hit " + with's name.
+	// Only while it listens.
+	void mark_touch(const Hitbox2D &where, int bullet_index, BulletMarkKind2D kind, const char *what, const Object *with) const;
 
 public:
 	// Timer logic
@@ -3629,6 +3634,8 @@ public:
 	// One clash toward durability; true when it destroyed the bullet. The
 	// caller re-checks the volley by id afterwards (attachment callbacks).
 	bool clash_hit(int bullet_index, int durability);
+	// Tells the debugger that the bullet clashed at `place`.
+	void clash_mark(int bullet_index, const Vector2 &place, const char *what) const;
 	// The way of this sweep, noted while the volley is armed, and what the
 	// factory's clash pass reads of every live bullet.
 	BulletWay2D clash_way;

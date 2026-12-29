@@ -15,6 +15,7 @@ const INDEX_GETTERS := [
 	"debug_get_bullet_flock_neighbors",
 	"debug_get_bullet_flock_info",
 	"debug_get_bullet_look_info",
+	"debug_describe_bullet",
 ]
 
 
@@ -69,7 +70,7 @@ func _walk(v: BulletVolley2D, state: String) -> Dictionary:
 ## Case 52: one volley instance per life state, every bound debug_* method
 ## returns a non-nil value of its declared type and the volley's invariant
 ## books stay clean. The only state that refuses is "fresh" (a never-spawned
-## handle has 0 bullets): the six index-taking getters push their pinned
+## handle has 0 bullets): the index-taking getters push their pinned
 ## out-of-range text; every live state must stay silent.
 func test_every_debug_method_returns_its_declared_type_in_every_state() -> void:
 	var fresh := BulletVolley2D.new()

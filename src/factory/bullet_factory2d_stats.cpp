@@ -219,11 +219,6 @@ void BulletFactory2D::debug_free_like_release(Object *object) {
 	memdelete(node);
 }
 
-Array BulletFactory2D::debug_get_debugger_meshes() const {
-	const BulletVolleyDebugger2D *debugger = is_ready && !is_tearing_down ? volley_debugger.get() : nullptr;
-	return debugger != nullptr ? debugger->debug_get_meshes() : Array();
-}
-
 Array BulletFactory2D::debug_get_structural_methods() {
 	Array out;
 #define BLAST_STRUCTURAL_ROW(c, m, t) out.push_back(Array::make(String(c), String(m), t));
@@ -488,100 +483,6 @@ Dictionary BulletFactory2D::debug_assert_no_dangling() {
 	}
 	d["volleys_total"] = (int)all_volleys.size();
 	return d;
-}
-
-// The cached values are always current (written before the debugger), so a
-// debugger recreated after a script freed it gets the latest settings. A live
-// debugger is read through its id: never during teardown, never freed.
-Color BulletFactory2D::get_debugger_color() const {
-	const BulletVolleyDebugger2D *debugger = is_ready && !is_tearing_down ? volley_debugger.get() : nullptr;
-	return debugger != nullptr ? debugger->get_debugger_color() : debugger_color_cached_before_ready;
-}
-
-void BulletFactory2D::set_debugger_color(const Color &new_color) {
-	// Written into every debug MultiMesh buffer and the laser overlay's draws.
-	if (!Math::is_finite(new_color.r) || !Math::is_finite(new_color.g) || !Math::is_finite(new_color.b) || !Math::is_finite(new_color.a)) {
-		UtilityFunctions::push_error("BulletFactory2D: debugger_color must be finite, keeping the old value.");
-		return;
-	}
-	debugger_color_cached_before_ready = new_color;
-	if (!is_ready || is_tearing_down) {
-		return;
-	}
-	heal_owned_children();
-	if (BulletVolleyDebugger2D *debugger = volley_debugger.get()) {
-		debugger->set_debugger_color(new_color);
-	}
-}
-
-void BulletFactory2D::set_debugger_z_index(int value) {
-	if (value < -4096 || value > 4096) {
-		UtilityFunctions::push_error("BulletFactory2D: debugger_z_index must be between -4096 and 4096, keeping the old value.");
-		return;
-	}
-	debugger_z_index = value;
-	if (!is_ready || is_tearing_down) {
-		return;
-	}
-	laser_debug_item.set_z(value, true);
-	if (BulletVolleyDebugger2D *debugger = volley_debugger.get()) {
-		debugger->set_debugger_z_index(value);
-	}
-}
-
-bool BulletFactory2D::get_is_debugger_enabled() const {
-	if (!is_ready || is_tearing_down) {
-		return is_debugger_enabled_cached_before_ready;
-	}
-	const BulletVolleyDebugger2D *debugger = volley_debugger.get();
-	return debugger != nullptr ? debugger->get_is_debugger_enabled() : is_debugger_enabled_cached_before_ready;
-}
-
-void BulletFactory2D::set_is_debugger_enabled(bool new_is_enabled) {
-	is_debugger_enabled_cached_before_ready = new_is_enabled;
-	if (!is_ready || is_tearing_down) {
-		return;
-	}
-	heal_owned_children();
-	if (BulletVolleyDebugger2D *debugger = volley_debugger.get()) {
-		debugger->set_is_debugger_enabled(new_is_enabled);
-	}
-	if (!new_is_enabled) {
-		refresh_laser_debug_layer(); // hidden and emptied at once
-	}
-}
-
-int BulletFactory2D::get_debugger_max_providers() const {
-	const BulletVolleyDebugger2D *debugger = is_ready && !is_tearing_down ? volley_debugger.get() : nullptr;
-	return debugger != nullptr ? debugger->get_max_debug_providers() : debugger_max_providers_cached_before_ready;
-}
-
-void BulletFactory2D::set_debugger_max_providers(int v) {
-	const int clamped = (v < 0) ? 0 : v;
-	debugger_max_providers_cached_before_ready = clamped;
-	if (!is_ready || is_tearing_down) {
-		return;
-	}
-	heal_owned_children();
-	if (BulletVolleyDebugger2D *debugger = volley_debugger.get()) {
-		debugger->set_max_debug_providers(clamped);
-	}
-}
-
-bool BulletFactory2D::get_debugger_draw_inactive() const {
-	const BulletVolleyDebugger2D *debugger = is_ready && !is_tearing_down ? volley_debugger.get() : nullptr;
-	return debugger != nullptr ? debugger->get_draw_inactive_shapes() : debugger_draw_inactive_cached_before_ready;
-}
-
-void BulletFactory2D::set_debugger_draw_inactive(bool v) {
-	debugger_draw_inactive_cached_before_ready = v;
-	if (!is_ready || is_tearing_down) {
-		return;
-	}
-	heal_owned_children();
-	if (BulletVolleyDebugger2D *debugger = volley_debugger.get()) {
-		debugger->set_draw_inactive_shapes(v);
-	}
 }
 
 // Additional debug methods

@@ -598,6 +598,8 @@ private:
 	// laser-wide event (its effects play per beam: charge and fire at each
 	// muzzle, finish and ended early at each tip). No user code.
 	void fire_event(int event, const Vector2 &pos, int beam = -1, int ring = -1, int zone = -1);
+	// Tells the debugger that a beam hit `target` here: a circle as wide as the beam.
+	void mark_hit(const Vector2 &at, int beam_index, const Object &target) const;
 	// The boxes this tick's contact queries tested (one per segment of every
 	// unspent beam while the phase hits), for the debugger overlay.
 	void append_debug_boxes(std::vector<LaserDebugBox2D> &r_boxes) const;

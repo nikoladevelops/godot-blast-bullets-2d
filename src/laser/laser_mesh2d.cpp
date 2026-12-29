@@ -6,21 +6,9 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
-#include <cstring>
-
 namespace BlastBullets2D {
 
 namespace {
-
-template <typename Packed, typename T>
-Packed packed_copy(const MeshBuffer2D<T> &from) {
-	Packed out;
-	out.resize((int64_t)from.size());
-	if (!from.empty()) {
-		std::memcpy(out.ptrw(), from.data(), from.size() * sizeof(T));
-	}
-	return out;
-}
 
 // Between the last two sections of `values` as many more as there are shares.
 template <typename T>

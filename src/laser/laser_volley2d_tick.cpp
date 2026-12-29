@@ -18,6 +18,9 @@
 #include "core/live_object2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "data/laser_effect_data2d.hpp"
+#include "debugger/bullet_marks2d.hpp"
+#include "debugger/hitbox_outline2d.hpp"
+#include "debugger/node_words2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "factory/graze_detector2d.hpp"
 
@@ -772,6 +775,9 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 			}
 		}
 		fire_event(LaserSoundData2D::LASER_SOUND_ON_HIT, c.position, beam_index);
+		if (factory->debugger_listens()) {
+			mark_hit(c.position, beam_index, *target);
+		}
 		factory->note_user_code();
 		emit_on2d(route_emitter(emitter, names.laser_hit), names.laser_hit, target, this, beam_index, c.position);
 		if (!alive_after_user_code(self_id, life) || !hitting_phase() || k >= beams[beam_index].contacts.size()) {
@@ -813,6 +819,16 @@ void LaserVolley2D::retarget_tracked(double delta) {
 		}
 		set_beam_target(i, target);
 	}
+}
+
+void LaserVolley2D::mark_hit(const Vector2 &at, int beam_index, const Object &target) const {
+	const real_t width = laser_query_half_width2d(get_current_width()) * (real_t)2.0;
+	Hitbox2D where;
+	where.size = Vector2(width, width);
+	where.pose = Transform2D(0, at);
+	const Node *node = Object::cast_to<Node>(&target);
+	const String name = node != nullptr ? node_in_words2d(*node) : target.get_class();
+	factory->debugger_mark(0, beam_index, where, BulletMarkKind2D::HIT, "laser hit " + name);
 }
 
 void LaserVolley2D::append_debug_boxes(std::vector<LaserDebugBox2D> &r_boxes) const {
