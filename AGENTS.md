@@ -107,7 +107,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 318 files / 3870 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 318 files / 3871 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -3249,7 +3249,7 @@ runs while it is off (`debugger_hears_bullets`, one bool where bullets leave).
 |---|---|---|
 | Settings | `debugger/debugger_settings2d.hpp`, `debugger_properties2d.inc` | the factory's Debugger group (a property table, §36); every change hands the debugger all of them (`apply`) |
 | Node | `debugger/bullet_volley_debugger2d.*` | knows volleys by id only; one MultiMesh of hitboxes per volley, three canvas items over them (lines, marks, card). A canvas item, never a node, per drawing; `PROCESS_MODE_ALWAYS`, so a paused game can be looked at. It moves along when the factory changes its canvas |
-| Hitboxes | `debugger/hitbox_outline2d.*`, `BulletVolley2D::get_hitbox_poses` | the poses last written to the physics server (`all_cached_shape_transforms`), flying ones and those that are out in two colors. `debugger_draw_inactive` (on by default) also shows the pool: a contract, the user wants it. A volley that rests is drawn once (`settled`) |
+| Hitboxes | `debugger/hitbox_outline2d.*`, `BulletVolley2D::get_hitbox_poses` | the poses last written to the physics server (`all_cached_shape_transforms`), flying ones and those that are out in two colors. `debugger_draw_inactive` (on by default) also shows the pool: a contract, the user wants it. A volley that rests is drawn once (`settled`). A see-through color drowns in white over a glowing (HDR) bullet: the mesh has a rim of two more layers on top, a laser's box is drawn twice |
 | Marks | `debugger/bullet_marks2d.*` | the hitbox at the moment of a hit, bounce, clash, laser hit or leaving; aged in bullet time (a pause or `time_scale` 0 keeps them). Same words close together share one label |
 | Card | `debugger/bullet_inspector2d.*`, `BulletVolley2D::debug_describe_bullet` | the bullet at the mouse, or the one a script follows; its way with a cross per tick; two seconds longer than its bullet |
 | Writing | `debugger/debug_pen2d.*`, `debugger/node_words2d.hpp` | text in window pixels whatever the camera does; a node is called "Goblin/Hurtbox": its scene, then its part |

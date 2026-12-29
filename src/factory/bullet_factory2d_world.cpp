@@ -239,7 +239,9 @@ void BulletFactory2D::refresh_laser_debug_layer() {
 		const Rect2 rect(-e, e * (real_t)2.0);
 		rs->canvas_item_add_set_transform(laser_debug_item.item, box.pose);
 		canvas_draw_rect2d(laser_debug_item.item, rect, fill, true, -1.0);
-		canvas_draw_rect2d(laser_debug_item.item, rect, laser_debug_color, false, 1.0f);
+		for (int layer = 0; layer < 2; ++layer) { // twice: a glowing beam shines through one
+			canvas_draw_rect2d(laser_debug_item.item, rect, laser_debug_color, false, 2.0f);
+		}
 	}
 	rs->canvas_item_add_set_transform(laser_debug_item.item, Transform2D());
 }

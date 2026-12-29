@@ -155,6 +155,44 @@ func test_every_hitbox_is_the_physics_servers(which: int = use_parameters([0, 1,
 		assert_eq(wrong, "", "pass %d" % k)
 
 
+## How many triangles of a mesh lie over a point.
+func _layers_over(mesh: Mesh, at: Vector2) -> int:
+	var corners: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var n := 0
+	for i in range(0, corners.size(), 3):
+		if Geometry2D.point_is_inside_triangle(at, _flat(corners[i]), _flat(corners[i + 1]), _flat(corners[i + 2])):
+			n += 1
+	return n
+
+
+func _flat(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.y)
+
+
+func test_a_hitbox_has_a_rim_no_glow_shines_through(which: int = use_parameters([0, 1, 2])) -> void:
+	_on()
+	var shape: Shape2D = [H.make_circle_shape(10.0), RectangleShape2D.new(), CapsuleShape2D.new()][which]
+	if shape is RectangleShape2D:
+		(shape as RectangleShape2D).size = Vector2(30, 12)
+	elif shape is CapsuleShape2D:
+		(shape as CapsuleShape2D).radius = 6.0
+		(shape as CapsuleShape2D).height = 40.0
+	var d := _row(1)
+	d.collision_shape = shape
+	var v := factory.spawn_volley(d)
+	await idle(2)
+	var mesh := (_shapes_of(v)["multimesh"] as MultiMesh).mesh
+	var edges: Array = [
+		[Vector2(9.4, 0.7), Vector2(-0.7, 9.4), Vector2(-6.6, -6.6)],
+		[Vector2(14.4, 1), Vector2(3, -5.4), Vector2(-14.4, 5.4)],
+		[Vector2(5.4, 3), Vector2(0.4, 19.3), Vector2(-0.4, -19.3)]][which]
+	for at: Vector2 in edges:
+		assert_eq(_layers_over(mesh, at), 3, "%s: the filling and a rim of two layers" % at)
+	assert_eq(_layers_over(mesh, Vector2(0.3, 1.1)), 1, "inside only the filling")
+	for at: Vector2 in edges:
+		assert_eq(_layers_over(mesh, at * 1.12), 0, "nothing outside of the hitbox")
+
+
 func test_a_reused_volley_shows_the_shape_it_has_now() -> void:
 	_on()
 	var v := factory.spawn_volley(_row(2))
