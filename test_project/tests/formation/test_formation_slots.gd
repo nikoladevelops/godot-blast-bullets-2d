@@ -59,6 +59,9 @@ func test_line_wings_grid_and_custom_spots() -> void:
 	f.layout = BulletFormation2D.LAYOUT_GRID
 	f.columns = 2
 	assert_eq(_spots(f), [Vector2(5, -5), Vector2(5, 5), Vector2(-5, 0)], "front row first, the short last row centered")
+	for columns: int in [3, 4, 2147483646, 2147483647]:
+		f.columns = columns
+		assert_eq(_spots(f), [Vector2(0, -10), Vector2(0, 0), Vector2(0, 10)], "%d columns for three slots: one row in the middle" % columns)
 	f.layout = BulletFormation2D.LAYOUT_CUSTOM
 	assert_eq(f.get_capacity(), 0, "custom slots are the array's")
 	f.custom_slots = PackedVector2Array([Vector2(1, 2), Vector2(-3, 4)])

@@ -50,7 +50,7 @@ void formation_layout2d(const FormationSettings2D &s, int count, std::vector<For
 		return;
 	}
 	const double angle = Math::deg_to_rad(s.wing_angle_degrees);
-	const int columns = MAX(s.columns, 1);
+	const int columns = CLAMP(s.columns, 1, count); // more would be one row, too
 	const int rows = (count + columns - 1) / columns;
 	for (int k = 0; k < count; ++k) {
 		FormationSpot2D spot;

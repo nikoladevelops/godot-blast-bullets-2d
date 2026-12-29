@@ -75,8 +75,14 @@ struct ZoneShape2D {
 	WayOut way_out(const Point &p, double r, Side side) const;
 
 private:
-	// The point of an arc that is nearest to p, and p's distance to it (0 in it).
-	double arc_distance(const Point &p, Point &r_nearest) const;
+	// The point of an arc that is nearest to a place, which way (a unit vector)
+	// the arc faces there, and how far it is (0 in the arc).
+	struct Nearest {
+		Point place;
+		Point away;
+		double distance = 0.0;
+	};
+	Nearest arc_nearest(const Point &p) const;
 	double arc_first_touch(const Point &from, const Point &way, double r) const;
 	WayOut arc_way_out(const Point &p, double r, Side side) const;
 	// How far from the center, out through the gap, a disc touches neither end.

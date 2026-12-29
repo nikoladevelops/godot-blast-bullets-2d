@@ -166,6 +166,15 @@ void BulletVolley2D::zone_look(const ZoneLook2D &look, const ZoneVolley2D &seen,
 			// began inside. It is turned where it is, never thrown out.
 			const double way = std::hypot((double)at.x - from.x, (double)at.y - from.y) + look.shift + std::abs(look.turned) * here.length() + 1.0;
 			ZoneShape2D::WayOut out = zone.way_out(here, radius, touch.side);
+			if (zone.is_arc() && touch.side != ZoneShape2D::SIDE_INSIDE && out.depth > way * out.leverage) {
+				// In past one end, across the hollow and into its other side?
+				const ZoneShape2D::Side across = touch.side == ZoneShape2D::SIDE_HOLE ? ZoneShape2D::SIDE_OUTSIDE : ZoneShape2D::SIDE_HOLE;
+				const ZoneShape2D::WayOut back = zone.way_out(here, radius, across);
+				if (back.depth <= way * back.leverage) {
+					touch.side = across;
+					out = back;
+				}
+			}
 			if (touch.side != ZoneShape2D::SIDE_INSIDE && out.depth > way * out.leverage) {
 				touch.side = ZoneShape2D::SIDE_INSIDE;
 				out = zone.way_out(here, radius, touch.side);

@@ -187,6 +187,56 @@ func test_a_bullet_the_handler_took_out_is_not_reflected() -> void:
 
 ## Half a ring in front of a knight: it covers his front, never his back, and
 ## a bullet that comes in from behind meets its hollow side.
+## Where a bullet meets the edge its distance to it is rounding: the way it is
+## turned must not be read from that (points were sent anywhere, or stopped dead).
+func test_a_curved_shield_turns_what_meets_it_like_a_round_one(counts_size: bool = use_parameters([true, false])) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for from_hole: bool in [false, true]:
+		factory.reset()
+		var zone := _shield()
+		zone.arc_degrees = 200.0
+		zone.rotation = 0.7
+		zone.inner_radius = 60.0
+		zone.count_bullet_size = counts_size
+		var poses: Array = []
+		var expected: Array[Vector2] = []
+		var edge: float = (60.0 - RADIUS * float(counts_size)) if from_hole else 100.0 + RADIUS * float(counts_size)
+		for i in 200:
+			# It meets the edge here, 5 to 45 px after its start.
+			var normal := Vector2.from_angle(0.7 + rng.randf_range(-1.6, 1.6)) * (-1.0 if from_hole else 1.0)
+			var way := (-normal).rotated(rng.randf_range(-1.0, 1.0))
+			poses.append(Transform2D(way.angle(), normal * edge * (-1.0 if from_hole else 1.0) - way * rng.randf_range(5.0, 45.0)))
+			expected.append(way.bounce(normal))
+		var v := _fire(poses, 300.0)
+		var wrong := PackedStringArray()
+		for i in 12:
+			step_factory()
+			for k in poses.size():
+				var heading := v.get_bullet_direction(k)
+				if minf(heading.distance_to(expected[k]), heading.distance_to((poses[k] as Transform2D).x)) > 0.01:
+					wrong.append("tick %d: bullet %d flies %s, not %s" % [i, k, heading, expected[k]])
+		assert_eq("\n".join(wrong.slice(0, 3)), "", "%d wrong, from the hole: %s" % [wrong.size(), from_hole])
+		for k in poses.size():
+			assert_almost_eq(v.get_bullet_direction(k), expected[k], Vector2(0.01, 0.01), "bullet %d is turned" % k)
+		zone.free()
+
+
+## As large as a level, or as a float holds: no way is turned into a broken one.
+func test_a_huge_curved_shield_never_breaks_a_heading() -> void:
+	for radius: float in [1e4, 1e6, 1e12, 1e25]:
+		for counts_size: bool in [true, false]:
+			factory.reset()
+			var zone := _shield(Vector2(-radius, 0), radius)
+			zone.arc_degrees = 200.0
+			zone.count_bullet_size = counts_size
+			var v := _fire(range(-20, 21).map(func(i: int) -> Transform2D: return Transform2D(PI, Vector2(12, i * 9))), 900.0)
+			step_factory(4)
+			for k in 41:
+				assert_almost_eq(v.get_bullet_direction(k).length(), 1.0, 0.001, "radius %s: bullet %d still flies somewhere" % [radius, k])
+			zone.free()
+
+
 func test_a_curved_shield_covers_only_its_arc() -> void:
 	var zone := _shield()
 	zone.inner_radius = 80.0
@@ -207,10 +257,11 @@ func test_a_curved_shield_covers_only_its_arc() -> void:
 
 
 ## A shield that moves, turns and pulses among bullets of every speed.
-## SHIELD_SEEDS=<n> soaks.
+## SHIELD_SEEDS=<n> soaks. 31: a point pressed against the hollow side, 766: one
+## that crosses a hollow of half a pixel in a tick.
 func test_nothing_from_outside_gets_through_a_shield() -> void:
 	var turned := 0
-	for s in maxi(int(OS.get_environment("SHIELD_SEEDS")), 16):
+	for s: int in range(maxi(int(OS.get_environment("SHIELD_SEEDS")), 24)) + [31, 766]:
 		turned += await _storm(s)
 		if is_failing():
 			return
@@ -227,6 +278,8 @@ func _storm(s: int) -> int:
 		zone.shape = BulletZone2D.SHAPE_CIRCLE
 		zone.inner_radius = zone.radius * rng.randf_range(0.0, 0.8)
 		zone.arc_degrees = rng.randf_range(20, 340)
+	zone.count_bullet_size = s / 6 % 2 == 0
+	var keeps_off := RADIUS if zone.count_bullet_size else 0.0
 	var opens := rng.randf_range(-4, 4) if s % 2 == 0 else 0.0 # degrees a tick
 	var poses: Array = []
 	for i in 50:
@@ -259,8 +312,11 @@ func _storm(s: int) -> int:
 					gap = ends
 				elif gap < 0.0:
 					gap = maxf(gap, -ends)
-			if gap < RADIUS - 0.1:
-				fail_test("seed %d tick %d: bullet %d is %.2f px inside the shield (mode %d, shape %d)" % [s, tick, i, RADIUS - gap, zone.reflect_mode, zone.shape])
+			if gap < keeps_off - 0.1:
+				fail_test("seed %d tick %d: bullet %d is %.2f px inside the shield (mode %d, shape %d)" % [s, tick, i, keeps_off - gap, zone.reflect_mode, zone.shape])
+				return 0
+			if absf(v.get_bullet_direction(i).length() - 1.0) > 0.001:
+				fail_test("seed %d tick %d: bullet %d has lost its heading: %s" % [s, tick, i, v.get_bullet_direction(i)])
 				return 0
 	if not broken_bullets(v).is_empty():
 		fail_test("seed %d: %s" % [s, broken_bullets(v)])

@@ -481,7 +481,19 @@ func test_no_call_breaks_a_running_battle(storm_seed: int = use_parameters(_seed
 	if problems.is_empty():
 		assert_eq(await _as_good_as_new(), "", "seed %d: a plain volley after the storm" % storm_seed)
 	log_file = null
+	_untie_resources()
 	resources = {}
+
+
+## A resource that keeps itself as its custom data is never freed (any Godot
+## resource): the storm's own doing, not a leak of the plugin.
+func _untie_resources() -> void:
+	for list: Array in resources.values():
+		for res: Variant in list:
+			if res is Resource:
+				for p: Dictionary in res.get_property_list():
+					if (p.name.ends_with("custom_data") and p.type != TYPE_BOOL) or (p.type == TYPE_NIL and p.usage & PROPERTY_USAGE_NIL_IS_VARIANT):
+						res.set(p.name, [] if p.type == TYPE_ARRAY else null)
 
 
 ## Every setting back to its default and a full reset: a plain shot flies like in a fresh factory.

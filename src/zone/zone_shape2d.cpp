@@ -116,8 +116,7 @@ bool ZoneShape2D::touches(const Point &p, double r) const {
 
 ZoneShape2D::Side ZoneShape2D::side_of(const Point &p, double r) const {
 	if (is_arc()) {
-		Point nearest;
-		return arc_distance(p, nearest) <= r ? SIDE_INSIDE : (p.length() < inner_radius ? SIDE_HOLE : SIDE_OUTSIDE);
+		return arc_nearest(p).distance <= r ? SIDE_INSIDE : (p.length() < inner_radius ? SIDE_HOLE : SIDE_OUTSIDE);
 	}
 	if (circle) {
 		const double distance = p.length();
@@ -132,7 +131,10 @@ ZoneShape2D::Side ZoneShape2D::met_side(const Point &met, Side start) const {
 	if (!is_arc() || start == SIDE_INSIDE) {
 		return start;
 	}
-	return met.length() <= inner_radius * (1.0 + 1e-9) ? SIDE_HOLE : SIDE_OUTSIDE;
+	// A point pressed against the hollow side stands on it but for what a
+	// float32 place is rounded by.
+	const double rounding = 5e-7 * (std::abs(center_x) + std::abs(center_y) + radius);
+	return met.length() <= inner_radius + rounding ? SIDE_HOLE : SIDE_OUTSIDE;
 }
 
 double ZoneShape2D::first_touch(const Point &from, const Point &to, double r) const {
@@ -164,17 +166,28 @@ double ZoneShape2D::first_touch(const Point &from, const Point &to, double r) co
 // with |y|: it is either within the angle, where only its distance from the
 // center counts, or past it, where the straight end of the arc is nearest.
 
-double ZoneShape2D::arc_distance(const Point &p, Point &r_nearest) const {
-	const double distance = p.length();
-	if (p.x >= distance * cos_arc) {
-		const double kept = std::clamp(distance, inner_radius, radius);
-		r_nearest = distance > 0.0 ? Point{ p.x / distance * kept, p.y / distance * kept } : Point{ kept, 0.0 };
-		return std::abs(distance - kept);
+// On the edge the distance is rounding: `away` is never read from p - place
+// there, it is the way the edge faces.
+ZoneShape2D::Nearest ZoneShape2D::arc_nearest(const Point &p) const {
+	const double from_center = p.length();
+	if (p.x >= from_center * cos_arc) {
+		const double kept = std::clamp(from_center, inner_radius, radius);
+		const Point out = from_center > 0.0 ? Point{ p.x / from_center, p.y / from_center } : Point{ 1.0, 0.0 };
+		const Point place{ out.x * kept, out.y * kept };
+		return from_center < kept ? Nearest{ place, Point{ -out.x, -out.y }, kept - from_center } : Nearest{ place, out, from_center - kept };
 	}
 	const double side = p.y < 0.0 ? -1.0 : 1.0;
-	const double along = std::clamp(p.x * cos_arc + p.y * side * sin_arc, inner_radius, radius);
-	r_nearest = Point{ along * cos_arc, along * sin_arc * side };
-	return std::hypot(p.x - r_nearest.x, p.y - r_nearest.y);
+	const Point end{ cos_arc, sin_arc * side };
+	const double along = p.x * end.x + p.y * end.y;
+	const double kept = std::clamp(along, inner_radius, radius);
+	const Point place{ end.x * kept, end.y * kept };
+	const Point faces{ -sin_arc, cos_arc * side };
+	if (along == kept) { // beside the straight end
+		return Nearest{ place, faces, std::max(p.x * faces.x + p.y * faces.y, 0.0) };
+	}
+	const Point way{ p.x - place.x, p.y - place.y };
+	const double distance = way.length();
+	return Nearest{ place, distance > 0.0 ? Point{ way.x / distance, way.y / distance } : faces, distance };
 }
 
 double ZoneShape2D::arc_first_touch(const Point &from, const Point &way, double r) const {
@@ -222,8 +235,7 @@ double ZoneShape2D::arc_gap_place(double r) const {
 }
 
 ZoneShape2D::WayOut ZoneShape2D::arc_way_out(const Point &p, double r, Side side) const {
-	Point nearest;
-	const double gap = arc_distance(p, nearest);
+	const Nearest nearest = arc_nearest(p);
 	const double distance = p.length();
 	const Point out = distance > 0.0 ? Point{ p.x / distance, p.y / distance } : Point{ 1.0, 0.0 };
 	const bool has_hole = inner_radius > r;
@@ -231,18 +243,20 @@ ZoneShape2D::WayOut ZoneShape2D::arc_way_out(const Point &p, double r, Side side
 	best.depth = -1.0;
 	// Only what leads out of the whole area is a way out: past one end of the
 	// arc the other one may be waiting.
+	const double hair = 1e-9 * (1.0 + radius);
+	const bool is_point = r <= hair; // no farther from the edge than from the inside: it is looked at a hair farther out
 	auto offer = [&](const Point &normal, double depth, double leverage = 1.0) {
 		depth = std::max(depth, 0.0);
 		if (best.depth >= 0.0 && best.depth <= depth) {
 			return;
 		}
-		Point ignored;
-		if (arc_distance(Point{ p.x + normal.x * depth, p.y + normal.y * depth }, ignored) >= r - 1e-9 * (1.0 + radius)) {
+		const double way = is_point ? depth + hair : depth;
+		if (arc_nearest(Point{ p.x + normal.x * way, p.y + normal.y * way }).distance >= (is_point ? hair * 0.5 : r - hair)) {
 			best = WayOut{ normal, depth, leverage };
 		}
 	};
-	if (gap > 0.0) { // its center is not in the area: straight away from it
-		offer(Point{ (p.x - nearest.x) / gap, (p.y - nearest.y) / gap }, r - gap);
+	if (nearest.distance > 0.0) { // its center is not in the area: straight away from it
+		offer(nearest.away, r - nearest.distance);
 	} else if (side != SIDE_HOLE) {
 		for (const double end : { -1.0, 1.0 }) {
 			const Point normal{ -sin_arc, cos_arc * end };
@@ -256,8 +270,7 @@ ZoneShape2D::WayOut ZoneShape2D::arc_way_out(const Point &p, double r, Side side
 		const Point place{ -arc_gap_place(r), 0.0 };
 		const Point way{ place.x - p.x, place.y - p.y };
 		const double depth = way.length();
-		arc_distance(place, nearest);
-		offer(depth > 0.0 ? Point{ way.x / depth, way.y / depth } : Point{ -1.0, 0.0 }, depth, r / std::max(std::abs(nearest.y), r * 0.001));
+		offer(depth > 0.0 ? Point{ way.x / depth, way.y / depth } : Point{ -1.0, 0.0 }, depth, r / std::max(std::abs(arc_nearest(place).place.y), r * 0.001));
 	}
 	if (side != SIDE_HOLE || best.depth < 0.0) {
 		offer(out, radius + r - distance);
