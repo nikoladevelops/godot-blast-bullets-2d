@@ -103,6 +103,7 @@ struct SplitRequest2D {
 		real_t lose_range_px = 0.0;
 		bool reach_counts_bullet_size = false;
 		bool take_control = false;
+		bool steered = false; // the parent did fly after its target, by whatever means
 		bool auto_pop_shared = false;
 		bool auto_pop_bullet = false;
 	} steering;

@@ -405,10 +405,10 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 				}
 			}
 			if (!aimed) {
-				// Children of the parent's data home like the parent did (its
-				// spawner's steering never reached that data); authored
-				// child_data is used exactly.
-				if (r.has_steering && !r.stage_data) {
+				// Children home like the parent did (its spawner's steering never
+				// reached any data). Authored child_data that steers is used
+				// exactly; data that cannot would fly straight past the target.
+				if (r.has_steering && (!r.stage_data || !child->homing_steers_any_bullet())) {
 					const SplitRequest2D::HomingSteering &s = r.steering;
 					child->set_homing_smoothing(s.smoothing);
 					child->set_homing_update_interval(s.update_interval);
@@ -420,6 +420,11 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 					child->set_homing_delay_sec(s.delay_sec);
 					child->set_homing_duration_sec(s.duration_sec);
 					child->set_homing_lose_range_px(s.lose_range_px);
+					// What turned the parent (its spin, its pattern, its orbit)
+					// may not have come along.
+					if (s.steered && !child->homing_steers_any_bullet()) {
+						child->set_homing_take_control_of_texture_rotation(true);
+					}
 				}
 				switch (r.homing.type) {
 					case HomingType::GlobalPositionTarget:

@@ -60,6 +60,18 @@ bool BulletVolley2D::check_exists_bullet_movement_pattern_data(int bullet_index)
 	return all_movement_pattern_data[bullet_index].path_curve.is_valid();
 }
 
+bool BulletVolley2D::homing_steers_any_bullet() const {
+	if (homing_take_control_of_texture_rotation || is_rotation_data_active || shared_movement_pattern_curve.is_valid()) {
+		return true;
+	}
+	for (int bullet_index : all_bullets_enabled_set.get_active_indexes()) {
+		if (check_exists_bullet_movement_pattern_data(bullet_index)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 _ALWAYS_INLINE_ void BulletVolley2D::populate_individual_bullet_curves_related_data(int bullet_index, const Ref<BulletCurvesData2D> &new_curves_data) {
 	if (new_curves_data.is_null()) {
 		if (bullet_index >= 0 && bullet_index < (int)all_bullet_curves_data.size() && all_bullet_curves_data[bullet_index].is_valid()) {

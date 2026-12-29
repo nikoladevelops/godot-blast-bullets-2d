@@ -696,3 +696,104 @@ func test_rearming_mid_life_keeps_the_lifes_splits() -> void:
 	assert_true(v.split_set_data(_chain([third]), data), "yet another chain")
 	factory.debug_advance_time(DT)
 	assert_eq(splits.size(), 2, "max_splits_per_bullet still counts the whole life: no third split")
+
+
+## Spawn data as it comes: homing has no say in it.
+func _plain_data() -> BulletVolleyData2D:
+	var data := H.make_volley_data(1, 120.0, 5.0)
+	data.homing_take_control_of_texture_rotation = false
+	return data
+
+
+## One bullet at the origin flying +X after `target`, about to burst by `stage`.
+func _hunter(stage: BulletSplitStage2D, target: Node2D, smoothing := 3.0) -> BulletVolley2D:
+	stage.split_on_lifetime_over = false
+	var data := H.make_volley_data(1, 120.0, 5.0)
+	var v := factory.spawn_volley(data)
+	v.homing_take_control_of_texture_rotation = true
+	v.homing_smoothing = smoothing
+	v.shared_homing_deque_push_back_node2d_target(target)
+	assert_true(v.split_set_data(_chain([stage]), data), "armed")
+	return v
+
+
+func _children_of(v: BulletVolley2D) -> BulletVolley2D:
+	splits.clear()
+	v.split_bullet(0)
+	factory.debug_advance_time(DT)
+	assert_eq(splits.size(), 1, "split")
+	return splits[0][2]
+
+
+func _far_target() -> Node2D:
+	var target := Node2D.new()
+	target.position = Vector2(0, 5000)
+	return add(target)
+
+
+## Shards with spawn data of their own fly after their parent's target like
+## shards of the parent's data. Plain data cannot steer: they had the target,
+## flew straight on and the plugin complained about their data.
+func test_children_with_plain_data_home_like_their_parent() -> void:
+	var headings: Array = []
+	for own_data: bool in [false, true]:
+		var stage := _stage(1)
+		stage.speed_mode = BulletSplitStage2D.SPEED_FIXED
+		stage.fixed_speed = 120.0
+		if own_data:
+			stage.child_data = _plain_data()
+		var c := _children_of(_hunter(stage, _far_target()))
+		assert_true(c.homing_take_control_of_texture_rotation, "own data %s: steers" % own_data)
+		assert_almost_eq(c.homing_smoothing, 3.0, 0.0001, "own data %s: as gently as its parent" % own_data)
+		step_factory(10)
+		headings.append(c.get_bullet_direction(0).angle())
+	assert_between(rad_to_deg(headings[1]), 15.0, 60.0, "turning down to the target")
+	assert_almost_eq(headings[0], headings[1], 0.0001, "whoever's data it is")
+	expect_warning_sequence([])
+
+
+## Data that steers is used exactly as written.
+func test_children_whose_data_steers_keep_their_own_steering() -> void:
+	var stage := _stage(1)
+	stage.child_data = _plain_data()
+	stage.child_data.homing_take_control_of_texture_rotation = true
+	stage.child_data.homing_smoothing = 0.5
+	stage.child_data.homing_delay_sec = 0.25
+	var c := _children_of(_hunter(stage, _far_target()))
+	assert_almost_eq(c.homing_smoothing, 0.5, 0.0001)
+	assert_almost_eq(c.homing_delay_sec, 0.25, 0.0001)
+	var spinning := _stage(1)
+	spinning.child_data = _plain_data()
+	spinning.child_data.all_bullet_rotation_data = [H.make_rotation(4.0)] as Array[BulletRotationData2D]
+	c = _children_of(_hunter(spinning, _far_target()))
+	assert_false(c.homing_take_control_of_texture_rotation, "its rotation data owns the facing")
+	assert_almost_eq(c.homing_smoothing, 0.0, 0.0001)
+	step_factory(2)
+	assert_gt(c.get_bullet_direction(0).y, 0.9, "and it turns to the target all the same, at once")
+	expect_warning_sequence([])
+
+
+## A parent can steer without `homing_take_control_of_texture_rotation` (it
+## spins): its children have nothing that spins them, and still fly after it.
+func test_children_of_a_spinning_hunter_home_as_well() -> void:
+	var stage := _stage(1)
+	stage.child_data = _plain_data()
+	var v := _hunter(stage, _far_target())
+	v.homing_take_control_of_texture_rotation = false
+	v.all_bullets_set_rotation_data(H.make_rotation(4.0))
+	var c := _children_of(v)
+	step_factory(10)
+	assert_between(rad_to_deg(c.get_bullet_direction(0).angle()), 15.0, 60.0, "turning down to the target")
+	expect_warning_sequence([])
+
+
+## With keep_homing off nothing of it reaches them.
+func test_children_without_homing_fly_straight() -> void:
+	var stage := _stage(1)
+	stage.keep_homing = false
+	stage.child_data = _plain_data()
+	var c := _children_of(_hunter(stage, _far_target()))
+	assert_false(c.homing_take_control_of_texture_rotation)
+	step_factory(10)
+	assert_almost_eq(c.get_bullet_direction(0).angle(), 0.0, 0.0001)
+	expect_warning_sequence([])

@@ -41,7 +41,7 @@
 			The odds that a bullet splits when a trigger fires (0 to 1). Manual splits ignore it.
 		</member>
 		<member name="child_data" type="BulletVolleyData2D" setter="set_child_data" getter="get_child_data">
-			Spawn data for the children instead of the parent's. Its per-bullet arrays index the children (entry [code]k[/code] drives child [code]k[/code]). Grandchildren copy it too unless their stage has its own.
+			Spawn data for the children instead of the parent's. Its per-bullet arrays index the children (entry [code]k[/code] drives child [code]k[/code]). Grandchildren copy it too unless their stage has its own. Data without a way to home (see [member BulletVolleyData2D.homing_take_control_of_texture_rotation]) takes the parent's homing settings while [member keep_homing] is on.
 		</member>
 		<member name="count" type="int" setter="set_count" getter="get_count" default="3">
 			How many children each parent becomes (1 up to the pattern limit, [code]BulletPatterns2D.max_bullets_per_pattern[/code]; a limit lowered later caps it).
@@ -71,7 +71,7 @@
 			When on, the children keep their parent's graze zones and graze targets.
 		</member>
 		<member name="keep_homing" type="bool" setter="set_keep_homing" getter="get_keep_homing" default="true">
-			When on, children home like their parent: a live owner spawner with homing on aims them like a fresh shot (its homing signals fire), otherwise they chase the parent's current target. Off: they fly straight.
+			When on, children home like their parent: a live owner spawner with homing on aims them like a fresh shot (its homing signals fire), otherwise they chase the parent's current target, steered like the parent. A [member child_data] that steers by itself keeps its own homing settings. Off: they fly straight.
 		</member>
 		<member name="keep_sound" type="bool" setter="set_keep_sound" getter="get_keep_sound" default="true">
 			When on, the children keep their parent's sound effects.

@@ -611,6 +611,13 @@ public:
 
 	bool check_exists_bullet_movement_pattern_data(int bullet_index) const;
 
+	// Whether a homing target turns this bullet at all: through its facing, or
+	// because something else (rotation data, a movement pattern) owns the facing.
+	bool homing_steers_bullet(int bullet_index) const {
+		return homing_take_control_of_texture_rotation || is_rotation_data_active || shared_movement_pattern_curve.is_valid() || check_exists_bullet_movement_pattern_data(bullet_index);
+	}
+	bool homing_steers_any_bullet() const;
+
 	_ALWAYS_INLINE_ BulletMovementPatternData2D find_bullet_movement_pattern_data(int bullet_index) const {
 		return all_movement_pattern_data[bullet_index];
 	}

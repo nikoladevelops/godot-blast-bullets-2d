@@ -165,6 +165,7 @@ int BulletVolley2D::split_capture(int bullet_index, int cause, const Transform2D
 		s.lose_range_px = homing_lose_range_px;
 		s.reach_counts_bullet_size = homing_reach_counts_bullet_size;
 		s.take_control = homing_take_control_of_texture_rotation;
+		s.steered = homing_steers_bullet(bullet_index) || (bullet_index < (int)all_orbiting_status.size() && all_orbiting_status[bullet_index] != 0);
 		s.auto_pop_shared = shared_homing_deque_auto_pop_after_target_reached;
 		s.auto_pop_bullet = bullet_homing_auto_pop_after_target_reached;
 		request.has_steering = true;

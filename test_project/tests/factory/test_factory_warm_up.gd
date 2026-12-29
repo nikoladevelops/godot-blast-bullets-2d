@@ -89,6 +89,16 @@ func test_a_laser_spawner_does_it_as_well() -> void:
 	assert_lt(await _drawn_out(), 600, "put away again")
 
 
+## Each thing a beam is painted with is drawn once, by itself.
+func test_a_beams_look_and_its_lightning_are_both_drawn() -> void:
+	var before := 0
+	for resource: Resource in [LaserData2D.new(), LaserBodyLook2D.create_preset(LaserBodyLook2D.PRESET_FLAME_JET), LaserLightning2D.new()]:
+		assert_true(factory.warm_up(resource), resource.get_class())
+		var now: int = factory.debug_get_warm_up_draws()
+		assert_gt(now, before, "%s: something new to draw" % resource.get_class())
+		before = now
+
+
 func test_a_spawner_without_a_factory_says_nothing() -> void:
 	var sp := BulletSpawner2D.new()
 	sp.shooting_enabled = false
@@ -175,7 +185,7 @@ func test_user_code_inside_may_free_everything(who: String = use_parameters(["fa
 		if who != "factory" and is_instance_valid(sp):
 			sp.queue_free())
 	bursts.append(fresh)
-	factory.warm_up(data)
+	assert_eq(factory.warm_up(data), who == "spawner", "false once the factory is on its way out")
 	await idle(3)
 	assert_eq(is_instance_valid(factory), who == "spawner", "the factory")
 	assert_eq(is_instance_valid(sp), who == "factory", "the spawner")
