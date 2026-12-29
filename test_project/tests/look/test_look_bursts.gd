@@ -126,6 +126,26 @@ func test_a_burst_flies_the_way_the_bullet_flew() -> void:
 	assert_almost_eq(_first_ghost().x, Vector2(0, -60), Vector2(0.01, 0.01), "or back")
 
 
+## The square of an absurd speed is no float any more, and what the shader is told
+## ends at 60000 px/s: neither may turn what it throws.
+func test_a_burst_of_an_absurdly_fast_bullet_still_flies_its_way() -> void:
+	var way := Vector2(3, 4) / 5.0
+	for speed: float in [2e5, 1e25, 1e37]:
+		factory.reset()
+		var d := _data(_look([_burst(_bit(EffectLayerData2D.EFFECT_ON_SPAWN))]), 1, speed)
+		d.all_bullet_speed_data[0].max_speed = 0.0 # no limit
+		d.transforms = [Transform2D(way.angle(), Vector2.ZERO)]
+		factory.spawn_volley(d)
+		step_factory(1)
+		var ghost := _first_ghost()
+		assert_almost_eq((ghost.wake as Vector2) / 60000.0, way, Vector2(0.002, 0.002), "%s px/s: its flight" % speed)
+		assert_almost_eq((ghost.x as Vector2).normalized(), way, Vector2(0.002, 0.002), "%s px/s: its axis" % speed)
+	factory.reset()
+	assert_true(factory.play_burst(_burst(), Vector2.ZERO, 0.0, Vector2(32, 32), way * 1e30), "by hand")
+	step_factory(1)
+	assert_almost_eq((_first_ghost().wake as Vector2) / 60000.0, way, Vector2(0.002, 0.002), "by hand: its flight")
+
+
 func test_bursts_on_the_way() -> void:
 	var burst := _burst()
 	burst.every_sec = 0.1

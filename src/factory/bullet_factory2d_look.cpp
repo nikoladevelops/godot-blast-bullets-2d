@@ -82,7 +82,7 @@ bool BulletFactory2D::throw_burst(const Ref<LookBurst2D> &burst, const Transform
 	ghost.axis_x = pose.columns[0] * size.x * stage.scale;
 	ghost.axis_y = pose.columns[1] * size.y * stage.scale;
 	ghost.origin = position;
-	ghost.wake = velocity;
+	ghost.wake = wake_of2d(velocity);
 	ghost.seed = (int)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 	ghost.number = looks->next_number();
 	ghost.color = color;

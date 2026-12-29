@@ -484,15 +484,18 @@ func test_a_look_that_strikes_as_it_goes() -> void:
 
 
 ## Regression (sanitizer run): a bullet too fast for float32 squares left NaN in
-## the numbers its picture is made of, for the rest of its life.
-func test_absurd_speeds_never_spoil_the_picture() -> void:
-	for speed: float in [1e18, 1e25, 1e37]:
-		var d := _data(1)
+## the numbers its picture is made of, for the rest of its life. Fired that fast
+## it began with a wake no easing gets rid of.
+func test_absurd_speeds_never_spoil_the_picture(fired_so_fast: bool = use_parameters([false, true])) -> void:
+	for speed: float in [1e6, 1e18, 1e25, 1e37]:
+		var d := _data(1, speed if fired_so_fast else 300.0)
+		d.all_bullet_speed_data[0].max_speed = 0.0 # no limit
 		d.look = _look(BulletLook2D.PRESET_FIREBALL)
 		var v := factory.spawn_volley(d)
 		v.set_bullet_speed(0, speed)
+		assert_lte((v.debug_get_bullet_look_info(0)["wake"] as Vector2).length(), 60001.0, "%s px/s: as fast as the shader can be told" % speed)
 		step_factory(3)
-		assert_true((v.debug_get_bullet_look_info(0)["wake"] as Vector2).is_finite(), "%s px/s" % speed)
+		assert_lte((v.debug_get_bullet_look_info(0)["wake"] as Vector2).length(), 60001.0, "%s px/s, in flight" % speed)
 		v.teleport_bullet(0, Vector2.ZERO)
 		v.set_bullet_speed(0, 100.0)
 		step_factory(60)

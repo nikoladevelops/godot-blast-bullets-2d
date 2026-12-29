@@ -107,7 +107,7 @@ is not an explanation; skipping a step is.
 
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons, never edit SConstruct)
-python3 tools/run_tests.py                                       # 318 files / 3871 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # 318 files / 3872 tests, ~60 s, leak-checked
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -3120,6 +3120,8 @@ Rules and facts:
   every row (§40). The Compatibility renderer keeps INSTANCE_CUSTOM as HALF
   floats: whole numbers up to 2048 only, so clock and dice share the last two
   numbers (`look_instance2d.hpp` packs them).
+- A velocity becomes a wake only through `wake_of2d` (60000 px/s at most, same
+  direction): half floats end at 65504 and the squares of absurd speeds leave float32.
 - Interpolation is one uniform per look and frame (`back`); only bullets whose
   axes changed in the tick are written again per frame (`look->turned`).
 - Colors: a layer's gradient is baked with the look's color, hue shift and

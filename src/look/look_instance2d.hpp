@@ -15,6 +15,25 @@ namespace BlastBullets2D {
 // look/look_shader2d.cpp).
 inline constexpr float LOOK_WAKE_SEC2D = 0.08f;
 
+// The fastest wake, in px per second: half floats end at 65504, and the squares
+// of absurd speeds leave float32.
+inline constexpr float LOOK_FASTEST_WAKE2D = 60000.0f;
+
+// As fast as a wake may be, the way `way` leads (nowhere: not at all).
+inline Vector2 fastest_wake2d(const Vector2 &way) {
+	const double length = std::hypot((double)way.x, (double)way.y);
+	if (!(length > 0.0) || !std::isfinite(length)) {
+		return Vector2();
+	}
+	const double scale = (double)LOOK_FASTEST_WAKE2D / length;
+	return Vector2((real_t)(way.x * scale), (real_t)(way.y * scale));
+}
+
+// The wake something of this velocity starts with.
+inline Vector2 wake_of2d(const Vector2 &velocity) {
+	return std::hypot((double)velocity.x, (double)velocity.y) <= (double)LOOK_FASTEST_WAKE2D ? velocity : fastest_wake2d(velocity);
+}
+
 // One MultiMesh instance the look shader draws: Godot's eight transform
 // floats, whose third and seventh it never reads itself (`spare`), and the
 // four of INSTANCE_CUSTOM.
@@ -40,13 +59,12 @@ inline constexpr int LOOK_SEEDS2D = 512;
 // 1 + the part of a second, times two to the power of the seed's highest four
 // bits, negative for the one between.
 inline void write_look_custom2d(float *out, const Vector2 &wake, float clock_sec, bool is_old, int seed, int steady) {
-	constexpr float fastest = 60000.0f;
 	const float whole = std::min(std::floor(clock_sec), (float)LOOK_CLOCK_SEC2D - 1.0f);
 	const float w = 1.0f + whole + 32.0f * (float)(seed & 15) + 512.0f * (float)steady;
 	// Rounded up to 2 it would be another seed.
 	const float z = std::ldexp(1.0f + std::clamp(clock_sec - whole, 0.0f, 1023.0f / 1024.0f), (seed >> 5) & 15);
-	out[0] = std::clamp((float)wake.x, -fastest, fastest);
-	out[1] = std::clamp((float)wake.y, -fastest, fastest);
+	out[0] = (float)wake.x;
+	out[1] = (float)wake.y;
 	out[2] = (seed & 16) != 0 ? -z : z;
 	out[3] = is_old ? -w : w;
 }
@@ -57,7 +75,7 @@ struct LookGhost2D {
 	Vector2 axis_x; // as long as the bullet's size in px
 	Vector2 axis_y;
 	Vector2 origin;
-	Vector2 wake;
+	Vector2 wake; // no faster than LOOK_FASTEST_WAKE2D: wake_of2d
 	float clock_sec = 0.0f;
 	bool is_old = false;
 	int seed = 0;

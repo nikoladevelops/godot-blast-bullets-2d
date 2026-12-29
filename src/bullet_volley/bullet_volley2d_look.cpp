@@ -14,9 +14,6 @@ namespace {
 // A bullet that stands still for a tick (a hit-stop) keeps pointing where it
 // flew: a step too short to see.
 constexpr real_t STANDING_STEP = 0.004f;
-// Pixels per second. Nothing on a screen is faster, and the squares of absurd
-// speeds leave float32 (an INF in the wake would stay there).
-constexpr float FASTEST_WAKE = 1e5f;
 
 // One tick of a bullet: where it went, its eased velocity, its clock.
 void follow_bullet2d(VolleyLook2D::Bullet &b, const Vector2 &place, float delta, float per_sec, float ease) {
@@ -36,12 +33,11 @@ void follow_bullet2d(VolleyLook2D::Bullet &b, const Vector2 &place, float delta,
 	float vx = move_x * per_sec;
 	float vy = move_y * per_sec;
 	float speed2 = vx * vx + vy * vy;
-	if (!(speed2 <= FASTEST_WAKE * FASTEST_WAKE)) {
-		const double flown = std::hypot((double)move_x, (double)move_y);
-		const double shorter = std::isfinite(flown) ? (double)FASTEST_WAKE / flown : 0.0;
-		vx = (float)(shorter > 0.0 ? move_x * shorter : 0.0);
-		vy = (float)(shorter > 0.0 ? move_y * shorter : 0.0);
-		speed2 = FASTEST_WAKE * FASTEST_WAKE;
+	if (!(speed2 <= LOOK_FASTEST_WAKE2D * LOOK_FASTEST_WAKE2D)) {
+		const Vector2 slower = fastest_wake2d(b.step);
+		vx = (float)slower.x;
+		vy = (float)slower.y;
+		speed2 = LOOK_FASTEST_WAKE2D * LOOK_FASTEST_WAKE2D;
 	}
 	const float wx = b.wake.x + (vx - b.wake.x) * ease;
 	const float wy = b.wake.y + (vy - b.wake.y) * ease;
@@ -93,7 +89,7 @@ void BulletVolley2D::look_begin_bullet(int bullet_index) {
 	VolleyLook2D::Bullet &b = look->bullets[(size_t)bullet_index];
 	b.last = all_cached_instance_transforms[(size_t)bullet_index].columns[2];
 	b.step = Vector2();
-	b.wake = all_cached_velocity[(size_t)bullet_index];
+	b.wake = wake_of2d(all_cached_velocity[(size_t)bullet_index]);
 	b.clock_sec = 0.0f;
 	b.is_old = false;
 	b.steady = 0;
@@ -302,11 +298,11 @@ void BulletVolley2D::look_throw(LookBurstStage2D &burst, int bullet_index, const
 		return;
 	}
 	LookGhost2D ghost = look_ghost_of(bullet_index, at);
-	ghost.wake = all_cached_velocity[(size_t)bullet_index];
+	ghost.wake = wake_of2d(all_cached_velocity[(size_t)bullet_index]);
 	const real_t speed = ghost.wake.length();
 	Vector2 front = ghost.axis_x;
 	Vector2 aside = ghost.axis_y;
-	if (speed > 0.0f && Math::is_finite(speed)) {
+	if (speed > 0.0f) {
 		// Along the flight, however the bullet is turned (the shader takes the
 		// turn of its texture off again).
 		const Vector2 along = (ghost.wake / speed).rotated(worn->art);
