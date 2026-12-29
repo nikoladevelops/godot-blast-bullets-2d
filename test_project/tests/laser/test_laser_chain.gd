@@ -68,6 +68,19 @@ func test_the_beam_stops_at_the_first_target_and_jumps_to_the_nearest_ones() -> 
 	assert_eq(l.get_beam_points(0), PackedVector2Array([Vector2.ZERO, Vector2(400, 0)]), "a plain beam again")
 
 
+func test_a_chain_never_jumps_to_a_hurtbox_that_is_switched_off() -> void:
+	var gone := _target("gone", Vector2(60, 0))
+	_target("a", Vector2(100, 0))
+	var down := _target("down", Vector2(120, 40))
+	_target("b", Vector2(120, 80))
+	gone.monitorable = false
+	down.monitorable = false
+	await idle(2)
+	_fire(_chain(2))
+	step_factory(1, DT)
+	assert_eq(_names(log_entries), ["a", "b"], "neither the first nor a later link")
+
+
 func test_nobody_met_nobody_chained() -> void:
 	_target("aside", Vector2(100, 40))
 	await idle(2)

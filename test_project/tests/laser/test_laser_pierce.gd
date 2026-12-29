@@ -289,3 +289,35 @@ func test_a_target_inside_a_node_queued_mid_tick_is_not_hit() -> void:
 	_fire(H.make_laser(0.0, 0.0, 0.0, 0.0))
 	_step(1)
 	assert_eq(_kinds(), ["start:A", "hit:A", "start:C", "hit:C"], "B went with its root")
+
+
+## A hurtbox a game switched off (monitorable = false: a dead or not yet
+## spawned enemy) is not there for a beam, exactly as for a bullet. Godot's own
+## shape queries still find it: beams kept hitting invisible enemies.
+func test_a_hurtbox_that_is_switched_off_is_not_there() -> void:
+	b.monitorable = false
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0)
+	d.pierce_limit = 2
+	var l := _fire(d)
+	_step(1)
+	assert_eq(_kinds(), ["start:A", "hit:A", "start:C", "hit:C"], "the beam goes through it, it takes no place of the limit")
+	log_entries.clear()
+	a.monitorable = false # dies while the beam is on it
+	_step(1)
+	assert_eq(_kinds(), ["end:A"], "the contact is over")
+	assert_eq(l.get_pierced_targets(0), [c], "only what is there")
+	log_entries.clear()
+	b.monitorable = true
+	_step(1)
+	assert_eq(_kinds(), ["start:B", "hit:B"], "back again, it is hit again")
+
+
+func test_a_fast_head_flies_through_a_switched_off_hurtbox() -> void:
+	b.monitorable = false
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 40.0)
+	d.type = LaserData2D.LASER_BOLT
+	d.speed = 4000.0
+	d.active_sec = 0.5
+	_fire(d)
+	_step(2)
+	assert_eq(_kinds().filter(func(k: String) -> bool: return k.begins_with("hit")), ["hit:A", "hit:C"], "past B")

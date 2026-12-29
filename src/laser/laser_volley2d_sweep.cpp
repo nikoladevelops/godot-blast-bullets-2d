@@ -116,7 +116,14 @@ bool LaserVolley2D::is_target(const LaserData2D &d, uint64_t id) const {
 	if (node == nullptr || hit_target_gone2d(node)) {
 		return false;
 	}
-	if (tuning.wall_mask(d) != 0 && Object::cast_to<Area2D>(node) == nullptr) {
+	const Area2D *area = Object::cast_to<Area2D>(node);
+	if (area != nullptr) {
+		// Godot's shape queries find an area whether it is monitorable or not.
+		// A hurtbox a game switched off (a dead enemy, one that is not there
+		// yet) is no more there for a beam than for a bullet.
+		return area->is_monitorable();
+	}
+	if (tuning.wall_mask(d) != 0) {
 		const CollisionObject2D *co = Object::cast_to<CollisionObject2D>(node);
 		if (co != nullptr && (co->get_collision_layer() & tuning.wall_mask(d)) != 0) {
 			return false; // a wall (a body on wall_mask) stops the beam, it is never a target
