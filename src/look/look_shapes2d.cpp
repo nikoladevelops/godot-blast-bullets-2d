@@ -103,7 +103,7 @@ Spot spot_at(int tile, double x, double y, double n, double n2) {
 			return { light, there };
 		}
 		case 11: { // rock: seven flat sides, a lighter plate on top
-			constexpr int SIDES = 7;
+			static constexpr int SIDES = 7; // static: MSVC does not see a local one in the lambda
 			const double turn = angle / TURN * SIDES;
 			const int k = std::min((int)turn, SIDES - 1);
 			const auto corner = [](int at, double &cx, double &cy) {

@@ -4,7 +4,7 @@
 Usage:
     python3 tools/check_portability.py        # exit 1 and list every finding
 
-Three checks over src/ (needs compile_commands.json: run a debug build first):
+Four checks over src/ (needs compile_commands.json: run a debug build first):
 1. A syntax-only GCC pass with the project's own flags plus -Wpedantic and
    -Wnarrowing: GNU extensions MSVC refuses (", ##__VA_ARGS__" with no
    arguments, VLAs, designated initializers before C++20, ...) and narrowing
@@ -15,6 +15,9 @@ Three checks over src/ (needs compile_commands.json: run a debug build first):
    MSVC's STL, so a missing <vector> or <algorithm> breaks only on Windows.
 3. Non-ASCII characters inside a string literal not built with String::utf8:
    godot-cpp's String(const char *) reads Latin-1, so they show as mojibake.
+4. A lambda without a default capture that uses a local constexpr of the function
+   around it: the standard allows it, MSVC refuses some of them (C3493). Make the
+   constant static constexpr.
 
 godot-cpp's own macros (GDVIRTUAL_*) are skipped: godot-cpp supports MSVC.
 """
@@ -133,6 +136,56 @@ def check_literals(findings):
                     findings.append(f"{os.path.relpath(path, REPO_ROOT)}:{i}: non-ASCII literal outside String::utf8 (read as Latin-1)")
 
 
+LAMBDA = re.compile(r"\[([^\[\]\n]*)\]\s*(?:\([^;{}]*?\)\s*)?(?:mutable\s*)?(?:noexcept\s*)?(?:->\s*[\w:<>*& ]+\s*)?\{")
+LOCAL_CONSTEXPR = re.compile(r"^[ \t]+constexpr\s+[\w:<>]+(?:\s+\w+)*?\s+(\w+)\s*(?:\[[^\]]*\]\s*)?[={]", re.M)
+
+
+def block_end(code, at):
+    """The place right after the brace that closes the one at `at`."""
+    depth = 0
+    for i in range(at, len(code)):
+        if code[i] == "{":
+            depth += 1
+        elif code[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+    return len(code)
+
+
+def scope_of(code, at):
+    """From a declaration to the end of the block it stands in."""
+    depth = 0
+    for i in range(at, len(code)):
+        if code[i] == "{":
+            depth += 1
+        elif code[i] == "}":
+            depth -= 1
+            if depth < 0:
+                return i
+    return len(code)
+
+
+def check_lambda_constants(findings):
+    for path in source_files():
+        with open(path, errors="replace") as f:
+            text = f.read()
+        blank = lambda m: re.sub(r"[^\n]", " ", m.group(0))
+        code = re.sub(r'//[^\n]*|"(?:[^"\\\n]|\\.)*"', blank, text)
+        constants = [(m.group(1), m.end(), scope_of(code, m.start())) for m in LOCAL_CONSTEXPR.finditer(code)]
+        if not constants:
+            continue
+        for m in LAMBDA.finditer(code):
+            captures = [c.strip() for c in m.group(1).split(",")]
+            if "&" in captures or "=" in captures:
+                continue
+            body = code[m.end() - 1 : block_end(code, m.end() - 1)]
+            for name, begin, end in constants:
+                if begin <= m.start() < end and name not in captures and re.search(rf"\b{name}\b", body):
+                    line = code.count("\n", 0, m.start()) + 1
+                    findings.append(f"{os.path.relpath(path, REPO_ROOT)}:{line}: a lambda uses the local constexpr {name} without capturing it (MSVC C3493): make it static constexpr")
+
+
 def compile_commands():
     db = os.path.join(REPO_ROOT, "compile_commands.json")
     if not os.path.isfile(db):
@@ -183,6 +236,7 @@ def main():
     findings = []
     check_includes(findings)
     check_literals(findings)
+    check_lambda_constants(findings)
     check_compiler(findings)
     for f in findings:
         print(f)
