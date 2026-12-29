@@ -1,0 +1,90 @@
+[gd_scene format=3 uid="uid://b12fw74v8x6af"]
+
+[ext_resource type="Script" uid="uid://ce6a4ghl84h32" path="res://examples/actors/flame_turret.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://c2de2qvig4gpd" path="res://shared/art/towers/flame_base.png" id="2_base"]
+[ext_resource type="Texture2D" uid="uid://b2phh6r12qt4e" path="res://shared/art/towers/flame_head.png" id="3_head"]
+[ext_resource type="Texture2D" uid="uid://dyc7ocyj5snxs" path="res://shared/art/towers/flame_glow.png" id="4_glow"]
+[ext_resource type="BulletLook2D" uid="uid://cyg2oywdfdww1" path="res://shared/kit/looks/flame.tres" id="5_look"]
+[ext_resource type="BulletSoundData2D" uid="uid://00aourjnsk0n" path="res://shared/kit/sounds/flame_hit.tres" id="6_hit_snd"]
+[ext_resource type="AudioStream" uid="uid://5tgocorkhi07" path="res://shared/sound/game/flame_ignite.wav" id="7_ignite"]
+[ext_resource type="AudioStream" uid="uid://3uvhc65651e1" path="res://shared/sound/game/flame_loop.wav" id="8_loop"]
+[ext_resource type="AudioStream" uid="uid://do3vot2x3dqi4" path="res://shared/sound/game/flame_out.wav" id="9_out"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
+blend_mode = 1
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_flame"]
+radius = 15.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_flame"]
+speed = 430.0
+max_speed = 430.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_flame"]
+look = ExtResource("5_look")
+texture_size = Vector2(34, 34)
+max_life_time = 0.75
+linear_drag = 0.9
+scale_in_sec = 0.35
+scale_in_from = 0.35
+bullet_max_collision_count = 0
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_flame")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("CircleShape2D_flame")
+
+[node name="FlameTurret" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Base" type="Sprite2D" parent="."]
+z_index = -1
+scale = Vector2(0.54, 0.54)
+texture = ExtResource("2_base")
+
+[node name="Turret" type="BulletTurret2D" parent="."]
+target_group = &"enemy"
+max_range = 310.0
+turn_speed_degrees = 360.0
+fire_angle_degrees = 14.0
+
+[node name="Head" type="Sprite2D" parent="Turret"]
+z_index = 2
+scale = Vector2(0.54, 0.54)
+texture = ExtResource("3_head")
+
+[node name="Glow" type="Sprite2D" parent="Turret"]
+z_index = 3
+material = SubResource("CanvasItemMaterial_glow")
+scale = Vector2(0.54, 0.54)
+texture = ExtResource("4_glow")
+
+[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+position = Vector2(38, 0)
+spawn_data = SubResource("BulletVolleyData2D_flame")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_spread = 0.0
+shoot_interval_sec = 0.045
+bullet_rotation_min_degrees = -6.0
+bullet_rotation_max_degrees = 6.0
+bullet_speed_scale_min = 0.85
+bullet_speed_scale_max = 1.1
+bullet_life_time_scale_min = 0.8
+bullet_life_time_scale_max = 1.15
+bullet_scale_mode = 1
+bullet_scale_min = 0.85
+bullet_scale_max = 1.2
+sound_enabled = true
+sound_effects = Array[BulletSoundData2D]([ExtResource("6_hit_snd")])
+
+[node name="IgniteSound" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("7_ignite")
+volume_db = -8.0
+
+[node name="LoopSound" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("8_loop")
+volume_db = -50.0
+
+[node name="OutSound" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("9_out")
+volume_db = -9.0

@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/actors/any_gun.tscn" id="gun"]
+[ext_resource type="PackedScene" uid="uid://b12fw74v8x6af" path="res://examples/actors/flame_turret.tscn" id="flame_turret"]
 [ext_resource type="Texture2D" uid="uid://d2ejgcvuiddk8" path="res://shared/art/towers/gatling_3.png" id="hand"]
 [ext_resource type="Texture2D" uid="uid://57bx1v3ahg8i" path="res://shared/art/towers/gatling_2.png" id="head"]
 [ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="pad"]
@@ -87,6 +88,9 @@ texture = ExtResource("head")
 
 [node name="Gun" parent="Towers/Right" unique_id=359685051 instance=ExtResource("gun")]
 automatic = true
+
+[node name="FlameTurret" parent="." instance=ExtResource("flame_turret")]
+position = Vector2(1025, 435)
 
 [node name="Hand" type="Node2D" parent="." unique_id=1085216756]
 position = Vector2(625, 560)
