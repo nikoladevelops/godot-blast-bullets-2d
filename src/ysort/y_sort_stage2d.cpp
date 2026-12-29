@@ -326,7 +326,7 @@ void YSortStage2D::add_mesh(YSortLook2D &look, const LaserMesh2D &mesh, const Tr
 			placed[i] = here.at;
 		}
 		if (placed[0] >= 0 && placed[1] >= 0 && placed[2] >= 0) {
-			out.indices.insert(out.indices.end(), placed, placed + 3);
+			out.indices.add_all({ placed[0], placed[1], placed[2] });
 			row->count += 3;
 		}
 	}

@@ -689,6 +689,11 @@ String BulletVolley2D::debug_check_invariants() const {
 		if (all_bullets_enabled_set.size() > amount_bullets) {
 			return "more live bullets than bullets";
 		}
+		for (size_t i = 0; i < n; ++i) {
+			if ((!given_attachments && attachments[i] != nullptr) || (!given_curves && i < all_bullet_curves_data.size() && all_bullet_curves_data[i].is_valid()) || (!given_patterns && i < all_movement_pattern_data.size() && all_movement_pattern_data[i].path_curve.is_valid())) {
+				return "a bullet got curves, a pattern or an attachment nobody noted: the tick would skip it";
+			}
+		}
 		if (multi.is_valid() && (multi->is_using_colors() != colors_enabled || multi->is_using_custom_data() != look_enabled || buffer_stride != 8 + (colors_enabled ? 4 : 0) + (look_enabled ? 4 : 0) || batch_buffer.size() != (int64_t)amount_bullets * buffer_stride)) {
 			return "the MultiMesh color format does not match the batch buffer";
 		}

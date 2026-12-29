@@ -854,6 +854,7 @@ _ALWAYS_INLINE_ bool BulletVolley2D::attach_bullet_attachment_internal(int bulle
 	// holding the slot keeps re-entrant API reads and the owner-tracking PREDELETE
 	// hook consistent from the first moment.
 	attachments[bullet_index] = attachment_instance;
+	given_attachments = true;
 	bump_attachment_epoch(bullet_index);
 
 	// Stamp the source scene alongside the pooling key: the key is only a

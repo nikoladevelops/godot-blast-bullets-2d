@@ -73,6 +73,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::populate_individual_bullet_curves_related_d
 	// NOTIFICATION_PREDELETE frees this volley (proven under ASan for the
 	// shared twin); only the new slot is touched below.
 	const uint64_t self_id = get_instance_id();
+	given_curves = true;
 	all_bullet_curves_data[bullet_index] = new_curves_data;
 	if (user_code_freed2d(this, self_id)) {
 		return;
@@ -259,6 +260,7 @@ void BulletVolley2D::set_bullet_movement_pattern_from_curve(int bullet_index, co
 	// a script curve's PREDELETE may free this volley in between (refused
 	// here, then queue_free).
 	GuardedScope2D drop_guard(this, emit_guard);
+	given_patterns = true;
 	all_movement_pattern_data[bullet_index] = BulletMovementPatternData2D{ curve_pattern, face_movement_direction, repeat_pattern };
 }
 

@@ -305,14 +305,14 @@ void LightningArc2D::add_strip(LaserMesh2D &mesh, const std::vector<Bend> &line,
 		mesh.points.push_back(line[k].at + side);
 		mesh.points.push_back(line[k].at - side);
 		if (mesh.cuts != nullptr) {
-			mesh.grounds.insert(mesh.grounds.end(), 2, line[k].ground);
+			mesh.grounds.add_same(2, line[k].ground);
 		}
 		mesh.uvs.push_back(Vector2(u, 0.0));
 		mesh.uvs.push_back(Vector2(u, 1.0));
 		mesh.colors.push_back(c);
 		mesh.colors.push_back(c);
 		if (k > 0) {
-			mesh.join(2);
+			mesh.join<2>();
 		}
 	}
 }
@@ -331,7 +331,7 @@ void LightningArc2D::add_halo(const std::vector<Bend> &line, const Color &color)
 		const real_t shown = Math::clamp(Math::min(along, total - along) / fade, (real_t)0.0, (real_t)1.0);
 		const Color c = along_ramp(color, along / total);
 		if (glow.cuts != nullptr) {
-			glow.grounds.insert(glow.grounds.end(), ACROSS, line[k].ground);
+			glow.grounds.add_same(ACROSS, line[k].ground);
 		}
 		for (int i = 0; i < ACROSS; ++i) {
 			const int out = i - (SOFT_POINTS - 1);
@@ -340,7 +340,7 @@ void LightningArc2D::add_halo(const std::vector<Bend> &line, const Color &color)
 			glow.colors.push_back(Color(c.r, c.g, c.b, c.a * p.light * shown));
 		}
 		if (k > 0) {
-			glow.join(ACROSS);
+			glow.join<ACROSS>();
 		}
 	}
 }
@@ -351,7 +351,7 @@ void LightningArc2D::add_disc(const Vector2 &at, real_t radius, const Color &col
 	}
 	const int32_t base = (int32_t)glow.points.size();
 	if (glow.cuts != nullptr) {
-		glow.grounds.insert(glow.grounds.end(), (SOFT_POINTS - 1) * DISC_SIDES + 1, at);
+		glow.grounds.add_same((SOFT_POINTS - 1) * DISC_SIDES + 1, at);
 	}
 	glow.points.push_back(at);
 	glow.colors.push_back(color);
@@ -364,11 +364,9 @@ void LightningArc2D::add_disc(const Vector2 &at, real_t radius, const Color &col
 			const int32_t here = base + 1 + (ring - 1) * DISC_SIDES + i;
 			const int32_t next = base + 1 + (ring - 1) * DISC_SIDES + (i + 1) % DISC_SIDES;
 			if (ring == 1) {
-				const int32_t slice[3] = { base, here, next };
-				glow.indices.insert(glow.indices.end(), slice, slice + 3);
+				glow.indices.add_all({ base, here, next });
 			} else {
-				const int32_t quad[6] = { here - DISC_SIDES, here, next - DISC_SIDES, here, next, next - DISC_SIDES };
-				glow.indices.insert(glow.indices.end(), quad, quad + 6);
+				glow.indices.add_all({ here - DISC_SIDES, here, next - DISC_SIDES, here, next, next - DISC_SIDES });
 			}
 		}
 	}
@@ -411,10 +409,10 @@ void LightningArc2D::add_flare(const Vector2 &at, int beam) {
 
 void LightningArc2D::finish() {
 	const int32_t base = (int32_t)arcs.points.size();
-	arcs.points.insert(arcs.points.end(), cores.points.begin(), cores.points.end());
-	arcs.uvs.insert(arcs.uvs.end(), cores.uvs.begin(), cores.uvs.end());
-	arcs.colors.insert(arcs.colors.end(), cores.colors.begin(), cores.colors.end());
-	arcs.grounds.insert(arcs.grounds.end(), cores.grounds.begin(), cores.grounds.end());
+	arcs.points.add_all(cores.points);
+	arcs.uvs.add_all(cores.uvs);
+	arcs.colors.add_all(cores.colors);
+	arcs.grounds.add_all(cores.grounds);
 	for (const int32_t index : cores.indices) {
 		arcs.indices.push_back(base + index);
 	}

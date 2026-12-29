@@ -213,3 +213,42 @@ func test_an_orbiting_bullet_turns_smoothly_between_ticks(p = use_parameters([[0
 				last.erase(i)
 	assert_gt(checked, 100, "the bullets circled for a while")
 	assert_eq("\n".join(problems.slice(0, 6)), "", "%d of %d drawn frames kept this tick's facing" % [problems.size(), checked])
+
+
+## A spinning bullet is drawn on the shortest way between its two poses, at its
+## own size: compared with the plain angle math for slow and absurd spins,
+## stretched, mirrored and tiny bullets.
+func test_a_turning_bullet_is_drawn_between_its_two_poses() -> void:
+	factory.physics_interpolation = BulletFactory2D.INTERPOLATION_ON
+	var spins := [0.0, 0.02, 1.0, 9.0, 25.0, 42.0, 45.0, 170.0, -4.0, -41.0, -400.0]
+	var sizes := [Vector2(1, 1), Vector2(3, 0.25), Vector2(0.001, 0.002), Vector2(400, 90), Vector2(1.5, -2)]
+	var spots: Array = []
+	var turns: Array[BulletRotationData2D] = []
+	for spin: float in spins:
+		for size: Vector2 in sizes:
+			spots.append(Transform2D(0.37 * spots.size(), size, 0.0, Vector2(20 * spots.size(), 5)))
+			turns.append(H.make_rotation(spin))
+	var data := H.make_volley_data(spots.size(), 240.0, 60.0)
+	data.transforms = spots
+	data.all_bullet_rotation_data = turns
+	var v: BulletVolley2D = factory.spawn_volley(data)
+	step_factory(3)
+	var before: Array = []
+	for i in spots.size():
+		before.append(v.get_bullet_transform(i))
+	step_factory(1)
+	var wrong: Array = []
+	var turned := 0
+	for part: float in [0.0, 0.1, 0.5, 0.93, 1.0]:
+		v.debug_run_interpolation_pass(part)
+		for i in spots.size():
+			var a: Transform2D = before[i]
+			var b: Transform2D = v.get_bullet_transform(i)
+			turned += int(absf(angle_difference(a.get_rotation(), b.get_rotation())) > 0.001)
+			var want := Transform2D(lerp_angle(a.get_rotation(), b.get_rotation(), part), a.get_scale().lerp(b.get_scale(), part), 0.0, a.origin.lerp(b.origin, part))
+			var got := _drawn(v, i)
+			var off := maxf(got.x.distance_to(want.x) / want.x.length(), got.y.distance_to(want.y) / want.y.length())
+			if off > 2.0e-5 or got.origin.distance_to(want.origin) > 0.01:
+				wrong.append("bullet %d (turns %.3f rad) at %.2f: %s, not %s" % [i, angle_difference(a.get_rotation(), b.get_rotation()), part, got, want])
+	assert_eq("\n".join(wrong), "", "drawn between its poses")
+	assert_gt(turned, 200, "they do turn")

@@ -157,4 +157,44 @@ _ALWAYS_INLINE_ void write_multimesh_transform2d(float *out, const Transform2D &
 	out[7] = t.columns[2][1];
 }
 
+// A pose between two others that differ by a turn: true and `r_pose` written
+// when it is a small one (up to about 41 degrees) and the size stayed. No
+// trigonometry: sin(t a) / sin(a) as a polynomial of cos(a) - 1, exact to
+// the last bit or two of a float (D. Eberly, "A fast and accurate algorithm
+// for computing SLERP").
+inline bool blend_small_turn2d(const Transform2D &from, const Transform2D &to, real_t t, Transform2D &r_pose) {
+	const Vector2 &ax = from.columns[0];
+	const Vector2 &ay = from.columns[1];
+	const Vector2 &bx = to.columns[0];
+	const Vector2 &by = to.columns[1];
+	const real_t ax_sq = ax.x * ax.x + ax.y * ax.y;
+	const real_t ay_sq = ay.x * ay.x + ay.y * ay.y;
+	const real_t bx_sq = bx.x * bx.x + bx.y * bx.y;
+	const real_t by_sq = by.x * by.x + by.y * by.y;
+	const real_t turn_x = ax.x * bx.x + ax.y * bx.y; // cos(turn) times the size squared
+	const real_t turn_y = ay.x * by.x + ay.y * by.y;
+	constexpr real_t SAME = 1.0e-4;
+	const bool is_small_turn = Math::abs(ax_sq - bx_sq) <= SAME * ax_sq && Math::abs(ay_sq - by_sq) <= SAME * ay_sq && turn_x >= (real_t)0.75 * ax_sq && Math::abs(turn_x * ay_sq - turn_y * ax_sq) <= SAME * ax_sq * ay_sq;
+	if (!is_small_turn || !(ax_sq > (real_t)0.0)) { // NaN and overflow end here too
+		return false;
+	}
+	const real_t c = turn_x / ax_sq - (real_t)1.0;
+	const auto share = [c](real_t part) {
+		const real_t sq = part * part;
+		const real_t b1 = (sq - (real_t)1.0) * (real_t)(1.0 / 3.0) * c;
+		const real_t b2 = (sq * (real_t)(1.0 / 10.0) - (real_t)(2.0 / 5.0)) * c;
+		const real_t b3 = (sq * (real_t)(1.0 / 21.0) - (real_t)(3.0 / 7.0)) * c;
+		const real_t b4 = (sq * (real_t)(1.0 / 36.0) - (real_t)(4.0 / 9.0)) * c;
+		const real_t b5 = (sq * (real_t)(1.0 / 55.0) - (real_t)(5.0 / 11.0)) * c;
+		const real_t b6 = (sq * (real_t)(1.0 / 78.0) - (real_t)(6.0 / 13.0)) * c;
+		return part * ((real_t)1.0 + b1 * ((real_t)1.0 + b2 * ((real_t)1.0 + b3 * ((real_t)1.0 + b4 * ((real_t)1.0 + b5 * ((real_t)1.0 + b6))))));
+	};
+	const real_t of_from = share((real_t)1.0 - t);
+	const real_t of_to = share(t);
+	r_pose.columns[0] = Vector2(ax.x * of_from + bx.x * of_to, ax.y * of_from + bx.y * of_to);
+	r_pose.columns[1] = Vector2(ay.x * of_from + by.x * of_to, ay.y * of_from + by.y * of_to);
+	r_pose.columns[2] = from.columns[2].lerp(to.columns[2], t);
+	return true;
+}
+
 } //namespace BlastBullets2D

@@ -8,6 +8,7 @@
 #include "core/user_code_scope2d.hpp"
 
 #include <cmath>
+#include <type_traits>
 
 using namespace godot;
 
@@ -188,6 +189,10 @@ struct BulletVolley2D::MoveTick2D {
 	bool shared_pattern = false;
 	real_t shared_pattern_len = 0.0;
 	bool gravity_window = false;
+	// Nothing steers, spins, holds or pushes a bullet of this volley: it flies
+	// on. The loop then leaves all of those stages out.
+	bool flies_straight = false;
+	bool carries = false; // attachments or trail layers move along
 	// Locked orbits before this tick moved anything (orbiting only), so the
 	// pattern gate and the orbit section agree even when a deque empties.
 	const std::vector<uint8_t> *orbit_locked = nullptr;
@@ -321,7 +326,7 @@ void BulletVolley2D::move_bullets(double delta) {
 		t.cull_on = cull_on;
 		t.cull_hold = cull_on && bullet_factory->collision_cull.is_holding();
 		t.cull = cull_view;
-		if (shared_bullet_curves_data.is_valid() || !all_bullet_curves_data.empty()) {
+		if (shared_bullet_curves_data.is_valid() || given_curves) {
 			const double scale = delta * (double)Engine::get_singleton()->get_physics_ticks_per_second();
 			t.curve_add_scale = Math::abs(scale - 1.0) < 1e-6 ? (real_t)1.0 : (real_t)scale;
 		}
@@ -498,18 +503,42 @@ void BulletVolley2D::move_bullets(double delta) {
 			t.flock_basis_owns_heading = adjust_direction_based_on_rotation && !rotate_only_textures;
 			t.flock_homing_basis = !t.shared_pattern && !is_rotation_data_active && homing_take_control_of_texture_rotation; // only homing that steers through the rotation re-derives the heading from it
 		}
+		t.carries = given_attachments || !fx_trail_bakes.empty();
+		const bool turns = is_rotation_data_active || (adjust_direction_based_on_rotation && !rotate_only_textures) || is_wobble_feature_enabled || given_curves || t.shared_curves != nullptr;
+		const bool is_led = t.shared_homing || t.per_bullet_homing || t.orbiting || t.may_be_held || t.flock_steer != nullptr;
+		const bool is_pushed = given_patterns || t.shared_pattern || t.zone_field != nullptr || (gravity_active && t.gravity_window) || t.bounce || t.bounce_frames != nullptr;
+		t.flies_straight = !turns && !is_led && !is_pushed;
 		return t;
 	}();
 
-	BulletStep2D b;
-	{ // One node inverse for the whole loop (trail writes convert per bullet).
-		// The loop runs no user code (trail shards are canvas items, the
-		// reach is only recorded): it walks a snapshot of the live set all
-		// the same, a cheap copy that keeps it independent of what it moves.
-		NodeInverseScope tick_inverse_scope(this);
-		std::vector<int> &active = tick_active_scratch;
-		active.assign(all_bullets_enabled_set.get_active_indexes().begin(), all_bullets_enabled_set.get_active_indexes().end());
+	// The loop runs no user code (trail shards are canvas items, the reach is
+	// only recorded): it walks a snapshot of the live set all the same, a cheap
+	// copy that keeps it independent of what it moves.
+	std::vector<int> &active = tick_active_scratch;
+	active.assign(all_bullets_enabled_set.get_active_indexes().begin(), all_bullets_enabled_set.get_active_indexes().end());
+	// One node inverse for the whole loop (trail writes convert per bullet).
+	NodeInverseScope tick_inverse_scope(this);
+	// Compiled twice. A bullet that only flies on is the most common one, and
+	// asking every stage whether it has something to do took three quarters of
+	// its instructions.
+	const auto move_all = [&](auto straight) {
+		BulletStep2D b;
 		for (int i : active) {
+			if constexpr (decltype(straight)::value) {
+				if (i < 0 || i >= t.core_limit) {
+					continue;
+				}
+				b.begin(i, all_cached_instance_transforms[i], all_cached_direction[i]);
+				b.velocity_delta = (*b.direction * all_cached_speed[i]) * (real_t)delta;
+				b.velocity_delta += inherited_velocity_offset * (real_t)delta;
+				step_place(t, b);
+				if (t.graze) {
+					step_graze(t, i, all_cached_instance_origin[i], b.velocity_delta);
+				}
+				bullet_accelerate_speed(i, delta);
+				step_drag(t, i);
+				continue;
+			}
 			if (i < 0 || i >= amount_bullets || !all_bullets_enabled_set.contains(i)) {
 				continue;
 			}
@@ -571,9 +600,14 @@ void BulletVolley2D::move_bullets(double delta) {
 				step_launched(t, b);
 			}
 		}
-	} // tick_inverse_scope
-	if (cull_on) {
-		bullet_factory->collision_cull.note_volley(shape_mask, b.cull_bounds, shape_reach, shapes_asleep, b.cull_switches);
+		if (cull_on) {
+			bullet_factory->collision_cull.note_volley(shape_mask, b.cull_bounds, shape_reach, shapes_asleep, b.cull_switches);
+		}
+	};
+	if (t.flies_straight) {
+		move_all(std::true_type());
+	} else {
+		move_all(std::false_type());
 	}
 }
 
@@ -1483,8 +1517,10 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2
 	} else {
 		physics_server->area_set_shape_transform(area, i, shape);
 	}
-	move_bullet_attachment(b.velocity_delta, i);
-	write_trail_instances(i);
+	if (t.carries) {
+		move_bullet_attachment(b.velocity_delta, i);
+		write_trail_instances(i);
+	}
 
 	// 7b. REACHED: the whole move of this tick (pre-move origin -> origin) is
 	// tested, so a fast bullet cannot fly through the threshold circle; the
@@ -1773,8 +1809,12 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_speed(const MoveTick2D &t, BulletStep2
 			refresh_cached_velocity(i);
 		}
 	}
+	step_drag(t, i);
+}
+
+_ALWAYS_INLINE_ void BulletVolley2D::step_drag(const MoveTick2D &t, int i) {
 	if (linear_drag > 0.0 && Math::is_finite(linear_drag) && !pickup_is_pulled(i)) {
-		const real_t keep = Math::max((real_t)0.0, (real_t)1.0 - linear_drag * (real_t)delta);
+		const real_t keep = Math::max((real_t)0.0, (real_t)1.0 - linear_drag * (real_t)t.delta);
 		all_cached_speed[i] *= keep;
 		refresh_cached_velocity(i);
 	}

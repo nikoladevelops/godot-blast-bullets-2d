@@ -1219,6 +1219,13 @@ public:
 
 	std::vector<BulletMovementPatternData2D> all_movement_pattern_data;
 
+	// Whether any bullet of this life ever got curves, a movement pattern or
+	// an attachment of its own (never taken back before the next life): the
+	// tick of a volley without them does not look.
+	bool given_curves = false;
+	bool given_patterns = false;
+	bool given_attachments = false;
+
 	// PHYSICS INTERPOLATION RELATED
 
 	// Stores previous bullets transforms for interpolation
@@ -2555,6 +2562,7 @@ public:
 	_ALWAYS_INLINE_ void step_place(const MoveTick2D &t, BulletStep2D &b);
 	_ALWAYS_INLINE_ void place_culled_shape(const MoveTick2D &t, BulletStep2D &b, const Transform2D &shape);
 	_ALWAYS_INLINE_ void step_speed(const MoveTick2D &t, BulletStep2D &b);
+	_ALWAYS_INLINE_ void step_drag(const MoveTick2D &t, int bullet_index);
 	// A bullet its formation holds: the way to its slot, or the slot's motion.
 	// A bullet that a formation or a leader moves; false: it steers itself.
 	_NO_INLINE_ bool step_held_or_escorting(const MoveTick2D &t, BulletStep2D &b);

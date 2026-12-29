@@ -5,6 +5,7 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/safe_callable2d.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -119,6 +120,9 @@ void BulletVolley2D::interpolate_bullet_visuals(double fraction_override) {
 		}
 		upload_drawing();
 	}
+	if (!given_attachments && fx_trail_bakes.empty()) {
+		return;
+	}
 	const auto &active_bullet_indexes = all_bullets_enabled_set.get_active_indexes();
 	// The attachment write below emits NOTIFICATION_TRANSFORM_CHANGED, which is
 	// user code: its handler may free this volley/factory or mutate the active
@@ -187,9 +191,9 @@ void BulletVolley2D::update_all_previous_transforms_for_interpolation() {
 		return;
 	}
 
-	for (int i = 0; i < amount_bullets; ++i) {
-		all_previous_instance_transf[i] = all_cached_instance_transforms[i];
-		all_previous_attachment_transf[i] = attachment_transforms[i];
+	std::copy_n(all_cached_instance_transforms.begin(), amount_bullets, all_previous_instance_transf.begin());
+	if (given_attachments) { // attaching one notes its own first pose
+		std::copy_n(attachment_transforms.begin(), amount_bullets, all_previous_attachment_transf.begin());
 	}
 }
 
@@ -201,6 +205,10 @@ _ALWAYS_INLINE_ Transform2D BulletVolley2D::get_interpolated_transform(const Tra
 		Transform2D out = curr_transf;
 		out.columns[2] = prev_transf.columns[2].lerp(curr_transf.columns[2], fraction);
 		return out;
+	}
+	Transform2D turned;
+	if (blend_small_turn2d(prev_transf, curr_transf, (real_t)fraction, turned)) {
+		return turned; // a spinning or steering bullet: seven times cheaper than below
 	}
 	// Interpolate position
 	Vector2 prev_pos = prev_transf.get_origin();

@@ -1375,7 +1375,9 @@ void BulletVolley2D::seed_motion_features(const BulletVolleyData2D &data) {
 	shared_movement_pattern_repeat = true;
 	shared_movement_pattern_distances.assign(amount_bullets, 0.0);
 	all_bullet_curves_data.assign(amount_bullets, Ref<BulletCurvesData2D>());
+	given_curves = false;
 	all_movement_pattern_data.assign(amount_bullets, BulletMovementPatternData2D());
+	given_patterns = false;
 	shared_bullet_curves_data.unref();
 	// Rotation presence is (re)derived by set_rotation_data, which begin_life
 	// runs before this seed; resetting it here would erase authored entries.

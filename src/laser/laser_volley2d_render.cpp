@@ -294,17 +294,14 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 		}
 		const real_t u = s.tile ? (dist + s.scroll) / s.tex_w : t;
 		if (m.cuts != nullptr) {
-			m.grounds.insert(m.grounds.end(), soft ? 4 : 2, at);
+			m.grounds.add_same(soft ? 4 : 2, at);
 		}
 		if (!soft) {
-			const Vector2 points[2] = { at + offset, at - offset };
-			const Color colors[2] = { col, col };
-			const Vector2 uvs[2] = { Vector2(u, 0.0), Vector2(u, 1.0) };
-			m.points.insert(m.points.end(), points, points + 2);
-			m.colors.insert(m.colors.end(), colors, colors + 2);
-			m.uvs.insert(m.uvs.end(), uvs, uvs + 2);
+			m.points.add_all({ at + offset, at - offset });
+			m.colors.add_same(2, col);
+			m.uvs.add_all({ Vector2(u, 0.0), Vector2(u, 1.0) });
 			if (connect) {
-				m.join(2);
+				m.join<2>();
 			}
 			return;
 		}
@@ -312,14 +309,11 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 		clear.a = 0.0;
 		const Vector2 out = offset * k_out;
 		const Vector2 in = offset * k_in;
-		const Vector2 points[4] = { at + out, at + in, at - in, at - out };
-		const Color colors[4] = { clear, col, col, clear };
-		const Vector2 uvs[4] = { Vector2(u, 0.0), Vector2(u, v_in), Vector2(u, (real_t)1.0 - v_in), Vector2(u, 1.0) };
-		m.points.insert(m.points.end(), points, points + 4);
-		m.colors.insert(m.colors.end(), colors, colors + 4);
-		m.uvs.insert(m.uvs.end(), uvs, uvs + 4);
+		m.points.add_all({ at + out, at + in, at - in, at - out });
+		m.colors.add_all({ clear, col, col, clear });
+		m.uvs.add_all({ Vector2(u, 0.0), Vector2(u, v_in), Vector2(u, (real_t)1.0 - v_in), Vector2(u, 1.0) });
 		if (connect) { // three quads: fade, body, fade
-			m.join(4);
+			m.join<4>();
 		}
 	};
 	bool started = false;
@@ -708,7 +702,7 @@ void LaserVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &from_c
 			mesh.colors.push_back(m.color);
 			mesh.grounds.push_back(m.at);
 		}
-		mesh.indices = { 0, 1, 2, 0, 2, 3 };
+		mesh.indices.add_all({ 0, 1, 2, 0, 2, 3 });
 		stage.add_mesh(sprite, mesh, to_root, tint, offset);
 	}
 	mesh.clear();

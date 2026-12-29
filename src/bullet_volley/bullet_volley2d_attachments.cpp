@@ -348,6 +348,7 @@ void BulletVolley2D::reset_attachment_state_for_reuse() {
 	const int count = amount_bullets;
 	attachment_pooling_ids.assign(count, 0);
 	attachments.assign(count, nullptr);
+	given_attachments = false;
 	// New life, new assignment history: stale deferred disables (which carry
 	// the old epoch) can never match the fresh slots.
 	attachment_assignment_epochs.assign(count, 0);

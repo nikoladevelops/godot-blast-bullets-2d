@@ -59,7 +59,7 @@ void LaserBodyStrip2D::add_round(const Vector2 &at, const Vector2 &axis, double 
 			}
 		}
 	}
-	mesh.indices.insert(mesh.indices.end(), { first, first + 1, first + 2, first + 1, first + 3, first + 2 });
+	mesh.indices.add_all({ first, first + 1, first + 2, first + 1, first + 3, first + 2 });
 }
 
 void LaserBodyStrip2D::add_beam(const std::vector<Vector2> &points, double place) {
@@ -83,14 +83,14 @@ void LaserBodyStrip2D::add_beam(const std::vector<Vector2> &points, double place
 		}
 		const Vector2 offset = across * (real_t)half_at(share);
 		const real_t u = (real_t)place_at(walked);
-		mesh.points.insert(mesh.points.end(), { at + offset, at, at - offset });
-		mesh.uvs.insert(mesh.uvs.end(), { Vector2(u, 0.0f), Vector2(u, 0.5f), Vector2(u, 1.0f) });
-		mesh.colors.insert(mesh.colors.end(), 3, color);
+		mesh.points.add_all({ at + offset, at, at - offset });
+		mesh.uvs.add_all({ Vector2(u, 0.0f), Vector2(u, 0.5f), Vector2(u, 1.0f) });
+		mesh.colors.add_same(3, color);
 		if (mesh.cuts != nullptr) {
-			mesh.grounds.insert(mesh.grounds.end(), 3, at);
+			mesh.grounds.add_same(3, at);
 		}
 		if (connect) {
-			mesh.join(3);
+			mesh.join<3>();
 		}
 	};
 

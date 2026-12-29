@@ -316,3 +316,73 @@ func test_a_written_scale_never_reaches_the_next_life() -> void:
 	var again: BulletVolley2D = factory.spawn_volley(d)
 	assert_eq(again, w, "reused")
 	assert_eq(Array(again.all_bullets_get_scale()), [Vector2(1, 1), Vector2(1, 1)], "the spawn data's scale")
+
+
+## The bullet loop is compiled twice: a volley that nothing steers runs one
+## without the steering stages. Both must fly to the last bit alike. A twin
+## holding an empty BulletCurvesData2D (no curve in it: it does nothing) runs
+## the full loop. Halfway both get something that steers.
+func test_a_volley_nothing_steers_flies_like_one_that_asks_every_stage(case: String = use_parameters(["plain", "drift_and_drag", "sprite_turned", "offset", "attachments", "graze", "limits", "curves_later", "pattern_later", "spin_later", "homing_later", "gravity_later"])) -> void:
+	factory.bullet_grazed.connect(func(_t, _v, _i, _z, _r) -> void: pass)
+	var twins: Array[BulletVolley2D] = []
+	for is_full: bool in [false, true]:
+		var spots: Array = []
+		for i in 24:
+			spots.append(Transform2D(0.71 * i, Vector2(1.0 + 0.1 * i, 1.0), 0.0, Vector2(13.7 * i, -7.3 * i)))
+		var data := H.make_volley_data(24, 0.0, 60.0)
+		data.transforms = spots
+		var speeds: Array[BulletSpeedData2D] = []
+		for i in 24:
+			speeds.append(H.make_speed(-90.0 + 31.7 * i, 0.0 if i % 3 == 0 else 400.0, 77.0 * (i % 4 - 1)))
+		if case == "limits":
+			speeds[5] = H.make_speed(3.0e30, 0.0, 1.0e37)
+			speeds[6] = H.make_speed(2.0e38, 0.0, 3.0e38)
+		data.all_bullet_speed_data = speeds
+		if case == "sprite_turned":
+			data.texture_rotation_radians = 0.6
+			data.rotate_only_textures = false
+		if case == "offset":
+			data.collision_shape_offset = Vector2(9, -4)
+		var v: BulletVolley2D = factory.spawn_volley(data)
+		if case == "drift_and_drag":
+			v.inherited_velocity_offset = Vector2(12.3, -45.6)
+			v.linear_drag = 0.8
+		if case == "attachments":
+			v.bullet_set_attachment(3, make_probe_scene(), Vector2(5, 5))
+		if case == "graze":
+			v.graze_set_zones([H.make_graze_zone([60.0, 20.0])], &"graze_targets")
+		if is_full:
+			v.bullet_set_curves_data(0, BulletCurvesData2D.new())
+		twins.append(v)
+	make_graze_target(Vector2(80, 40))
+	var target := make_graze_target(Vector2(300, 300), &"others")
+	var wrong: Array = []
+	for frame in 50:
+		if frame == 25:
+			for v in twins:
+				match case:
+					"curves_later":
+						var curves := BulletCurvesData2D.new()
+						curves.movement_speed_curve = H.make_flat_curve(50.0)
+						v.bullet_set_curves_data(7, curves)
+					"pattern_later":
+						var path := Curve2D.new()
+						path.add_point(Vector2.ZERO)
+						path.add_point(Vector2(60, 40))
+						v.set_bullet_movement_pattern_from_curve(9, path, true, true)
+					"spin_later":
+						v.all_bullets_set_rotation_data(H.make_rotation(3.0))
+					"homing_later":
+						v.homing_take_control_of_texture_rotation = true
+						v.bullet_homing_push_back_node2d_target(4, target)
+					"gravity_later":
+						v.bullet_set_gravity(6, Vector2(0, 300))
+		step_factory(1)
+		for i in 24:
+			var seen: Array = []
+			for v in twins:
+				seen.append([v.get_bullet_transform(i), v.get_bullet_velocity(i), v.get_bullet_grazed_rings(i, 0) if case == "graze" else 0])
+			if seen[0] != seen[1] and wrong.size() < 3:
+				wrong.append("tick %d, bullet %d: %s, not %s" % [frame, i, seen[0], seen[1]])
+	assert_eq("\n".join(wrong), "", "both loops fly alike")
+	assert_true(twins[0].multimesh.buffer == twins[1].multimesh.buffer, "and are drawn alike")
