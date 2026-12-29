@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c46p3k0yeoer8"]
 
-[ext_resource type="Script" path="res://examples/common/ui/card.gd" id="1_card"]
-[ext_resource type="Theme" path="res://shared/kit/ui/neon_theme.tres" id="2_theme"]
+[ext_resource type="Script" uid="uid://byn4jowur527" path="res://examples/common/ui/card.gd" id="1_card"]
+[ext_resource type="Theme" uid="uid://c6cpu3vb8k65x" path="res://shared/kit/ui/neon_theme.tres" id="2_theme"]
 
-[node name="Card" type="ColorRect"]
+[node name="Card" type="ColorRect" unique_id=787503395]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -17,8 +17,8 @@ body = "What happens and how to play."
 extra = "Best  0"
 keys = "Space or click  start"
 
-[node name="Lines" type="VBoxContainer" parent="."]
-anchors_preset = 8
+[node name="Lines" type="VBoxContainer" parent="." unique_id=1883880432]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -29,7 +29,7 @@ mouse_filter = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="Title" type="Label" parent="Lines"]
+[node name="Title" type="Label" parent="Lines" unique_id=687731699]
 modulate = Color(0.55, 1.5, 1.8, 1)
 layout_mode = 2
 theme_type_variation = &"HUDLabel"
@@ -37,7 +37,7 @@ theme_override_font_sizes/font_size = 66
 text = "TITLE"
 horizontal_alignment = 1
 
-[node name="Body" type="Label" parent="Lines"]
+[node name="Body" type="Label" parent="Lines" unique_id=929722100]
 modulate = Color(1, 1, 1, 0.9)
 layout_mode = 2
 theme_type_variation = &"HUDLabel"
@@ -45,14 +45,14 @@ theme_override_font_sizes/font_size = 19
 text = "What happens and how to play."
 horizontal_alignment = 1
 
-[node name="Extra" type="Label" parent="Lines"]
+[node name="Extra" type="Label" parent="Lines" unique_id=1990309002]
 modulate = Color(1.4, 1.1, 0.5, 1)
 layout_mode = 2
 theme_type_variation = &"HUDLabel"
 text = "Best  0"
 horizontal_alignment = 1
 
-[node name="Keys" type="Label" parent="Lines"]
+[node name="Keys" type="Label" parent="Lines" unique_id=545122563]
 modulate = Color(1, 1, 1, 0.62)
 layout_mode = 2
 theme_type_variation = &"HUDLabel"

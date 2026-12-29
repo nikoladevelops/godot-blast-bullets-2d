@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dl16m872b064a"]
 
-[ext_resource type="Script" path="res://examples/02_homing.gd" id="e1"]
+[ext_resource type="Script" uid="uid://cwdxl87acinlg" path="res://examples/02_homing.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -11,12 +11,12 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 6.0
+
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
 speed = 210.0
 max_speed = 210.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
-radius = 6.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
 sprite_frames = ExtResource("e7")
@@ -24,31 +24,31 @@ texture_size = Vector2(46, 46)
 max_life_time = 5.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
+homing_take_control_of_texture_rotation = true
 collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_2")
-homing_take_control_of_texture_rotation = true
 
-[node name="Homing" type="Node2D"]
+[node name="Homing" type="Node2D" unique_id=929384615]
 script = ExtResource("e1")
 title = "02  Homing"
 tip = "Turret/Spawner's Homing group chases the node group \"player\". Hold the RIGHT mouse button: the bullets already flying chase the cursor instead."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=2116007387 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=1313115731 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=1735431927 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=2139721897]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=36039108 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Turret" parent="." instance=ExtResource("e6")]
+[node name="Turret" parent="." unique_id=1762905094 instance=ExtResource("e6")]
 position = Vector2(576, 150)
 
-[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=123576031]
 spawn_data = SubResource("BulletVolleyData2D_3")
 pattern_source = 4
 helper_bullets_amount = 3
@@ -58,10 +58,9 @@ shoot_interval_sec = 0.8
 homing_enabled = true
 homing_node_group = &"player"
 homing_smoothing = 3.0
-homing_take_control_of_texture_rotation = true
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e8")])
+sound_effects = [ExtResource("e8")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e9")]
+[node name="LiveInspector" parent="." unique_id=840013667 instance=ExtResource("e9")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1133009935 instance=ExtResource("hud_scene")]

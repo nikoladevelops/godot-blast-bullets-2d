@@ -1,11 +1,11 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://owrrqd40acu7"]
 
-[ext_resource type="Script" path="res://tests/editor_smoke/formation_preview_probe.gd" id="1_probe"]
+[ext_resource type="Script" uid="uid://dba1subowt3b6" path="res://tests/editor_smoke/formation_preview_probe.gd" id="1_probe"]
 
-[node name="FormationPreviewSmoke" type="Node2D"]
+[node name="FormationPreviewSmoke" type="Node2D" unique_id=1956333285]
 
-[node name="BulletFormation2D" type="BulletFormation2D" parent="."]
+[node name="BulletFormation2D" type="BulletFormation2D" parent="." unique_id=1858402851]
 slot_count = 6
 
-[node name="Probe" type="Node" parent="."]
+[node name="Probe" type="Node" parent="." unique_id=1997423662]
 script = ExtResource("1_probe")

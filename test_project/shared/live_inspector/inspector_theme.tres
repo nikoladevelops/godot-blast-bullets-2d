@@ -1,7 +1,7 @@
-[gd_resource type="Theme" format=3]
+[gd_resource type="Theme" format=3 uid="uid://cwec0rk0natys"]
 
-[ext_resource type="FontFile" path="res://shared/kit/fonts/Exo2.ttf" id="1_cihap"]
-[ext_resource type="Texture2D" path="res://shared/live_inspector/checkbox_unchecked.svg" id="2_unchk"]
+[ext_resource type="FontFile" uid="uid://cg6qaq41lglk5" path="res://shared/kit/fonts/Exo2.ttf" id="1_cihap"]
+[ext_resource type="Texture2D" uid="uid://c8vwrtk2dt4l3" path="res://shared/live_inspector/checkbox_unchecked.svg" id="2_unchk"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x0gbu"]
 content_margin_left = 8.0

@@ -1,9 +1,9 @@
-[gd_resource type="BulletVolleyData2D" format=3]
+[gd_resource type="BulletVolleyData2D" format=3 uid="uid://cbafvj2w3822h"]
 
-[ext_resource type="EffectLayerData2D" path="res://test_lab/effects/enemy_hit_spark_effect.tres" id="1_ngdfi"]
-[ext_resource type="EffectLayerData2D" path="res://test_lab/effects/enemy_kill_spark_effect.tres" id="2_uii2f"]
-[ext_resource type="Script" path="res://test_lab/data/DamageData.gd" id="3_d30mt"]
-[ext_resource type="SpriteFrames" path="res://test_lab/enemies/enemy_bullet_sprite_frames.tres" id="4_v10hh"]
+[ext_resource type="EffectLayerData2D" uid="uid://4bapvbtk3x8h" path="res://test_lab/effects/enemy_hit_spark_effect.tres" id="1_ngdfi"]
+[ext_resource type="EffectLayerData2D" uid="uid://v865fo48x1i8" path="res://test_lab/effects/enemy_kill_spark_effect.tres" id="2_uii2f"]
+[ext_resource type="Script" uid="uid://mpaw73kfbcxn" path="res://test_lab/data/DamageData.gd" id="3_d30mt"]
+[ext_resource type="SpriteFrames" uid="uid://dm6fv2ulo5qm6" path="res://test_lab/enemies/enemy_bullet_sprite_frames.tres" id="4_v10hh"]
 
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_wqqu1"]
 speed = 200.0

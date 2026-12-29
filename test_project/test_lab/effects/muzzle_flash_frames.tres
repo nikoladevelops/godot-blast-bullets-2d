@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://bqwafp4t400mn"]
 
-[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_01.png" id="1_xyv22"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_02.png" id="2_5m5d5"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_03.png" id="3_hhgiv"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/muzzle_flash_04.png" id="4_e6ggy"]
+[ext_resource type="Texture2D" uid="uid://biiubknykjgty" path="res://shared/art/effects/muzzle_flash_01.png" id="1_xyv22"]
+[ext_resource type="Texture2D" uid="uid://bq83kdxohnkfg" path="res://shared/art/effects/muzzle_flash_02.png" id="2_5m5d5"]
+[ext_resource type="Texture2D" uid="uid://c688kjxwrglbj" path="res://shared/art/effects/muzzle_flash_03.png" id="3_hhgiv"]
+[ext_resource type="Texture2D" uid="uid://bveerwdtq4wmk" path="res://shared/art/effects/muzzle_flash_04.png" id="4_e6ggy"]
 
 [resource]
 animations = [{

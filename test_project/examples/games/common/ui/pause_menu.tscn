@@ -1,14 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dtt7kmdebxxui"]
 
-[ext_resource type="Script" path="res://examples/games/common/ui/pause_menu.gd" id="1_pause"]
-[ext_resource type="PackedScene" path="res://examples/common/ui/card.tscn" id="2_card"]
+[ext_resource type="Script" uid="uid://bna1oobbqevq" path="res://examples/games/common/ui/pause_menu.gd" id="1_pause"]
+[ext_resource type="PackedScene" uid="uid://c46p3k0yeoer8" path="res://examples/common/ui/card.tscn" id="2_card"]
 
-[node name="PauseMenu" type="CanvasLayer"]
+[node name="PauseMenu" type="CanvasLayer" unique_id=1493314689]
 process_mode = 3
 layer = 20
 script = ExtResource("1_pause")
 
-[node name="Card" parent="." instance=ExtResource("2_card")]
+[node name="Card" parent="." unique_id=654715632 instance=ExtResource("2_card")]
 visible = false
 title = "PAUSED"
 body = ""

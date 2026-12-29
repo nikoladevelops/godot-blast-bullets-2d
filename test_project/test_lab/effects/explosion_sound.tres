@@ -1,13 +1,13 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://dpvu5vghsmu8g"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/explosion_01.wav" id="1_explosion"]
-[ext_resource type="AudioStream" path="res://shared/sound/explosion_02.wav" id="2_explosion"]
-[ext_resource type="AudioStream" path="res://shared/sound/explosion_03.wav" id="3_explosion"]
-[ext_resource type="AudioStream" path="res://shared/sound/explosion_04.wav" id="4_explosion"]
+[ext_resource type="AudioStream" uid="uid://vrmj70b2a8g3" path="res://shared/sound/explosion_01.wav" id="1_explosion"]
+[ext_resource type="AudioStream" uid="uid://cdgk4o2a0p6df" path="res://shared/sound/explosion_02.wav" id="2_explosion"]
+[ext_resource type="AudioStream" uid="uid://jiyj1l7lehhc" path="res://shared/sound/explosion_03.wav" id="3_explosion"]
+[ext_resource type="AudioStream" uid="uid://dsfxnvi5gmkx5" path="res://shared/sound/explosion_04.wav" id="4_explosion"]
 
 [resource]
-volume_db = -6.0
 streams = [ExtResource("1_explosion"), ExtResource("2_explosion"), ExtResource("3_explosion"), ExtResource("4_explosion")]
 stream_mode = 3
+volume_db = -6.0
 random_pitch = 1.1
 random_volume_offset_db = 2.0

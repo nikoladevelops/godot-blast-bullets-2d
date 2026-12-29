@@ -1,13 +1,13 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://ruc7hnnvcrv8"]
 
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_01.png" id="1_8nthg"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_02.png" id="2_fhvpy"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_03.png" id="3_4xipe"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_04.png" id="4_0ytyj"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_05.png" id="5_ajmjd"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_06.png" id="6_grirt"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_07.png" id="7_ucdj6"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_charge_08.png" id="8_q4k7w"]
+[ext_resource type="Texture2D" uid="uid://cv3p8unkhv2rd" path="res://shared/art/effects/laser_charge_01.png" id="1_8nthg"]
+[ext_resource type="Texture2D" uid="uid://bm14v26d06pf3" path="res://shared/art/effects/laser_charge_02.png" id="2_fhvpy"]
+[ext_resource type="Texture2D" uid="uid://dnfckohp52do6" path="res://shared/art/effects/laser_charge_03.png" id="3_4xipe"]
+[ext_resource type="Texture2D" uid="uid://datmrcfyxg7k7" path="res://shared/art/effects/laser_charge_04.png" id="4_0ytyj"]
+[ext_resource type="Texture2D" uid="uid://chbh6ix2lx8bs" path="res://shared/art/effects/laser_charge_05.png" id="5_ajmjd"]
+[ext_resource type="Texture2D" uid="uid://bllkahmny45uc" path="res://shared/art/effects/laser_charge_06.png" id="6_grirt"]
+[ext_resource type="Texture2D" uid="uid://de337rcchpqdg" path="res://shared/art/effects/laser_charge_07.png" id="7_ucdj6"]
+[ext_resource type="Texture2D" uid="uid://2mimrsgep6r4" path="res://shared/art/effects/laser_charge_08.png" id="8_q4k7w"]
 
 [resource]
 animations = [{

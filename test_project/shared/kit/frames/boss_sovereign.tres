@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://8q45kf41fmhx"]
 
-[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_01.png" id="1_a3veg"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_02.png" id="2_lc7ln"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_03.png" id="3_6krha"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/sovereign_04.png" id="4_rq2nx"]
+[ext_resource type="Texture2D" uid="uid://cys8xpfqlmi8o" path="res://shared/art/bosses/sovereign_01.png" id="1_a3veg"]
+[ext_resource type="Texture2D" uid="uid://dpgfex0b3mr36" path="res://shared/art/bosses/sovereign_02.png" id="2_lc7ln"]
+[ext_resource type="Texture2D" uid="uid://dnp5hk1n1d0qe" path="res://shared/art/bosses/sovereign_03.png" id="3_6krha"]
+[ext_resource type="Texture2D" uid="uid://vfwulnvr68yc" path="res://shared/art/bosses/sovereign_04.png" id="4_rq2nx"]
 
 [resource]
 animations = [{

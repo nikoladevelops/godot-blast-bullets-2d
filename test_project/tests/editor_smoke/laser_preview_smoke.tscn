@@ -1,21 +1,21 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://ctt5a5fdee7i5"]
 
-[ext_resource type="Script" path="res://tests/editor_smoke/laser_preview_probe.gd" id="1_probe"]
+[ext_resource type="Script" uid="uid://dpmjyj7tmbwh2" path="res://tests/editor_smoke/laser_preview_probe.gd" id="1_probe"]
 
 [sub_resource type="LaserData2D" id="Laser_beam"]
 length = 300.0
 
-[node name="LaserPreviewSmoke" type="Node2D"]
+[node name="LaserPreviewSmoke" type="Node2D" unique_id=829950818]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=137058737]
 
-[node name="Lasers" type="LaserSpawner2D" parent="."]
-position = Vector2(200, 150)
+[node name="Lasers" type="LaserSpawner2D" parent="." unique_id=789254397]
 bullet_factory_path = NodePath("../BulletFactory2D")
 laser_data = SubResource("Laser_beam")
 pattern_source = 3
 helper_bullets_amount = 6
 shooting_enabled = false
+position = Vector2(200, 150)
 
-[node name="Probe" type="Node" parent="."]
+[node name="Probe" type="Node" parent="." unique_id=1722674249]
 script = ExtResource("1_probe")

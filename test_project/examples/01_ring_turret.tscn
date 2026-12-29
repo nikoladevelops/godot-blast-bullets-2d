@@ -1,22 +1,22 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c3lwhi1hsw7sl"]
 
-[ext_resource type="Script" path="res://examples/01_ring_turret.gd" id="e1"]
+[ext_resource type="Script" uid="uid://cuyl65mdm7fcl" path="res://examples/01_ring_turret.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
 [ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
-[ext_resource type="Texture2D" path="res://shared/art/bullets/orb_magenta.png" id="e7"]
+[ext_resource type="Texture2D" uid="uid://eokskp47rp0o" path="res://shared/art/bullets/orb_magenta.png" id="e7"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 6.0
+
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
 speed = 170.0
 max_speed = 170.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
-radius = 6.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
 texture = ExtResource("e7")
@@ -28,27 +28,27 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_2")
 
-[node name="RingTurret" type="Node2D"]
+[node name="RingTurret" type="Node2D" unique_id=675871374]
 script = ExtResource("e1")
 title = "01  Ring turret"
 tip = "One BulletSpawner2D, set up in the inspector: Turret/Spawner fires a Ring of 18 bullets and spins 50 degrees per second."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=536659862 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=741212282 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=391265601 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1116376989]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1544382501 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Turret" parent="." instance=ExtResource("e6")]
+[node name="Turret" parent="." unique_id=393070093 instance=ExtResource("e6")]
 position = Vector2(576, 170)
 track_player = false
 
-[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=849135993]
 spawn_data = SubResource("BulletVolleyData2D_3")
 pattern_source = 3
 helper_bullets_amount = 18
@@ -57,8 +57,8 @@ shoot_interval_sec = 0.4
 spin_enabled = true
 spin_speed_deg_per_sec = 50.0
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e8")])
+sound_effects = [ExtResource("e8")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e9")]
+[node name="LiveInspector" parent="." unique_id=1073392742 instance=ExtResource("e9")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1761272536 instance=ExtResource("hud_scene")]

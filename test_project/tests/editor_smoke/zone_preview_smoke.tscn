@@ -1,11 +1,11 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://w8i6268svda3"]
 
-[ext_resource type="Script" path="res://tests/editor_smoke/zone_preview_probe.gd" id="1_probe"]
+[ext_resource type="Script" uid="uid://cpbw4513w6gty" path="res://tests/editor_smoke/zone_preview_probe.gd" id="1_probe"]
 
-[node name="ZonePreviewSmoke" type="Node2D"]
+[node name="ZonePreviewSmoke" type="Node2D" unique_id=1545419106]
 
-[node name="BulletZone2D" type="BulletZone2D" parent="."]
+[node name="BulletZone2D" type="BulletZone2D" parent="." unique_id=1749817594]
 radius = 60.0
 
-[node name="Probe" type="Node" parent="."]
+[node name="Probe" type="Node" parent="." unique_id=1269556833]
 script = ExtResource("1_probe")

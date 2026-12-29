@@ -1,13 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b2f72d4x0kp2o"]
 
-[ext_resource type="Script" path="res://stress/stress_test.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
-[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
-[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
-[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_base.png" id="e6"]
-[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
-[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
+[ext_resource type="Script" uid="uid://bvoyon0b8bbl1" path="res://stress/stress_test.gd" id="e1"]
+[ext_resource type="PackedScene" uid="uid://chtt7yfpyxj8l" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://bokqll8dlh75q" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" uid="uid://cc7286sh1btau" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" uid="uid://5in0tgcucwym" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="Texture2D" uid="uid://b7cwhgeh1682b" path="res://shared/art/enemy_turret/turret_base.png" id="e6"]
+[ext_resource type="PackedScene" uid="uid://cybmsgfhjgmhm" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
+[ext_resource type="PackedScene" uid="uid://uah685ptkp5g" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1"]
 radius = 30.0
@@ -21,78 +21,78 @@ radius = 30.0
 [sub_resource type="CircleShape2D" id="CircleShape2D_4"]
 radius = 30.0
 
-[node name="StressTest" type="Node2D"]
+[node name="StressTest" type="Node2D" unique_id=1002776688]
 script = ExtResource("e1")
 title = "Stress test"
 tip = "How many bullets hold a steady frame rate here? G ramps the load up until it drops. C shows the collision shapes."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1426713616 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=1222318343 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=1420705432 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1154670381]
 despawn_bounds_enabled = true
 despawn_bounds_rect = Rect2(-200, -200, 1600, 1100)
 despawn_bounds_preview = false
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1676105140 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Spawners" type="Node2D" parent="."]
+[node name="Spawners" type="Node2D" parent="." unique_id=590701576]
 position = Vector2(576, 300)
 
-[node name="Targets" type="Node2D" parent="."]
+[node name="Targets" type="Node2D" parent="." unique_id=118036435]
 
-[node name="Target1" type="Area2D" parent="Targets" groups=["enemy"]]
+[node name="Target1" type="Area2D" parent="Targets" unique_id=1346794942 groups=["enemy"]]
 position = Vector2(200, 150)
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Targets/Target1"]
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target1" unique_id=684849455]
 shape = SubResource("CircleShape2D_1")
 
-[node name="Look" type="Sprite2D" parent="Targets/Target1"]
+[node name="Look" type="Sprite2D" parent="Targets/Target1" unique_id=221227545]
 scale = Vector2(0.3, 0.3)
 texture = ExtResource("e6")
 
-[node name="Target2" type="Area2D" parent="Targets" groups=["enemy"]]
+[node name="Target2" type="Area2D" parent="Targets" unique_id=223616037 groups=["enemy"]]
 position = Vector2(952, 150)
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Targets/Target2"]
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target2" unique_id=1279113313]
 shape = SubResource("CircleShape2D_2")
 
-[node name="Look" type="Sprite2D" parent="Targets/Target2"]
+[node name="Look" type="Sprite2D" parent="Targets/Target2" unique_id=763242458]
 scale = Vector2(0.3, 0.3)
 texture = ExtResource("e6")
 
-[node name="Target3" type="Area2D" parent="Targets" groups=["enemy"]]
+[node name="Target3" type="Area2D" parent="Targets" unique_id=833473980 groups=["enemy"]]
 position = Vector2(200, 470)
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Targets/Target3"]
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target3" unique_id=1583429029]
 shape = SubResource("CircleShape2D_3")
 
-[node name="Look" type="Sprite2D" parent="Targets/Target3"]
+[node name="Look" type="Sprite2D" parent="Targets/Target3" unique_id=1705821328]
 scale = Vector2(0.3, 0.3)
 texture = ExtResource("e6")
 
-[node name="Target4" type="Area2D" parent="Targets" groups=["enemy"]]
+[node name="Target4" type="Area2D" parent="Targets" unique_id=1884926920 groups=["enemy"]]
 position = Vector2(952, 470)
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Targets/Target4"]
+[node name="Shape" type="CollisionShape2D" parent="Targets/Target4" unique_id=628782075]
 shape = SubResource("CircleShape2D_4")
 
-[node name="Look" type="Sprite2D" parent="Targets/Target4"]
+[node name="Look" type="Sprite2D" parent="Targets/Target4" unique_id=86896586]
 scale = Vector2(0.3, 0.3)
 texture = ExtResource("e6")
 
-[node name="LiveInspector" parent="." instance=ExtResource("e7")]
+[node name="LiveInspector" parent="." unique_id=979479326 instance=ExtResource("e7")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1876751433 instance=ExtResource("hud_scene")]

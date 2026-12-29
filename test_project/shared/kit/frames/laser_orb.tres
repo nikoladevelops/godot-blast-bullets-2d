@@ -1,13 +1,13 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cu80u8w1vhhgn"]
 
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_01.png" id="1_38coa"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_02.png" id="2_e6c3q"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_03.png" id="3_prxyf"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_04.png" id="4_lskhu"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_05.png" id="5_ibwvi"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_06.png" id="6_65ofp"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_07.png" id="7_iq2p6"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_orb_08.png" id="8_pjs3n"]
+[ext_resource type="Texture2D" uid="uid://cn2tb70g2byoh" path="res://shared/art/effects/laser_orb_01.png" id="1_38coa"]
+[ext_resource type="Texture2D" uid="uid://bkbdru7bwfyo3" path="res://shared/art/effects/laser_orb_02.png" id="2_e6c3q"]
+[ext_resource type="Texture2D" uid="uid://gffygbaxribi" path="res://shared/art/effects/laser_orb_03.png" id="3_prxyf"]
+[ext_resource type="Texture2D" uid="uid://b02garmhoiyj" path="res://shared/art/effects/laser_orb_04.png" id="4_lskhu"]
+[ext_resource type="Texture2D" uid="uid://djdn8iyajg75u" path="res://shared/art/effects/laser_orb_05.png" id="5_ibwvi"]
+[ext_resource type="Texture2D" uid="uid://el00y0xmfm1c" path="res://shared/art/effects/laser_orb_06.png" id="6_65ofp"]
+[ext_resource type="Texture2D" uid="uid://bf6m6gbe3sxbf" path="res://shared/art/effects/laser_orb_07.png" id="7_iq2p6"]
+[ext_resource type="Texture2D" uid="uid://wx108m8cf1tu" path="res://shared/art/effects/laser_orb_08.png" id="8_pjs3n"]
 
 [resource]
 animations = [{

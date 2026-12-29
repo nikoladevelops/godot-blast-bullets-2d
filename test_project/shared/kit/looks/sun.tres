@@ -1,4 +1,4 @@
-[gd_resource type="BulletLook2D" format=3]
+[gd_resource type="BulletLook2D" format=3 uid="uid://c38t7o74yi2xy"]
 
 [sub_resource type="Gradient" id="Gradient_w7s1l"]
 offsets = PackedFloat32Array(0, 0.4, 1)

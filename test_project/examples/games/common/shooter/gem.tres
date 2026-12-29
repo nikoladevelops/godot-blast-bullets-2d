@@ -1,7 +1,7 @@
-[gd_resource type="BulletPickupData2D" format=3]
+[gd_resource type="BulletPickupData2D" format=3 uid="uid://bd11amnm0mmov"]
 
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/gem.tres" id="1_42qid"]
-[ext_resource type="Texture2D" path="res://shared/art/pickups/gem.png" id="2_amagk"]
+[ext_resource type="Texture2D" uid="uid://cc3nf4ac6lffg" path="res://shared/art/pickups/gem.png" id="2_amagk"]
 
 [resource]
 texture = ExtResource("2_amagk")

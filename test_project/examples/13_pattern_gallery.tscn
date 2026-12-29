@@ -1,10 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://kehkl5844504"]
 
-[ext_resource type="Script" path="res://shared/background/space_background.gd" id="3_d7vc0"]
-[ext_resource type="Script" path="res://examples/common/shake_camera.gd" id="6_wauq7"]
-[ext_resource type="Script" path="res://shared/live_inspector/live_inspector.gd" id="9_j1apv"]
-[ext_resource type="Script" path="res://examples/common/ui/hud.gd" id="11_rgpeb"]
-[ext_resource type="Script" path="res://examples/13_pattern_gallery.gd" id="e1"]
+[ext_resource type="Script" uid="uid://bkocepcs1yacy" path="res://examples/13_pattern_gallery.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -55,17 +51,12 @@ script = ExtResource("e1")
 title = "13  Pattern gallery"
 tip = "Every pattern is one dropdown: pattern_source, plus a few knobs of its own. The dots are the spawner's own preview (Preview group), shown at runtime here."
 
-[node name="SpaceBackground" type="CanvasLayer" parent="." unique_id=1244949004 instance=ExtResource("e2")]
-layer = -100
-script = ExtResource("3_d7vc0")
+[node name="SpaceBackground" parent="." unique_id=1244949004 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1674371478 instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=1674371478 instance=ExtResource("e3")]
 environment = SubResource("Environment_glow")
 
-[node name="ShakeCamera" type="Camera2D" parent="." unique_id=1875838507 instance=ExtResource("e4")]
-anchor_mode = 0
-process_callback = 0
-script = ExtResource("6_wauq7")
+[node name="ShakeCamera" parent="." unique_id=1875838507 instance=ExtResource("e4")]
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=829401852]
 
@@ -457,9 +448,6 @@ show_preview_during_runtime = true
 preview_dot_color = Color(1, 1, 1, 0.35)
 visible = false
 
-[node name="LiveInspector" type="CanvasLayer" parent="." unique_id=891253151 instance=ExtResource("e6")]
-script = ExtResource("9_j1apv")
+[node name="LiveInspector" parent="." unique_id=891253151 instance=ExtResource("e6")]
 
-[node name="HUD" type="CanvasLayer" parent="." unique_id=354776252 instance=ExtResource("hud_scene")]
-layer = 10
-script = ExtResource("11_rgpeb")
+[node name="HUD" parent="." unique_id=354776252 instance=ExtResource("hud_scene")]

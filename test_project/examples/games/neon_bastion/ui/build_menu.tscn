@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bilktibr0t5ny"]
 
-[ext_resource type="Script" path="res://examples/games/neon_bastion/ui/build_menu.gd" id="1_script"]
-[ext_resource type="Theme" path="res://shared/kit/ui/neon_theme.tres" id="2_theme"]
+[ext_resource type="Script" uid="uid://mc3d5pqws5bp" path="res://examples/games/neon_bastion/ui/build_menu.gd" id="1_script"]
+[ext_resource type="Theme" uid="uid://c6cpu3vb8k65x" path="res://shared/kit/ui/neon_theme.tres" id="2_theme"]
 
-[node name="BuildMenu" type="PanelContainer"]
+[node name="BuildMenu" type="PanelContainer" unique_id=1861964566]
 visible = false
 anchors_preset = 7
 anchor_left = 0.5
@@ -16,15 +16,15 @@ grow_vertical = 0
 theme = ExtResource("2_theme")
 script = ExtResource("1_script")
 
-[node name="Lines" type="VBoxContainer" parent="."]
+[node name="Lines" type="VBoxContainer" parent="." unique_id=101070823]
 layout_mode = 2
 
-[node name="Text" type="Label" parent="Lines"]
+[node name="Text" type="Label" parent="Lines" unique_id=290219385]
 layout_mode = 2
 text = "Build a tower"
 horizontal_alignment = 1
 
-[node name="Buttons" type="HBoxContainer" parent="Lines"]
+[node name="Buttons" type="HBoxContainer" parent="Lines" unique_id=1888445558]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1

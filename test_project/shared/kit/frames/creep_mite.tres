@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://ciwbd4p7q3543"]
 
-[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_01.png" id="1_ulqd5"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_02.png" id="2_56nvl"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_03.png" id="3_b4pc5"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/mite_04.png" id="4_fsdcf"]
+[ext_resource type="Texture2D" uid="uid://cwohw75s13fn5" path="res://shared/art/creeps/mite_01.png" id="1_ulqd5"]
+[ext_resource type="Texture2D" uid="uid://dsrytcsjrkhmv" path="res://shared/art/creeps/mite_02.png" id="2_56nvl"]
+[ext_resource type="Texture2D" uid="uid://bs7ql8bh2kp6q" path="res://shared/art/creeps/mite_03.png" id="3_b4pc5"]
+[ext_resource type="Texture2D" uid="uid://xtxn7ayljbed" path="res://shared/art/creeps/mite_04.png" id="4_fsdcf"]
 
 [resource]
 animations = [{

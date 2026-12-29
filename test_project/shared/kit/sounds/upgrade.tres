@@ -1,10 +1,10 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://puqd0o7ntf27"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/game/upgrade.wav" id="1_tpm6w"]
+[ext_resource type="AudioStream" uid="uid://bml8lll7p0c1j" path="res://shared/sound/game/upgrade.wav" id="1_tpm6w"]
 
 [resource]
 trigger = 1
-streams = Array[AudioStream]([ExtResource("1_tpm6w")])
+streams = [ExtResource("1_tpm6w")]
 volume_db = -6.0
 random_volume_offset_db = 1.0
 positional = false

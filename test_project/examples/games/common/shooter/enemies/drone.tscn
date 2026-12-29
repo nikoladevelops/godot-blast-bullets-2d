@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://831xi7tiai56"]
 
-[ext_resource type="Script" path="res://examples/games/common/shooter/enemy.gd" id="1_y5eue"]
+[ext_resource type="Script" uid="uid://dwcb366pexpjs" path="res://examples/games/common/shooter/enemy.gd" id="1_y5eue"]
 [ext_resource type="BulletPickupData2D" path="res://examples/games/common/shooter/gem.tres" id="2_q7krc"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/enemy_drone.tres" id="3_7e2s0"]
-[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="4_pdrxe"]
-[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="5_q023o"]
+[ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="4_pdrxe"]
+[ext_resource type="Script" uid="uid://bqcboeqhh0782" path="res://examples/common/components/hurtbox_component.gd" id="5_q023o"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_amber.tres" id="6_ja2y8"]
 [ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="7_1br2e"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_3g77o"]
@@ -66,4 +66,4 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_1br2e")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_3g77o")])
+sound_effects = [ExtResource("8_3g77o")]

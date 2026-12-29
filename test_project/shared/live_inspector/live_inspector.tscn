@@ -1,13 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cybmsgfhjgmhm"]
 
-[ext_resource type="Script" path="res://shared/live_inspector/live_inspector.gd" id="1_insp"]
-[ext_resource type="Theme" path="res://shared/live_inspector/inspector_theme.tres" id="2_theme"]
+[ext_resource type="Script" uid="uid://dn8a35e0uwi4c" path="res://shared/live_inspector/live_inspector.gd" id="1_insp"]
+[ext_resource type="Theme" uid="uid://cwec0rk0natys" path="res://shared/live_inspector/inspector_theme.tres" id="2_theme"]
 
-[node name="LiveInspector" type="CanvasLayer"]
+[node name="LiveInspector" type="CanvasLayer" unique_id=1528067962]
 layer = 50
 script = ExtResource("1_insp")
 
-[node name="Toggle" type="Button" parent="."]
+[node name="Toggle" type="Button" parent="." unique_id=1477616377]
 unique_name_in_owner = true
 anchors_preset = 1
 anchor_left = 1.0
@@ -21,7 +21,7 @@ focus_mode = 0
 theme = ExtResource("2_theme")
 text = "Inspector (F2)"
 
-[node name="Panel" type="PanelContainer" parent="."]
+[node name="Panel" type="PanelContainer" parent="." unique_id=1418224756]
 unique_name_in_owner = true
 visible = false
 anchors_preset = 11
@@ -34,70 +34,70 @@ grow_horizontal = 0
 grow_vertical = 2
 theme = ExtResource("2_theme")
 
-[node name="Rows" type="VBoxContainer" parent="Panel"]
+[node name="Rows" type="VBoxContainer" parent="Panel" unique_id=1740787202]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="Panel/Rows"]
+[node name="Title" type="Label" parent="Panel/Rows" unique_id=1293022085]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Live Inspector"
 
-[node name="Hint" type="Label" parent="Panel/Rows"]
+[node name="Hint" type="Label" parent="Panel/Rows" unique_id=701970014]
 modulate = Color(1, 1, 1, 0.6)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Every plugin property, live. Refused values keep the old one."
 
-[node name="PickRow" type="HBoxContainer" parent="Panel/Rows"]
+[node name="PickRow" type="HBoxContainer" parent="Panel/Rows" unique_id=192261480]
 layout_mode = 2
 
-[node name="Picker" type="OptionButton" parent="Panel/Rows/PickRow"]
+[node name="Picker" type="OptionButton" parent="Panel/Rows/PickRow" unique_id=1752511847]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 clip_text = true
 
-[node name="Rescan" type="Button" parent="Panel/Rows/PickRow"]
+[node name="Rescan" type="Button" parent="Panel/Rows/PickRow" unique_id=1949766351]
 layout_mode = 2
 focus_mode = 0
 text = "Rescan"
 
-[node name="Nav" type="HBoxContainer" parent="Panel/Rows"]
+[node name="Nav" type="HBoxContainer" parent="Panel/Rows" unique_id=1247415750]
 layout_mode = 2
 
-[node name="Back" type="Button" parent="Panel/Rows/Nav"]
+[node name="Back" type="Button" parent="Panel/Rows/Nav" unique_id=976822909]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "< Back"
 
-[node name="Crumbs" type="Label" parent="Panel/Rows/Nav"]
+[node name="Crumbs" type="Label" parent="Panel/Rows/Nav" unique_id=1364701807]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 clip_text = true
 
-[node name="Search" type="LineEdit" parent="Panel/Rows"]
+[node name="Search" type="LineEdit" parent="Panel/Rows" unique_id=1061947118]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Search properties..."
 clear_button_enabled = true
 
-[node name="Scroll" type="ScrollContainer" parent="Panel/Rows"]
+[node name="Scroll" type="ScrollContainer" parent="Panel/Rows" unique_id=1934305883]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="List" type="VBoxContainer" parent="Panel/Rows/Scroll"]
+[node name="List" type="VBoxContainer" parent="Panel/Rows/Scroll" unique_id=971395378]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="Status" type="Label" parent="Panel/Rows"]
+[node name="Status" type="Label" parent="Panel/Rows" unique_id=1994556681]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2

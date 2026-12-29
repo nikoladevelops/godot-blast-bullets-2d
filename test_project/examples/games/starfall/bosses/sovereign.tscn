@@ -1,14 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c7jaapc14l2n7"]
 
-[ext_resource type="Script" path="res://examples/games/common/shooter/boss.gd" id="1_0n6bj"]
+[ext_resource type="Script" uid="uid://bdtiycxsan36j" path="res://examples/games/common/shooter/boss.gd" id="1_0n6bj"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_sovereign.tres" id="2_prp3j"]
-[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3_avwfw"]
-[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="4_asjjl"]
-[ext_resource type="Script" path="res://examples/games/common/shooter/boss_phase.gd" id="5_ty54b"]
+[ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3_avwfw"]
+[ext_resource type="Script" uid="uid://bqcboeqhh0782" path="res://examples/common/components/hurtbox_component.gd" id="4_asjjl"]
+[ext_resource type="Script" uid="uid://m3wq5t6h6lvf" path="res://examples/games/common/shooter/boss_phase.gd" id="5_ty54b"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_violet.tres" id="6_oe4yk"]
 [ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="7_500xb"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_xoyps"]
-[ext_resource type="LaserData2D" path="res://examples/games/common/shooter/boss_laser.tres" id="9_krc03"]
+[ext_resource type="LaserData2D" uid="uid://cp4smefwcb0pq" path="res://examples/games/common/shooter/boss_laser.tres" id="9_krc03"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_charge.tres" id="10_hqjxt"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="11_bnk02"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_hum.tres" id="12_csbl3"]
@@ -196,7 +196,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_xoyps")])
+sound_effects = [ExtResource("8_xoyps")]
 
 [node name="Laser" type="LaserSpawner2D" parent="Phases/Opening/RingAndLaser" unique_id=1111065235]
 laser_data = ExtResource("9_krc03")
@@ -209,7 +209,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[LaserSoundData2D]([ExtResource("10_hqjxt"), ExtResource("11_bnk02"), ExtResource("12_csbl3")])
+sound_effects = [ExtResource("10_hqjxt"), ExtResource("11_bnk02"), ExtResource("12_csbl3")]
 
 [node name="CounterSpiral" type="BulletSpawner2D" parent="Phases/Opening" unique_id=497003394]
 spawn_data = SubResource("BulletVolleyData2D_cj3o2")
@@ -224,7 +224,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_xoyps")])
+sound_effects = [ExtResource("8_xoyps")]
 
 [node name="Crossfire" type="Node2D" parent="Phases" unique_id=1431056527]
 script = ExtResource("5_ty54b")
@@ -249,7 +249,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_xoyps")])
+sound_effects = [ExtResource("8_xoyps")]
 
 [node name="Laser" type="LaserSpawner2D" parent="Phases/Crossfire/AimedBurstsAndLaser" unique_id=1206895854]
 laser_data = ExtResource("9_krc03")
@@ -263,7 +263,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[LaserSoundData2D]([ExtResource("10_hqjxt"), ExtResource("11_bnk02"), ExtResource("12_csbl3")])
+sound_effects = [ExtResource("10_hqjxt"), ExtResource("11_bnk02"), ExtResource("12_csbl3")]
 
 [node name="Rose" type="BulletSpawner2D" parent="Phases/Crossfire" unique_id=705174597]
 spawn_data = SubResource("BulletVolleyData2D_737f2")
@@ -281,7 +281,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_xoyps")])
+sound_effects = [ExtResource("8_xoyps")]
 
 [node name="Rage" type="Node2D" parent="Phases" unique_id=1737486946]
 script = ExtResource("5_ty54b")
@@ -307,7 +307,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_xoyps")])
+sound_effects = [ExtResource("8_xoyps")]
 
 [node name="Laser" type="LaserSpawner2D" parent="Phases/Rage/MultiSpiralAndLaser" unique_id=1321872272]
 laser_data = ExtResource("9_krc03")
@@ -321,7 +321,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[LaserSoundData2D]([ExtResource("10_hqjxt"), ExtResource("11_bnk02"), ExtResource("12_csbl3")])
+sound_effects = [ExtResource("10_hqjxt"), ExtResource("11_bnk02"), ExtResource("12_csbl3")]
 
 [node name="RingCarriers" type="BulletSpawner2D" parent="Phases/Rage" unique_id=1026784978]
 spawn_data = SubResource("BulletVolleyData2D_4uujx")
@@ -339,7 +339,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_xoyps")])
+sound_effects = [ExtResource("8_xoyps")]
 
 [node name="Templates" type="Node2D" parent="." unique_id=1128193694]
 
@@ -353,4 +353,4 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_500xb")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_xoyps")])
+sound_effects = [ExtResource("8_xoyps")]

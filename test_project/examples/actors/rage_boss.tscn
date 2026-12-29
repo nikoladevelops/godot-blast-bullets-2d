@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://eac8put12thf"]
 
-[ext_resource type="Script" path="res://examples/games/common/shooter/boss.gd" id="1_865yd"]
+[ext_resource type="Script" uid="uid://bdtiycxsan36j" path="res://examples/games/common/shooter/boss.gd" id="1_865yd"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_sovereign.tres" id="2_hnenh"]
-[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3_afa63"]
-[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="4_hui2j"]
-[ext_resource type="Script" path="res://examples/games/common/shooter/boss_phase.gd" id="5_j3q4c"]
-[ext_resource type="Script" path="res://examples/common/bullet_damage.gd" id="6_be4io"]
+[ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3_afa63"]
+[ext_resource type="Script" uid="uid://bqcboeqhh0782" path="res://examples/common/components/hurtbox_component.gd" id="4_hui2j"]
+[ext_resource type="Script" uid="uid://m3wq5t6h6lvf" path="res://examples/games/common/shooter/boss_phase.gd" id="5_j3q4c"]
+[ext_resource type="Script" uid="uid://dwgulvlu37r3r" path="res://examples/common/bullet_damage.gd" id="6_be4io"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="7_r65jx"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_fid3y"]
 

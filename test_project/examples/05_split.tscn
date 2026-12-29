@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://boxpkmrs3ny23"]
 
-[ext_resource type="Script" path="res://examples/05_split.gd" id="e1"]
+[ext_resource type="Script" uid="uid://ttiq02cjv7vd" path="res://examples/05_split.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -13,67 +13,12 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e11"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
-speed = 190.0
-max_speed = 190.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
-radius = 6.0
-
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
-sprite_frames = ExtResource("e7")
-texture_size = Vector2(38, 38)
-max_life_time = 1.6
-scale_in_sec = 0.15
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
-collision_layer = 0
-collision_mask = 2
-collision_shape = SubResource("CircleShape2D_2")
-
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_4"]
-speed = 260.0
-max_speed = 260.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_5"]
-radius = 4.0
-
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_6"]
-sprite_frames = ExtResource("e8")
-texture_size = Vector2(40, 40)
-max_life_time = 2.2
-scale_in_sec = 0.15
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_4")
-collision_layer = 0
-collision_mask = 2
-collision_shape = SubResource("CircleShape2D_5")
-
-[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_7"]
-split_on_hit = false
-split_on_lifetime_over = false
-split_after_sec = 0.9
-count = 8
-direction_mode = 1
-speed_mode = 2
-child_data = SubResource("BulletVolleyData2D_3")
-
-[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_8"]
-split_on_hit = false
-split_on_lifetime_over = true
-count = 3
-direction_mode = 0
-spread_degrees = 40.0
-speed_mode = 2
-child_data = SubResource("BulletVolleyData2D_6")
-
-[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_9"]
-stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_7"), SubResource("BulletSplitStage2D_8")])
+[sub_resource type="CircleShape2D" id="CircleShape2D_11"]
+radius = 12.0
 
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_10"]
 speed = 120.0
 max_speed = 120.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_11"]
-radius = 12.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_12"]
 sprite_frames = ExtResource("e9")
@@ -85,26 +30,78 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_11")
 
-[node name="Split" type="Node2D"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 6.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
+speed = 190.0
+max_speed = 190.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(38, 38)
+max_life_time = 1.6
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_1")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_2")
+
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_7"]
+split_on_hit = false
+split_on_lifetime_over = false
+split_after_sec = 0.9
+count = 8
+direction_mode = 1
+speed_mode = 2
+child_data = SubResource("BulletVolleyData2D_3")
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_5"]
+radius = 4.0
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_4"]
+speed = 260.0
+max_speed = 260.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_6"]
+sprite_frames = ExtResource("e8")
+texture_size = Vector2(40, 40)
+max_life_time = 2.2
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_4")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_5")
+
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_8"]
+split_on_hit = false
+spread_degrees = 40.0
+speed_mode = 2
+child_data = SubResource("BulletVolleyData2D_6")
+
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_9"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_7"), SubResource("BulletSplitStage2D_8")])
+
+[node name="Split" type="Node2D" unique_id=1742026794]
 script = ExtResource("e1")
 title = "05  Split"
 tip = "The Splitting group of Turret/Spawner: each big orb bursts into a ring of 8 after 0.9 s, and each of those splits into a fan of 3 when its life ends."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=92144172 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=2028418339 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=1331533436 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=265263437]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1797529969 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Turret" parent="." instance=ExtResource("e6")]
+[node name="Turret" parent="." unique_id=1684988308 instance=ExtResource("e6")]
 position = Vector2(576, 150)
 
-[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=1025903094]
 spawn_data = SubResource("BulletVolleyData2D_12")
 pattern_source = 4
 helper_bullets_amount = 5
@@ -114,8 +111,8 @@ shoot_interval_sec = 1.6
 split_enabled = true
 split_data = SubResource("BulletSplitData2D_9")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e10")])
+sound_effects = [ExtResource("e10")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e11")]
+[node name="LiveInspector" parent="." unique_id=254024865 instance=ExtResource("e11")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1896532583 instance=ExtResource("hud_scene")]

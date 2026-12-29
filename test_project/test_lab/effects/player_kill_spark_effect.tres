@@ -1,6 +1,6 @@
-[gd_resource type="EffectLayerData2D" format=3]
+[gd_resource type="EffectLayerData2D" format=3 uid="uid://4q02adookq60"]
 
-[ext_resource type="SpriteFrames" path="res://test_lab/effects/hit_spark_frames.tres" id="1_saull"]
+[ext_resource type="SpriteFrames" uid="uid://dfve28qoftncp" path="res://test_lab/effects/hit_spark_frames.tres" id="1_saull"]
 
 [resource]
 trigger = 3

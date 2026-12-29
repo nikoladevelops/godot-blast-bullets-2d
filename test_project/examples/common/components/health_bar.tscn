@@ -1,12 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d16wskes5b65"]
 
-[ext_resource type="Script" path="res://examples/common/components/health_bar.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://bmd4x7a554fa" path="res://examples/common/components/health_bar.gd" id="1_script"]
 
-[node name="HealthBar" type="Node2D"]
+[node name="HealthBar" type="Node2D" unique_id=1637786650]
 z_index = 5
 script = ExtResource("1_script")
 
-[node name="Fill" type="ColorRect" parent="."]
+[node name="Fill" type="ColorRect" parent="." unique_id=1974004385]
 offset_left = -14.0
 offset_right = 14.0
 offset_bottom = 3.0

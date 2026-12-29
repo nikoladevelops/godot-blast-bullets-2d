@@ -1,14 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://sxi03ad4fu01"]
 
-[ext_resource type="Script" path="res://examples/common/ui/banner.gd" id="1_banner"]
+[ext_resource type="Script" uid="uid://r6v8ura3ofbu" path="res://examples/common/ui/banner.gd" id="1_banner"]
 
-[node name="Banner" type="Label"]
-anchors_preset = 10
+[node name="Banner" type="Label" unique_id=178766369]
+anchors_preset = -1
 anchor_top = 0.36
 anchor_right = 1.0
 anchor_bottom = 0.36
 grow_horizontal = 2
-mouse_filter = 2
 theme_type_variation = &"HUDLabel"
 theme_override_font_sizes/font_size = 46
 text = "WAVE 1"

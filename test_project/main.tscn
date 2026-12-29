@@ -1,14 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1fu11mnceq1m"]
 
-[ext_resource type="Script" path="res://shared/background/space_background.gd" id="3_kek77"]
 [ext_resource type="Theme" path="res://shared/kit/ui/neon_theme.tres" id="6_4c57u"]
 [ext_resource type="PackedScene" path="res://launcher/launcher_card.tscn" id="7_efxa6"]
-[ext_resource type="Script" path="res://launcher/launcher_card.gd" id="8_dg77c"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="bg"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="env"]
-[ext_resource type="AudioStream" path="res://shared/sound/music/menu.ogg" id="music"]
+[ext_resource type="AudioStream" uid="uid://b8uil81nbm00o" path="res://shared/sound/music/menu.ogg" id="music"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="orb"]
-[ext_resource type="Script" path="res://launcher/launcher.gd" id="script"]
+[ext_resource type="Script" uid="uid://bdboknteuhlqw" path="res://launcher/launcher.gd" id="script"]
 
 [sub_resource type="Environment" id="Environment_glow"]
 background_mode = 3
@@ -48,11 +46,9 @@ colors = PackedColorArray(0.21, 0.91, 1, 1, 0.6, 0.42, 1, 1, 1, 0.24, 0.6, 1)
 [node name="Launcher" type="Node2D" unique_id=487946562]
 script = ExtResource("script")
 
-[node name="SpaceBackground" type="CanvasLayer" parent="." unique_id=709252440 instance=ExtResource("bg")]
-layer = -100
-script = ExtResource("3_kek77")
+[node name="SpaceBackground" parent="." unique_id=709252440 instance=ExtResource("bg")]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=138060856 instance=ExtResource("env")]
+[node name="WorldEnvironment" parent="." unique_id=138060856 instance=ExtResource("env")]
 environment = SubResource("Environment_glow")
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1107361506]
@@ -127,31 +123,25 @@ theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
 columns = 3
 
-[node name="NeonBastion" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Games" unique_id=1411710399 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="NeonBastion" parent="Menu/Margin/Column/Scroll/Sections/Games" unique_id=1411710399 instance=ExtResource("7_efxa6")]
+custom_minimum_size = Vector2(340, 92)
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "Neon Bastion"
 about = "Tower defense: build and upgrade five towers against ten waves."
 scene = "res://examples/games/neon_bastion/neon_bastion.tscn"
 big = true
 
-[node name="Starfall" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Games" unique_id=1705946173 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Starfall" parent="Menu/Margin/Column/Scroll/Sections/Games" unique_id=1705946173 instance=ExtResource("7_efxa6")]
+custom_minimum_size = Vector2(340, 92)
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "Starfall"
 about = "Bullet hell: three bosses, graze for score, bombs turn bullets into gems."
 scene = "res://examples/games/starfall/starfall.tscn"
 big = true
 
-[node name="VoidRunner" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Games" unique_id=1475392813 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="VoidRunner" parent="Menu/Margin/Column/Scroll/Sections/Games" unique_id=1475392813 instance=ExtResource("7_efxa6")]
+custom_minimum_size = Vector2(340, 92)
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "Void Runner"
 about = "Shmup: formations on curves, power-ups that upgrade your guns, two bosses."
 scene = "res://examples/games/void_runner/void_runner.tscn"
@@ -169,209 +159,140 @@ theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
 columns = 3
 
-[node name="RingTurret" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1653458643 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="RingTurret" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1653458643 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "01  Ring turret"
 about = "One spawner, set up in the inspector."
 scene = "res://examples/01_ring_turret.tscn"
 
-[node name="Homing" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=377436814 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Homing" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=377436814 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "02  Homing"
 about = "Bullets that chase the player or the cursor."
 scene = "res://examples/02_homing.tscn"
 
-[node name="GrazeScore" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=810938527 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="GrazeScore" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=810938527 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "03  Graze score"
 about = "Points for near misses."
 scene = "res://examples/03_graze_score.tscn"
 
-[node name="Laser" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=236790497 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Laser" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=236790497 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "04  Laser"
 about = "A charging beam that sweeps."
 scene = "res://examples/04_laser.tscn"
 
-[node name="Split" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=546862562 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Split" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=546862562 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "05  Split"
 about = "Orbs that burst into smaller bullets, twice."
 scene = "res://examples/05_split.tscn"
 
-[node name="BossPhases" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1409600423 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="BossPhases" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1409600423 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "06  Boss phases"
 about = "A boss that changes its attack."
 scene = "res://examples/06_boss_phases.tscn"
 
-[node name="PlayerGun" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1375740350 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="PlayerGun" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1375740350 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "07  Player gun"
 about = "One hit handler, damage data, a bomb."
 scene = "res://examples/07_player_gun.tscn"
 
-[node name="GemPickups" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=376312246 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="GemPickups" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=376312246 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "08  Gem pickups"
 about = "Bullets become pickups that fly to you."
 scene = "res://examples/08_gem_pickups.tscn"
 
-[node name="ShmupBoss" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1233239960 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="ShmupBoss" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1233239960 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "09  Shmup boss"
 about = "A complete three-phase fight."
 scene = "res://examples/09_shmup_boss.tscn"
 
-[node name="EmitterBullets" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=635662089 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="EmitterBullets" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=635662089 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "10  Emitter bullets"
 about = "Bullets that fire another spawner's pattern."
 scene = "res://examples/10_emitter_bullets.tscn"
 
-[node name="FlockingSwarm" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=2127654324 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="FlockingSwarm" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=2127654324 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "11  Flocking swarm"
 about = "A homing swarm that behaves like a flock."
 scene = "res://examples/11_flocking_swarm.tscn"
 
-[node name="BounceAndSound" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=651532624 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="BounceAndSound" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=651532624 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "12  Bounce and sound"
 about = "Ricochets with sparks and mixed sound."
 scene = "res://examples/12_bounce_and_sound.tscn"
 
-[node name="PatternGallery" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=207542868 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="PatternGallery" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=207542868 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "13  Pattern gallery"
 about = "Every pattern source, one after another."
 scene = "res://examples/13_pattern_gallery.tscn"
 
-[node name="CurvesAndWobble" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=965073917 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="CurvesAndWobble" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=965073917 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "14  Curves and wobble"
 about = "Motion shaped by curves, wobble and spin."
 scene = "res://examples/14_curves_and_wobble.tscn"
 
-[node name="TimeAndBombs" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1881632525 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="TimeAndBombs" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1881632525 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "15  Time and bombs"
 about = "Slow motion, area clears, despawn bounds."
 scene = "res://examples/15_time_and_bombs.tscn"
 
-[node name="BulletClash" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1737168556 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="BulletClash" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1737168556 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "16  Bullet clash"
 about = "Shots and beams cancel bullets; bullets bounce off bullets."
 scene = "res://examples/16_bullet_clash.tscn"
 
-[node name="Formation" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Formation" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=336694569 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "17  Formations"
 about = "Blades that shield you, fly out and come back."
 scene = "res://examples/17_formation.tscn"
 
-[node name="Zones" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Zones" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1360192072 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "18  Zones"
 about = "A shield, a parry and a black hole."
 scene = "res://examples/18_zones.tscn"
 
-[node name="Lightning" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Lightning" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1495347082 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "19  Lightning"
 about = "Chain lightning, strikes and every ready-made look."
 scene = "res://examples/19_lightning.tscn"
 
-[node name="Fireworks" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Fireworks" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=424141431 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "20  Fireworks"
 about = "Rockets that burst into hearts, stars and roses."
 scene = "res://examples/20_fireworks.tscn"
 
-[node name="Escorts" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Escorts" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=301620261 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "21  Escorts"
 about = "Bullets that circle bullets, shoot and hunt."
 scene = "res://examples/21_escorts.tscn"
 
-[node name="YSorting" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="YSorting" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=2139839271 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "22  Y-Sorting"
 about = "Shots pass behind trees and in front of foes."
 scene = "res://examples/22_y_sorting.tscn"
 
-[node name="Arsenal" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="Arsenal" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=761921335 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "23  Arsenal"
 about = "31 finished weapons, in your hand and on towers."
 scene = "res://examples/23_arsenal.tscn"
@@ -388,20 +309,14 @@ theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
 columns = 3
 
-[node name="StressTest" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Tools" unique_id=94627984 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="StressTest" parent="Menu/Margin/Column/Scroll/Sections/Tools" unique_id=94627984 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "Stress test"
 about = "Push the bullet count until the frame rate drops; collision shapes, overdrive gun."
 scene = "res://stress/stress_test.tscn"
 
-[node name="TestLab" type="Button" parent="Menu/Margin/Column/Scroll/Sections/Tools" unique_id=5282909 instance=ExtResource("7_efxa6")]
-custom_minimum_size = Vector2(340, 64)
+[node name="TestLab" parent="Menu/Margin/Column/Scroll/Sections/Tools" unique_id=5282909 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("8_dg77c")
 title = "Test lab"
 about = "Every feature live: counts, collision, pools, physics rates."
 scene = "res://test_lab/test_lab.tscn"

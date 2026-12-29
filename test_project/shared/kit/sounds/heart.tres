@@ -1,10 +1,10 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://ldarqmggktp2"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/game/heart.wav" id="1_jj8pu"]
+[ext_resource type="AudioStream" uid="uid://bhwlv3huyeo0b" path="res://shared/sound/game/heart.wav" id="1_jj8pu"]
 
 [resource]
 trigger = 1
-streams = Array[AudioStream]([ExtResource("1_jj8pu")])
+streams = [ExtResource("1_jj8pu")]
 volume_db = -6.0
 random_volume_offset_db = 1.0
 positional = false

@@ -1,21 +1,31 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://chtt7yfpyxj8l"]
 
-[ext_resource type="Script" path="res://shared/background/space_background.gd" id="1_script"]
-[ext_resource type="Shader" path="res://shared/background/space_background.gdshader" id="2_shader"]
-[ext_resource type="Texture2D" path="res://shared/art/background/nebula.png" id="3_nebula"]
-[ext_resource type="Texture2D" path="res://shared/art/background/stars.png" id="4_stars"]
+[ext_resource type="Script" uid="uid://bw32wkw8ncr43" path="res://shared/background/space_background.gd" id="1_script"]
+[ext_resource type="Shader" uid="uid://bgvjbwdg65ti5" path="res://shared/background/space_background.gdshader" id="2_shader"]
+[ext_resource type="Texture2D" uid="uid://b26crlm20suem" path="res://shared/art/background/nebula.png" id="3_nebula"]
+[ext_resource type="Texture2D" uid="uid://bfcnekfxk8pkb" path="res://shared/art/background/stars.png" id="4_stars"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_space"]
 resource_local_to_scene = true
 shader = ExtResource("2_shader")
 shader_parameter/nebula = ExtResource("3_nebula")
 shader_parameter/stars = ExtResource("4_stars")
+shader_parameter/rect_size = Vector2(1152, 648)
+shader_parameter/camera_center = Vector2(0, 0)
+shader_parameter/camera_zoom = 1.0
+shader_parameter/nebula_parallax = 0.04
+shader_parameter/far_parallax = 0.12
+shader_parameter/near_parallax = 0.3
+shader_parameter/drift = Vector2(-6, 3)
+shader_parameter/nebula_brightness = 1.25
+shader_parameter/star_brightness = 1.0
+shader_parameter/tint = Color(1, 1, 1, 1)
 
-[node name="SpaceBackground" type="CanvasLayer"]
+[node name="SpaceBackground" type="CanvasLayer" unique_id=668867296]
 layer = -100
 script = ExtResource("1_script")
 
-[node name="Backdrop" type="ColorRect" parent="."]
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1839627988]
 material = SubResource("ShaderMaterial_space")
 anchors_preset = 15
 anchor_right = 1.0

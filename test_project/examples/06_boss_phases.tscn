@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c8vfbwen126uf"]
 
-[ext_resource type="Script" path="res://examples/06_boss_phases.gd" id="e1"]
+[ext_resource type="Script" uid="uid://cq1phbn1gj81e" path="res://examples/06_boss_phases.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -11,12 +11,12 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 6.0
+
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
 speed = 170.0
 max_speed = 170.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
-radius = 6.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
 sprite_frames = ExtResource("e6")
@@ -31,24 +31,23 @@ collision_shape = SubResource("CircleShape2D_2")
 [sub_resource type="CircleShape2D" id="CircleShape2D_4"]
 radius = 58.0
 
-[node name="BossPhases" type="Node2D"]
+[node name="BossPhases" type="Node2D" unique_id=1245299020]
 script = ExtResource("e1")
 title = "06  Boss phases"
 tip = "Shoot the boss: below half health it trades its ring for a fast double spiral. The boss is a BulletSpawner2D with a sprite and a hurtbox as children."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=401498897 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=1472994349 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=1109684541 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1155163373]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1778726907 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Boss" type="BulletSpawner2D" parent="."]
-position = Vector2(576, 160)
+[node name="Boss" type="BulletSpawner2D" parent="." unique_id=1977122863]
 spawn_data = SubResource("BulletVolleyData2D_3")
 pattern_source = 3
 helper_bullets_amount = 20
@@ -57,20 +56,21 @@ shoot_interval_sec = 0.45
 spin_enabled = true
 spin_speed_deg_per_sec = 60.0
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e7")])
+sound_effects = [ExtResource("e7")]
+position = Vector2(576, 160)
 
-[node name="Ship" type="AnimatedSprite2D" parent="Boss"]
+[node name="Ship" type="AnimatedSprite2D" parent="Boss" unique_id=1767041346]
 scale = Vector2(0.36, 0.36)
 sprite_frames = ExtResource("e8")
 autoplay = "default"
 
-[node name="Hurtbox" type="Area2D" parent="Boss"]
+[node name="Hurtbox" type="Area2D" parent="Boss" unique_id=856731839]
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox"]
+[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox" unique_id=301858099]
 shape = SubResource("CircleShape2D_4")
 
-[node name="LiveInspector" parent="." instance=ExtResource("e9")]
+[node name="LiveInspector" parent="." unique_id=1129882424 instance=ExtResource("e9")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1615805438 instance=ExtResource("hud_scene")]

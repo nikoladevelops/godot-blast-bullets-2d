@@ -1,18 +1,16 @@
 [gd_scene format=3 uid="uid://cud5bunpvk1hb"]
 
-[ext_resource type="Script" path="res://test_lab/ui.gd" id="1_lkveq"]
-[ext_resource type="FontFile" path="res://shared/kit/fonts/Exo2.ttf" id="2_4nhgn"]
+[ext_resource type="Script" uid="uid://cj7yt22hrpu8v" path="res://test_lab/ui.gd" id="1_lkveq"]
+[ext_resource type="FontFile" uid="uid://cg6qaq41lglk5" path="res://shared/kit/fonts/Exo2.ttf" id="2_4nhgn"]
 [ext_resource type="Theme" path="res://test_lab/ui/btn_disabled_theme.tres" id="2_e8asd"]
-[ext_resource type="PackedScene" path="res://test_lab/ui/select_btn_view.tscn" id="3_cgqfs"]
+[ext_resource type="PackedScene" uid="uid://cxelp27ipxssv" path="res://test_lab/ui/select_btn_view.tscn" id="3_cgqfs"]
 [ext_resource type="Theme" path="res://test_lab/ui/btn_generation_theme.tres" id="3_vd08o"]
-[ext_resource type="PackedScene" path="res://test_lab/components/health_bar_component/health_bar_component.tscn" id="5_avyxe"]
-[ext_resource type="PackedScene" path="res://test_lab/ui/custom_label.tscn" id="5_i53y2"]
-[ext_resource type="Script" path="res://test_lab/ui/switch_button.gd" id="7_gbr8l"]
-[ext_resource type="Script" path="res://test_lab/ui/select_btn_view.gd" id="8_44pmw"]
-[ext_resource type="Script" path="res://test_lab/components/health_bar_component/health_bar_component.gd" id="8_krh4v"]
+[ext_resource type="PackedScene" uid="uid://d17ruamw4uuqo" path="res://test_lab/components/health_bar_component/health_bar_component.tscn" id="5_avyxe"]
+[ext_resource type="PackedScene" uid="uid://bmmgv82lf5hy2" path="res://test_lab/ui/custom_label.tscn" id="5_i53y2"]
+[ext_resource type="Script" uid="uid://b7wucn8wglgth" path="res://test_lab/ui/switch_button.gd" id="7_gbr8l"]
+[ext_resource type="Script" uid="uid://cs67whos5iyl6" path="res://test_lab/ui/select_btn_view.gd" id="8_44pmw"]
 [ext_resource type="Theme" path="res://test_lab/ui/chosen_bullet_setting_theme.tres" id="10_520nk"]
 [ext_resource type="Theme" path="res://test_lab/ui/not_chosen_bullet_setting_theme.tres" id="11_ptpx1"]
-[ext_resource type="Script" path="res://test_lab/ui/custom_label.gd" id="12_0rlg4"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x0gbu"]
 content_margin_left = 8.0
@@ -292,15 +290,15 @@ layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
 
-[node name="SelectFireTimerBtnView" type="Control" parent="Helpers" unique_id=1145824 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectFireTimerBtnView" parent="Helpers" unique_id=1145824 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/0_05"), NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/0_10"), NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/0_15"), NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/0_20"), NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/0_50"), NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/1_00"), NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/2_00"), NodePath("../../Sidebar/List/AlwaysVisibleView/FireTimerVboxContainerFrame/FireTimerVboxContainer/Options/0_02")]
 selected_btn_index = 7
 
-[node name="SelectAmountBulletsBtnView" type="Control" parent="Helpers" unique_id=494730021 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectAmountBulletsBtnView" parent="Helpers" unique_id=494730021 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
 layout_mode = 1
 anchors_preset = 3
@@ -314,17 +312,15 @@ offset_right = -687.0
 offset_bottom = -426.0
 grow_horizontal = 0
 grow_vertical = 0
-script = ExtResource("8_44pmw")
 all_btns = [NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/1"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/500"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/5"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/60"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/100"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/200"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/1000"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/30"), NodePath("../../Sidebar/List/AlwaysVisibleView/AmountBulletsVboxContainerFrame/AmountBulletsVboxContainer/Options/15")]
 
-[node name="SelectBulletTypeView" type="Control" parent="Helpers" unique_id=1506756560 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectBulletTypeView" parent="Helpers" unique_id=1506756560 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
+layout_mode = 0
 offset_left = 42.0
 offset_top = 528.0
 offset_right = 262.0
 offset_bottom = 528.0
-script = ExtResource("8_44pmw")
 all_btns = [NodePath("../../Sidebar/List/AlwaysVisibleView/BulletTypeContainerFrame/BulletTypeContainer/Options/VolleyBtn"), NodePath("../../Sidebar/List/AlwaysVisibleView/BulletTypeContainerFrame/BulletTypeContainer/Options/GodotArea2DBulletsBtn")]
 
 [node name="ChangeSettingsUISelectBtnView" type="Control" parent="Helpers" unique_id=1247672632 node_paths=PackedStringArray("all_btns")]
@@ -337,65 +333,65 @@ selected_btn_theme = ExtResource("10_520nk")
 disabled_btn_theme = ExtResource("11_ptpx1")
 metadata/_custom_type_script = "uid://cs67whos5iyl6"
 
-[node name="SelectCollisionShapeSizeView" type="Control" parent="Helpers" unique_id=1056262356 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectCollisionShapeSizeView" parent="Helpers" unique_id=1056262356 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeSizeContainerFrame/CollisionShapeSizeContainer/Options/32"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeSizeContainerFrame/CollisionShapeSizeContainer/Options/64"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeSizeContainerFrame/CollisionShapeSizeContainer/Options/128"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeSizeContainerFrame/CollisionShapeSizeContainer/Options/256")]
 
-[node name="SelectBulletDamageView" type="Control" parent="Helpers" unique_id=348725187 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectBulletDamageView" parent="Helpers" unique_id=348725187 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletDamageVboxContainerFrame/BulletDamageVboxContainer/Options/5"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletDamageVboxContainerFrame/BulletDamageVboxContainer/Options/10"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletDamageVboxContainerFrame/BulletDamageVboxContainer/Options/30"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletDamageVboxContainerFrame/BulletDamageVboxContainer/Options/60")]
 
-[node name="SelectBulletCollisionView" type="Control" parent="Helpers" unique_id=1888876757 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectBulletCollisionView" parent="Helpers" unique_id=1888876757 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletCollisionVboxContainerFrame/BulletCollisionVboxContainer/Options/DontCollideBtn"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletCollisionVboxContainerFrame/BulletCollisionVboxContainer/Options/DestroyPlayerBulletsBtn"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletCollisionVboxContainerFrame/BulletCollisionVboxContainer/Options/DestroyEnemyBulletsBtn"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletCollisionVboxContainerFrame/BulletCollisionVboxContainer/Options/DestroyBothBtn")]
 
-[node name="SelectCollisionShapeOffsetView" type="Control" parent="Helpers" unique_id=1955790454 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectCollisionShapeOffsetView" parent="Helpers" unique_id=1955790454 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeOffsetContainerFrame/CollisionShapeOffsetContainer/Options/0"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeOffsetContainerFrame/CollisionShapeOffsetContainer/Options/25_0"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeOffsetContainerFrame/CollisionShapeOffsetContainer/Options/0_25"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/CollisionShapeOffsetContainerFrame/CollisionShapeOffsetContainer/Options/25_25")]
 
-[node name="SelectBulletAttachmentOffsetView" type="Control" parent="Helpers" unique_id=1177416728 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectBulletAttachmentOffsetView" parent="Helpers" unique_id=1177416728 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/AttachmentOffsetContainerFrame/AttachmentOffsetContainer/Options/-60_0"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/AttachmentOffsetContainerFrame/AttachmentOffsetContainer/Options/0_-60"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/AttachmentOffsetContainerFrame/AttachmentOffsetContainer/Options/0_0"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/AttachmentOffsetContainerFrame/AttachmentOffsetContainer/Options/-60_-60")]
 
-[node name="SelectTextureRotationView" type="Control" parent="Helpers" unique_id=430997943 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectTextureRotationView" parent="Helpers" unique_id=430997943 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureRotationContainerFrame/TextureRotationContainer/Options/0"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureRotationContainerFrame/TextureRotationContainer/Options/90"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureRotationContainerFrame/TextureRotationContainer/Options/180"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureRotationContainerFrame/TextureRotationContainer/Options/-90")]
 
-[node name="SelectBulletLifetimeView" type="Control" parent="Helpers" unique_id=408327826 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectBulletLifetimeView" parent="Helpers" unique_id=408327826 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletLifeTimeContainerFrame/BulletLifeTimeContainer/Options/2"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletLifeTimeContainerFrame/BulletLifeTimeContainer/Options/0_5"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletLifeTimeContainerFrame/BulletLifeTimeContainer/Options/0_2"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletLifeTimeContainerFrame/BulletLifeTimeContainer/Options/5"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/BulletLifeTimeContainerFrame/BulletLifeTimeContainer/Options/Infinite")]
 
-[node name="SelectTextureSizeBtnView" type="Control" parent="Helpers" unique_id=898752228 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectTextureSizeBtnView" parent="Helpers" unique_id=898752228 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureSizeContainerFrame/TextureSizeContainer/Options/140_140"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureSizeContainerFrame/TextureSizeContainer/Options/200_200"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureSizeContainerFrame/TextureSizeContainer/Options/320_320"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/TextureSizeContainerFrame/TextureSizeContainer/Options/64_64")]
 
-[node name="SelectZIndexBtnView" type="Control" parent="Helpers" unique_id=153009147 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+[node name="SelectZIndexBtnView" parent="Helpers" unique_id=153009147 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/ZIndexContainerFrame/ZIndexContainer/Options/Z_INDEX_0"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/ZIndexContainerFrame/ZIndexContainer/Options/Z_INDEX_1"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/ZIndexContainerFrame/ZIndexContainer/Options/Z_INDEX_2"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/ZIndexContainerFrame/ZIndexContainer/Options/Z_INDEX_3"), NodePath("../../Sidebar/List/Scroll/ViewStack/BulletSettingsView/ZIndexContainerFrame/ZIndexContainer/Options/Z_INDEX_MINUS_5")]
 
-[node name="SelectAmountMultiMeshesBtnView" type="Control" parent="Helpers" unique_id=1197564796 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectAmountMultiMeshesBtnView" parent="Helpers" unique_id=1197564796 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/1"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/5"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/15"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/30"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/60"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/100"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/200"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/500"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/AmountMultiMeshInstancesVboxContainerFrame/AmountMultiMeshInstancesVboxContainer/Options/1000")]
 
 [node name="SelectAmountAttachmentsBtnView" type="Control" parent="Helpers" unique_id=10346908 node_paths=PackedStringArray("all_btns")]
@@ -405,48 +401,46 @@ script = ExtResource("8_44pmw")
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/VBoxContainer2Frame/VBoxContainer2/Options/1"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/VBoxContainer2Frame/VBoxContainer2/Options/5"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/VBoxContainer2Frame/VBoxContainer2/Options/15"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/VBoxContainer2Frame/VBoxContainer2/Options/30"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/VBoxContainer2Frame/VBoxContainer2/Options/60"), NodePath("../../Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView/VBoxContainer2Frame/VBoxContainer2/Options/100")]
 metadata/_custom_type_script = "uid://cs67whos5iyl6"
 
-[node name="SelectLimitFPSBtnView" type="Control" parent="Helpers" unique_id=1989831996 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectLimitFPSBtnView" parent="Helpers" unique_id=1989831996 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
+layout_mode = 0
 offset_top = 162.0
-offset_right = 220.0
 offset_bottom = 162.0
-script = ExtResource("8_44pmw")
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/LimitFPSContainerFrame/LimitFPSContainer/Options/NoLimit"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/LimitFPSContainerFrame/LimitFPSContainer/Options/60"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/LimitFPSContainerFrame/LimitFPSContainer/Options/40"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/LimitFPSContainerFrame/LimitFPSContainer/Options/25"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/LimitFPSContainerFrame/LimitFPSContainer/Options/15"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/LimitFPSContainerFrame/LimitFPSContainer/Options/120")]
 
-[node name="SelectPhysicsTicksBtnView" type="Control" parent="Helpers" unique_id=767601189 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectPhysicsTicksBtnView" parent="Helpers" unique_id=767601189 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/PhysicsTickVBoxContainerFrame/PhysicsTickVBoxContainer/Options/60"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/PhysicsTickVBoxContainerFrame/PhysicsTickVBoxContainer/Options/40"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/PhysicsTickVBoxContainerFrame/PhysicsTickVBoxContainer/Options/25"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/PhysicsTickVBoxContainerFrame/PhysicsTickVBoxContainer/Options/15"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/PhysicsTickVBoxContainerFrame/PhysicsTickVBoxContainer/Options/120")]
 
-[node name="SelectRowsPerColumnBtnView" type="Control" parent="Helpers" unique_id=1065716988 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectRowsPerColumnBtnView" parent="Helpers" unique_id=1065716988 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowsPerColumnHBoxContainerFrame/RowsPerColumnHBoxContainer/Options/10rows"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowsPerColumnHBoxContainerFrame/RowsPerColumnHBoxContainer/Options/15rows"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowsPerColumnHBoxContainerFrame/RowsPerColumnHBoxContainer/Options/25rows"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowsPerColumnHBoxContainerFrame/RowsPerColumnHBoxContainer/Options/5rows"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowsPerColumnHBoxContainerFrame/RowsPerColumnHBoxContainer/Options/50rows")]
 
-[node name="SelectGridAlignmentBtnView" type="Control" parent="Helpers" unique_id=545075841 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectGridAlignmentBtnView" parent="Helpers" unique_id=545075841 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/AlignmentOptionsHBoxContainerFrame/AlignmentOptionsHBoxContainer/Options/CenterLeftAlignmentBtn"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/AlignmentOptionsHBoxContainerFrame/AlignmentOptionsHBoxContainer/Options/TopLeftAlignmentBtn"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/AlignmentOptionsHBoxContainerFrame/AlignmentOptionsHBoxContainer/Options/BottomLeftAlignmentBtn")]
 
-[node name="SelectColumnOffsetBtnView" type="Control" parent="Helpers" unique_id=1339069376 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectColumnOffsetBtnView" parent="Helpers" unique_id=1339069376 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/ColumnOffsetHBoxContainerFrame/ColumnOffsetHBoxContainer/Options/150col-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/ColumnOffsetHBoxContainerFrame/ColumnOffsetHBoxContainer/Options/250col-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/ColumnOffsetHBoxContainerFrame/ColumnOffsetHBoxContainer/Options/350col-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/ColumnOffsetHBoxContainerFrame/ColumnOffsetHBoxContainer/Options/500col-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/ColumnOffsetHBoxContainerFrame/ColumnOffsetHBoxContainer/Options/50col-offset")]
 
-[node name="SelectRowOffsetBtnView" type="Control" parent="Helpers" unique_id=434215871 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
+[node name="SelectRowOffsetBtnView" parent="Helpers" unique_id=434215871 node_paths=PackedStringArray("all_btns") instance=ExtResource("3_cgqfs")]
 visible = false
-anchors_preset = 0
-offset_right = 220.0
-script = ExtResource("8_44pmw")
+layout_mode = 0
+offset_top = 0.0
+offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/150row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/250row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/350row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/500row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/50row-offset")]
 
 [node name="Sidebar" type="PanelContainer" parent="." unique_id=1365466996]
@@ -475,16 +469,12 @@ size_flags_horizontal = 3
 [node name="HealthRow" type="HBoxContainer" parent="Sidebar/List/AlwaysVisibleView" unique_id=1626664924]
 layout_mode = 2
 
-[node name="HealthBar" type="ProgressBar" parent="Sidebar/List/AlwaysVisibleView/HealthRow" unique_id=752409122 instance=ExtResource("5_avyxe")]
+[node name="HealthBar" parent="Sidebar/List/AlwaysVisibleView/HealthRow" unique_id=752409122 instance=ExtResource("5_avyxe")]
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/background = SubResource("StyleBoxFlat_ujani")
 theme_override_styles/fill = SubResource("StyleBoxFlat_1ettl")
-value = 100.0
-show_percentage = false
-script = ExtResource("8_krh4v")
-metadata/_edit_use_anchors_ = true
 
 [node name="FillUpPlayerHealthBtn" type="Button" parent="Sidebar/List/AlwaysVisibleView/HealthRow" unique_id=863780386]
 layout_mode = 2
@@ -1361,34 +1351,28 @@ focus_mode = 0
 text = "1000
 "
 
-[node name="ActiveVolleysCustomLabel" type="HBoxContainer" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=2066304836 instance=ExtResource("5_i53y2")]
+[node name="ActiveVolleysCustomLabel" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=2066304836 instance=ExtResource("5_i53y2")]
 layout_mode = 2
-script = ExtResource("12_0rlg4")
 default_text = "Active Volleys:"
 
-[node name="ActiveBulletAttachmentsCustomLabel" type="HBoxContainer" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=76869897 instance=ExtResource("5_i53y2")]
+[node name="ActiveBulletAttachmentsCustomLabel" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=76869897 instance=ExtResource("5_i53y2")]
 layout_mode = 2
-script = ExtResource("12_0rlg4")
 default_text = "Active Bullet Attachments:"
 
-[node name="PooledVolleysCustomLabel" type="HBoxContainer" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=140627347 instance=ExtResource("5_i53y2")]
+[node name="PooledVolleysCustomLabel" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=140627347 instance=ExtResource("5_i53y2")]
 layout_mode = 2
-script = ExtResource("12_0rlg4")
 default_text = "Pooled Volleys:"
 
-[node name="PooledBulletAttachmentsCustomLabel" type="HBoxContainer" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=1280452547 instance=ExtResource("5_i53y2")]
+[node name="PooledBulletAttachmentsCustomLabel" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=1280452547 instance=ExtResource("5_i53y2")]
 layout_mode = 2
-script = ExtResource("12_0rlg4")
 default_text = "Pooled Bullet Attachments:"
 
-[node name="VolleyPoolInfoCustomLabel" type="HBoxContainer" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=1413990276 instance=ExtResource("5_i53y2")]
+[node name="VolleyPoolInfoCustomLabel" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=1413990276 instance=ExtResource("5_i53y2")]
 layout_mode = 2
-script = ExtResource("12_0rlg4")
 default_text = "Volley Pool Info:"
 
-[node name="AttachmentsPoolInfoCustomLabel" type="HBoxContainer" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=1298054100 instance=ExtResource("5_i53y2")]
+[node name="AttachmentsPoolInfoCustomLabel" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=1298054100 instance=ExtResource("5_i53y2")]
 layout_mode = 2
-script = ExtResource("12_0rlg4")
 default_text = "Attachments Pool Info:"
 
 [node name="VBoxContainerFrame" type="PanelContainer" parent="Sidebar/List/Scroll/ViewStack/ObjectPoolSettingsView" unique_id=1471873711]

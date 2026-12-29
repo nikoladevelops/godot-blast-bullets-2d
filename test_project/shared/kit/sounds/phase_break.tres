@@ -1,10 +1,10 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://bi4jawir83gpl"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/game/phase_break.wav" id="1_alglo"]
+[ext_resource type="AudioStream" uid="uid://cmi7eavocemr" path="res://shared/sound/game/phase_break.wav" id="1_alglo"]
 
 [resource]
 trigger = 1
-streams = Array[AudioStream]([ExtResource("1_alglo")])
+streams = [ExtResource("1_alglo")]
 volume_db = -6.0
 random_volume_offset_db = 1.0
 positional = false

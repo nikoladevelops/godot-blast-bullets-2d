@@ -1,10 +1,10 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://dgme1gvixwcvg"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_nova_01.wav" id="1_swb7c"]
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_nova_02.wav" id="2_age0f"]
+[ext_resource type="AudioStream" uid="uid://o67kosd5ipga" path="res://shared/sound/game/shot_nova_01.wav" id="1_swb7c"]
+[ext_resource type="AudioStream" uid="uid://2far6t0e0i7e" path="res://shared/sound/game/shot_nova_02.wav" id="2_age0f"]
 
 [resource]
-streams = Array[AudioStream]([ExtResource("1_swb7c"), ExtResource("2_age0f")])
+streams = [ExtResource("1_swb7c"), ExtResource("2_age0f")]
 stream_mode = 3
 volume_db = -10.0
 random_pitch = 1.05

@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bokqll8dlh75q"]
 
 [sub_resource type="Environment" id="Environment_glow"]
 background_mode = 3
@@ -9,14 +9,12 @@ glow_levels/3 = 0.9
 glow_levels/4 = 0.5
 glow_levels/5 = 0.25
 glow_intensity = 0.75
-glow_strength = 1.0
 glow_bloom = 0.05
-glow_blend_mode = 1
 glow_hdr_threshold = 0.95
 glow_hdr_scale = 1.6
 adjustment_enabled = true
 adjustment_contrast = 1.06
 adjustment_saturation = 1.12
 
-[node name="WorldEnvironment" type="WorldEnvironment"]
+[node name="WorldEnvironment" type="WorldEnvironment" unique_id=440593254]
 environment = SubResource("Environment_glow")

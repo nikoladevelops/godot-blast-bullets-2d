@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://d24e3ge5lflvl"]
 
-[ext_resource type="Texture2D" path="res://shared/art/bullets/bolt_magenta.png" id="1_oh1rk"]
+[ext_resource type="Texture2D" uid="uid://bughf0pjedcy5" path="res://shared/art/bullets/bolt_magenta.png" id="1_oh1rk"]
 
 [resource]
 animations = [{

@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cp3vg8ju2vkqt"]
 
-[ext_resource type="Script" path="res://examples/games/common/shooter/boss.gd" id="1_vuauk"]
+[ext_resource type="Script" uid="uid://bdtiycxsan36j" path="res://examples/games/common/shooter/boss.gd" id="1_vuauk"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_warden.tres" id="2_tagbg"]
-[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3_hnc4h"]
-[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="4_iwgcd"]
-[ext_resource type="Script" path="res://examples/games/common/shooter/boss_phase.gd" id="5_cv80c"]
+[ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3_hnc4h"]
+[ext_resource type="Script" uid="uid://bqcboeqhh0782" path="res://examples/common/components/hurtbox_component.gd" id="4_iwgcd"]
+[ext_resource type="Script" uid="uid://m3wq5t6h6lvf" path="res://examples/games/common/shooter/boss_phase.gd" id="5_cv80c"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="6_65iue"]
 [ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="7_wftug"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_kifhs"]
@@ -131,7 +131,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_wftug")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_kifhs")])
+sound_effects = [ExtResource("8_kifhs")]
 
 [node name="AimedBursts" type="BulletSpawner2D" parent="Phases/Opening" unique_id=1045467917]
 spawn_data = SubResource("BulletVolleyData2D_fog05")
@@ -147,7 +147,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_wftug")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_kifhs")])
+sound_effects = [ExtResource("8_kifhs")]
 
 [node name="PetalStorm" type="Node2D" parent="Phases" unique_id=125220428]
 script = ExtResource("5_cv80c")
@@ -171,7 +171,7 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_wftug")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_kifhs")])
+sound_effects = [ExtResource("8_kifhs")]
 
 [node name="MultiSpiral" type="BulletSpawner2D" parent="Phases/PetalStorm" unique_id=228550695]
 spawn_data = SubResource("BulletVolleyData2D_u7bds")
@@ -186,4 +186,4 @@ graze_enabled = true
 graze_zones = Array[GrazeZone2D]([ExtResource("7_wftug")])
 graze_node_group = &"player"
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("8_kifhs")])
+sound_effects = [ExtResource("8_kifhs")]

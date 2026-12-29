@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bq6fvyf3en7j4"]
 
-[ext_resource type="Script" path="res://benchmarks/bench_main.gd" id="1_bench"]
+[ext_resource type="Script" uid="uid://c1dji6m0k74cc" path="res://benchmarks/bench_main.gd" id="1_bench"]
 
-[node name="BenchMain" type="Node"]
+[node name="BenchMain" type="Node" unique_id=1376294051]
 script = ExtResource("1_bench")

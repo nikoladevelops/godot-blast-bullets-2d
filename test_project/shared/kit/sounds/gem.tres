@@ -1,12 +1,12 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://c44uriovbeofx"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/gem_collect_01.wav" id="1_lsnii"]
-[ext_resource type="AudioStream" path="res://shared/sound/gem_collect_02.wav" id="2_swgaj"]
-[ext_resource type="AudioStream" path="res://shared/sound/gem_collect_03.wav" id="3_5wvd4"]
+[ext_resource type="AudioStream" uid="uid://ihq0l67uys4o" path="res://shared/sound/gem_collect_01.wav" id="1_lsnii"]
+[ext_resource type="AudioStream" uid="uid://wp0e3xypving" path="res://shared/sound/gem_collect_02.wav" id="2_swgaj"]
+[ext_resource type="AudioStream" uid="uid://ba3oct7ciq4dx" path="res://shared/sound/gem_collect_03.wav" id="3_5wvd4"]
 
 [resource]
 trigger = 1
-streams = Array[AudioStream]([ExtResource("1_lsnii"), ExtResource("2_swgaj"), ExtResource("3_5wvd4")])
+streams = [ExtResource("1_lsnii"), ExtResource("2_swgaj"), ExtResource("3_5wvd4")]
 stream_mode = 3
 volume_db = -12.0
 random_pitch = 1.05

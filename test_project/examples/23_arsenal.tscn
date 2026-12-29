@@ -1,105 +1,103 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d4gls6oy7uyut"]
 
-[ext_resource type="Script" path="res://examples/23_arsenal.gd" id="script"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
-[ext_resource type="PackedScene" path="res://examples/actors/any_gun.tscn" id="gun"]
-[ext_resource type="Texture2D" path="res://shared/art/towers/pad.png" id="pad"]
-[ext_resource type="Texture2D" path="res://shared/art/towers/gatling_2.png" id="head"]
-[ext_resource type="Texture2D" path="res://shared/art/towers/gatling_3.png" id="hand"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
+[ext_resource type="PackedScene" path="res://examples/actors/any_gun.tscn" id="gun"]
+[ext_resource type="Texture2D" uid="uid://d2ejgcvuiddk8" path="res://shared/art/towers/gatling_3.png" id="hand"]
+[ext_resource type="Texture2D" uid="uid://57bx1v3ahg8i" path="res://shared/art/towers/gatling_2.png" id="head"]
+[ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="pad"]
+[ext_resource type="Script" uid="uid://dpjtmcpgx37wk" path="res://examples/23_arsenal.gd" id="script"]
 
-[node name="Arsenal" type="Node2D"]
+[node name="Arsenal" type="Node2D" unique_id=260611764]
 script = ExtResource("script")
 title = "23  Arsenal"
 tip = "31 finished weapons: choose one in a spawner's Weapon Preset menu, or call apply_weapon_preset(weapon, color). Under a BulletTurret2D each of them is a tower."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1105759911 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=2144252139 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=2091603616 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1364818585]
 
-[node name="Drones" type="Node2D" parent="."]
+[node name="Drones" type="Node2D" parent="." unique_id=1000406244]
 
-[node name="Drone1" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone1" parent="Drones" unique_id=1745677026 instance=ExtResource("e5")]
 position = Vector2(230, 300)
 
-[node name="Drone2" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone2" parent="Drones" unique_id=1204414160 instance=ExtResource("e5")]
 position = Vector2(400, 170)
 
-[node name="Drone3" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone3" parent="Drones" unique_id=362932472 instance=ExtResource("e5")]
 position = Vector2(560, 250)
 
-[node name="Drone4" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone4" parent="Drones" unique_id=1130010947 instance=ExtResource("e5")]
 position = Vector2(700, 140)
 
-[node name="Drone5" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone5" parent="Drones" unique_id=695738553 instance=ExtResource("e5")]
 position = Vector2(830, 290)
 
-[node name="Drone6" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone6" parent="Drones" unique_id=1859053318 instance=ExtResource("e5")]
 position = Vector2(980, 200)
 
-[node name="Drone7" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone7" parent="Drones" unique_id=2049530063 instance=ExtResource("e5")]
 position = Vector2(740, 400)
 
-[node name="Towers" type="Node2D" parent="."]
+[node name="Towers" type="Node2D" parent="." unique_id=173457895]
 
-[node name="Left" type="BulletTurret2D" parent="Towers"]
+[node name="Left" type="BulletTurret2D" parent="Towers" unique_id=1136825879]
+target_group = &"enemy"
+max_range = 460.0
+turn_speed_degrees = 420.0
 position = Vector2(400, 510)
 rotation = -1.5707964
-target_group = &"enemy"
-max_range = 460.0
-turn_speed_degrees = 420.0
-fire_angle_degrees = 8.0
 
-[node name="Pad" type="Sprite2D" parent="Towers/Left"]
+[node name="Pad" type="Sprite2D" parent="Towers/Left" unique_id=1702286253]
 z_index = -1
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("pad")
 
-[node name="Head" type="Sprite2D" parent="Towers/Left"]
+[node name="Head" type="Sprite2D" parent="Towers/Left" unique_id=182497624]
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("head")
 
-[node name="Gun" parent="Towers/Left" instance=ExtResource("gun")]
+[node name="Gun" parent="Towers/Left" unique_id=1464126655 instance=ExtResource("gun")]
 automatic = true
 
-[node name="Right" type="BulletTurret2D" parent="Towers"]
+[node name="Right" type="BulletTurret2D" parent="Towers" unique_id=690841866]
+target_group = &"enemy"
+max_range = 460.0
+turn_speed_degrees = 420.0
 position = Vector2(850, 510)
 rotation = -1.5707964
-target_group = &"enemy"
-max_range = 460.0
-turn_speed_degrees = 420.0
-fire_angle_degrees = 8.0
 
-[node name="Pad" type="Sprite2D" parent="Towers/Right"]
+[node name="Pad" type="Sprite2D" parent="Towers/Right" unique_id=1414402114]
 z_index = -1
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("pad")
 
-[node name="Head" type="Sprite2D" parent="Towers/Right"]
+[node name="Head" type="Sprite2D" parent="Towers/Right" unique_id=118625687]
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("head")
 
-[node name="Gun" parent="Towers/Right" instance=ExtResource("gun")]
+[node name="Gun" parent="Towers/Right" unique_id=359685051 instance=ExtResource("gun")]
 automatic = true
 
-[node name="Hand" type="Node2D" parent="."]
+[node name="Hand" type="Node2D" parent="." unique_id=1085216756]
 position = Vector2(625, 560)
 rotation = -1.5707964
 
-[node name="Head" type="Sprite2D" parent="Hand"]
+[node name="Head" type="Sprite2D" parent="Hand" unique_id=332613363]
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("hand")
 
-[node name="Gun" parent="Hand" instance=ExtResource("gun")]
+[node name="Gun" parent="Hand" unique_id=1030444875 instance=ExtResource("gun")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e9")]
+[node name="LiveInspector" parent="." unique_id=821073726 instance=ExtResource("e9")]
 
-[node name="HUD" parent="." instance=ExtResource("e10")]
+[node name="HUD" parent="." unique_id=1515462741 instance=ExtResource("e10")]

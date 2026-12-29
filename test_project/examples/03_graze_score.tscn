@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b7c6qqpvloc2y"]
 
-[ext_resource type="Script" path="res://examples/03_graze_score.gd" id="e1"]
+[ext_resource type="Script" uid="uid://c1vrcdeui8mcs" path="res://examples/03_graze_score.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -11,18 +11,12 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
-[sub_resource type="GrazeZone2D" id="GrazeZone2D_1"]
-ring_count = 2
-ring_1_radius = 64.0
-ring_2_radius = 30.0
-preview_color = Color(0.3, 1.0, 0.6, 0.5)
+[sub_resource type="CircleShape2D" id="CircleShape2D_3"]
+radius = 6.0
 
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_2"]
 speed = 150.0
 max_speed = 150.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_3"]
-radius = 6.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_4"]
 sprite_frames = ExtResource("e7")
@@ -34,27 +28,33 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_3")
 
-[node name="GrazeScore" type="Node2D"]
+[sub_resource type="GrazeZone2D" id="GrazeZone2D_1"]
+ring_count = 2
+ring_1_radius = 64.0
+ring_2_radius = 30.0
+preview_color = Color(0.3, 1, 0.6, 0.5)
+
+[node name="GrazeScore" type="Node2D" unique_id=1070071599]
 script = ExtResource("e1")
 title = "03  Graze score"
 tip = "Brush past bullets without touching them. The spawner's Graze group draws two rings around you: the outer one scores 5, the inner one 25. Hold Shift to see your hitbox."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1910736320 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=469119015 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=871086240 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=991977338]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1172978239 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Turret" parent="." instance=ExtResource("e6")]
+[node name="Turret" parent="." unique_id=55033570 instance=ExtResource("e6")]
 position = Vector2(576, 150)
 track_player = false
 
-[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=628161863]
 spawn_data = SubResource("BulletVolleyData2D_4")
 pattern_source = 3
 helper_bullets_amount = 22
@@ -67,8 +67,8 @@ graze_zones = Array[GrazeZone2D]([SubResource("GrazeZone2D_1")])
 graze_node_group = &"player"
 graze_preview_during_runtime = true
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e8")])
+sound_effects = [ExtResource("e8")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e9")]
+[node name="LiveInspector" parent="." unique_id=199257686 instance=ExtResource("e9")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1358420909 instance=ExtResource("hud_scene")]

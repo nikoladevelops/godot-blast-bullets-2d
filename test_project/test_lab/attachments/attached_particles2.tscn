@@ -1,8 +1,7 @@
 [gd_scene format=3 uid="uid://dgd3n4d8mqijn"]
 
 [ext_resource type="Script" uid="uid://bkqntefa4mrrh" path="res://test_lab/attachments/attached_particles_2.gd" id="1_kys1a"]
-
-[ext_resource type="Texture2D" path="res://shared/art/light/light.png" id="glow_tex"]
+[ext_resource type="Texture2D" uid="uid://d1ymql1vxnrue" path="res://shared/art/light/light.png" id="glow_tex"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
 blend_mode = 1
@@ -45,8 +44,8 @@ script = ExtResource("1_kys1a")
 metadata/_edit_lock_ = true
 
 [node name="GPUParticles2D" type="GPUParticles2D" parent="." unique_id=742228333]
-material = SubResource("CanvasItemMaterial_add")
 modulate = Color(0.979591, 0.775513, 0, 1)
+material = SubResource("CanvasItemMaterial_add")
 amount = 24
 texture = ExtResource("glow_tex")
 speed_scale = 1.3

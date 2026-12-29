@@ -1,4 +1,4 @@
-[gd_resource type="EffectLayerData2D" format=3]
+[gd_resource type="EffectLayerData2D" format=3 uid="uid://b7bfblepj2y8l"]
 
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="1_tnymc"]
 

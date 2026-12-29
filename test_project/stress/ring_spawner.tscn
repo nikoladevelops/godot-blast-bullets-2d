@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://1xkf1hbh4wuy"]
 
 [ext_resource type="BulletVolleyData2D" path="res://stress/stress_bullets.tres" id="1"]
 
-[node name="RingSpawner" type="BulletSpawner2D"]
+[node name="RingSpawner" type="BulletSpawner2D" unique_id=695763493]
 spawn_data = ExtResource("1")
 pattern_source = 3
 helper_bullets_amount = 64

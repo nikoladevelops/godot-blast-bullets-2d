@@ -1,11 +1,11 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://c8t8mu2aew18i"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_homing_01.wav" id="1_c4uap"]
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_homing_02.wav" id="2_fw6fx"]
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_homing_03.wav" id="3_rjifk"]
+[ext_resource type="AudioStream" uid="uid://daerr0nvqaiuw" path="res://shared/sound/game/shot_homing_01.wav" id="1_c4uap"]
+[ext_resource type="AudioStream" uid="uid://swgh3e5wgg6b" path="res://shared/sound/game/shot_homing_02.wav" id="2_fw6fx"]
+[ext_resource type="AudioStream" uid="uid://yda25nh3yrck" path="res://shared/sound/game/shot_homing_03.wav" id="3_rjifk"]
 
 [resource]
-streams = Array[AudioStream]([ExtResource("1_c4uap"), ExtResource("2_fw6fx"), ExtResource("3_rjifk")])
+streams = [ExtResource("1_c4uap"), ExtResource("2_fw6fx"), ExtResource("3_rjifk")]
 stream_mode = 3
 volume_db = -12.0
 random_pitch = 1.05

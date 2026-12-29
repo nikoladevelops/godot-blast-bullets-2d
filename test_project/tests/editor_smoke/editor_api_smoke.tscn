@@ -1,10 +1,10 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bqw5tayouaejf"]
 
-[ext_resource type="Script" path="res://tests/editor_smoke/editor_api_probe.gd" id="1_probe"]
+[ext_resource type="Script" uid="uid://rlolndvgiua0" path="res://tests/editor_smoke/editor_api_probe.gd" id="1_probe"]
 
-[node name="EditorApiSmoke" type="Node2D"]
+[node name="EditorApiSmoke" type="Node2D" unique_id=1630426978]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=53855951]
 
-[node name="Probe" type="Node" parent="."]
+[node name="Probe" type="Node" parent="." unique_id=2130536344]
 script = ExtResource("1_probe")

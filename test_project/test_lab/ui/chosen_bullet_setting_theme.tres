@@ -1,6 +1,6 @@
-[gd_resource type="Theme" format=3]
+[gd_resource type="Theme" format=3 uid="uid://b1rqh385llroj"]
 
-[ext_resource type="FontFile" path="res://shared/kit/fonts/Exo2.ttf" id="1_nv7ds"]
+[ext_resource type="FontFile" uid="uid://cg6qaq41lglk5" path="res://shared/kit/fonts/Exo2.ttf" id="1_nv7ds"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mgcdf"]
 content_margin_left = 8.0

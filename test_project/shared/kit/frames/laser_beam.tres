@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://d1r05w1c4vsg8"]
 
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_01.png" id="1_kemr3"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_02.png" id="2_mwvao"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_03.png" id="3_xjerc"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/laser_beam_04.png" id="4_ngkgc"]
+[ext_resource type="Texture2D" uid="uid://bl1lafw6ub4a1" path="res://shared/art/effects/laser_beam_01.png" id="1_kemr3"]
+[ext_resource type="Texture2D" uid="uid://bhsb0ydhk53tv" path="res://shared/art/effects/laser_beam_02.png" id="2_mwvao"]
+[ext_resource type="Texture2D" uid="uid://cke7aqlg6p066" path="res://shared/art/effects/laser_beam_03.png" id="3_xjerc"]
+[ext_resource type="Texture2D" uid="uid://dcr6y7j5n83iq" path="res://shared/art/effects/laser_beam_04.png" id="4_ngkgc"]
 
 [resource]
 animations = [{

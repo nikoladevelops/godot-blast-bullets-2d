@@ -1,15 +1,15 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dpk4aljqk0hnk"]
 
-[ext_resource type="Script" path="res://tests/editor_smoke/turret_preview_probe.gd" id="1_probe"]
+[ext_resource type="Script" uid="uid://3a2s83fdi6as" path="res://tests/editor_smoke/turret_preview_probe.gd" id="1_probe"]
 
-[node name="TurretPreviewSmoke" type="Node2D"]
+[node name="TurretPreviewSmoke" type="Node2D" unique_id=335901469]
 
-[node name="BulletTurret2D" type="BulletTurret2D" parent="."]
+[node name="BulletTurret2D" type="BulletTurret2D" parent="." unique_id=1839426912]
 target_group = &"foes"
 max_range = 60.0
 
-[node name="Foe" type="Node2D" parent="." groups=["foes"]]
+[node name="Foe" type="Node2D" parent="." unique_id=942014563 groups=["foes"]]
 position = Vector2(0, 40)
 
-[node name="Probe" type="Node" parent="."]
+[node name="Probe" type="Node" parent="." unique_id=1252857183]
 script = ExtResource("1_probe")

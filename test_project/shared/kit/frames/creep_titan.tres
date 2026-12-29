@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cfojej5k0imuc"]
 
-[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_01.png" id="1_und5t"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_02.png" id="2_qhxgh"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_03.png" id="3_kumy7"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/titan_04.png" id="4_ov6wj"]
+[ext_resource type="Texture2D" uid="uid://bkjvdgl4j4jmn" path="res://shared/art/creeps/titan_01.png" id="1_und5t"]
+[ext_resource type="Texture2D" uid="uid://ctpdtjl8jgw8q" path="res://shared/art/creeps/titan_02.png" id="2_qhxgh"]
+[ext_resource type="Texture2D" uid="uid://ddrmhxb6swpi2" path="res://shared/art/creeps/titan_03.png" id="3_kumy7"]
+[ext_resource type="Texture2D" uid="uid://cucq2851ej11b" path="res://shared/art/creeps/titan_04.png" id="4_ov6wj"]
 
 [resource]
 animations = [{

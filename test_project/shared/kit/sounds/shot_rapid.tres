@@ -1,12 +1,12 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://6upkya6qosr2"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_rapid_01.wav" id="1_hhbfs"]
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_rapid_02.wav" id="2_oufxa"]
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_rapid_03.wav" id="3_123ae"]
-[ext_resource type="AudioStream" path="res://shared/sound/game/shot_rapid_04.wav" id="4_a0cg2"]
+[ext_resource type="AudioStream" uid="uid://bntxc4c5t7i4f" path="res://shared/sound/game/shot_rapid_01.wav" id="1_hhbfs"]
+[ext_resource type="AudioStream" uid="uid://btvmh3l47el58" path="res://shared/sound/game/shot_rapid_02.wav" id="2_oufxa"]
+[ext_resource type="AudioStream" uid="uid://codpi3f0xap8o" path="res://shared/sound/game/shot_rapid_03.wav" id="3_123ae"]
+[ext_resource type="AudioStream" uid="uid://68tbrxoh88d1" path="res://shared/sound/game/shot_rapid_04.wav" id="4_a0cg2"]
 
 [resource]
-streams = Array[AudioStream]([ExtResource("1_hhbfs"), ExtResource("2_oufxa"), ExtResource("3_123ae"), ExtResource("4_a0cg2")])
+streams = [ExtResource("1_hhbfs"), ExtResource("2_oufxa"), ExtResource("3_123ae"), ExtResource("4_a0cg2")]
 stream_mode = 3
 volume_db = -13.0
 random_pitch = 1.06

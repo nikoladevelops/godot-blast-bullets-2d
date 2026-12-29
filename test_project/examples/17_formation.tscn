@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://eupl66egl5m"]
 
-[ext_resource type="Script" path="res://examples/17_formation.gd" id="e1"]
+[ext_resource type="Script" uid="uid://dkmw0b8tid4kf" path="res://examples/17_formation.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -13,12 +13,12 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e11"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e12"]
 
+[sub_resource type="CircleShape2D" id="blade_shape"]
+radius = 9.0
+
 [sub_resource type="BulletSpeedData2D" id="blade_speed"]
 speed = 620.0
 max_speed = 620.0
-
-[sub_resource type="CircleShape2D" id="blade_shape"]
-radius = 9.0
 
 [sub_resource type="BulletVolleyData2D" id="blade"]
 sprite_frames = ExtResource("e7")
@@ -36,12 +36,12 @@ effect_layers = Array[EffectLayerData2D]([ExtResource("e9")])
 clash_mask = 0
 radius_scale = 1.6
 
+[sub_resource type="CircleShape2D" id="orb_shape"]
+radius = 7.0
+
 [sub_resource type="BulletSpeedData2D" id="orb_speed"]
 speed = 260.0
 max_speed = 260.0
-
-[sub_resource type="CircleShape2D" id="orb_shape"]
-radius = 7.0
 
 [sub_resource type="BulletVolleyData2D" id="orb"]
 sprite_frames = ExtResource("e8")
@@ -56,25 +56,24 @@ collision_shape = SubResource("orb_shape")
 [sub_resource type="BulletClash2D" id="orb_clash"]
 response = 1
 clash_layer = 2
-clash_mask = 1
 
-[node name="Formation" type="Node2D"]
+[node name="Formation" type="Node2D" unique_id=1048008928]
 script = ExtResource("e1")
 title = "17  Formations"
 tip = "Slots that bullets fly into, leave and come back to (BulletFormation2D). The blades shield you and cancel orbs; throw them with the right mouse button. The turret's halo fills up and launches by itself."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1859618693 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=1495212991 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=550193666 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1358750294]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1372130163 instance=ExtResource("e5")]
 position = Vector2(576, 500)
 
-[node name="Blades" type="BulletFormation2D" parent="Player"]
+[node name="Blades" type="BulletFormation2D" parent="Player" unique_id=1096344215]
 radius = 74.0
 orbit_speed_degrees = 200.0
 travel_speed = 900.0
@@ -82,7 +81,7 @@ facing = 2
 launch_interval_sec = 0.04
 return_after_distance = 420.0
 
-[node name="BladeGun" type="BulletSpawner2D" parent="Player"]
+[node name="BladeGun" type="BulletSpawner2D" parent="Player" unique_id=903585157]
 spawn_data = SubResource("blade")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -92,10 +91,10 @@ formation_path = NodePath("../Blades")
 clash_enabled = true
 clash = SubResource("blade_clash")
 
-[node name="Turret" parent="." instance=ExtResource("e6")]
+[node name="Turret" parent="." unique_id=1213742107 instance=ExtResource("e6")]
 position = Vector2(576, 170)
 
-[node name="Halo" type="BulletFormation2D" parent="Turret"]
+[node name="Halo" type="BulletFormation2D" parent="Turret" unique_id=446808318]
 slot_count = 18
 radius = 66.0
 ring_count = 2
@@ -108,9 +107,8 @@ launch_target_group = &"player"
 launch_interval_sec = 0.07
 auto_launch = 2
 auto_launch_interval_sec = 0.6
-auto_launch_count = 0
 
-[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=1193614351]
 spawn_data = SubResource("orb")
 pattern_source = 3
 helper_bullets_amount = 3
@@ -120,8 +118,8 @@ formation_path = NodePath("../Halo")
 clash_enabled = true
 clash = SubResource("orb_clash")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e10")])
+sound_effects = [ExtResource("e10")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e11")]
+[node name="LiveInspector" parent="." unique_id=703271329 instance=ExtResource("e11")]
 
-[node name="HUD" parent="." instance=ExtResource("e12")]
+[node name="HUD" parent="." unique_id=2041295561 instance=ExtResource("e12")]

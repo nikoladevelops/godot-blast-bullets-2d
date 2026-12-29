@@ -1,11 +1,11 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://c2na8b4dlvlom"]
 
-[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_01.png" id="1_p4moc"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_02.png" id="2_uc1p7"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_03.png" id="3_2xcqi"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_04.png" id="4_5c8hg"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_05.png" id="5_n6waw"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/twinkle_06.png" id="6_pn282"]
+[ext_resource type="Texture2D" uid="uid://84rmquvna8hr" path="res://shared/art/effects/twinkle_01.png" id="1_p4moc"]
+[ext_resource type="Texture2D" uid="uid://bcb61sx8mva1s" path="res://shared/art/effects/twinkle_02.png" id="2_uc1p7"]
+[ext_resource type="Texture2D" uid="uid://df4fkupr805ll" path="res://shared/art/effects/twinkle_03.png" id="3_2xcqi"]
+[ext_resource type="Texture2D" uid="uid://d32ne1xf325mn" path="res://shared/art/effects/twinkle_04.png" id="4_5c8hg"]
+[ext_resource type="Texture2D" uid="uid://ccldk6mvmr4y5" path="res://shared/art/effects/twinkle_05.png" id="5_n6waw"]
+[ext_resource type="Texture2D" uid="uid://b05r5yn0l1wcx" path="res://shared/art/effects/twinkle_06.png" id="6_pn282"]
 
 [resource]
 animations = [{

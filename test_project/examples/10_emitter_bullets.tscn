@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dbli6bgvlg6br"]
 
-[ext_resource type="Script" path="res://examples/10_emitter_bullets.gd" id="e1"]
+[ext_resource type="Script" uid="uid://ckdsna2noi05n" path="res://examples/10_emitter_bullets.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -12,12 +12,12 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
+radius = 4.0
+
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_1"]
 speed = 230.0
 max_speed = 230.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_2"]
-radius = 4.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
 sprite_frames = ExtResource("e7")
@@ -29,17 +29,12 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_2")
 
-[sub_resource type="BulletEmitterData2D" id="BulletEmitterData2D_4"]
-interval_sec = 0.45
-start_delay_sec = 0.4
-spin_per_shot_degrees = 20.0
+[sub_resource type="CircleShape2D" id="CircleShape2D_6"]
+radius = 13.0
 
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_5"]
 speed = 85.0
 max_speed = 85.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_6"]
-radius = 13.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_7"]
 sprite_frames = ExtResource("e8")
@@ -51,34 +46,39 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_6")
 
-[node name="EmitterBullets" type="Node2D"]
+[sub_resource type="BulletEmitterData2D" id="BulletEmitterData2D_4"]
+interval_sec = 0.45
+start_delay_sec = 0.4
+spin_per_shot_degrees = 20.0
+
+[node name="EmitterBullets" type="Node2D" unique_id=989216047]
 script = ExtResource("e1")
 title = "10  Emitter bullets"
 tip = "Bullets that shoot: each slow carrier orb fires the pattern of Turret/Needles (a template spawner with its own shooting off) every 0.45 s."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1640297006 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=139545098 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=294571685 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=95611762]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=788859550 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Turret" parent="." instance=ExtResource("e6")]
+[node name="Turret" parent="." unique_id=22753324 instance=ExtResource("e6")]
 position = Vector2(576, 140)
 track_player = false
 
-[node name="Needles" type="BulletSpawner2D" parent="Turret"]
+[node name="Needles" type="BulletSpawner2D" parent="Turret" unique_id=1062218176]
 spawn_data = SubResource("BulletVolleyData2D_3")
 pattern_source = 3
 helper_bullets_amount = 6
 helper_ring_radius = 8.0
 shooting_enabled = false
 
-[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=1061904882]
 spawn_data = SubResource("BulletVolleyData2D_7")
 pattern_source = 3
 helper_bullets_amount = 5
@@ -90,8 +90,8 @@ emitter_enabled = true
 emitter = SubResource("BulletEmitterData2D_4")
 emitter_spawner_path = NodePath("../Needles")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e9")])
+sound_effects = [ExtResource("e9")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e10")]
+[node name="LiveInspector" parent="." unique_id=1191723936 instance=ExtResource("e10")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=586651401 instance=ExtResource("hud_scene")]

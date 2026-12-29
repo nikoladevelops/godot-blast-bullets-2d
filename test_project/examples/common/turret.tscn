@@ -1,27 +1,27 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bvgms0gdemujc"]
 
-[ext_resource type="Script" path="res://examples/common/turret.gd" id="script"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_base.png" id="base"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_turret/turret_gun.png" id="gun"]
+[ext_resource type="Texture2D" uid="uid://b7cwhgeh1682b" path="res://shared/art/enemy_turret/turret_base.png" id="base"]
+[ext_resource type="Texture2D" uid="uid://mvvmwa052d6a" path="res://shared/art/enemy_turret/turret_gun.png" id="gun"]
+[ext_resource type="Script" uid="uid://cbhc4ekv1ohci" path="res://examples/common/turret.gd" id="script"]
 
 [sub_resource type="CircleShape2D" id="hurt"]
 radius = 30.0
 
-[node name="Turret" type="Node2D"]
+[node name="Turret" type="Node2D" unique_id=2026180277]
 script = ExtResource("script")
 
-[node name="Base" type="Sprite2D" parent="."]
+[node name="Base" type="Sprite2D" parent="." unique_id=221688460]
 scale = Vector2(0.34, 0.34)
 texture = ExtResource("base")
 
-[node name="Gun" type="Sprite2D" parent="."]
+[node name="Gun" type="Sprite2D" parent="." unique_id=880872923]
 rotation = 1.5707964
 scale = Vector2(0.34, 0.34)
 texture = ExtResource("gun")
 
-[node name="Hurtbox" type="Area2D" parent="."]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1548854659]
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Hurtbox"]
+[node name="Shape" type="CollisionShape2D" parent="Hurtbox" unique_id=370452269]
 shape = SubResource("hurt")

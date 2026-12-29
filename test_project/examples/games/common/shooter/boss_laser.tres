@@ -1,4 +1,4 @@
-[gd_resource type="LaserData2D" format=3]
+[gd_resource type="LaserData2D" format=3 uid="uid://cp4smefwcb0pq"]
 
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_beam.tres" id="1_ohu5j"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_charge.tres" id="2_4agmj"]

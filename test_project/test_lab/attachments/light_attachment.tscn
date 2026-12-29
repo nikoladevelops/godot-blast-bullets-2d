@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://331neay58a3r"]
 
 [ext_resource type="Script" uid="uid://cbte70d3pv4s6" path="res://test_lab/attachments/light_attachment.gd" id="1_cqoog"]
-[ext_resource type="Texture2D" path="res://shared/art/light/light.png" id="2_qbtnj"]
+[ext_resource type="Texture2D" uid="uid://d1ymql1vxnrue" path="res://shared/art/light/light.png" id="2_qbtnj"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_qbtnj"]
 blend_mode = 1

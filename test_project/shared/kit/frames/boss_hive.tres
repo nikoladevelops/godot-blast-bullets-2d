@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://c3l4jgt7qrff2"]
 
-[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_01.png" id="1_mv4dv"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_02.png" id="2_h1w1t"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_03.png" id="3_iwm2h"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/hive_04.png" id="4_4wklf"]
+[ext_resource type="Texture2D" uid="uid://pfm6sqp0tb11" path="res://shared/art/bosses/hive_01.png" id="1_mv4dv"]
+[ext_resource type="Texture2D" uid="uid://c0c127rlsgstw" path="res://shared/art/bosses/hive_02.png" id="2_h1w1t"]
+[ext_resource type="Texture2D" uid="uid://ciofnnqh0trfy" path="res://shared/art/bosses/hive_03.png" id="3_iwm2h"]
+[ext_resource type="Texture2D" uid="uid://cy373c6goxuan" path="res://shared/art/bosses/hive_04.png" id="4_4wklf"]
 
 [resource]
 animations = [{

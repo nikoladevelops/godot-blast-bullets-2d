@@ -1,13 +1,13 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://d366n621eo4ew"]
 
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_01.png" id="1_dgva7"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_02.png" id="2_yh6v2"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_03.png" id="3_vxtjt"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_04.png" id="4_3o8r8"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_05.png" id="5_hcl5d"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_06.png" id="6_m1j3k"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_07.png" id="7_3tgx7"]
-[ext_resource type="Texture2D" path="res://shared/art/effects/shockwave_08.png" id="8_clcxl"]
+[ext_resource type="Texture2D" uid="uid://owcnoyhyglqc" path="res://shared/art/effects/shockwave_01.png" id="1_dgva7"]
+[ext_resource type="Texture2D" uid="uid://dfpe18jrsjcq6" path="res://shared/art/effects/shockwave_02.png" id="2_yh6v2"]
+[ext_resource type="Texture2D" uid="uid://kdb8r7ogbat8" path="res://shared/art/effects/shockwave_03.png" id="3_vxtjt"]
+[ext_resource type="Texture2D" uid="uid://rx56qe8ya0ms" path="res://shared/art/effects/shockwave_04.png" id="4_3o8r8"]
+[ext_resource type="Texture2D" uid="uid://cvq7c8kx164gl" path="res://shared/art/effects/shockwave_05.png" id="5_hcl5d"]
+[ext_resource type="Texture2D" uid="uid://bxffb3bkhnsvw" path="res://shared/art/effects/shockwave_06.png" id="6_m1j3k"]
+[ext_resource type="Texture2D" uid="uid://bb03xjlo52anp" path="res://shared/art/effects/shockwave_07.png" id="7_3tgx7"]
+[ext_resource type="Texture2D" uid="uid://shnv3uyed156" path="res://shared/art/effects/shockwave_08.png" id="8_clcxl"]
 
 [resource]
 animations = [{

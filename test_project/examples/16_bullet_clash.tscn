@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dt1j1dgmmems7"]
 
-[ext_resource type="Script" path="res://examples/16_bullet_clash.gd" id="e1"]
+[ext_resource type="Script" uid="uid://clgttuov10mvo" path="res://examples/16_bullet_clash.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -17,6 +17,36 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e15"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_orb"]
+radius = 7.0
+
+[sub_resource type="EffectLayerData2D" id="EffectLayerData2D_pop"]
+trigger = 3
+sprite_frames = ExtResource("e14")
+self_modulate = Color(1.8, 0.6, 1.6, 1)
+scale = Vector2(0.6, 0.6)
+randomize_rotation = true
+
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_slow"]
+speed = 120.0
+max_speed = 120.0
+
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_orbs"]
+sprite_frames = ExtResource("e12")
+texture_size = Vector2(28, 28)
+max_life_time = 7.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_slow")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("CircleShape2D_orb")
+effect_layers = Array[EffectLayerData2D]([SubResource("EffectLayerData2D_pop")])
+
+[sub_resource type="BulletClash2D" id="BulletClash2D_enemy"]
+response = 1
+clash_layer = 2
+clash_mask = 5
+
 [sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_1"]
 frames = ExtResource("e9")
 scale = Vector2(0.9, 0.9)
@@ -25,13 +55,13 @@ scale = Vector2(0.9, 0.9)
 frames = ExtResource("e7")
 scale = Vector2(0.7, 0.7)
 
-[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_3"]
-frames = ExtResource("e7")
-scale = Vector2(0.4, 0.4)
-
 [sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_4"]
 frames = ExtResource("e8")
 scale = Vector2(0.9, 0.9)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_3"]
+frames = ExtResource("e7")
+scale = Vector2(0.4, 0.4)
 
 [sub_resource type="LaserData2D" id="LaserData2D_5"]
 length = 900.0
@@ -55,61 +85,29 @@ muzzle_look = SubResource("LaserSpriteLook2D_2")
 tip_look = SubResource("LaserSpriteLook2D_3")
 pierce_look = SubResource("LaserSpriteLook2D_4")
 
-
 [sub_resource type="BulletClash2D" id="BulletClash2D_beam"]
 clash_layer = 4
 
-[sub_resource type="BulletClash2D" id="BulletClash2D_enemy"]
-response = 1
-clash_layer = 2
-clash_mask = 5
-
-[sub_resource type="EffectLayerData2D" id="EffectLayerData2D_pop"]
-trigger = 3
-sprite_frames = ExtResource("e14")
-scale = Vector2(0.6, 0.6)
-self_modulate = Color(1.8, 0.6, 1.6, 1)
-randomize_rotation = true
-
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_slow"]
-speed = 120.0
-max_speed = 120.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_orb"]
-radius = 7.0
-
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_orbs"]
-sprite_frames = ExtResource("e12")
-texture_size = Vector2(28, 28)
-max_life_time = 7.0
-scale_in_sec = 0.15
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_slow")
-collision_layer = 0
-collision_mask = 2
-collision_shape = SubResource("CircleShape2D_orb")
-effect_layers = Array[EffectLayerData2D]([SubResource("EffectLayerData2D_pop")])
-
-[node name="BulletClash" type="Node2D"]
+[node name="BulletClash" type="Node2D" unique_id=1324968830]
 script = ExtResource("e1")
 title = "16  Bullet clash"
 tip = "Your shots and the sweeping beam cancel the orbs (BulletClash2D: what a bullet is, what it reacts to, what happens to it). Set the Clash group on any spawner; no physics layers needed."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=2143166285 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=2077829503 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=1534824151 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1650797215]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=815315935 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Turret" parent="." instance=ExtResource("e11")]
+[node name="Turret" parent="." unique_id=296318037 instance=ExtResource("e11")]
 position = Vector2(576, 170)
-health = 0
 
-[node name="Spawner" type="BulletSpawner2D" parent="Turret"]
+[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=920323839]
 spawn_data = SubResource("BulletVolleyData2D_orbs")
 pattern_source = 3
 helper_bullets_amount = 18
@@ -120,18 +118,17 @@ spin_speed_deg_per_sec = 23.0
 clash_enabled = true
 clash = SubResource("BulletClash2D_enemy")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e13")])
+sound_effects = [ExtResource("e13")]
 
-[node name="Lancer" type="Node2D" parent="."]
+[node name="Lancer" type="Node2D" parent="." unique_id=1852260649]
 position = Vector2(140, 90)
 
-[node name="Ship" type="AnimatedSprite2D" parent="Lancer"]
+[node name="Ship" type="AnimatedSprite2D" parent="Lancer" unique_id=1675011181]
 scale = Vector2(0.42, 0.42)
 sprite_frames = ExtResource("e6")
 autoplay = "default"
 
-[node name="Laser" type="LaserSpawner2D" parent="Lancer"]
-position = Vector2(0, 34)
+[node name="Laser" type="LaserSpawner2D" parent="Lancer" unique_id=236074837]
 laser_data = SubResource("LaserData2D_5")
 pattern_source = 4
 helper_bullets_amount = 1
@@ -139,7 +136,8 @@ helper_fan_direction_angle = 0.9
 shoot_interval_sec = 4.2
 clash_enabled = true
 clash = SubResource("BulletClash2D_beam")
+position = Vector2(0, 34)
 
-[node name="LiveInspector" parent="." instance=ExtResource("e15")]
+[node name="LiveInspector" parent="." unique_id=1991239594 instance=ExtResource("e15")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=166225522 instance=ExtResource("hud_scene")]

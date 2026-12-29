@@ -1,4 +1,4 @@
-[gd_resource type="EffectLayerData2D" format=3]
+[gd_resource type="EffectLayerData2D" format=3 uid="uid://bnor4gdbylyyn"]
 
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/muzzle_flash.tres" id="1_gyau3"]
 

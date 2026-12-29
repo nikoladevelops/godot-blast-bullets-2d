@@ -1,16 +1,16 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bjbqr7vx8s6h2"]
 
-[ext_resource type="Texture2D" path="res://shared/art/grove/pillar.png" id="1"]
-[ext_resource type="Texture2D" path="res://shared/art/grove/shadow.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://bk4s27q62467b" path="res://shared/art/grove/pillar.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://dy62woycqa8ws" path="res://shared/art/grove/shadow.png" id="2"]
 
-[node name="GrovePillar" type="Node2D"]
+[node name="GrovePillar" type="Node2D" unique_id=1881735650]
 
-[node name="Shadow" type="Sprite2D" parent="."]
+[node name="Shadow" type="Sprite2D" parent="." unique_id=153272137]
 z_index = -1
 scale = Vector2(0.34, 0.34)
 texture = ExtResource("2")
 
-[node name="Body" type="Sprite2D" parent="."]
+[node name="Body" type="Sprite2D" parent="." unique_id=69287374]
 scale = Vector2(0.4, 0.4)
 texture = ExtResource("1")
 offset = Vector2(0, -184)

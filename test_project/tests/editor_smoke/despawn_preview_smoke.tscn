@@ -1,10 +1,10 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://uhqdypx4aeri"]
 
-[ext_resource type="Script" path="res://tests/editor_smoke/despawn_preview_probe.gd" id="1_probe"]
+[ext_resource type="Script" uid="uid://d1ehnyn8x1eww" path="res://tests/editor_smoke/despawn_preview_probe.gd" id="1_probe"]
 
-[node name="DespawnPreviewSmoke" type="Node2D"]
+[node name="DespawnPreviewSmoke" type="Node2D" unique_id=1691086969]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1369547797]
 
-[node name="Probe" type="Node" parent="."]
+[node name="Probe" type="Node" parent="." unique_id=1386288734]
 script = ExtResource("1_probe")

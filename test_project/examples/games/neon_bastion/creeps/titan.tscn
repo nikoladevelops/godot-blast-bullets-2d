@@ -1,15 +1,15 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dkv6584s0gdbs"]
 
-[ext_resource type="Script" path="res://examples/games/neon_bastion/creeps/creep.gd" id="1_creep"]
+[ext_resource type="Script" uid="uid://c4wcnnf42vm0n" path="res://examples/games/neon_bastion/creeps/creep.gd" id="1_creep"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/creep_titan.tres" id="2_frames"]
-[ext_resource type="Script" path="res://examples/common/components/health_component.gd" id="3_health"]
-[ext_resource type="Script" path="res://examples/common/components/hurtbox_component.gd" id="4_hurtbox"]
-[ext_resource type="PackedScene" path="res://examples/common/components/health_bar.tscn" id="5_bar"]
+[ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3_health"]
+[ext_resource type="Script" uid="uid://bqcboeqhh0782" path="res://examples/common/components/hurtbox_component.gd" id="4_hurtbox"]
+[ext_resource type="PackedScene" uid="uid://d16wskes5b65" path="res://examples/common/components/health_bar.tscn" id="5_bar"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 44.0
 
-[node name="Titan" type="PathFollow2D"]
+[node name="Titan" type="PathFollow2D" unique_id=1265066764]
 loop = false
 script = ExtResource("1_creep")
 speed = 36.0
@@ -17,26 +17,26 @@ gold = 150
 core_damage = 5
 explosion_size = 2
 
-[node name="Sprite" type="AnimatedSprite2D" parent="."]
+[node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1454036659]
 scale = Vector2(0.24, 0.24)
 sprite_frames = ExtResource("2_frames")
 autoplay = "default"
 
-[node name="Health" type="Node" parent="."]
+[node name="Health" type="Node" parent="." unique_id=1053872856]
 script = ExtResource("3_health")
 max_health = 420
 
-[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health", "flash_target") groups=["creep"]]
+[node name="Hurtbox" type="Area2D" parent="." unique_id=1271585595 node_paths=PackedStringArray("health", "flash_target") groups=["creep"]]
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("4_hurtbox")
 health = NodePath("../Health")
 flash_target = NodePath("../Sprite")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox" unique_id=479613022]
 shape = SubResource("CircleShape2D_body")
 
-[node name="HealthBar" parent="." node_paths=PackedStringArray("health") instance=ExtResource("5_bar")]
+[node name="HealthBar" parent="." unique_id=273247786 node_paths=PackedStringArray("health") instance=ExtResource("5_bar")]
 health = NodePath("../Health")
 width = 88.0
 lift = 53.0

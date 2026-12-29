@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://decjm5cq6o2nn"]
 
-[ext_resource type="Texture2D" path="res://shared/art/bullets/star_cyan.png" id="1_8lshi"]
+[ext_resource type="Texture2D" uid="uid://k41e8vgwcyc6" path="res://shared/art/bullets/star_cyan.png" id="1_8lshi"]
 
 [resource]
 animations = [{

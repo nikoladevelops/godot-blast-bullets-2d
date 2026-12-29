@@ -1,13 +1,13 @@
-[gd_resource type="BulletSoundData2D" format=3]
+[gd_resource type="BulletSoundData2D" format=3 uid="uid://kbwtvsbat6w6"]
 
-[ext_resource type="AudioStream" path="res://shared/sound/enemy_hit_01.wav" id="1_63inm"]
-[ext_resource type="AudioStream" path="res://shared/sound/enemy_hit_02.wav" id="2_d5rwf"]
-[ext_resource type="AudioStream" path="res://shared/sound/enemy_hit_03.wav" id="3_37ofu"]
-[ext_resource type="AudioStream" path="res://shared/sound/enemy_hit_04.wav" id="4_a37ic"]
+[ext_resource type="AudioStream" uid="uid://dvqt2kovgf2ir" path="res://shared/sound/enemy_hit_01.wav" id="1_63inm"]
+[ext_resource type="AudioStream" uid="uid://3hbgnu67rvyb" path="res://shared/sound/enemy_hit_02.wav" id="2_d5rwf"]
+[ext_resource type="AudioStream" uid="uid://8g7wanppnm45" path="res://shared/sound/enemy_hit_03.wav" id="3_37ofu"]
+[ext_resource type="AudioStream" uid="uid://c3elq2p4ylw1r" path="res://shared/sound/enemy_hit_04.wav" id="4_a37ic"]
 
 [resource]
 trigger = 13
-streams = Array[AudioStream]([ExtResource("1_63inm"), ExtResource("2_d5rwf"), ExtResource("3_37ofu"), ExtResource("4_a37ic")])
+streams = [ExtResource("1_63inm"), ExtResource("2_d5rwf"), ExtResource("3_37ofu"), ExtResource("4_a37ic")]
 stream_mode = 3
 volume_db = -9.0
 random_pitch = 1.06

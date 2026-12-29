@@ -1,41 +1,60 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cc0p5o20axmlv"]
 
-[ext_resource type="Script" path="res://examples/22_y_sorting.gd" id="e1"]
+[ext_resource type="Script" uid="uid://biwonoqc5wvu6" path="res://examples/22_y_sorting.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/grove_walker.tscn" id="e5"]
-[ext_resource type="PackedScene" path="res://examples/actors/grove_crystal.tscn" id="t1"]
-[ext_resource type="PackedScene" path="res://examples/actors/grove_crystal_violet.tscn" id="v1"]
-[ext_resource type="PackedScene" path="res://examples/actors/grove_pillar.tscn" id="p1"]
-[ext_resource type="Texture2D" path="res://shared/art/grove/caster.png" id="e6"]
-[ext_resource type="Texture2D" path="res://shared/art/grove/shadow.png" id="e7"]
+[ext_resource type="Texture2D" uid="uid://brawvs3mwb7fp" path="res://shared/art/grove/caster.png" id="e6"]
+[ext_resource type="Texture2D" uid="uid://dy62woycqa8ws" path="res://shared/art/grove/shadow.png" id="e7"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e8"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e9"]
-[ext_resource type="BulletLook2D" path="res://shared/kit/looks/fireball_twilight.tres" id="l1"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_cyan.tres" id="f1"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_amber.tres" id="f2"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="f3"]
+[ext_resource type="BulletLook2D" uid="uid://6qdb6883hvya" path="res://shared/kit/looks/fireball_twilight.tres" id="l1"]
+[ext_resource type="PackedScene" path="res://examples/actors/grove_pillar.tscn" id="p1"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_nova.tres" id="s1"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_spread.tres" id="s2"]
+[ext_resource type="PackedScene" path="res://examples/actors/grove_crystal.tscn" id="t1"]
+[ext_resource type="PackedScene" path="res://examples/actors/grove_crystal_violet.tscn" id="v1"]
 
-[sub_resource type="BulletSpeedData2D" id="slow"]
-speed = 260.0
-max_speed = 260.0
-
-[sub_resource type="BulletSpeedData2D" id="quick"]
-speed = 520.0
-max_speed = 520.0
+[sub_resource type="CircleShape2D" id="small"]
+radius = 6.0
 
 [sub_resource type="BulletSpeedData2D" id="lazy"]
 speed = 90.0
 max_speed = 90.0
 
+[sub_resource type="BulletVolleyData2D" id="orb"]
+sprite_frames = ExtResource("f2")
+texture_size = Vector2(20, 20)
+max_life_time = 6.0
+y_sort_offset = 30.0
+scale_in_sec = 0.3
+shared_bullet_speed_data = SubResource("lazy")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("small")
+
 [sub_resource type="CircleShape2D" id="big"]
 radius = 13.0
 
-[sub_resource type="CircleShape2D" id="small"]
-radius = 6.0
+[sub_resource type="BulletSpeedData2D" id="slow"]
+speed = 260.0
+max_speed = 260.0
+
+[sub_resource type="BulletVolleyData2D" id="fireball"]
+look = ExtResource("l1")
+texture_size = Vector2(40, 40)
+max_life_time = 4.0
+y_sort_offset = 30.0
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("slow")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("big")
+bullet_max_collision_count = 3
 
 [sub_resource type="EffectLayerData2D" id="spark"]
 trigger = 9
@@ -45,213 +64,186 @@ y_sort_offset = 30.0
 scale = Vector2(0.45, 0.45)
 randomize_rotation = true
 
-[sub_resource type="BulletVolleyData2D" id="fireball"]
-look = ExtResource("l1")
-texture_size = Vector2(40, 40)
-y_sort_offset = 30.0
-max_life_time = 4.0
-scale_in_sec = 0.15
-shared_bullet_speed_data = SubResource("slow")
-collision_layer = 0
-collision_mask = 4
-collision_shape = SubResource("big")
-bullet_max_collision_count = 3
+[sub_resource type="BulletSpeedData2D" id="quick"]
+speed = 520.0
+max_speed = 520.0
 
 [sub_resource type="BulletVolleyData2D" id="dart"]
 sprite_frames = ExtResource("f1")
 texture_size = Vector2(30, 30)
 y_sort_offset = 30.0
-effect_layers = Array[EffectLayerData2D]([SubResource("spark")])
-max_life_time = 2.0
 shared_bullet_speed_data = SubResource("quick")
 collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("small")
-
-[sub_resource type="BulletVolleyData2D" id="orb"]
-sprite_frames = ExtResource("f2")
-texture_size = Vector2(20, 20)
-y_sort_offset = 30.0
-max_life_time = 6.0
-scale_in_sec = 0.3
-shared_bullet_speed_data = SubResource("lazy")
-collision_layer = 0
-collision_mask = 4
-collision_shape = SubResource("small")
+effect_layers = Array[EffectLayerData2D]([SubResource("spark")])
 
 [sub_resource type="LaserLightning2D" id="arc"]
 
 [sub_resource type="LaserData2D" id="beam"]
 length = 620.0
-width = 12.0
 charge_sec = 0.0
 grow_sec = 0.06
 active_sec = 0.55
-fade_sec = 0.2
-y_sort_offset = 30.0
 collision_mask = 4
 collide_with_bodies = false
 hit_interval_sec = 0.12
 lightning = SubResource("arc")
+y_sort_offset = 30.0
 
-[node name="YSorting" type="Node2D"]
+[node name="YSorting" type="Node2D" unique_id=2102915131]
 script = ExtResource("e1")
 title = "22  Y-Sorting"
 tip = "Top-down worlds: every shot passes behind what stands in front of it. The Grove has Y Sort Enabled on, the factory's Y-Sorting group names it. Fireballs, darts, their sparks and the arc (cut where it passes a trunk) are sorted by the ground below them (Y Sort Offset). Tab shows it without."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1955699128 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=1514395030 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=569955911 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=437735198]
 y_sort_bullets = true
 y_sort_root = NodePath("../Grove")
 
-[node name="Ground" type="Polygon2D" parent="."]
+[node name="Ground" type="Polygon2D" parent="." unique_id=1434377323]
 z_index = -2
 color = Color(0.13, 0.19, 0.3, 0.9)
 polygon = PackedVector2Array(-400, 170, 1600, 170, 1600, 900, -400, 900)
 
-[node name="Grove" type="Node2D" parent="."]
+[node name="Grove" type="Node2D" parent="." unique_id=2132656326]
 y_sort_enabled = true
 
-[node name="Crystal1" parent="Grove" instance=ExtResource("t1")]
+[node name="Crystal1" parent="Grove" unique_id=1088902198 instance=ExtResource("t1")]
 position = Vector2(150, 300)
 
-[node name="Violet1" parent="Grove" instance=ExtResource("v1")]
+[node name="Violet1" parent="Grove" unique_id=458579977 instance=ExtResource("v1")]
 position = Vector2(300, 250)
 
-[node name="Crystal2" parent="Grove" instance=ExtResource("t1")]
+[node name="Crystal2" parent="Grove" unique_id=649719265 instance=ExtResource("t1")]
 position = Vector2(330, 470)
 
-[node name="Violet2" parent="Grove" instance=ExtResource("v1")]
+[node name="Violet2" parent="Grove" unique_id=2003440024 instance=ExtResource("v1")]
 position = Vector2(400, 385)
 
-[node name="Pillar1" parent="Grove" instance=ExtResource("p1")]
+[node name="Pillar1" parent="Grove" unique_id=1285993794 instance=ExtResource("p1")]
 position = Vector2(470, 330)
 
-[node name="Crystal3" parent="Grove" instance=ExtResource("t1")]
-position = Vector2(560, 235)
-
-[node name="Violet3" parent="Grove" instance=ExtResource("v1")]
-position = Vector2(700, 300)
-
-[node name="Crystal4" parent="Grove" instance=ExtResource("t1")]
-position = Vector2(860, 240)
-
-[node name="Pillar2" parent="Grove" instance=ExtResource("p1")]
-position = Vector2(760, 470)
-
-[node name="Violet4" parent="Grove" instance=ExtResource("v1")]
-position = Vector2(930, 400)
-
-[node name="Crystal5" parent="Grove" instance=ExtResource("t1")]
-position = Vector2(1030, 540)
-
-[node name="Violet5" parent="Grove" instance=ExtResource("v1")]
-position = Vector2(1060, 270)
-
-[node name="Crystal6" parent="Grove" instance=ExtResource("t1")]
-position = Vector2(690, 615)
-
-[node name="Violet6" parent="Grove" instance=ExtResource("v1")]
-position = Vector2(440, 585)
-
-[node name="Crystal7" parent="Grove" instance=ExtResource("t1")]
-position = Vector2(880, 610)
-
-[node name="Walker1" parent="Grove" instance=ExtResource("e5")]
-position = Vector2(230, 360)
-orbit = Vector2(110, 70)
-orbit_speed = 0.8
-
-[node name="Walker2" parent="Grove" instance=ExtResource("e5")]
-position = Vector2(420, 300)
-orbit = Vector2(120, 60)
-orbit_speed = -0.7
-
-[node name="Walker3" parent="Grove" instance=ExtResource("e5")]
-position = Vector2(640, 380)
-orbit = Vector2(130, 90)
-orbit_speed = 0.6
-
-[node name="Walker4" parent="Grove" instance=ExtResource("e5")]
-position = Vector2(840, 330)
-orbit = Vector2(120, 80)
-orbit_speed = -0.8
-
-[node name="Walker5" parent="Grove" instance=ExtResource("e5")]
-position = Vector2(960, 500)
-orbit = Vector2(90, 70)
-orbit_speed = 0.9
-
-[node name="Walker6" parent="Grove" instance=ExtResource("e5")]
-position = Vector2(300, 560)
-orbit = Vector2(110, 50)
-orbit_speed = 0.7
-
-[node name="Walker7" parent="Grove" instance=ExtResource("e5")]
-position = Vector2(740, 570)
-orbit = Vector2(120, 50)
-orbit_speed = -0.7
-
-[node name="Caster" type="Node2D" parent="Grove"]
-position = Vector2(576, 500)
-
-[node name="Shadow" type="Sprite2D" parent="Grove/Caster"]
-z_index = -1
-scale = Vector2(0.26, 0.26)
-texture = ExtResource("e7")
-
-[node name="Body" type="Sprite2D" parent="Grove/Caster"]
-scale = Vector2(0.36, 0.36)
-texture = ExtResource("e6")
-offset = Vector2(0, -104)
-
-[node name="Hand" type="Node2D" parent="Grove/Caster"]
-position = Vector2(0, -30)
-
-[node name="Fireball" type="BulletSpawner2D" parent="Grove/Caster/Hand"]
-spawn_data = SubResource("fireball")
-pattern_source = 4
-helper_bullets_amount = 1
-helper_fan_direction_angle = 0.0
-shoot_interval_sec = 0.5
-shooting_enabled = false
-sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("s1")])
-
-[node name="Darts" type="BulletSpawner2D" parent="Grove/Caster/Hand"]
-spawn_data = SubResource("dart")
-pattern_source = 4
-helper_bullets_amount = 5
-helper_fan_direction_angle = 0.0
-helper_fan_spread = 0.6
-shoot_interval_sec = 0.25
-shooting_enabled = false
-sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("s2")])
-
-[node name="Arc" type="LaserSpawner2D" parent="Grove/Caster/Hand"]
-laser_data = SubResource("beam")
-pattern_source = 4
-helper_bullets_amount = 1
-helper_fan_direction_angle = 0.0
-shoot_interval_sec = 1.0
-shooting_enabled = false
-
-[node name="Lantern" type="BulletSpawner2D" parent="Grove/Pillar1"]
-position = Vector2(0, -30)
+[node name="Lantern" type="BulletSpawner2D" parent="Grove/Pillar1" unique_id=514118037]
 spawn_data = SubResource("orb")
 pattern_source = 3
 helper_bullets_amount = 18
 helper_ring_radius = 18.0
+shoot_interval_sec = 0.9
 spin_enabled = true
 spin_speed_deg_per_sec = 20.0
-shoot_interval_sec = 0.9
+position = Vector2(0, -30)
 
-[node name="LiveInspector" parent="." instance=ExtResource("e8")]
+[node name="Crystal3" parent="Grove" unique_id=864899776 instance=ExtResource("t1")]
+position = Vector2(560, 235)
 
-[node name="HUD" parent="." instance=ExtResource("e9")]
+[node name="Violet3" parent="Grove" unique_id=618182630 instance=ExtResource("v1")]
+position = Vector2(700, 300)
+
+[node name="Crystal4" parent="Grove" unique_id=1870684237 instance=ExtResource("t1")]
+position = Vector2(860, 240)
+
+[node name="Pillar2" parent="Grove" unique_id=1489496742 instance=ExtResource("p1")]
+position = Vector2(760, 470)
+
+[node name="Violet4" parent="Grove" unique_id=2061637506 instance=ExtResource("v1")]
+position = Vector2(930, 400)
+
+[node name="Crystal5" parent="Grove" unique_id=270588801 instance=ExtResource("t1")]
+position = Vector2(1030, 540)
+
+[node name="Violet5" parent="Grove" unique_id=720611625 instance=ExtResource("v1")]
+position = Vector2(1060, 270)
+
+[node name="Crystal6" parent="Grove" unique_id=549258609 instance=ExtResource("t1")]
+position = Vector2(690, 615)
+
+[node name="Violet6" parent="Grove" unique_id=1188260375 instance=ExtResource("v1")]
+position = Vector2(440, 585)
+
+[node name="Crystal7" parent="Grove" unique_id=734548440 instance=ExtResource("t1")]
+position = Vector2(880, 610)
+
+[node name="Walker1" parent="Grove" unique_id=1617183265 instance=ExtResource("e5")]
+position = Vector2(230, 360)
+orbit = Vector2(110, 70)
+
+[node name="Walker2" parent="Grove" unique_id=613062268 instance=ExtResource("e5")]
+position = Vector2(420, 300)
+orbit = Vector2(120, 60)
+orbit_speed = -0.7
+
+[node name="Walker3" parent="Grove" unique_id=519372862 instance=ExtResource("e5")]
+position = Vector2(640, 380)
+orbit = Vector2(130, 90)
+orbit_speed = 0.6
+
+[node name="Walker4" parent="Grove" unique_id=1819978590 instance=ExtResource("e5")]
+position = Vector2(840, 330)
+orbit = Vector2(120, 80)
+orbit_speed = -0.8
+
+[node name="Walker5" parent="Grove" unique_id=799450496 instance=ExtResource("e5")]
+position = Vector2(960, 500)
+orbit = Vector2(90, 70)
+orbit_speed = 0.9
+
+[node name="Walker6" parent="Grove" unique_id=1242540475 instance=ExtResource("e5")]
+position = Vector2(300, 560)
+orbit = Vector2(110, 50)
+orbit_speed = 0.7
+
+[node name="Walker7" parent="Grove" unique_id=918336722 instance=ExtResource("e5")]
+position = Vector2(740, 570)
+orbit = Vector2(120, 50)
+orbit_speed = -0.7
+
+[node name="Caster" type="Node2D" parent="Grove" unique_id=1151749872]
+position = Vector2(576, 500)
+
+[node name="Shadow" type="Sprite2D" parent="Grove/Caster" unique_id=1832096230]
+z_index = -1
+scale = Vector2(0.26, 0.26)
+texture = ExtResource("e7")
+
+[node name="Body" type="Sprite2D" parent="Grove/Caster" unique_id=915996484]
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("e6")
+offset = Vector2(0, -104)
+
+[node name="Hand" type="Node2D" parent="Grove/Caster" unique_id=1970556663]
+position = Vector2(0, -30)
+
+[node name="Fireball" type="BulletSpawner2D" parent="Grove/Caster/Hand" unique_id=106197131]
+spawn_data = SubResource("fireball")
+pattern_source = 4
+helper_bullets_amount = 1
+shooting_enabled = false
+shoot_interval_sec = 0.5
+sound_enabled = true
+sound_effects = [ExtResource("s1")]
+
+[node name="Darts" type="BulletSpawner2D" parent="Grove/Caster/Hand" unique_id=486055429]
+spawn_data = SubResource("dart")
+pattern_source = 4
+helper_bullets_amount = 5
+helper_fan_spread = 0.6
+shooting_enabled = false
+shoot_interval_sec = 0.25
+sound_enabled = true
+sound_effects = [ExtResource("s2")]
+
+[node name="Arc" type="LaserSpawner2D" parent="Grove/Caster/Hand" unique_id=1817411367]
+laser_data = SubResource("beam")
+pattern_source = 4
+helper_bullets_amount = 1
+shooting_enabled = false
+
+[node name="LiveInspector" parent="." unique_id=1549076992 instance=ExtResource("e8")]
+
+[node name="HUD" parent="." unique_id=911461792 instance=ExtResource("e9")]

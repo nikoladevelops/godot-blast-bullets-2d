@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://dmke3331rlr78"]
 
-[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_01.png" id="1_vlyhm"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_02.png" id="2_bokxe"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_03.png" id="3_ykaat"]
-[ext_resource type="Texture2D" path="res://shared/art/bosses/warden_04.png" id="4_3prqp"]
+[ext_resource type="Texture2D" uid="uid://clxt05toiwtvf" path="res://shared/art/bosses/warden_01.png" id="1_vlyhm"]
+[ext_resource type="Texture2D" uid="uid://s7vrrre87w0f" path="res://shared/art/bosses/warden_02.png" id="2_bokxe"]
+[ext_resource type="Texture2D" uid="uid://bfxulc4em6bqh" path="res://shared/art/bosses/warden_03.png" id="3_ykaat"]
+[ext_resource type="Texture2D" uid="uid://cko7m84bhffcx" path="res://shared/art/bosses/warden_04.png" id="4_3prqp"]
 
 [resource]
 animations = [{

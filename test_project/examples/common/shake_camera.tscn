@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cc7286sh1btau"]
 
-[ext_resource type="Script" path="res://examples/common/shake_camera.gd" id="1"]
+[ext_resource type="Script" uid="uid://bq6ferphlj5gj" path="res://examples/common/shake_camera.gd" id="1"]
 
-[node name="ShakeCamera" type="Camera2D"]
+[node name="ShakeCamera" type="Camera2D" unique_id=421727226]
 anchor_mode = 0
 process_callback = 0
 script = ExtResource("1")

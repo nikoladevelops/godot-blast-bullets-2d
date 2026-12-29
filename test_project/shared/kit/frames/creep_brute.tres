@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://c5nsr81so8j6t"]
 
-[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_01.png" id="1_ok3nc"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_02.png" id="2_h77mt"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_03.png" id="3_7spt8"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/brute_04.png" id="4_nipmm"]
+[ext_resource type="Texture2D" uid="uid://c3llibj7di0w5" path="res://shared/art/creeps/brute_01.png" id="1_ok3nc"]
+[ext_resource type="Texture2D" uid="uid://dsx3xqd1gnvyf" path="res://shared/art/creeps/brute_02.png" id="2_h77mt"]
+[ext_resource type="Texture2D" uid="uid://b85eggsmu2xri" path="res://shared/art/creeps/brute_03.png" id="3_7spt8"]
+[ext_resource type="Texture2D" uid="uid://ce5n2rfbpivij" path="res://shared/art/creeps/brute_04.png" id="4_nipmm"]
 
 [resource]
 animations = [{

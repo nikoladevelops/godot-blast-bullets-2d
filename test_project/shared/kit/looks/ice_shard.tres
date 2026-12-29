@@ -1,4 +1,4 @@
-[gd_resource type="BulletLook2D" format=3]
+[gd_resource type="BulletLook2D" format=3 uid="uid://dablxw6y8lnim"]
 
 [sub_resource type="Gradient" id="Gradient_rimqp"]
 colors = PackedColorArray(0.8, 0.95, 1, 0.5, 0.1, 0.35, 1, 0)

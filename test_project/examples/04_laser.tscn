@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bp871xjcgkpjk"]
 
-[ext_resource type="Script" path="res://examples/04_laser.gd" id="e1"]
+[ext_resource type="Script" uid="uid://cm8m2ulixa5jt" path="res://examples/04_laser.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -25,13 +25,13 @@ scale = Vector2(0.9, 0.9)
 frames = ExtResource("e7")
 scale = Vector2(0.7, 0.7)
 
-[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_3"]
-frames = ExtResource("e7")
-scale = Vector2(0.4, 0.4)
-
 [sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_4"]
 frames = ExtResource("e8")
 scale = Vector2(0.9, 0.9)
+
+[sub_resource type="LaserSpriteLook2D" id="LaserSpriteLook2D_3"]
+frames = ExtResource("e7")
+scale = Vector2(0.4, 0.4)
 
 [sub_resource type="LaserData2D" id="LaserData2D_5"]
 length = 900.0
@@ -55,40 +55,40 @@ muzzle_look = SubResource("LaserSpriteLook2D_2")
 tip_look = SubResource("LaserSpriteLook2D_3")
 pierce_look = SubResource("LaserSpriteLook2D_4")
 
-[node name="Laser" type="Node2D"]
+[node name="Laser" type="Node2D" unique_id=2003536198]
 script = ExtResource("e1")
 title = "04  Laser"
 tip = "Lancer/Laser is a LaserSpawner2D. The beam charges (a thin warning line), fires, then sweeps: stay out of it. Its LaserData2D holds the phases, the sweep and the looks."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=756709753 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=1574441507 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=997239955 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1745252898]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1269565127 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Lancer" type="Node2D" parent="."]
+[node name="Lancer" type="Node2D" parent="." unique_id=199880344]
 position = Vector2(576, 120)
 
-[node name="Ship" type="AnimatedSprite2D" parent="Lancer"]
+[node name="Ship" type="AnimatedSprite2D" parent="Lancer" unique_id=390855782]
 scale = Vector2(0.42, 0.42)
 sprite_frames = ExtResource("e6")
 autoplay = "default"
 
-[node name="Laser" type="LaserSpawner2D" parent="Lancer"]
-position = Vector2(0, 34)
+[node name="Laser" type="LaserSpawner2D" parent="Lancer" unique_id=824798718]
 laser_data = SubResource("LaserData2D_5")
 pattern_source = 4
 helper_bullets_amount = 1
 helper_fan_direction_angle = 1.5707964
 shoot_interval_sec = 4.2
 sound_enabled = true
-sound_effects = Array[LaserSoundData2D]([ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14")])
+sound_effects = [ExtResource("e11"), ExtResource("e12"), ExtResource("e13"), ExtResource("e14")]
+position = Vector2(0, 34)
 
-[node name="LiveInspector" parent="." instance=ExtResource("e15")]
+[node name="LiveInspector" parent="." unique_id=1699675445 instance=ExtResource("e15")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=551911633 instance=ExtResource("hud_scene")]

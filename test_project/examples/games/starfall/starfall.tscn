@@ -1,57 +1,55 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c3a6mqeaon1xa"]
 
-[ext_resource type="Script" path="res://examples/games/starfall/starfall.gd" id="e1"]
+[ext_resource type="PackedScene" uid="uid://c46p3k0yeoer8" path="res://examples/common/ui/card.tscn" id="card_scene"]
+[ext_resource type="Script" uid="uid://bg8txlhm8677t" path="res://examples/games/starfall/starfall.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
-[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
-[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
-[ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
-[ext_resource type="AudioStream" path="res://shared/sound/music/starfall.ogg" id="e6"]
+[ext_resource type="PackedScene" uid="uid://bokqll8dlh75q" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" uid="uid://cc7286sh1btau" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" uid="uid://5in0tgcucwym" path="res://examples/common/player.tscn" id="e5"]
+[ext_resource type="AudioStream" uid="uid://bs8qo8v7nfc8v" path="res://shared/sound/music/starfall.ogg" id="e6"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
-[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
-[ext_resource type="PackedScene" path="res://examples/common/ui/card.tscn" id="card_scene"]
-[ext_resource type="PackedScene" path="res://examples/games/common/ui/pause_menu.tscn" id="pause_scene"]
-[ext_resource type="PackedScene" path="res://examples/games/starfall/level.tscn" id="level_scene"]
 [ext_resource type="BulletPickupData2D" path="res://examples/games/common/shooter/gem.tres" id="gem"]
+[ext_resource type="PackedScene" uid="uid://uah685ptkp5g" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
+[ext_resource type="PackedScene" uid="uid://bllafrw3cy0cf" path="res://examples/games/starfall/level.tscn" id="level_scene"]
+[ext_resource type="PackedScene" uid="uid://dtt7kmdebxxui" path="res://examples/games/common/ui/pause_menu.tscn" id="pause_scene"]
 
-[node name="Starfall" type="Node2D"]
+[node name="Starfall" type="Node2D" unique_id=1230620203]
 script = ExtResource("e1")
-title = "Starfall"
-save_name = "starfall"
-controls = "WASD  move      Shift  focus      Space  fire      1-4  weapon      B  bomb      P  pause"
 gem = ExtResource("gem")
 win_text = "Three bosses down."
+save_name = "starfall"
+controls = "WASD  move      Shift  focus      Space  fire      1-4  weapon      B  bomb      P  pause"
+title = "Starfall"
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=522996716 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=649352184 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=2125078355 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=25189057]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=135060846 instance=ExtResource("e5")]
 position = Vector2(576, 560)
 
-[node name="Enemies" type="Node2D" parent="."]
+[node name="Enemies" type="Node2D" parent="." unique_id=696612918]
 
-[node name="Level" parent="." node_paths=PackedStringArray("enemy_parent") instance=ExtResource("level_scene")]
+[node name="Level" parent="." unique_id=2128515552 node_paths=PackedStringArray("enemy_parent") instance=ExtResource("level_scene")]
 enemy_parent = NodePath("../Enemies")
 
-[node name="LiveInspector" parent="." instance=ExtResource("e7")]
+[node name="LiveInspector" parent="." unique_id=2116660699 instance=ExtResource("e7")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1510102794 instance=ExtResource("hud_scene")]
 
-[node name="TitleCard" parent="HUD" instance=ExtResource("card_scene")]
+[node name="TitleCard" parent="HUD" unique_id=1877985174 instance=ExtResource("card_scene")]
 title = "STARFALL"
 body = "Three stages, three bosses. Brush past bullets to graze them for score.
 B is a bomb: every bullet turns into gems. Shift slows you and shows your hitbox."
-extra = "Best  0"
-keys = "Space or click  start"
 
-[node name="PauseMenu" parent="." node_paths=PackedStringArray("game") instance=ExtResource("pause_scene")]
+[node name="PauseMenu" parent="." unique_id=224611561 node_paths=PackedStringArray("game") instance=ExtResource("pause_scene")]
 game = NodePath("..")
 
-[node name="Music" type="AudioStreamPlayer" parent="."]
+[node name="Music" type="AudioStreamPlayer" parent="." unique_id=1701616089]
 process_mode = 3
 stream = ExtResource("e6")
 volume_db = -15.0

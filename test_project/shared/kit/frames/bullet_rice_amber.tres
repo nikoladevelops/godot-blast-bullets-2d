@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://b6vfsllj6vepq"]
 
-[ext_resource type="Texture2D" path="res://shared/art/bullets/rice_amber.png" id="1_f1s8k"]
+[ext_resource type="Texture2D" uid="uid://c10s0rreym44t" path="res://shared/art/bullets/rice_amber.png" id="1_f1s8k"]
 
 [resource]
 animations = [{

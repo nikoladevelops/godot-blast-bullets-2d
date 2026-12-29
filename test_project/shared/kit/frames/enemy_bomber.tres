@@ -1,13 +1,13 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://t5owfjs6sry7"]
 
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_01.png" id="1_pslhl"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_02.png" id="2_rg5qi"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_03.png" id="3_vtpgh"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_04.png" id="4_ekh0x"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_05.png" id="5_y75cr"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_06.png" id="6_q27ia"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_07.png" id="7_34kde"]
-[ext_resource type="Texture2D" path="res://shared/art/enemy_bomber/bomber_08.png" id="8_u2tff"]
+[ext_resource type="Texture2D" uid="uid://bffbk6t4onn5x" path="res://shared/art/enemy_bomber/bomber_01.png" id="1_pslhl"]
+[ext_resource type="Texture2D" uid="uid://c3tafsc4fwguo" path="res://shared/art/enemy_bomber/bomber_02.png" id="2_rg5qi"]
+[ext_resource type="Texture2D" uid="uid://b3xcihgu234e0" path="res://shared/art/enemy_bomber/bomber_03.png" id="3_vtpgh"]
+[ext_resource type="Texture2D" uid="uid://63of2fxe74mh" path="res://shared/art/enemy_bomber/bomber_04.png" id="4_ekh0x"]
+[ext_resource type="Texture2D" uid="uid://cwx55mbds7lke" path="res://shared/art/enemy_bomber/bomber_05.png" id="5_y75cr"]
+[ext_resource type="Texture2D" uid="uid://bjlk8rspouodp" path="res://shared/art/enemy_bomber/bomber_06.png" id="6_q27ia"]
+[ext_resource type="Texture2D" uid="uid://3jy4mgsjnbgp" path="res://shared/art/enemy_bomber/bomber_07.png" id="7_34kde"]
+[ext_resource type="Texture2D" uid="uid://b3pjofoadx5l6" path="res://shared/art/enemy_bomber/bomber_08.png" id="8_u2tff"]
 
 [resource]
 animations = [{

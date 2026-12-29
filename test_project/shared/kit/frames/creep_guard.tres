@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://berimg5bt37ub"]
 
-[ext_resource type="Texture2D" path="res://shared/art/creeps/guard_01.png" id="1_lv7kj"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/guard_02.png" id="2_gd8fw"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/guard_03.png" id="3_24ibi"]
-[ext_resource type="Texture2D" path="res://shared/art/creeps/guard_04.png" id="4_y0ohc"]
+[ext_resource type="Texture2D" uid="uid://cmfojw5d3igbm" path="res://shared/art/creeps/guard_01.png" id="1_lv7kj"]
+[ext_resource type="Texture2D" uid="uid://cxvhtxmirik1q" path="res://shared/art/creeps/guard_02.png" id="2_gd8fw"]
+[ext_resource type="Texture2D" uid="uid://cq0jo32kbw4ix" path="res://shared/art/creeps/guard_03.png" id="3_24ibi"]
+[ext_resource type="Texture2D" uid="uid://dyi4lo5ea2kxn" path="res://shared/art/creeps/guard_04.png" id="4_y0ohc"]
 
 [resource]
 animations = [{

@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bj3hs2inso41p"]
 
-[ext_resource type="Script" path="res://examples/21_escorts.gd" id="e1"]
+[ext_resource type="Script" uid="uid://crri8n1uksco4" path="res://examples/21_escorts.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
-[ext_resource type="Texture2D" path="res://shared/art/towers/pad.png" id="e6"]
+[ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="e6"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e8"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_nova.tres" id="e9"]
@@ -20,26 +20,12 @@
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/moon.tres" id="l9"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/stardust.tres" id="l10"]
 
-[sub_resource type="BulletSpeedData2D" id="slow"]
-speed = 170.0
-max_speed = 170.0
-
-[sub_resource type="BulletSpeedData2D" id="quick"]
-speed = 420.0
-max_speed = 420.0
-
-[sub_resource type="BulletSpeedData2D" id="fast"]
-speed = 760.0
-max_speed = 760.0
-
 [sub_resource type="CircleShape2D" id="big"]
 radius = 14.0
 
-[sub_resource type="CircleShape2D" id="small"]
-radius = 7.0
-
-[sub_resource type="CircleShape2D" id="tiny"]
-radius = 4.0
+[sub_resource type="BulletSpeedData2D" id="slow"]
+speed = 170.0
+max_speed = 170.0
 
 [sub_resource type="BulletVolleyData2D" id="shard"]
 look = ExtResource("l1")
@@ -51,6 +37,19 @@ collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("big")
 
+[sub_resource type="BulletEscort2D" id="swarm"]
+spin_speed_degrees = 170.0
+hunt_group = &"enemy"
+hunt_range = 170.0
+hunt_radius = 62.0
+
+[sub_resource type="CircleShape2D" id="small"]
+radius = 7.0
+
+[sub_resource type="BulletSpeedData2D" id="quick"]
+speed = 420.0
+max_speed = 420.0
+
 [sub_resource type="BulletVolleyData2D" id="splinter"]
 look = ExtResource("l2")
 texture_size = Vector2(22, 22)
@@ -61,6 +60,17 @@ collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("small")
 
+[sub_resource type="BulletEmitterData2D" id="needle_timing"]
+interval_sec = 0.45
+start_delay_sec = 0.5
+
+[sub_resource type="CircleShape2D" id="tiny"]
+radius = 4.0
+
+[sub_resource type="BulletSpeedData2D" id="fast"]
+speed = 760.0
+max_speed = 760.0
+
 [sub_resource type="BulletVolleyData2D" id="needle"]
 look = ExtResource("l3")
 texture_size = Vector2(16, 16)
@@ -69,16 +79,6 @@ shared_bullet_speed_data = SubResource("fast")
 collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("tiny")
-
-[sub_resource type="BulletEmitterData2D" id="needle_timing"]
-interval_sec = 0.45
-start_delay_sec = 0.5
-
-[sub_resource type="BulletEscort2D" id="swarm"]
-spin_speed_degrees = 170.0
-hunt_group = &"enemy"
-hunt_range = 170.0
-hunt_radius = 62.0
 
 [sub_resource type="BulletVolleyData2D" id="fireball"]
 look = ExtResource("l4")
@@ -90,18 +90,6 @@ collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("big")
 
-[sub_resource type="BulletVolleyData2D" id="flame"]
-look = ExtResource("l5")
-texture_size = Vector2(26, 26)
-max_life_time = 3.0
-scale_in_sec = 0.3
-shared_bullet_speed_data = SubResource("quick")
-homing_take_control_of_texture_rotation = true
-homing_smoothing = 9.0
-collision_layer = 0
-collision_mask = 4
-collision_shape = SubResource("small")
-
 [sub_resource type="BulletEscort2D" id="dive"]
 spin_speed_degrees = 260.0
 pulse_amount = 0.25
@@ -110,6 +98,18 @@ when_leader_ends = 1
 hunt_group = &"enemy"
 hunt_range = 210.0
 hunt_style = 1
+
+[sub_resource type="BulletVolleyData2D" id="flame"]
+look = ExtResource("l5")
+texture_size = Vector2(26, 26)
+max_life_time = 3.0
+scale_in_sec = 0.3
+shared_bullet_speed_data = SubResource("quick")
+homing_smoothing = 9.0
+homing_take_control_of_texture_rotation = true
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("small")
 
 [sub_resource type="BulletVolleyData2D" id="ball"]
 look = ExtResource("l6")
@@ -121,22 +121,21 @@ collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("big")
 
-[sub_resource type="BulletVolleyData2D" id="electron"]
-look = ExtResource("l7")
-texture_size = Vector2(20, 20)
-max_life_time = 2.0
-shared_bullet_speed_data = SubResource("quick")
-collision_layer = 0
-collision_mask = 4
-collision_shape = SubResource("small")
-bullet_max_collision_count = 0
-
 [sub_resource type="BulletEscort2D" id="atom"]
 spin_speed_degrees = 420.0
 turn_with_leader = false
 flatness = 0.72
 tilt_step_degrees = 60.0
 when_leader_ends = 1
+
+[sub_resource type="BulletVolleyData2D" id="electron"]
+look = ExtResource("l7")
+texture_size = Vector2(20, 20)
+shared_bullet_speed_data = SubResource("quick")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("small")
+bullet_max_collision_count = 0
 
 [sub_resource type="BulletVolleyData2D" id="sun"]
 look = ExtResource("l8")
@@ -147,6 +146,10 @@ shared_bullet_speed_data = SubResource("slow")
 collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("big")
+
+[sub_resource type="BulletEscort2D" id="planet_orbit"]
+spin_speed_degrees = 90.0
+when_leader_ends = 1
 
 [sub_resource type="BulletVolleyData2D" id="planet"]
 look = ExtResource("l9")
@@ -159,6 +162,10 @@ collision_mask = 4
 collision_shape = SubResource("small")
 bullet_max_collision_count = 3
 
+[sub_resource type="BulletEscort2D" id="moon_orbit"]
+spin_speed_degrees = -300.0
+when_leader_ends = 1
+
 [sub_resource type="BulletVolleyData2D" id="moon"]
 look = ExtResource("l10")
 texture_size = Vector2(13, 13)
@@ -169,54 +176,46 @@ collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("tiny")
 
-[sub_resource type="BulletEscort2D" id="planet_orbit"]
-spin_speed_degrees = 90.0
-when_leader_ends = 1
-
-[sub_resource type="BulletEscort2D" id="moon_orbit"]
-spin_speed_degrees = -300.0
-when_leader_ends = 1
-
-[node name="Escorts" type="Node2D"]
+[node name="Escorts" type="Node2D" unique_id=1071249143]
 script = ExtResource("e1")
 title = "21  Escorts"
 tip = "Bullets that fly around other bullets. Every spell is a spawner whose Escorts group names a second one: its pattern circles each shot. The ice splinters shoot needles, break away to circle the first drone they find and come back. No code."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=523265089 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=335248948 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=1098438438 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=754378717]
 
-[node name="Drones" type="Node2D" parent="."]
+[node name="Drones" type="Node2D" parent="." unique_id=923136124]
 
-[node name="Drone1" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone1" parent="Drones" unique_id=1142653478 instance=ExtResource("e5")]
 position = Vector2(230, 250)
 
-[node name="Drone2" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone2" parent="Drones" unique_id=151837035 instance=ExtResource("e5")]
 position = Vector2(430, 150)
 
-[node name="Drone3" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone3" parent="Drones" unique_id=450819451 instance=ExtResource("e5")]
 position = Vector2(600, 270)
 
-[node name="Drone4" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone4" parent="Drones" unique_id=1506912392 instance=ExtResource("e5")]
 position = Vector2(780, 160)
 
-[node name="Drone5" parent="Drones" instance=ExtResource("e5")]
+[node name="Drone5" parent="Drones" unique_id=880737961 instance=ExtResource("e5")]
 position = Vector2(950, 260)
 
-[node name="WandBase" type="Sprite2D" parent="."]
+[node name="WandBase" type="Sprite2D" parent="." unique_id=1817356438]
 position = Vector2(576, 490)
 scale = Vector2(0.4, 0.4)
 texture = ExtResource("e6")
 
-[node name="Wand" type="Node2D" parent="."]
+[node name="Wand" type="Node2D" parent="." unique_id=1072306541]
 position = Vector2(576, 490)
 rotation = -1.5707964
 
-[node name="IceSwarm" type="BulletSpawner2D" parent="Wand"]
+[node name="IceSwarm" type="BulletSpawner2D" parent="Wand" unique_id=364676136]
 spawn_data = SubResource("shard")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -226,9 +225,9 @@ escorts_enabled = true
 escorts = SubResource("swarm")
 escorts_spawner_path = NodePath("Splinters")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e9")])
+sound_effects = [ExtResource("e9")]
 
-[node name="Splinters" type="BulletSpawner2D" parent="Wand/IceSwarm"]
+[node name="Splinters" type="BulletSpawner2D" parent="Wand/IceSwarm" unique_id=232224712]
 spawn_data = SubResource("splinter")
 pattern_source = 3
 helper_bullets_amount = 5
@@ -238,67 +237,65 @@ emitter_enabled = true
 emitter = SubResource("needle_timing")
 emitter_spawner_path = NodePath("../Needles")
 
-[node name="Needles" type="BulletSpawner2D" parent="Wand/IceSwarm"]
+[node name="Needles" type="BulletSpawner2D" parent="Wand/IceSwarm" unique_id=1700607657]
 spawn_data = SubResource("needle")
 pattern_source = 7
 helper_bullets_amount = 1
 helper_aimed_target_group = &"enemy"
 shooting_enabled = false
 
-[node name="Fireball" type="BulletSpawner2D" parent="Wand"]
+[node name="Fireball" type="BulletSpawner2D" parent="Wand" unique_id=1982567931]
 spawn_data = SubResource("fireball")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
-shoot_interval_sec = 1.0
 shooting_enabled = false
 escorts_enabled = true
 escorts = SubResource("dive")
 escorts_spawner_path = NodePath("Flames")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e9")])
+sound_effects = [ExtResource("e9")]
 
-[node name="Flames" type="BulletSpawner2D" parent="Wand/Fireball"]
+[node name="Flames" type="BulletSpawner2D" parent="Wand/Fireball" unique_id=1628177090]
 spawn_data = SubResource("flame")
 pattern_source = 3
 helper_bullets_amount = 4
 helper_ring_radius = 42.0
 shooting_enabled = false
 
-[node name="Atom" type="BulletSpawner2D" parent="Wand"]
+[node name="Atom" type="BulletSpawner2D" parent="Wand" unique_id=1275150158]
 spawn_data = SubResource("ball")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
-shoot_interval_sec = 1.0
 shooting_enabled = false
 escorts_enabled = true
 escorts = SubResource("atom")
 escorts_spawner_path = NodePath("Electrons")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e9")])
+sound_effects = [ExtResource("e9")]
 
-[node name="Electrons" type="BulletSpawner2D" parent="Wand/Atom"]
+[node name="Electrons" type="BulletSpawner2D" parent="Wand/Atom" unique_id=96471830]
 spawn_data = SubResource("electron")
 pattern_source = 3
 helper_bullets_amount = 6
 helper_ring_radius = 62.0
 shooting_enabled = false
 
-[node name="SolarSystem" type="BulletSpawner2D" parent="Wand"]
+[node name="SolarSystem" type="BulletSpawner2D" parent="Wand" unique_id=1934117147]
 spawn_data = SubResource("sun")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
-shoot_interval_sec = 1.6
 shooting_enabled = false
+shoot_interval_sec = 1.6
 escorts_enabled = true
 escorts = SubResource("planet_orbit")
 escorts_spawner_path = NodePath("Planets")
 sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e9")])
+sound_effects = [ExtResource("e9")]
 
-[node name="Planets" type="BulletSpawner2D" parent="Wand/SolarSystem"]
+[node name="Planets" type="BulletSpawner2D" parent="Wand/SolarSystem" unique_id=313622430]
 spawn_data = SubResource("planet")
 pattern_source = 3
 helper_bullets_amount = 3
@@ -308,13 +305,13 @@ escorts_enabled = true
 escorts = SubResource("moon_orbit")
 escorts_spawner_path = NodePath("../Moons")
 
-[node name="Moons" type="BulletSpawner2D" parent="Wand/SolarSystem"]
+[node name="Moons" type="BulletSpawner2D" parent="Wand/SolarSystem" unique_id=1297542496]
 spawn_data = SubResource("moon")
 pattern_source = 3
 helper_bullets_amount = 2
 helper_ring_radius = 24.0
 shooting_enabled = false
 
-[node name="LiveInspector" parent="." instance=ExtResource("e7")]
+[node name="LiveInspector" parent="." unique_id=693095716 instance=ExtResource("e7")]
 
-[node name="HUD" parent="." instance=ExtResource("e8")]
+[node name="HUD" parent="." unique_id=358618692 instance=ExtResource("e8")]

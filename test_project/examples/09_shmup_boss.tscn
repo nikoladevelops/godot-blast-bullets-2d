@@ -1,32 +1,32 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cuoroi87khjik"]
 
-[ext_resource type="Script" path="res://examples/09_shmup_boss.gd" id="e1"]
+[ext_resource type="PackedScene" path="res://examples/actors/rage_boss.tscn" id="boss"]
+[ext_resource type="Script" uid="uid://24mvsxm5hslf" path="res://examples/09_shmup_boss.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
-[ext_resource type="PackedScene" path="res://examples/actors/rage_boss.tscn" id="boss"]
 
-[node name="ShmupBoss" type="Node2D"]
+[node name="ShmupBoss" type="Node2D" unique_id=1989139878]
 script = ExtResource("e1")
 title = "09  Shmup boss"
 tip = "Beat the boss: three phases, then it rages. Patterns switch as it sways; every phase has its own bullet colors. Open actors/rage_boss.tscn to see how it is built."
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1775539113 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=2051241963 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=549448726 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=427643356]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=1046100404 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Boss" parent="." instance=ExtResource("boss")]
+[node name="Boss" parent="." unique_id=1344472448 instance=ExtResource("boss")]
 
-[node name="LiveInspector" parent="." instance=ExtResource("e10")]
+[node name="LiveInspector" parent="." unique_id=2075109452 instance=ExtResource("e10")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=1126425588 instance=ExtResource("hud_scene")]

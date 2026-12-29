@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://dh4d0idby3pwr"]
 
-[ext_resource type="Texture2D" path="res://shared/art/pickups/coin.png" id="1_ymkq0"]
+[ext_resource type="Texture2D" uid="uid://begqmu0futjfo" path="res://shared/art/pickups/coin.png" id="1_ymkq0"]
 
 [resource]
 animations = [{

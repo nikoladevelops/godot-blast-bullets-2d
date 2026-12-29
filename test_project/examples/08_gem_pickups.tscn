@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dkcmh0layv5a5"]
 
-[ext_resource type="Script" path="res://examples/08_gem_pickups.gd" id="e1"]
+[ext_resource type="Script" uid="uid://bqg84qufjnafj" path="res://examples/08_gem_pickups.gd" id="e1"]
 [ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
-[ext_resource type="Texture2D" path="res://shared/art/pickups/gem.png" id="e6"]
+[ext_resource type="Texture2D" uid="uid://cc3nf4ac6lffg" path="res://shared/art/pickups/gem.png" id="e6"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/gem.tres" id="e7"]
 [ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/graze_glint.tres" id="e8"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_star_amber.tres" id="e9"]
@@ -17,15 +17,15 @@
 [sub_resource type="BulletPickupData2D" id="BulletPickupData2D_1"]
 texture = ExtResource("e6")
 texture_size = Vector2(30, 30)
-value = 1
+rotation_random_min_degrees = -20.0
+rotation_random_max_degrees = 20.0
 scatter_speed_min = 80.0
 scatter_speed_max = 240.0
 magnet_delay_sec = 0.4
 magnet_acceleration = 2400.0
 magnet_max_speed = 1300.0
 collect_radius = 28.0
-rotation_random_min_degrees = -20.0
-rotation_random_max_degrees = 20.0
+value = 1
 collect_sound = ExtResource("e7")
 collect_effect = ExtResource("e8")
 
@@ -35,12 +35,12 @@ _data = {
 }
 point_count = 2
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_4"]
+radius = 6.0
+
 [sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_3"]
 speed = 150.0
 max_speed = 150.0
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_4"]
-radius = 6.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5"]
 sprite_frames = ExtResource("e9")
@@ -55,57 +55,57 @@ collision_shape = SubResource("CircleShape2D_4")
 [sub_resource type="CircleShape2D" id="CircleShape2D_6"]
 radius = 54.0
 
-[node name="GemPickups" type="Node2D"]
+[node name="GemPickups" type="Node2D" unique_id=1817750321]
 script = ExtResource("e1")
+gem = SubResource("BulletPickupData2D_1")
 title = "08  Gem pickups"
 tip = "Press B: every bullet that can hit you becomes a gem (convert_all_bullets_to_pickups). They burst out, a magnet pulls them in, each one chimes and counts."
-gem = SubResource("BulletPickupData2D_1")
 
-[node name="SpaceBackground" parent="." instance=ExtResource("e2")]
+[node name="SpaceBackground" parent="." unique_id=1458607466 instance=ExtResource("e2")]
 
-[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+[node name="WorldEnvironment" parent="." unique_id=836718019 instance=ExtResource("e3")]
 
-[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+[node name="ShakeCamera" parent="." unique_id=143854633 instance=ExtResource("e4")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1967985529]
 
-[node name="Player" parent="." instance=ExtResource("e5")]
+[node name="Player" parent="." unique_id=124028218 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="StrafePath" type="Path2D" parent="."]
+[node name="StrafePath" type="Path2D" parent="." unique_id=779588200]
 curve = SubResource("Curve2D_2")
 
-[node name="Boss" type="BulletSpawner2D" parent="."]
-position = Vector2(300, 150)
+[node name="Boss" type="BulletSpawner2D" parent="." unique_id=71696073]
 spawn_data = SubResource("BulletVolleyData2D_5")
 pattern_source = 8
 helper_bullets_amount = 30
-helper_flower_petals = 5
 helper_flower_radius = 50.0
+helper_flower_petals = 5
 shoot_interval_sec = 0.7
 spin_enabled = true
 spin_speed_deg_per_sec = 35.0
+sound_enabled = true
+sound_effects = [ExtResource("e10")]
 movement_enabled = true
 movement_path = NodePath("../StrafePath")
+movement_loop_mode = 2
 movement_timing = 1
 movement_speed = 150.0
-movement_loop_mode = 2
 movement_endpoint_pause_sec = 0.4
-sound_enabled = true
-sound_effects = Array[BulletSoundData2D]([ExtResource("e10")])
+position = Vector2(300, 150)
 
-[node name="Ship" type="AnimatedSprite2D" parent="Boss"]
+[node name="Ship" type="AnimatedSprite2D" parent="Boss" unique_id=1494941620]
 scale = Vector2(0.34, 0.34)
 sprite_frames = ExtResource("e11")
 autoplay = "default"
 
-[node name="Hurtbox" type="Area2D" parent="Boss"]
+[node name="Hurtbox" type="Area2D" parent="Boss" unique_id=1893301006]
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox"]
+[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox" unique_id=61578]
 shape = SubResource("CircleShape2D_6")
 
-[node name="LiveInspector" parent="." instance=ExtResource("e12")]
+[node name="LiveInspector" parent="." unique_id=1183587250 instance=ExtResource("e12")]
 
-[node name="HUD" parent="." instance=ExtResource("hud_scene")]
+[node name="HUD" parent="." unique_id=549972600 instance=ExtResource("hud_scene")]

@@ -1,6 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cw7d77sxjkmeh"]
 
-[ext_resource type="Texture2D" path="res://shared/art/bullets/needle_red.png" id="1_b66lx"]
+[ext_resource type="Texture2D" uid="uid://borgk7n3h740p" path="res://shared/art/bullets/needle_red.png" id="1_b66lx"]
 
 [resource]
 animations = [{
