@@ -53,6 +53,7 @@ var game := {}
 var base_time_scale := 1.0
 var freeze_frames := 0 # >0: this tick must not move anything (hit-stop, pauses)
 var teleported := {} # node id -> frame of the last teleport (hit oracle slack)
+var carried := {} # volley id -> the last jump it was carried along: life, frame, by
 var prev_snapshot := {}
 var prev_prev_ids := {}
 var tick_usec: Array = []
@@ -146,6 +147,7 @@ func _build_level(seed_value: int) -> void:
 	spawners.clear()
 	placement_checked.clear()
 	teleported.clear()
+	carried.clear()
 	prev_snapshot.clear()
 	prev_prev_ids.clear()
 	game = {"player_hp": 1000000, "player_hits": 0, "laser_hits": 0, "kills": 0, "enemy_hits": 0, "score": 0, "graze": 0, "boss_hp": BOSS_HP, "boss_phase": 1, "boss_kills": 0, "boss_phase_changes": 0}
@@ -406,6 +408,22 @@ func _target_of(area: Object) -> Dictionary:
 	return {"kind": String((area as Object).get_meta(&"soak_kind")), "radius": float((area as Object).get_meta(&"soak_radius")), "node": (area as Node).get_parent()}
 
 
+## A spawner jumps and takes its flying bullets along.
+func _teleport_with_bullets(sp: BulletSpawner2D, by: Vector2) -> void:
+	for v in (lv["factory"] as BulletFactory2D).get_volleys_owned_by(sp):
+		carried[v.get_instance_id()] = {"life": v.get_life_id(), "frame": frame, "by": by}
+	sp.teleport(sp.global_position + by, true)
+
+
+## How far from the target the bullet stood when it was tested. One that was
+## carried away since the last physics step may have touched it at its old place.
+func _distance_when_tested(v: BulletVolley2D, at: Vector2, target: Vector2) -> float:
+	var jump: Dictionary = carried.get(v.get_instance_id(), {})
+	if jump.get("life", -1) == v.get_life_id() and jump["frame"] == frame:
+		return minf(at.distance_to(target), (at - (jump["by"] as Vector2)).distance_to(target))
+	return at.distance_to(target)
+
+
 func _check_hit_pose(v: BulletVolley2D, i: int, area: Node2D, radius: float, what: String) -> void:
 	if teleported.has(area.get_parent().get_instance_id()) and frame - int(teleported[area.get_parent().get_instance_id()]) <= 2:
 		return # the target jumped since the physics step tested this pose
@@ -415,7 +433,7 @@ func _check_hit_pose(v: BulletVolley2D, i: int, area: Node2D, radius: float, wha
 	# The hurtbox scales with its parents (the boss's holder breathes).
 	var target_scale := maxf(absf(area.global_scale.x), absf(area.global_scale.y))
 	var reach := radius * target_scale + BULLET_RADIUS * maxf(absf(pose.get_scale().x), absf(pose.get_scale().y)) + SLACK
-	var d := pose.origin.distance_to(area.global_position)
+	var d := _distance_when_tested(v, pose.origin, area.global_position)
 	if d > reach:
 		_problem("%s: hit at %.1f px from the target, reach %.1f (bullet %s, target %s)" % [what, d, reach, pose.origin, area.global_position])
 
@@ -619,7 +637,7 @@ func _game_tick(c: int, t: int) -> void:
 			_make_boss()
 		if t == 600 and lv.has("boss"):
 			var spiral: BulletSpawner2D = (lv["boss"] as Node).get_node("Spiral")
-			spiral.teleport(spiral.global_position + Vector2(60, 0), true)
+			_teleport_with_bullets(spiral, Vector2(60, 0))
 			teleported[(lv["boss"] as Node).get_instance_id()] = frame
 		if t == 700:
 			_bomb()
@@ -660,7 +678,7 @@ func _game_tick(c: int, t: int) -> void:
 			f.despawn_bounds_rect = ARENA.grow(48.0)
 			for e in enemies:
 				var sp: BulletSpawner2D = (e["node"] as Node).get_node("Gun")
-				sp.teleport(sp.global_position + Vector2(0, 40), true)
+				_teleport_with_bullets(sp, Vector2(0, 40))
 				teleported[(e["node"] as Node).get_instance_id()] = frame
 	else: # wind down
 		if t == 1040:
