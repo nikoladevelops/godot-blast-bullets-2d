@@ -75,6 +75,8 @@ func _ready() -> void:
 		"escort": _snap_escort,
 		"y_sort": _snap_y_sort,
 		"lasers": _snap_lasers,
+		"combat": _snap_combat,
+		"bullet_status": _snap_traces,
 	}
 	for section_name in sections:
 		if only != "" and not (section_name in only.split(",")):
@@ -644,6 +646,69 @@ func _volley_state(v: BulletVolley2D) -> Array:
 	return rows
 
 
+func _snap_combat(section: String) -> void:
+	var factory := BulletFactory2D.new()
+	add_child(factory)
+	var h := BulletHurtbox2D.new()
+	h.position = Vector2(100, 0)
+	h.collision_layer = 12
+	h.on_death = BulletHurtbox2D.DEATH_NOTHING
+	h.max_health = 30.0
+	add_child(h)
+	var events := []
+	factory.area_entered.connect(func(_target, _v, i): events.append(["hit", i]))
+	factory.explosion_hit.connect(func(_target, _e, at, damage): events.append(["blast", at, damage]))
+	h.damaged.connect(func(amount, _source): events.append(["damage", amount]))
+	h.died.connect(func(_source): events.append(["death"]))
+	h.status_started.connect(func(s): events.append(["start", s.status_name]))
+	h.status_ended.connect(func(s): events.append(["end", s.status_name]))
+	var burn := BulletStatus2D.new()
+	burn.status_name = &"burn"
+	burn.duration_sec = 0.25
+	var shot := H.make_volley_data(1, 600.0)
+	shot.damage = 10.0
+	shot.hit_statuses = [burn]
+	var blast := BulletExplosion2D.new()
+	blast.radius = 80.0
+	blast.damage = 25.0
+	blast.damage_falloff = 0.0
+	await get_tree().physics_frame
+	factory.spawn_volley(shot)
+	for frame in 90:
+		if frame == 60:
+			factory.explode(blast, h.position)
+		await get_tree().physics_frame
+		_rec(section, "frame%d" % frame, [events, h.health, h.is_dead(), h.has_status(&"burn")])
+		events.clear()
+	h.free()
+	factory.free()
+
+
+# Reuse every steering fixture with two bullets at each pace. Capture
+# the expiry tick and the flight after it, including ordered signals.
+func _status_trace(section: String, factory: BulletFactory2D, label: String, v: BulletVolley2D) -> void:
+	var events := []
+	var started := func(_v, i, s): events.append(["start", i, s.status_name])
+	var ended := func(_v, i, s): events.append(["end", i, s.status_name])
+	factory.bullet_status_started.connect(started)
+	factory.bullet_status_ended.connect(ended)
+	for i in v.get_amount_bullets():
+		var s := BulletStatus2D.new()
+		s.status_name = [&"freeze", &"slow", &"haste"][i % 3]
+		s.speed_scale = [0.0, 0.5, 2.0][i % 3]
+		s.duration_sec = 1.0
+		v.bullet_add_status(i, s)
+	for frame in 90:
+		factory.debug_advance_time(TRACE_STEP)
+		var rows := []
+		for i in v.get_amount_bullets():
+			rows.append([v.bullet_get_status_speed_scale(i), v.get_bullet_transform(i).origin])
+		_rec(section, "%s#%d" % [label, frame], [events, rows])
+		events.clear()
+	factory.bullet_status_started.disconnect(started)
+	factory.bullet_status_ended.disconnect(ended)
+
+
 func _trace(section: String, factory: BulletFactory2D, label: String, data: BulletVolleyData2D,
 		setup: Callable = Callable(), steps: int = 90) -> void:
 	seed(4242)
@@ -653,6 +718,11 @@ func _trace(section: String, factory: BulletFactory2D, label: String, data: Bull
 		return
 	if setup.is_valid():
 		setup.call(v)
+	if section == "bullet_status":
+		_status_trace(section, factory, label, v)
+		v.clear_all_bullets()
+		cap.take()
+		return
 	_rec(section, label + "#t0", _volley_state(v))
 	for step in steps:
 		factory.debug_advance_time(TRACE_STEP)
@@ -814,6 +884,14 @@ func _snap_traces(section: String) -> void:
 		v.all_bullets_set_movement_pattern_from_curve(path.curve, true, true))
 	_trace(section, factory, "inherited", H.make_volley_data(6, 150.0), func(v: BulletVolley2D) -> void:
 		v.set_inherited_velocity_offset(Vector2(60, -20)))
+	if section == "bullet_status":
+		_trace(section, factory, "flock", H.make_volley_data(6, 180.0), func(v: BulletVolley2D) -> void:
+			v.flock_join(BulletFlock2D.new()))
+		target_a.free()
+		target_b.free()
+		path.free()
+		factory.free()
+		return
 	# Pool reuse: a fully featured life, expired, then a plain respawn.
 	_trace(section, factory, "reuse_life1", homing.duplicate(), func(v: BulletVolley2D) -> void:
 		v.all_bullets_push_back_homing_target(target_a), 30)
