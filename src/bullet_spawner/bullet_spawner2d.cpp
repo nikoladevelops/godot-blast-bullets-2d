@@ -497,6 +497,7 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 		return refuse_shot(String(), StringName("dropped"), true);
 	}
 	const int shot_number = cadence.count_shot();
+	count_actor_shot();
 	// The latch stays up through this emit AND the cap transition below: a
 	// volley_fired (or shooting_finished) handler calling shoot_once() (same
 	// or cross spawner) would otherwise recurse without bound past the

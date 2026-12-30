@@ -5,8 +5,8 @@
 #include "core/node_preview2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
 
+#include "targets/target_settings2d.hpp"
 #include <godot_cpp/classes/node2d.hpp>
-#include <godot_cpp/classes/physics_ray_query_parameters2d.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/node_path.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
@@ -19,24 +19,11 @@ namespace BlastBullets2D {
 using namespace godot;
 
 class PatternSpawner2D;
+class BulletFactory2D;
 
-struct TurretSettings2D {
+struct TurretSettings2D : TargetSettings2D {
 	bool enabled = true;
 
-	int target_source = 0;
-	StringName target_group;
-	StringName filter_group;
-	NodePath target_path;
-	int pick = 0;
-	String pick_property;
-	bool keep_target = true;
-	double max_range = 0.0;
-	double min_range = 0.0;
-	uint32_t wall_mask = 0;
-	double search_interval_sec = 0.1;
-
-	double turn_speed_degrees = 360.0;
-	double arc_degrees = 360.0;
 	bool lead_target = false;
 	double lead_speed = 0.0;
 	bool return_to_rest = false;
@@ -56,20 +43,7 @@ class BulletTurret2D : public Node2D {
 
 public:
 	// All serialized: never renumber.
-	enum TargetSource : int {
-		SOURCE_NODE_GROUP = 0,
-		SOURCE_NODE_PATH = 1,
-		SOURCE_MOUSE = 2,
-	};
-	enum Pick : int {
-		PICK_NEAREST = 0,
-		PICK_FARTHEST = 1,
-		PICK_LEAST_TURN = 2,
-		PICK_HIGHEST_VALUE = 3,
-		PICK_LOWEST_VALUE = 4,
-		PICK_RANDOM = 5,
-	};
-
+#include "targets/target_enums2d.inc"
 	BulletTurret2D() {}
 	~BulletTurret2D();
 
@@ -78,16 +52,7 @@ public:
 #include "core/property_table_declarations2d.inc"
 #undef PROPERTY_FIELD
 #undef PROPERTY_TABLE
-	StringName get_target_group() const { return settings.target_group; }
-	void set_target_group(const StringName &value);
-	StringName get_filter_group() const { return settings.filter_group; }
-	void set_filter_group(const StringName &value);
-	NodePath get_target_path() const { return settings.target_path; }
-	void set_target_path(const NodePath &value);
-	String get_pick_property() const { return settings.pick_property; }
-	void set_pick_property(const String &value);
-	int64_t get_wall_mask() const { return settings.wall_mask; }
-	void set_wall_mask(int64_t value);
+#include "targets/target_accessors2d.inc"
 	NODE_PREVIEW_DECLARATIONS2D()
 
 	// Whom it aims at: null when at nobody or at a point (the mouse).
@@ -127,36 +92,9 @@ protected:
 	void _validate_property(PropertyInfo &property) const;
 
 private:
-	// A node by id, or a place.
-	struct Mark {
-		bool found = false;
-		uint64_t id = 0; // 0: a place
-		Vector2 at;
-	};
-	struct Candidate {
-		uint64_t id = 0;
-		Vector2 at;
-		double score = 0.0;
-	};
-	// Everybody in a group as of this frame: turrets that search in one frame
-	// share the walk over it.
-	struct RollCall {
-		StringName group;
-		StringName filter;
-		const World2D *world = nullptr;
-		std::vector<Candidate> members;
-	};
-	static std::vector<RollCall> roll_calls;
-	static uint64_t roll_call_frame;
-	static int turrets_in_tree;
-
-	TurretSettings2D settings;
-	Mark target;
-	Mark focused;
-	// Where it aims now; `found` = there is a target.
-	Mark aim;
-	bool on_target = false;
-	double search_left = 0.0;
+#define TARGET_SETTINGS TurretSettings2D
+#include "targets/target_members2d.inc"
+#undef TARGET_SETTINGS
 	// Where the target was `target_seen_tick` physics steps into the game, and
 	// how fast it goes.
 	Vector2 target_seen_at;
@@ -166,8 +104,6 @@ private:
 	bool rest_known = false;
 	double rest_angle = 0.0;
 	std::vector<uint64_t> gun_ids;
-	std::vector<Candidate> in_reach; // scratch
-	Ref<PhysicsRayQueryParameters2D> ray_query;
 	NativeCallbacks2D callbacks;
 	EmitGuardState2D emit_guard;
 	bool destroying = false;
@@ -182,16 +118,7 @@ private:
 	PatternSpawner2D *first_gun() const;
 
 	void run_frame(double delta);
-	// False: a script's getter freed the turret.
-	bool search();
-	bool read_values(std::vector<Candidate> &r_list);
-	const std::vector<Candidate> &call_roll(const World2D *world) const;
-	bool find(Mark &r_mark) const;
-	bool in_range(const Vector2 &at) const;
-	bool sees(const Mark &mark);
-	bool is_own(Node2D &node);
-	void take(const Mark &mark);
-	void drop();
+	static constexpr bool warn_missing_target = true;
 	void follow_target();
 	Vector2 lead() const;
 	void forget_velocity();

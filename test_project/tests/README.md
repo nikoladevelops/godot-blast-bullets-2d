@@ -406,3 +406,9 @@ timers/rotation/gravity/fall-speed/flags/owner/generation), key-validity
 fixture (`scenes/attachment_probe.gd`, packed in code so suites stay
 self-contained), and cross-owner handover (adopt, foreign-wake warn + reseed,
 deferred free inside collision handlers).
+
+### Actors
+- `actor/test_character.gd` — shape, body, death, revive, status and factory time.
+- `actor/test_actor.gd` — state selection, interrupts, signals and edits.
+- `actor/test_actor_guns.gd` — due shots, lasers, nested turrets and windup.
+- `actor/test_actor_state.gd` — movement, arrival, target loss, paths, seeded choices and configuration.

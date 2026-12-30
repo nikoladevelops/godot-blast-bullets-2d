@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletActor2D" inherits="BulletCharacter2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		An enemy or NPC controlled by child [ActorState2D] nodes.
+	</brief_description>
+	<description>
+		Add a state for each movement or phase. The first eligible child starts. With no states the actor stands still. Spawners directly under it can fire throughout its life. Put a gun below a state to limit it to that state. Set the target group or path for moves that need a target.
+		For a boss, start with an orbit and give a second state a higher priority and [member ActorState2D.begins_at_once_below_health] of 0.6. Set its [member ActorState2D.below_health] too if ordinary transitions should skip it until then.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="change_state">
+			<return type="void" />
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Immediately start or restart the child named [param name], bypassing automatic entry conditions. An unknown name warns and leaves the current state alone.
+			</description>
+		</method>
+		<method name="get_state" qualifiers="const">
+			<return type="StringName" />
+			<description>
+				Current state node name, or an empty name while idle.
+			</description>
+		</method>
+		<method name="get_state_time" qualifiers="const">
+			<return type="float" />
+			<description>
+				Seconds spent in this state, including windup. World time scale and movement statuses apply. Zero while idle.
+			</description>
+		</method>
+		<method name="get_target" qualifiers="const">
+			<return type="Node2D" />
+			<description>
+				The selected node, or [code]null[/code] for the mouse or no target.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="facing" type="int" setter="set_facing" getter="get_facing" enum="BulletActor2D.Facing" default="0">
+			What the local positive X axis follows. Turning does not steer movement.
+		</member>
+		<member name="filter_group" type="StringName" setter="set_filter_group" getter="get_filter_group" default="&amp;&quot;&quot;">
+			If set, only members of [member target_group] that are in this group too are targets.
+		</member>
+		<member name="keep_target" type="bool" setter="set_keep_target" getter="get_keep_target" default="true">
+			Stays with its target until that one is gone, out of reach or out of sight. Off, it picks again every [member search_interval_sec].
+		</member>
+		<member name="max_range" type="float" setter="set_max_range" getter="get_max_range" default="0.0">
+			Targets farther away than this are out of reach. 0 = no limit.
+		</member>
+		<member name="min_range" type="float" setter="set_min_range" getter="get_min_range" default="0.0">
+			Targets nearer than this are out of reach (a mortar).
+		</member>
+		<member name="pick" type="int" setter="set_pick" getter="get_pick" enum="BulletActor2D.Pick" default="0">
+			Which of the targets in reach it takes.
+		</member>
+		<member name="pick_property" type="String" setter="set_pick_property" getter="get_pick_property" default="&quot;&quot;">
+			The number of the targets that [constant PICK_HIGHEST_VALUE] and [constant PICK_LOWEST_VALUE] compare: any property, also one of their script, or a part of one ([code]"health"[/code], [code]"position:y"[/code]). Targets without such a number are taken last.
+		</member>
+		<member name="search_interval_sec" type="float" setter="set_search_interval_sec" getter="get_search_interval_sec" default="0.1">
+			How often it looks for a target (and whether the one it has is still in sight), in seconds of slowed actor time. A target that is gone or out of reach is replaced at once. 0 = every frame.
+		</member>
+		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
+			Nonzero seeds reproduce random target picks, wander, interrupts, durations and next states. Zero randomizes the generator.
+		</member>
+		<member name="speed" type="float" setter="set_speed" getter="get_speed" default="120.0">
+			Movement speed in pixels per second before the state multiplier and statuses.
+		</member>
+		<member name="target_group" type="StringName" setter="set_target_group" getter="get_target_group" default="&amp;&quot;&quot;">
+			The group its targets are in ([constant SOURCE_NODE_GROUP]): [Node2D] nodes, never the actor itself, its owner or its parts.
+		</member>
+		<member name="target_path" type="NodePath" setter="set_target_path" getter="get_target_path" default="NodePath(&quot;&quot;)">
+			The node it aims at ([constant SOURCE_NODE_PATH]).
+		</member>
+		<member name="target_source" type="int" setter="set_target_source" getter="get_target_source" enum="BulletActor2D.TargetSource" default="0">
+			Where its targets come from.
+		</member>
+		<member name="turn_speed_degrees" type="float" setter="set_turn_speed_degrees" getter="get_turn_speed_degrees" default="360.0">
+			How fast it turns, in degrees per second. 0 = at once.
+		</member>
+		<member name="wall_mask" type="int" setter="set_wall_mask" getter="get_wall_mask" default="0">
+			The physics layers it cannot see through: a target behind one of these bodies is out of sight. The target itself, its body and its parts hide nothing. 0 = it sees through everything.
+		</member>
+	</members>
+	<signals>
+		<signal name="state_changed">
+			<param index="0" name="from" type="StringName" />
+			<param index="1" name="to" type="StringName" />
+			<description>
+				Emitted after changing states. An empty name represents idle. A restart can have identical names.
+			</description>
+		</signal>
+		<signal name="state_finished">
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Emitted when a running state ends or is interrupted, before starting its successor.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="SOURCE_NODE_GROUP" value="0" enum="TargetSource">
+			The members of [member target_group].
+		</constant>
+		<constant name="SOURCE_NODE_PATH" value="1" enum="TargetSource">
+			The node at [member target_path].
+		</constant>
+		<constant name="SOURCE_MOUSE" value="2" enum="TargetSource">
+			The mouse, followed every frame.
+		</constant>
+		<constant name="PICK_NEAREST" value="0" enum="Pick">
+			The nearest one.
+		</constant>
+		<constant name="PICK_FARTHEST" value="1" enum="Pick">
+			The farthest one.
+		</constant>
+		<constant name="PICK_LEAST_TURN" value="2" enum="Pick">
+			The one it has to turn least for.
+		</constant>
+		<constant name="PICK_HIGHEST_VALUE" value="3" enum="Pick">
+			The one with the highest [member pick_property] (the strongest, the one that walked farthest).
+		</constant>
+		<constant name="PICK_LOWEST_VALUE" value="4" enum="Pick">
+			The one with the lowest [member pick_property] (the weakest).
+		</constant>
+		<constant name="PICK_RANDOM" value="5" enum="Pick">
+			Any one.
+		</constant>
+		<constant name="FACING_MOVEMENT" value="0" enum="Facing">
+			Turn toward the last movement.
+		</constant>
+		<constant name="FACING_TARGET" value="1" enum="Facing">
+			Turn toward the current target.
+		</constant>
+		<constant name="FACING_NONE" value="2" enum="Facing">
+			Leave rotation alone.
+		</constant>
+	</constants>
+</class>

@@ -76,6 +76,7 @@ func _ready() -> void:
 		"y_sort": _snap_y_sort,
 		"lasers": _snap_lasers,
 		"combat": _snap_combat,
+		"actors": _snap_actors,
 		"bullet_status": _snap_traces,
 	}
 	for section_name in sections:
@@ -1975,3 +1976,27 @@ func _snap_zone(section: String) -> void:
 	factory.reset()
 	factory.queue_free()
 	await get_tree().process_frame
+
+
+func _snap_actors(section: String) -> void:
+	var foe := Node2D.new()
+	foe.add_to_group(&"actors_prey")
+	foe.position = Vector2(90, 30)
+	add_child(foe)
+	var actor := BulletActor2D.new()
+	actor.target_group = &"actors_prey"
+	actor.seed = 567
+	for move in [4, 6, 7, 3, 8]:
+		var state := ActorState2D.new()
+		state.name = "Mode%d" % move
+		state.move = move
+		state.duration_sec = 0.2
+		state.distance = 12
+		state.radius = 90
+		actor.add_child(state)
+	add_child(actor)
+	for frame in 60:
+		await get_tree().physics_frame
+		_rec(section, str(frame), [actor.position, actor.rotation, actor.get_state(), actor.get_state_time(), actor.get_target() == foe])
+	actor.free()
+	foe.free()

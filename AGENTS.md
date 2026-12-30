@@ -73,6 +73,7 @@ inspector property (declaration, checked setter, bind: §36). `*_bindings.cpp` =
 | `patterns/` | `BulletPatterns2D`, generators, knobs, bake cache | `10_patterns`, `13_pattern_bake_cache` |
 | `laser/` | `LaserVolley2D`: beams, bolts, curvy, chains, lightning | `27_lasers` |
 | `data/` | the Resources of the inspector | the page of the feature |
+| `actor/` | Characters, actor targeting, movement, phases and state guns | `43_actors` |
 | `combat/` | hurtboxes, damage, statuses (also on bullets), explosions | `42_combat` |
 | `look/` | bullets and beams drawn by one shader, bursts, afterglow, warm-up | `38_looks` |
 | `formation/`, `turret/`, `zone/`, `escort/` | nodes and resources of that name | `35_formations`, `37_turrets`, `36_zones_and_property_tables`, `39_escorts` |

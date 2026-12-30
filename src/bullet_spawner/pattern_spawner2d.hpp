@@ -771,6 +771,8 @@ public:
 	// Auto fire, bursts and single shots wait while the turret holds its fire;
 	// a burst, a warned shot and a pattern list go through once they started.
 	uint64_t turret_id = 0;
+	uint64_t actor_id = 0, state_id = 0;
+	void count_actor_shot() const;
 	bool shot_is_due = false; // part of one of those
 	bool held_by_turret() const;
 	// Whom the turret aims at: a Node2D, a place (Vector2), or null.

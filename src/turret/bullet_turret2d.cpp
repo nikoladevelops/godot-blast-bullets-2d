@@ -23,11 +23,16 @@
 
 using namespace godot;
 
-namespace BlastBullets2D {
+#define TARGET_CLASS BulletTurret2D
+#include "targets/target_search2d.inc"
+#undef TARGET_CLASS
 
-std::vector<BulletTurret2D::RollCall> BulletTurret2D::roll_calls;
-uint64_t BulletTurret2D::roll_call_frame = 0;
-int BulletTurret2D::turrets_in_tree = 0;
+namespace BlastBullets2D {
+BulletFactory2D *BulletTurret2D::sight_factory() const {
+	const PatternSpawner2D *gun = first_gun();
+	return gun ? gun->get_bullet_factory() : nullptr;
+}
+double BulletTurret2D::target_random() { return UtilityFunctions::randf(); }
 
 BulletTurret2D::~BulletTurret2D() {
 	destroying = true;
@@ -40,8 +45,8 @@ void BulletTurret2D::teardown() {
 }
 
 void BulletTurret2D::leave_tree() {
-	--turrets_in_tree;
-	if (turrets_in_tree <= 0) {
+	--searchers_in_tree;
+	if (searchers_in_tree <= 0) {
 		std::vector<RollCall>().swap(roll_calls); // it holds StringNames: none may outlive the scene
 	}
 	drop();
@@ -50,7 +55,7 @@ void BulletTurret2D::leave_tree() {
 void BulletTurret2D::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
-			++turrets_in_tree;
+			++searchers_in_tree;
 			if (!rest_known) {
 				rest_here();
 			}
@@ -122,38 +127,6 @@ void BulletTurret2D::on_setting_changed(bool gates) {
 #include "core/property_table_accessors2d.inc"
 #undef PROPERTY_FIELD
 
-void BulletTurret2D::set_target_group(const StringName &value) {
-	if (assign_if_changed2d(settings.target_group, value)) {
-		on_setting_changed(false);
-	}
-}
-
-void BulletTurret2D::set_filter_group(const StringName &value) {
-	if (assign_if_changed2d(settings.filter_group, value)) {
-		on_setting_changed(false);
-	}
-}
-
-void BulletTurret2D::set_target_path(const NodePath &value) {
-	if (assign_if_changed2d(settings.target_path, value)) {
-		on_setting_changed(false);
-	}
-}
-
-void BulletTurret2D::set_pick_property(const String &value) {
-	if (assign_if_changed2d(settings.pick_property, value)) {
-		on_setting_changed(false);
-	}
-}
-
-void BulletTurret2D::set_wall_mask(int64_t value) {
-	if (value < 0 || value > (int64_t)UINT32_MAX) {
-		reject_property2d<BulletTurret2D>("wall_mask", "must be between 0 and 4294967295 (0 = it sees through everything)");
-	} else if (assign_if_changed2d(settings.wall_mask, (uint32_t)value)) {
-		on_setting_changed(false);
-	}
-}
-
 void BulletTurret2D::_validate_property(PropertyInfo &property) const {
 	const String name = property.name;
 	const bool from_group = settings.target_source == SOURCE_NODE_GROUP;
@@ -188,10 +161,6 @@ PackedStringArray BulletTurret2D::_get_configuration_warnings() const {
 }
 
 // ---- Script API --------------------------------------------------------------------
-
-Node2D *BulletTurret2D::get_target() const {
-	return target.found && target.id != 0 ? Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(target.id))) : nullptr;
-}
 
 Variant BulletTurret2D::get_target_or_place() const {
 	Mark now = target; // since its last frame the node may have died or left
@@ -250,7 +219,7 @@ TypedArray<Node2D> BulletTurret2D::get_guns() const {
 // ---- Its guns ----------------------------------------------------------------------
 
 BulletTurret2D *BulletTurret2D::above(const Node &node) {
-	if (turrets_in_tree <= 0) {
+	if (searchers_in_tree <= 0) {
 		return nullptr;
 	}
 	for (Node *parent = node.get_parent(); parent != nullptr; parent = parent->get_parent()) {
@@ -297,17 +266,8 @@ void BulletTurret2D::run_frame(double delta) {
 	}
 	const Mark was = target;
 	const bool was_on = on_target;
-	search_left -= delta;
-	const bool still_there = target.found && find(target) && in_range(target.at);
-	if (settings.target_source == SOURCE_MOUSE || search_left <= 0.0 || (target.found && !still_there)) {
-		search_left = settings.search_interval_sec;
-		if (!still_there) {
-			drop();
-		}
-		if (!search()) {
-			return;
-		}
-	}
+	if (!track_target(delta))
+		return;
 	follow_target();
 	on_target = false;
 	if (target.found) {
@@ -318,239 +278,6 @@ void BulletTurret2D::run_frame(double delta) {
 		turn(delta);
 	}
 	report(was.id, was.found, was_on);
-}
-
-// ---- Finding a target --------------------------------------------------------------
-
-bool BulletTurret2D::find(Mark &r_mark) const {
-	if (r_mark.id == 0) {
-		return r_mark.found;
-	}
-	Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(r_mark.id)));
-	if (!target_node_present2d(node, get_world_2d().ptr(), r_mark.at)) {
-		return false;
-	}
-	// Who left the group (a creep that burns out) is a target no more.
-	return settings.target_source != SOURCE_NODE_GROUP || r_mark.id == focused.id || node->is_in_group(settings.target_group);
-}
-
-bool BulletTurret2D::in_range(const Vector2 &at) const {
-	const Vector2 way = at - get_global_position();
-	const double distance = std::hypot((double)way.x, (double)way.y);
-	if (distance < settings.min_range || (settings.max_range > 0.0 && distance > settings.max_range)) {
-		return false;
-	}
-	double angle = 0.0;
-	return settings.arc_degrees >= 360.0 || !local_angle_to(at, angle) || Math::abs(wrap_angle_pi2d(angle - rest_angle)) <= Math::deg_to_rad(settings.arc_degrees * 0.5) + 1.0e-6;
-}
-
-bool BulletTurret2D::is_own(Node2D &node) {
-	return &node == this || is_ancestor_of(&node) || node.is_ancestor_of(this);
-}
-
-bool BulletTurret2D::sees(const Mark &mark) {
-	if (settings.wall_mask == 0) {
-		return true;
-	}
-	PhysicsDirectSpaceState2D *space = PhysicsServer2D::get_singleton()->space_get_direct_state(get_world_2d()->get_space());
-	const Vector2 from = get_global_position();
-	if (space == nullptr || from == mark.at) {
-		return true;
-	}
-	if (ray_query.is_null()) {
-		ray_query.instantiate();
-		ray_query->set_hit_from_inside(false); // it may stand on a body of its own
-	}
-	ray_query->set_collision_mask(settings.wall_mask);
-	const PatternSpawner2D *gun = first_gun();
-	BulletFactory2D *factory = gun != nullptr ? gun->get_bullet_factory() : nullptr;
-	Dictionary hit;
-	if (factory != nullptr) {
-		hit = factory->bullet_crowd().intersect_ray(space, ray_query, from, mark.at);
-	} else {
-		ray_query->set_from(from);
-		ray_query->set_to(mark.at);
-		hit = space->intersect_ray(ray_query);
-	}
-	if (hit.is_empty()) {
-		return true;
-	}
-	// The target may stand on the wall layers itself: it, its body or its parts.
-	const uint64_t wall_id = (uint64_t)(int64_t)hit["collider_id"];
-	Node *wall = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(wall_id)));
-	Node *node = mark.id != 0 ? Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(mark.id))) : nullptr;
-	return wall != nullptr && node != nullptr && (wall == node || wall->is_ancestor_of(node) || node->is_ancestor_of(wall));
-}
-
-const std::vector<BulletTurret2D::Candidate> &BulletTurret2D::call_roll(const World2D *world) const {
-	const Engine *engine = Engine::get_singleton();
-	const uint64_t frame = ((uint64_t)engine->get_process_frames() << 32) ^ (uint64_t)engine->get_physics_frames();
-	if (frame != roll_call_frame) {
-		roll_calls.clear();
-		roll_call_frame = frame;
-	}
-	for (const RollCall &call : roll_calls) {
-		if (call.world == world && call.group == settings.target_group && call.filter == settings.filter_group) {
-			return call.members;
-		}
-	}
-	roll_calls.emplace_back();
-	RollCall &call = roll_calls.back();
-	call.group = settings.target_group;
-	call.filter = settings.filter_group;
-	call.world = world;
-	const TypedArray<Node> members = get_tree()->get_nodes_in_group(settings.target_group);
-	call.members.reserve((size_t)members.size());
-	for (int64_t i = 0; i < members.size(); ++i) {
-		Node2D *node = Object::cast_to<Node2D>(members[i]);
-		Candidate candidate;
-		if (target_node_usable2d(node, world, candidate.at) && (settings.filter_group.is_empty() || node->is_in_group(settings.filter_group))) {
-			candidate.id = (uint64_t)node->get_instance_id();
-			call.members.push_back(candidate);
-		}
-	}
-	return call.members;
-}
-
-bool BulletTurret2D::search() {
-	if (focused.found) {
-		Mark mark = focused;
-		if (mark.id != 0 && ObjectDB::get_instance(ObjectID(mark.id)) == nullptr) {
-			focused = Mark(); // gone for good
-		} else if (find(mark) && in_range(mark.at) && sees(mark)) {
-			take(mark);
-			return true;
-		}
-	}
-	Mark mark;
-	mark.found = true;
-	switch (settings.target_source) {
-		case SOURCE_MOUSE:
-			mark.at = get_global_mouse_position();
-			break;
-		case SOURCE_NODE_PATH: {
-			if (settings.target_path.is_empty()) {
-				WarnOnce2D::warn((uint64_t)get_instance_id(), 40, 0, 0, "BulletTurret2D: target_path is empty, the turret finds nobody.");
-				drop();
-				return true;
-			}
-			Node2D *node = Object::cast_to<Node2D>(get_node_or_null(settings.target_path));
-			mark.id = node != nullptr && !is_own(*node) ? (uint64_t)node->get_instance_id() : 0;
-			mark.found = mark.id != 0 && find(mark);
-			break;
-		}
-		default: {
-			if (settings.target_group.is_empty()) {
-				WarnOnce2D::warn((uint64_t)get_instance_id(), 41, 0, 0, "BulletTurret2D: target_group is empty, the turret finds nobody.");
-				drop();
-				return true;
-			}
-			if (target.found && target.id != 0 && settings.keep_target && target.id != focused.id && sees(target)) {
-				return true;
-			}
-			in_reach.clear();
-			const double now = angle_now();
-			for (Candidate candidate : call_roll(get_world_2d().ptr())) {
-				if (!in_range(candidate.at)) {
-					continue;
-				}
-				const Vector2 way = candidate.at - get_global_position();
-				double angle = now;
-				switch (settings.pick) {
-					case PICK_LEAST_TURN:
-						local_angle_to(candidate.at, angle);
-						candidate.score = Math::abs(wrap_angle_pi2d(angle - now));
-						break;
-					case PICK_RANDOM:
-						candidate.score = UtilityFunctions::randf();
-						break;
-					case PICK_FARTHEST:
-						candidate.score = -std::hypot((double)way.x, (double)way.y);
-						break;
-					default:
-						candidate.score = std::hypot((double)way.x, (double)way.y);
-						break;
-				}
-				in_reach.push_back(candidate);
-			}
-			if ((settings.pick == PICK_HIGHEST_VALUE || settings.pick == PICK_LOWEST_VALUE) && !read_values(in_reach)) {
-				return false;
-			}
-			std::stable_sort(in_reach.begin(), in_reach.end(), [](const Candidate &a, const Candidate &b) { return a.score < b.score; });
-			mark.found = false;
-			for (const Candidate &candidate : in_reach) {
-				Mark next;
-				next.found = true;
-				next.id = candidate.id;
-				Node2D *node = Object::cast_to<Node2D>(ObjectDB::get_instance(ObjectID(candidate.id)));
-				if (node != nullptr && !is_own(*node) && find(next) && sees(next)) {
-					mark = next;
-					break;
-				}
-			}
-			break;
-		}
-	}
-	if (mark.found && in_range(mark.at) && (settings.target_source == SOURCE_NODE_GROUP || sees(mark))) {
-		take(mark);
-	} else {
-		drop();
-	}
-	return true;
-}
-
-// Reads pick_property of everybody in reach (a script's getter: user code).
-bool BulletTurret2D::read_values(std::vector<Candidate> &r_list) {
-	if (settings.pick_property.is_empty()) {
-		WarnOnce2D::warn((uint64_t)get_instance_id(), 42, 0, 0, "BulletTurret2D: pick_property is empty, the first target in range is taken.");
-		for (Candidate &candidate : r_list) {
-			candidate.score = 0.0;
-		}
-		return true;
-	}
-	const uint64_t self_id = (uint64_t)get_instance_id();
-	const NodePath property(settings.pick_property);
-	const double sign = settings.pick == PICK_HIGHEST_VALUE ? -1.0 : 1.0;
-	std::vector<Candidate> list;
-	list.swap(r_list); // a getter may change the settings, or search itself
-	for (Candidate &candidate : list) {
-		Object *node = ObjectDB::get_instance(ObjectID(candidate.id));
-		if (node == nullptr) {
-			continue;
-		}
-		Variant value;
-		guarded_user_call2d(this, emit_guard, [&]() { value = node->get_indexed(property); });
-		if (user_code_freed2d(this, self_id) || !is_inside_tree()) {
-			return false;
-		}
-		const bool is_number = value.get_type() == Variant::FLOAT || value.get_type() == Variant::INT || value.get_type() == Variant::BOOL;
-		const double number = is_number ? (double)value : 0.0;
-		if (!is_number || !Math::is_finite(number)) {
-			WarnOnce2D::warn(self_id, 43, 0, 0, String("BulletTurret2D: pick_property \"") + settings.pick_property + "\" is not a finite number on every target, those are taken last.");
-			candidate.score = std::numeric_limits<double>::max();
-		} else {
-			candidate.score = sign * number;
-		}
-	}
-	list.swap(r_list);
-	return true;
-}
-
-void BulletTurret2D::take(const Mark &mark) {
-	const bool same = target.found && target.id == mark.id;
-	target = mark;
-	if (!same || mark.id == 0) {
-		forget_velocity();
-	}
-	aim = mark;
-}
-
-void BulletTurret2D::drop() {
-	target = Mark();
-	aim.found = false;
-	aim.id = 0;
-	on_target = false;
-	forget_velocity();
 }
 
 void BulletTurret2D::forget_velocity() {
@@ -597,32 +324,7 @@ Vector2 BulletTurret2D::lead() const {
 	return at.is_finite() ? at : target.at;
 }
 
-double BulletTurret2D::angle_now() const {
-	const double angle = get_rotation();
-	return Math::is_finite(angle) ? angle : 0.0;
-}
-
-// The rotation that points its x axis at a place, whatever its parents are
-// turned, scaled or mirrored by. False: it stands on the place.
-bool BulletTurret2D::local_angle_to(const Vector2 &at, double &r_angle) const {
-	const Transform2D local = get_transform();
-	if (local.determinant() == (real_t)0.0) {
-		return false;
-	}
-	const Transform2D parent = get_global_transform() * local.affine_inverse();
-	if (parent.determinant() == (real_t)0.0) {
-		return false;
-	}
-	const Vector2 way = parent.affine_inverse().basis_xform(at - get_global_position());
-	if (!way.is_finite() || way == Vector2()) {
-		return false;
-	}
-	r_angle = (double)way.angle() + (get_scale().x < (real_t)0.0 ? Math::PI : 0.0);
-	return true;
-}
-
-// Toward its target, or its rest direction without one. Returns how far off
-// it is still (radians).
+// Toward its target, or its rest direction without one. Returns the remaining angle in radians.
 double BulletTurret2D::turn(double delta) {
 	double wanted = rest_angle;
 	if (target.found && !local_angle_to(aim.at, wanted)) {
@@ -741,15 +443,7 @@ void BulletTurret2D::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("target_changed", target));
 	ADD_SIGNAL(MethodInfo("locked_on", target));
 
-	BIND_ENUM_CONSTANT(SOURCE_NODE_GROUP);
-	BIND_ENUM_CONSTANT(SOURCE_NODE_PATH);
-	BIND_ENUM_CONSTANT(SOURCE_MOUSE);
-	BIND_ENUM_CONSTANT(PICK_NEAREST);
-	BIND_ENUM_CONSTANT(PICK_FARTHEST);
-	BIND_ENUM_CONSTANT(PICK_LEAST_TURN);
-	BIND_ENUM_CONSTANT(PICK_HIGHEST_VALUE);
-	BIND_ENUM_CONSTANT(PICK_LOWEST_VALUE);
-	BIND_ENUM_CONSTANT(PICK_RANDOM);
+#include "targets/target_binds2d.inc"
 }
 
 } // namespace BlastBullets2D

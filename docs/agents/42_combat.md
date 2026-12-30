@@ -85,7 +85,7 @@ Rules and facts:
   and paced flights across steering modes.
 - Chaos exercises statuses, explosions and hurtbox lifetimes both in normal
   play and from sweep handlers. A paused factory can keep a Push Away blast
-  queued until wind-down. Track its weak reference through the warning check.
+  queued until wind-down. It turns curve-driven bullets without a direct-edit warning.
 - API storm gives each hurtbox its own parent because death can free the
   body. Teardown breaks the resource cycle when a status ends in an
   explosion that gives the same status.

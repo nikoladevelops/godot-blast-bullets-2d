@@ -1,0 +1,81 @@
+#pragma once
+#include "actor/actor_state2d.hpp"
+#include "actor/bullet_character2d.hpp"
+#include "targets/target_settings2d.hpp"
+#include <godot_cpp/classes/random_number_generator.hpp>
+
+namespace BlastBullets2D {
+class BulletActor2D : public BulletCharacter2D {
+	GDCLASS(BulletActor2D, BulletCharacter2D)
+	struct ActorSettings : TargetSettings2D {
+		double speed = 120;
+		int facing = 0;
+		int64_t seed = 0;
+	};
+#define TARGET_SETTINGS ActorSettings
+#include "targets/target_members2d.inc"
+#undef TARGET_SETTINGS
+	static constexpr bool warn_missing_target = false;
+	double rest_angle = 0;
+	double angle_now() const;
+	bool local_angle_to(const Vector2 &at, double &angle) const;
+	void forget_velocity() {}
+	Ref<RandomNumberGenerator> rng;
+	uint64_t active = 0, life = 1, revision = 0, shots = 0, hits = 0;
+	StringName label;
+	double clock = 0, time = 0, limit = 0;
+	Vector2 start, destination;
+	bool had_target = false, has_destination = false, started = false;
+	int point = 0;
+	double wait = 0, offset = 0;
+	uint64_t curve_id = 0;
+	ActorState2D *state_at(int i) const;
+	ActorState2D *current() const;
+	ActorState2D *named(const StringName &name) const;
+	bool eligible(ActorState2D &state);
+	ActorState2D *choose(ActorState2D *from);
+	ActorState2D *interrupt(ActorState2D *from);
+	bool enter(ActorState2D *state);
+	bool move_actor(const ActorState2D::Settings &cfg, double delta);
+	void face(const Vector2 &motion, double delta);
+	void reset_life();
+
+protected:
+	static void _bind_methods();
+	void _notification(int what);
+	void _validate_property(PropertyInfo &property) const;
+	void on_setting_changed(bool gates) override;
+	bool run_character(double delta, double slowed) override;
+	void on_hurt(double amount) override { ++hits; }
+	void on_died() override { reset_life(); }
+	void on_revived() override;
+
+public:
+	BulletActor2D();
+	enum Facing : int { FACING_MOVEMENT,
+		FACING_TARGET,
+		FACING_NONE };
+#include "targets/target_enums2d.inc"
+#define PROPERTY_FIELD(name) settings.name
+#define PROPERTY_TABLE "actor/actor_properties2d.inc"
+#include "core/property_table_declarations2d.inc"
+#undef PROPERTY_TABLE
+#undef PROPERTY_FIELD
+#include "targets/target_accessors2d.inc"
+	int64_t get_seed() const { return settings.seed; }
+	void set_seed(int64_t value);
+	Node2D *get_target() const;
+	void change_state(const StringName &name);
+	StringName get_state() const;
+	double get_state_time() const { return time; }
+	bool holds_gun(uint64_t state_id) const;
+	void fired(uint64_t state_id) {
+		if (state_id && active == state_id) {
+			++shots;
+		}
+	}
+};
+} // namespace BlastBullets2D
+BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletActor2D::Facing);
+BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletActor2D::TargetSource);
+BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletActor2D::Pick);

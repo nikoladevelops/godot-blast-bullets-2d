@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ActorState2D" inherits="Node2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One movement and set of guns for a [BulletActor2D].
+	</brief_description>
+	<description>
+		Add directly below an actor. All entry conditions must hold. The first end condition to occur selects the next state. With no end condition the state can run indefinitely. When no state can start, the actor waits and checks again each physics tick.
+		Guns below this node keep one due shot while inactive. Their own switches, turret locks and cooldowns still apply. Bursts and telegraphs already committed continue. Fired volleys and timed lasers keep their own lifetimes. A continuous laser uses the same release rule as a turret hold.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_setup_warnings" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				Returns configuration problems and suggestions for fixing them.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="begins_at_once_below_health" type="float" setter="set_begins_at_once_below_health" getter="get_begins_at_once_below_health" default="0.0">
+			Interrupt once per life below this health fraction. Zero disables the interrupt.
+		</member>
+		<member name="begins_on_hit_chance" type="float" setter="set_begins_on_hit_chance" getter="get_begins_on_hit_chance" default="0.0">
+			Probability per damage event of interrupting the current state on the next running tick.
+		</member>
+		<member name="below_health" type="float" setter="set_below_health" getter="get_below_health" default="1.0">
+			Require a health fraction strictly below this value. One disables this condition.
+		</member>
+		<member name="clockwise" type="bool" setter="set_clockwise" getter="get_clockwise" default="true">
+			Orbit or strafe clockwise. Turn off to reverse.
+		</member>
+		<member name="cooldown_sec" type="float" setter="set_cooldown_sec" getter="get_cooldown_sec" default="0.0">
+			Seconds after leaving before automatic entry is allowed again.
+		</member>
+		<member name="distance" type="float" setter="set_distance" getter="get_distance" default="200.0">
+			Pixels to dash along the direction locked at entry.
+		</member>
+		<member name="duration_random" type="float" setter="set_duration_random" getter="get_duration_random" default="0.0">
+			When timed, add a uniform random number of seconds between zero and this value at entry.
+		</member>
+		<member name="duration_sec" type="float" setter="set_duration_sec" getter="get_duration_sec" default="0.0">
+			Time limit in slowed seconds including windup. Zero disables the timer.
+		</member>
+		<member name="ends_after_shots" type="int" setter="set_ends_after_shots" getter="get_ends_after_shots" default="0">
+			End after this many volleys or laser shots from all guns under this state combined. Zero disables this condition.
+		</member>
+		<member name="ends_on_target_lost" type="bool" setter="set_ends_on_target_lost" getter="get_ends_on_target_lost" default="false">
+			End when a previously available target is lost.
+		</member>
+		<member name="guns_wait_for_windup" type="bool" setter="set_guns_wait_for_windup" getter="get_guns_wait_for_windup" default="true">
+			Hold this state’s guns until dash windup ends.
+		</member>
+		<member name="max_distance" type="float" setter="set_max_distance" getter="get_max_distance" default="160.0">
+			Approach beyond this distance in pixels. Between the two limits the actor strafes.
+		</member>
+		<member name="max_times" type="int" setter="set_max_times" getter="get_max_times" default="0">
+			Maximum starts per life, or zero for unlimited.
+		</member>
+		<member name="min_distance" type="float" setter="set_min_distance" getter="get_min_distance" default="80.0">
+			Back away inside this distance in pixels.
+		</member>
+		<member name="move" type="int" setter="set_move" getter="get_move" enum="ActorState2D.Move" default="0">
+			How to move during this state.
+		</member>
+		<member name="next" type="int" setter="set_next" getter="get_next" enum="ActorState2D.Next" default="0">
+			How to select the successor. If the selection fails, retry from the first eligible child.
+		</member>
+		<member name="next_state" type="StringName" setter="set_next_state" getter="get_next_state" default="&amp;&quot;&quot;">
+			Name of a sibling state, or this state to repeat.
+		</member>
+		<member name="path" type="NodePath" setter="set_path" getter="get_path_to_curve" default="NodePath(&quot;&quot;)">
+			Path to a [Path2D], relative to this state. Starts at the closest point of its curve.
+		</member>
+		<member name="path_mode" type="int" setter="set_path_mode" getter="get_path_mode" enum="ActorState2D.PathMode" default="0">
+			What happens at the ends of the path.
+		</member>
+		<member name="pause_sec" type="float" setter="set_pause_sec" getter="get_pause_sec" default="0.5">
+			Seconds to wait after reaching a wander point.
+		</member>
+		<member name="points" type="PackedVector2Array" setter="set_points" getter="get_points" default="PackedVector2Array()">
+			Patrol offsets in world pixels from the actor’s original position, visited in order and repeated.
+		</member>
+		<member name="priority" type="int" setter="set_priority" getter="get_priority" default="0">
+			Higher values win simultaneous interrupts. Tree order breaks ties. A lower priority cannot interrupt a higher one.
+		</member>
+		<member name="radius" type="float" setter="set_radius" getter="get_radius" default="120.0">
+			Wander boundary around the start, or desired orbit radius around the target, in pixels.
+		</member>
+		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
+			Multiplier of the actor speed. Zero stops travel while the state clock runs.
+		</member>
+		<member name="target_beyond" type="float" setter="set_target_beyond" getter="get_target_beyond" default="0.0">
+			Require a target at least this many pixels away. Zero disables the check.
+		</member>
+		<member name="target_within" type="float" setter="set_target_within" getter="get_target_within" default="0.0">
+			Require a target at most this many pixels away. Zero disables the check.
+		</member>
+		<member name="teleport" type="bool" setter="set_teleport" getter="get_teleport" default="false">
+			Return instantly and reset physics interpolation.
+		</member>
+		<member name="weight" type="float" setter="set_weight" getter="get_weight" default="1.0">
+			Relative chance when a state chooses a random successor. Zero excludes this state from the weighted draw.
+		</member>
+		<member name="windup_sec" type="float" setter="set_windup_sec" getter="get_windup_sec" default="0.0">
+			Seconds before the dash moves. The target direction is already fixed.
+		</member>
+	</members>
+	<constants>
+		<constant name="MOVE_STAY" value="0" enum="Move">
+			Stay in place.
+		</constant>
+		<constant name="MOVE_PATH" value="1" enum="Move">
+			Follow a curve from its nearest point.
+		</constant>
+		<constant name="MOVE_PATROL" value="2" enum="Move">
+			Visit each offset from the starting position.
+		</constant>
+		<constant name="MOVE_WANDER" value="3" enum="Move">
+			Pick successive random points inside a disc around the start.
+		</constant>
+		<constant name="MOVE_CHASE" value="4" enum="Move">
+			Move toward the target until reaching it.
+		</constant>
+		<constant name="MOVE_KEEP_DISTANCE" value="5" enum="Move">
+			Keep within a distance band and strafe along it.
+		</constant>
+		<constant name="MOVE_ORBIT" value="6" enum="Move">
+			Approach the requested radius and circle the target.
+		</constant>
+		<constant name="MOVE_DASH" value="7" enum="Move">
+			Lock the direction to the target, wait, dash and finish on arrival.
+		</constant>
+		<constant name="MOVE_RETURN" value="8" enum="Move">
+			Go back to the original position and finish on arrival.
+		</constant>
+		<constant name="PATH_LOOP" value="0" enum="PathMode">
+			Wrap to the beginning.
+		</constant>
+		<constant name="PATH_PING_PONG" value="1" enum="PathMode">
+			Reverse direction at each end.
+		</constant>
+		<constant name="PATH_ONCE" value="2" enum="PathMode">
+			Finish at the far end.
+		</constant>
+		<constant name="NEXT_IN_ORDER" value="0" enum="Next">
+			Take the next eligible state in tree order, wrapping around.
+		</constant>
+		<constant name="NEXT_RANDOM" value="1" enum="Next">
+			Choose among eligible states using their weights.
+		</constant>
+		<constant name="NEXT_NAMED" value="2" enum="Next">
+			Try the state named by [member next_state].
+		</constant>
+	</constants>
+</class>

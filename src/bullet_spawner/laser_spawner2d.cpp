@@ -681,6 +681,7 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 		burning_life = laser->get_life_id();
 	}
 	const int shot_number = cadence.count_shot();
+	count_actor_shot();
 	const int beams = laser->get_beam_count();
 	const uint32_t cadence_before = cadence.serial;
 	emit_on2d(this, "laser_fired", laser, shot_number);

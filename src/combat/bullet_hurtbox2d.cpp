@@ -189,7 +189,7 @@ PackedStringArray BulletHurtbox2D::_get_configuration_warnings() const {
 
 Node *BulletHurtbox2D::get_body() const {
 	BulletHurtbox2D *self = const_cast<BulletHurtbox2D *>(this);
-	if (!hurtbox.body_path.is_empty() && is_inside_tree()) {
+	if (!draws_itself() && !hurtbox.body_path.is_empty() && is_inside_tree()) {
 		if (Node *named = get_node_or_null(hurtbox.body_path)) {
 			return named;
 		}

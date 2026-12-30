@@ -1,3 +1,4 @@
+#include "actor/bullet_actor2d.hpp"
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
@@ -1346,6 +1347,14 @@ bool PatternSpawner2D::muzzle_outside_despawn_bounds(const BulletFactory2D *fact
 
 void PatternSpawner2D::find_turret() {
 	leave_turret();
+	for (Node *p = get_parent(); p; p = p->get_parent()) {
+		if (Object::cast_to<ActorState2D>(p))
+			state_id = p->get_instance_id();
+		if (Object::cast_to<BulletActor2D>(p)) {
+			actor_id = p->get_instance_id();
+			break;
+		}
+	}
 	if (BulletTurret2D *turret = BulletTurret2D::above(*this)) {
 		turret_id = (uint64_t)turret->get_instance_id();
 		turret->add_gun((uint64_t)get_instance_id());
@@ -1353,6 +1362,7 @@ void PatternSpawner2D::find_turret() {
 }
 
 void PatternSpawner2D::leave_turret() {
+	actor_id = state_id = 0;
 	if (turret_id == 0) {
 		return;
 	}
@@ -1362,7 +1372,18 @@ void PatternSpawner2D::leave_turret() {
 	turret_id = 0;
 }
 
+void PatternSpawner2D::count_actor_shot() const {
+	if (actor_id && state_id) {
+		if (auto *actor = Object::cast_to<BulletActor2D>(ObjectDB::get_instance(ObjectID(actor_id))))
+			actor->fired(state_id);
+	}
+}
 bool PatternSpawner2D::held_by_turret() const {
+	if (actor_id) {
+		auto *actor = Object::cast_to<BulletActor2D>(ObjectDB::get_instance(ObjectID(actor_id)));
+		if (!actor || actor->holds_gun(state_id))
+			return true;
+	}
 	if (turret_id == 0) {
 		return false;
 	}

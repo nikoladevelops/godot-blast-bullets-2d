@@ -6,6 +6,7 @@ extends BlastTest
 ## same way. Every rule runs over the whole consumer table, so a system added
 ## later is covered by adding its row.
 
+const CHARACTER := "actor"
 const BULLET := "bullet"
 const PLAY := "play_sprite_animation"
 const PICKUP := "pickup"
@@ -20,11 +21,11 @@ const LASER_PIERCE := "laser pierce_look"
 const LASER_WALL := "laser wall_impact_look"
 
 ## Every consumer: built from a SpriteFrames, its frame-0 texture read back.
-const CONSUMERS := [BULLET, PLAY, PICKUP, TRAIL, ONE_SHOT, MANUAL, LASER_BODY, LASER_CHARGE, LASER_MUZZLE, LASER_TIP, LASER_PIERCE, LASER_WALL]
+const CONSUMERS := [CHARACTER, BULLET, PLAY, PICKUP, TRAIL, ONE_SHOT, MANUAL, LASER_BODY, LASER_CHARGE, LASER_MUZZLE, LASER_TIP, LASER_PIERCE, LASER_WALL]
 ## Consumers that take an animation name and report a wrong one as an error
 ## (pickups warn: their own test; the laser body plays "default", else the
 ## first animation with frames; the laser looks name theirs).
-const NAMED := [BULLET, PLAY, TRAIL, ONE_SHOT, MANUAL, LASER_CHARGE, LASER_MUZZLE, LASER_TIP, LASER_PIERCE, LASER_WALL]
+const NAMED := [CHARACTER, BULLET, PLAY, TRAIL, ONE_SHOT, MANUAL, LASER_CHARGE, LASER_MUZZLE, LASER_TIP, LASER_PIERCE, LASER_WALL]
 ## Consumers that play an animation once and need playable time.
 const ONE_SHOTS := [ONE_SHOT, MANUAL]
 ## Laser consumers: the debug_get_draw_state key of what they draw.
@@ -41,6 +42,7 @@ const DT := 0.0625
 
 ## Per consumer: who its animation reports name.
 const PREFIXES := {
+	CHARACTER: "BulletCharacter2D",
 	BULLET: "BulletVolley2D",
 	PLAY: "BulletVolley2D",
 	PICKUP: "BulletVolley2D",
@@ -133,6 +135,13 @@ func _build(kind: String, sf: SpriteFrames, anim: StringName) -> Dictionary:
 	var before := _effect_shards().map(func(r): return r["multimesh"])
 	var out := {"volley": null, "shards": [], "laser": null}
 	match kind:
+		CHARACTER:
+			var actor := BulletActor2D.new()
+			actor.position = Vector2(-500, -500)
+			add(actor)
+			actor.animation = anim
+			actor.sprite_frames = sf
+			out.actor = actor
 		BULLET:
 			out.volley = factory.spawn_volley(_volley_data(sf, anim))
 		PLAY:
@@ -174,6 +183,8 @@ func _build(kind: String, sf: SpriteFrames, anim: StringName) -> Dictionary:
 ## The texture `built` (from _build) draws now: the volley's texture, the
 ## first effect shard's, or the laser's (the first pierce or impact).
 func _drawn(kind: String, built: Dictionary) -> Texture2D:
+	if kind == CHARACTER:
+		return built.actor.debug_get_frame()
 	if kind in [BULLET, PLAY, PICKUP]:
 		return (built.volley as BulletVolley2D).get_texture()
 	if kind in LASER_KEYS:

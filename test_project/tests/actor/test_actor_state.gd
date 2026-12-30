@@ -1,0 +1,123 @@
+extends BlastTest
+## Positions are in world pixels. Paths are relative to the state.
+
+
+func _moving(mode: ActorState2D.Move) -> BulletActor2D:
+	var actor := BulletActor2D.new()
+	actor.target_group = &"prey"
+	actor.speed = 60
+	actor.seed = 1234
+	actor.turn_speed_degrees = 0
+	var s := ActorState2D.new()
+	s.name = "Moving"
+	s.move = mode
+	actor.add_child(s)
+	var stop := ActorState2D.new()
+	stop.name = "Stop"
+	actor.add_child(stop)
+	add(actor)
+	return actor
+
+
+func _prey(at: Vector2) -> Node2D:
+	var foe := Node2D.new()
+	foe.position = at
+	foe.add_to_group(&"prey")
+	add(foe)
+	return foe
+
+
+func test_chase_face_and_lose_the_target() -> void:
+	var foe := _prey(Vector2(0, 100))
+	var a := _moving(ActorState2D.MOVE_CHASE)
+	a.get_child(0).ends_on_target_lost = true
+	await idle(5)
+	assert_eq(a.position, Vector2(0, 5))
+	assert_almost_eq(a.rotation, PI / 2, 0.0001)
+	foe.free()
+	await idle(1)
+	assert_eq(a.position, Vector2(0, 5))
+	assert_eq(a.get_state(), &"Stop")
+
+
+func test_dash_locks_before_windup_then_teleports_home() -> void:
+	var foe := _prey(Vector2(100, 0))
+	var a := _moving(ActorState2D.MOVE_DASH)
+	a.get_child(0).windup_sec = 0.05
+	a.get_child(0).distance = 10
+	a.get_child(1).move = ActorState2D.MOVE_RETURN
+	a.get_child(1).teleport = true
+	await idle(2)
+	foe.position = Vector2(0, 100)
+	assert_eq(a.position, Vector2.ZERO)
+	await idle(11)
+	assert_eq(a.position, Vector2(10, 0))
+	assert_eq(a.get_state(), &"Stop")
+	await idle(1)
+	assert_eq(a.position, Vector2.ZERO)
+
+
+func test_orbit_and_keep_distance() -> void:
+	var foe := _prey(Vector2(100, 0))
+	var a := _moving(ActorState2D.MOVE_ORBIT)
+	a.get_child(0).radius = 100
+	var b := _moving(ActorState2D.MOVE_KEEP_DISTANCE)
+	b.get_child(0).min_distance = 110
+	await idle(8)
+	assert_almost_eq(a.position.distance_to(foe.position), 100.0, 0.001)
+	assert_lt(a.position.y, -7.9)
+	assert_eq(b.position, Vector2(-8, 0))
+	await idle(10)
+	assert_lt(b.position.y, -7.9)
+	assert_almost_eq(b.position.distance_to(foe.position), 110.0, 0.001)
+
+
+func test_path_starts_nearby_and_survives_removal(mode = use_parameters([0, 1, 2])) -> void:
+	var a := _moving(ActorState2D.MOVE_PATH)
+	var path := Path2D.new()
+	path.curve = Curve2D.new()
+	path.curve.add_point(Vector2(-20, 0))
+	path.curve.add_point(Vector2(10, 0))
+	add(path)
+	var state := a.get_child(0) as ActorState2D
+	state.path_mode = mode
+	state.path = state.get_path_to(path)
+	await idle(3)
+	assert_almost_eq(a.position.x, 3.0, 0.01)
+	await idle(10)
+	assert_almost_eq(a.position.x, [-17.0, 7.0, 10.0][mode], 0.01)
+	assert_eq(a.get_state(), &"Stop" if mode == 2 else &"Moving")
+	path.free()
+	var last := a.position
+	await idle(4)
+	assert_eq(a.position, last)
+
+
+func test_seeded_wander_repeats() -> void:
+	var a := _moving(ActorState2D.MOVE_WANDER)
+	var b := _moving(ActorState2D.MOVE_WANDER)
+	for n in [a, b]:
+		n.get_child(0).radius = 6
+		n.get_child(0).pause_sec = 0.05
+	for i in 12:
+		await idle(5)
+		assert_eq(a.position, b.position)
+		assert_lte(a.position.length(), 6.001)
+	assert_ne(a.position, Vector2.ZERO)
+
+
+func test_configuration_and_refusals() -> void:
+	var a := _moving(ActorState2D.MOVE_PATH)
+	var s := a.get_child(0) as ActorState2D
+	s.next = ActorState2D.NEXT_NAMED
+	s.next_state = &"Unknown"
+	assert_eq(s.get_setup_warnings().size(), 2)
+	a.target_group = &""
+	s.move = ActorState2D.MOVE_DASH
+	assert_eq(s.get_setup_warnings().size(), 2)
+	s.below_health = 1.5
+	expect_error("ActorState2D: below_health must be between 0 and 1, keeping the old value.")
+	assert_eq(s.below_health, 1.0)
+	a.speed = INF
+	expect_error("BulletActor2D: speed must be a finite number >= 0, keeping the old value.")
+	assert_eq(a.speed, 60.0)

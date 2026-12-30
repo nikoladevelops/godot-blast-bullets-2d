@@ -1,0 +1,13 @@
+	enum TargetSource : int {
+		SOURCE_NODE_GROUP = 0,
+		SOURCE_NODE_PATH = 1,
+		SOURCE_MOUSE = 2,
+	};
+	enum Pick : int {
+		PICK_NEAREST = 0,
+		PICK_FARTHEST = 1,
+		PICK_LEAST_TURN = 2,
+		PICK_HIGHEST_VALUE = 3,
+		PICK_LOWEST_VALUE = 4,
+		PICK_RANDOM = 5,
+	};

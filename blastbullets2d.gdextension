@@ -55,6 +55,9 @@ web.debug.wasm32 = "./bin/web/libblastbullets2d.web.template_debug.wasm32.single
 web.release.wasm32 = "./bin/web/libblastbullets2d.web.template_release.wasm32.single.wasm"
 
 [icons]
+ActorState2D = "./icons/ActorState2D.svg"
+BulletActor2D = "./icons/BulletActor2D.svg"
+BulletCharacter2D = "./icons/BulletCharacter2D.svg"
 BulletFactory2D = "./icons/BulletFactory2D.svg"
 BulletFormation2D = "./icons/BulletFormation2D.svg"
 BulletHurtbox2D = "./icons/BulletHurtbox2D.svg"

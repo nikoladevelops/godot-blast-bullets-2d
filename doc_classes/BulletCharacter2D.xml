@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletCharacter2D" inherits="BulletHurtbox2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A moving hurtbox that draws its own body.
+	</brief_description>
+	<description>
+		Base class of [BulletActor2D]. Damage, statuses, flashes and death apply to the character itself. Even with [member BulletHurtbox2D.body_path] set, freeing the body leaves its parent alone.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="debug_get_frame" qualifiers="const">
+			<return type="Texture2D" />
+			<description>
+				The current baked texture, or [code]null[/code] when drawing the circle.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="animation" type="StringName" setter="set_animation" getter="get_animation" default="&amp;&quot;&quot;">
+			Animation to play. Empty or default tries default first, then the first animation with frames. A missing explicit name reports an error and falls back.
+		</member>
+		<member name="body_radius" type="float" setter="set_body_radius" getter="get_body_radius" default="16.0">
+			Radius of the fallback circle in local pixels. This is the same value as [member BulletHurtbox2D.hit_radius]. A child [CollisionShape2D] or [CollisionPolygon2D] replaces the automatic collision shape. Zero disables the circle.
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(1, 0.45, 0.2, 1)">
+			Fill of the circle shown without art.
+		</member>
+		<member name="sprite_frames" type="SpriteFrames" setter="set_sprite_frames" getter="get_sprite_frames">
+			Art drawn centered at its original size. The animation uses frame durations, loop mode and the slowed actor clock. A speed of zero holds frame zero.
+		</member>
+	</members>
+</class>
