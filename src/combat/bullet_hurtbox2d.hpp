@@ -54,6 +54,7 @@ public:
 	};
 
 	struct HurtboxSettings2D {
+		double time_scale = 1.0;
 		double max_health = 10.0;
 		double damage_taken_scale = 1.0;
 		double invulnerable_sec = 0.0;

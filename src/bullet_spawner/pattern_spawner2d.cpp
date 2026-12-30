@@ -1348,6 +1348,9 @@ bool PatternSpawner2D::muzzle_outside_despawn_bounds(const BulletFactory2D *fact
 void PatternSpawner2D::find_turret() {
 	leave_turret();
 	for (Node *p = get_parent(); p; p = p->get_parent()) {
+		if (!clock_owner_id && Object::cast_to<BulletHurtbox2D>(p)) {
+			clock_owner_id = p->get_instance_id();
+		}
 		if (Object::cast_to<ActorState2D>(p)) {
 			state_id = p->get_instance_id();
 		}
@@ -1363,7 +1366,7 @@ void PatternSpawner2D::find_turret() {
 }
 
 void PatternSpawner2D::leave_turret() {
-	actor_id = state_id = 0;
+	actor_id = state_id = clock_owner_id = 0;
 	if (turret_id == 0) {
 		return;
 	}
@@ -1415,6 +1418,10 @@ Variant PatternSpawner2D::get_turret_target() const {
 
 double PatternSpawner2D::get_process_time_scale() const {
 	double scale = time_scale * status_fire_rate;
+	const auto *owner = clock_owner_id ? Object::cast_to<BulletHurtbox2D>(ObjectDB::get_instance(ObjectID(clock_owner_id))) : nullptr;
+	if (owner) {
+		scale *= owner->get_time_scale();
+	}
 	if (state_id && actor_id) {
 		auto *state = Object::cast_to<ActorState2D>(ObjectDB::get_instance(ObjectID(state_id)));
 		if (state && state->get_parent() && state->get_parent()->get_instance_id() == actor_id) {
@@ -1425,7 +1432,8 @@ double PatternSpawner2D::get_process_time_scale() const {
 	if (factory != nullptr) {
 		scale *= factory->get_time_scale();
 		if (factory->has_mask_time_scales()) {
-			scale *= factory->mask_time_factor(effective_shot_mask());
+			// An entry shared by shooter and shot counts only once.
+			scale *= factory->mask_time_factor(effective_shot_mask() | (owner ? owner->get_collision_layer() : 0));
 		}
 	}
 	return (Math::is_finite(scale) && scale > 0.0) ? scale : 0.0;

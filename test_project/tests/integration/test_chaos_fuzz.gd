@@ -1042,6 +1042,7 @@ func _chaos_actor(r: RandomNumberGenerator) -> BulletActor2D:
 	actor.target_group = TARGET_GROUP
 	actor.on_death = (r.randi() % 3) as BulletHurtbox2D.OnDeath
 	actor.seed = 1 + r.randi() % 1000
+	actor.time_scale = [0.0, 0.5, 1.0, 2.0][actor.seed % 4]
 	for k in 2:
 		var state := ActorState2D.new()
 		state.name = ["Calm", "Rage"][k]

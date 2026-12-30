@@ -1126,7 +1126,7 @@
 			<param index="0" name="can_hit_mask" type="int" />
 			<param index="1" name="time_scale" type="float" />
 			<description>
-				Slow motion for one side: everything whose collision mask shares a layer with [param can_hit_mask] runs at [param time_scale] ([code]0[/code] stops it, [code]1[/code] ends the slow motion): its bullets and lasers, whoever fired them and the new ones from their first tick, and the clocks (shots, spin, movement) of the spawners that fire them. The player's own shots, and pickups, keep their speed:
+				Slow motion for one side: everything whose collision mask shares a layer with [param can_hit_mask] runs at [param time_scale] ([code]0[/code] stops it, [code]1[/code] ends the slow motion): its bullets and lasers, whoever fired them and the new ones from their first tick, and the clocks (shots, spin, movement) of the spawners that fire them. Hurtboxes and characters match by collision layer. A gun below one matches by that layer or its shot mask, counting each entry once. Pickups and the wave clock ignore masks.
 				[codeblock]
 				factory.set_time_scale_for_mask(PLAYER_LAYER, 0.25) # everything that can hit the player
 				[/codeblock]

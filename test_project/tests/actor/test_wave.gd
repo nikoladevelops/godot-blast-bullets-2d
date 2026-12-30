@@ -372,6 +372,7 @@ func test_pause_and_time_scale() -> void:
 	var wave := _wave(1)
 	wave.delay_sec = 6 * TICK
 	factory.time_scale = 0.5
+	factory.set_time_scale_for_mask(0xffffffff, 0.0)
 	await idle(11)
 	assert_eq(wave.get_alive_count(), 0)
 	factory.is_factory_processing_bullets = false

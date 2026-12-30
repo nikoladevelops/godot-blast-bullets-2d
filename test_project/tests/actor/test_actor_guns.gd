@@ -213,3 +213,92 @@ func test_laser_chain_uses_the_shot_mask_for_every_jump() -> void:
 	assert_eq(laser.get_hit_order(0, next), 1)
 	assert_eq(laser.get_hit_order(0, wrong), -1)
 	assert_eq(ray.laser_data.collision_mask, 8)
+
+
+func test_character_and_child_guns_count_each_matching_mask_once() -> void:
+	var a := BulletActor2D.new()
+	a.collision_layer = 5
+	a.guns_hit_layers = 2
+	var state := ActorState2D.new()
+	state.guns_time_scale = 2.0
+	a.add_child(state)
+	var gun := _gun(state)
+	var laser := LaserSpawner2D.new()
+	laser.shooting_enabled = false
+	a.add_child(laser)
+	add(a)
+	assert_true(a.has_method("set_time_scale"))
+	a.set("time_scale", 0.5)
+	factory.time_scale = 0.5
+	factory.set_time_scale_for_mask(3, 0.5)
+	factory.set_time_scale_for_mask(4, 0.5)
+	factory.set_time_scale_for_mask(2, 0.5)
+	await idle(6)
+	assert_almost_eq(a.get_state_time(), 0.00625, 0.00001)
+	assert_eq(gun.get_process_time_scale(), 0.0625)
+	assert_eq(laser.get_process_time_scale(), 0.03125)
+	a.collision_layer = 8
+	assert_eq(gun.get_process_time_scale(), 0.125)
+	a.set("time_scale", 0.0)
+	assert_eq(gun.get_process_time_scale(), 0.0)
+	var before := a.get_state_time()
+	await idle(3)
+	assert_eq(a.get_state_time(), before)
+
+
+func test_hurtbox_time_scales_status_and_gun_even_when_its_body_is_its_parent() -> void:
+	var body := add(Node2D.new())
+	var h := BulletHurtbox2D.new()
+	h.collision_layer = 8
+	body.add_child(h)
+	var gun := _gun(h)
+	gun.spawn_data.collision_mask = 0
+	var status := BulletStatus2D.new()
+	status.status_name = &"local"
+	status.duration_sec = 2
+	h.add_status(status)
+	h.set("time_scale", 0.5)
+	factory.set_time_scale_for_mask(8, 0.0)
+	await idle(6)
+	assert_eq(h.get_status_time_left(&"local"), 2.0)
+	assert_eq(gun.get_volleys_fired(), 0)
+	factory.clear_time_scales_for_masks()
+	await idle(6)
+	assert_almost_eq(h.get_status_time_left(&"local"), 1.95, 0.00001)
+	assert_eq(gun.get_process_time_scale(), 0.5)
+	assert_eq(gun.get_volleys_fired(), 1)
+
+
+func test_local_time_rejects_bad_scales_and_keeps_the_clock() -> void:
+	var a := BulletActor2D.new()
+	add(a)
+	assert_eq(a.get("time_scale"), 1.0)
+	a.set("time_scale", 0.25)
+	for bad in [-1.0, NAN, INF, -INF]:
+		a.set("time_scale", bad)
+		assert_eq(a.get("time_scale"), 0.25)
+	expect_errors_containing("BulletHurtbox2D: time_scale must be a finite number >= 0, keeping the old value.", 4)
+
+
+func test_local_freeze_holds_patrol_frames_and_state_time() -> void:
+	var a := BulletActor2D.new()
+	var frames := SpriteFrames.new()
+	frames.add_frame(&"default", H.make_texture(16))
+	frames.add_frame(&"default", H.make_texture(32))
+	frames.set_animation_speed(&"default", 10)
+	a.sprite_frames = frames
+	var state := ActorState2D.new()
+	state.move = ActorState2D.MOVE_PATROL
+	state.points = PackedVector2Array([Vector2(500, 0)])
+	a.add_child(state)
+	add(a)
+	a.set("time_scale", 0.5)
+	await idle(4)
+	a.set("time_scale", 0.0)
+	await idle(8)
+	assert_almost_eq(a.position.x, 4.0, 0.001)
+	assert_almost_eq(a.get_state_time(), 2.0 / 60, 0.00001)
+	assert_eq(a.debug_get_frame().get_width(), 16)
+	a.set("time_scale", 1.0)
+	await idle(5)
+	assert_eq(a.debug_get_frame().get_width(), 32)

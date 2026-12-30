@@ -746,10 +746,17 @@ int BulletHurtbox2D::get_status_stacks(const StringName &status_name) const {
 
 void BulletHurtbox2D::run_frame(double real_delta) {
 	BulletFactory2D *factory = get_bullet_factory();
-	double delta = std::min(real_delta, 0.5);
+	double scale = hurtbox.time_scale;
 	if (factory != nullptr) {
-		delta = factory->is_bullet_processing_paused() ? 0.0 : BulletFactory2D::capped_volley_delta(real_delta, factory->get_time_scale());
+		if (factory->is_bullet_processing_paused() || factory->get_time_scale() == 0) {
+			return;
+		}
+		scale *= factory->get_time_scale();
+		if (factory->has_mask_time_scales()) {
+			scale *= factory->mask_time_factor(get_collision_layer());
+		}
 	}
+	const double delta = scale > 0 ? BulletFactory2D::capped_volley_delta(factory ? real_delta : std::min(real_delta, 0.5), scale) : 0.0;
 	if (!(delta > 0.0) || is_queued_for_deletion()) {
 		return; // the bullet world stands still, and it with it
 	}

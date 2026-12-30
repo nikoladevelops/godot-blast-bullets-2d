@@ -58,6 +58,7 @@ func _make_body() -> Sprite2D:
 	for k in 2:
 		var h := BulletHurtbox2D.new()
 		h.name = "Part%d" % k
+		h.time_scale = [0.5, 1.5][k]
 		h.position = Vector2(20 * k, 0)
 		h.max_health = 12.0
 		h.collision_layer = 8

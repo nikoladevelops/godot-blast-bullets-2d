@@ -8,7 +8,7 @@
 		Waves next to each other run one after the other by themselves: [member starts] is After Previous Cleared by default, and the first one begins at once.
 		A child counts as dead when its [BulletHurtbox2D] died (the child itself or the one below it whose body it is), and as gone when it left the tree. The first round sends the children themselves, every later one fresh copies with the same scripts, groups, signal connections and references to nodes of the level.
 		[b]Note:[/b] Children added by code belong to the wave until its first round begins. Later ones (a dropped gem) are left alone. Copies of an enemy that is kept after its death ([member BulletHurtbox2D.on_death] is not Free Body) stay in the tree until [method restart], so let enemies of an endless wave free themselves.
-		The wave runs on the time of the bullet world: it stands still while the [BulletFactory2D] is paused and follows [member BulletFactory2D.time_scale].
+		The wave runs on the time of the bullet world: it stands still while the [BulletFactory2D] is paused and follows [member BulletFactory2D.time_scale]. Mask and hurtbox time scales affect the actors independently and leave wave timing unchanged.
 	</description>
 	<tutorials>
 	</tutorials>

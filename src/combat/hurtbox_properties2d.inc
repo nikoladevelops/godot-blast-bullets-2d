@@ -1,6 +1,7 @@
 // BulletHurtbox2D's inspector (rows: core/property_table_declarations2d.inc).
 
 ROW_GROUP("Health")
+ROW_REAL(time_scale, "0,4,0.01,or_greater", v >= 0.0, "must be a finite number >= 0")
 ROW_REAL(max_health, "1,1000,1,or_greater", v > 0.0, "must be a finite number > 0")
 ROW_REAL(damage_taken_scale, "0,5,0.01,or_greater,suffix:x", v >= 0.0, "must be a finite number >= 0 (0 = nothing hurts it)")
 ROW_REAL(invulnerable_sec, "0,5,0.01,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0")
