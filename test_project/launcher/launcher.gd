@@ -9,6 +9,7 @@ extends Node2D
 
 const CLICK := preload("res://shared/sound/game/ui_click.wav")
 const HOVER := preload("res://shared/sound/game/ui_hover.wav")
+const WAY_BACK := preload("res://launcher/way_back.gd")
 
 @onready var cards: Array[Node] = find_children("*", "Button", true, false)
 @onready var _sound: AudioStreamPlayer = $UISound
@@ -27,6 +28,10 @@ func _ready() -> void:
 ## Opens a scene of the list (the cards call it).
 func open(scene: String) -> void:
 	_play(CLICK)
+	if not get_tree().root.has_node(^"WayBack"):
+		var way_back := WAY_BACK.new()
+		way_back.name = "WayBack"
+		get_tree().root.add_child(way_back)
 	get_tree().change_scene_to_file(scene)
 
 

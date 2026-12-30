@@ -83,6 +83,7 @@ Everything below is set up in the inspector (each node and resource has in-edito
 | **Y-Sorting** | Top-down worlds: bullets, trails, attachments, effects and lasers pass behind trees and in front of enemies like any y-sorted node; a beam is cut where it passes something. One switch, nothing moves in the scene tree, free while off | `BulletFactory2D`, Y-Sorting |
 | **Health, statuses and explosions** | Enemies that take damage, flash, burn, freeze and die without a script; 18 ready-made statuses (fire, ice, poison, lightning, lava, stone...) that stack and lie over each other, 20 explosions with area damage, camera shake and fragments. All of them can be changed, or drawn by your own shader | `BulletHurtbox2D`, `BulletStatus2D`, `BulletExplosion2D` |
 | **Zones** | Areas that answer the bullets they touch: shields that throw them back (as the player's own if you like), parries, bomb rings, bullets into pickups, black holes, wind and time bubbles; nothing is too fast for them | `BulletZone2D` |
+| **Characters** | Enemies, bosses and a player without a script: a player with input, guns and lives, actors with states (chase, orbit, dash, navigate...), phases at a share of their health, waves of enemies and health bars. [A whole game in 16 steps](QUICKSTART.md#your-first-game-16-steps-no-script) | `BulletPlayer2D`, `BulletActor2D`, `ActorState2D`, `BulletWave2D`, `BulletHealthBar` |
 | **Turrets** | A node that finds a target (nearest, weakest, the one that walked farthest...), turns to it, leads it and lets the guns under it shoot only while it points there: towers, tanks, aiming enemies, a mouse-aimed arm | `BulletTurret2D` |
 | **Bounce and ricochet** | Bullets that bounce off walls and bodies (round or flat), with sparks, sounds and the wall's normal | Bounce and Ricochet |
 | **Graze** | Points for near misses: up to four rings around the player | Graze, `GrazeZone2D` |
@@ -165,6 +166,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 
 | Scene | Shows |
 |---|---|
+| `00_first_game` | a whole small game without a script: a player, three waves, a boss with two phases, health bars. [QUICKSTART](QUICKSTART.md) builds it step by step |
 | `01_ring_turret` | the smallest setup: one spawner configured in the inspector (a ring that spins), one hit handler |
 | `02_homing` | bullets that chase the player, retargeted to the mouse while you hold the right button |
 | `03_graze_score` | points for near misses with a two-ring graze zone |

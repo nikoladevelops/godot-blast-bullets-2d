@@ -143,6 +143,12 @@ theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
 columns = 3
 
+[node name="FirstGame" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1500400300 instance=ExtResource("7_efxa6")]
+layout_mode = 2
+title = "00  First game"
+about = "QUICKSTART's 16 steps: three waves and a boss, no script."
+scene = "res://examples/00_first_game/00_first_game.tscn"
+
 [node name="RingTurret" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1653458643 instance=ExtResource("7_efxa6")]
 layout_mode = 2
 title = "01  Ring turret"

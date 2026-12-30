@@ -1,6 +1,46 @@
 # BlastBullets2D Quickstart
 
-Goal: a boss that fires a spiral at your player, with hits, graze and a bullet budget, in about ten minutes. Everything here is also documented in the editor (F1 → search `BulletSpawner2D`).
+Two ways in: [a whole small game in 16 steps](#your-first-game-16-steps-no-script) made of finished characters, or [your own bullets from the ground up](#the-one-idea-use-bulletspawner2d).
+
+## Your first game: 16 steps, no script
+
+A ship, two waves, a boss with two phases and health bars, in about five minutes. Add nodes with <kbd>Ctrl</kbd>+<kbd>A</kbd> (it searches by name); everything named in **bold** is in the inspector. The finished game is `test_project/examples/00_first_game/`.
+
+**The player**
+
+1. **Scene > New Scene**, choose **2D Scene** and rename its root to `FirstGame`.
+2. Below it add a `BulletFactory2D`. It moves and draws every bullet of the level.
+3. Below the root add a `BulletPlayer2D`, name it `Player`: **Transform > Position** `576, 540`. In the **Node** dock, **Groups**, add it to a new group `player` (the enemies look for it).
+4. Below `Player` add a `BulletSpawner2D`, name it `Gun` and choose **Weapon Preset** Machine Gun.
+5. Below `Player` add a `BulletHealthBar`. It places itself above the ship. Press <kbd>F6</kbd>: <kbd>WASD</kbd> or the arrow keys move, the mouse aims, the left mouse button or <kbd>Space</kbd> fires.
+
+**Wave 1: three guns that watch you**
+
+6. Below the root add a `BulletWave2D`, name it `Wave1`. It sends whatever is below it.
+7. Below `Wave1` add a `BulletActor2D`, name it `Grunt`: **Position** `300, 150`, **Target Group** `player`, **Facing** Target.
+8. Below `Grunt` add a `BulletSpawner2D` named `Gun` with the **Weapon Preset** Fireball, and a `BulletHealthBar`.
+9. Select `Grunt` and press <kbd>Ctrl</kbd>+<kbd>D</kbd> twice. **Position** of the copies: `576, 100` and `850, 150`.
+
+**Wave 2: five hunters**
+
+10. Select `Wave1`, press <kbd>Ctrl</kbd>+<kbd>D</kbd> (the copy is `Wave2`) and delete two of its three grunts. A wave begins when the one before it is cleared, so there is nothing to connect.
+11. On `Wave2` set **Spawn Place** Outside The Screen, **Repeat** `5`, **Next Repeat** By Time, **Repeat Delay Sec** `1`.
+12. Below its `Grunt` add an `ActorState2D` named `Chase` and set **Move** Chase.
+
+**Wave 3: a boss with two phases**
+
+13. Below the root add a `BulletWave2D` named `Wave3` and below it a `BulletActor2D` named `Boss`: **Position** `576, 240`, **Target Group** `player`, **Facing** Target, **Max Health** `150`, **Body Radius** `40`.
+14. Below `Boss` add a `BulletHealthBar`. It will mark where the second phase begins.
+15. Below `Boss` add an `ActorState2D` named `Calm` with **Move** Wander, and below that a `BulletSpawner2D` named `Gun` with the **Weapon Preset** Nova. A gun below a state fires only in that state.
+16. Below `Boss` add an `ActorState2D` named `Rage` with **Move** Keep Distance and **Begins At Once Below Health** `0.5`, and below that a `BulletSpawner2D` named `Gun` with the **Weapon Preset** Shurikens.
+
+Press <kbd>F6</kbd>. You have three lives. Nobody told a bullet whom to hit: the player's shots hit enemies and theirs hit the player (**Guns Hit Layers** of a character).
+
+Make it yours: **Sprite Frames** gives every character a picture. Each wave tells your own script when something happens (`wave_started`, `enemy_spawned`, `wave_cleared`, `finished`), the player too (`life_lost`, `game_over`).
+
+---
+
+Goal of the rest of this page: a boss that fires a spiral at your player, with hits, graze and a bullet budget, in about ten minutes. Everything here is also documented in the editor (F1 → search `BulletSpawner2D`).
 
 ## The one idea: use `BulletSpawner2D`
 
