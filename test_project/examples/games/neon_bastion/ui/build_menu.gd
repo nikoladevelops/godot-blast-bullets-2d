@@ -54,8 +54,7 @@ func _add_button(text: String, cost: int, action: Callable, icon: Texture2D = nu
 	button.text = text
 	if icon != null:
 		button.icon = icon
-		button.expand_icon = true
-		button.add_theme_constant_override(&"icon_max_width", 28)
+		button.add_theme_constant_override(&"icon_max_width", 30)
 		button.add_theme_constant_override(&"h_separation", 8)
 		button.custom_minimum_size = Vector2(0, 42)
 	button.focus_mode = Control.FOCUS_NONE
