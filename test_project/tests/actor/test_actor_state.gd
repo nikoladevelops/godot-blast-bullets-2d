@@ -172,3 +172,40 @@ func test_navigation_routes_around_a_wall_and_retries_after_map_sync() -> void:
 	assert_true(went_around, "route %s, final position %s" % [path, a.position])
 	assert_lte(a.position.distance_to(prey.position), 1.0)
 	assert_eq(a.get_state(), &"Stop")
+
+
+func test_a_dash_waits_for_its_target() -> void:
+	var a := BulletActor2D.new()
+	a.speed = 600.0
+	a.target_group = &"late"
+	var dash := ActorState2D.new()
+	dash.move = ActorState2D.MOVE_DASH
+	dash.distance = 100.0
+	dash.windup_sec = 0.1
+	dash.max_times = 1
+	a.add_child(dash)
+	add(a)
+	await idle(30)
+	var foe := Node2D.new()
+	foe.position = Vector2(300, 0)
+	foe.add_to_group(&"late")
+	add(foe)
+	a.search_interval_sec = 0.0
+	await idle(4)
+	assert_eq(a.position, Vector2.ZERO, "the windup counts from the moment it has a target")
+	foe.position = Vector2(0, 300)
+	await idle(20)
+	assert_almost_eq(a.position, Vector2(100, 0), Vector2(0.01, 0.01), "where the target was when it was locked")
+	var b := BulletActor2D.new()
+	b.target_group = &"nobody"
+	var short := ActorState2D.new()
+	short.name = "Short"
+	short.move = ActorState2D.MOVE_DASH
+	short.duration_sec = 0.1
+	short.max_times = 1
+	b.add_child(short)
+	add(b)
+	await idle(3)
+	assert_eq(b.get_state(), &"Short")
+	await idle(6)
+	assert_eq(b.get_state(), &"", "its duration ends it without a target")

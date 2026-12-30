@@ -22,11 +22,22 @@ void BulletActor2D::face(const Vector2 &motion, double delta) {
 	}
 }
 
+// Straight at where the target is now, whatever it does later.
+void BulletActor2D::lock_dash(double distance) {
+	const Vector2 here = get_global_position();
+	destination = here + here.direction_to(target.at) * (real_t)distance;
+	has_destination = true;
+	dash_from = time;
+}
+
 bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
 	using S = ActorState2D;
 	const Vector2 here = get_global_position();
 	if (c.move == S::MOVE_DASH) {
-		delta = std::clamp(time + delta - c.windup_sec, 0.0, delta);
+		if (!has_destination && target.found) {
+			lock_dash(c.distance); // it began before anybody was there
+		}
+		delta = std::clamp(time + delta - dash_from - c.windup_sec, 0.0, delta);
 	}
 	const double step = settings.speed * c.speed_scale * delta;
 	if (!std::isfinite(step)) {

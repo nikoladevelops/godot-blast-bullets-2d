@@ -164,7 +164,7 @@ bool BulletActor2D::holds_gun(uint64_t state_id) const {
 	if (s->cfg.ends_after_shots && shots >= (uint64_t)s->cfg.ends_after_shots) {
 		return true;
 	}
-	return (s->cfg.guns_wait_for_windup && s->cfg.move == ActorState2D::MOVE_DASH && time < s->cfg.windup_sec);
+	return (s->cfg.guns_wait_for_windup && s->cfg.move == ActorState2D::MOVE_DASH && time < dash_from + s->cfg.windup_sec);
 }
 
 bool BulletActor2D::eligible(ActorState2D &s) {
@@ -312,10 +312,9 @@ bool BulletActor2D::enter(ActorState2D *state) {
 		point = 0;
 		had_target = target.found;
 		has_destination = false;
+		dash_from = 0;
 		if (c.move == ActorState2D::MOVE_DASH && target.found) {
-			const Vector2 here = get_global_position();
-			destination = here + here.direction_to(target.at) * (real_t)c.distance;
-			has_destination = true;
+			lock_dash(c.distance);
 		}
 	}
 	if (state) {
