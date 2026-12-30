@@ -1,17 +1,16 @@
 extends CanvasLayer
-## A dark slate workshop-bench backdrop behind everything: tracks the active Camera2D,
+## The battlefield floor behind everything: tracks the active Camera2D,
 ## supports stationary boards (Neon Bastion) or slow scrolling with subtle outer-margin
-## workbench props (Void Runner, Starfall).
+## props (Void Runner, Starfall).
 
-const PROP_BLUEPRINT := preload("res://shared/art/background/prop_blueprint.png")
-const PROP_GEAR := preload("res://shared/art/background/prop_gear.png")
-const PROP_RULER := preload("res://shared/art/background/prop_ruler.png")
+const PROP_CRATER := preload("res://shared/art/background/prop_crater.png")
+const PROP_SANDBAGS := preload("res://shared/art/background/prop_sandbags.png")
 
 ## Scroll velocity in px/sec. Zero for stationary boards; negative Y scrolls downward.
 @export var drift := Vector2.ZERO
-## Tile scale of the slate slab texture (smaller = tighter flagstones).
+## Tile scale of the earth texture.
 @export var floor_scale := 0.78
-## When true, places low-contrast workbench props strictly in the outer left/right margins.
+## When true, places low-contrast craters and sandbags strictly in the outer left/right margins.
 @export var show_edge_props := false
 ## Opacity of the outer-margin props so they never compete with gameplay.
 @export_range(0.0, 1.0) var prop_opacity := 0.42
@@ -45,14 +44,14 @@ func _process(delta: float) -> void:
 
 
 func _build_edge_props() -> void:
-	# Props sit strictly at the extreme left/right table margins (partially off-edge)
+	# Props sit strictly at the extreme left/right margins (partially off-edge)
 	# so the center fighting arena stays completely clean.
 	var specs: Array[Dictionary] = [
-		{tex = PROP_BLUEPRINT, side = -1, x_inset = -14.0, y_frac = 0.22, rot = -0.14, scale = 0.42},
-		{tex = PROP_GEAR, side = 1, x_inset = -18.0, y_frac = 0.34, rot = 0.25, scale = 0.46},
-		{tex = PROP_RULER, side = -1, x_inset = 22.0, y_frac = 0.78, rot = 1.54, scale = 0.44},
-		{tex = PROP_GEAR, side = -1, x_inset = -26.0, y_frac = 1.18, rot = -0.4, scale = 0.36},
-		{tex = PROP_BLUEPRINT, side = 1, x_inset = -18.0, y_frac = 0.92, rot = 0.18, scale = 0.38},
+		{tex = PROP_CRATER, side = -1, x_inset = -14.0, y_frac = 0.22, rot = -0.14, scale = 0.42},
+		{tex = PROP_CRATER, side = 1, x_inset = -18.0, y_frac = 0.34, rot = 0.25, scale = 0.46},
+		{tex = PROP_SANDBAGS, side = -1, x_inset = 22.0, y_frac = 0.78, rot = 1.54, scale = 0.44},
+		{tex = PROP_CRATER, side = -1, x_inset = -26.0, y_frac = 1.18, rot = -0.4, scale = 0.36},
+		{tex = PROP_CRATER, side = 1, x_inset = -18.0, y_frac = 0.92, rot = 0.18, scale = 0.38},
 	]
 	var size := get_viewport().get_visible_rect().size
 	var span_y := maxf(size.y, 648.0) + 320.0

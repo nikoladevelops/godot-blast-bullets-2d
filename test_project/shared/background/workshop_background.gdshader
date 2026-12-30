@@ -1,6 +1,6 @@
-// A screen-filling clockwork workshop bench floor: tiles the slate slab texture in
+// The screen-filling battlefield floor: tiles the earth texture in
 // world space so camera shake, pan and zoom stay anchored to the floor, with optional
-// smooth scrolling and a subtle warm-lamp edge vignette.
+// smooth scrolling and a slight vignette.
 shader_type canvas_item;
 
 uniform sampler2D floor_tex : source_color, repeat_enable, filter_linear_mipmap;
@@ -19,7 +19,7 @@ void fragment() {
 	vec2 tex_size = vec2(textureSize(floor_tex, 0)) * max(floor_scale, 0.05);
 	vec2 world = camera_center + px / z + scroll_offset;
 	vec3 col = texture(floor_tex, world / tex_size).rgb * brightness;
-	// Gentle overhead table-lamp falloff: slightly warmer/clearer in the middle, darker at edges.
+	// Clear in the middle, a little darker at the edges.
 	vec2 edge = (UV - 0.5) * 2.0;
 	float r2 = dot(edge, edge);
 	float vig = 1.0 - clamp(r2 * vignette_strength, 0.0, 0.42);
