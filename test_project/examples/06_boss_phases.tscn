@@ -29,9 +29,6 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_2")
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_4"]
-radius = 58.0
-
 [node name="BossPhases" type="Node2D" unique_id=1245299020]
 script = ExtResource("e1")
 title = "06  Boss phases"
@@ -50,7 +47,26 @@ floor_offset = Vector2(273, 527)
 [node name="Player" parent="." unique_id=1778726907 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Boss" type="BulletSpawner2D" parent="." unique_id=1977122863]
+[node name="Boss" type="BulletActor2D" parent="." groups=["enemy"]]
+collision_layer = 4
+position = Vector2(576, 180)
+max_health = 400.0
+hit_radius = 58.0
+on_death = 2
+sprite_frames = ExtResource("e8")
+sprite_scale = Vector2(0.36, 0.36)
+speed = 90.0
+facing = 2
+
+[node name="Shadow" type="Sprite2D" parent="Boss"]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("shadow")
+
+[node name="Rings" type="ActorState2D" parent="Boss"]
+
+[node name="Gun" type="BulletSpawner2D" parent="Boss/Rings"]
 spawn_data = SubResource("BulletVolleyData2D_3")
 pattern_source = 3
 helper_bullets_amount = 20
@@ -60,25 +76,24 @@ spin_enabled = true
 spin_speed_deg_per_sec = 60.0
 sound_enabled = true
 sound_effects = [ExtResource("e7")]
-position = Vector2(576, 180)
 
-[node name="Shadow" type="Sprite2D" parent="Boss"]
-z_index = -1
-position = Vector2(16, 26)
-scale = Vector2(0.36, 0.36)
-texture = ExtResource("shadow")
+[node name="DoubleSpiral" type="ActorState2D" parent="Boss"]
+move = 2
+points = PackedVector2Array(-170, 0, 170, 0)
+below_health = 0.5
+begins_at_once_below_health = 0.5
+priority = 1
 
-[node name="Ship" type="AnimatedSprite2D" parent="Boss" unique_id=1767041346]
-scale = Vector2(0.36, 0.36)
-sprite_frames = ExtResource("e8")
-autoplay = "default"
-
-[node name="Hurtbox" type="Area2D" parent="Boss" unique_id=856731839]
-collision_layer = 4
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox" unique_id=301858099]
-shape = SubResource("CircleShape2D_4")
+[node name="Gun" type="BulletSpawner2D" parent="Boss/DoubleSpiral"]
+spawn_data = SubResource("BulletVolleyData2D_3")
+pattern_source = 13
+helper_bullets_amount = 4
+helper_multispiral_arms = 2
+shoot_interval_sec = 0.09
+spin_enabled = true
+spin_speed_deg_per_sec = 140.0
+sound_enabled = true
+sound_effects = [ExtResource("e7")]
 
 [node name="LiveInspector" parent="." unique_id=1129882424 instance=ExtResource("e9")]
 

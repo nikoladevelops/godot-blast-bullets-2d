@@ -211,26 +211,28 @@ func test_the_split_example_bursts_twice() -> void:
 func test_the_boss_changes_phase_and_blows_up() -> void:
 	var scene := await _play("res://examples/06_boss_phases.tscn")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
-	var boss: BulletSpawner2D = scene.get_node("Boss")
+	var boss: BulletActor2D = scene.get_node("Boss")
 	scene.get_node("Player").global_position = Vector2(boss.global_position.x, 540)
-	scene.hp = scene.MAX_HP / 2 + 2
+	boss.health = boss.max_health / 2 + 2
 	_fire(true)
 	for i in 300:
 		await physics(1)
-		if scene.phase == 2:
+		if boss.get_state() == &"DoubleSpiral":
 			break
-	assert_eq(scene.phase, 2, "half health starts phase two")
-	assert_eq(boss.pattern_source, BulletSpawner2D.PATTERN_FROM_HELPER_MULTISPIRAL, "with a new pattern")
-	scene.hp = 2
+	assert_eq(boss.get_state(), &"DoubleSpiral", "half health starts phase two")
+	var gun: BulletSpawner2D = boss.get_node("DoubleSpiral/Gun")
+	assert_eq(gun.pattern_source, BulletSpawner2D.PATTERN_FROM_HELPER_MULTISPIRAL, "with a new pattern")
+	boss.health = 2.0
 	for i in 300:
 		await physics(1)
-		if scene.hp == 0:
+		if boss.is_dead():
 			break
 	_fire(false)
-	assert_eq(scene.hp, 0, "the boss went down")
+	assert_eq(boss.health, 0.0, "the boss went down")
 	assert_false(boss.visible, "and is gone")
-	assert_false(boss.shooting_enabled, "it stopped shooting")
+	var fired := gun.get_volleys_fired()
 	await physics(10)
+	assert_eq(gun.get_volleys_fired(), fired, "it stopped shooting")
 	assert_gt(example_factory.get_active_effect_count(), 0, "explosions play")
 	assert_string_contains(_texts(scene.hud), "BOSS DEFEATED", "the end card")
 	await physics(90) # let the chain of blasts finish

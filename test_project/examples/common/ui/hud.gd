@@ -111,6 +111,12 @@ func set_bar(key: String, label: String, value: float, max_value: float) -> void
 	_bars[key].set_value_smoothly(value, max_value)
 
 
+## The same for anybody with a health of their own: the bar follows by itself.
+func follow_health(key: String, label: String, who: BulletHurtbox2D) -> void:
+	set_bar(key, label, who.health, who.max_health)
+	who.health_changed.connect(func(health: float, max_health: float) -> void: set_bar(key, label, health, max_health))
+
+
 func remove_bar(key: String) -> void:
 	if _bars.has(key):
 		_bars[key].queue_free()
