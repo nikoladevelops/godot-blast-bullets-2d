@@ -176,7 +176,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `05_split` | orbs that burst into a ring, whose bullets split again |
 | `06_boss_phases` | a boss that changes its attack at half health: phases are properties changed at the right moment |
 | `07_player_gun` | a complete small fight: hold-to-fire weapons, ONE hit handler on the factory with damage from custom data, a boss strafing along a `Path2D`, a bomb that clears only the boss's bullets |
-| `08_gem_pickups` | a bomb (B) that turns every bullet that can hit you into gems: they burst out, a magnet pulls them in, each one chimes and counts |
+| `08_gem_pickups` | a bomb (B) that turns every bullet that can hit you into fuel cans: they burst out, a magnet pulls them in, each one chimes and counts |
 | `09_shmup_boss` | a three-phase boss with a rage (a scene of its own: phases and attacks are nodes), patterns that switch, per-phase bullet colors, health bars, victory and death screens |
 | `10_emitter_bullets` | bullets that shoot: carriers firing another spawner's pattern on a timer |
 | `11_flocking_swarm` | a homing swarm that behaves like a flock (F switches flocking off and on) |
@@ -186,12 +186,13 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
 | `16_bullet_clash` | bullets against bullets and beams (`BulletClash2D`): your shots and a sweeping laser cancel enemy orbs |
 | `17_formation` | slots around a node (`BulletFormation2D`): a ring of blades that shields you, flies out at the cursor and comes back, and a turret halo that launches itself |
-| `18_zones` | areas that answer bullets (`BulletZone2D`): a shield that returns orbs to their turret and breaks, a parry that turns them into gems, a black hole |
+| `18_zones` | areas that answer bullets (`BulletZone2D`): a shield that sends shots back at the gun, a parry that turns them into fuel, a slow field that bends their way |
 | `19_lightning` | lasers as electric arcs (`LaserLightning2D`): chain lightning that jumps from drone to drone, strikes called down with a click, every ready-made shape, texture and color on a key |
 | `20_fireworks` | rockets that become hearts, stars and roses: one bullet with an emitter, one spawner with a Shape Burst; click to aim the next one |
 | `21_escorts` | bullets that fly around bullets (`BulletEscort2D`): ice splinters that shoot needles and circle the first drone they find, flames that dive, an atom, a solar system; all of them wear looks, C recolors them |
 | `22_y_sorting` | a top-down grove: fireballs, darts, their sparks and an arc pass behind the trees and in front of who stands behind them (Y-Sorting group of the factory); Tab shows it without |
 | `23_arsenal` | all 31 ready-made weapons, one in your hand and two on towers: each is one call (`apply_weapon_preset`), C paints it in any color |
+| `24_status_lab` | statuses on flying bullets (they freeze and shatter, burn and blow up, split) and stacked on tanks, and all 20 explosions on the number keys |
 
 The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a sidebar to try every feature live (bullet counts, collision, pools, physics rates); the automated test suites live in `test_project/tests/`. Press <kbd>F2</kbd> in the test lab or in any example to open the **live inspector**: every property of the factory, the spawners, their spawn and laser data and any nested resource, edited while the game runs (a refused value keeps the old one and says so), plus a button for every argument-free method.
 
