@@ -50,7 +50,7 @@ from = Vector2(750, -60)
 delay_sec = 0.3
 
 [node name="Fighter" type="Marker2D" parent="Stage1/Wave1" unique_id=650097401]
-position = Vector2(576, 150)
+position = Vector2(576, 176)
 script = ExtResource("4_jddmi")
 enemy = ExtResource("6_0x4w4")
 stay_sec = 7.0
@@ -105,7 +105,7 @@ wait_until_clear = true
 delay_sec = 1.5
 
 [node name="Warden" type="Marker2D" parent="Stage1/Boss" unique_id=1799003175]
-position = Vector2(576, 150)
+position = Vector2(576, 176)
 script = ExtResource("4_jddmi")
 enemy = ExtResource("8_4x5ng")
 from = Vector2(576, -170)
@@ -215,7 +215,7 @@ wait_until_clear = true
 delay_sec = 1.5
 
 [node name="Hive" type="Marker2D" parent="Stage2/Boss" unique_id=2147065017]
-position = Vector2(576, 150)
+position = Vector2(576, 176)
 script = ExtResource("4_jddmi")
 enemy = ExtResource("10_u8bgx")
 from = Vector2(576, -170)
@@ -301,7 +301,7 @@ wait_until_clear = true
 delay_sec = 1.5
 
 [node name="Sovereign" type="Marker2D" parent="Stage3/Boss" unique_id=1917501965]
-position = Vector2(576, 150)
+position = Vector2(576, 176)
 script = ExtResource("4_jddmi")
 enemy = ExtResource("11_okfep")
 from = Vector2(576, -170)

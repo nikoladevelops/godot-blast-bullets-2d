@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func _show_hp() -> void:
-	hud.set_bar("boss", "WARDEN", hp, MAX_HP, Color(1.0, 0.25, 0.6))
+	hud.set_bar("boss", "WARDEN", hp, MAX_HP)
 
 
 ## One handler for every bullet: the boss's shots and yours.

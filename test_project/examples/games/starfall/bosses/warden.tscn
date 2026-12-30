@@ -89,7 +89,6 @@ collision_shape = SubResource("CircleShape2D_bsnyo")
 [node name="Warden" type="Node2D" unique_id=104517528]
 script = ExtResource("1_vuauk")
 boss_name = "WARDEN"
-bar_color = Color(1, 0.25, 0.6, 1)
 score = 14000
 explosion_size = 2
 

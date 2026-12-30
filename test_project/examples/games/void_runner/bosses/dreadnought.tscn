@@ -133,7 +133,6 @@ collision_shape = SubResource("CircleShape2D_5o23v")
 [node name="Dreadnought" type="Node2D" unique_id=40328041]
 script = ExtResource("1_lh4n4")
 boss_name = "DREADNOUGHT"
-bar_color = Color(0.7, 0.45, 1, 1)
 score = 20000
 explosion_size = 2
 

@@ -59,7 +59,7 @@ spin_enabled = true
 spin_speed_deg_per_sec = 60.0
 sound_enabled = true
 sound_effects = [ExtResource("e7")]
-position = Vector2(576, 160)
+position = Vector2(576, 180)
 
 [node name="Shadow" type="Sprite2D" parent="Boss"]
 z_index = -1

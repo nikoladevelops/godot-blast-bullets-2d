@@ -45,7 +45,6 @@ colors = PackedColorArray(1, 0.25, 0.15, 1, 1, 0.75, 0.2, 1)
 [node name="RageBoss" type="Node2D" unique_id=2118319177]
 script = ExtResource("1_865yd")
 boss_name = "SOVEREIGN"
-bar_color = Color(0.7, 0.45, 1, 1)
 score = 5200
 explosion_size = 2
 

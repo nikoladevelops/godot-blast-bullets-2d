@@ -66,5 +66,5 @@ func _boss_defeated() -> void:
 
 
 func _show_health() -> void:
-	hud.set_bar("boss", "HIVE", boss_hp, BOSS_MAX_HP, Color(0.3, 1.0, 0.55))
-	hud.set_bar("player", "YOU", player_hp, PLAYER_MAX_HP, Color(0.3, 0.9, 1.0))
+	hud.set_bar("boss", "HIVE", boss_hp, BOSS_MAX_HP)
+	hud.set_bar("player", "YOU", player_hp, PLAYER_MAX_HP)

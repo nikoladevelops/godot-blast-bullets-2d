@@ -10,7 +10,6 @@ signal phase_started(phase: Node)
 
 ## The name on the health bar.
 @export var boss_name := "BOSS"
-@export var bar_color := Color(1.0, 0.3, 0.6)
 ## How far it strafes left and right of where it stops.
 @export var sway_px := 240.0
 

@@ -70,8 +70,8 @@ func add_enemy(enemy: Node2D) -> void:
 		boss = enemy
 		boss.phase_started.connect(_on_boss_phase)
 		boss.health.changed.connect(func(health: int, max_health: int) -> void:
-			hud.set_bar("boss", boss.boss_name, health, max_health, Color.WHITE))
-		hud.set_bar("boss", boss.boss_name, boss.health.health, boss.health.max_health, boss.bar_color)
+			hud.set_bar("boss", boss.boss_name, health, max_health))
+		hud.set_bar("boss", boss.boss_name, boss.health.health, boss.health.max_health)
 		hud.announce("WARNING", Color(1.0, 0.3, 0.35), 1.2)
 		factory.play_sound(SND_BOSS, Vector2.ZERO)
 
@@ -97,7 +97,7 @@ func _on_boss_phase(phase: Node) -> void:
 		factory.clear_active_lasers(true)
 		FX.explosion(factory, boss.global_position, 2)
 		factory.play_sound(SND_PHASE, boss.global_position)
-	hud.announce(phase.title, phase.color)
+		hud.announce(phase.title, phase.color) # the first phase is named like the boss: the bar says it
 
 
 func _on_level_finished() -> void:

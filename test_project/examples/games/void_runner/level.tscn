@@ -148,7 +148,7 @@ wait_until_clear = true
 delay_sec = 1.0
 
 [node name="Gatekeeper" type="Marker2D" parent="Stage1/Boss" unique_id=1103748269]
-position = Vector2(576, 150)
+position = Vector2(576, 176)
 script = ExtResource("7_njf6i")
 enemy = ExtResource("10_6nn8h")
 from = Vector2(576, -170)
@@ -221,7 +221,7 @@ wait_until_clear = true
 delay_sec = 1.0
 
 [node name="Dreadnought" type="Marker2D" parent="Stage2/Boss" unique_id=1513577717]
-position = Vector2(576, 150)
+position = Vector2(576, 176)
 script = ExtResource("7_njf6i")
 enemy = ExtResource("11_02myp")
 from = Vector2(576, -170)

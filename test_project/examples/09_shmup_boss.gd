@@ -26,7 +26,7 @@ func _ready() -> void:
 	boss.phase_started.connect(_on_phase_started)
 	boss.health.changed.connect(func(_health: int, _max_health: int) -> void: _show_health())
 	boss.died.connect(_on_boss_died)
-	boss.fly(Vector2(576, -170), Vector2(576, 150), 0.0)
+	boss.fly(Vector2(576, -170), Vector2(576, 176), 0.0)
 	_started_msec = Time.get_ticks_msec()
 	_show_health()
 
@@ -70,5 +70,5 @@ func _player_died() -> void:
 
 
 func _show_health() -> void:
-	hud.set_bar("boss", boss.boss_name, boss.health.health, boss.health.max_health, boss.bar_color)
-	hud.set_bar("player", "YOU", player_hp, PLAYER_MAX_HP, Color(0.3, 0.9, 1.0))
+	hud.set_bar("boss", boss.boss_name, boss.health.health, boss.health.max_health)
+	hud.set_bar("player", "YOU", player_hp, PLAYER_MAX_HP)

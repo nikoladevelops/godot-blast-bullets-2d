@@ -15,7 +15,7 @@
 
 [sub_resource type="Curve2D" id="Curve2D_1"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 260, 150, 0, 0, 0, 0, 892, 150)
+"points": PackedVector2Array(0, 0, 0, 0, 260, 172, 0, 0, 0, 0, 892, 172)
 }
 point_count = 2
 
@@ -79,7 +79,7 @@ movement_loop_mode = 2
 movement_timing = 1
 movement_speed = 150.0
 movement_endpoint_pause_sec = 0.4
-position = Vector2(260, 150)
+position = Vector2(260, 172)
 
 [node name="Shadow" type="Sprite2D" parent="Boss"]
 z_index = -1

@@ -151,7 +151,6 @@ collision_shape = SubResource("CircleShape2D_10xcb")
 [node name="Sovereign" type="Node2D" unique_id=1533595097]
 script = ExtResource("1_0n6bj")
 boss_name = "SOVEREIGN"
-bar_color = Color(0.7, 0.45, 1, 1)
 score = 24000
 explosion_size = 2
 

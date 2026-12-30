@@ -2,7 +2,7 @@ extends CanvasLayer
 ## The HUD of the examples and the games. The layout is in hud.tscn: open it
 ## to move things around. The scenes talk to it through a few calls:
 ##   set_counter("score", "Score", 120)        a line under the title
-##   set_bar("boss", "WARDEN", hp, max, color) a bar at the top centre ("player": bottom right)
+##   set_bar("boss", "WARDEN", hp, max)       a slim bar at the very top ("player": bottom left)
 ##   announce("PHASE 2")                       a big banner for a moment
 ##   show_end_screen("VICTORY", "...", color)  the end card
 
@@ -11,20 +11,22 @@ const BAR := preload("res://examples/common/ui/hud_bar.tscn")
 const BANNER := preload("res://examples/common/ui/banner.tscn")
 const WEAPON_SLOT := preload("res://examples/common/ui/weapon_slot.tscn")
 
-## The keys in the hint bar.
+## The keys in the hint bar, and the two bars.
 const KEY_COLOR := Color(0.55, 0.8, 0.93)
+const PLAYER_COLOR := Color(0.3, 0.53, 0.68)
+const ENEMY_COLOR := Color(0.77, 0.23, 0.18)
 
 var _counters := {}
 var _bars := {}
 @onready var _title: Label = $Root/TopLeftPanel/TopLeft/Title
 @onready var _counter_list: VBoxContainer = $Root/TopLeftPanel/TopLeft/Counters
 @onready var _bar_list: VBoxContainer = $Root/Bars
-## Your own health, bottom right: out of the way of a boss.
-@onready var _player_bar_list: VBoxContainer = $Root/PlayerBars
+## Your own health, bottom left: out of the way of a boss.
+@onready var _player_bar_list: VBoxContainer = $Root/BottomLeft/PlayerBars
 @onready var _hint_panel: PanelContainer = $Root/HintPanel
 @onready var _hints: VBoxContainer = $Root/HintPanel/Hints
-@onready var _tip_panel: PanelContainer = $Root/TipPanel
-@onready var _tip: Label = $Root/TipPanel/Tip
+@onready var _tip_panel: PanelContainer = $Root/BottomLeft/TipPanel
+@onready var _tip: Label = $Root/BottomLeft/TipPanel/Tip
 @onready var _weapon_bar: HBoxContainer = $Root/WeaponBar
 @onready var _banners: Control = $Root/Banners
 @onready var _end_screen: Control = $Root/EndScreen
@@ -40,7 +42,7 @@ func set_tip(text: String) -> void:
 	_tip_panel.visible = text != ""
 
 
-## The controls, top right: "Space  fire      B  bomb". Two spaces stand between
+## The controls, bottom right: "Space  fire      B  bomb". Two spaces stand between
 ## a key and what it does, more of them between two controls; a new line is a
 ## second row.
 func set_hint(text: String) -> void:
@@ -50,7 +52,7 @@ func set_hint(text: String) -> void:
 	for line in text.split("\n", false):
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_END
-		row.add_theme_constant_override(&"separation", 18)
+		row.add_theme_constant_override(&"separation", 14)
 		for control in line.split("   ", false):
 			row.add_child(_hint_pair(control.strip_edges().split("  ", false, 1)))
 		_hints.add_child(row)
@@ -64,7 +66,7 @@ func _hint_pair(words: PackedStringArray) -> HBoxContainer:
 		var label := Label.new()
 		label.text = words[i].strip_edges()
 		label.theme_type_variation = &"HUDLabel"
-		label.add_theme_font_size_override(&"font_size", 15)
+		label.add_theme_font_size_override(&"font_size", 16)
 		if i == 0 and words.size() > 1:
 			label.modulate = KEY_COLOR
 		pair.add_child(label)
@@ -96,14 +98,15 @@ func weapon_slots() -> Array[Node]:
 	return slots
 
 
-## A bar at the top centre, created on first use (`key` names it).
-func set_bar(key: String, label: String, value: float, max_value: float, color: Color) -> void:
+## A bar, created on first use (`key` names it): "player" is yours, blue and at
+## the bottom left, every other one is an enemy's, red and at the very top.
+func set_bar(key: String, label: String, value: float, max_value: float) -> void:
 	if not _bars.has(key):
 		var bar := BAR.instantiate()
 		(_player_bar_list if key == "player" else _bar_list).add_child(bar)
-		bar.setup(label, color, 230.0 if key == "player" else 440.0)
+		bar.setup(label, PLAYER_COLOR if key == "player" else ENEMY_COLOR, 230.0 if key == "player" else 400.0)
 		_bars[key] = bar
-	_bars[key].set_value(value, max_value)
+	_bars[key].set_value_smoothly(value, max_value)
 
 
 func remove_bar(key: String) -> void:
