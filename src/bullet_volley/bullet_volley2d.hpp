@@ -2964,6 +2964,8 @@ public:
 	// the next tick doesn't snap it back down (0 stays unlimited). Non-finite
 	// input is rejected.
 	void bullet_set_velocity(int bullet_index, const Vector2 &new_velocity);
+	// The same for the plugin itself (push): turns a bullet whose speed curve owns
+	// the speed, and a speed too large to hold is no error.
 	void apply_velocity(int bullet_index, const Vector2 &new_velocity, bool push);
 	void all_bullets_set_velocity(const Vector2 &new_velocity, int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
 	TypedArray<Vector2> all_bullets_get_velocity(int bullet_index_start = 0, int bullet_index_end_inclusive = -1) const;

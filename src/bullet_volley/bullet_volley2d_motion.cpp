@@ -4,6 +4,9 @@
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/user_code_scope2d.hpp"
 
+#include <cmath>
+#include <limits>
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -101,7 +104,16 @@ void BulletVolley2D::apply_velocity(int bullet_index, const Vector2 &new_velocit
 	// integrator's, direction x speed takes the rest.
 	const Vector2 fall = bullet_index >= 0 && bullet_index < (int)all_gravity_velocity.size() ? all_gravity_velocity[bullet_index] : Vector2(0, 0);
 	const Vector2 without_offset = new_velocity - bullet_drift(bullet_index) - fall;
-	const real_t new_speed = without_offset.length();
+	real_t new_speed = without_offset.length();
+	if (push && !Math::is_finite(new_speed)) {
+		// Nobody called a setter: a speed that fits is taken even when its
+		// square does not, any other changes nothing. Both silently.
+		const double exact = std::hypot((double)without_offset.x, (double)without_offset.y);
+		if (!(exact <= (double)std::numeric_limits<real_t>::max())) {
+			return;
+		}
+		new_speed = (real_t)exact;
+	}
 	if (!Math::is_finite(new_speed)) {
 		// Finite components whose square overflows float32 (> ~1.8e19): the
 		// speed would become INF, the direction (0, 0) and the position NaN.

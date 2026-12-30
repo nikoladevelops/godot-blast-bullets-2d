@@ -142,6 +142,9 @@ func before_each() -> void:
 	datas.clear()
 	zones.clear()
 	turrets.clear()
+	upgrades.clear() # a new gun shares the last one: never that of the seed before
+	at_the_limit.clear()
+	watched_animations.clear()
 	skipped_ops = Array(OS.get_environment("CHAOS_SKIP").split(",", false)).map(func(x): return int(x))
 	passive_handlers = OS.get_environment("CHAOS_SKIP_HANDLERS") == "1"
 	stats = {"shots": 0, "frees": 0, "reparents": 0, "clears": 0, "resets": 0, "pickups": 0, "handler_actions": 0, "max_live": 0, "splits": 0, "grazes": 0, "hostile_actions": 0, "cadence_actions": 0, "lasers": 0, "laser_hits": 0, "emitters": 0, "clashes": 0, "clash_bombs": 0, "formation_signals": 0, "zone_signals": 0, "strikes": 0, "chained": 0, "turret_signals": 0}

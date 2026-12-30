@@ -124,6 +124,8 @@ Rules and facts:
 - Chaos exercises statuses, explosions and hurtbox lifetimes both in normal
   play and from sweep handlers. A paused factory can keep a Push Away blast
   queued until wind-down. It turns curve-driven bullets without a direct-edit warning.
+  A push never prints a refusal of `bullet_set_velocity`: a speed that fits a float is
+  applied, a larger one changes nothing (`combat/test_explosions`; chaos seed 40).
 - API storm gives each hurtbox its own parent because death can free the
   body. Teardown breaks the resource cycle when a status ends in an
   explosion that gives the same status.

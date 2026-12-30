@@ -267,6 +267,31 @@ func test_push_turns_a_curve_driven_bullet(individual = use_parameters([false, t
 	expect_no_errors("a push is not a direct speed edit")
 
 
+## A push is nobody's bullet_set_velocity call, so it never prints that one's
+## refusals. The square of these speeds no longer fits a float, they still add up.
+func test_a_push_at_absurd_speeds_is_silent_and_exact() -> void:
+	var data := H.make_still_data(2)
+	data.transforms = H.transforms_at([Vector2(20, 0), Vector2(0, 20)])
+	var v := factory.spawn_volley(data)
+	v.set_bullet_direction(0, Vector2.UP)
+	v.set_bullet_speed(0, 1e20)
+	var e := _blast(0.0)
+	e.bullet_response = BulletExplosion2D.BULLETS_PUSH_AWAY
+	e.push_speed = 1e20
+	factory.explode(e, Vector2.ZERO)
+	factory.debug_advance_time(0.0)
+	assert_almost_eq(v.get_bullet_velocity(0) / 1e20, Vector2(0.85, -1.0), Vector2(1e-5, 1e-5), "its own flight and the push")
+	assert_almost_eq(v.get_bullet_velocity(1) / 1e20, Vector2(0, 0.85), Vector2(1e-5, 1e-5), "a still one is pushed as hard")
+	v.set_bullet_direction(0, Vector2.UP)
+	v.set_bullet_speed(0, 3e38)
+	var before := v.get_bullet_velocity(0)
+	e.push_speed = 3e38
+	factory.explode(e, Vector2.ZERO)
+	factory.debug_advance_time(0.0)
+	assert_eq(v.get_bullet_velocity(0), before, "more than a float holds: it flies on as it did")
+	expect_no_errors("nobody called a setter")
+
+
 ## Who set it off and what it carries: readable in every handler it calls.
 func test_a_handler_can_ask_whose_explosion_it_is() -> void:
 	var target := _target(Vector2.ZERO)

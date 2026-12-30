@@ -140,7 +140,9 @@ func test_<behavior>_<expectation>() -> void:
   MixLedger (§25) after every step. A failure names its seed: rerun it alone with `CHAOS_SEEDS=<seed>,`,
   bisect with `CHAOS_SKIP=<op ids>` / `CHAOS_SKIP_HANDLERS=1`, soak with
   `CHAOS_SEEDS=200`. New operations go into `_operate` (idle point) or
-  `_handler` (inside the sweep: only what is legal there). In DEBUG builds
+  `_handler` (inside the sweep: only what is legal there). Every list the test
+  keeps is emptied in `before_each`: a seed that plays differently after another
+  one is a harness bug (`upgrades` once handed over the last gun's). In DEBUG builds
   Godot refuses `free()` on an object that is emitting, so a plain handler
   `queue_free()`s the emitter; the run also takes the RELEASE path through
   `BulletFactory2D.debug_free_like_release` (§12.4, emit guard).
