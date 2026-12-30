@@ -135,6 +135,27 @@ func test_dying_and_coming_back_in_one_frame_leaves_it_as_it_was() -> void:
 	assert_false(h.monitorable, "which stays")
 
 
+func test_a_copy_of_a_dead_one_can_be_hit() -> void:
+	for on: bool in [true, false]:
+		var h := _hurtbox()
+		h.monitorable = on
+		await idle(1)
+		h.kill()
+		await idle(2)
+		assert_false(h.monitorable, "bullets fly through the dead")
+		var scene := PackedScene.new()
+		scene.pack(h)
+		for copy: BulletHurtbox2D in [h.duplicate(), scene.instantiate()]:
+			add(copy)
+			await idle(2)
+			assert_false(copy.is_dead(), "alive")
+			assert_eq(copy.monitorable, on, "as before its original died")
+			assert_eq(copy.get_meta_list().size(), 0, "nothing stays behind")
+		h.revive()
+		await idle(2)
+		assert_eq([h.monitorable, h.get_meta_list().size()], [on, 0], "so is the revived one")
+
+
 func test_a_handler_may_save_it() -> void:
 	var h := _hurtbox()
 	h.health_changed.connect(func(health: float, _most: float) -> void:

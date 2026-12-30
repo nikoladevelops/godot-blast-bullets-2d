@@ -22,6 +22,12 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
+namespace {
+// Goes along when a dead one is duplicated or packed: the copy is alive, and
+// must not stay as untouchable as the dead.
+constexpr const char *WAS_MONITORABLE = "_blast_was_monitorable";
+} // namespace
+
 BulletHurtbox2D::BulletHurtbox2D() {
 	set_collision_mask(0); // it looks for nobody: what hurts it finds it
 }
@@ -48,6 +54,11 @@ void BulletHurtbox2D::_notification(int p_what) {
 			if (!ready_once) {
 				ready_once = true;
 				was_monitorable = is_monitorable();
+				if (has_meta(WAS_MONITORABLE)) { // a copy of a dead one: it lives
+					was_monitorable = get_meta(WAS_MONITORABLE);
+					out_of_play = true;
+					settle_monitorable_later();
+				}
 			}
 			break;
 		case NOTIFICATION_EXIT_TREE:
@@ -419,12 +430,16 @@ void BulletHurtbox2D::settle_monitorable() {
 		return;
 	}
 	out_of_play = dead;
-	if (dead) {
-		was_monitorable = is_monitorable();
-		set_monitorable(false);
-	} else {
-		set_monitorable(was_monitorable);
-	}
+	guarded_user_call2d(this, emit_guard, [&]() {
+		if (dead) {
+			was_monitorable = is_monitorable();
+			set_meta(WAS_MONITORABLE, was_monitorable);
+			set_monitorable(false);
+		} else {
+			set_monitorable(was_monitorable);
+			remove_meta(WAS_MONITORABLE);
+		}
+	});
 }
 
 void BulletHurtbox2D::revive(double p_health) {
