@@ -229,6 +229,7 @@ default_player_health = 100.0
 [node name="DebuggerColorPicker" type="ColorPicker" parent="." unique_id=1438354296]
 visible = false
 z_index = 5
+texture_filter = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -248,6 +249,7 @@ theme = SubResource("Theme_g8e4a")
 [node name="CloseCurrentColorPickerBtn" type="Button" parent="." unique_id=1891504070]
 visible = false
 z_index = 5
+texture_filter = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -265,6 +267,7 @@ text = "Close Color Picker"
 
 [node name="GodotArea2DBulletsView" type="Control" parent="." unique_id=1936559472]
 visible = false
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -444,6 +447,7 @@ offset_bottom = 0.0
 all_btns = [NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/150row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/250row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/350row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/500row-offset"), NodePath("../../Sidebar/List/Scroll/ViewStack/MoreSettingsView/RowOffsetHBoxContainer2Frame/RowOffsetHBoxContainer2/Options/50row-offset")]
 
 [node name="Sidebar" type="PanelContainer" parent="." unique_id=1365466996]
+texture_filter = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_right = 300.0
@@ -1788,6 +1792,7 @@ focus_mode = 0
 text = "Random Local Rotation"
 
 [node name="StatsPanel" type="PanelContainer" parent="." unique_id=34793678]
+texture_filter = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0

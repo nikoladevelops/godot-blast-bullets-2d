@@ -5,6 +5,7 @@
 
 [node name="BuildMenu" type="PanelContainer" unique_id=1861964566]
 visible = false
+texture_filter = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0

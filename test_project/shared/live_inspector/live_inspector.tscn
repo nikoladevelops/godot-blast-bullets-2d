@@ -9,6 +9,7 @@ script = ExtResource("1_insp")
 
 [node name="Toggle" type="Button" parent="." unique_id=1477616377]
 unique_name_in_owner = true
+texture_filter = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -24,6 +25,7 @@ text = "Inspector (F2)"
 [node name="Panel" type="PanelContainer" parent="." unique_id=1418224756]
 unique_name_in_owner = true
 visible = false
+texture_filter = 1
 anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0

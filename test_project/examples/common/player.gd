@@ -31,12 +31,14 @@ var weapon_keys_locked := false
 var time_scale := 1.0
 var _invulnerable_until := 0.0
 var _blink: Tween
+var _base_ship_rotation := 0.0
 @onready var _ship: AnimatedSprite2D = $Ship
 @onready var _dot: Sprite2D = $HitboxDot
 
 
 func _ready() -> void:
 	add_to_group(&"player")
+	_base_ship_rotation = _ship.rotation
 	for child in $Weapons.get_children():
 		if child is BulletSpawner2D:
 			child.shooting_enabled = false # a weapon fires only while the button is held
@@ -51,7 +53,7 @@ func _physics_process(delta: float) -> void:
 	var area := bounds if bounds.has_area() else Rect2(Vector2.ZERO, get_viewport_rect().size)
 	position = position.clamp(area.position + Vector2(20, 20), area.end - Vector2(20, 20))
 	# The ship leans into a turn and lights its engines when it moves.
-	_ship.rotation = lerp_angle(_ship.rotation, move.x * 0.22, 1.0 - exp(-14.0 * delta))
+	_ship.rotation = lerp_angle(_ship.rotation, _base_ship_rotation + move.x * 0.22, 1.0 - exp(-14.0 * delta))
 	var wanted := &"moving" if move.y < -0.1 or absf(move.x) > 0.1 else &"default"
 	if _ship.animation != wanted:
 		_ship.play(wanted)

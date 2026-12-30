@@ -98,6 +98,7 @@ collision_mask = 0
 script = ExtResource("script")
 
 [node name="Ship" type="AnimatedSprite2D" parent="." unique_id=1479560919]
+rotation = -1.5707964
 scale = Vector2(0.3, 0.3)
 sprite_frames = ExtResource("ship")
 autoplay = "default"

@@ -75,6 +75,7 @@ volume_db = -12.0
 [node name="Menu" type="CanvasLayer" parent="." unique_id=127597440]
 
 [node name="Margin" type="MarginContainer" parent="Menu" unique_id=925742453]
+texture_filter = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

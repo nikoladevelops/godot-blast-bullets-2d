@@ -169,7 +169,6 @@ visible = false
 shape = SubResource("CircleShape2D_8qahb")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=562404998]
-rotation = 1.5708
 scale = Vector2(0.625, 0.625)
 sprite_frames = SubResource("SpriteFrames_18wp6")
 animation = &"idle"

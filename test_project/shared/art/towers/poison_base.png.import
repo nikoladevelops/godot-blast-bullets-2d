@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvyovkj8axklp"
-path="res://.godot/imported/planet.png-726fce451cbc9e921f5c531e63e313ff.ctex"
+uid="uid://cfmjfvrvxoe3j"
+path="res://.godot/imported/poison_base.png-720d3e3677d1a0b04eee680e3f889080.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://shared/art/background/planet.png"
-dest_files=["res://.godot/imported/planet.png-726fce451cbc9e921f5c531e63e313ff.ctex"]
+source_file="res://shared/art/towers/poison_base.png"
+dest_files=["res://.godot/imported/poison_base.png-720d3e3677d1a0b04eee680e3f889080.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

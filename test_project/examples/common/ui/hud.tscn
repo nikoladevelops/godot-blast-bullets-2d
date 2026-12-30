@@ -9,6 +9,7 @@ layer = 10
 script = ExtResource("1_hud")
 
 [node name="Root" type="Control" parent="." unique_id=1288186904]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
