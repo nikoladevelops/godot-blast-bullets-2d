@@ -268,3 +268,92 @@ func test_whoever_goes_first() -> void:
 				foe.free()
 				bar.free()
 	await idle(1)
+
+
+func test_trail_never_rises_on_heal_or_longer_trail_sec() -> void:
+	var foe := _foe(10.0)
+	var bar := BulletHealthBar.new()
+	bar.trail_sec = 0.2
+	foe.add_child(bar)
+	add(foe)
+	await idle(2)
+	foe.take_damage(8.0)
+	await idle(9)
+	var prev_trail: float = bar.debug_get_state()["trail"]
+	assert_between(prev_trail, 0.55, 0.95, "mid-shrink before heal")
+	foe.heal(3.0)
+	for i in 10:
+		await idle(1)
+		var cur_trail: float = bar.debug_get_state()["trail"]
+		assert_lte(cur_trail, prev_trail + 0.0001, "heal mid-shrink never moves trail upward (tick %d)" % i)
+		prev_trail = cur_trail
+	assert_eq(_shown(bar), [0.5, 0.5])
+	foe.take_damage(4.0)
+	await idle(9)
+	prev_trail = bar.debug_get_state()["trail"]
+	assert_between(prev_trail, 0.2, 0.48, "mid-shrink before lengthening trail_sec")
+	bar.trail_sec = 1.0
+	for i in 30:
+		await idle(1)
+		var cur_trail: float = bar.debug_get_state()["trail"]
+		assert_lte(cur_trail, prev_trail + 0.0001, "longer trail_sec never moves trail upward (tick %d)" % i)
+		prev_trail = cur_trail
+
+
+func test_reparent_to_empty_node_clears_stale_health() -> void:
+	var foe := _foe(10.0)
+	var bar := BulletHealthBar.new()
+	foe.add_child(bar)
+	add(foe)
+	var empty := Node2D.new()
+	add(empty)
+	await idle(2)
+	assert_eq(_shown(bar), [1.0, 1.0])
+	bar.reparent(empty)
+	await idle(2)
+	assert_null(bar.get_hurtbox())
+	assert_eq(_shown(bar), [0.0, 0.0])
+	assert_false(bar.debug_get_state()["running"])
+
+
+func test_skips_queued_for_deletion_hurtbox() -> void:
+	var body := Node2D.new()
+	var old_hb := BulletHurtbox2D.new()
+	var new_hb := BulletHurtbox2D.new()
+	body.add_child(old_hb)
+	body.add_child(new_hb)
+	add(body)
+	old_hb.queue_free()
+	var bar := BulletHealthBar.new()
+	add(bar)
+	bar.watch(body)
+	assert_same(bar.get_hurtbox(), new_hb, "watch() skips dying child for live sibling")
+	var outer := _foe(10.0)
+	var inner := _foe(10.0)
+	outer.add_child(inner)
+	add(outer)
+	inner.queue_free()
+	var nested_bar := BulletHealthBar.new()
+	inner.add_child(nested_bar)
+	assert_same(nested_bar.get_hurtbox(), outer, "auto-find skips dying ancestor for live outer")
+	await idle(2)
+
+
+func test_resetting_same_hurtbox_path_overrides_watch() -> void:
+	var root := Node2D.new()
+	var a := _foe(10.0)
+	a.name = "A"
+	var b := _foe(10.0)
+	b.name = "B"
+	var bar := BulletHealthBar.new()
+	bar.hurtbox_path = NodePath("../A")
+	root.add_child(a)
+	root.add_child(b)
+	root.add_child(bar)
+	add(root)
+	await idle(1)
+	assert_same(bar.get_hurtbox(), a)
+	bar.watch(b)
+	assert_same(bar.get_hurtbox(), b)
+	bar.hurtbox_path = NodePath("../A")
+	assert_same(bar.get_hurtbox(), a, "setting hurtbox_path again overrides watch() even when path is unchanged")

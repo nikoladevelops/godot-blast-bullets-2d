@@ -46,7 +46,9 @@ void BulletHealthBar::_notification(int p_what) {
 			break;
 		case NOTIFICATION_EXIT_TREE:
 			if (!by_code) {
-				detach();
+				attach(nullptr);
+				searching = false;
+				settle_running();
 			}
 			break;
 		case NOTIFICATION_INTERNAL_PROCESS:
@@ -85,7 +87,8 @@ void BulletHealthBar::on_setting_changed(bool gates) {
 }
 
 void BulletHealthBar::set_hurtbox_path(const NodePath &value) {
-	if (!assign_if_changed2d(settings.hurtbox_path, value)) {
+	const bool changed = assign_if_changed2d(settings.hurtbox_path, value);
+	if (!changed && !by_code) {
 		return;
 	}
 	by_code = false;
@@ -107,11 +110,16 @@ PackedStringArray BulletHealthBar::_get_configuration_warnings() const {
 // ---- Whose health ------------------------------------------------------------------
 
 BulletHurtbox2D *BulletHealthBar::hurtbox_of(Node *node) {
-	BulletHurtbox2D *found = Object::cast_to<BulletHurtbox2D>(node);
-	for (int i = 0; found == nullptr && node != nullptr && i < node->get_child_count(); ++i) {
-		found = Object::cast_to<BulletHurtbox2D>(node->get_child(i));
+	if (BulletHurtbox2D *found = Object::cast_to<BulletHurtbox2D>(node)) {
+		return !found->is_queued_for_deletion() ? found : nullptr;
 	}
-	return found != nullptr && !found->is_queued_for_deletion() ? found : nullptr;
+	for (int i = 0; node != nullptr && i < node->get_child_count(); ++i) {
+		BulletHurtbox2D *found = Object::cast_to<BulletHurtbox2D>(node->get_child(i));
+		if (found != nullptr && !found->is_queued_for_deletion()) {
+			return found;
+		}
+	}
+	return nullptr;
 }
 
 BulletHurtbox2D *BulletHealthBar::find() const {
@@ -119,7 +127,8 @@ BulletHurtbox2D *BulletHealthBar::find() const {
 		return hurtbox_of(get_node_or_null(settings.hurtbox_path));
 	}
 	for (Node *above = get_parent(); above != nullptr; above = above->get_parent()) {
-		if (BulletHurtbox2D *found = Object::cast_to<BulletHurtbox2D>(above)) {
+		BulletHurtbox2D *found = Object::cast_to<BulletHurtbox2D>(above);
+		if (found != nullptr && !found->is_queued_for_deletion()) {
 			return found;
 		}
 	}
@@ -180,6 +189,12 @@ void BulletHealthBar::hurtbox_changed() {
 	if (now < shown) {
 		trail_from = trail;
 		trail_time = 0.0;
+	} else if (now > shown && trail > now) {
+		const double half = settings.trail_sec * 0.5;
+		if (half > 0.0 && trail_time > half) {
+			const double way = std::clamp((trail_time - half) / half, 0.0, 1.0);
+			trail_from = way < 1.0 ? (trail - now * way) / (1.0 - way) : now;
+		}
 	}
 	shown = now;
 	trail = std::max(trail, shown);
@@ -226,9 +241,9 @@ void BulletHealthBar::run(double delta) {
 		trail_time += delta;
 		const double half = settings.trail_sec * 0.5;
 		const double way = half > 0.0 ? std::clamp((trail_time - half) / half, 0.0, 1.0) : 1.0;
-		const double now = trail_time >= settings.trail_sec ? shown : trail_from + (shown - trail_from) * way;
+		const double now = trail_time >= settings.trail_sec ? shown : std::clamp(trail_from + (shown - trail_from) * way, shown, trail);
 		if (now != trail) {
-			trail = std::max(now, shown);
+			trail = now;
 			queue_redraw();
 		}
 	}
