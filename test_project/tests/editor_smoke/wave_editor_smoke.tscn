@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://c5wavesmoke1a"]
+
+[ext_resource type="Script" path="res://tests/editor_smoke/wave_editor_probe.gd" id="1_probe"]
+
+[node name="WaveEditorSmoke" type="Node2D"]
+
+[node name="BulletWave2D" type="BulletWave2D" parent="."]
+spawn_place = 1
+
+[node name="Foe" type="BulletActor2D" parent="BulletWave2D"]
+position = Vector2(40, 0)
+
+[node name="Bar" type="BulletHealthBar" parent="BulletWave2D/Foe"]
+
+[node name="Probe" type="Node" parent="."]
+script = ExtResource("1_probe")

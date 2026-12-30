@@ -2011,3 +2011,5 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	assert_eq("\n".join(problems), "", "seed %d: no error, balanced books, finite bullets" % chaos_seed)
 	assert_gt(stats["shots"], 50, "the battlefield fired (%s)" % [stats])
 	assert_gt(int(stats.get("escorts", 0)), 0, "volleys became escorts (%s)" % [stats]) # a quiet battle has two
+	assert_gt(int(stats.get("cast", 0)), 5, "actors, players, waves and bars were in it (%s)" % [stats])
+	assert_gt(int(stats.get("cast_signals", 0)), 0, "and said something (%s)" % [stats])
