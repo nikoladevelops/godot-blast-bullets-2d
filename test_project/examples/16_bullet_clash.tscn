@@ -124,7 +124,7 @@ sound_enabled = true
 sound_effects = [ExtResource("e13")]
 
 [node name="Lancer" type="Node2D" parent="." unique_id=1852260649]
-position = Vector2(140, 90)
+position = Vector2(140, 128)
 
 [node name="Shadow" type="Sprite2D" parent="Lancer"]
 z_index = -1

@@ -188,7 +188,7 @@ scene = "res://examples/06_boss_phases.tscn"
 [node name="PlayerGun" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=1375740350 instance=ExtResource("7_efxa6")]
 layout_mode = 2
 title = "07  Player gun"
-about = "One hit handler, damage data, a bomb."
+about = "Two characters that fight by themselves, and a bomb."
 scene = "res://examples/07_player_gun.tscn"
 
 [node name="GemPickups" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=376312246 instance=ExtResource("7_efxa6")]
