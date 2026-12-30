@@ -1,0 +1,184 @@
+# 15. Benchmarks and performance lessons
+
+### 15.1 Running
+
+```sh
+python3 tools/run_benchmarks.py                     # 53 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
+python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
+python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
+```
+
+- Read `test_project/benchmarks/log/LATEST.md`. Regression = p50 > +10% AND
+  > +0.05 ms, or p95 > +20% AND > +0.3 ms (p99/max reported, not gated; a
+  scenario that spikes on purpose sets `gate_p95 = false` and gates p50 only:
+  split_storm's p95 swings 1.5-2.4 ms between runs of one build).
+  `log/history.csv` = trend, `log/results/*.json` = raw runs. Compare only
+  same machine + same build type. Differences under ~5% p50 are noise.
+- Columns: frame = step (the scenario's plugin calls) + engine (physics +
+  factory tick + render); tick = factory physics tick only.
+- In-engine: `BulletFactory2D.get_frame_stats()`, the `BlastBullets2D/*`
+  monitors (`register_performance_monitors`), the editor profilers.
+
+### 15.2 A/B
+
+On your build run the scenarios, `git stash push -u -- src/`, rebuild, run
+again, `git stash pop`, rebuild. Against an OLD commit:
+`git worktree add --detach <dir> <commit>`, copy `godot-cpp/` (with `bin/`)
+into it and point that worktree's `tools/config.json` `godotProjectFolder`
+at ITS `test_project` (left as is, the old build installs over the main
+project's `.so`). For quick numeric comparisons load two
+`log/results/*.json` files and compare `scenarios[name].factory_tick_ms.p50`.
+
+### 15.3 Lessons (measured on Ryzen 7 8840HS, debug build)
+
+- 10k bullets in flight ≈ 0.26 ms factory tick (`volley_10k_flight`).
+- The target scene (`multi_spawner_pooled_8x`: 8 auto-firing spawners with
+  spin, homing, split and graze into one warm pool, ~10k live bullets):
+  tick p50 ≈ 0.43 ms, frame p50 ≈ 0.87 ms / p99 ≈ 2 ms, `objects_growth` 0
+  in steady state (every pool miss happens in the warmup).
+- Tick code rules: no per-bullet engine-boundary crossings (hoist sin/cos,
+  inverses, StringNames via `CachedStringNames2D`), O(1) amortized per
+  bullet, no per-bullet allocation (reuse scratch, `reserve()`), batched
+  buffer uploads.
+- Per-bullet stores are expensive at 10k: a per-bullet scratch struct that
+  zero-initialized three Vector2 made `trails_fx_2k` +13% and
+  `volley_10k_flight` +7%. Create scratch once per tick, reset only what each
+  bullet needs; make the per-tick context a `const` object (a mutable one
+  is reloaded after every external call). The staged loop then measured
+  level or faster than the monolithic one (tick p50: `trails_fx_2k` −1%,
+  `volley_10k_flight` −6%).
+- A liveness check (`survived_user_code` + `is_queued_for_deletion`) per bullet
+  is two engine lookups: run it only after user code REALLY ran. The homing
+  reach is only recorded inside the loop; checking after every homing bullet
+  cost `pickup_convert_5k` +25% tick.
+- Write-only per-bullet arrays cost a store per bullet per tick: delete
+  them (the shape-origin cache was one).
+- `std::deque` allocates on construction: two mallocs per bullet per cold
+  spawn even with homing unused; `RingDeque2D` allocates nothing while empty.
+- Duplicate seeding: a blank pre-seed that ran the full per-bullet speed
+  setup before the real one cost ~5% of a cold spawn.
+- Cold spawn was O(N²) (8k: 1.5 s) when every per-bullet `shape_set_data`
+  re-updated all shapes; one shared shape per volley made it O(N) (8k: ~10 ms).
+- Inlining `move_bullets` into the factory loop cost 20–25% on
+  `trails_fx_2k`: it stays a separate call in its own TU.
+  Same for the factory sweep itself: `native_physics_process` inlined into
+  `_notification` cost `emitter_storm` / `spawner_warm_shot_5k` ~14% (the
+  native callbacks are `_NO_INLINE_`).
+- Asking every stage per bullet whether it has something to do was 163 of the 237
+  instructions a plain bullet took: the loop without them made
+  `volley_10k_flight` 0.60 -> 0.54 ms per frame, with culling 0.226 -> 0.150.
+- A pose between two ticks of a turning bullet: `blend_small_turn2d` (no
+  trigonometry up to 41 degrees per tick), 710 -> 180 us per 10k spinning bullets.
+- A mesh written a few corners at a time: `MeshBuffer2D` hands out room to write
+  into (`std::vector::insert` is a library call per corner group):
+  `curvy_lasers_256` -16% instructions.
+- A `Ref<>` returned by value per bullet costs a reference()/unreference()
+  pair (trail and effect shards hand out raw `MultiMesh *`).
+- Pattern layout: the pattern refactor (one `marker.affine_inverse()` per
+  call instead of per point, shared layout lambdas) cut
+  `spawner_warm_shot_5k` p50 ~23% and `spawner_aimed_regen_2k` ~13%.
+- Spawner preview spin/move: 0 rebuilds, p99 ~50 ms → 3–5 ms.
+- Live signals: `lifetime_signal_10k` adds ~0.25 ms per 10k-bullet expiry
+  wave over `mass_expiry_10k` with an empty handler.
+- godot-cpp `Vector2::dot()`, `length_squared()` and `is_finite()` are NOT
+  inline (a PLT call each): the graze stage tripled its cost through three
+  `.dot()` calls per bullet. Hot paths use component math (`a.x * b.x + ...`).
+  Check with `objdump -dr -C src/bullet_volley/bullet_volley2d_tick.os`.
+- Graze armed: `graze_10k_flight` ≈ +10% tick over `volley_10k_flight`
+  (fast path inline in the loop, slow path `_NO_INLINE_`); a separate
+  post-move pass measured slower. Graze off costs nothing (hoisted flag).
+- Many graze targets: testing every target is ~1.6 ns per bullet-target pair
+  (`graze_64_targets`, 10k bullets x 64 targets: 1.32 ms tick). Past 8 live
+  targets the list keeps a test view sorted by x (once per sweep, shared by
+  every volley) and each bullet binary-searches the slab within reach of
+  its motion: ~0.36 ms. Reading few targets through a pointer cost
+  `graze_10k_flight` +3% (one more load and branch per bullet): up to 8
+  unsorted targets are copied inline into `GrazeTickTargets2D`. Volleys
+  read larger lists IN PLACE (no per-volley copy, no per-volley liveness
+  pass: the user-code epoch re-validates the shared list instead), and the
+  swept distance is measured once per bullet for every zone.
+- Flocking (§23): the pass costs ~2-5 ns per flockmate looked at plus
+  ~75 ns per turned bullet (atan2, exp, sincos): `flock_2k_swarm` 1.25 ms,
+  `flock_10k_flight` (dense, capped) 4.1 ms, `flock_5k_stacked` 2.0 ms tick
+  (debug build, this machine running ~1.6x slower than the baseline). The
+  candidate loop is bound by unpredictable range tests, not math: a
+  branch-free scalar version and a 4-wide SIMD version (GCC vector
+  extensions) were measured slower in loose swarms (cells hold ~1 bullet,
+  runs too short) and only 25% faster in dense ones, so the loop stays
+  branchy and scalar. What paid: dense per-flock cell arrays instead of hash
+  probes, one routine with plain-local sums (accumulators as struct members
+  were stored and reloaded around every candidate), and a bit-trick inverse
+  sqrt (no div/sqrt latency, the same bits on every CPU). Copying ring
+  flockmates into per-cell lists cost more than scanning them in place.
+  `count_bullet_size` (edge gaps, on by default) costs ~8-14% of the pass
+  with the same neighbors (one add and multiply per range test, one more
+  float per flockmate). The sideways separation (bearing, capped push,
+  lookahead) roughly doubles the work per separating pair: dense capped
+  swarms tick +36% (`flock_10k_flight` 3.1 -> 4.2 ms), `flock_5k_stacked`
+  +44%, a loose 2k swarm +6%. The loop is throughput-bound there: the
+  lookahead is a per-bullet predicted position stored at gather (a pair's
+  offset ahead is one subtraction; per-pair velocity math cost ~1.5 ns per
+  check), the push has no branch (max with 0), and the side is summed as a
+  scalar along the bullet's own perpendicular.
+  Prototype in a standalone harness (the solver compiles against a tiny
+  Godot shim) before touching the plugin: a full build per experiment is
+  slow, and perf/valgrind are not installed here.
+- Override shots (`spawner_override_shots`): a ClassDB walk + ~460 Variant reads per
+  shot took 940 us; the native snapshot 25 us (one knob changed: 65 us). Cold volleys
+  from a physics callback (`cold_volleys_in_physics`): 3083 ms -> 2.4 ms next tick once
+  areas join the space fully posed. Laser looks on child canvas items
+  (`laser_looks_256`): 0.268 -> 0.249 ms frame (one transform + rect per frame instead
+  of a set / draw / reset triple).
+- A feature that is ON but has nothing to do must be free: `idle_features_10k`
+  (graze, homing, clash, zone, split, sound, bounce, gravity, lifetimes without
+  a target, partner or hit) against `volley_10k_flight`. Count instructions
+  (`perf stat -e instructions:u`), not time: a busy machine does not change them.
+  Found that way, per bullet and tick (a plain flight is ~1570, engine
+  included): a zone with a foreign mask 69 -> 1, homing with nobody there
+  39..139 -> 1, a clash without a partner 0.44 ms per 10k bullets -> 0.
+- Lasers: one `draw_polygon` per body segment (the engine triangulates each)
+  made `curvy_lasers_256` (256 tracking snakes of ~36 segments) cost 4.7 ms
+  per frame; one triangle array per laser: 0.65 ms. One `intersect_shape`
+  per segment was 1.77 ms of tick; testing groups of 8 segments with one box
+  first (exact: the box holds every segment's rectangle): 0.29 ms.
+  `laser_beams_256` (sweeping beams, walls, graze, 24 pierce targets):
+  0.34 ms tick. Prove a draw change in a real window (a throwaway
+  `--script` probe outside the project that saves a screenshot, counting
+  PHYSICS frames: a window renders far faster than 60 fps).
+  Laser graze measured every target's exact polyline distance per beam
+  per tick (`curvy_graze_300`: 256 snakes of ~36 segments, 300 targets,
+  10.4 ms tick); the beam's box grown by the largest enabled ring first
+  culls targets no zone can reach (exact, list order kept): 0.6 ms.
+- Many tiny volleys: `emitter_storm` (256 emitters, ~1500 live 8-bullet
+  child volleys) ticks ~1.7 ms, about 1 us per volley per tick on top of the
+  per-bullet cost; a few big volleys (`volley_10k_flight`) are far cheaper
+  per bullet. `colors_10k_flight` (stride 12) ticks like `volley_10k_flight`.
+
+- Where the frame really goes: at 50k bullets in flight `move_bullets` is ~21%
+  and Godot's 2D broadphase ~60% (it re-sorts every enabled shape every step).
+  Collision culling (§34) attacks the 60%. Frame p50 off -> on, one build:
+  `volley_10k_flight` 0.59 -> 0.21 ms, `multi_spawner_pooled_8x` 1.16 -> 0.56,
+  `emitter_storm` 3.5 -> 2.05, `culling_battle_10k` (24 moving targets, walls)
+  0.96 -> 0.67, `kitchen_sink` 0.50 -> 0.26; `bounce_box_2k` and
+  `hit_handlers_2k` (something near every bullet) unchanged. Painting the maps
+  (three queries and arithmetic) instead of asking box by box (~300 queries) took
+  them from 0.8 to 0.15 ms in a 10k battle; Godot's own physics is ~0.1 ms there,
+  so an own collision solver would win nothing.
+- Never write one instance of a MultiMesh that `set_buffer` fills
+  (`set_instance_transform_2d` / `set_instance_color`): the first such write
+  after it makes Godot read the whole buffer back from the graphics card (both
+  renderers, 4.5 and later: `_multimesh_make_local`), a stall per fresh volley.
+  Volleys write `batch_buffer` (`draw_bullet`, `hide_bullet`) and
+  `queue_upload()` once: after the sweep, or at the end of the frame outside
+  it. `hit_handlers_2k` tick 0.45 -> 0.38 ms, headless.
+- `move_to_front` on every pooled reuse costs O(volleys): Godot renumbers the
+  siblings per move and sends one `canvas_item_set_draw_index` per volley per
+  frame. `BulletFactory2D.newest_volleys_on_top` off skips it: `emitter_storm`
+  with culling 2.05 -> 1.5 ms, `multi_spawner_pooled_8x` ~-8%.
+- An area that joins the space inserts its enabled shapes into the broadphase
+  AT ONCE (`area_set_space`); a shape enabled or moved later is queued until the
+  step, or until any `body_test_motion` (`move_and_slide`). So a shape that must
+  not be there is disabled BEFORE the join: pre-warming 40000 bullets went from
+  166 to 17 ms, and three 20000-bullet rings on one spot from aborting Godot to
+  2 ms frames (culling on).

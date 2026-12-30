@@ -111,7 +111,7 @@
       "command": [
         "tools/generate_xml_docs.py"
       ],
-      "detail": "Regenerate doc_classes/ (AGENTS.md section 17)."
+      "detail": "Regenerate doc_classes/ (docs/agents/17_doc_generation.md)."
     },
     {
       "label": "Setup: Link Godot For Debuggers",

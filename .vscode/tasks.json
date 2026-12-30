@@ -344,7 +344,7 @@
     },
     {
       "label": "Docs: Regenerate Class Reference",
-      "detail": "Regenerate doc_classes/ (AGENTS.md section 17).",
+      "detail": "Regenerate doc_classes/ (docs/agents/17_doc_generation.md).",
       "type": "process",
       "command": "python3",
       "windows": {

@@ -1,0 +1,58 @@
+# 42. Combat (`src/combat/`: hurtboxes, damage, statuses, explosions)
+
+What happens to whoever is hit, without a script, including statuses on flying
+bullets (`src/combat/volley_statuses2d.hpp`, `src/bullet_volley/bullet_volley2d_status.cpp`).
+
+| Piece | Where | Notes |
+|---|---|---|
+| What a hit does | `combat/hit_payload2d.*`, `hit_payload_properties2d.inc` | `HitPayload2D`: damage, statuses, explosion + trigger bits, `damage_scale`. One set of properties for `BulletVolleyData2D` and `LaserData2D` (group Combat); a volley holds its own copy (`hits`, changed in flight, forgotten by the pool), a laser reads its data live. `deal_to` runs AFTER the hit signal's handler, `explode` stands in `fire_event` (both classes) |
+| Whom | `combat/bullet_hurtbox2d.*`, `hurtbox_properties2d.inc` | `BulletHurtbox2D` (an Area2D): health, flash, touching, death, health bar (canvas items). Every way to lose health ends in `hurt`. Its circle is a shape owner without a node; CollisionShape2D children replace it. `draws_itself`, `run_character`, `on_hurt` / `on_died` / `on_revived` are there for characters built on it |
+| Statuses | `combat/bullet_status2d.*`, `status_properties2d.inc`, `status_presets2d.*`, `status_surfaces2d.inc` | the resource, 18 presets; a new surface = a row in `status_surfaces2d.inc` + `bb_surface_<id>` in `status_shader2d.cpp` |
+| Who has which | `combat/status_stack2d.*` | `StatusStack2D`: plain data and time, no user code: `add`, `advance` (gives back damage, bursts, ended ones), products of the scales |
+| How it looks | `combat/status_paint2d.*`, `status_shader2d.*`, `status_carrier2d.*` | one `ShaderMaterial` per carrier, up to 8 surfaces, put on the pictures below the body. A picture with a material of its own is left alone (one warning). `slow_guns` sets `PatternSpawner2D::status_fire_rate` |
+| Explosions | `combat/bullet_explosion2d.*`, `explosion_properties2d.inc`, `explosion_presets2d.*`, `look/look_presets_explosions2d.cpp` | the resource, 20 presets made of `LookBurst2D`s (`delay_sec`, `offset`, `scatter` in explosion sizes) |
+| Pass | `factory/bullet_factory2d_combat.cpp`, `combat/combat_queue2d.hpp` | `set_off` throws the picture at once (no physics, no hits), everything else waits in `CombatQueue2D` for `flush_combat` (after the clash pass, before splits). What goes off in it waits for the next sweep: no endless chain. `find_targets_in_circle`: exact distances through `ShapeFootprint2D`, nearest first, then the older id |
+| Any node | `BulletFactory2D.give_status` | `WornStatuses2D` per node; its damage is only told (`status_damage`) |
+| Flying bullets | `combat/volley_statuses2d.hpp`, `bullet_volley/bullet_volley2d_status.cpp` | `std::unique_ptr<VolleyStatuses2D>` on `BulletVolley2D` (null = one pointer test per tick, `flies_straight` skips it). Per-bullet `StatusStack2D` in `entries` + O(1) `slot` index + `pace` float array; linear compaction in `advance_statuses`. Given via `BulletVolley2D` API, `BulletFactory2D.give_status_in_circle`, `BulletExplosion2D.BULLETS_GET_STATUSES`, `BulletZone2D.bullet_status`, and `BulletClash2D.gives_statuses` (bullets and beams) |
+| Camera | `core/camera_shake2d.hpp` | adds to `Camera2D.offset` and takes back exactly what it added |
+
+Rules and facts:
+- `fire_event(trigger, ...)` is THE place of a bullet's looks, bursts and
+  explosion; it stands before the disable (§38).
+- An explosion's picture may roll dice, its fragments may not (they fly the same
+  way in every run).
+- A beam, bolt, chain or explosion passes an area whose `monitorable` is off,
+  like bullets do: that is how the dead are flown through. `settle_monitorable`
+  is deferred (the server may be handing out hits).
+- `NodePreview2D` switches transform notifications off only if it switched them
+  on: an Area2D needs its own, without them its body stays where it was.
+- `TEXTURE` can't be handed to a function in a canvas shader (the headless
+  renderer prints `custom_samplers`): sample it in `fragment()`.
+- A status preset may hold explosions, an explosion preset statuses: no preset
+  explosion may give a status whose end explosion gives it again.
+- Whoever hurts is told by id: a spawner, a hurtbox or null, never a volley.
+- Flying-bullet statuses: `advance_statuses` runs before `move_bullets` (plain
+  data, refreshes `pace` before advancing so the expiry tick moves at the old
+  pace), `sync_status_paces` right after `move_bullets`, and
+  `dispatch_status_events` after escort dispatch. Pace 0 skips steering/forces/spin
+  (after formation/escort check) while keeping hits, graze, clashes, expiry, and
+  culling; non-zero pace scales movement, homing, flock, acceleration, drag,
+  orbit, rotation, and CCD (whole-volley clocks such as shared curves and wobble
+  stay on `curves_elapsed_time`). Emitter bullets scale by `fire_rate_scale` (0
+  holds without catch-up); `damage_per_sec`/`damage_taken_scale` are no-ops.
+- Timed endings run `bullet_status_ended` -> `end_explosion` -> `bullet_end`
+  (Fly On, Destroy cause `"status"`, Split stage 0); a handler that disables,
+  wakes, or re-applies the same status vetoes the explosion and `bullet_end`.
+  Unannounced statuses (`ActiveStatus2D::announced == false`) never emit `ended`
+  (both bullets and hurtboxes). `death_explosion` fires on hit/clash kills only.
+  Leaving, `disable_bullet`, and pooling drop statuses silently; split/pickup/emitted
+  children inherit none. All last `Ref<BulletStatus2D>` drops in givers run under
+  `GuardedStatusDrop2D`.
+
+Not built yet: drawing status shells around flying bullets (`bullet_shell_scale`,
+y-sorting of shells), and FeatureMix, chaos fuzz, snapshot flights, and
+benchmarks for combat.
+
+Tests: `test_project/tests/combat/`, `integration/test_release_free_matrix`
+(freeing from every signal). Look at it: `tools/showcase/statuses.gd` draws
+every status or explosion as a sheet.

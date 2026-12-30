@@ -5,7 +5,7 @@ description: Fix a BlastBullets2D bug the proven way (probe, red test, fix, gree
 
 # Fix a bug in BlastBullets2D
 
-AGENTS.md §2 and §2.1 are the full rules; this is the order. Every step ends in output you paste.
+`docs/agents/02_work_loop.md` (§2, §2.1) holds the full rules; this is the order. Every step ends in output you paste.
 
 1. Reproduce through the public API: `python3 tools/probe.py snippet.gd` (a BlastTest body).
    Read every line, including the errors and warnings listed after it.

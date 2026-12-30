@@ -218,7 +218,7 @@ def print_cli_help() -> None:
     width = max(len(name) for name in CLI_COMMANDS)
     for name, (_, text) in CLI_COMMANDS.items():
         print(f"  {name.ljust(width)}  {text}")
-    print("\nEvery command answers --help. More tools: tools/ (AGENTS.md section 18).")
+    print("\nEvery command answers --help. More tools: tools/ (docs/agents/18_tools.md).")
 
 
 def run_cli(args) -> int:
