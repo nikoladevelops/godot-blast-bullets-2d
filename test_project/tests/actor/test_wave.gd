@@ -741,3 +741,45 @@ func test_sub_tick_warning_and_repeat_delay_match_across_tick_rates() -> void:
 	for hz in results:
 		assert_eq(results[hz][0], 2, "sub-tick delay+stagger+warning at %d Hz" % hz)
 		assert_eq(results[hz][1], 23, "sub-tick NEXT_BY_TIME repeat_delay at %d Hz" % hz)
+
+
+func test_copies_keep_resources_of_their_own_beside_a_node_reference() -> void:
+	var script := GDScript.new()
+	script.source_code = "extends BulletActor2D\n@export var list: Array = []\n@export var table: Dictionary = {}\n"
+	script.reload()
+	var hero := Node2D.new()
+	add(hero)
+	var own := Gradient.new()
+	own.resource_local_to_scene = true
+	var wave := BulletWave2D.new()
+	wave.starts = BulletWave2D.STARTS_AT_ONCE
+	wave.repeat = 3
+	wave.next_repeat = BulletWave2D.NEXT_BY_TIME
+	wave.repeat_delay_sec = TICK
+	var foe: Node = BulletActor2D.new()
+	foe.set_script(script)
+	foe.set("list", [hero, own])
+	foe.set("table", {"hero": hero, "own": own})
+	wave.add_child(foe)
+	add(wave)
+	await idle(6)
+	assert_eq(wave.get_child_count(), 3)
+	var lists := {}
+	var tables := {}
+	for copy in wave.get_children():
+		assert_same(copy.get("list")[0], hero)
+		assert_same(copy.get("table")["hero"], hero)
+		lists[copy.get("list")[1]] = true
+		tables[copy.get("table")["own"]] = true
+	assert_eq([lists.size(), tables.size()], [3, 3], "each has its own")
+
+
+func test_a_hardly_measurable_delay_is_one_round_a_tick() -> void:
+	var wave := _wave(1)
+	wave.starts = BulletWave2D.STARTS_AT_ONCE
+	wave.repeat = 200 # (without an end this would hang)
+	wave.next_repeat = BulletWave2D.NEXT_BY_TIME
+	wave.repeat_delay_sec = 1e-10
+	wave.max_per_frame = 0
+	await idle(5)
+	assert_between(wave.get_alive_count(), 3, 6, "as with a delay of 0")

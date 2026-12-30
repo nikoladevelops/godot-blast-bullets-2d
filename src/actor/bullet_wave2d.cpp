@@ -397,6 +397,9 @@ Node *BulletWave2D::make(size_t what, bool &r_is_original) {
 				}
 				dst.resize((int64_t)rv.items.size());
 				for (size_t k = 0; k < rv.items.size(); ++k) {
+					if (rv.items[k].kind == RefValue::Kind::PLAIN && (int64_t)k < prev.size()) {
+						continue; // the scene's own, for example a resource local to it
+					}
 					const Variant slot = (int64_t)k < prev.size() ? prev[(int64_t)k] : Variant();
 					dst[(int64_t)k] = self(self, rv.items[k], slot);
 				}
@@ -415,8 +418,9 @@ Node *BulletWave2D::make(size_t what, bool &r_is_original) {
 				}
 				for (size_t k = 0; k + 1 < rv.items.size(); k += 2) {
 					const Variant key = self(self, rv.items[k], Variant());
-					const Variant slot = prev.has(key) ? prev[key] : Variant();
-					const Variant val = self(self, rv.items[k + 1], slot);
+					const bool known = prev.has(key);
+					const Variant slot = known ? prev[key] : Variant();
+					const Variant val = known && rv.items[k + 1].kind == RefValue::Kind::PLAIN ? slot : self(self, rv.items[k + 1], slot);
 					dst[key] = val;
 				}
 				return dst;
@@ -842,7 +846,7 @@ void BulletWave2D::run(double real_delta) {
 		if (added <= 0 || budget <= 0) {
 			return;
 		}
-		if (settings.repeat_delay_sec <= 0.0) {
+		if (settings.repeat_delay_sec <= TIME_EPSILON) { // (no time ever passes by less)
 			if (get_out() >= settings.max_alive) {
 				return;
 			}
