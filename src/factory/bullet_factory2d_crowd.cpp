@@ -32,8 +32,20 @@ void BulletFactory2D::prepare_crowd() {
 		}
 		actor->crowd_slot = crowd.size();
 		crowd.push_back({ actor->get_instance_id(), position, actor->settings.separation_radius });
-		double scale = get_time_scale() * actor->get_time_scale();
-		if (has_mask_time_scales()) {
+		const auto *state = actor->current();
+		if (state == nullptr && actor->active == 0) {
+			for (int i = 0, n = actor->get_child_count(); i < n; ++i) {
+				const auto *candidate = actor->state_at(i);
+				if (candidate != nullptr && candidate->can_process()) {
+					state = candidate;
+					break;
+				}
+			}
+		}
+		const ActorState2D::Move move = state != nullptr ? state->get_move() : ActorState2D::MOVE_STAY;
+		const bool prescribed = state != nullptr && !(move == ActorState2D::MOVE_STAY || move == ActorState2D::MOVE_CHASE || move == ActorState2D::MOVE_WANDER || move == ActorState2D::MOVE_ORBIT || move == ActorState2D::MOVE_KEEP_DISTANCE);
+		double scale = (actor->can_process() && !prescribed) ? get_time_scale() * actor->get_time_scale() : 0.0;
+		if (scale > 0 && has_mask_time_scales()) {
 			scale *= mask_time_factor(actor->get_collision_layer());
 		}
 		crowd.back().travel = scale > 0 ? capped_volley_delta(delta, scale) * actor->get_speed_scale() * actor->settings.separation_strength : 0;
@@ -147,7 +159,9 @@ void BulletFactory2D::expand_packed_cells(double width) {
 		}
 		drift /= (real_t)group.count;
 		for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
-			crowd[i].push -= drift;
+			if (crowd[i].travel > 0) {
+				crowd[i].push -= drift;
+			}
 		}
 		group.first = SIZE_MAX;
 	}

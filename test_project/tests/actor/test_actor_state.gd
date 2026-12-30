@@ -480,3 +480,36 @@ func test_navigation_repaths_keep_their_staggered_phase() -> void:
 	assert_eq(turns.size(), 6)
 	if turns.size() == 6:
 		assert_eq(turns[5] - turns[0], 33, "five 0.11 s waits at 60 Hz")
+
+
+func test_disabled_and_prescribed_route_actors_act_as_fixed_crowd_neighbors() -> void:
+	var live_ref := _crowd_member(Vector2(10, 0), ActorState2D.MOVE_STAY)
+	live_ref.separation_radius = 20.0
+	live_ref.separation_strength = 120.0
+	var frozen := _crowd_member(Vector2(0, 0), ActorState2D.MOVE_STAY)
+	frozen.separation_radius = 20.0
+	frozen.separation_strength = 120.0
+	frozen.time_scale = 0.0
+
+	var live_dis := _crowd_member(Vector2(10, 300), ActorState2D.MOVE_STAY)
+	live_dis.separation_radius = 20.0
+	live_dis.separation_strength = 120.0
+	var disabled := _crowd_member(Vector2(0, 300), ActorState2D.MOVE_STAY)
+	disabled.separation_radius = 20.0
+	disabled.separation_strength = 120.0
+	disabled.process_mode = Node.PROCESS_MODE_DISABLED
+
+	var live_patrol := _crowd_member(Vector2(10, 600), ActorState2D.MOVE_STAY)
+	live_patrol.separation_radius = 20.0
+	live_patrol.separation_strength = 120.0
+	var patrol := _crowd_member(Vector2(0, 600), ActorState2D.MOVE_PATROL)
+	patrol.separation_radius = 20.0
+	patrol.separation_strength = 120.0
+	patrol.speed = 0.0
+	(patrol.get_child(0) as ActorState2D).points = PackedVector2Array([Vector2.ZERO, Vector2(0, 200)])
+
+	await idle(15)
+	var d_ref := live_ref.position.distance_to(frozen.position)
+	assert_almost_eq(live_dis.position.distance_to(disabled.position), d_ref, 0.01, "PROCESS_MODE_DISABLED acts as a fixed neighbor")
+	assert_almost_eq(live_patrol.position.distance_to(patrol.position), d_ref, 0.01, "prescribed MOVE_PATROL acts as a fixed neighbor")
+
