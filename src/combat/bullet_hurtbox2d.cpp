@@ -435,7 +435,9 @@ void BulletHurtbox2D::finish_death() {
 	if (!goes_on() || !dead) {
 		return;
 	}
-	switch (hurtbox.on_death) {
+	const int mode = death_mode();
+	hid_itself = mode == DEATH_HIDE_BODY;
+	switch (mode) {
 		case DEATH_FREE_BODY:
 			body->queue_free();
 			break;
@@ -486,7 +488,8 @@ void BulletHurtbox2D::revive(double p_health) {
 	touched.clear();
 	if (was_dead) {
 		settle_monitorable_later();
-		if (hurtbox.on_death == DEATH_HIDE_BODY) {
+		if (hid_itself || hurtbox.on_death == DEATH_HIDE_BODY) {
+			hid_itself = false;
 			if (CanvasItem *item = Object::cast_to<CanvasItem>(get_body())) {
 				item->set_visible(true);
 			}

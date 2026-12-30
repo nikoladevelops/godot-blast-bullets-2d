@@ -38,6 +38,8 @@ protected:
 	void on_setting_changed(bool gates) override;
 	bool run_character(double delta, double slowed) override;
 	void on_died() override;
+	// With a life left it only hides, whatever its last death does.
+	int death_mode() const override { return waiting && hurtbox.on_death == DEATH_FREE_BODY ? (int)DEATH_HIDE_BODY : hurtbox.on_death; }
 	void on_revived() override;
 
 public:

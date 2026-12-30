@@ -4,7 +4,7 @@
 		A player character with physics input, child guns and lives.
 	</brief_description>
 	<description>
-		Add a [BulletFactory2D] to the world and parent a [BulletSpawner2D] or [LaserSpawner2D] to this player. The player starts on layer 2 and its shots hit layer 1. Set [member BulletHurtbox2D.invulnerable_sec] for protection after a hit and after respawn. Keep Hide the Body for automatic respawns. Free the Body removes the player on the first death. For grazing, add the player itself to a group and choose that group in [member BulletSpawner2D.graze_node_group] on enemy guns.
+		Add a [BulletFactory2D] to the world and parent a [BulletSpawner2D] or [LaserSpawner2D] to this player. The player starts on layer 2 and its shots hit layer 1. Set [member BulletHurtbox2D.invulnerable_sec] for protection after a hit and after respawn. While lives are left it only hides at a death. Free the Body removes it with the last one. For grazing, add the player itself to a group and choose that group in [member BulletSpawner2D.graze_node_group] on enemy guns.
 	</description>
 	<tutorials>
 	</tutorials>

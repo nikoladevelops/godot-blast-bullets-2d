@@ -207,3 +207,23 @@ func test_a_script_that_ends_the_player_while_it_moves() -> void:
 			assert_eq(back, [], "it does not come back once it is gone")
 			if is_instance_valid(p):
 				p.free()
+
+
+func test_free_the_body_waits_for_the_last_life() -> void:
+	var p := _player()
+	p.on_death = BulletHurtbox2D.DEATH_FREE_BODY
+	p.lives = 2
+	p.respawn_sec = 0.05
+	var said := []
+	p.life_lost.connect(func(left): said.append(left))
+	p.respawned.connect(func(): said.append("back"))
+	p.game_over.connect(func(): said.append("over"))
+	p.kill()
+	await idle(2)
+	assert_true(is_instance_valid(p) and not p.visible, "with a life left it only hides")
+	await idle(4)
+	assert_eq([p.visible, p.is_dead(), said], [true, false, [1, "back"]])
+	p.kill()
+	await idle(2)
+	assert_false(is_instance_valid(p), "the last life: the chosen way")
+	assert_eq(said, [1, "back", 0, "over"])

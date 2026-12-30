@@ -167,6 +167,7 @@ protected:
 	virtual bool run_character(double delta, double slowed) { return true; }
 	virtual void on_hurt(double amount) {}
 	virtual bool delay_death() const { return false; }
+	virtual int death_mode() const { return hurtbox.on_death; }
 	void finish_death();
 	virtual void on_died() {}
 	virtual void on_revived() {}
@@ -183,6 +184,7 @@ private:
 	double flash_left = 0.0;
 	bool was_monitorable = true; // before it was out_of_play
 	bool out_of_play = false;
+	bool hid_itself = false; // its death did: revive() shows it again
 	double max_health_seen = 10.0;
 	bool ready_once = false;
 	bool start_statuses_given = false;
