@@ -34,6 +34,14 @@ func _check(path: String) -> int:
 		if line.begins_with("[sub_resource"):
 			var cls := line.get_slice('type="', 1).get_slice('"', 0)
 			known = _props_of(cls)
+			# Theme items and shader uniforms belong to this particular
+			# resource. Match the entire path, including the item name.
+			if cls in ["Theme", "ShaderMaterial"]:
+				var id := line.get_slice('id="', 1).get_slice('"', 0)
+				var resource := ResourceLoader.get_cached_ref(path + "::" + id)
+				if resource != null:
+					for prop in resource.get_property_list():
+						known[prop.name] = true
 			node = null
 			skip = cls == "Resource" # scripted: its vars are not in ClassDB
 			where = line
