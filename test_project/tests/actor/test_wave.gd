@@ -551,3 +551,32 @@ func test_the_rest_of_a_tick_is_never_lost() -> void:
 	for hz in sent:
 		assert_between(sent[hz][0], 40, 41, "rounds by time at %d ticks" % hz)
 		assert_between(sent[hz][1], 38, 39, "delay, stagger and warning at %d ticks" % hz)
+
+
+func test_stop_during_copy_init_still_finishes_wave() -> void:
+	var stopper := GDScript.new()
+	stopper.source_code = "extends BulletActor2D\nstatic var target_wave: BulletWave2D\nstatic var count := 0\nfunc _init():\n\tcount += 1\n\tif count == 2 and target_wave != null:\n\t\ttarget_wave.stop()\n"
+	stopper.reload()
+	var level := Node2D.new()
+	var wave := BulletWave2D.new()
+	wave.starts = BulletWave2D.STARTS_AT_ONCE
+	wave.repeat = 2
+	wave.repeat_delay_sec = 0.0
+	var foe: Node = BulletActor2D.new()
+	foe.set_script(stopper)
+	wave.add_child(foe)
+	var after := _wave(1, level)
+	stopper.set("target_wave", wave)
+	var events := []
+	wave.wave_cleared.connect(func(n): events.append("clear %d" % n))
+	wave.finished.connect(func(): events.append("finished"))
+	level.add_child(wave)
+	level.move_child(wave, 0)
+	add(level)
+	await idle(2)
+	assert_eq(wave.get_alive_count(), 1)
+	_kill_all(wave)
+	await idle(5)
+	assert_eq(events, ["clear 1", "clear 2", "finished"])
+	assert_eq(after.get_alive_count(), 1, "next wave starts after stopped round clears")
+	stopper.set("target_wave", null)

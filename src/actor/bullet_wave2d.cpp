@@ -374,6 +374,7 @@ bool BulletWave2D::may_start() const {
 
 void BulletWave2D::forget_rounds() {
 	++revision;
+	++rounds_gen;
 	rounds.clear();
 	coming.clear();
 	first_round = 1;
@@ -558,12 +559,16 @@ bool BulletWave2D::begin_round(double late, uint64_t token) {
 // One of `round`, which counts it as out already. `place`: where in the world,
 // null = where it stands. False: a handler ended what was going on.
 bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint64_t token) {
+	const uint64_t gen = rounds_gen;
+	auto drop_out = [&]() {
+		if (rounds_gen == gen && round >= first_round && (size_t)(round - first_round) < rounds.size()) {
+			--round_of(round).out;
+		}
+	};
 	bool is_original = false;
 	Node *node = make(what, is_original);
 	if (node == nullptr) {
-		if (revision == token) {
-			--round_of(round).out;
-		}
+		drop_out();
 		return goes_on(token);
 	}
 	const uint64_t id = node->get_instance_id();
@@ -587,9 +592,7 @@ bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint
 		if (object_id_alive2d(id)) {
 			node->queue_free();
 		}
-		if (revision == token) {
-			--round_of(round).out;
-		}
+		drop_out();
 		return goes_on(token);
 	}
 	// Known before it enters: its _ready may call restart().

@@ -167,6 +167,7 @@ private:
 	bool started = false; // ever: its children are taken
 	bool held = false; // by max_alive
 	uint64_t revision = 0; // start(), stop(), restart(): what ran before ends
+	uint64_t rounds_gen = 0; // forget_rounds(): bumped only when rounds is cleared
 	size_t next = 0;
 	int alive = 0;
 	double left = 0.0, gap = 0.0, since_start = 0.0, since_cleared = 0.0;
