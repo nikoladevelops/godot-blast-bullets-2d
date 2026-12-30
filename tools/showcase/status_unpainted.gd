@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Raw framebuffer equality where a status paints nothing. A black version
 ## of the same sprite reveals the spread mask without a CPU copy of the noise.
 

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Draws the presets of LaserBodyLook2D (and of the weapons' lasers) in a window
 ## and saves the sheet.
 ##   godot --path test_project --script <this file, absolute> -- <out.png> [width px] [columns]

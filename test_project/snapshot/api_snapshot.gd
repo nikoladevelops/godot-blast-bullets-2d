@@ -42,6 +42,7 @@ var markers: Array = [Transform2D.IDENTITY, Transform2D(0.4, Vector2(1.25, 0.8),
 
 
 func _ready() -> void:
+	Engine.physics_ticks_per_second = 60
 	var out_path := ""
 	var only := ""
 	for arg in OS.get_cmdline_user_args():

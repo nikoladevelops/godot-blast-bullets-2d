@@ -286,6 +286,11 @@ pointing/emulate_touch_from_mouse=true
 2d_physics/layer_3="Enemy"
 2d_physics/layer_4="EnemyBullets"
 
+[physics]
+
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=16
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=2

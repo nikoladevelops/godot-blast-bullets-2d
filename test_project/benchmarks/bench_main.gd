@@ -6,6 +6,7 @@ extends Node
 
 
 func _ready() -> void:
+	Engine.physics_ticks_per_second = 60
 	var scenario_path := ""
 	var out_path := ""
 	for arg in OS.get_cmdline_user_args():

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Draws the presets of BulletStatus2D on a sprite in a window and saves
 ## pictures of them (or of BulletExplosion2D going off).
 ##   -- <out_prefix> <"status"|"explosion"> <sprite path> <px> [frames, comma separated] [first] [last]

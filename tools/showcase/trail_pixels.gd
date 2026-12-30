@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## What a look leaves behind (tails, smoke, sparks) against real pixels: it lies
 ## on the way the bullet really flew, however it turned since, and does not
 ## move any more. Prints "TRAIL PIXELS: OK" or what is wrong.

@@ -4,7 +4,7 @@
 Every test file runs in its own headless Godot process, in parallel:
 
     godot --headless --verbose --fixed-fps 60 --path test_project \\
-          -s addons/gut/gut_cmdln.gd -gconfig= -gtest=<file> -gexit \\
+          -s tests/common/gut_runner.gd -gconfig= -gtest=<file> -gexit \\
           -gjunit_xml_file=<tmp>
 
 (no -d: the local debugger would block on stdin at the first script error;
@@ -57,7 +57,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.join(REPO_ROOT, "test_project")
 TESTS_DIR = os.path.join(PROJECT, "tests")
 META_DIR = os.path.join(PROJECT, "tests_meta")
-GUT_CLI = "addons/gut/gut_cmdln.gd"
+GUT_CLI = "tests/common/gut_runner.gd"
 ADDON_BIN_DIR = os.path.join(PROJECT, "addons", "blastbullets2d", "bin")
 
 # Godot 4.5+ exit-time leak report lines (printed with --verbose; the summary

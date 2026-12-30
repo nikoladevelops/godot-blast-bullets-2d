@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## The Y-Sorting of BulletFactory2D against real pixels (the headless renderer
 ## draws nothing). Prints "Y-SORT PIXELS: OK" or what is wrong.
 ##   godot --path test_project --rendering-method forward_plus --script <absolute path of this> -- [out_dir]

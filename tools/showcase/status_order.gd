@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Opaque green sprites overlap blue bullets with red shells. Check both
 ## sides of the factory in tree order, then override that order with z.
 

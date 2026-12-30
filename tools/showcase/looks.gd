@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Draws the presets of BulletLook2D in a window, each flying at a wall, and
 ## saves the sheet (tools/showcase/looks.sh runs it).
 ##   -- <first preset> <last preset> <out.png> [columns] [bullet px] [speed]

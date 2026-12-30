@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## First freeze of an already flying bullet, in a fresh process. Run once
 ## with -- cold and once with -- warm, vsync and driver disk cache disabled.
 ## Read the frame back both times so queued GPU work is included.

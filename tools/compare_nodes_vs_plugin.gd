@@ -1,4 +1,4 @@
-extends SceneTree
+extends "tool_tree.gd"
 ## The README's "versus one node per bullet" numbers, reproducible.
 ##
 ## Godot's standard way (one Area2D + CollisionShape2D + Sprite2D per bullet,

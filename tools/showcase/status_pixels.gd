@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Run once per renderer, passing the same output directory after --.
 ## Hold all status clocks still while switching HDR, then compare the four
 ## captures with status_pixels.py. Each cell has a shell above a hurtbox.

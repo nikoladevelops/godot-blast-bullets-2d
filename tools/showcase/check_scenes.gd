@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Every `key = value` of every [sub_resource] and [node] block of a scene
 ## must name a real property (a typo in a hand-written .tscn is silent).
 ##   godot --headless --path test_project --script ../tools/showcase/check_scenes.gd -- res://a.tscn ...

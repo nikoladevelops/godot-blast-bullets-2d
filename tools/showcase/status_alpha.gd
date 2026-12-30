@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Compare the red channel contributed by shells over blue bullets. Only
 ## opacity should transfer, including when a different volley is the anchor.
 

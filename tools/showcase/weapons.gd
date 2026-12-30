@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Draws the ready-made weapons of a spawner in a window, each firing at a
 ## target, and saves the sheet.
 ##   godot --path test_project --script <this file, absolute> -- <bullets|lasers> <out.png> [columns] [frame] [first] [last]

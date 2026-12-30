@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Runs a scene in a real window and saves screenshots (a look check for the
 ## examples and games; the headless renderer draws nothing).
 ##   godot --path test_project --script ../tools/showcase/shot.gd -- <scene> <out_prefix> <frame,frame,...> [held keys] [script]

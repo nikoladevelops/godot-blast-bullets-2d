@@ -1,4 +1,4 @@
-extends SceneTree
+extends "../tool_tree.gd"
 ## Statuses on sprites with a material of their own, in a window, once per renderer:
 ##   -- <out folder> <sprite path>
 ## own_materials-<renderer>.png: burning, frozen, flashing, clean (columns) on a plain sprite, one
