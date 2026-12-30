@@ -657,3 +657,35 @@ func _on_ping_unbound():
 		assert_false(cur.get_node("B").visible, "round %d internal cross-child signal" % round_idx)
 		cur.kill()
 		await idle(2)
+
+
+func test_repeat_zero_delay_keeps_name_over_dying_copy() -> void:
+	var level := Node2D.new()
+	var wave := BulletWave2D.new()
+	wave.name = "BossWave"
+	wave.starts = BulletWave2D.STARTS_BY_START
+	wave.repeat = 3
+	wave.repeat_delay_sec = 0.0
+	var boss := BulletActor2D.new()
+	boss.name = "Boss"
+	wave.add_child(boss)
+	level.add_child(wave)
+	var hud := CanvasLayer.new()
+	var bar := BulletHealthBar.new()
+	bar.hurtbox_path = NodePath("../../BossWave/Boss")
+	hud.add_child(bar)
+	level.add_child(hud)
+	var spawned: Array[Node] = []
+	wave.enemy_spawned.connect(func(n: Node): spawned.append(n))
+	add(level)
+	wave.start()
+	for round_idx in 3:
+		await idle(3)
+		assert_eq(spawned.size(), round_idx + 1, "round %d spawned" % round_idx)
+		var cur := spawned[round_idx]
+		assert_eq(cur.name, &"Boss", "round %d keeps original name" % round_idx)
+		assert_same(bar.get_hurtbox(), cur, "round %d health bar follows Boss path" % round_idx)
+		if round_idx < 2:
+			await get_tree().physics_frame
+			cur.kill()
+	await idle(2)

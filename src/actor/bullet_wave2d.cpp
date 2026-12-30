@@ -717,6 +717,23 @@ bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint
 		drop_out();
 		return goes_on(token);
 	}
+	// A child killed in this physics step is still in the tree until frame end
+	// and would force Godot to rename the replacement copy.
+	const StringName wanted_name = node->get_name();
+	if (!wanted_name.is_empty()) {
+		if (Node *dying = get_node_or_null(NodePath(String(wanted_name)))) {
+			if (dying != this && dying->get_parent() == this && dying->is_queued_for_deletion()) {
+				remove_child(dying);
+			}
+		}
+	}
+	if (!goes_on(token) || !object_id_alive2d(id)) {
+		if (object_id_alive2d(id)) {
+			node->queue_free();
+		}
+		drop_out();
+		return goes_on(token);
+	}
 	// Known before it enters: its _ready may call restart().
 	sent.push_back({ id, 0, round });
 	++alive;
