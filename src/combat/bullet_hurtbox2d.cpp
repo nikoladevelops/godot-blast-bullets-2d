@@ -91,6 +91,8 @@ void BulletHurtbox2D::leave_tree() {
 // ---- Settings ----------------------------------------------------------------------
 
 void BulletHurtbox2D::on_setting_changed(bool gates) {
+	GuardedScope2D scope(this, emit_guard);
+	const double before = health;
 	if (hurtbox.max_health != max_health_seen) { // full health stays full
 		const bool was_full = health >= max_health_seen;
 		max_health_seen = hurtbox.max_health;
@@ -101,6 +103,9 @@ void BulletHurtbox2D::on_setting_changed(bool gates) {
 	update_configuration_warnings();
 	if (gates) {
 		notify_property_list_changed();
+	}
+	if (health != before) {
+		emit_guarded2d(this, emit_guard, "health_changed", health, hurtbox.max_health);
 	}
 }
 

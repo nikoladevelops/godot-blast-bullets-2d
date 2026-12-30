@@ -52,6 +52,19 @@ func test_a_new_maximum_keeps_a_full_one_full() -> void:
 	assert_eq(h.health, 20.0, "never above it")
 
 
+func test_a_new_maximum_tells_the_health_bar() -> void:
+	var h := _hurtbox(Vector2.ZERO, 100.0)
+	watch_signals(h)
+	h.max_health = 200.0
+	assert_signal_emitted_with_parameters(h, "health_changed", [200.0, 200.0])
+	h.max_health = 50.0
+	assert_signal_emitted_with_parameters(h, "health_changed", [50.0, 50.0])
+	h.take_damage(20.0)
+	assert_signal_emit_count(h, "health_changed", 3)
+	h.max_health = 40.0
+	assert_signal_emit_count(h, "health_changed", 3, "it still has its 30")
+
+
 func test_invulnerable_after_a_hit() -> void:
 	var h := _hurtbox()
 	h.invulnerable_sec = 0.5
