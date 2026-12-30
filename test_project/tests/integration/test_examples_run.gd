@@ -244,7 +244,7 @@ func test_the_player_gun_example_plays() -> void:
 	var scene := await _play("res://examples/07_player_gun.tscn")
 	var player: BulletPlayer2D = scene.get_node("Player")
 	var gun: BulletSpawner2D = player.weapons[0]
-	var boss: BulletSpawner2D = scene.get_node("Boss")
+	var boss: BulletActor2D = scene.get_node("Boss")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
 	await physics(30)
 	assert_eq(gun.get_volleys_fired(), 0, "the gun waits for input")
@@ -254,11 +254,11 @@ func test_the_player_gun_example_plays() -> void:
 		player.global_position = Vector2(boss.global_position.x, 540)
 		player.make_invulnerable(1.0e9) # this test is about the gun
 		await physics(1)
-		if scene.boss_hp < scene.BOSS_MAX_HP - 10:
+		if boss.health < boss.max_health - 10:
 			break
 	_fire(false)
 	assert_gt(gun.get_volleys_fired(), 0, "holding fire shoots")
-	assert_lt(scene.boss_hp, scene.BOSS_MAX_HP - 10, "the factory handler applied the shots' custom-data damage")
+	assert_lt(boss.health, boss.max_health - 10, "the factory handler applied the shots' custom-data damage")
 	assert_ne(boss.global_position, boss_start, "the boss strafes along its path")
 	# The bomb clears the boss's bullets (they can hit the player) and nothing else.
 	for i in 120:
@@ -276,22 +276,22 @@ func test_the_player_gun_example_plays() -> void:
 func test_the_strafing_boss_explodes_where_it_dies() -> void:
 	var scene := await _play("res://examples/07_player_gun.tscn")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
-	var boss: BulletSpawner2D = scene.get_node("Boss")
+	var boss: BulletActor2D = scene.get_node("Boss")
 	var player: BulletPlayer2D = scene.get_node("Player")
 	await physics(120) # let it strafe away from the path's start
 	var start: Vector2 = scene.get_node("StrafePath").curve.get_point_position(0)
-	scene.boss_hp = 1
+	boss.health = 1.0
 	var died_at := Vector2.INF
 	_fire(true)
 	for i in 300:
 		player.global_position = Vector2(boss.global_position.x, 540) # follow it
 		player.make_invulnerable(1.0e9)
 		await physics(1)
-		if scene.boss_hp == 0:
+		if boss.is_dead():
 			died_at = boss.global_position
 			break
 	_fire(false)
-	assert_eq(scene.boss_hp, 0, "the boss went down")
+	assert_eq(boss.health, 0.0, "the boss went down")
 	assert_gt(died_at.distance_to(start), 50.0, "it died away from the path's start")
 	# The chain plays over ~1 s: collect every live explosion's pose meanwhile.
 	var seen := {}

@@ -35,9 +35,6 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_4")
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_6"]
-radius = 54.0
-
 [node name="PlayerGun" type="Node2D" unique_id=940989559]
 script = ExtResource("e1")
 title = "07  Player gun"
@@ -60,7 +57,29 @@ lives = 1
 [node name="StrafePath" type="Path2D" parent="." unique_id=310059388]
 curve = SubResource("Curve2D_1")
 
-[node name="Boss" type="BulletSpawner2D" parent="." unique_id=2032351819]
+[node name="Boss" type="BulletActor2D" parent="." groups=["enemy"]]
+collision_layer = 4
+position = Vector2(260, 172)
+max_health = 200.0
+hit_radius = 54.0
+on_death = 2
+sprite_frames = ExtResource("e9")
+sprite_scale = Vector2(0.34, 0.34)
+speed = 150.0
+facing = 2
+
+[node name="Shadow" type="Sprite2D" parent="Boss"]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.34, 0.34)
+texture = ExtResource("shadow")
+
+[node name="Strafe" type="ActorState2D" parent="Boss"]
+move = 1
+path = NodePath("../../StrafePath")
+path_mode = 1
+
+[node name="Gun" type="BulletSpawner2D" parent="Boss"]
 spawn_data = SubResource("BulletVolleyData2D_5")
 pattern_source = 3
 helper_bullets_amount = 16
@@ -70,31 +89,6 @@ spin_enabled = true
 spin_speed_deg_per_sec = 60.0
 sound_enabled = true
 sound_effects = [ExtResource("e8")]
-movement_enabled = true
-movement_path = NodePath("../StrafePath")
-movement_loop_mode = 2
-movement_timing = 1
-movement_speed = 150.0
-movement_endpoint_pause_sec = 0.4
-position = Vector2(260, 172)
-
-[node name="Shadow" type="Sprite2D" parent="Boss"]
-z_index = -1
-position = Vector2(16, 26)
-scale = Vector2(0.34, 0.34)
-texture = ExtResource("shadow")
-
-[node name="Ship" type="AnimatedSprite2D" parent="Boss" unique_id=108209780]
-scale = Vector2(0.34, 0.34)
-sprite_frames = ExtResource("e9")
-autoplay = "default"
-
-[node name="Hurtbox" type="Area2D" parent="Boss" unique_id=2138615924]
-collision_layer = 4
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox" unique_id=209346121]
-shape = SubResource("CircleShape2D_6")
 
 [node name="LiveInspector" parent="." unique_id=1525572324 instance=ExtResource("e10")]
 
