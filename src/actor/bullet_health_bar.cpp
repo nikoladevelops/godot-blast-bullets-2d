@@ -53,7 +53,7 @@ void BulletHealthBar::_notification(int p_what) {
 			run(get_process_delta_time());
 			break;
 		case NOTIFICATION_TRANSFORM_CHANGED:
-			get_global_transform(); // unread, Godot would not tell of the next change
+			(void)get_global_transform(); // unread, Godot would not tell of the next change
 			[[fallthrough]];
 		case NOTIFICATION_RESIZED:
 			put_in_place(false);
