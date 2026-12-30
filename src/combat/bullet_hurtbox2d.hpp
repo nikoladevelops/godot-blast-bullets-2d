@@ -203,13 +203,12 @@ private:
 	Callable hit_filter;
 	bool filter_said = false; // that its answer is no number
 	bool asking_filter = false;
-	bool hid_body = false; // its guns wait until it is back
+	bool hid_body = false; // death hid the body and held its guns until revival
 	double invulnerable_left = 0.0;
 	double unhurt_sec = 0.0;
 	double flash_left = 0.0;
 	bool was_monitorable = true; // before it was out_of_play
 	bool out_of_play = false;
-	bool hid_itself = false; // its death did: revive() shows it again
 	double max_health_seen = 10.0;
 	bool ready_once = false;
 	bool start_statuses_given = false;

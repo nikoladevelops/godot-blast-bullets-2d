@@ -376,3 +376,43 @@ func test_a_death_explosion_that_hurts_nobody_is_warned_about() -> void:
 	assert_true(text in h.get_setup_warnings(), "statuses need somebody too")
 	h.death_explosion.bullet_response = BulletExplosion2D.BULLETS_GET_STATUSES
 	assert_false(text in h.get_setup_warnings(), "bullets are somebody")
+
+
+func test_removed_during_hide_still_holds_guns_when_back() -> void:
+	var body := add(Node2D.new()) as Node2D
+	var box := BulletHurtbox2D.new()
+	box.on_death = BulletHurtbox2D.DEATH_HIDE_BODY
+	body.add_child(box)
+	var gun := make_spawner(H.make_volley_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	gun.reparent(body)
+	await idle(1)
+	body.visibility_changed.connect(func(): body.remove_child(box), CONNECT_ONE_SHOT)
+	box.kill()
+	assert_false(box.is_inside_tree())
+	body.add_child(box)
+	await idle(2)
+	assert_false(body.visible)
+	assert_eq(gun.get_process_time_scale(), 0.0, "still hidden after re-entering")
+	box.on_death = BulletHurtbox2D.DEATH_NOTHING
+	box.revive()
+	assert_true(body.visible)
+	assert_eq(gun.get_process_time_scale(), 1.0)
+
+
+func test_revive_during_hide_releases_the_guns_and_restores_visibility() -> void:
+	var body := add(Node2D.new()) as Node2D
+	var box := BulletHurtbox2D.new()
+	box.on_death = BulletHurtbox2D.DEATH_HIDE_BODY
+	body.add_child(box)
+	var gun := make_spawner(H.make_volley_data(1), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	gun.reparent(body)
+	await idle(1)
+	body.visibility_changed.connect(func():
+		if not body.visible:
+			box.on_death = BulletHurtbox2D.DEATH_NOTHING
+			box.revive())
+	box.kill()
+	await idle(2)
+	assert_true(body.visible)
+	assert_false(box.is_dead())
+	assert_eq(gun.get_process_time_scale(), 1.0)

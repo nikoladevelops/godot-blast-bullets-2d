@@ -557,20 +557,25 @@ void BulletHurtbox2D::finish_death() {
 		return;
 	}
 	const int mode = death_mode();
-	hid_itself = mode == DEATH_HIDE_BODY;
+	// Visibility handlers may revive us or remove us before we hold the guns.
+	hid_body = mode == DEATH_HIDE_BODY;
 	switch (mode) {
 		case DEATH_FREE_BODY:
 			body->queue_free();
 			break;
-		case DEATH_HIDE_BODY:
+		case DEATH_HIDE_BODY: {
+			const uint64_t id = get_instance_id();
 			if (CanvasItem *item = Object::cast_to<CanvasItem>(body)) {
 				item->set_visible(false);
 			}
-			if (dead && goes_on()) {
-				hid_body = true;
+			if (user_code_freed2d(this, id)) {
+				return;
+			}
+			if (hid_body && goes_on()) {
 				carrier.slow_guns(*get_body(), 0.0);
 			}
 			[[fallthrough]];
+		}
 		default:
 			settle_monitorable_later();
 	}
@@ -607,7 +612,8 @@ void BulletHurtbox2D::revive(double p_health) {
 	GuardedScope2D scope(this, emit_guard);
 	const bool was_dead = dead;
 	dead = false;
-	if (hid_body) {
+	const bool was_hidden = hid_body;
+	if (was_hidden) {
 		hid_body = false;
 		carrier.slow_guns(*get_body(), 1.0);
 	}
@@ -618,8 +624,7 @@ void BulletHurtbox2D::revive(double p_health) {
 	if (was_dead) {
 		start_statuses_given = false; // a new life
 		settle_monitorable_later();
-		if (hid_itself || hurtbox.on_death == DEATH_HIDE_BODY) {
-			hid_itself = false;
+		if (was_hidden || hurtbox.on_death == DEATH_HIDE_BODY) {
 			if (CanvasItem *item = Object::cast_to<CanvasItem>(get_body())) {
 				item->set_visible(true);
 			}
