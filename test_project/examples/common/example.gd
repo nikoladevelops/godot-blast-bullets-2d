@@ -20,7 +20,7 @@ const ENEMY_LAYER := 4
 var _interpolation_before := false
 @onready var factory: BulletFactory2D = $BulletFactory2D
 @onready var hud: HUD = $HUD
-@onready var player: Area2D = get_node_or_null("Player")
+@onready var player: BulletPlayer2D = get_node_or_null("Player")
 
 
 func _ready() -> void:

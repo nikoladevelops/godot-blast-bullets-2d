@@ -1,9 +1,10 @@
 extends "res://examples/common/example.gd"
 ## The bullet world's controls:
 ## - Hold Q: slow motion. BulletFactory2D.time_scale scales every bullet,
-##   laser, timer and effect AND every spawner's clock, so the turret and your
-##   own guns fire slower too. The tank is this project's own node: the script
-##   hands it the same scale (press T to keep it at full speed: bullet time).
+##   laser, timer and effect, every spawner's clock and the BulletPlayer2D, so
+##   the turret, your tank and its guns are slower too. T is bullet time: the
+##   script raises the tank's speed by what the world lost, and it dodges at
+##   full speed.
 ## - B: a bomb. clear_bullets_in_circle removes the bullets around you; the
 ##   bullets_cleared signal says where they were (here: a glint on each).
 ## - The dashed frame is the factory's Despawn Bounds: bullets that leave it
@@ -15,6 +16,7 @@ const SLOW := 0.25
 var cleared := 0
 ## T toggles it: the tank ignores the slow motion (it dodges at full speed).
 var bullet_time := false
+@onready var _full_speed: float = player.speed
 
 
 func _ready() -> void:
@@ -24,9 +26,6 @@ func _ready() -> void:
 	hud.set_counter("time", "Time scale", "1.0")
 	hud.set_counter("cleared", "Bullets bombed", 0)
 	factory.bullets_cleared.connect(_on_bullets_cleared)
-	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())
 
 
 func _process(_delta: float) -> void:
@@ -34,7 +33,7 @@ func _process(_delta: float) -> void:
 	if not is_equal_approx(factory.time_scale, wanted) and not factory.is_hit_stopping(): # a hit-stop owns the scale while it runs
 		factory.time_scale = wanted
 		hud.set_counter("time", "Time scale", "%.2f" % wanted)
-	player.time_scale = 1.0 if bullet_time else factory.time_scale
+	player.speed = _full_speed / (factory.time_scale if bullet_time else 1.0)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

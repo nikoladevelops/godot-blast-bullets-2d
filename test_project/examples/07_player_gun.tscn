@@ -59,6 +59,7 @@ floor_offset = Vector2(890, 1468)
 
 [node name="Player" parent="." unique_id=1792431657 instance=ExtResource("e5")]
 position = Vector2(576, 540)
+lives = 1
 
 [node name="StrafePath" type="Path2D" parent="." unique_id=310059388]
 curve = SubResource("Curve2D_1")

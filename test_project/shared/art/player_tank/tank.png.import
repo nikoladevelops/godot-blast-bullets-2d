@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cspdmj6tijfvf"
-path="res://.godot/imported/turret.png-36e1267d403470333ace31a7b43d5529.ctex"
+uid="uid://b7punijrb66jp"
+path="res://.godot/imported/tank.png-4b06668254e5efa670d3866825ae8ee8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://shared/art/player_tank/turret.png"
-dest_files=["res://.godot/imported/turret.png-36e1267d403470333ace31a7b43d5529.ctex"]
+source_file="res://shared/art/player_tank/tank.png"
+dest_files=["res://.godot/imported/tank.png-4b06668254e5efa670d3866825ae8ee8.ctex"]
 
 [params]
 

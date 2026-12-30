@@ -1,24 +1,18 @@
 [gd_scene format=3 uid="uid://dx4plane0plyr"]
 
-[ext_resource type="PackedScene" uid="uid://cw7plbase0tnk" path="res://examples/common/player_base.tscn" id="base"]
-[ext_resource type="Script" path="res://examples/common/player_plane_look.gd" id="look"]
+[ext_resource type="PackedScene" uid="uid://5in0tgcucwym" path="res://examples/common/player.tscn" id="player"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/player_ship.tres" id="plane"]
 [ext_resource type="Texture2D" uid="uid://ubaoggsekdds" path="res://shared/art/player_ship/shadow.png" id="shadow"]
 
-[node name="Player" instance=ExtResource("base")]
+[node name="Player" instance=ExtResource("player")]
+max_health = 1000.0
+sprite_frames = ExtResource("plane")
+health_bar_enabled = false
+lives = 1
+aims_at_mouse = false
 
-[node name="Look" type="Node2D" parent="." index="0"]
-script = ExtResource("look")
-
-[node name="Shadow" type="Sprite2D" parent="Look"]
+[node name="Shadow" type="Sprite2D" parent="."]
 z_index = -1
-position = Vector2(10, 17)
-rotation = -1.5707964
+position = Vector2(-17, 10)
 scale = Vector2(0.36, 0.36)
 texture = ExtResource("shadow")
-
-[node name="Plane" type="AnimatedSprite2D" parent="Look"]
-rotation = -1.5707964
-scale = Vector2(0.36, 0.36)
-sprite_frames = ExtResource("plane")
-autoplay = "default"

@@ -6,14 +6,12 @@ extends "res://examples/common/example.gd"
 ## colors (bullet_color_mode + bullet_color_gradient). The boss cycles a
 ## phase's attacks every few seconds; the last phase is a RAGE.
 ## This script is the fight around it:
-## - ONE handler on the factory takes every hit, yours and the boss's
-##   (damage from each bullet's custom data);
+## - ONE handler on the factory takes the hits on the boss
+##   (damage from each bullet's custom data); the player, a BulletPlayer2D,
+##   takes the boss's bullets by itself;
 ## - a phase break clears the screen with an explosion (a moment to breathe);
-## - health bars for both sides, invulnerability after a hit, end screens.
+## - the boss's health bar and the end screens.
 
-const PLAYER_MAX_HP := 8
-
-var player_hp := PLAYER_MAX_HP
 var over := false
 var _hits_taken := 0
 var _started_msec := 0
@@ -23,6 +21,8 @@ var _started_msec := 0
 func _ready() -> void:
 	super()
 	factory.area_entered.connect(_on_bullet_hit)
+	player.damaged.connect(func(_amount: float, _source: Object) -> void: _hits_taken += 1)
+	player.game_over.connect(_player_died)
 	boss.phase_started.connect(_on_phase_started)
 	boss.health.changed.connect(func(_health: int, _max_health: int) -> void: _show_health())
 	boss.died.connect(_on_boss_died)
@@ -44,12 +44,6 @@ func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -
 		return
 	if target is HurtboxComponent:
 		target.hit(damage_of(volley, bullet_index))
-	elif target == player and player.hit(): # false while the player is still invulnerable
-		player_hp = maxi(player_hp - damage_of(volley, bullet_index), 0)
-		_hits_taken += 1
-		_show_health()
-		if player_hp == 0:
-			_player_died()
 
 
 func _on_boss_died(_boss: Node2D) -> void:
@@ -62,8 +56,6 @@ func _on_boss_died(_boss: Node2D) -> void:
 
 func _player_died() -> void:
 	over = true
-	FX.explosion(factory, player.global_position, 1)
-	player.die()
 	if boss.phase != null:
 		boss.phase.stop()
 	hud.show_end_screen("YOU DIED", "The boss had %d%% health left" % roundi(100.0 * boss.health.ratio()), Color(1.0, 0.35, 0.35))
@@ -71,4 +63,3 @@ func _player_died() -> void:
 
 func _show_health() -> void:
 	hud.set_bar("boss", boss.boss_name, boss.health.health, boss.health.max_health)
-	hud.set_bar("player", "YOU", player_hp, PLAYER_MAX_HP)

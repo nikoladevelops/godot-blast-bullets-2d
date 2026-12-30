@@ -46,5 +46,3 @@ func _on_gem_collected(_target: Node2D, _at: Vector2, _volley: BulletVolley2D, _
 func _on_bullet_hit(target: Object, _volley: BulletVolley2D, _bullet_index: int) -> void:
 	if target == $Boss/Hurtbox:
 		Juice.flash($Boss/Ship)
-	elif target == player:
-		player.hit()

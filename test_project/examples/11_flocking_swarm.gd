@@ -11,9 +11,6 @@ func _ready() -> void:
 	super()
 	$Hive.add_to_group(&"enemy")
 	hud.set_counter("flock", "Flocking", "ON")
-	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

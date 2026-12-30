@@ -120,14 +120,13 @@ func _on_laser_hit(target: Object, _laser: LaserVolley2D, _beam_index: int, _at:
 
 
 func player_hit() -> void:
-	if over or not player.hit(): # false while the player is still invulnerable
+	if over or player.take_damage(1.0) == 0.0: # nothing while the player is still invulnerable
 		return
 	lives -= 1
 	factory.clear_bullets_in_circle(player.global_position, 260.0, PLAYER_LAYER) # room to breathe
 	_show_stats()
 	if lives <= 0:
-		FX.explosion(factory, player.global_position, 1)
-		player.die()
+		player.kill()
 		level.stop()
 		lose("Shot down.")
 	else:

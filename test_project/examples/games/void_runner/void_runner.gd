@@ -48,11 +48,12 @@ func _apply_power() -> void:
 	rapid.helper_bullets_amount = [2, 3, 3, 5, 5][power - 1]
 	rapid.helper_fan_spread = [0.07, 0.14, 0.14, 0.3, 0.3][power - 1]
 	rapid.shoot_interval_sec = [0.1, 0.095, 0.09, 0.085, 0.075][power - 1]
-	player.extra_weapons.clear()
+	var along: Array[int] = []
 	if power >= 3:
-		player.extra_weapons.append(2) # the Homing weapon fires along
+		along.append(2) # the Homing weapon fires along
 	if power >= 5:
-		player.extra_weapons.append(1) # and the Spread
+		along.append(1) # and the Spread
+	player.extra_weapons = along
 	hud.set_counter("power", "Power", "%d / %d" % [power, MAX_POWER])
 
 

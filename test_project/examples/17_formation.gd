@@ -20,9 +20,6 @@ func _ready() -> void:
 	_count()
 	for changed: Signal in [blades.bullet_seated, blades.bullet_launched]:
 		changed.connect(_count.unbind(4 if changed == blades.bullet_seated else 3))
-	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())
 
 
 func _unhandled_input(event: InputEvent) -> void:

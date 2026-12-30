@@ -12,9 +12,6 @@ func _ready() -> void:
 	super()
 	hud.set_counter("bursts", "Bursts", 0)
 	$Turret/Spawner.bullet_split.connect(_on_split)
-	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())
 
 
 func _on_split(_at: Vector2, _cause: int, _children: BulletVolley2D, _depth: int) -> void:

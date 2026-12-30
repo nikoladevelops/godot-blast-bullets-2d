@@ -170,10 +170,8 @@ func _ramp(delta: float) -> void:
 		hud.announce("HOLDS ABOUT %s BULLETS" % _thousands(_ramp_best), Color(0.4, 1.0, 0.7), 2.0)
 
 
-func _on_bullet_hit(target: Object, _volley: BulletVolley2D, _bullet_index: int) -> void:
+func _on_bullet_hit(_target: Object, _volley: BulletVolley2D, _bullet_index: int) -> void:
 	hits += 1
-	if target == player:
-		player.hit()
 
 
 func _show() -> void:

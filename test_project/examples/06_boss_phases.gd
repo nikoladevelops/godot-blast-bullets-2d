@@ -22,11 +22,9 @@ func _show_hp() -> void:
 	hud.set_bar("boss", "WARDEN", hp, MAX_HP)
 
 
-## One handler for every bullet: the boss's shots and yours.
+## Your shots on the boss. Its shots hurt the player by themselves.
 func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -> void:
-	if target == player:
-		player.hit()
-	elif target == $Boss/Hurtbox and hp > 0:
+	if target == $Boss/Hurtbox and hp > 0:
 		hp = maxi(hp - damage_of(volley, bullet_index), 0)
 		_show_hp()
 		Juice.flash($Boss/Ship)

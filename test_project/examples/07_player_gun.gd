@@ -1,18 +1,16 @@
 extends "res://examples/common/example.gd"
 ## A small complete fight, wired the way a game usually is:
-## - the Player's weapons are BulletSpawner2D nodes that fire only while you
-##   hold Space or the left mouse button (examples/common/player.gd);
-## - ONE handler on the factory takes every hit, yours and the boss's. The
+## - the Player is a BulletPlayer2D: its guns are child nodes that fire while
+##   you hold Space or the left mouse button, its health is its own;
+## - ONE handler on the factory takes the hits on the boss. The
 ##   damage comes from each bullet's custom data (examples/common/bullet_damage.gd);
 ## - the boss is a BulletSpawner2D that strafes along a Path2D (its Movement
 ##   group); the hurtbox is its child, so it moves with it;
 ## - B is a bomb: it clears only the bullets that can hit you (can_hit_mask).
 
 const BOSS_MAX_HP := 200
-const PLAYER_MAX_HP := 10
 
 var boss_hp := BOSS_MAX_HP
-var player_hp := PLAYER_MAX_HP
 @onready var boss: BulletSpawner2D = $Boss
 
 
@@ -20,6 +18,7 @@ func _ready() -> void:
 	super()
 	boss.add_to_group(&"enemy") # the Homing weapon hunts this group
 	factory.area_entered.connect(_on_bullet_hit)
+	player.game_over.connect(_player_died)
 	_show_health()
 
 
@@ -44,14 +43,14 @@ func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -
 		Juice.flash($Boss/Ship)
 		if boss_hp == 0:
 			_boss_defeated()
-	elif target == player and player_hp > 0 and player.hit():
-		player_hp = maxi(player_hp - damage_of(volley, bullet_index), 0)
-		if player_hp == 0:
-			FX.explosion(factory, player.global_position, 1)
-			player.die()
-			boss.shooting_enabled = false
-			hud.show_end_screen("YOU DIED", "The boss had %d health left." % boss_hp, Color(1.0, 0.35, 0.35))
-	_show_health()
+		_show_health()
+
+
+## The player is a BulletPlayer2D: it takes the boss's bullets by itself and
+## says when its last life is gone.
+func _player_died() -> void:
+	boss.shooting_enabled = false
+	hud.show_end_screen("YOU DIED", "The boss had %d health left." % boss_hp, Color(1.0, 0.35, 0.35))
 
 
 func _boss_defeated() -> void:
@@ -67,4 +66,3 @@ func _boss_defeated() -> void:
 
 func _show_health() -> void:
 	hud.set_bar("boss", "HIVE", boss_hp, BOSS_MAX_HP)
-	hud.set_bar("player", "YOU", player_hp, PLAYER_MAX_HP)

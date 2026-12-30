@@ -17,6 +17,3 @@ func _ready() -> void:
 	factory.bounce_body_entered.connect(func(_wall: Object, _volley: BulletVolley2D, _index: int) -> void:
 		bounces += 1
 		hud.set_counter("bounces", "Bounces", bounces))
-	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())

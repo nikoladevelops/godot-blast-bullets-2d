@@ -18,7 +18,7 @@ var cancelled := 0
 func _ready() -> void:
 	super()
 	hud.set_counter("cancelled", "Cancelled", 0)
-	# The player's weapons live in player.tscn: switch their Clash group on here.
+	# The player's weapons live in player_guns.tscn: switch their Clash group on here.
 	for weapon: BulletSpawner2D in player.weapons:
 		weapon.clash = PLAYER_SHOTS
 		weapon.clash_enabled = true
@@ -26,9 +26,3 @@ func _ready() -> void:
 	$Turret/Spawner.bullet_clashed.connect(func(_volley: BulletVolley2D, _index: int, _other: Object, _other_index: int, _at: Vector2) -> void:
 		cancelled += 1
 		hud.set_counter("cancelled", "Cancelled", cancelled))
-	$Turret/Spawner.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())
-	$Lancer/Laser.laser_hit.connect(func(target: Object, _laser: LaserVolley2D, _beam: int, _at: Vector2) -> void:
-		if target == player:
-			player.hit())

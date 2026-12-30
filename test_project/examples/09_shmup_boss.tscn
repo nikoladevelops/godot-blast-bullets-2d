@@ -25,6 +25,8 @@ floor_offset = Vector2(588, 278)
 
 [node name="Player" parent="." unique_id=1046100404 instance=ExtResource("e5")]
 position = Vector2(576, 540)
+max_health = 8.0
+lives = 1
 
 [node name="Boss" parent="." unique_id=1344472448 instance=ExtResource("boss")]
 

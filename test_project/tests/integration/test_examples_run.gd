@@ -80,7 +80,7 @@ func test_every_example_fires_cleanly(path: String = use_parameters(_example_sce
 
 func test_the_player_moves_switches_weapons_and_fires() -> void:
 	var scene := await _play("res://examples/01_ring_turret.tscn")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	var start := player.position
 	_key(KEY_D, true)
 	await physics(20)
@@ -119,9 +119,9 @@ func test_the_player_moves_switches_weapons_and_fires() -> void:
 
 func test_a_hit_makes_the_player_invulnerable_for_a_moment() -> void:
 	var scene := await _play("res://examples/01_ring_turret.tscn")
-	var player: Area2D = scene.get_node("Player")
-	assert_true(player.hit(), "the first hit counts")
-	assert_false(player.hit(), "a second one right after does not")
+	var player: BulletPlayer2D = scene.get_node("Player")
+	assert_true(player.take_damage(1.0) > 0.0, "the first hit counts")
+	assert_false(player.take_damage(1.0) > 0.0, "a second one right after does not")
 	assert_true(player.is_invulnerable(), "the ship is invulnerable")
 	await physics(20)
 	scene.queue_free()
@@ -134,7 +134,7 @@ func test_the_turret_faces_the_player_and_flashes_when_hit() -> void:
 	var scene := await _play("res://examples/02_homing.tscn")
 	var turret: Node2D = scene.get_node("Turret")
 	var spawner: BulletSpawner2D = turret.get_node("Spawner")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
 	for spot: Vector2 in [Vector2(200, 500), Vector2(950, 500), Vector2(576, 600), Vector2(1000, 160)]:
 		player.global_position = spot
@@ -182,7 +182,7 @@ func test_the_homing_redirect_holds() -> void:
 
 func test_grazing_scores() -> void:
 	var scene := await _play("res://examples/03_graze_score.tscn")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	player.global_position = Vector2(576, 330) # close under the turret: bullets pass on every side
 	for i in 600:
 		await physics(1)
@@ -240,7 +240,7 @@ func test_the_boss_changes_phase_and_blows_up() -> void:
 
 func test_the_player_gun_example_plays() -> void:
 	var scene := await _play("res://examples/07_player_gun.tscn")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	var gun: BulletSpawner2D = player.weapons[0]
 	var boss: BulletSpawner2D = scene.get_node("Boss")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
@@ -250,7 +250,7 @@ func test_the_player_gun_example_plays() -> void:
 	_fire(true)
 	for i in 600: # follow the boss under its path until it loses health
 		player.global_position = Vector2(boss.global_position.x, 540)
-		player._invulnerable_until = 1.0e9 # this test is about the gun
+		player.make_invulnerable(1.0e9) # this test is about the gun
 		await physics(1)
 		if scene.boss_hp < scene.BOSS_MAX_HP - 10:
 			break
@@ -275,7 +275,7 @@ func test_the_strafing_boss_explodes_where_it_dies() -> void:
 	var scene := await _play("res://examples/07_player_gun.tscn")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
 	var boss: BulletSpawner2D = scene.get_node("Boss")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	await physics(120) # let it strafe away from the path's start
 	var start: Vector2 = scene.get_node("StrafePath").curve.get_point_position(0)
 	scene.boss_hp = 1
@@ -283,7 +283,7 @@ func test_the_strafing_boss_explodes_where_it_dies() -> void:
 	_fire(true)
 	for i in 300:
 		player.global_position = Vector2(boss.global_position.x, 540) # follow it
-		player._invulnerable_until = 1.0e9
+		player.make_invulnerable(1.0e9)
 		await physics(1)
 		if scene.boss_hp == 0:
 			died_at = boss.global_position
@@ -333,7 +333,7 @@ func test_the_gem_example_turns_bullets_into_gems_you_collect() -> void:
 func test_the_boss_fight_runs_its_phases_to_victory() -> void:
 	var scene := await _play("res://examples/09_shmup_boss.tscn")
 	var boss: Node2D = scene.get_node("Boss")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	for i in 200: # it flies in, then opens
 		await physics(1)
 		if boss.arrived:
@@ -352,7 +352,7 @@ func test_the_boss_fight_runs_its_phases_to_victory() -> void:
 		boss.health.health = int(boss.health.max_health * fraction) + 4
 		for i in 600:
 			player.global_position = Vector2(boss.global_position.x, 560)
-			player._invulnerable_until = 1.0e9 # this test is about the boss
+			player.make_invulnerable(1.0e9) # this test is about the boss
 			await physics(1)
 			if scene.over or boss.phases.find(boss.phase) != phases_seen[-1]:
 				break
@@ -370,16 +370,16 @@ func test_the_boss_fight_runs_its_phases_to_victory() -> void:
 
 func test_the_boss_fight_shows_the_death_screen() -> void:
 	var scene := await _play("res://examples/09_shmup_boss.tscn")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	await idle(3)
-	scene.player_hp = 1
+	player.health = 1.0
 	for i in 900:
 		player.global_position = Vector2(scene.get_node("Boss").global_position.x, 260) # right under the boss's fire
 		await physics(1)
 		if scene.over:
 			break
 	assert_true(scene.over, "the player died")
-	assert_eq(scene.player_hp, 0, "out of health")
+	assert_eq(player.health, 0.0, "out of health")
 	assert_false(player.visible, "the ship is gone")
 	await physics(30)
 	assert_string_contains(_texts(scene.hud), "YOU DIED", "the death screen")
@@ -447,7 +447,7 @@ func test_zones_shield_parry_and_bend() -> void:
 		if shield.is_used_up():
 			break
 	assert_true(shield.is_used_up(), "the shield took its 12 orbs")
-	assert_signal_not_emitted(scene.player, "was_hit")
+	assert_signal_not_emitted(scene.player, "damaged")
 	assert_gt(scene.returned, 0, "the turret got some of them back")
 	var parry: BulletZone2D = scene.get_node("Player/Parry")
 	for i in 400:
@@ -634,19 +634,20 @@ func test_slow_motion_and_the_bomb() -> void:
 	var scene := await _play("res://examples/15_time_and_bombs.tscn")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
 	await physics(120)
+	var full_speed: float = scene.get_node("Player").speed
 	_key(KEY_Q, true)
 	await physics(3)
 	assert_almost_eq(example_factory.time_scale, scene.SLOW, 0.001, "holding Q slows the bullet world")
-	var player: Area2D = scene.get_node("Player")
+	var player: BulletPlayer2D = scene.get_node("Player")
 	var turret_gun: BulletSpawner2D = scene.get_node("Turret/Spawner")
-	assert_almost_eq(player.time_scale, scene.SLOW, 0.001, "the ship slows with the world")
+	assert_almost_eq(player.speed * example_factory.time_scale / full_speed, scene.SLOW, 0.001, "the ship slows with the world")
 	var fired := turret_gun.get_volleys_fired()
 	await physics(120)
 	var slow_shots := turret_gun.get_volleys_fired() - fired
 	_key(KEY_T, true)
 	await physics(2)
 	_key(KEY_T, false)
-	assert_almost_eq(player.time_scale, 1.0, 0.001, "T: the ship ignores the slow motion (bullet time)")
+	assert_almost_eq(player.speed * example_factory.time_scale / full_speed, 1.0, 0.001, "T: the ship ignores the slow motion (bullet time)")
 	_key(KEY_Q, false)
 	await physics(3)
 	assert_almost_eq(example_factory.time_scale, 1.0, 0.001, "letting go resumes it")

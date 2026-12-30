@@ -1,22 +1,9 @@
 [gd_scene format=3 uid="uid://5in0tgcucwym"]
 
 [ext_resource type="PackedScene" uid="uid://cw7plbase0tnk" path="res://examples/common/player_base.tscn" id="base"]
-[ext_resource type="Script" path="res://examples/common/player_tank_look.gd" id="look"]
-[ext_resource type="Texture2D" uid="uid://dxvh1w0h8vtor" path="res://shared/art/player_tank/hull.png" id="hull"]
-[ext_resource type="Texture2D" uid="uid://cspdmj6tijfvf" path="res://shared/art/player_tank/turret.png" id="turret"]
+[ext_resource type="PackedScene" path="res://examples/common/player_guns.tscn" id="guns"]
 
 [node name="Player" instance=ExtResource("base")]
 
-[node name="Look" type="Node2D" parent="." index="0"]
-script = ExtResource("look")
-
-[node name="Hull" type="Sprite2D" parent="Look"]
-rotation = -1.5707964
-scale = Vector2(0.36, 0.36)
-texture = ExtResource("hull")
-
-[node name="Turret" type="Sprite2D" parent="Look"]
-z_index = 2
-rotation = -1.5707964
-scale = Vector2(0.36, 0.36)
-texture = ExtResource("turret")
+[node name="Weapons" parent="." instance=ExtResource("guns")]
+position = Vector2(40, 0)

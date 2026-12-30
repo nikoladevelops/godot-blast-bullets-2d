@@ -82,13 +82,17 @@ facing = 2
 launch_interval_sec = 0.04
 return_after_distance = 420.0
 
-[node name="BladeGun" type="BulletSpawner2D" parent="Player" unique_id=903585157]
+[node name="CarriesBladeGun" type="RemoteTransform2D" parent="Player"]
+editor_description = "The player holds back every gun below it until you fire. The blade gun works all the time, so it stands beside the player and is carried along."
+remote_path = NodePath("../../BladeGun")
+
+[node name="BladeGun" type="BulletSpawner2D" parent="."]
 spawn_data = SubResource("blade")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
 shoot_interval_sec = 0.35
-formation_path = NodePath("../Blades")
+formation_path = NodePath("../Player/Blades")
 clash_enabled = true
 clash = SubResource("blade_clash")
 

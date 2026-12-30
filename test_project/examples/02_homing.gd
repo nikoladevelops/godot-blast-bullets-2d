@@ -11,13 +11,6 @@ extends "res://examples/common/example.gd"
 @onready var spawner: BulletSpawner2D = $Turret/Spawner
 
 
-func _ready() -> void:
-	super()
-	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())
-
-
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		set_chase_mouse(event.pressed)

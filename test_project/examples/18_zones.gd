@@ -26,9 +26,6 @@ func _ready() -> void:
 	factory.area_entered.connect(func(_target: Object, _volley: BulletVolley2D, _index: int) -> void:
 		returned += 1
 		_count())
-	$Turret/Spawner.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
-		if target == player:
-			player.hit())
 
 
 func _physics_process(delta: float) -> void:

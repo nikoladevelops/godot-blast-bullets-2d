@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bp871xjcgkpjk"]
 
-[ext_resource type="Script" uid="uid://cm8m2ulixa5jt" path="res://examples/04_laser.gd" id="e1"]
+[ext_resource type="Script" path="res://examples/common/example.gd" id="e1"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -57,6 +57,7 @@ tip_look = SubResource("LaserSpriteLook2D_3")
 pierce_look = SubResource("LaserSpriteLook2D_4")
 
 [node name="Laser" type="Node2D" unique_id=2003536198]
+editor_description = "A charging beam that sweeps the arena, without a script. Lancer/Laser is a LaserSpawner2D; its LaserData2D sets the phases (charge, grow, active, fade), the sweep, the damage and the looks. It hurts again every Hit Interval Sec while somebody stays in the beam."
 script = ExtResource("e1")
 title = "04  Laser"
 tip = "Lancer/Laser is a LaserSpawner2D. The beam charges (a thin warning line), fires, then sweeps: stay out of it. Its LaserData2D holds the phases, the sweep and the looks."
@@ -73,7 +74,7 @@ floor_offset = Vector2(575, 181)
 [node name="Player" parent="." unique_id=1269565127 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Lancer" type="Node2D" parent="." unique_id=199880344]
+[node name="Lancer" type="Node2D" parent="." unique_id=199880344 groups=["enemy"]]
 position = Vector2(576, 120)
 
 [node name="Shadow" type="Sprite2D" parent="Lancer"]
