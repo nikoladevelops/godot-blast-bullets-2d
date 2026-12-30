@@ -325,7 +325,19 @@ TypedArray<Dictionary> BulletCrowd2D::intersect_shape(const BulletFactory2D &fac
 		if (!areas_listed || attempt > 0) {
 			list_areas(factory);
 		}
-		query->set_exclude(areas);
+		const TypedArray<RID> existing = query->get_exclude();
+		if (existing.is_empty()) {
+			query->set_exclude(areas);
+		} else {
+			TypedArray<RID> merged = existing.duplicate();
+			for (int64_t k = 0; k < areas.size(); ++k) {
+				const RID area = areas[k];
+				if (!merged.has(area)) {
+					merged.push_back(area);
+				}
+			}
+			query->set_exclude(merged);
+		}
 		hits = space->intersect_shape(query, max_results);
 	}
 	return hits;

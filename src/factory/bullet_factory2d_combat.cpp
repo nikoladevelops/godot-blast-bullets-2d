@@ -111,7 +111,7 @@ bool BulletFactory2D::set_off(const ExplosionCall2D &asked) {
 	// Only the picture: fragments fly the same way in every run.
 	const double turned = call.rotation + (settings.random_rotation ? CosmeticRng2D::randf() * Math::TAU : 0.0);
 	const LifeWatch watch = watch_life();
-	const real_t across = (real_t)(2.0 * settings.radius * call.scale);
+	const real_t across = (real_t)std::min(2.0 * settings.radius * call.scale, (double)std::numeric_limits<real_t>::max());
 	for (int64_t i = 0; i < settings.bursts.size(); ++i) {
 		const Ref<LookBurst2D> burst = settings.bursts[i];
 		if (burst.is_valid()) {
@@ -151,7 +151,8 @@ std::vector<BulletFactory2D::BlastTarget2D> BulletFactory2D::find_targets_in_cir
 	query->set_margin(0.0);
 	query->set_motion(Vector2());
 	ShapeFootprint2D footprint;
-	const real_t reach = (real_t)radius;
+	// Godot's 2D physics BVH drops rectangle queries whose half-extent exceeds float range.
+	const real_t reach = (real_t)std::min(radius, 1.0e10);
 	BulletCrowd2D &crowd = bullet_crowd();
 	// Every shape its box touches, also behind a crowd of bullets; how far each
 	// of them really is, is worked out from the shape.
@@ -306,8 +307,9 @@ bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive
 			}
 		}
 	}
+	const real_t bullet_reach = (real_t)std::min(reach, (double)std::numeric_limits<real_t>::max());
 	if (settings.bullet_response == BulletExplosion2D::BULLETS_CLEAR) {
-		clear_bullets_in_circle(call.position, (real_t)reach, settings.bullet_mask);
+		clear_bullets_in_circle(call.position, bullet_reach, settings.bullet_mask);
 	} else if (settings.bullet_response == BulletExplosion2D::BULLETS_PUSH_AWAY) {
 		push_bullets(call.position, reach, settings.push_speed, settings.bullet_mask);
 	} else if (settings.bullet_response == BulletExplosion2D::BULLETS_GET_STATUSES && !settings.statuses.is_empty()) {
@@ -319,7 +321,7 @@ bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive
 			}
 		}
 		if (!to_give.empty()) {
-			give_statuses_in_circle_picked(call.position, (real_t)reach, to_give, settings.bullet_mask, -1.0, call.damage_scale, call.source_id, &alive);
+			give_statuses_in_circle_picked(call.position, bullet_reach, to_give, settings.bullet_mask, -1.0, call.damage_scale, call.source_id, &alive);
 		}
 	}
 	if (!sweep_may_continue(alive) || !is_inside_tree()) {
@@ -345,7 +347,7 @@ void BulletFactory2D::push_bullets(const Vector2 &center, double radius, double 
 			continue;
 		}
 		found.clear();
-		volley->collect_indexes_in_circle(center, (real_t)radius, found);
+		volley->collect_indexes_in_circle(center, (real_t)std::min(radius, (double)std::numeric_limits<real_t>::max()), found);
 		for (const int index : found) {
 			const Vector2 way = volley->get_bullet_transform(index).get_origin() - center;
 			const double away = std::hypot((double)way.x, (double)way.y);

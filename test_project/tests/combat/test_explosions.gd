@@ -326,3 +326,39 @@ func test_a_preset_leaves_custom_data_alone() -> void:
 	e.apply_preset(BulletExplosion2D.PRESET_FIREBALL)
 	assert_same(e.custom_data, tag)
 	assert_eq(e.get_matching_preset(), BulletExplosion2D.PRESET_FIREBALL, "still the preset")
+
+
+func test_huge_scaled_explosion_hits_targets_and_clears_bullets() -> void:
+	var target := _target(Vector2(100, 0))
+	var data := H.make_volley_data(1, 0.0, 5.0)
+	data.transforms = H.transforms_at([Vector2(100, 0)])
+	factory.spawn_volley(data)
+	await idle(3)
+	var e := _blast(10.0, 1e38)
+	e.bullet_response = BulletExplosion2D.BULLETS_CLEAR
+	factory.explode(e, Vector2.ZERO, 0.0, 10.0)
+	await idle(1)
+	assert_eq(target.health, 90.0, "huge scaled blast still reaches targets")
+	assert_eq(factory.get_active_bullet_count(), 0, "and clears bullets without error")
+	expect_no_errors("huge scaled radius stays finite")
+
+
+func test_explosion_pagination_keeps_excluded_targets_around_bullets() -> void:
+	var targets: Array[BulletHurtbox2D] = []
+	for i in 100:
+		targets.append(_target(Vector2(i % 10, i / 10) * 4.0, 1, 8.0))
+	# Bullet areas on layer 1 force BulletCrowd2D.intersect_shape to add bullet excludes
+	# while find_targets_in_circle paginates past MAX_BLAST_HITS (64).
+	var bdata := H.make_volley_data(10, 0.0, 5.0)
+	bdata.collision_layer = 1
+	bdata.collision_mask = 0
+	var xforms: Array[Transform2D] = []
+	for k in 10:
+		xforms.append(Transform2D(0.0, Vector2(k * 2.0, 0.0)))
+	bdata.transforms = xforms
+	for _v in 8:
+		factory.spawn_volley(bdata)
+	await idle(3)
+	factory.explode(_blast(10.0, 200.0), Vector2(20, 20), 0.0, 1.0, Color.WHITE, 1)
+	await idle(1)
+	assert_eq(targets.filter(func(h: BulletHurtbox2D) -> bool: return h.health == 90.0).size(), 100, "every target hit once across pages")
