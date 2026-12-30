@@ -32,7 +32,7 @@ const FEATURES := [
 	# steering
 	"homing", "orbit", "flock", "retarget", "aimed", "follow", "formation",
 	# collision
-	"bounce", "hits", "graze", "clash", "zone", "ccd", "lightning",
+	"bounce", "hits", "graze", "clash", "zone", "ccd", "lightning", "bullet_status", "combat",
 	# lifecycle
 	"lifetime_short", "lifetime_handler", "split", "despawn_bounds", "area_clear", "teleport",
 	"freeze_wake", "park", "pickups", "timers", "orphan", "life_times", "emitter",
@@ -233,6 +233,9 @@ func _data() -> BulletVolleyData2D:
 		mask.append(4)
 		d.set_bounce_mask_from_array([4])
 		d.bounce_mode = BulletVolleyData2D.BOUNCE_PRECISE_SHAPE # precise: flat walls
+	if has("combat"):
+		mask.append(6)
+		d.bullet_max_collision_count = maxi(1, d.bullet_max_collision_count)
 	d.set_collision_mask_from_array(mask)
 	return d
 
@@ -255,6 +258,82 @@ func _ramp(a: float, b: float, seconds: float) -> Curve:
 
 
 # ---------------------------------------------------------------- features
+
+func _paint(key: StringName, pace: float) -> BulletStatus2D:
+	var s := BulletStatus2D.new()
+	s.status_name = key
+	s.duration_sec = 0.18
+	s.speed_scale = pace
+	s.surface = BulletStatus2D.SURFACE_TINT
+	return s
+
+
+func _configure_statuses() -> void:
+	var field := _add_zone(Vector2.ZERO, BulletZone2D.RESPONSE_LET_THROUGH)
+	field.radius = 55.0
+	field.bullet_status = _paint(&"zone_slow", 0.5)
+	if not has("clash"):
+		spawner.clash = BulletClash2D.new()
+		spawner.clash.with_same_volley = true
+		spawner.clash.radius_scale = 2.5
+		spawner.clash.response = BulletClash2D.CLASH_REPORT
+		spawner.clash_enabled = true
+	spawner.clash.gives_statuses = [_paint(&"contact", 1.0)]
+	_link(factory, "bullet_status_started", func(_v, _i, s): _stat(str(s.status_name)))
+	_link(factory, "bullet_status_ended", func(_v, _i, s): _stat("ended_" + str(s.status_name)))
+
+
+func _paint_shot(v: BulletVolley2D) -> void:
+	var freeze := _paint(&"freeze", 0.0)
+	freeze.bullet_end = BulletStatus2D.BULLET_END_SPLIT
+	var stage := BulletSplitStage2D.new()
+	stage.count = 2
+	stage.child_data = B.make_volley_data(1, 150.0, 0.35)
+	freeze.bullet_split = BulletSplitData2D.new()
+	freeze.bullet_split.stages = [stage]
+	v.bullet_add_status(0, freeze)
+	if v.get_amount_bullets() > 1:
+		var burn := BulletStatus2D.create_preset(BulletStatus2D.PRESET_BURNING)
+		burn.status_name = &"burn"
+		burn.duration_sec = 0.22
+		burn.bullet_end = BulletStatus2D.BULLET_END_DESTROY
+		v.bullet_add_status(1, burn)
+
+
+func _configure_combat() -> void:
+	_link(factory, "volley_spawned", func(v, owner_spawner):
+		if owner_spawner == null and v.get_amount_bullets() == 3:
+			_stat("fragments")
+			_seen(v))
+	var box := BulletHurtbox2D.new()
+	box.position = Vector2(70, 0)
+	box.hit_radius = 24.0
+	box.collision_layer = 32
+	box.max_health = 10000
+	world.add_child(box)
+	data.damage = 3.0
+	data.hit_statuses = [_paint(&"hit", 0.5)]
+	box.damaged.connect(func(_amount, _source): _stat("damaged"))
+	box.status_started.connect(func(s): _stat("box_" + str(s.status_name)))
+	_link(factory, "explosion_hit", func(_target, _e, _at, _amount): _stat("blast_hit"))
+	_link(factory, "bullet_status_started", func(_v, _i, s):
+		if s.status_name == &"blast":
+			_stat("blast_paint"))
+
+
+func _explode(frame: int) -> void:
+	var e := BulletExplosion2D.new()
+	e.radius = 125.0
+	e.damage = 4.0
+	e.fragments = B.make_volley_data(1, 120.0, 0.4)
+	e.fragment_count = 3
+	e.statuses = [_paint(&"blast", 0.8)]
+	match frame:
+		8: e.bullet_response = BulletExplosion2D.BULLETS_GET_STATUSES
+		32: e.bullet_response = BulletExplosion2D.BULLETS_PUSH_AWAY
+		54: e.bullet_response = BulletExplosion2D.BULLETS_CLEAR
+	factory.explode(e, Vector2.ZERO)
+
 
 func _configure() -> void:
 	var sp := spawner
@@ -326,6 +405,10 @@ func _configure() -> void:
 		sp.clash = rules
 		sp.clash_enabled = true
 		sp.bullet_clashed.connect(func(_v, _i, _o, _oi, _at) -> void: _stat("clashes"))
+	if has("bullet_status"):
+		_configure_statuses()
+	if has("combat"):
+		_configure_combat()
 	if has("zone"):
 		# A slanted shield on one side (every other seed with bullets of its
 		# own; every third one curved), a hole on the other, a slow field
@@ -651,6 +734,8 @@ func _seen(v: Object) -> void:
 
 func _on_fired(v: BulletVolley2D, _n: int) -> void:
 	_stat("fired")
+	if has("bullet_status"):
+		_paint_shot(v)
 	if has("turret") and not turret.is_on_target():
 		_stat("fired_off_target")
 	if has("lightning"):
@@ -704,6 +789,10 @@ func _live() -> Array:
 
 
 func _act(frame: int) -> void:
+	if has("bullet_status") and frame == 5:
+		factory.give_status_in_circle(Vector2.ZERO, 85.0, _paint(&"circle", 0.75))
+	if has("combat") and frame in [8, 32, 54]:
+		_explode(frame)
 	if has("follow"):
 		for v in _live():
 			if v.is_homing_following() and (v.shared_homing_deque_check_has_homing_targets() or Array(v.all_bullets_get_homing_targets_amount()).max() > 0):
@@ -826,6 +915,10 @@ func _evidence(f: String) -> String:
 			ok = int(stats.get("orbit_locked", 0)) > 0
 		"flock":
 			ok = int(stats.get("flock_members", 0)) > 0
+		"bullet_status":
+			ok = ["freeze", "burn", "ended_freeze", "ended_burn", "circle", "contact", "zone_slow"].all(func(k): return stats.has(k)) and c.has("disable:status") and c.has("signal:bullet_split")
+		"combat":
+			ok = ["damaged", "box_hit", "blast_hit", "blast_paint", "fragments"].all(func(k): return stats.has(k)) and c.has("disable:clear")
 		"clash":
 			ok = int(stats.get("clashes", 0)) > 0
 		"zone":
@@ -1018,6 +1111,10 @@ func _check_errors(where: String) -> void:
 			continue
 		err.handled = true
 		var text := str(err.code)
+		# Push Away uses bullet_set_velocity. The speed curve owns it
+		# (test_spawner_live_volleys), only during this particular push.
+		if has("combat") and has("speed_curve") and where == "frame 33" and err.is_push_warning() and text.begins_with("You are trying to set bullet velocity directly while having a movement speed curve assigned to the shared curves data."):
+			continue
 		if err.is_push_warning() and WARNING_OK.any(func(w): return text.to_lower().contains(w)):
 			continue
 		_problem("%s: %s %s" % [where, "warning" if err.is_push_warning() else "error", text])
@@ -1319,9 +1416,17 @@ static func seeds() -> Array:
 	return out
 
 
+# GUT evaluates the default argument on every case, even after it
+# has the parameter list. Build the read-only list once per selection.
+static var _slices := {}
+
+
 ## Parameters for slice `k` of `of`: [cover seed, combo index, features].
 ## MIX_ONLY=<seed>:<index> runs one combo; MIX_SKIP=<f,g> leaves features out.
 static func slice(k: int, of: int) -> Array:
+	var key := [k, of, OS.get_environment("MIX_SEEDS"), OS.get_environment("MIX_ONLY"), OS.get_environment("MIX_SKIP")]
+	if _slices.has(key):
+		return _slices[key]
 	var skip := Array(OS.get_environment("MIX_SKIP").split(",", false))
 	var only := OS.get_environment("MIX_ONLY")
 	var out: Array = []
@@ -1333,4 +1438,5 @@ static func slice(k: int, of: int) -> Array:
 				continue
 			if only != "" or i % of == k:
 				out.append([s, i, combos[i]])
+	_slices[key] = out
 	return out
