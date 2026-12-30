@@ -438,3 +438,34 @@ func test_touch_never_repays_missed_hits_after_a_long_tick() -> void:
 	assert_eq(hero.health, 8.0, "no queued hit")
 	await idle(1)
 	assert_eq(hero.health, 7.0, "next due at 0.3 s")
+
+
+func test_frozen_hurtbox_keeps_health_bar_and_status_paint_fresh() -> void:
+	var body := Node2D.new()
+	add(body)
+	var picture := Sprite2D.new()
+	picture.texture = H.make_texture(16)
+	body.add_child(picture)
+	var h := BulletHurtbox2D.new()
+	h.max_health = 10.0
+	h.on_death = BulletHurtbox2D.DEATH_NOTHING
+	h.health_bar_enabled = true
+	h.health_bar_when_full = true
+	h.time_scale = 0.0
+	body.add_child(h)
+	await idle(2)
+	assert_true(h.debug_get_health_bar().drawn, "bar still draws at time_scale 0")
+	assert_almost_eq(h.debug_get_health_bar().full, 1.0, 0.001)
+	var burn := BulletStatus2D.create_preset(BulletStatus2D.PRESET_BURNING)
+	h.add_status(burn, 2.0)
+	h.take_damage(4.0)
+	await idle(5)
+	assert_true(h.debug_get_health_bar().drawn, "bar stays drawn after damage")
+	assert_almost_eq(h.debug_get_health_bar().full, 0.6, 0.001, "bar reflects damage at time_scale 0")
+	assert_eq(h.debug_get_painted_count(), 1, "status paint applies at time_scale 0")
+	assert_almost_eq(h.get_status_time_left(burn.status_name), 2.0, 0.001, "status clock stays frozen")
+	assert_almost_eq(h.health, 6.0, 0.001, "DoT stays frozen")
+	h.kill()
+	assert_false(h.debug_get_health_bar().drawn, "killing a frozen hurtbox drops its bar")
+	await idle(2)
+	assert_false(h.debug_get_health_bar().drawn, "bar stays dropped while dead and frozen")

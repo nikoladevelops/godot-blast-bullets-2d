@@ -529,6 +529,7 @@ void BulletHurtbox2D::kill(const Variant &source) {
 void BulletHurtbox2D::die(uint64_t source_id) {
 	dead = true;
 	health = 0.0;
+	drop_bar();
 	tell_watchers();
 	std::vector<Ref<BulletExplosion2D>> explosions;
 	if (hurtbox.death_explosion.is_valid()) {
@@ -768,7 +769,7 @@ void BulletHurtbox2D::run_frame(double real_delta) {
 	BulletFactory2D *factory = get_bullet_factory();
 	double scale = hurtbox.time_scale;
 	if (factory != nullptr) {
-		if (factory->is_bullet_processing_paused() || factory->get_time_scale() == 0) {
+		if (factory->is_bullet_processing_paused()) {
 			return;
 		}
 		scale *= factory->get_time_scale();
@@ -777,7 +778,15 @@ void BulletHurtbox2D::run_frame(double real_delta) {
 		}
 	}
 	const double delta = scale > 0 ? BulletFactory2D::capped_volley_delta(factory ? real_delta : std::min(real_delta, 0.5), scale) : 0.0;
-	if (!(delta > 0.0) || is_queued_for_deletion()) {
+	if (is_queued_for_deletion()) {
+		return;
+	}
+	if (!(delta > 0.0)) {
+		GuardedScope2D scope(this, emit_guard);
+		repaint();
+		if (goes_on()) {
+			draw_bar();
+		}
 		return; // the bullet world stands still, and it with it
 	}
 	GuardedScope2D scope(this, emit_guard);
