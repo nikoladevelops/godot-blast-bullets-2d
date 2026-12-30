@@ -5,7 +5,6 @@
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/enemy_soldier.tscn" id="e5"]
-[ext_resource type="Texture2D" uid="uid://wqknln8adlng" path="res://shared/art/grove/soldier.png" id="e6"]
 [ext_resource type="Texture2D" uid="uid://dy62woycqa8ws" path="res://shared/art/grove/shadow.png" id="e7"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e8"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e9"]
@@ -18,6 +17,8 @@
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_spread.tres" id="s2"]
 [ext_resource type="PackedScene" path="res://examples/actors/pine.tscn" id="t1"]
 [ext_resource type="PackedScene" path="res://examples/actors/ruin.tscn" id="v1"]
+[ext_resource type="PackedScene" uid="uid://cw7plbase0tnk" path="res://examples/common/player_base.tscn" id="player"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/soldier.tres" id="soldier"]
 
 [sub_resource type="CircleShape2D" id="small"]
 radius = 6.0
@@ -93,6 +94,7 @@ y_sort_offset = 30.0
 
 [node name="YSorting" type="Node2D" unique_id=2102915131]
 script = ExtResource("e1")
+player_path = NodePath("Field/Soldier")
 title = "22  Y-Sorting"
 tip = "Top-down worlds: every shot passes behind what stands in front of it. The Field has Y Sort Enabled on, the factory's Y-Sorting group names it. Napalm, darts, their sparks and the arc (cut where it passes a trunk) are sorted by the ground below them (Y Sort Offset). Tab shows it without."
 
@@ -204,42 +206,50 @@ position = Vector2(740, 570)
 orbit = Vector2(120, 50)
 orbit_speed = -0.7
 
-[node name="Soldier" type="Node2D" parent="Field" unique_id=1151749872]
+[node name="Soldier" parent="Field" instance=ExtResource("player")]
 position = Vector2(576, 500)
+rotation = 0.0
+sprite_frames = ExtResource("soldier")
+sprite_scale = Vector2(0.38, 0.38)
+sprite_offset = Vector2(0, -42)
+health_bar_offset = Vector2(0, -96)
+speed = 190.0
+fire_mode = 1
+screen_margin = 60.0
+aims_at_mouse = false
 
-[node name="Shadow" type="Sprite2D" parent="Field/Soldier" unique_id=1832096230]
+[node name="HitboxDot" parent="Field/Soldier" index="0"]
+visible = false
+
+[node name="Shadow" type="Sprite2D" parent="Field/Soldier"]
 z_index = -1
 scale = Vector2(0.26, 0.26)
 texture = ExtResource("e7")
 
-[node name="Body" type="Sprite2D" parent="Field/Soldier" unique_id=915996484]
-scale = Vector2(0.38, 0.38)
-texture = ExtResource("e6")
-offset = Vector2(0, -112)
-
-[node name="Hand" type="Node2D" parent="Field/Soldier" unique_id=1970556663]
+[node name="Weapons" type="Node2D" parent="Field/Soldier"]
 position = Vector2(0, -30)
+rotation = -1.5707964
 
-[node name="Napalm" type="BulletSpawner2D" parent="Field/Soldier/Hand" unique_id=106197131]
+[node name="Napalm" type="BulletSpawner2D" parent="Field/Soldier/Weapons" unique_id=106197131]
 spawn_data = SubResource("fireball")
 pattern_source = 4
 helper_bullets_amount = 1
 shooting_enabled = false
-shoot_interval_sec = 0.5
+shoot_interval_sec = 0.25
 sound_enabled = true
 sound_effects = [ExtResource("s1")]
 
-[node name="Darts" type="BulletSpawner2D" parent="Field/Soldier/Hand" unique_id=486055429]
+[node name="Darts" type="BulletSpawner2D" parent="Field/Soldier/Weapons" unique_id=486055429]
 spawn_data = SubResource("dart")
 pattern_source = 4
 helper_bullets_amount = 5
 helper_fan_spread = 0.6
 shooting_enabled = false
-shoot_interval_sec = 0.25
+shoot_interval_sec = 0.12
 sound_enabled = true
 sound_effects = [ExtResource("s2")]
 
-[node name="Arc" type="LaserSpawner2D" parent="Field/Soldier/Hand" unique_id=1817411367]
+[node name="Arc" type="LaserSpawner2D" parent="Field/Soldier/Weapons" unique_id=1817411367]
 laser_data = SubResource("beam")
 pattern_source = 4
 helper_bullets_amount = 1

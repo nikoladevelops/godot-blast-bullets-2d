@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cra6l828ru3yj" path="res://examples/common/ui/hud.gd" id="1_hud"]
 [ext_resource type="Theme" uid="uid://c6cpu3vb8k65x" path="res://shared/kit/ui/neon_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" uid="uid://c46p3k0yeoer8" path="res://examples/common/ui/card.tscn" id="3_card"]
+[ext_resource type="Script" path="res://examples/common/ui/fire_rate.gd" id="fire_rate"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_plate"]
 content_margin_left = 10.0
@@ -126,6 +127,37 @@ offset_right = -12.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 4
+
+[node name="FireRate" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_top = 42.0
+offset_right = -12.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_plate")
+script = ExtResource("fire_rate")
+
+[node name="Line" type="HBoxContainer" parent="Root/FireRate"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Keys" type="Label" parent="Root/FireRate/Line"]
+modulate = Color(0.55, 0.8, 0.93, 1)
+layout_mode = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 16
+text = "Wheel  + -"
+
+[node name="Rate" type="Label" parent="Root/FireRate/Line"]
+layout_mode = 2
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 16
+text = "12 shots / s"
 
 [node name="Banners" type="Control" parent="Root" unique_id=1228442199]
 layout_mode = 1

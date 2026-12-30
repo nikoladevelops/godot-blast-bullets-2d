@@ -16,11 +16,12 @@ const ENEMY_LAYER := 4
 
 @export var title := ""
 @export_multiline var tip := ""
+@export var player_path := ^"Player"
 
 var _interpolation_before := false
 @onready var factory: BulletFactory2D = $BulletFactory2D
 @onready var hud: HUD = $HUD
-@onready var player: BulletPlayer2D = get_node_or_null("Player")
+@onready var player: BulletPlayer2D = get_node_or_null(player_path)
 
 
 func _ready() -> void:
@@ -37,7 +38,15 @@ func _ready() -> void:
 		hud.set_hint("WASD / arrows  move      Shift  focus      Space / click  fire      1-4  weapon")
 		hud.set_weapons(player.weapon_names())
 		hud.select_weapon(player.weapon)
-		player.weapon_changed.connect(func(index: int, _weapon_name: String) -> void: hud.select_weapon(index))
+		player.weapon_changed.connect(func(index: int, _weapon_name: String) -> void:
+			hud.select_weapon(index)
+			hud.fire_rate.show_gun(player.weapons[index]))
+	hud.fire_rate.control(guns())
+
+
+## Override: the guns whose fire the mouse wheel and + / - make faster and slower.
+func guns() -> Array:
+	return player.weapons if player != null else []
 
 
 func _exit_tree() -> void:

@@ -28,6 +28,8 @@ var _bars := {}
 @onready var _tip_panel: PanelContainer = $Root/BottomLeft/TipPanel
 @onready var _tip: Label = $Root/BottomLeft/TipPanel/Tip
 @onready var _weapon_bar: HBoxContainer = $Root/WeaponBar
+## The mouse wheel and + / - on the guns of the scene: fire_rate.control(guns).
+@onready var fire_rate := $Root/FireRate
 @onready var _banners: Control = $Root/Banners
 @onready var _end_screen: Control = $Root/EndScreen
 

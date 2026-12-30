@@ -51,6 +51,11 @@ func _ready() -> void:
 	_show()
 
 
+## The load has its own keys.
+func guns() -> Array:
+	return []
+
+
 func _process(delta: float) -> void:
 	_readout_in -= delta
 	if _readout_in <= 0.0:

@@ -14,6 +14,10 @@ func _ready() -> void:
 	hud.set_hint("Click  send a rocket there      R  again")
 
 
+func guns() -> Array:
+	return mortars
+
+
 func _process(_delta: float) -> void:
 	hud.set_counter("sparks", str(factory.get_active_bullet_count()), "Sparks")
 

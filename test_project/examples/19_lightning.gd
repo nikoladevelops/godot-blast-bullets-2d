@@ -39,6 +39,10 @@ func _ready() -> void:
 	_show_looks()
 
 
+func guns() -> Array:
+	return [$Coil/Spawner]
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		strike_at(get_global_mouse_position())

@@ -1,5 +1,5 @@
 extends "res://examples/common/example.gd"
-## Bullets around bullets: BulletEscort2D. Every child of Gun is a weapon, a
+## Bullets around bullets: BulletEscort2D. Every child of Player/Weapons is a
 ## BulletSpawner2D with its Escorts group on. That group names another spawner
 ## (its shooting is off) whose pattern flies around each bullet fired:
 ##   FrostShells  five splinters. They shoot needles (Emitter Bullets), break
@@ -11,17 +11,11 @@ extends "res://examples/common/example.gd"
 ## the chosen weapon another color, white and dark parts stay what they are.
 
 var downed := 0
-var spells: Array[BulletSpawner2D] = []
-var chosen := 0
 
 
 func _ready() -> void:
 	super()
-	hud.set_hint("Mouse  aim      1-4  weapon      C  another color      Esc  back")
-	for weapon: BulletSpawner2D in $Gun.get_children():
-		spells.append(weapon)
-	hud.set_weapons(spells.map(func(weapon: BulletSpawner2D) -> String: return String(weapon.name).capitalize()))
-	choose(0)
+	hud.set_hint("WASD  move      Mouse  aim      1-4  weapon      C  another color")
 	# No spawner has a handler of its own, so the factory reports every hit.
 	factory.area_entered.connect(func(target: Object, volley: BulletVolley2D, bullet: int) -> void:
 		if target is HurtboxComponent:
@@ -32,30 +26,15 @@ func _ready() -> void:
 			hud.set_counter("downed", "Downed", downed))
 
 
-func _physics_process(_delta: float) -> void:
-	$Gun.look_at(get_global_mouse_position())
-	$Barrel.rotation = $Gun.rotation # every child of Gun is a weapon, so the picture is not one
-
-
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		var slot: int = event.physical_keycode - KEY_1
-		if slot >= 0 and slot < spells.size():
-			choose(slot)
-		elif event.physical_keycode == KEY_C:
-			recolor(Color.from_hsv(randf(), 0.75, 1.0))
-
-
-func choose(slot: int) -> void:
-	chosen = slot
-	for i in spells.size():
-		spells[i].shooting_enabled = i == slot
-	hud.select_weapon(slot)
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_C:
+		recolor(Color.from_hsv(randf(), 0.75, 1.0))
 
 
 ## One property per look; the bullets already flying change with it.
 func recolor(color: Color) -> void:
-	for spawner: BulletSpawner2D in [spells[chosen]] + spells[chosen].find_children("*", "BulletSpawner2D", false, false):
+	var gun: BulletSpawner2D = player.weapons[player.weapon]
+	for spawner: BulletSpawner2D in [gun] + gun.find_children("*", "BulletSpawner2D", false, false):
 		var look := spawner.spawn_data.look
 		look.gradient = null
 		look.recolor = true

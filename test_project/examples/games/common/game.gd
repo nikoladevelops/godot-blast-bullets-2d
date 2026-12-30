@@ -39,6 +39,11 @@ func _ready() -> void:
 		player.can_fire = false
 
 
+## A game sets the pace of its guns itself.
+func guns() -> Array:
+	return []
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if playing or over:
 		return

@@ -496,7 +496,7 @@ func test_a_rocket_becomes_a_shape_and_clicks_aim_it() -> void:
 ## Every spell of 21_escorts flies its escorts; the splinters shoot and hunt.
 func test_escorts_circle_shoot_and_hunt() -> void:
 	var scene := await _play("res://examples/21_escorts.tscn")
-	var ice: BulletSpawner2D = scene.get_node("Gun/FrostShells")
+	var ice: BulletSpawner2D = scene.get_node("Player/Weapons/FrostShells")
 	var seen := {}
 	ice.get_node("Splinters").escort_broke_away.connect(func(_volley: BulletVolley2D, _bullet: int, target: Object) -> void:
 		seen["hunted"] = seen.get("hunted", 0) + int(target is HurtboxComponent))
@@ -508,10 +508,10 @@ func test_escorts_circle_shoot_and_hunt() -> void:
 	assert_gt(seen.get("hunted", 0), 4, "splinters break away to a drone (%s)" % [seen])
 	assert_gt(seen.get("needles", 0), 10, "and shoot needles")
 	assert_gt(scene.downed, 1, "drones go down")
-	for slot in scene.spells.size():
-		scene.choose(slot)
+	for slot in scene.player.weapons.size():
+		scene.player.select_weapon(slot)
 		scene.factory.clear_active_bullets()
-		var spell: BulletSpawner2D = scene.spells[slot]
+		var spell: BulletSpawner2D = scene.player.weapons[slot]
 		var most := 0
 		for i in 120:
 			await idle(1)
@@ -521,7 +521,7 @@ func test_escorts_circle_shoot_and_hunt() -> void:
 		assert_eq(most, spell.get_escorts_spawner().helper_bullets_amount, "%s: every place is taken" % spell.name)
 	scene.recolor(Color.RED)
 	await idle(5)
-	assert_eq(scene.spells[scene.chosen].spawn_data.look.color, Color.RED, "recolored in flight")
+	assert_eq(scene.player.weapons[scene.player.weapon].spawn_data.look.color, Color.RED, "recolored in flight")
 
 
 ## 22_y_sorting: every spell draws in the rows of the grove, at the heights a
@@ -530,8 +530,8 @@ func test_y_sorting_draws_every_spell_in_the_grove() -> void:
 	var scene := await _play("res://examples/22_y_sorting.tscn")
 	var lab: BulletFactory2D = scene.factory
 	var probe := YSortProbe.new(lab, scene.get_node("Field"))
-	for slot in scene.spells.size():
-		scene.choose(slot)
+	for slot in scene.player.weapons.size():
+		scene.player.select_weapon(slot)
 		for i in 90:
 			await get_tree().create_timer(0.0).timeout # the end of a frame: everything glided to its place
 			if i % 6 == 0:
@@ -888,7 +888,7 @@ func test_every_weapon_of_the_arsenal_shoots() -> void:
 	var arsenal: BulletFactory2D = scene.factory
 	var count: int = scene.gun.weapon_names().size()
 	assert_eq(count, 31, "as the tip says")
-	scene.gun.trigger = true
+	_fire(true)
 	for tower: Node in scene.towers:
 		tower.enabled = false
 	for weapon in count:
@@ -902,7 +902,7 @@ func test_every_weapon_of_the_arsenal_shoots() -> void:
 			if most > 0 and i > 10:
 				break
 		assert_gt(most, 0, "%s shoots" % scene.gun.weapon_names()[weapon])
-	scene.gun.trigger = false
+	_fire(false)
 	scene.choose(scene.gun.weapon_names().find("Flame Jet"))
 	for tower: Node in scene.towers:
 		tower.enabled = true

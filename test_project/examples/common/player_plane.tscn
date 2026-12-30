@@ -16,3 +16,14 @@ z_index = -1
 position = Vector2(-17, 10)
 scale = Vector2(0.36, 0.36)
 texture = ExtResource("shadow")
+
+[node name="Spread" parent="Weapons"]
+shoot_interval_sec = 0.22
+
+[node name="Homing" parent="Weapons"]
+shoot_interval_sec = 0.28
+
+[node name="Nova" parent="Weapons"]
+shoot_interval_sec = 0.4
+
+[editable path="Weapons"]

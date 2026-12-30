@@ -48,7 +48,7 @@ selected_style = SubResource("StyleBoxFlat_selected")
 [node name="Lines" type="HBoxContainer" parent="." unique_id=994658407]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 5
 
 [node name="Key" type="Label" parent="Lines"]
 layout_mode = 2

@@ -5,7 +5,6 @@
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/light_tank.tscn" id="e5"]
-[ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="e6"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e8"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_nova.tres" id="e9"]
@@ -19,7 +18,7 @@
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/sun.tres" id="l8"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/moon.tres" id="l9"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/stardust.tres" id="l10"]
-[ext_resource type="Texture2D" uid="uid://d1hus811oii4j" path="res://shared/art/towers/railgun_head.png" id="gun_head"]
+[ext_resource type="PackedScene" uid="uid://cw7plbase0tnk" path="res://examples/common/player_base.tscn" id="player"]
 
 [sub_resource type="CircleShape2D" id="big"]
 radius = 14.0
@@ -208,37 +207,26 @@ position = Vector2(780, 160)
 [node name="Tank5" parent="Tanks" unique_id=880737961 instance=ExtResource("e5")]
 position = Vector2(950, 260)
 
-[node name="GunBase" type="Sprite2D" parent="." unique_id=1817356438]
+[node name="Player" parent="." instance=ExtResource("player")]
 position = Vector2(576, 490)
-scale = Vector2(0.4, 0.4)
-texture = ExtResource("e6")
+fire_mode = 1
 
-[node name="Barrel" type="Node2D" parent="."]
-position = Vector2(576, 490)
-rotation = -1.5707964
+[node name="Weapons" type="Node2D" parent="Player"]
+position = Vector2(40, 0)
 
-[node name="Head" type="Sprite2D" parent="Barrel"]
-z_index = 2
-scale = Vector2(0.45, 0.45)
-texture = ExtResource("gun_head")
-
-[node name="Gun" type="Node2D" parent="." unique_id=1072306541]
-position = Vector2(576, 490)
-rotation = -1.5707964
-
-[node name="FrostShells" type="BulletSpawner2D" parent="Gun" unique_id=364676136]
+[node name="FrostShells" type="BulletSpawner2D" parent="Player/Weapons" unique_id=364676136]
 spawn_data = SubResource("shard")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
-shoot_interval_sec = 1.3
+shoot_interval_sec = 0.5
 escorts_enabled = true
 escorts = SubResource("swarm")
 escorts_spawner_path = NodePath("Splinters")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Splinters" type="BulletSpawner2D" parent="Gun/FrostShells" unique_id=232224712]
+[node name="Splinters" type="BulletSpawner2D" parent="Player/Weapons/FrostShells" unique_id=232224712]
 spawn_data = SubResource("splinter")
 pattern_source = 3
 helper_bullets_amount = 5
@@ -248,65 +236,67 @@ emitter_enabled = true
 emitter = SubResource("needle_timing")
 emitter_spawner_path = NodePath("../Needles")
 
-[node name="Needles" type="BulletSpawner2D" parent="Gun/FrostShells" unique_id=1700607657]
+[node name="Needles" type="BulletSpawner2D" parent="Player/Weapons/FrostShells" unique_id=1700607657]
 spawn_data = SubResource("needle")
 pattern_source = 7
 helper_bullets_amount = 1
 helper_aimed_target_group = &"enemy"
 shooting_enabled = false
 
-[node name="Napalm" type="BulletSpawner2D" parent="Gun" unique_id=1982567931]
+[node name="Napalm" type="BulletSpawner2D" parent="Player/Weapons" unique_id=1982567931]
 spawn_data = SubResource("fireball")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
 shooting_enabled = false
+shoot_interval_sec = 0.5
 escorts_enabled = true
 escorts = SubResource("dive")
 escorts_spawner_path = NodePath("Flames")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Flames" type="BulletSpawner2D" parent="Gun/Napalm" unique_id=1628177090]
+[node name="Flames" type="BulletSpawner2D" parent="Player/Weapons/Napalm" unique_id=1628177090]
 spawn_data = SubResource("flame")
 pattern_source = 3
 helper_bullets_amount = 4
 helper_ring_radius = 42.0
 shooting_enabled = false
 
-[node name="Atom" type="BulletSpawner2D" parent="Gun" unique_id=1275150158]
+[node name="Atom" type="BulletSpawner2D" parent="Player/Weapons" unique_id=1275150158]
 spawn_data = SubResource("ball")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
 shooting_enabled = false
+shoot_interval_sec = 0.5
 escorts_enabled = true
 escorts = SubResource("atom")
 escorts_spawner_path = NodePath("Electrons")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Electrons" type="BulletSpawner2D" parent="Gun/Atom" unique_id=96471830]
+[node name="Electrons" type="BulletSpawner2D" parent="Player/Weapons/Atom" unique_id=96471830]
 spawn_data = SubResource("electron")
 pattern_source = 3
 helper_bullets_amount = 6
 helper_ring_radius = 62.0
 shooting_enabled = false
 
-[node name="DoubleOrbit" type="BulletSpawner2D" parent="Gun" unique_id=1934117147]
+[node name="DoubleOrbit" type="BulletSpawner2D" parent="Player/Weapons" unique_id=1934117147]
 spawn_data = SubResource("sun")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
 shooting_enabled = false
-shoot_interval_sec = 1.6
+shoot_interval_sec = 0.7
 escorts_enabled = true
 escorts = SubResource("planet_orbit")
 escorts_spawner_path = NodePath("Planets")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Planets" type="BulletSpawner2D" parent="Gun/DoubleOrbit" unique_id=313622430]
+[node name="Planets" type="BulletSpawner2D" parent="Player/Weapons/DoubleOrbit" unique_id=313622430]
 spawn_data = SubResource("planet")
 pattern_source = 3
 helper_bullets_amount = 3
@@ -316,7 +306,7 @@ escorts_enabled = true
 escorts = SubResource("moon_orbit")
 escorts_spawner_path = NodePath("../Moons")
 
-[node name="Moons" type="BulletSpawner2D" parent="Gun/DoubleOrbit" unique_id=1297542496]
+[node name="Moons" type="BulletSpawner2D" parent="Player/Weapons/DoubleOrbit" unique_id=1297542496]
 spawn_data = SubResource("moon")
 pattern_source = 3
 helper_bullets_amount = 2

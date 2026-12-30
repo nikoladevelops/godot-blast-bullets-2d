@@ -3,7 +3,9 @@ extends Node2D
 ## a LaserSpawner2D next to each other, of which one shoots. take() is all it
 ## needs: apply_weapon_preset sets looks, pattern, speed and rate of fire. What
 ## the weapons hit (the collision mask of the data in the scene) and whom they
-## chase (the two target groups) is this scene's own and stays.
+## chase (the two target groups) is this scene's own and stays. When it may fire
+## is up to its parent: a BulletPlayer2D (the button) or a BulletTurret2D (while
+## it points at somebody).
 
 ## The turret head that fits a weapon (shared/art/towers).
 const HEADS := {
@@ -18,15 +20,8 @@ const HEADS := {
 }
 
 @export var damage := 1
-## Shoots without a finger on the trigger (under a BulletTurret2D: while it
-## points at somebody).
-@export var automatic := false
 
 var weapon := -1
-var trigger := false:
-	set(value):
-		trigger = value
-		_pull()
 @onready var head: Sprite2D = $Head
 @onready var bullets: BulletSpawner2D = $Bullets
 @onready var lasers: LaserSpawner2D = $Lasers
@@ -53,13 +48,15 @@ func take(index: int, color := Color.TRANSPARENT) -> void:
 	head.texture = load("res://shared/art/towers/%s.png" % HEADS[weapon_names()[index]])
 	bullets.visible = index < with_bullets
 	lasers.visible = not bullets.visible
-	_pull()
+	bullets.shooting_enabled = bullets.visible
+	lasers.shooting_enabled = lasers.visible
 
 
-func _pull() -> void:
-	var shoots := weapon >= 0 and (trigger or automatic)
-	bullets.shooting_enabled = shoots and bullets.visible
-	lasers.shooting_enabled = shoots and lasers.visible
+## The one of the two spawners that this weapon uses.
+func shooter() -> PatternSpawner2D:
+	if bullets.visible:
+		return bullets
+	return lasers
 
 
 func _hurt(target: Object) -> void:

@@ -20,6 +20,10 @@ func _ready() -> void:
 	show_pattern(0)
 
 
+func guns() -> Array:
+	return patterns
+
+
 func _process(delta: float) -> void:
 	if touring:
 		_next_in -= delta
@@ -48,5 +52,6 @@ func show_pattern(new_index: int) -> void:
 		patterns[i].visible = i == index
 		patterns[i].shooting_enabled = i == index
 	var spawner: BulletSpawner2D = patterns[index]
+	hud.fire_rate.show_gun(spawner)
 	spawner.shoot_once() # show it at once, then the spawner's own interval repeats it
 	hud.set_counter("pattern", "%d / %d" % [index + 1, patterns.size()], spawner.name.capitalize())
