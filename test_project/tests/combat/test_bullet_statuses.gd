@@ -1375,3 +1375,45 @@ func test_status_split_fallback_data_covers_every_volley_data_property() -> void
 	assert_eq(child.get_z_index(), 7, "child inherited z_index from fallback")
 	assert_almost_eq(child.get_linear_drag(), 0.75, 0.001, "child inherited linear_drag from fallback")
 	assert_eq(child.get_bounce_mask(), 4, "child inherited bounce_mask from fallback")
+
+
+func test_emitter_spacing_uses_real_lateness(rate: float = use_parameters([0.5, 2.0, 3.0])) -> void:
+	var child := make_spawner(H.make_volley_data(1, 300.0, 5.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
+	var stream: Array[BulletVolley2D] = []
+	child.volley_fired.connect(func(v: BulletVolley2D, _n: int) -> void: stream.append(v))
+	var em := BulletEmitterData2D.new()
+	em.interval_sec = 0.073
+	em.start_delay_sec = em.interval_sec
+	var carrier := quick_volley(1, 0.0, 5.0)
+	carrier.emitter_set(em, child)
+	var status := _status(&"tempo", 3.0)
+	status.fire_rate_scale = rate
+	carrier.bullet_add_status(0, status)
+	await idle(54)
+	carrier.clear_all_bullets()
+	await idle(2)
+	assert_gte(stream.size(), 5)
+	for i in range(1, stream.size()):
+		var gap := stream[i - 1].get_bullet_transform(0).origin.distance_to(stream[i].get_bullet_transform(0).origin)
+		assert_almost_eq(gap, 300.0 * em.interval_sec / rate, 0.01, "gap %d at rate %s" % [i, rate])
+
+
+func test_emitter_holds_an_immediately_due_shot_until_thaw() -> void:
+	var child := make_spawner(H.make_volley_data(1, 300.0, 5.0), BulletSpawner2D.PATTERN_FROM_SELF, 1)
+	var shots := [0]
+	child.volley_fired.connect(func(_v, _n) -> void: shots[0] += 1)
+	var em := BulletEmitterData2D.new()
+	em.interval_sec = 0.5
+	em.start_delay_sec = 0.0
+	var carrier := quick_volley(1, 0.0, 5.0)
+	carrier.emitter_set(em, child)
+	var mute := _status(&"mute", 3.0)
+	mute.fire_rate_scale = 0.0
+	carrier.bullet_add_status(0, mute)
+	await idle(8)
+	assert_eq(shots[0], 0, "even an already due shot must wait")
+	carrier.bullet_clear_status(0)
+	await idle(1)
+	assert_eq(shots[0], 1, "released on the first tick")
+	await idle(8)
+	assert_eq(shots[0], 1, "no extra shot")

@@ -429,3 +429,18 @@ func test_scripted_status_predelete_freeing_factory_is_guarded_in_every_giver() 
 	f6.clash_bullets_in_circle(Vector2.ZERO, 40.0, c6_bomb)
 	await idle(1)
 	assert_true(freed_or_going(f6), "clash_bullets_in_circle guarded farewell PREDELETE")
+
+
+func test_switching_a_shield_to_let_through_only_paints_new_arrivals() -> void:
+	# A solid shield also collects contacts that never left. Its answer
+	# can change after collection, in a different bullet's entry signal.
+	var zone := make_zone(Vector2.ZERO, 80.0, BulletZone2D.RESPONSE_REFLECT)
+	var resident := _flying_volley([Vector2.ZERO], 60.0)
+	await idle(2)
+	zone.bullet_status = _status(&"chill")
+	zone.bullets_entered.connect(func(_v, _idx, _pos):
+		zone.response = BulletZone2D.RESPONSE_LET_THROUGH)
+	var arrival := _flying_volley([Vector2(0, 30)], 60.0)
+	await idle(1)
+	assert_true(arrival.bullet_has_status(0, &"chill"))
+	assert_false(resident.bullet_has_status(0, &"chill"), "no new visit")
