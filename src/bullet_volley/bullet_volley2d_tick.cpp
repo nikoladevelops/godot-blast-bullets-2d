@@ -5,6 +5,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/periodic_wait2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
 #include <cmath>
@@ -2300,8 +2301,8 @@ _ALWAYS_INLINE_ void BulletVolley2D::try_to_emit_bullet_homing_target_reached_si
 
 _ALWAYS_INLINE_ bool BulletVolley2D::update_homing_timer(double delta) {
 	homing_update_timer -= delta;
-	if (homing_update_timer <= 0.0) {
-		homing_update_timer = homing_update_interval;
+	if (homing_update_timer <= PERIODIC_EPSILON2D) {
+		homing_update_timer = next_periodic_wait2d(homing_update_timer, homing_update_interval);
 		return true;
 	}
 	return false;

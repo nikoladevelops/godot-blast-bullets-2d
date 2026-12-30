@@ -3382,6 +3382,7 @@ public:
 	std::shared_ptr<GrazeDetector2D> follow_detector;
 	double follow_interval = 0.0;
 	double follow_time_left = 0.0;
+	bool follow_fresh = false; // set by homing_follow: the first pick starts a full interval
 	int follow_mode = 0;
 	void homing_follow_pick(double delta);
 	void homing_follow_bullet(int bullet_index, const Variant &target, bool mouse);

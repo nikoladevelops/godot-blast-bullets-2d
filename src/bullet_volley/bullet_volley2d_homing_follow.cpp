@@ -5,6 +5,7 @@
 // for any pushed target.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/periodic_wait2d.hpp"
 
 #include "core/graze_targets2d.hpp"
 #include "core/live_object2d.hpp"
@@ -44,6 +45,7 @@ bool BulletVolley2D::homing_follow(const Variant &targets, double retarget_inter
 	follow_detector = handle->get_detector();
 	follow_interval = retarget_interval;
 	follow_time_left = 0.0; // the next tick picks
+	follow_fresh = true;
 	follow_mode = (int)mode;
 	return true;
 }
@@ -95,10 +97,11 @@ void BulletVolley2D::homing_follow_bullet(int bullet_index, const Variant &targe
 
 void BulletVolley2D::homing_follow_pick(double delta) {
 	follow_time_left -= delta;
-	if (follow_time_left > 0.0 || bullet_factory == nullptr || !bullet_factory->graze_lists_usable() || active_bullets_counter <= 0) {
+	if (follow_time_left > PERIODIC_EPSILON2D || bullet_factory == nullptr || !bullet_factory->graze_lists_usable() || active_bullets_counter <= 0) {
 		return;
 	}
-	follow_time_left = follow_interval;
+	follow_time_left = follow_fresh ? follow_interval : next_periodic_wait2d(follow_time_left, follow_interval);
+	follow_fresh = false;
 	// No user code here: the list is re-validated plain data, and the queue
 	// writes below read nodes through their ids.
 	const GrazeTargetList2D *list = follow_detector->list(*bullet_factory);

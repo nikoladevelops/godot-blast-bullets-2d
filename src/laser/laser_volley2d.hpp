@@ -621,6 +621,7 @@ private:
 	std::shared_ptr<GrazeDetector2D> track_detector;
 	double track_interval = 0.0;
 	double track_time_left = 0.0;
+	bool track_fresh = false; // set by track: the first pick starts a full interval
 	void retarget_tracked(double delta);
 	Vector2 inherited_velocity;
 	bool ended_early = false;

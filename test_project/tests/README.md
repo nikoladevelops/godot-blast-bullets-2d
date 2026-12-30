@@ -421,3 +421,4 @@ deferred free inside collision handlers).
 - `actor/test_health_bar.gd` — whose health, the lost part, redraws, upright in place, phase marks.
 - `actor/test_wave.gd` — what a wave sends, when, where, how many, whole copies, handlers.
 - `actor/test_actor_state.gd` — movement, arrival, target loss, paths, seeded choices and configuration.
+- `volley/test_periodic_timers_rates.gd` — the volley homing update timer, the bullet homing_follow re-pick and the laser track re-pick keep their phase at 30, 60, 120 and 240 Hz.

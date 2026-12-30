@@ -6,6 +6,7 @@
 // factory and stops touching anything that went away.
 
 #include "core/node_scan2d.hpp"
+#include "core/periodic_wait2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "laser/laser_geometry2d.hpp"
 #include "laser/laser_volley2d.hpp"
@@ -805,10 +806,11 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 
 void LaserVolley2D::retarget_tracked(double delta) {
 	track_time_left -= delta;
-	if (track_time_left > 0.0 || factory == nullptr || !factory->graze_lists_usable()) {
+	if (track_time_left > PERIODIC_EPSILON2D || factory == nullptr || !factory->graze_lists_usable()) {
 		return;
 	}
-	track_time_left = track_interval;
+	track_time_left = track_fresh ? track_interval : next_periodic_wait2d(track_time_left, track_interval);
+	track_fresh = false;
 	// No user code here: the lists are re-validated plain data.
 	const GrazeTargetList2D *list = track_detector->list(*factory);
 	for (int i = 0; i < (int)beams.size(); ++i) {

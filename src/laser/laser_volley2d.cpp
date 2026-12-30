@@ -991,6 +991,7 @@ bool LaserVolley2D::track(const Variant &targets, double retarget_interval) {
 	track_detector = handle->get_detector();
 	track_interval = retarget_interval;
 	track_time_left = 0.0; // the next tick picks
+	track_fresh = true;
 	return true;
 }
 
