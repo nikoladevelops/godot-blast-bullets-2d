@@ -85,6 +85,13 @@ func test_whom_no_bullet_can_hit_is_nobody() -> void:
 	out.free()
 
 
+func test_nobody_is_left_but_the_dead() -> void:
+	var dead := _box(Vector2(10, 0))
+	dead.kill()
+	assert_null(factory.get_nearest_hurtbox(Vector2.ZERO), "however far one may look")
+	assert_null(factory.get_nearest_hurtbox(Vector2.ZERO, 0, 1e30))
+
+
 func test_a_new_and_a_moved_one_are_found_at_once() -> void:
 	var h := _box(Vector2(500, 0))
 	assert_same(factory.get_nearest_hurtbox(Vector2.ZERO, 0, 495.0), h, "in the frame it came")

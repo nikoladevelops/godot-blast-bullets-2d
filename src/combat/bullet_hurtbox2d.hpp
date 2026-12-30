@@ -151,9 +151,10 @@ public:
 	// ---- For whoever looks for one ----
 	// All that are in the tree, in no order.
 	static const std::vector<BulletHurtbox2D *> &all_in_tree() { return living; }
-	// px from a place to its nearest shape, INFINITY for one nobody can hit in
-	// `space` (dead, not monitorable, elsewhere, without a shape). No user code.
-	double distance_from(const Vector2 &place, double reach, const RID &space, ShapeFootprint2D &scratch) const;
+	// px from a place to its nearest shape, INFINITY for one farther than
+	// `reach` or that nobody can hit there (dead, not monitorable, on none of
+	// the layers, elsewhere, without a shape). No user code.
+	double distance_from(const Vector2 &place, double reach, uint32_t layers, const RID &space, ShapeFootprint2D &scratch) const;
 
 	// ---- For whatever hits it ----
 	// Statuses first (a frozen target may take more), then the damage. User

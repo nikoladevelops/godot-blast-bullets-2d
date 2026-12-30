@@ -214,11 +214,8 @@ void BulletFactory2D::each_hurtbox_near(const Vector2 &at, uint32_t mask, double
 	const RID space = get_world_2d()->get_space();
 	ShapeFootprint2D footprint;
 	for (BulletHurtbox2D *hurtbox : BulletHurtbox2D::all_in_tree()) {
-		if ((hurtbox->get_collision_layer() & mask) == 0) {
-			continue;
-		}
-		const double away = hurtbox->distance_from(at, reach, space, footprint);
-		if (away <= reach) {
+		const double away = hurtbox->distance_from(at, reach, mask, space, footprint);
+		if (away <= reach && away < INFINITY) { // (`reach` may have no end)
 			const Vector2 stands = hurtbox->get_global_position();
 			take(NearHurtbox2D{ hurtbox, away, std::hypot((double)stands.x - at.x, (double)stands.y - at.y), (uint64_t)hurtbox->get_instance_id() });
 		}

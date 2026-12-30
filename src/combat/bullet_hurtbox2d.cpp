@@ -330,8 +330,8 @@ void BulletHurtbox2D::refresh_shape() {
 	}
 }
 
-double BulletHurtbox2D::distance_from(const Vector2 &place, double reach, const RID &space, ShapeFootprint2D &scratch) const {
-	if (dead || is_queued_for_deletion() || !is_monitorable()) {
+double BulletHurtbox2D::distance_from(const Vector2 &place, double reach, uint32_t layers, const RID &space, ShapeFootprint2D &scratch) const {
+	if (dead) {
 		return INFINITY;
 	}
 	const Transform2D stands = get_global_transform();
@@ -358,8 +358,10 @@ double BulletHurtbox2D::distance_from(const Vector2 &place, double reach, const 
 			}
 		}
 	}
-	// (Another world, or out of the physics while its processing is off.)
-	return away <= reach && server->area_get_space(rid) == space ? away : INFINITY;
+	// Asked last: most are too far away, and each question is a call into Godot.
+	// (Another space: another world, or its processing is off.)
+	const bool can_be_hit = away <= reach && (get_collision_layer() & layers) != 0 && is_monitorable() && !is_queued_for_deletion() && server->area_get_space(rid) == space;
+	return can_be_hit ? away : INFINITY;
 }
 
 // ---- Health ------------------------------------------------------------------------
