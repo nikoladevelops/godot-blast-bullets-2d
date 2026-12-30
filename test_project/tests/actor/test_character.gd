@@ -119,3 +119,22 @@ func test_missing_state_clip_warns_once() -> void:
 	s.transition_animation = &"missing"
 	add(a)
 	assert_eq(s.get_setup_warnings().size(), 1)
+
+
+func test_rotating_art_never_disables_area_transform_updates() -> void:
+	var a := BulletActor2D.new()
+	a.speed = 120
+	a.body_radius = 20
+	a.position = Vector2(640, 200)
+	add(a)
+	await idle(2)
+	a.position = Vector2(80, 90)
+	await idle(2)
+	var query := PhysicsPointQueryParameters2D.new()
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	query.position = a.global_position
+	var space := a.get_world_2d().direct_space_state
+	assert_eq(space.intersect_point(query).size(), 1, "hit at new position")
+	query.position = Vector2(640, 200)
+	assert_eq(space.intersect_point(query).size(), 0, "spawn position is clear")

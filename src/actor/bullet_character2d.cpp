@@ -51,7 +51,7 @@ void BulletCharacter2D::set_body_radius(double value) {
 }
 
 void BulletCharacter2D::on_setting_changed(bool gates) {
-	set_notify_transform(!look.sprite_turns);
+	// Area2D already listens for transforms to keep its physics shape in sync.
 	queue_redraw();
 	BulletHurtbox2D::on_setting_changed(gates);
 }
@@ -204,7 +204,7 @@ void BulletCharacter2D::_notification(int what) {
 	if (what == NOTIFICATION_TRANSFORM_CHANGED && !look.sprite_turns) {
 		queue_redraw();
 	}
-	if (what != NOTIFICATION_DRAW) {
+	if (what != NOTIFICATION_DRAW || blink_hidden) {
 		return;
 	}
 	if (!playing || playing->empty()) {

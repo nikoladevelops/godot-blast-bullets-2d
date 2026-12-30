@@ -19,6 +19,7 @@ class BulletCharacter2D : public BulletHurtbox2D {
 	const SpriteAnim2D *playing = nullptr, *rest = nullptr, *previous = nullptr;
 	int old_frame = 0;
 	double blend = 0, remaining = 0, rate = 1;
+
 	bool one_shot = false;
 	const SpriteAnim2D *clip(const StringName &name) const;
 	void draw_frame(const SpriteAnim2D &anim, int i, float alpha);
@@ -29,6 +30,7 @@ class BulletCharacter2D : public BulletHurtbox2D {
 	void bake();
 
 protected:
+	bool blink_hidden = false;
 	void play_state(const StringName &name = {}, const StringName &intro = {}, double fade = 0, double speed = 1);
 	bool play_once(const StringName &name);
 	bool playing_once() const { return one_shot; }
@@ -40,6 +42,8 @@ protected:
 
 public:
 	bool has_clip(const StringName &name) const { return name.is_empty() || clip(name); }
+	virtual bool holds_gun(uint64_t state_id) const = 0;
+	virtual Variant gun_target() const = 0;
 	bool draws_itself() const override { return true; }
 #define PROPERTY_FIELD(name) look.name
 #define PROPERTY_TABLE "actor/character_properties2d.inc"

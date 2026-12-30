@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletPlayer2D" inherits="BulletCharacter2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A player character with physics input, child guns and lives.
+	</brief_description>
+	<description>
+		Add a [BulletFactory2D] to the world and parent a [BulletSpawner2D] or [LaserSpawner2D] to this player. The player starts on layer 2 and its shots hit layer 1. Set [member BulletHurtbox2D.invulnerable_sec] for protection after a hit and after respawn. Keep Hide the Body for automatic respawns. Free the Body removes the player on the first death. For grazing, add the player itself to a group and choose that group in [member BulletSpawner2D.graze_node_group] on enemy guns.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_target" qualifiers="const">
+			<return type="Node2D" />
+			<description>
+				The current target node for Nearest Target, or null without a node.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="acceleration" type="float" setter="set_acceleration" getter="get_acceleration" default="0.0">
+			Velocity change in pixels per second squared. Zero changes speed instantly.
+		</member>
+		<member name="action_down" type="StringName" setter="set_action_down" getter="get_action_down" default="&amp;&quot;ui_down&quot;">
+			Input Map action for down. Empty disables the action. Missing actions are ignored.
+		</member>
+		<member name="action_fire" type="StringName" setter="set_action_fire" getter="get_action_fire" default="&amp;&quot;ui_accept&quot;">
+			Input Map action for fire. Empty disables the action. Missing actions are ignored.
+		</member>
+		<member name="action_focus" type="StringName" setter="set_action_focus" getter="get_action_focus" default="&amp;&quot;ui_focus_next&quot;">
+			Input Map action for focus. Empty disables the action. Missing actions are ignored.
+		</member>
+		<member name="action_left" type="StringName" setter="set_action_left" getter="get_action_left" default="&amp;&quot;ui_left&quot;">
+			Input Map action for left. Empty disables the action. Missing actions are ignored.
+		</member>
+		<member name="action_right" type="StringName" setter="set_action_right" getter="get_action_right" default="&amp;&quot;ui_right&quot;">
+			Input Map action for right. Empty disables the action. Missing actions are ignored.
+		</member>
+		<member name="action_up" type="StringName" setter="set_action_up" getter="get_action_up" default="&amp;&quot;ui_up&quot;">
+			Input Map action for up. Empty disables the action. Missing actions are ignored.
+		</member>
+		<member name="aim" type="int" setter="set_aim" getter="get_aim" enum="BulletPlayer2D.Aim" default="1">
+			Where to point the local right axis and child guns.
+		</member>
+		<member name="blink" type="bool" setter="set_blink" getter="get_blink" default="true">
+			Blink the character picture during invulnerability.
+		</member>
+		<member name="clears_bullets_on_respawn" type="bool" setter="set_clears_bullets_on_respawn" getter="get_clears_bullets_on_respawn" default="false">
+			Clear active bullets whose mask can hit this player's layer just before respawn.
+		</member>
+		<member name="collision_layer" type="int" setter="set_collision_layer" getter="get_collision_layer" overrides="CollisionObject2D" default="2" />
+		<member name="filter_group" type="StringName" setter="set_filter_group" getter="get_filter_group" default="&amp;&quot;&quot;">
+			If set, only members of [member target_group] that are in this group too are targets.
+		</member>
+		<member name="fire_mode" type="int" setter="set_fire_mode" getter="get_fire_mode" enum="BulletPlayer2D.FireMode" default="0">
+			When descendant guns may fire. A held gun keeps one due shot.
+		</member>
+		<member name="focus_speed" type="float" setter="set_focus_speed" getter="get_focus_speed" default="125.0">
+			Movement speed while focusing.
+		</member>
+		<member name="guns_hit_layers" type="int" setter="set_guns_hit_layers" getter="get_guns_hit_layers" overrides="BulletCharacter2D" default="1" />
+		<member name="invulnerable_sec" type="float" setter="set_invulnerable_sec" getter="get_invulnerable_sec" overrides="BulletHurtbox2D" default="1.0" />
+		<member name="keep_target" type="bool" setter="set_keep_target" getter="get_keep_target" default="false">
+			Stays with its target until that one is gone, out of reach or out of sight. Off, it picks again every [member search_interval_sec].
+		</member>
+		<member name="lives" type="int" setter="set_lives" getter="get_lives" default="3">
+			Total lives including the first. Health is restored by the hurtbox on respawn.
+		</member>
+		<member name="max_range" type="float" setter="set_max_range" getter="get_max_range" default="0.0">
+			Targets farther away than this are out of reach. 0 = no limit.
+		</member>
+		<member name="min_range" type="float" setter="set_min_range" getter="get_min_range" default="0.0">
+			Targets nearer than this are out of reach (a mortar).
+		</member>
+		<member name="move_mode" type="int" setter="set_move_mode" getter="get_move_mode" enum="BulletPlayer2D.MoveMode" default="0">
+			How to move during physics ticks.
+		</member>
+		<member name="on_death" type="int" setter="set_on_death" getter="get_on_death" overrides="BulletHurtbox2D" enum="BulletHurtbox2D.OnDeath" default="2" />
+		<member name="pick" type="int" setter="set_pick" getter="get_pick" enum="BulletPlayer2D.Pick" default="0">
+			Which of the targets in reach it takes.
+		</member>
+		<member name="pick_property" type="String" setter="set_pick_property" getter="get_pick_property" default="&quot;&quot;">
+			The number of the targets that [constant PICK_HIGHEST_VALUE] and [constant PICK_LOWEST_VALUE] compare: any property, also one of their script, or a part of one ([code]"health"[/code], [code]"position:y"[/code]). Targets without such a number are taken last.
+		</member>
+		<member name="respawn_place" type="int" setter="set_respawn_place" getter="get_respawn_place" enum="BulletPlayer2D.RespawnPlace" default="1">
+			Where to return after losing a life.
+		</member>
+		<member name="respawn_sec" type="float" setter="set_respawn_sec" getter="get_respawn_sec" default="1.0">
+			Seconds to wait after losing a life.
+		</member>
+		<member name="screen_margin" type="float" setter="set_screen_margin" getter="get_screen_margin" default="16.0">
+			Inset from the visible edges in viewport pixels.
+		</member>
+		<member name="search_interval_sec" type="float" setter="set_search_interval_sec" getter="get_search_interval_sec" default="0.1">
+			How often it looks for a target (and whether the one it has is still in sight), in seconds of slowed player time. A target that is gone or out of reach is replaced at once. 0 = every frame.
+		</member>
+		<member name="speed" type="float" setter="set_speed" getter="get_speed" default="300.0">
+			Normal movement speed in pixels per second.
+		</member>
+		<member name="stays_on_screen" type="bool" setter="set_stays_on_screen" getter="get_stays_on_screen" default="true">
+			Keep the center inside the viewport using its current camera transform.
+		</member>
+		<member name="target_group" type="StringName" setter="set_target_group" getter="get_target_group" default="&amp;&quot;&quot;">
+			The group its targets are in ([constant SOURCE_NODE_GROUP]): [Node2D] nodes, never the player itself, its owner or its parts.
+		</member>
+		<member name="target_path" type="NodePath" setter="set_target_path" getter="get_target_path" default="NodePath(&quot;&quot;)">
+			The node it aims at ([constant SOURCE_NODE_PATH]).
+		</member>
+		<member name="target_source" type="int" setter="set_target_source" getter="get_target_source" enum="BulletPlayer2D.TargetSource" default="0">
+			Where its targets come from.
+		</member>
+		<member name="use_default_keys" type="bool" setter="set_use_default_keys" getter="get_use_default_keys" default="true">
+			Also read physical WASD, Shift for focus and Space or left mouse for fire, even with no mapped actions.
+		</member>
+		<member name="wall_mask" type="int" setter="set_wall_mask" getter="get_wall_mask" default="0">
+			The physics layers it cannot see through: a target behind one of these bodies is out of sight. The target itself, its body and its parts hide nothing. 0 = it sees through everything.
+		</member>
+	</members>
+	<signals>
+		<signal name="game_over">
+			<description>
+				Emitted after the last life is lost. No further automatic respawn.
+			</description>
+		</signal>
+		<signal name="life_lost">
+			<param index="0" name="left" type="int" />
+			<description>
+				Emitted on death with the number of lives left.
+			</description>
+		</signal>
+		<signal name="respawned">
+			<description>
+				Emitted after automatic revival and the start of protection.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="SOURCE_NODE_GROUP" value="0" enum="TargetSource">
+			The members of [member target_group].
+		</constant>
+		<constant name="SOURCE_NODE_PATH" value="1" enum="TargetSource">
+			The node at [member target_path].
+		</constant>
+		<constant name="SOURCE_MOUSE" value="2" enum="TargetSource">
+			The mouse, followed every frame.
+		</constant>
+		<constant name="PICK_NEAREST" value="0" enum="Pick">
+			The nearest one.
+		</constant>
+		<constant name="PICK_FARTHEST" value="1" enum="Pick">
+			The farthest one.
+		</constant>
+		<constant name="PICK_LEAST_TURN" value="2" enum="Pick">
+			The one it has to turn least for.
+		</constant>
+		<constant name="PICK_HIGHEST_VALUE" value="3" enum="Pick">
+			The one with the highest [member pick_property] (the strongest, the one that walked farthest).
+		</constant>
+		<constant name="PICK_LOWEST_VALUE" value="4" enum="Pick">
+			The one with the lowest [member pick_property] (the weakest).
+		</constant>
+		<constant name="PICK_RANDOM" value="5" enum="Pick">
+			Any one.
+		</constant>
+		<constant name="MOVE_EIGHT_WAY" value="0" enum="MoveMode">
+			Use four directions with analog strength and normalized diagonals.
+		</constant>
+		<constant name="MOVE_MOUSE_FOLLOW" value="1" enum="MoveMode">
+			Move toward the pointer.
+		</constant>
+		<constant name="MOVE_NONE" value="2" enum="MoveMode">
+			Let a script move the player. Screen bounds still apply.
+		</constant>
+		<constant name="AIM_MOVEMENT" value="0" enum="Aim">
+			Face the direction traveled.
+		</constant>
+		<constant name="AIM_MOUSE" value="1" enum="Aim">
+			Face the mouse in world space.
+		</constant>
+		<constant name="AIM_FIXED" value="2" enum="Aim">
+			Keep the rotation set on the node.
+		</constant>
+		<constant name="AIM_NEAREST_TARGET" value="3" enum="Aim">
+			Use Targets settings, nearest by default.
+		</constant>
+		<constant name="FIRE_HELD" value="0" enum="FireMode">
+			Shoot while fire is pressed.
+		</constant>
+		<constant name="FIRE_ALWAYS" value="1" enum="FireMode">
+			Keep firing while alive.
+		</constant>
+		<constant name="FIRE_TOGGLE" value="2" enum="FireMode">
+			Switch firing on or off on every press.
+		</constant>
+		<constant name="RESPAWN_WHERE_IT_DIED" value="0" enum="RespawnPlace">
+			Stay at the death position.
+		</constant>
+		<constant name="RESPAWN_START" value="1" enum="RespawnPlace">
+			Return to the first world position.
+		</constant>
+	</constants>
+</class>

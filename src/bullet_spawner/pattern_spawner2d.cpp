@@ -1351,7 +1351,7 @@ void PatternSpawner2D::find_turret() {
 		if (Object::cast_to<ActorState2D>(p)) {
 			state_id = p->get_instance_id();
 		}
-		if (Object::cast_to<BulletActor2D>(p)) {
+		if (Object::cast_to<BulletCharacter2D>(p)) {
 			actor_id = p->get_instance_id();
 			break;
 		}
@@ -1392,7 +1392,7 @@ void PatternSpawner2D::count_actor_shot() const {
 }
 bool PatternSpawner2D::held_by_turret() const {
 	if (actor_id) {
-		auto *actor = Object::cast_to<BulletActor2D>(ObjectDB::get_instance(ObjectID(actor_id)));
+		auto *actor = Object::cast_to<BulletCharacter2D>(ObjectDB::get_instance(ObjectID(actor_id)));
 		if (!actor || actor->holds_gun(state_id)) {
 			return true;
 		}
@@ -1409,7 +1409,7 @@ Variant PatternSpawner2D::get_turret_target() const {
 	if (turret_id) {
 		return turret ? turret->get_target_or_place() : Variant();
 	}
-	auto *actor = actor_id ? Object::cast_to<BulletActor2D>(ObjectDB::get_instance(ObjectID(actor_id))) : nullptr;
+	auto *actor = actor_id ? Object::cast_to<BulletCharacter2D>(ObjectDB::get_instance(ObjectID(actor_id))) : nullptr;
 	return actor ? actor->gun_target() : Variant();
 }
 
@@ -1425,8 +1425,7 @@ double PatternSpawner2D::get_process_time_scale() const {
 	if (factory != nullptr) {
 		scale *= factory->get_time_scale();
 		if (factory->has_mask_time_scales()) {
-			const auto mask = gun_mask();
-			scale *= factory->mask_time_factor(mask < 0 ? shot_collision_mask() : mask);
+			scale *= factory->mask_time_factor(effective_shot_mask());
 		}
 	}
 	return (Math::is_finite(scale) && scale > 0.0) ? scale : 0.0;

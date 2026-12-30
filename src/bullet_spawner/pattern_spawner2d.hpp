@@ -1234,6 +1234,10 @@ public:
 	// The collision mask of what a shot fires (0 = nothing assigned):
 	// BulletFactory2D.set_time_scale_for_mask slows this spawner by it.
 	int64_t gun_mask() const;
+	int64_t effective_shot_mask() const {
+		const auto mask = gun_mask();
+		return mask < 0 ? shot_collision_mask() : mask;
+	}
 	virtual int64_t shot_collision_mask() const { return 0; }
 	// What a spawner's modifiers do to the pattern and the trigger: the
 	// pattern is generated (and previewed) from a changed copy of the knobs,

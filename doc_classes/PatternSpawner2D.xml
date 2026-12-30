@@ -2491,7 +2491,7 @@
 		<method name="resolve_aimed_target" qualifiers="const">
 			<return type="Node2D" />
 			<description>
-				Returns the node an aimed shot would aim at right now: the assigned target ([member BulletSpawner2D.helper_aimed_target]) while it lives, else the nearest member of [member BulletSpawner2D.helper_aimed_target_group], or [code]null[/code] when there is nobody.
+				Returns the node an aimed shot would aim at right now: the assigned target ([member BulletSpawner2D.helper_aimed_target]) while it lives, else the nearest member of [member BulletSpawner2D.helper_aimed_target_group], or [code]null[/code] when there is nobody. With neither path nor group, the turret above supplies the target, or the character if there is no turret. A point has no node.
 			</description>
 		</method>
 		<method name="resolve_graze_targets" qualifiers="const">

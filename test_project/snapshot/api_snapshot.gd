@@ -2000,3 +2000,17 @@ func _snap_actors(section: String) -> void:
 		_rec(section, str(frame), [actor.position, actor.rotation, actor.get_state(), actor.get_state_time(), actor.get_target() == foe])
 	actor.free()
 	foe.free()
+	var player := BulletPlayer2D.new()
+	player.stays_on_screen = false
+	player.use_default_keys = false
+	player.aim = BulletPlayer2D.AIM_MOVEMENT
+	player.respawn_sec = 0.05
+	add_child(player)
+	Input.action_press(player.action_right, 0.5)
+	for frame in 12:
+		await get_tree().physics_frame
+		if frame == 5:
+			player.kill()
+		_rec(section, "player/%d" % frame, [player.position, player.health, player.is_invulnerable(), player.is_dead(), player.guns_hit_layers])
+	Input.action_release(player.action_right)
+	player.free()

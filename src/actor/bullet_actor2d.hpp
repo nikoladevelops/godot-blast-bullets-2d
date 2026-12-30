@@ -94,12 +94,12 @@ public:
 #include "targets/target_accessors2d.inc"
 	int64_t get_seed() const { return settings.seed; }
 	void set_seed(int64_t value);
-	Variant gun_target() const;
+	Variant gun_target() const override;
 	Node2D *get_target() const;
 	void change_state(const StringName &name);
 	StringName get_state() const;
 	double get_state_time() const { return time; }
-	bool holds_gun(uint64_t state_id) const;
+	bool holds_gun(uint64_t state_id) const override;
 	void fired(uint64_t state_id) {
 		if (state_id && active == state_id) {
 			++shots;

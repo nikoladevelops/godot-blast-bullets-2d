@@ -52,7 +52,7 @@ double BulletSpawner2D::get_projectile_speed() const {
 		speed = spawn_data->all_bullet_speed_data[0];
 	}
 	const BulletFactory2D *factory = get_bullet_factory();
-	const double factory_time = factory != nullptr ? factory->get_time_scale() * factory->mask_time_factor(shot_collision_mask()) : 1.0;
+	const double factory_time = factory != nullptr ? factory->get_time_scale() * factory->mask_time_factor(effective_shot_mask()) : 1.0;
 	return speed.is_valid() ? speed->speed * modifier_sum.speed_scale * get_fired_time_factor() * factory_time : 0.0;
 }
 

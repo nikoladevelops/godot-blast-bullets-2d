@@ -147,3 +147,69 @@ func test_turret_source_uses_actor_only_without_a_turret() -> void:
 	assert_null(gun.resolve_aimed_target())
 	assert_eq(gun.resolve_homing_targets(), [])
 	assert_eq(ray.resolve_laser_targets(), [])
+
+
+func test_child_data_and_delayed_fragments_follow_the_live_mask() -> void:
+	var a := BulletActor2D.new()
+	var gun := _gun(a)
+	gun.shooting_enabled = false
+	var stage := BulletSplitStage2D.new()
+	stage.count = 2
+	stage.split_on_lifetime_over = true
+	stage.child_data = H.make_volley_data(1)
+	var chain := BulletSplitData2D.new()
+	chain.stages = [stage]
+	gun.split_enabled = true
+	gun.split_data = chain
+	gun.spawn_data.max_life_time = 0.01
+	add(a)
+	assert_true(gun.shoot_once())
+	a.guns_hit_layers = 4
+	await idle(4)
+	assert_eq(gun.get_live_volleys().size(), 1)
+	assert_eq(gun.get_live_volleys()[0].get_collision_mask(), 2)
+	assert_eq(stage.child_data.collision_mask, 8)
+	factory.clear_active_bullets()
+	gun.split_enabled = false
+	var e := BulletExplosion2D.new()
+	e.collision_mask = 32
+	e.fragments = stage.child_data
+	e.fragment_count = 3
+	e.damage_delay_sec = 0.04
+	gun.spawn_data.explosion = e
+	assert_true(gun.shoot_once())
+	var shot: BulletVolley2D = gun.get_live_volleys()[0]
+	shot.set_collision_mask(16)
+	assert_true(shot.explode_bullet(0))
+	await idle(5)
+	assert_eq(gun.get_live_volleys().size(), 1)
+	assert_eq(gun.get_live_volleys()[0].get_collision_mask(), 16)
+	assert_eq(e.collision_mask, 32)
+	assert_eq(e.fragments.collision_mask, 8)
+
+
+func test_laser_chain_uses_the_shot_mask_for_every_jump() -> void:
+	var a := BulletActor2D.new()
+	var ray := LaserSpawner2D.new()
+	ray.shooting_enabled = false
+	ray.laser_data = H.make_laser(0.0, 0.0, 0.4, 0.0, 400.0)
+	ray.laser_data.collision_mask = 8
+	ray.laser_data.chain_jumps = 1
+	ray.laser_data.chain_range = 100.0
+	a.add_child(ray)
+	add(a)
+	var first := make_area(Vector2(100, 0), Vector2(10, 10))
+	var next := make_area(Vector2(100, 60), Vector2(10, 10))
+	var wrong := make_area(Vector2(100, 30), Vector2(10, 10))
+	first.collision_layer = 2
+	next.collision_layer = 2
+	wrong.collision_layer = 8
+	await idle(2)
+	assert_true(ray.shoot_once())
+	a.guns_hit_layers = 8
+	await idle(2)
+	var laser: LaserVolley2D = factory.get_active_lasers()[0]
+	assert_eq(laser.get_hit_order(0, first), 0)
+	assert_eq(laser.get_hit_order(0, next), 1)
+	assert_eq(laser.get_hit_order(0, wrong), -1)
+	assert_eq(ray.laser_data.collision_mask, 8)

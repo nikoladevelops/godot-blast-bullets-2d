@@ -590,7 +590,7 @@ double LaserSpawner2D::get_projectile_speed() const {
 		return 0.0;
 	}
 	const BulletFactory2D *factory = get_bullet_factory();
-	const double factory_time = factory != nullptr ? factory->get_time_scale() * factory->mask_time_factor(shot_collision_mask()) : 1.0;
+	const double factory_time = factory != nullptr ? factory->get_time_scale() * factory->mask_time_factor(effective_shot_mask()) : 1.0;
 	return tuning.speed(**laser_data) * get_fired_time_factor() * factory_time;
 }
 

@@ -134,6 +134,10 @@ func test_navigation_routes_around_a_wall_and_retries_after_map_sync() -> void:
 	await idle(10)
 	assert_eq(a.position, Vector2.ZERO)
 	var region := NavigationRegion2D.new()
+	# Simulation ticks can outrun the background navigation worker under load.
+	# Synchronize this fixture and prove the world map is ready before timing it.
+	var map := a.get_world_2d().navigation_map
+	NavigationServer2D.region_set_use_async_iterations(region.get_rid(), false)
 	var poly := NavigationPolygon.new()
 	poly.vertices = PackedVector2Array([
 		Vector2(-10,-10), Vector2(30,-10), Vector2(30,40), Vector2(30,60),
@@ -146,6 +150,14 @@ func test_navigation_routes_around_a_wall_and_retries_after_map_sync() -> void:
 	region.navigation_layers = 2
 	prey.position.x = 150
 	add(region)
+	var path := PackedVector2Array()
+	var deadline := Time.get_ticks_msec() + 5000
+	while path.is_empty() and Time.get_ticks_msec() < deadline:
+		await idle(1)
+		if NavigationServer2D.map_get_iteration_id(map) > 0:
+			path = NavigationServer2D.map_get_path(map, Vector2.ZERO, Vector2(100, 0), true, 2)
+	assert_gt(NavigationServer2D.map_get_iteration_id(map), 0)
+	assert_gte(path.size(), 4, "a complete route around the wall")
 	await idle(15)
 	assert_eq(a.position, Vector2.ZERO)
 	prey.position.x = 100
@@ -157,6 +169,6 @@ func test_navigation_routes_around_a_wall_and_retries_after_map_sync() -> void:
 			assert_gte(a.position.y, 39.99)
 		if a.get_state() == &"Stop":
 			break
-	assert_true(went_around)
+	assert_true(went_around, "route %s, final position %s" % [path, a.position])
 	assert_lte(a.position.distance_to(prey.position), 1.0)
 	assert_eq(a.get_state(), &"Stop")
