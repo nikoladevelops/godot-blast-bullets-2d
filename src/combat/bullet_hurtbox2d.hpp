@@ -68,6 +68,7 @@ public:
 		double touch_damage = 0.0;
 		double touch_interval_sec = 0.5;
 		TypedArray<BulletStatus2D> touch_statuses;
+		bool touched_without_damage = false;
 
 		TypedArray<BulletStatus2D> start_statuses;
 		PackedStringArray immune_to;

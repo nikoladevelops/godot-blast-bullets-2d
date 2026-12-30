@@ -16,6 +16,7 @@ ROW_GROUP("Touch")
 ROW_REAL(touch_damage, "0,100,0.1,or_greater", v >= 0.0, "must be a finite number >= 0 (0 = it hurts nobody)")
 ROW_REAL(touch_interval_sec, "0.05,5,0.05,or_greater,suffix:s", v >= 0.01, "must be a finite number >= 0.01")
 ROW_OWN(PropertyInfo(Variant::ARRAY, "touch_statuses", PROPERTY_HINT_ARRAY_TYPE, vformat("%d/%d:BulletStatus2D", (int64_t)Variant::OBJECT, (int64_t)PROPERTY_HINT_RESOURCE_TYPE)), touch_statuses)
+ROW_BOOL(touched_without_damage, false)
 
 ROW_GROUP("Statuses")
 ROW_OWN(PropertyInfo(Variant::ARRAY, "start_statuses", PROPERTY_HINT_ARRAY_TYPE, vformat("%d/%d:BulletStatus2D", (int64_t)Variant::OBJECT, (int64_t)PROPERTY_HINT_RESOURCE_TYPE)), start_statuses)

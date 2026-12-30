@@ -211,6 +211,64 @@ func test_it_hurts_by_touching() -> void:
 	assert_eq(foe.health, 10.0, "nobody hurts the foe")
 
 
+func test_touched_without_damage_tells_and_does_nothing() -> void:
+	var gem := _hurtbox()
+	gem.collision_layer = 0
+	gem.collision_mask = 1
+	gem.touch_interval_sec = 0.5
+	var hero := _hurtbox(Vector2(20, 0))
+	hero.invulnerable_sec = 1.0
+	hero.hit_filter = func(_damage: float, _source: Object) -> bool:
+		fail_test("nobody is hit")
+		return true
+	watch_signals(hero)
+	await idle(20)
+	var seen: Array[BulletHurtbox2D] = []
+	var listen := func(other: BulletHurtbox2D) -> void: seen.append(other)
+	gem.touched.connect(listen)
+	await idle(2)
+	assert_eq(seen.size(), 0, "only for who asks")
+	gem.touched_without_damage = true # while they touch already
+	await idle(1)
+	assert_eq(seen, [hero] as Array[BulletHurtbox2D], "at once")
+	await idle(31)
+	assert_eq(seen.size(), 2, "again after touch_interval_sec")
+	assert_eq([hero.health, hero.is_invulnerable()], [10.0, false], "nothing happened to it")
+	assert_signal_not_emitted(hero, "damaged")
+	assert_signal_not_emitted(hero, "blocked")
+	gem.touched_without_damage = false
+	await idle(40)
+	assert_eq(seen.size(), 2, "off")
+	gem.touched_without_damage = true
+	await idle(1)
+	assert_eq(seen.size(), 3, "on again: who is there now")
+	assert_does_not_have(Array(gem.get_setup_warnings()), "touched_without_damage is on, but monitoring is off: it notices nobody.")
+	gem.monitoring = false
+	assert_has(Array(gem.get_setup_warnings()), "touched_without_damage is on, but monitoring is off: it notices nobody.")
+	gem.collision_mask = 0
+	assert_has(Array(gem.get_setup_warnings()), "touched_without_damage is on, but collision_mask is empty: choose the layers of whom it notices.")
+	await idle(40)
+	assert_eq(seen.size(), 3, "monitoring off notices nobody")
+
+
+func test_a_touched_handler_without_damage_may_free_anybody() -> void:
+	var gem := _hurtbox()
+	gem.collision_layer = 0
+	gem.collision_mask = 1
+	for i in 3:
+		_hurtbox(Vector2(20, 0))
+	gem.touched_without_damage = true
+	var told := [0]
+	gem.touched.connect(func(other: BulletHurtbox2D) -> void:
+		told[0] += 1
+		other.free()
+		gem.queue_free())
+	await idle(5)
+	assert_false(is_instance_valid(gem))
+	assert_eq(told, [1], "it says nothing more once it goes")
+	expect_no_errors()
+
+
 func test_a_flash_and_statuses_are_painted_on_the_body_only() -> void:
 	var body := Node2D.new()
 	add(body)

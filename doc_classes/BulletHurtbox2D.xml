@@ -276,10 +276,13 @@
 			What it does to other hurtboxes that touch it. Its [member CollisionObject2D.collision_mask] says whom, and [member Area2D.monitoring] must be on.
 		</member>
 		<member name="touch_interval_sec" type="float" setter="set_touch_interval_sec" getter="get_touch_interval_sec" default="0.5">
-			How often the same one is hurt while they keep touching.
+			How often the same one is hurt, and [signal touched] comes again for it, while they keep touching.
 		</member>
 		<member name="touch_statuses" type="BulletStatus2D[]" setter="set_touch_statuses" getter="get_touch_statuses" default="[]">
 			Statuses for whoever touches it.
+		</member>
+		<member name="touched_without_damage" type="bool" setter="set_touched_without_damage" getter="get_touched_without_damage" default="false">
+			When on, [signal touched] also comes while [member touch_damage] is 0 and there are no [member touch_statuses]: for a gem, a trigger or a door that wants to know who is there. The other hurtbox feels nothing of it. [member CollisionObject2D.collision_mask] says whom it notices, and [member Area2D.monitoring] must be on.
 		</member>
 	</members>
 	<signals>
@@ -330,7 +333,7 @@
 		<signal name="touched">
 			<param index="0" name="other" type="BulletHurtbox2D" />
 			<description>
-				It is about to hurt [param other], which touches it. Comes again after every [member touch_interval_sec].
+				[param other] touches it (and is hurt right after this, with [member touch_damage] or [member touch_statuses]). Comes at once and again after every [member touch_interval_sec] while they keep touching. Without damage and statuses it comes only with [member touched_without_damage]. [member CollisionObject2D.collision_mask] says whom it notices, and [member Area2D.monitoring] must be on.
 			</description>
 		</signal>
 	</signals>

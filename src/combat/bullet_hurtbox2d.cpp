@@ -248,6 +248,14 @@ PackedStringArray BulletHurtbox2D::_get_configuration_warnings() const {
 	if (hurtbox.touch_damage > 0.0 && !is_monitoring()) {
 		warnings.push_back("touch_damage is set, but monitoring is off: it notices nobody.");
 	}
+	if (hurtbox.touched_without_damage && !(hurtbox.touch_damage > 0.0)) {
+		if (get_collision_mask() == 0) {
+			warnings.push_back("touched_without_damage is on, but collision_mask is empty: choose the layers of whom it notices.");
+		}
+		if (!is_monitoring()) {
+			warnings.push_back("touched_without_damage is on, but monitoring is off: it notices nobody.");
+		}
+	}
 	if (get_collision_layer() == 0) {
 		warnings.push_back("collision_layer is empty: no bullet can hit it.");
 	}
@@ -856,9 +864,9 @@ bool BulletHurtbox2D::run_statuses(double delta) {
 	return goes_on();
 }
 
-// Hurts the hurtboxes that touch it, again after an interval.
+// Hurts the hurtboxes that touch it, again after an interval, or only tells.
 bool BulletHurtbox2D::run_touch(double delta) {
-	if (!(hurtbox.touch_damage > 0.0 || has_valid_status2d(hurtbox.touch_statuses)) || !is_monitoring()) {
+	if (!(hurtbox.touch_damage > 0.0 || hurtbox.touched_without_damage || has_valid_status2d(hurtbox.touch_statuses)) || !is_monitoring()) {
 		touched.clear();
 		return true;
 	}
