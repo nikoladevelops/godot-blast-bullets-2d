@@ -513,3 +513,32 @@ func test_disabled_and_prescribed_route_actors_act_as_fixed_crowd_neighbors() ->
 	assert_almost_eq(live_dis.position.distance_to(disabled.position), d_ref, 0.01, "PROCESS_MODE_DISABLED acts as a fixed neighbor")
 	assert_almost_eq(live_patrol.position.distance_to(patrol.position), d_ref, 0.01, "prescribed MOVE_PATROL acts as a fixed neighbor")
 
+
+func test_crowd_handles_huge_separation_radius_and_mixed_radii_packed_cells() -> void:
+	var huge_a := _crowd_member(Vector2(0, 0), ActorState2D.MOVE_STAY)
+	var huge_b := _crowd_member(Vector2(10, 0), ActorState2D.MOVE_STAY)
+	huge_a.separation_radius = 2.5e38
+	huge_b.separation_radius = 2.5e38
+	huge_a.separation_strength = 120.0
+	huge_b.separation_strength = 120.0
+	await idle(10)
+	assert_true(huge_a.position.is_finite() and huge_b.position.is_finite(), "huge radius keeps positions finite")
+	assert_gt(huge_a.position.distance_to(huge_b.position), 20.0, "huge radius actors still separate")
+	huge_a.free()
+	huge_b.free()
+
+	for i in 9:
+		var giant := _crowd_member(Vector2(10 + i, 10), ActorState2D.MOVE_STAY)
+		giant.separation_radius = 500.0
+		giant.separation_strength = 120.0
+	var small_a := _crowd_member(Vector2(800, 10), ActorState2D.MOVE_STAY)
+	var small_b := _crowd_member(Vector2(800, 15), ActorState2D.MOVE_STAY)
+	small_a.separation_radius = 10.0
+	small_b.separation_radius = 10.0
+	small_a.separation_strength = 120.0
+	small_b.separation_strength = 120.0
+	await idle(5)
+	assert_almost_eq(small_a.position.x, 800.0, 0.5, "distant packed giants do not blast small neighbors")
+	assert_almost_eq(small_b.position.x, 800.0, 0.5, "distant packed giants do not blast small neighbors")
+	assert_gt(small_a.position.distance_to(small_b.position), 14.0, "small neighbors still separate from each other")
+

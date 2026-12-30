@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/engine.hpp>
+#include <limits>
 
 namespace BlastBullets2D {
 
@@ -97,7 +98,7 @@ void BulletFactory2D::prepare_crowd() {
 	const int passes = (int)std::clamp(std::round(10 * ticks * ticks), 10.0, 32.0);
 	for (size_t i = 0; i < crowd.size(); ++i) {
 		auto &a = crowd[i];
-		if (crowd_cells[a.cell].first == SIZE_MAX) {
+		if (a.expanded) {
 			continue;
 		}
 		for (int y = a.y - 1; y <= a.y + 1; ++y) {
@@ -123,7 +124,7 @@ void BulletFactory2D::prepare_crowd() {
 					// separation_strength. Each side closes at most 20% per pass.
 					const double sa = std::min(0.2, 6 * a.travel / (passes * reach));
 					const double sb = std::min(0.2, 6 * b.travel / (passes * reach));
-					crowd_contacts.push_back({ i, j, normal, (real_t)(reach - distance), (real_t)sa, (real_t)sb });
+					crowd_contacts.push_back({ i, j, normal, reach - distance, sa, sb });
 					a.weight += sa;
 					b.weight += sb;
 				}
@@ -137,54 +138,104 @@ void BulletFactory2D::expand_packed_cells(double width) {
 	// In an overfilled cell the same handful of pixels can contain the
 	// whole wave. Expand about its center instead of building a quadratic
 	// list of contacts. Subtract the mean so the cell never drives the walk.
+	const double max_step = (double)std::numeric_limits<real_t>::max() * 0.25;
 	for (auto &group : crowd_cells) {
 		// At most eight cannot reach the area threshold (radius <= width / 2).
 		if (group.count <= 8) {
 			continue;
 		}
 		double area = 0;
+		double max_r = 0;
 		for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
 			area += crowd[i].radius * crowd[i].radius;
+			max_r = std::max(max_r, crowd[i].radius);
 		}
-		Vector2 drift;
 		if (area <= 2 * width * width) {
 			continue;
 		}
+		// If large actors alone pack the cell, keep smaller actors outside their
+		// reach in the cell list so they still solve normal pairwise separation.
+		const double heavy_min = max_r * 0.5;
+		double heavy_area = 0;
+		size_t heavy_count = 0;
+		Vector2 core;
 		for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
-			auto &a = crowd[i];
-			const Vector2 d = a.position - group.center;
-			const Vector2 normal = d.is_zero_approx() ? Vector2::from_angle((real_t)(i * 2.39996323)) : d.normalized();
-			a.push = normal * (real_t)std::min(a.travel, width);
-			drift += a.push;
-		}
-		drift /= (real_t)group.count;
-		for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
-			if (crowd[i].travel > 0) {
-				crowd[i].push -= drift;
+			if (crowd[i].radius >= heavy_min) {
+				heavy_area += crowd[i].radius * crowd[i].radius;
+				++heavy_count;
+				core += (crowd[i].position - core) / (real_t)heavy_count;
 			}
 		}
-		group.first = SIZE_MAX;
+		const bool isolate_core = heavy_area > 2 * width * width;
+		if (!isolate_core && area - heavy_area <= 2 * width * width) {
+			continue;
+		}
+		double core_reach = 0;
+		if (isolate_core) {
+			for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
+				if (crowd[i].radius >= heavy_min) {
+					core_reach = std::max(core_reach, std::hypot((double)crowd[i].position.x - core.x, (double)crowd[i].position.y - core.y) + crowd[i].radius);
+				}
+			}
+		}
+		const Vector2 origin = isolate_core ? core : group.center;
+		Vector2 drift;
+		size_t kept_first = SIZE_MAX;
+		size_t kept_count = 0;
+		size_t expanded_first = SIZE_MAX;
+		size_t expanded_count = 0;
+		for (size_t i = group.first; i != SIZE_MAX;) {
+			const size_t next = crowd[i].next;
+			auto &a = crowd[i];
+			const bool keep = isolate_core && a.radius < heavy_min && std::hypot((double)a.position.x - core.x, (double)a.position.y - core.y) >= core_reach + a.radius;
+			if (keep) {
+				a.next = kept_first;
+				kept_first = i;
+				++kept_count;
+			} else {
+				a.expanded = true;
+				a.next = expanded_first;
+				expanded_first = i;
+				++expanded_count;
+				const Vector2 d = a.position - origin;
+				const Vector2 normal = d.is_zero_approx() ? Vector2::from_angle((real_t)(i * 2.39996323)) : d.normalized();
+				a.push = normal * (real_t)std::min({ a.travel, width, max_step });
+				drift += a.push;
+			}
+			i = next;
+		}
+		if (expanded_count > 0) {
+			drift /= (real_t)expanded_count;
+			for (size_t i = expanded_first; i != SIZE_MAX; i = crowd[i].next) {
+				if (crowd[i].travel > 0) {
+					crowd[i].push -= drift;
+				}
+			}
+		}
+		group.first = kept_first;
+		group.count = kept_count;
 	}
 }
 
 void BulletFactory2D::relax_contacts(int passes) {
 	// Scale both ends by the same load. A participant cannot spend more
 	// than a full correction per pass, even with many simultaneous contacts.
+	const double max_step = (double)std::numeric_limits<real_t>::max() * 0.25;
 	for (auto &contact : crowd_contacts) {
 		const double load = std::max(crowd[contact.i].weight, crowd[contact.j].weight);
 		if (load > 1) {
-			contact.share_a /= (real_t)load;
-			contact.share_b /= (real_t)load;
+			contact.share_a /= load;
+			contact.share_b /= load;
 		}
 	}
 	for (int pass = 0; pass < passes; ++pass) {
 		for (const auto &contact : crowd_contacts) {
 			auto &a = crowd[contact.i];
 			auto &b = crowd[contact.j];
-			const real_t left = contact.depth - (a.push - b.push).dot(contact.normal);
-			if (left > 0) {
-				a.change += contact.normal * (left * contact.share_a);
-				b.change -= contact.normal * (left * contact.share_b);
+			const double left = contact.depth - (double)(a.push - b.push).dot(contact.normal);
+			if (left > 0.0) {
+				a.change += contact.normal * (real_t)std::min(left * contact.share_a, max_step);
+				b.change -= contact.normal * (real_t)std::min(left * contact.share_b, max_step);
 			}
 		}
 		for (auto &one : crowd) {

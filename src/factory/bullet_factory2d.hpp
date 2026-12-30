@@ -705,11 +705,12 @@ private:
 		size_t cell = SIZE_MAX;
 		int x = 0, y = 0;
 		size_t next = SIZE_MAX;
+		bool expanded = false;
 	};
 	struct CrowdContact {
 		size_t i, j;
 		Vector2 normal;
-		real_t depth, share_a, share_b;
+		double depth, share_a, share_b;
 	};
 	struct CrowdCell {
 		int x, y;
