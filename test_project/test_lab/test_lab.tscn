@@ -421,6 +421,7 @@ monitoring = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/Area2D" unique_id=1017317209]
 shape = SubResource("RectangleShape2D_860qe")
+debug_color = Color(0.16, 0.44, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/Area2D" unique_id=209708546]
 offset_left = -76.0
@@ -437,6 +438,7 @@ collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/StaticBody2D" unique_id=1442990611]
 shape = SubResource("RectangleShape2D_qn5x5")
+debug_color = Color(0.16, 0.44, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/StaticBody2D" unique_id=1911862129]
 offset_left = -147.0
@@ -461,6 +463,7 @@ collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/CharacterBody2D" unique_id=1469232897]
 shape = SubResource("RectangleShape2D_0th2j")
+debug_color = Color(0.16, 0.44, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/CharacterBody2D" unique_id=2053126180]
 offset_left = -181.0
@@ -478,6 +481,7 @@ gravity_scale = 0.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/RigidBody2D" unique_id=1311326134]
 shape = SubResource("RectangleShape2D_1d8s5")
+debug_color = Color(0.16, 0.44, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/RigidBody2D" unique_id=1628091459]
 offset_left = -120.0
