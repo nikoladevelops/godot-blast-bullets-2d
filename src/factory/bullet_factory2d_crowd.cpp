@@ -17,6 +17,9 @@ void BulletFactory2D::prepare_crowd() {
 	}
 	crowd_frame = frame;
 	crowd.clear();
+	crowd_contacts.clear();
+	crowd_cells.clear();
+	const double delta = get_physics_process_delta_time();
 	double width = 0;
 	for (auto *box : BulletHurtbox2D::all_in_tree()) {
 		auto *actor = Object::cast_to<BulletActor2D>(box);
@@ -29,6 +32,11 @@ void BulletFactory2D::prepare_crowd() {
 		}
 		actor->crowd_slot = crowd.size();
 		crowd.push_back({ actor->get_instance_id(), position, actor->settings.separation_radius });
+		double scale = get_time_scale() * actor->get_time_scale();
+		if (has_mask_time_scales()) {
+			scale *= mask_time_factor(actor->get_collision_layer());
+		}
+		crowd.back().travel = scale > 0 ? capped_volley_delta(delta, scale) * actor->get_speed_scale() * actor->settings.separation_strength : 0;
 		width = std::max(width, 2 * actor->settings.separation_radius);
 	}
 	if (crowd.empty()) {
@@ -41,17 +49,56 @@ void BulletFactory2D::prepare_crowd() {
 	const auto cell = [width](double value) {
 		return (int)std::clamp(std::floor(value / width), -1e9, 1e9);
 	};
+	const auto find_cell = [&](int x, int y) {
+		for (size_t c = crowd_heads[bucket(x, y)]; c != SIZE_MAX; c = crowd_cells[c].next) {
+			if (crowd_cells[c].x == x && crowd_cells[c].y == y) {
+				return c;
+			}
+		}
+		return SIZE_MAX;
+	};
 	for (size_t i = 0; i < crowd.size(); ++i) {
 		auto &a = crowd[i];
 		a.x = cell(a.position.x);
 		a.y = cell(a.position.y);
+		a.cell = find_cell(a.x, a.y);
+		if (a.cell == SIZE_MAX) {
+			auto &head = crowd_heads[bucket(a.x, a.y)];
+			a.cell = crowd_cells.size();
+			crowd_cells.push_back({ a.x, a.y, head, SIZE_MAX, 0, {} });
+			head = a.cell;
+		}
+		auto &group = crowd_cells[a.cell];
+		a.next = group.first;
+		group.first = i;
+		++group.count;
+		group.center += (a.position - group.center) / (real_t)group.count;
+	}
+
+	expand_packed_cells(width);
+
+	// Work on separation alone. Each pass relaxes the remaining penetration
+	// along the original contact normal, using the same snapshot at both ends.
+	// Longer ticks require more passes to transmit pressure through
+	// the group. These are solver iterations, not a limit on neighbors.
+	const double ticks = 60 * delta;
+	const int passes = (int)std::clamp(std::round(10 * ticks * ticks), 10.0, 32.0);
+	for (size_t i = 0; i < crowd.size(); ++i) {
+		auto &a = crowd[i];
+		if (crowd_cells[a.cell].first == SIZE_MAX) {
+			continue;
+		}
 		for (int y = a.y - 1; y <= a.y + 1; ++y) {
 			for (int x = a.x - 1; x <= a.x + 1; ++x) {
-				for (size_t j = crowd_heads[bucket(x, y)]; j != SIZE_MAX; j = crowd[j].next) {
-					auto &b = crowd[j];
-					if (b.x != x || b.y != y) {
+				const size_t c = find_cell(x, y);
+				if (c == SIZE_MAX) {
+					continue;
+				}
+				for (size_t j = crowd_cells[c].first; j != SIZE_MAX; j = crowd[j].next) {
+					if (j >= i) {
 						continue;
 					}
+					auto &b = crowd[j];
 					const Vector2 d = a.position - b.position;
 					const double reach = a.radius + b.radius;
 					const double squared = (double)d.x * d.x + (double)d.y * d.y;
@@ -59,20 +106,77 @@ void BulletFactory2D::prepare_crowd() {
 						continue;
 					}
 					const double distance = std::sqrt(squared);
-					// Coincident centers have no normal. Use traversal order, never
-					// instance IDs, so replaying a scene gives the same directions.
 					const Vector2 normal = distance > 0 ? d / (real_t)distance : Vector2::from_angle((real_t)(i * 2.39996323 + j));
-					const Vector2 push = normal * (real_t)(1 - distance / reach);
-					a.push += push;
-					b.push -= push;
-					a.stiffness += 1 / reach;
-					b.stiffness += 1 / reach;
+					// At one sixth overlap, the initial repulsion speed is
+					// separation_strength. Each side closes at most 20% per pass.
+					const double sa = std::min(0.2, 6 * a.travel / (passes * reach));
+					const double sb = std::min(0.2, 6 * b.travel / (passes * reach));
+					crowd_contacts.push_back({ i, j, normal, (real_t)(reach - distance), (real_t)sa, (real_t)sb });
+					a.weight += sa;
+					b.weight += sb;
 				}
 			}
 		}
-		auto &head = crowd_heads[bucket(a.x, a.y)];
-		a.next = head;
-		head = i;
+	}
+	relax_contacts(passes);
+}
+
+void BulletFactory2D::expand_packed_cells(double width) {
+	// In an overfilled cell the same handful of pixels can contain the
+	// whole wave. Expand about its center instead of building a quadratic
+	// list of contacts. Subtract the mean so the cell never drives the walk.
+	for (auto &group : crowd_cells) {
+		// At most eight cannot reach the area threshold (radius <= width / 2).
+		if (group.count <= 8) {
+			continue;
+		}
+		double area = 0;
+		for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
+			area += crowd[i].radius * crowd[i].radius;
+		}
+		Vector2 drift;
+		if (area <= 2 * width * width) {
+			continue;
+		}
+		for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
+			auto &a = crowd[i];
+			const Vector2 d = a.position - group.center;
+			const Vector2 normal = d.is_zero_approx() ? Vector2::from_angle((real_t)(i * 2.39996323)) : d.normalized();
+			a.push = normal * (real_t)std::min(a.travel, width);
+			drift += a.push;
+		}
+		drift /= (real_t)group.count;
+		for (size_t i = group.first; i != SIZE_MAX; i = crowd[i].next) {
+			crowd[i].push -= drift;
+		}
+		group.first = SIZE_MAX;
+	}
+}
+
+void BulletFactory2D::relax_contacts(int passes) {
+	// Scale both ends by the same load. A participant cannot spend more
+	// than a full correction per pass, even with many simultaneous contacts.
+	for (auto &contact : crowd_contacts) {
+		const double load = std::max(crowd[contact.i].weight, crowd[contact.j].weight);
+		if (load > 1) {
+			contact.share_a /= (real_t)load;
+			contact.share_b /= (real_t)load;
+		}
+	}
+	for (int pass = 0; pass < passes; ++pass) {
+		for (const auto &contact : crowd_contacts) {
+			auto &a = crowd[contact.i];
+			auto &b = crowd[contact.j];
+			const real_t left = contact.depth - (a.push - b.push).dot(contact.normal);
+			if (left > 0) {
+				a.change += contact.normal * (left * contact.share_a);
+				b.change -= contact.normal * (left * contact.share_b);
+			}
+		}
+		for (auto &one : crowd) {
+			one.push += one.change;
+			one.change = {};
+		}
 	}
 }
 
@@ -82,14 +186,17 @@ Vector2 BulletFactory2D::crowd_motion(const BulletActor2D &actor, const Vector2 
 		return motion;
 	}
 	const auto &one = crowd[actor.crowd_slot];
-	if (one.id != actor.get_instance_id() || !(one.stiffness > 0)) {
+	if (one.id != actor.get_instance_id() || one.push == Vector2()) {
 		return motion;
 	}
-	// Dampen both the desired step and the repulsion together. Even in
-	// dense cells a tick cannot reverse the overlap and cause oscillation.
-	const double force = actor.settings.separation_strength * delta;
-	const double damping = std::max(1.0, 2 * force * one.stiffness);
-	const Vector2 step = motion / (real_t)damping + one.push * (real_t)(force / damping);
+	// A status may have expired between the snapshot and this actor's turn.
+	const double travel = actor.settings.separation_strength * delta;
+	const Vector2 push = travel < one.travel ? one.push * (real_t)(travel / one.travel) : one.push;
+	const Vector2 step = motion + push;
+	// Sleep only when opposing pressure cancels the walk to within 5%.
+	if (motion.dot(push) < 0 && step.length_squared() < motion.length_squared() * 0.0025f) {
+		return {};
+	}
 	return step.length_squared() < 1e-10f ? Vector2() : step;
 }
 } // namespace BlastBullets2D

@@ -75,7 +75,8 @@
 			A nonempty collision mask checks the changed step against physics bodies on those layers, sweeping a circle of this radius.
 		</member>
 		<member name="separation_strength" type="float" setter="set_separation_strength" getter="get_separation_strength" default="600.0">
-			Repulsion speed in pixels per second per neighbor at full overlap, falling to zero at the edge. Zero disables participation. The combined motion slows in dense groups to prevent overshoot. This is soft spacing, so sustained pressure can compress a group.
+			Repulsion speed in pixels per second at one sixth overlap before contact relaxation. Zero disables participation. Separation adjusts spacing without slowing a shared march. Very dense groups expand around their local center. An actor rests when opposing pressure cancels its walk to within 5%.
+			Sustained pressure compresses spacing. In the 60-actor test at 60 physics ticks per second (radius 15, strength 600, speed 120), the closest centers settle about 24 pixels apart instead of 30. The distance depends on the formation, speed and tick rate.
 		</member>
 		<member name="speed" type="float" setter="set_speed" getter="get_speed" default="120.0">
 			Movement speed in pixels per second before the state multiplier and statuses.

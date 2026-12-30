@@ -699,14 +699,31 @@ private:
 		Vector2 position;
 		double radius;
 		Vector2 push{};
-		double stiffness = 0;
+		Vector2 change{};
+		double travel = 0;
+		double weight = 0;
+		size_t cell = SIZE_MAX;
 		int x = 0, y = 0;
 		size_t next = SIZE_MAX;
 	};
+	struct CrowdContact {
+		size_t i, j;
+		Vector2 normal;
+		real_t depth, share_a, share_b;
+	};
+	struct CrowdCell {
+		int x, y;
+		size_t next, first, count;
+		Vector2 center;
+	};
+	std::vector<CrowdCell> crowd_cells;
+	std::vector<CrowdContact> crowd_contacts;
 	std::vector<CrowdMember> crowd;
 	std::vector<size_t> crowd_heads;
 	uint64_t crowd_frame = UINT64_MAX;
 	void prepare_crowd();
+	void expand_packed_cells(double width);
+	void relax_contacts(int passes);
 
 	static constexpr int MAX_BLAST_HITS = 64; // per query: more are asked again
 	struct WornStatuses2D {

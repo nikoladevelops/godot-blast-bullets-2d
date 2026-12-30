@@ -384,3 +384,68 @@ func test_crowd_cannot_push_a_path_follower_off_its_curve() -> void:
 	await idle(5)
 	assert_almost_eq(a.position, Vector2(5, 0), Vector2(0.01, 0.01))
 	assert_lt(b.position.y, -1.0)
+
+
+func _horde(gap: float, count: int) -> Array[BulletActor2D]:
+	var actors: Array[BulletActor2D] = []
+	for i in count:
+		var actor := _crowd_member(Vector2(i % 12, i / 12) * gap, ActorState2D.MOVE_CHASE)
+		actor.speed = 120
+		actor.collision_layer = 0
+		actors.append(actor)
+	return actors
+
+
+func _least_gap(actors: Array[BulletActor2D]) -> float:
+	var least := INF
+	for i in actors.size():
+		for j in i:
+			least = minf(least, actors[i].position.distance_to(actors[j].position))
+	return least
+
+
+func _mean_x(actors: Array[BulletActor2D]) -> float:
+	var total := 0.0
+	for actor in actors:
+		total += actor.position.x
+	return total / actors.size()
+
+
+func test_marching_crowd_keeps_its_speed_and_spreads_at_every_tick_rate() -> void:
+	_prey(Vector2(100000, 0))
+	var original := Engine.physics_ticks_per_second
+	var spread := {}
+	for hz in [30, 60, 120, 240]:
+		Engine.physics_ticks_per_second = hz
+		await physics()
+		for gap in [29, 20, 8]:
+			var actors := _horde(gap, 144)
+			for sec in 4:
+				var before := _mean_x(actors)
+				await physics(hz)
+				assert_gte(_mean_x(actors) - before, 114.0, "%d Hz, gap %d, second %d" % [hz, gap, sec + 1])
+				if gap == 8 and sec == 0:
+					spread[hz] = _least_gap(actors)
+					assert_gte(spread[hz], 21.0, "%d Hz" % hz)
+			for actor in actors:
+				actor.free()
+	Engine.physics_ticks_per_second = original
+	assert_almost_eq(spread[60], spread[120], spread[120] * 0.1)
+
+
+func test_sixty_chasers_come_to_rest_around_a_stationary_target(hz = use_parameters([30, 60, 120, 240])) -> void:
+	var original := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = hz
+	_prey(Vector2.ZERO)
+	await physics()
+	var actors := _horde(8, 60)
+	await physics(10 * hz)
+	var positions := actors.map(func(a): return a.position)
+	var drift := 0.0
+	for frame in hz:
+		await physics()
+		for i in actors.size():
+			drift = maxf(drift, actors[i].position.distance_to(positions[i]))
+	Engine.physics_ticks_per_second = original
+	assert_lt(drift, 0.001)
+	assert_gte(_least_gap(actors), 21.0)
