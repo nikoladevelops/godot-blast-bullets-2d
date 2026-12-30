@@ -1,5 +1,11 @@
 extends VBoxContainer
-## The object pools: fill and free them by hand.
+## The object pools: fill and free them by hand, and what is in them now.
+
+const SHAPE_NAMES := {
+	PhysicsServer2D.SHAPE_CIRCLE: "circles",
+	PhysicsServer2D.SHAPE_RECTANGLE: "rectangles",
+	PhysicsServer2D.SHAPE_CAPSULE: "capsules",
+}
 
 var _factory: BulletFactory2D
 var _data: PlayerData
@@ -57,3 +63,33 @@ func _on_free_attachment_pool_pressed() -> void:
 
 func _on_free_all_attachment_pools_pressed() -> void:
 	_factory.free_attachments_pool()
+
+
+## The Refresh timer.
+func _on_refresh_timeout() -> void:
+	if not is_visible_in_tree():
+		return
+	$ActiveVolleys.update_value(str(_factory.debug_get_active_volleys_amount()))
+	$ActiveBulletAttachments.update_value(str(_factory.debug_get_active_attachments_amount()))
+	$PooledVolleys.update_value(str(_factory.debug_get_bullets_pool_amount()))
+	$PooledBulletAttachments.update_value(str(_factory.debug_get_attachments_pool_amount()))
+	$VolleyPoolInfo.update_value(_volley_pools())
+	$AttachmentsPoolInfo.update_value(_attachment_pools())
+
+
+## "2 x 500 circles": two pooled volleys of 500 bullets each.
+func _volley_pools() -> String:
+	var lines := PackedStringArray()
+	var pools := _factory.debug_get_bullets_pool_info()
+	for key: VolleyPoolKey2D in pools:
+		var shape: String = SHAPE_NAMES.get(key.shape_type, "others")
+		lines.append("\n%d x %d %s" % [pools[key], key.amount_bullets, shape])
+	return "".join(lines) if not lines.is_empty() else "-"
+
+
+func _attachment_pools() -> String:
+	var lines := PackedStringArray()
+	var pools := _factory.debug_get_attachments_pool_info()
+	for scene in pools:
+		lines.append("\n%d x %s" % [pools[scene], str(scene).get_file().get_basename()])
+	return "".join(lines) if not lines.is_empty() else "-"

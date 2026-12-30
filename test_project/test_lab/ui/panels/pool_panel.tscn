@@ -183,6 +183,11 @@ text = "Free All
 Attachment Pools
 (no matter the attachment_id)"
 
+[node name="Refresh" type="Timer" parent="."]
+wait_time = 0.1
+autostart = true
+
+[connection signal="timeout" from="Refresh" to="." method="_on_refresh_timeout"]
 [connection signal="pressed" from="FreeBulletPool/Lines/Options/FreeVolleyPoolBtn" to="." method="_on_free_volley_pool_pressed"]
 [connection signal="pressed" from="FreeBulletPool/Lines/Options/FreeAllBulletPoolsBtn" to="." method="_on_free_all_bullet_pools_pressed"]
 [connection signal="pressed" from="PopulateBulletPool/Lines/Options/PopulateVolleyPoolBtn" to="." method="_on_populate_volley_pool_pressed"]
