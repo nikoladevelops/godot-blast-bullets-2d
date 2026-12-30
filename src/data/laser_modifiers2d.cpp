@@ -62,7 +62,7 @@ LaserModifierSum2D LaserModifierSum2D::of(const Array &modifiers) {
 		scale_modifier_by(sum.laser.length_scale, each->length_scale);
 		scale_modifier_by(sum.laser.speed_scale, each->speed_scale);
 		scale_modifier_down_to_0(sum.laser.charge_time_scale, each->charge_time_scale); // 0 fires at once
-		scale_modifier_down_to_0(sum.laser.damage_scale, each->damage_scale);
+		scale_damage_modifier(sum.laser.damage_scale, each->damage_scale);
 		scale_modifier_by(sum.laser.active_time_scale, each->active_time_scale);
 		scale_modifier_by(sum.laser.hit_rate_scale, each->hit_rate_scale);
 		sum.laser.extra_pierces += each->extra_pierces;

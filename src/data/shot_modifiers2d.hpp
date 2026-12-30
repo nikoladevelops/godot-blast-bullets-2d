@@ -22,6 +22,10 @@ struct PatternKnobs2D;
 void scale_modifier_by(double &total, double value);
 // For what may be nothing at all: a 0 in the list wins over everything.
 void scale_modifier_down_to_0(double &total, double value);
+// The same for damage: what grows past the largest number stays there, it never
+// falls back to a small hit.
+void scale_damage_modifier(double &total, double value);
+double damage_scale_product(double a, double b);
 int clamp_modifier_to_int(int64_t value, int64_t lowest);
 
 struct ShotModifierSum2D {

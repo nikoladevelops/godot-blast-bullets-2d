@@ -209,6 +209,42 @@ func test_laser_modifiers_scale_the_damage() -> void:
 	assert_eq(h.health, 94.0, "three times two")
 
 
+func test_a_huge_damage_scale_of_a_laser_stays_huge() -> void:
+	var h := _target(Vector2(100, 0))
+	var data := H.make_laser(0.0, 0.0, 0.1)
+	data.collision_mask = 4
+	data.damage = 1.0
+	var twice := LaserModifiers2D.new()
+	twice.damage_scale = 2.0
+	var huge := LaserModifiers2D.new()
+	huge.damage_scale = 3.0e38
+	await idle(3)
+	var laser := factory.spawn_laser(data, [Transform2D()])
+	laser.damage_scale = 2.0
+	laser.set_modifiers([huge])
+	await idle(10)
+	assert_eq(h.health, 0.0, "its own scale times the modifier, past the largest number")
+	h.revive()
+	laser = factory.spawn_laser(data, [Transform2D()])
+	laser.set_modifiers([twice, huge])
+	await idle(10)
+	assert_eq(h.health, 0.0, "two modifiers, past the largest number")
+
+
+func test_huge_damage_modifiers_of_bullets_stay_huge() -> void:
+	var h := _target(Vector2(100, 0))
+	var gun := make_spawner(_data(1, 1.0), BulletSpawner2D.PATTERN_FROM_HELPER_FAN, 1)
+	var twice := BulletModifiers2D.new()
+	twice.damage_scale = 2.0
+	var huge := BulletModifiers2D.new()
+	huge.damage_scale = 3.0e38
+	gun.modifiers = [twice, huge]
+	await idle(3)
+	gun.shoot_once()
+	await idle(30)
+	assert_eq(h.health, 0.0)
+
+
 func test_split_children_deal_the_same() -> void:
 	var h := _target(Vector2(200, 0))
 	var data := _data()

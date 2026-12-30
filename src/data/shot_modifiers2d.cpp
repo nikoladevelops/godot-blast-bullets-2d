@@ -4,6 +4,9 @@
 #include "patterns/pattern_inputs2d.hpp"
 #include "patterns/pattern_knobs2d.hpp"
 
+#include <algorithm>
+#include <limits>
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -20,6 +23,17 @@ void scale_modifier_down_to_0(double &total, double value) {
 		total = 0.0;
 	} else if (total > 0.0) {
 		scale_modifier_by(total, value);
+	}
+}
+
+double damage_scale_product(double a, double b) {
+	return std::min(a * b, (double)std::numeric_limits<real_t>::max());
+}
+
+void scale_damage_modifier(double &total, double value) {
+	const double product = damage_scale_product(total, value);
+	if (value == 0.0 || (real_t)product > 0.0f) {
+		total = product;
 	}
 }
 

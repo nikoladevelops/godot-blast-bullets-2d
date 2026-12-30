@@ -125,7 +125,7 @@ BulletModifierSum2D BulletModifierSum2D::of(const Array &modifiers) {
 		scale_modifier_by(sum.size_scale, each->size_scale);
 		scale_modifier_by(sum.speed_scale, each->speed_scale);
 		scale_modifier_by(sum.life_time_scale, each->life_time_scale);
-		scale_modifier_down_to_0(sum.damage_scale, each->damage_scale);
+		scale_damage_modifier(sum.damage_scale, each->damage_scale);
 		if (each->custom_data.is_valid()) {
 			sum.custom_data_id = each->custom_data->get_instance_id();
 		}

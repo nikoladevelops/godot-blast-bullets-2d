@@ -564,8 +564,7 @@ void LaserVolley2D::set_damage_scale(double value) {
 }
 
 double LaserVolley2D::get_damage_factor() const {
-	const double both = own_damage_scale * tuning.damage_scale;
-	return is_finite_real2d(both) ? both : own_damage_scale;
+	return damage_scale_product(own_damage_scale, tuning.damage_scale);
 }
 
 void LaserVolley2D::set_lightning_color(const Color &value) {
