@@ -2,7 +2,7 @@ extends CanvasLayer
 ## The HUD of the examples and the games. The layout is in hud.tscn: open it
 ## to move things around. The scenes talk to it through a few calls:
 ##   set_counter("score", "Score", 120)        a line under the title
-##   set_bar("boss", "WARDEN", hp, max, color) a bar at the top centre
+##   set_bar("boss", "WARDEN", hp, max, color) a bar at the top centre ("player": bottom right)
 ##   announce("PHASE 2")                       a big banner for a moment
 ##   show_end_screen("VICTORY", "...", color)  the end card
 
@@ -11,13 +11,18 @@ const BAR := preload("res://examples/common/ui/hud_bar.tscn")
 const BANNER := preload("res://examples/common/ui/banner.tscn")
 const WEAPON_SLOT := preload("res://examples/common/ui/weapon_slot.tscn")
 
+## The keys in the hint bar.
+const KEY_COLOR := Color(0.55, 0.8, 0.93)
+
 var _counters := {}
 var _bars := {}
 @onready var _title: Label = $Root/TopLeftPanel/TopLeft/Title
 @onready var _counter_list: VBoxContainer = $Root/TopLeftPanel/TopLeft/Counters
 @onready var _bar_list: VBoxContainer = $Root/Bars
+## Your own health, bottom right: out of the way of a boss.
+@onready var _player_bar_list: VBoxContainer = $Root/PlayerBars
 @onready var _hint_panel: PanelContainer = $Root/HintPanel
-@onready var _hint: Label = $Root/HintPanel/Hint
+@onready var _hints: VBoxContainer = $Root/HintPanel/Hints
 @onready var _tip_panel: PanelContainer = $Root/TipPanel
 @onready var _tip: Label = $Root/TipPanel/Tip
 @onready var _weapon_bar: HBoxContainer = $Root/WeaponBar
@@ -35,10 +40,35 @@ func set_tip(text: String) -> void:
 	_tip_panel.visible = text != ""
 
 
-## The controls, top right.
+## The controls, top right: "Space  fire      B  bomb". Two spaces stand between
+## a key and what it does, more of them between two controls; a new line is a
+## second row.
 func set_hint(text: String) -> void:
-	_hint.text = text
+	for old in _hints.get_children():
+		_hints.remove_child(old)
+		old.queue_free()
+	for line in text.split("\n", false):
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.add_theme_constant_override(&"separation", 18)
+		for control in line.split("   ", false):
+			row.add_child(_hint_pair(control.strip_edges().split("  ", false, 1)))
+		_hints.add_child(row)
 	_hint_panel.visible = text != ""
+
+
+func _hint_pair(words: PackedStringArray) -> HBoxContainer:
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override(&"separation", 6)
+	for i in words.size():
+		var label := Label.new()
+		label.text = words[i].strip_edges()
+		label.theme_type_variation = &"HUDLabel"
+		label.add_theme_font_size_override(&"font_size", 15)
+		if i == 0 and words.size() > 1:
+			label.modulate = KEY_COLOR
+		pair.add_child(label)
+	return pair
 
 
 ## One slot per weapon (key 1 = names[0]).
@@ -70,8 +100,8 @@ func weapon_slots() -> Array[Node]:
 func set_bar(key: String, label: String, value: float, max_value: float, color: Color) -> void:
 	if not _bars.has(key):
 		var bar := BAR.instantiate()
-		_bar_list.add_child(bar)
-		bar.setup(label, color)
+		(_player_bar_list if key == "player" else _bar_list).add_child(bar)
+		bar.setup(label, color, 230.0 if key == "player" else 440.0)
 		_bars[key] = bar
 	_bars[key].set_value(value, max_value)
 

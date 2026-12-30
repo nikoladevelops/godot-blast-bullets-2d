@@ -25,7 +25,6 @@ layer = 10
 script = ExtResource("1_hud")
 
 [node name="Root" type="Control" parent="." unique_id=1288186904]
-texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -68,6 +67,19 @@ grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
+[node name="PlayerBars" type="VBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -14.0
+offset_bottom = -14.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
 [node name="HintPanel" type="PanelContainer" parent="Root" unique_id=1498114021]
 layout_mode = 1
 anchors_preset = 1
@@ -79,12 +91,10 @@ grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud_plate")
 
-[node name="Hint" type="Label" parent="Root/HintPanel" unique_id=1877871490]
-modulate = Color(0.949, 0.906, 0.812, 0.9)
+[node name="Hints" type="VBoxContainer" parent="Root/HintPanel"]
 layout_mode = 2
-theme_type_variation = &"HUDLabel"
-theme_override_font_sizes/font_size = 13
-horizontal_alignment = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
 
 [node name="TipPanel" type="PanelContainer" parent="Root" unique_id=1573639635]
 visible = false
@@ -102,7 +112,7 @@ mouse_filter = 2
 custom_minimum_size = Vector2(310, 0)
 layout_mode = 2
 theme_type_variation = &"HUDLabel"
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 15
 autowrap_mode = 3
 
 [node name="WeaponBar" type="HBoxContainer" parent="Root" unique_id=2017119887]

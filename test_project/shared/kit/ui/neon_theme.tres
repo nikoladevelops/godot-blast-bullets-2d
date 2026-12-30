@@ -1,6 +1,6 @@
 [gd_resource type="Theme" format=3 uid="uid://c6cpu3vb8k65x"]
 
-[ext_resource type="FontFile" uid="uid://cg6qaq41lglk5" path="res://shared/kit/fonts/Exo2.ttf" id="1_kvf8b"]
+[ext_resource type="FontVariation" uid="uid://b1wfontvar0ui" path="res://shared/kit/fonts/ui_font.tres" id="1_kvf8b"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icxk6"]
 content_margin_left = 12.0
@@ -74,7 +74,7 @@ content_margin_left = 12.0
 content_margin_top = 10.0
 content_margin_right = 12.0
 content_margin_bottom = 10.0
-bg_color = Color(0.17, 0.225, 0.25, 0.98)
+bg_color = Color(0.18, 0.195, 0.165, 0.98)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -158,10 +158,10 @@ Button/styles/hover = SubResource("StyleBoxFlat_ussvv")
 Button/styles/normal = SubResource("StyleBoxFlat_dqc3d")
 Button/styles/pressed = SubResource("StyleBoxFlat_w66r0")
 HUDLabel/base_type = &"Label"
-HUDLabel/colors/font_outline_color = Color(0.055, 0.067, 0.094, 0.92)
+HUDLabel/colors/font_outline_color = Color(0.0677, 0.0733, 0.062, 0.92)
 HUDLabel/constants/outline_size = 4
 Label/colors/font_color = Color(0.949, 0.906, 0.812, 1)
-Label/colors/font_shadow_color = Color(0.04, 0.05, 0.07, 0.72)
+Label/colors/font_shadow_color = Color(0.0504, 0.0546, 0.0462, 0.72)
 Label/constants/shadow_offset_x = 0
 Label/constants/shadow_offset_y = 1
 Panel/styles/panel = SubResource("StyleBoxFlat_4p1ci")

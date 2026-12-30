@@ -5,7 +5,8 @@ extends PanelContainer
 @onready var _bar: ProgressBar = $Lines/Bar
 
 
-func setup(label: String, color: Color) -> void:
+func setup(label: String, color: Color, width := 440.0) -> void:
+	_bar.custom_minimum_size.x = width
 	_title.text = label
 	_title.modulate = Color(0.949, 0.906, 0.812, 1.0)
 	var fill := _bar.get_theme_stylebox(&"fill").duplicate() as StyleBoxFlat

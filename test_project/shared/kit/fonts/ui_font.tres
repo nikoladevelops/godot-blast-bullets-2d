@@ -1,0 +1,7 @@
+[gd_resource type="FontVariation" format=3 uid="uid://b1wfontvar0ui"]
+
+[ext_resource type="FontFile" uid="uid://cg6qaq41lglk5" path="res://shared/kit/fonts/Exo2.ttf" id="1"]
+
+[resource]
+base_font = ExtResource("1")
+spacing_space = 2

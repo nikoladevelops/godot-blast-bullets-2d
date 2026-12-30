@@ -31,7 +31,7 @@ theme_override_constants/separation = 2
 [node name="Title" type="Label" parent="Lines" unique_id=1958582795]
 layout_mode = 2
 theme_type_variation = &"HUDLabel"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 15
 text = "BOSS"
 horizontal_alignment = 1
 

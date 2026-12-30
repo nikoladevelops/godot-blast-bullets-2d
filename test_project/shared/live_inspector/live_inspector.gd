@@ -228,8 +228,8 @@ func _rebuild() -> void:
 			if last_sub != "":
 				var sub := Label.new()
 				sub.text = "  " + last_sub
-				sub.add_theme_font_size_override(&"font_size", 12)
-				sub.modulate = Color(0.84, 0.65, 0.32)
+				sub.add_theme_font_size_override(&"font_size", 15)
+				sub.modulate = Color(0.83, 0.81, 0.66)
 				box.add_child(sub)
 				_rows.append({"name": "", "row": sub, "group_title": p.group, "subgroup_label": true})
 		var row := _make_row(obj, p)
@@ -291,9 +291,9 @@ func _make_row(obj: Object, p: Dictionary) -> Dictionary:
 	label.text = shown.capitalize()
 	label.tooltip_text = "%s\n%s" % [p.name, type_string(p.type)]
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.custom_minimum_size.x = 170
+	label.custom_minimum_size.x = 215
 	label.clip_text = true
-	label.add_theme_font_size_override(&"font_size", 12)
+	label.add_theme_font_size_override(&"font_size", 15)
 	row.add_child(label)
 	var r := {"name": p.name, "row": row, "prop": p}
 	var editor := _make_editor(obj, p, r)
@@ -377,7 +377,7 @@ func _make_editor(obj: Object, p: Dictionary, r: Dictionary) -> Control:
 			return _array_editor(obj, p, r)
 		TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_COLOR_ARRAY, TYPE_DICTIONARY, TYPE_TRANSFORM2D, TYPE_RECT2:
 			var l := Label.new()
-			l.add_theme_font_size_override(&"font_size", 11)
+			l.add_theme_font_size_override(&"font_size", 15)
 			l.clip_text = true
 			r.kind = "readonly"
 			return l
@@ -466,7 +466,7 @@ func _rebuild_array(obj: Object, r: Dictionary, value: Array) -> void:
 	var count := Label.new()
 	count.text = "%d item%s" % [value.size(), "" if value.size() == 1 else "s"]
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	count.add_theme_font_size_override(&"font_size", 12)
+	count.add_theme_font_size_override(&"font_size", 15)
 	head.add_child(count)
 	if cls != "" and ClassDB.can_instantiate(cls):
 		var add := Button.new()
@@ -502,7 +502,7 @@ func _rebuild_array(obj: Object, r: Dictionary, value: Array) -> void:
 		elif value.size() <= 8:
 			var l := Label.new()
 			l.text = "[%d] %s" % [i, str(item)]
-			l.add_theme_font_size_override(&"font_size", 11)
+			l.add_theme_font_size_override(&"font_size", 15)
 			v.add_child(l)
 
 
@@ -619,7 +619,7 @@ func _add_actions(obj: Object) -> void:
 		var b := Button.new()
 		b.text = n
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override(&"font_size", 11)
+		b.add_theme_font_size_override(&"font_size", 15)
 		b.pressed.connect(func():
 			if not is_instance_valid(obj):
 				return
