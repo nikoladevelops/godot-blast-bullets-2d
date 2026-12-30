@@ -7,13 +7,15 @@ signal toggled(open: bool)
 const SUBGROUP := preload("res://shared/live_inspector/rows/subgroup_title.tscn")
 
 var title := ""
+var _is_open := false # what the user chose; a search only shows its hits
 @onready var _header: Button = $Header
 @onready var _rows: VBoxContainer = $Rows
 
 
 func setup(new_title: String, open: bool) -> void:
 	title = new_title
-	_set_open(open)
+	_is_open = open
+	_show_rows(open)
 
 
 func add_row(row: Control) -> void:
@@ -43,15 +45,15 @@ func filter(query: String) -> void:
 		else:
 			row.visible = query == "" # the title of a subgroup
 	visible = query == "" or hits > 0 or title == "Actions"
-	if query != "":
-		_rows.visible = hits > 0
+	_show_rows(_is_open if query == "" else hits > 0)
 
 
-func _set_open(open: bool) -> void:
+func _show_rows(open: bool) -> void:
 	_rows.visible = open
 	_header.text = ("v  " if open else ">  ") + title
 
 
 func _on_header_pressed() -> void:
-	_set_open(not _rows.visible)
-	toggled.emit(_rows.visible)
+	_is_open = not _rows.visible
+	_show_rows(_is_open)
+	toggled.emit(_is_open)

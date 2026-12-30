@@ -1,6 +1,6 @@
 extends BlastTest
 ## The live inspector on a spawner: every property has a row that writes it and takes it back, a refused
-## value is said, and a freed object is no error.
+## value is said, a search leaves the groups as they were, and a freed object is no error.
 
 const INSPECTOR := preload("res://shared/live_inspector/live_inspector.tscn")
 
@@ -73,6 +73,25 @@ func test_a_refused_value_is_said_and_the_old_one_stays() -> void:
 	assert_string_contains(_status(), "bounce_cooldown_sec refused")
 	assert_almost_eq((_row("bounce_cooldown_sec").get_node("Field") as SpinBox).value, before, 0.0001, "and is shown again")
 	expect_error("bounce_cooldown_sec")
+
+
+func test_a_search_leaves_the_groups_as_they_were() -> void:
+	var before := _open_groups()
+	assert_true(before.values().has(true) and before.values().has(false), "some groups are open, some closed")
+	var search: LineEdit = _inspector.get_node("%Search")
+	search.text_changed.emit("helper")
+	search.text_changed.emit("")
+	assert_eq(_open_groups(), before, "as before the search")
+	for group: InspectorGroup in _inspector.get_node("%List").get_children():
+		var is_open: bool = (group.get_node("Rows") as Control).visible
+		assert_true((group.get_node("Header") as Button).text.begins_with("v" if is_open else ">"), "%s: the arrow tells the truth" % group.title)
+
+
+func _open_groups() -> Dictionary:
+	var open := {}
+	for group: InspectorGroup in _inspector.get_node("%List").get_children():
+		open[group.title] = (group.get_node("Rows") as Control).visible
+	return open
 
 
 func test_rows_of_a_freed_object_do_nothing() -> void:
