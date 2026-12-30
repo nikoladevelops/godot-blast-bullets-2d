@@ -32,7 +32,8 @@ collision_shape = SubResource("CircleShape2D_2")
 editor_description = "The smallest setup, without a script: one BulletSpawner2D, configured in the inspector. Select Turret/Spawner and look at Patterns (Ring, 18 bullets), Spin and Shooting. Its spawn data (a BulletVolleyData2D) holds the bullet: its picture, a speed, a collision shape and its damage. The player is a BulletPlayer2D: whatever hits it takes its health by itself."
 script = ExtResource("e1")
 title = "01  Ring turret"
-tip = "One BulletSpawner2D, set up in the inspector: Turret/Spawner fires a Ring of 18 bullets and spins 50 degrees per second."
+tip = "Dodge the rings and shoot back.
+One gun, no script: all of it is set in the inspector."
 
 [node name="Battlefield" parent="." unique_id=536659862 instance=ExtResource("e2")]
 floor_offset = Vector2(260, 430)

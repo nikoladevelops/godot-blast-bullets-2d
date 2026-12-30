@@ -92,7 +92,8 @@ colors = PackedColorArray(1, 0.85, 0.3, 1, 1, 0.3, 0.55, 1)
 editor_description = "Motion shaped by resources, no code. Three turrets fire the same ring: - Left: a speed Curve (BulletCurvesData2D): bullets rush out, stall, then accelerate away. - Middle: a BulletWobbleData2D: every bullet weaves like a snake, each a little out of phase with its neighbour. - Right: constant acceleration and spin (BulletSpeedData2D, BulletRotationData2D), colored per bullet from a gradient."
 script = ExtResource("e1")
 title = "14  Curves and wobble"
-tip = "Three turrets, the same ring, three motions from resources alone. Left: a speed curve (rush, stall, go). Middle: wobble (snakes). Right: acceleration and spin, colored per bullet."
+tip = "The same ring three times. Left: rush, stall, go.
+Middle: winding. Right: faster and faster."
 
 [node name="Battlefield" parent="." unique_id=1817537244 instance=ExtResource("e2")]
 floor_offset = Vector2(601, 375)

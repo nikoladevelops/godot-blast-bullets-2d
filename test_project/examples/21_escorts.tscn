@@ -179,7 +179,8 @@ collision_shape = SubResource("tiny")
 [node name="Escorts" type="Node2D" unique_id=1071249143]
 script = ExtResource("e1")
 title = "21  Escorts"
-tip = "Bullets that fly around other bullets. Every weapon is a spawner whose Escorts group names a second one: its pattern circles each shot. The ice splinters shoot needles, break away to circle the first tank they find and come back. No code."
+tip = "Every shell flies with its own escorts.
+Try 1 to 4: some hunt, some dive, some have moons."
 
 [node name="Battlefield" parent="." unique_id=523265089 instance=ExtResource("e2")]
 floor_offset = Vector2(312, 818)

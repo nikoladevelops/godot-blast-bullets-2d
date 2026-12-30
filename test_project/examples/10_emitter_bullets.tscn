@@ -55,7 +55,8 @@ spin_per_shot_degrees = 20.0
 editor_description = "Bullets that shoot. Turret/Spawner fires slow carrier orbs; its Emitter Bullets group makes every flying carrier fire the pattern of ANOTHER spawner (Turret/Needles, the template, its own shooting off) on a timer. The template can be any spawner: a ring, an aimed fan, even lasers."
 script = ExtResource("e1")
 title = "10  Emitter bullets"
-tip = "Bullets that shoot: each slow carrier orb fires the pattern of Turret/Needles (a template spawner with its own shooting off) every 0.45 s."
+tip = "Watch the big slow orbs:
+each of them shoots needles while it flies."
 
 [node name="Battlefield" parent="." unique_id=1640297006 instance=ExtResource("e2")]
 floor_offset = Vector2(1205, 1219)

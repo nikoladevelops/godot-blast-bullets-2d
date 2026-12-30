@@ -46,7 +46,8 @@ radius = 54.0
 [node name="PlayerGun" type="Node2D" unique_id=940989559]
 script = ExtResource("e1")
 title = "07  Player gun"
-tip = "A complete small fight: hold fire to shoot, ONE hit handler on the factory, damage from custom data, a boss strafing along a Path2D. B is a bomb that clears only the boss's bullets."
+tip = "Shoot the fortress. Too many bullets? Press B:
+the bomb clears its bullets, never yours."
 
 [node name="Battlefield" parent="." unique_id=99493251 instance=ExtResource("e2")]
 floor_offset = Vector2(890, 1468)

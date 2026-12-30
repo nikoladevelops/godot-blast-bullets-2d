@@ -16,7 +16,8 @@
 [node name="Arsenal" type="Node2D" unique_id=260611764]
 script = ExtResource("script")
 title = "23  Arsenal"
-tip = "31 finished weapons: choose one in a spawner's Weapon Preset menu, or call apply_weapon_preset(weapon, color). Under a BulletTurret2D each of them is a tower."
+tip = "31 finished weapons. Q and E try them on your tank,
+T hands the one you like to the towers."
 
 [node name="Battlefield" parent="." unique_id=1105759911 instance=ExtResource("e2")]
 floor_offset = Vector2(10, 1164)

@@ -12,7 +12,8 @@
 [node name="ShmupBoss" type="Node2D" unique_id=1989139878]
 script = ExtResource("e1")
 title = "09  Shmup boss"
-tip = "Beat the boss: three phases, then it rages. Patterns switch as it sways; every phase has its own bullet colors. Open actors/rage_boss.tscn to see how it is built."
+tip = "Beat the heavy tank: three phases, the last one is a rage.
+Each phase has its own attacks and colors."
 
 [node name="Battlefield" parent="." unique_id=1775539113 instance=ExtResource("e2")]
 floor_offset = Vector2(588, 278)

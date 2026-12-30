@@ -38,7 +38,8 @@ separation_range = 26.0
 [node name="FlockingSwarm" type="Node2D" unique_id=2019727562]
 script = ExtResource("e1")
 title = "11  Flocking swarm"
-tip = "Hive/Spawner's bullets flock (Flocking group) while homing on you (Homing group): a living cloud, not a line. F switches the flock off and on."
+tip = "Let the cloud come, then press F.
+With flocking it stays together, without it they are a line."
 
 [node name="Battlefield" parent="." unique_id=199433810 instance=ExtResource("e2")]
 floor_offset = Vector2(286, 624)

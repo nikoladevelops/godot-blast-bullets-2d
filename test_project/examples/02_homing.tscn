@@ -32,7 +32,8 @@ collision_shape = SubResource("CircleShape2D_2")
 [node name="Homing" type="Node2D" unique_id=929384615]
 script = ExtResource("e1")
 title = "02  Homing"
-tip = "Turret/Spawner's Homing group chases the node group \"player\". Hold the RIGHT mouse button: the bullets already flying chase the cursor instead."
+tip = "Drive away: the darts turn after you.
+Hold the right mouse button and they chase the cursor."
 
 [node name="Battlefield" parent="." unique_id=2116007387 instance=ExtResource("e2")]
 floor_offset = Vector2(877, 1371)

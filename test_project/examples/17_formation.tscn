@@ -60,7 +60,8 @@ clash_layer = 2
 [node name="Formation" type="Node2D" unique_id=1048008928]
 script = ExtResource("e1")
 title = "17  Formations"
-tip = "Slots that bullets fly into, leave and come back to (BulletFormation2D). The blades shield you and cancel orbs; throw them with the right mouse button. The turret's halo fills up and launches by itself."
+tip = "The blades guard your tank. Right click throws them,
+and they come back by themselves."
 
 [node name="Battlefield" parent="." unique_id=1859618693 instance=ExtResource("e2")]
 floor_offset = Vector2(916, 126)

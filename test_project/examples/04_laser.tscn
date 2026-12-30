@@ -60,7 +60,8 @@ pierce_look = SubResource("LaserSpriteLook2D_4")
 editor_description = "A charging beam that sweeps the arena, without a script. Lancer/Laser is a LaserSpawner2D; its LaserData2D sets the phases (charge, grow, active, fade), the sweep, the damage and the looks. It hurts again every Hit Interval Sec while somebody stays in the beam."
 script = ExtResource("e1")
 title = "04  Laser"
-tip = "Lancer/Laser is a LaserSpawner2D. The beam charges (a thin warning line), fires, then sweeps: stay out of it. Its LaserData2D holds the phases, the sweep and the looks."
+tip = "Stay out of the red line: the thin one is the warning.
+Then the beam fires and sweeps across the field."
 
 [node name="Battlefield" parent="." unique_id=756709753 instance=ExtResource("e2")]
 floor_offset = Vector2(575, 181)

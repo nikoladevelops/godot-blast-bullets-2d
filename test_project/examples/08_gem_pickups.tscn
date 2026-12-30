@@ -60,7 +60,8 @@ radius = 54.0
 script = ExtResource("e1")
 gem = SubResource("BulletPickupData2D_1")
 title = "08  Gem pickups"
-tip = "Press B: every bullet that can hit you becomes a gem (convert_all_bullets_to_pickups). They burst out, a magnet pulls them in, each one chimes and counts."
+tip = "Press B: every bullet that could hit you
+becomes a pickup and flies to your tank."
 
 [node name="Battlefield" parent="." unique_id=1458607466 instance=ExtResource("e2")]
 floor_offset = Vector2(1507, 873)

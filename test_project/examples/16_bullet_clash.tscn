@@ -92,7 +92,8 @@ clash_layer = 4
 [node name="BulletClash" type="Node2D" unique_id=1324968830]
 script = ExtResource("e1")
 title = "16  Bullet clash"
-tip = "Your shots and the sweeping beam cancel the orbs (BulletClash2D: what a bullet is, what it reacts to, what happens to it). Set the Clash group on any spawner; no physics layers needed."
+tip = "Shoot the orbs: your shots wipe them out.
+The sweeping beam cuts through them too."
 
 [node name="Battlefield" parent="." unique_id=2143166285 instance=ExtResource("e2")]
 floor_offset = Vector2(299, 721)

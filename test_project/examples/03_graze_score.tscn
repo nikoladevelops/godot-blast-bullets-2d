@@ -37,7 +37,8 @@ preview_color = Color(0.3, 1, 0.6, 0.5)
 [node name="GrazeScore" type="Node2D" unique_id=1070071599]
 script = ExtResource("e1")
 title = "03  Graze score"
-tip = "Brush past bullets without touching them. The spawner's Graze group draws two rings around you: the outer one scores 5, the inner one 25. Hold Shift to see your hitbox."
+tip = "Let the bullets pass close by without touching you.
+Outer ring: 5 points. Inner ring: 25."
 
 [node name="Battlefield" parent="." unique_id=1910736320 instance=ExtResource("e2")]
 floor_offset = Vector2(1494, 776)

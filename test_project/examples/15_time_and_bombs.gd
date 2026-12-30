@@ -21,7 +21,7 @@ var bullet_time := false
 
 func _ready() -> void:
 	super()
-	hud.set_hint("Q  slow motion      T  tank ignores it      B  bomb      WASD  move      Space  fire")
+	hud.set_hint("Q  slow motion      T  you stay fast      B  bomb      WASD  move      Space  fire")
 	hud.set_counter("tank", "Tank", "slowed with the world")
 	hud.set_counter("time", "Time scale", "1.0")
 	hud.set_counter("cleared", "Bullets bombed", 0)

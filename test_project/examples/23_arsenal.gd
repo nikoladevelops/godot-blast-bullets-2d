@@ -20,7 +20,7 @@ var _names: PackedStringArray
 
 func _ready() -> void:
 	super()
-	hud.set_hint("WASD  move      Space / click  fire      Q / E  weapon      C  paint it      X  own colors      T  give it to the towers")
+	hud.set_hint("Space / click  fire      Q / E  weapon      C  paint it      X  own colors      T  to the towers")
 	_names = gun.weapon_names()
 	choose(_names.find("Flamethrower"))
 	for i in towers.size():

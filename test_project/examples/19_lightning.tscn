@@ -47,7 +47,8 @@ looks = SubResource("looks")
 strike = SubResource("strike")
 thunder = ExtResource("e8")
 title = "19  Lightning"
-tip = "Any laser becomes an electric arc with a LaserLightning2D in its data. The coil's arc jumps from tank to tank (Chain Jumps); a click calls one down from the sky (strike_lightning). Q / E, T and 1-9 go through the ready-made shapes, textures and colors."
+tip = "Watch the arc jump from tank to tank.
+Click anywhere: a strike comes down there."
 
 [node name="Battlefield" parent="." unique_id=1294910073 instance=ExtResource("e2")]
 floor_offset = Vector2(614, 472)

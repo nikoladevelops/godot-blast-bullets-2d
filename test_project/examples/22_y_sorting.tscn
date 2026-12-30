@@ -96,7 +96,8 @@ y_sort_offset = 30.0
 script = ExtResource("e1")
 player_path = NodePath("Field/Soldier")
 title = "22  Y-Sorting"
-tip = "Top-down worlds: every shot passes behind what stands in front of it. The Field has Y Sort Enabled on, the factory's Y-Sorting group names it. Napalm, darts, their sparks and the arc (cut where it passes a trunk) are sorted by the ground below them (Y Sort Offset). Tab shows it without."
+tip = "Walk behind the trees and shoot: the shots pass
+behind them too. Tab shows it without."
 
 [node name="Battlefield" parent="." unique_id=1955699128 instance=ExtResource("e2")]
 floor_offset = Vector2(929, 223)

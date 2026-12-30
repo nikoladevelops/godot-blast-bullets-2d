@@ -85,7 +85,8 @@ stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_7"), SubReso
 [node name="Split" type="Node2D" unique_id=1742026794]
 script = ExtResource("e1")
 title = "05  Split"
-tip = "The Splitting group of Turret/Spawner: each big orb bursts into a ring of 8 after 0.9 s, and each of those splits into a fan of 3 when its life ends."
+tip = "Watch one big orb: it bursts into eight,
+and each of those into three. Find the gap."
 
 [node name="Battlefield" parent="." unique_id=92144172 instance=ExtResource("e2")]
 floor_offset = Vector2(1192, 1122)

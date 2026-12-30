@@ -24,7 +24,8 @@ radius = 30.0
 [node name="StressTest" type="Node2D" unique_id=1002776688]
 script = ExtResource("e1")
 title = "Stress test"
-tip = "How many bullets hold a steady frame rate here? G ramps the load up until it drops. C shows the collision shapes."
+tip = "Press G: the load grows until the frame rate drops.
+How many bullets does your computer hold?"
 
 [node name="Battlefield" parent="." unique_id=1426713616 instance=ExtResource("e2")]
 floor_offset = Vector2(338, 1012)

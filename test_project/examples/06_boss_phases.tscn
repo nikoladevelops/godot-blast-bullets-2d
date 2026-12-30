@@ -35,7 +35,8 @@ radius = 58.0
 [node name="BossPhases" type="Node2D" unique_id=1245299020]
 script = ExtResource("e1")
 title = "06  Boss phases"
-tip = "Shoot the boss: below half health it trades its ring for a fast double spiral. The boss is a BulletSpawner2D with a sprite and a hurtbox as children."
+tip = "Shoot the bomber.
+At half health its rings become a fast double spiral."
 
 [node name="Battlefield" parent="." unique_id=401498897 instance=ExtResource("e2")]
 floor_offset = Vector2(273, 527)

@@ -71,7 +71,8 @@ min_interval_sec = 0.04
 [node name="BounceAndSound" type="Node2D" unique_id=1656460776]
 script = ExtResource("e1")
 title = "12  Bounce and sound"
-tip = "Bullets ricochet off the walls up to 3 times (Bounce and Ricochet group of the spawn data). Sparks and sounds use the On Bounce trigger; the mixer keeps many bounces from stacking. The Clash group makes the rings bounce off each other too."
+tip = "Watch the rings bounce off the walls, up to three times,
+and off each other."
 
 [node name="Battlefield" parent="." unique_id=118239031 instance=ExtResource("e2")]
 floor_offset = Vector2(903, 29)

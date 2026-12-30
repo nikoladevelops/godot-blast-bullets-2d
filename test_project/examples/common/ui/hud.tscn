@@ -105,17 +105,15 @@ theme_override_constants/separation = 2
 
 [node name="TipPanel" type="PanelContainer" parent="Root/BottomLeft" unique_id=1573639635]
 visible = false
-custom_minimum_size = Vector2(430, 0)
+size_flags_horizontal = 0
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hud_plate")
 
 [node name="Tip" type="Label" parent="Root/BottomLeft/TipPanel" unique_id=1577629427]
-custom_minimum_size = Vector2(408, 0)
 layout_mode = 2
 theme_type_variation = &"HUDLabel"
 theme_override_font_sizes/font_size = 16
-autowrap_mode = 3
 
 [node name="WeaponBar" type="HBoxContainer" parent="Root" unique_id=2017119887]
 layout_mode = 1

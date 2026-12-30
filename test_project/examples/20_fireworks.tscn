@@ -120,7 +120,8 @@ collision_shape = SubResource("dot")
 [node name="Fireworks" type="Node2D" unique_id=1921479569]
 script = ExtResource("script")
 title = "20  Fireworks"
-tip = "Shape Burst: a pattern that grows and stays itself. Every rocket is one bullet whose emitter fires the spawner below it: Shape Burst on Grow, from a Start Scale of 0. The sunflower on the right is set to Shrink: it closes into its middle."
+tip = "Click: a rocket flies there and bursts into a picture.
+Every spark of it is a bullet."
 
 [node name="Battlefield" parent="." unique_id=1647130577 instance=ExtResource("sky")]
 floor_offset = Vector2(1231, 1413)

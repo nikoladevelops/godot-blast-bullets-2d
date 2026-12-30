@@ -31,7 +31,8 @@ collision_shape = SubResource("CircleShape2D_2")
 [node name="TimeAndBombs" type="Node2D" unique_id=1334424744]
 script = ExtResource("e1")
 title = "15  Time and bombs"
-tip = "Hold Q for slow motion: BulletFactory2D.time_scale slows bullets AND every spawner (yours too); T lets your tank ignore it. B clears the bullets around you (clear_bullets_in_circle). The dashed frame is the factory's Despawn Bounds: bullets that leave it are removed."
+tip = "Hold Q: the world is slow. Press T: only you are fast.
+B clears the bullets around you."
 
 [node name="Battlefield" parent="." unique_id=1157886903 instance=ExtResource("e2")]
 floor_offset = Vector2(1218, 1316)
