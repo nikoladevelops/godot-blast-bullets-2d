@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://bnn33bqtym55"]
+
+[ext_resource type="PackedScene" uid="uid://btqk4dhrj4p4" path="res://shared/live_inspector/rows/property_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://bbotdrutta4c" path="res://shared/live_inspector/rows/read_only_row.gd" id="script"]
+
+[node name="ReadOnlyRow" instance=ExtResource("row")]
+script = ExtResource("script")
+
+[node name="Value" type="Label" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+clip_text = true

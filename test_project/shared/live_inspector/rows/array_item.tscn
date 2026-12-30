@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://bet8tg22mih0"]
+
+[ext_resource type="Script" uid="uid://bg8pmmvws8ap" path="res://shared/live_inspector/rows/array_item.gd" id="script"]
+
+[node name="ArrayItem" type="HBoxContainer"]
+script = ExtResource("script")
+
+[node name="Open" type="Button" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+
+[node name="Remove" type="Button" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "x"
+
+[connection signal="pressed" from="Open" to="." method="_on_open_pressed"]
+[connection signal="pressed" from="Remove" to="." method="_on_remove_pressed"]

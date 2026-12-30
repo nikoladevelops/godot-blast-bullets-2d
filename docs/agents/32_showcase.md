@@ -37,8 +37,9 @@ Facts learned building it:
   tower orbits the tower itself: Homing Node Path + Orbiting).
 - GDScript: a typed read of a freed object (`var o: Object = arr.back()`) is a script error,
   every frame: read it untyped and test `is_instance_valid` (the live inspector spammed it when
-  the spawner it showed died). The inspector's panel is `live_inspector.tscn`; only the property
-  rows are built in code (from `get_property_list()`). A gameplay marathon (every launcher scene,
+  the spawner it showed died). The inspector's window is `live_inspector.tscn`; every kind
+  of row is a scene in `live_inspector/rows/` that inherits `property_row.tscn` (which type gets which row:
+  `row_scenes.gd`), instanced per entry of `get_property_list()`. A gameplay marathon (every launcher scene,
   random input, deaths through `die()`, scene swaps inside hit handlers) found it; freeing nodes a
   game script holds (a boss's phase node) is a harness mistake, not a bug.
 - GDScript: `const S := BulletSpawner2D` is not a constant expression, a

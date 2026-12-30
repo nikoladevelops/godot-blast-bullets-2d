@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://bob3tg8ff0bh"]
+
+[ext_resource type="PackedScene" uid="uid://btqk4dhrj4p4" path="res://shared/live_inspector/rows/property_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://b1t0syjtc83v" path="res://shared/live_inspector/rows/enum_row.gd" id="script"]
+
+[node name="EnumRow" instance=ExtResource("row")]
+script = ExtResource("script")
+
+[node name="Choices" type="OptionButton" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+clip_text = true
+
+[connection signal="item_selected" from="Choices" to="." method="_on_choices_item_selected"]

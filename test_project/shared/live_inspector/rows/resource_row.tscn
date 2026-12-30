@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://bx7xyj47x4gh"]
+
+[ext_resource type="PackedScene" uid="uid://btqk4dhrj4p4" path="res://shared/live_inspector/rows/property_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://bvunhw6njyl6" path="res://shared/live_inspector/rows/resource_row.gd" id="script"]
+
+[node name="ResourceRow" instance=ExtResource("row")]
+script = ExtResource("script")
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Open" type="Button" parent="Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+clip_text = true
+
+[node name="Clear" type="Button" parent="Buttons"]
+tooltip_text = "Set to null"
+layout_mode = 2
+focus_mode = 0
+text = "x"
+
+[connection signal="pressed" from="Buttons/Open" to="." method="_on_open_pressed"]
+[connection signal="pressed" from="Buttons/Clear" to="." method="write" binds= [null]]

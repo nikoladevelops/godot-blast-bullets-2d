@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://bjsx7urmma1w"]
+
+[ext_resource type="Script" uid="uid://bh7ppoixfmmb" path="res://shared/live_inspector/rows/group.gd" id="script"]
+
+[node name="Group" type="VBoxContainer"]
+theme_override_constants/separation = 2
+script = ExtResource("script")
+
+[node name="Header" type="Button" parent="."]
+layout_mode = 2
+focus_mode = 0
+alignment = 0
+
+[node name="Rows" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[connection signal="pressed" from="Header" to="." method="_on_header_pressed"]

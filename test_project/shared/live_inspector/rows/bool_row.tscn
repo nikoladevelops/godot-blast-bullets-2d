@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://ba5prs433wcn"]
+
+[ext_resource type="PackedScene" uid="uid://btqk4dhrj4p4" path="res://shared/live_inspector/rows/property_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://bavjao4gbtpn" path="res://shared/live_inspector/rows/bool_row.gd" id="script"]
+
+[node name="BoolRow" instance=ExtResource("row")]
+script = ExtResource("script")
+
+[node name="Box" type="CheckBox" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+
+[connection signal="toggled" from="Box" to="." method="write"]

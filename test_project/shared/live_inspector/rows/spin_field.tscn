@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://b0b6fkg7nhb8"]
+
+[ext_resource type="Script" uid="uid://bwuo43mhm1sp" path="res://shared/live_inspector/rows/spin_field.gd" id="script"]
+
+[node name="SpinField" type="SpinBox"]
+custom_minimum_size = Vector2(80, 0)
+allow_greater = true
+allow_lesser = true
+select_all_on_focus = true
+script = ExtResource("script")

@@ -104,8 +104,13 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 15
 autowrap_mode = 3
 
+[node name="Refresh" type="Timer" parent="."]
+wait_time = 0.25
+autostart = true
+
 [connection signal="pressed" from="Toggle" to="." method="_on_toggle_pressed"]
 [connection signal="item_selected" from="Panel/Rows/PickRow/Picker" to="." method="_open_target"]
 [connection signal="pressed" from="Panel/Rows/PickRow/Rescan" to="." method="_on_rescan_pressed"]
 [connection signal="pressed" from="Panel/Rows/Nav/Back" to="." method="_go_back"]
 [connection signal="text_changed" from="Panel/Rows/Search" to="." method="_on_search_text_changed"]
+[connection signal="timeout" from="Refresh" to="." method="_on_refresh_timeout"]

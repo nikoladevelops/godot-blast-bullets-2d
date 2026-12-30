@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://byr088u7nt50"]
+
+[ext_resource type="PackedScene" uid="uid://btqk4dhrj4p4" path="res://shared/live_inspector/rows/property_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://bapjjv52i1dh" path="res://shared/live_inspector/rows/text_row.gd" id="script"]
+
+[node name="TextRow" instance=ExtResource("row")]
+script = ExtResource("script")
+
+[node name="Text" type="LineEdit" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[connection signal="focus_exited" from="Text" to="." method="_on_text_focus_exited"]
+[connection signal="text_submitted" from="Text" to="." method="_on_text_submitted"]

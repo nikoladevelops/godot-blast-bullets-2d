@@ -1,0 +1,5 @@
+[gd_scene format=3 uid="uid://bxq763mdu0so"]
+
+[node name="SubgroupTitle" type="Label"]
+modulate = Color(0.83, 0.81, 0.66, 1)
+theme_override_font_sizes/font_size = 15

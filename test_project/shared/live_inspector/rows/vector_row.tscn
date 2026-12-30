@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://bxf5cv7ai7n0"]
+
+[ext_resource type="PackedScene" uid="uid://btqk4dhrj4p4" path="res://shared/live_inspector/rows/property_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://bdorqb0htk4c" path="res://shared/live_inspector/rows/vector_row.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b0b6fkg7nhb8" path="res://shared/live_inspector/rows/spin_field.tscn" id="field"]
+
+[node name="VectorRow" instance=ExtResource("row")]
+script = ExtResource("script")
+
+[node name="Fields" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="X" parent="Fields" instance=ExtResource("field")]
+layout_mode = 2
+
+[node name="Y" parent="Fields" instance=ExtResource("field")]
+layout_mode = 2
+
+[connection signal="value_changed" from="Fields/X" to="." method="_on_field_value_changed"]
+[connection signal="value_changed" from="Fields/Y" to="." method="_on_field_value_changed"]

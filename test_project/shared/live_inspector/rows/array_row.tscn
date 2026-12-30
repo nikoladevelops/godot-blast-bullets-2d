@@ -1,0 +1,30 @@
+[gd_scene format=3 uid="uid://bqdtyfq038i1"]
+
+[ext_resource type="PackedScene" uid="uid://btqk4dhrj4p4" path="res://shared/live_inspector/rows/property_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://bcw5a2ajiwq3" path="res://shared/live_inspector/rows/array_row.gd" id="script"]
+
+[node name="ArrayRow" instance=ExtResource("row")]
+script = ExtResource("script")
+
+[node name="Lines" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Head" type="HBoxContainer" parent="Lines"]
+layout_mode = 2
+
+[node name="Count" type="Label" parent="Lines/Head"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "0 items"
+
+[node name="Add" type="Button" parent="Lines/Head"]
+layout_mode = 2
+focus_mode = 0
+clip_text = true
+
+[node name="Items" type="VBoxContainer" parent="Lines"]
+layout_mode = 2
+
+[connection signal="pressed" from="Lines/Head/Add" to="." method="_on_add_pressed"]

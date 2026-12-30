@@ -1,0 +1,4 @@
+[gd_scene format=3 uid="uid://btjaclhes15y"]
+
+[node name="ArrayValue" type="Label"]
+theme_override_font_sizes/font_size = 15

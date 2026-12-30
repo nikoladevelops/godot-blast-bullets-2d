@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bkm6ad010qb3"]
+
+[ext_resource type="Script" uid="uid://brqjldpjkhdb" path="res://shared/live_inspector/rows/action_list.gd" id="script"]
+
+[node name="ActionList" type="HFlowContainer"]
+script = ExtResource("script")
