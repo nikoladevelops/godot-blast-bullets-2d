@@ -178,3 +178,32 @@ func test_fire_from_an_invulnerable_player_can_hurt_an_actor() -> void:
 	await idle(24)
 	assert_eq(a.health, a.max_health - 1.0)
 	assert_eq(p.health, p.max_health)
+
+
+func test_a_script_that_ends_the_player_while_it_moves() -> void:
+	var script := GDScript.new()
+	script.source_code = "extends BulletPlayer2D\nvar how := 0\nfunc _init():\n\tset_notify_local_transform(true)\nfunc _notification(what):\n\tif what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:\n\t\tif how == 1:\n\t\t\tfree()\n\t\telif how == 2:\n\t\t\tqueue_free()\n\t\telif how == 3:\n\t\t\tget_parent().remove_child(self)\n"
+	script.reload()
+	for respawn in [false, true]:
+		for how in [1, 2, 3]:
+			var p := BulletPlayer2D.new()
+			p.set_script(script)
+			p.stays_on_screen = false
+			p.use_default_keys = false
+			p.respawn_sec = 0.0
+			var back := []
+			p.respawned.connect(func(): back.append(1))
+			add_child(p)
+			await idle(2)
+			p.position = Vector2(50, 0)
+			p.set("how", how)
+			if respawn:
+				p.kill()
+			else:
+				Input.action_press(&"ui_right")
+			await idle(3)
+			Input.action_release(&"ui_right")
+			assert_eq(is_instance_valid(p), how == 3)
+			assert_eq(back, [], "it does not come back once it is gone")
+			if is_instance_valid(p):
+				p.free()

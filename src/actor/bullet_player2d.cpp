@@ -139,6 +139,7 @@ void BulletPlayer2D::read_controls(double delta) {
 	}
 	pressed = down;
 	firing = settings.fire_mode == FIRE_TOGGLE ? toggled : down;
+	const uint64_t id = get_instance_id();
 	const Vector2 here = get_global_position();
 	Vector2 pos = here;
 	if (settings.move_mode != MOVE_NONE) {
@@ -159,7 +160,7 @@ void BulletPlayer2D::read_controls(double delta) {
 	if (pos != here && pos.is_finite()) {
 		set_global_position(pos);
 	}
-	if (!goes_on() || dead) {
+	if (user_code_freed2d(this, id) || !goes_on() || dead) {
 		return;
 	}
 	Vector2 at = pos;
@@ -212,18 +213,19 @@ bool BulletPlayer2D::run_character(double delta, double slowed) {
 			return true;
 		}
 		waiting = false;
+		const uint64_t id = get_instance_id();
 		if (settings.clears_bullets_on_respawn) {
 			if (auto *factory = get_bullet_factory()) {
 				factory->clear_active_bullets({}, get_collision_layer());
 			}
-			if (!goes_on() || !dead) {
+			if (user_code_freed2d(this, id) || !goes_on() || !dead) {
 				return false;
 			}
 		}
 		if (settings.respawn_place == RESPAWN_START) {
 			set_global_position(start);
 		}
-		if (!goes_on() || !dead) {
+		if (user_code_freed2d(this, id) || !goes_on() || !dead) {
 			return false;
 		}
 		revive(0);
@@ -245,7 +247,8 @@ bool BulletPlayer2D::run_character(double delta, double slowed) {
 	if (settings.aim == AIM_NEAREST_TARGET && (!track_target(slowed) || dead || !goes_on())) {
 		return false;
 	}
+	const uint64_t id = get_instance_id();
 	read_controls(slowed);
-	return goes_on();
+	return !user_code_freed2d(this, id) && goes_on();
 }
 } // namespace BlastBullets2D
