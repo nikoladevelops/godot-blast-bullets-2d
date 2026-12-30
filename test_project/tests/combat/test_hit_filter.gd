@@ -167,3 +167,63 @@ func test_bullets_ask_it_too() -> void:
 	factory.spawn_volley(data)
 	await idle(20)
 	assert_eq(h.health, 80.0)
+
+
+func test_overflowing_damage_stays_finite_and_lethal() -> void:
+	var h := _box(100.0)
+	h.damage_taken_scale = 2.0
+	h.hit_filter = func(_amount: float, _source: Object) -> float: return 1.0e308
+	watch_signals(h)
+	assert_eq(h.take_damage(5.0, self), 100.0, "filter * damage_taken_scale overflow stays lethal")
+	assert_true(h.is_dead())
+	assert_eq(h.health, 0.0)
+	assert_signal_emitted_with_parameters(h, "damaged", [100.0, self])
+
+	var immune := _box(50.0)
+	immune.position = Vector2(-500, 0)
+	immune.damage_taken_scale = 0.0
+	immune.hit_filter = func(_amount: float, _source: Object) -> float: return 1.0e308
+	assert_eq(immune.take_damage(5.0, self), 0.0, "zero scale still blocks huge damage")
+	assert_false(immune.is_dead())
+
+	var amp_target := _box(50.0)
+	amp_target.damage_taken_scale = 1.0e38
+	var amp := BulletStatus2D.new()
+	amp.status_name = &"amp"
+	amp.duration_sec = 0.0
+	amp.max_stacks = 8
+	amp.damage_taken_scale = 1.0e38
+	for _i in range(8):
+		amp_target.add_status(amp)
+	assert_true(is_finite(amp_target.get_damage_taken_now()), "damage_taken_now stays finite on scale overflow")
+	assert_eq(amp_target.take_damage(1.0e38, self), 50.0, "scale overflow still kills")
+	assert_true(amp_target.is_dead())
+
+	var bullet_target := _box(100.0)
+	bullet_target.position = Vector2(60, 0)
+	handle_events(factory)
+	await idle(3)
+	var data := H.make_volley_data(1, 600.0, 30.0)
+	data.collision_mask = 1
+	data.damage = 20.0
+	var volley := factory.spawn_volley(data)
+	volley.set_damage_scale(1.0e38)
+	await idle(20)
+	assert_true(bullet_target.is_dead(), "bullet damage * damage_scale past real_t max stays lethal")
+
+	var blast_target := _box(50.0)
+	blast_target.position = Vector2(500, 0)
+	blast_target.damage_taken_scale = 2.0
+	blast_target.hit_filter = func(_amount: float, _source: Object) -> float: return 1.0e308
+	await idle(3)
+	var e := BulletExplosion2D.new()
+	e.damage = 1.0e38
+	e.radius = 60.0
+	e.damage_falloff = 0.0
+	var blast_damages: Array = []
+	factory.explosion_hit.connect(func(_t: Object, _e: BulletExplosion2D, _at: Vector2, dmg: float) -> void: blast_damages.append(dmg))
+	factory.explode(e, Vector2(500, 0))
+	await idle(1)
+	assert_true(blast_target.is_dead(), "overflowing explosion stays lethal")
+	assert_eq(blast_damages.size(), 1)
+	assert_true(is_finite(blast_damages[0]), "explosion_hit damage stays finite")

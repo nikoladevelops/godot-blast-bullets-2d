@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 using namespace godot;
@@ -100,7 +101,12 @@ void StatusStack2D::advance(double delta, Tick &r_tick) {
 			const double due_sec = ends_now ? now - one.damage_paid_sec : whole;
 			if (due_sec > 0.0) {
 				one.damage_paid_sec += due_sec;
-				r_tick.damage.push_back({ one.status, s.damage_per_sec * due_sec * one.stacks * one.strength, one.source_id });
+				double amount = 0.0;
+				if (one.strength > 0.0) {
+					const double raw = s.damage_per_sec * due_sec * one.stacks * one.strength;
+					amount = std::isfinite(raw) ? raw : (s.damage_per_sec > 0.0 ? std::numeric_limits<double>::max() : -std::numeric_limits<double>::max());
+				}
+				r_tick.damage.push_back({ one.status, amount, one.source_id });
 			}
 		} else {
 			one.damage_paid_sec = now;

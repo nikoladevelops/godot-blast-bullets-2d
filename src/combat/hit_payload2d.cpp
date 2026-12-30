@@ -4,6 +4,9 @@
 #include "combat/bullet_hurtbox2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
+#include <cmath>
+#include <limits>
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -15,8 +18,12 @@ HitPayload2D &HitPayload2D::operator=(const HitPayload2D &other) = default;
 HitPayload2D::~HitPayload2D() = default;
 
 void HitPayload2D::deal_to(BulletHurtbox2D &target, double scale, uint64_t source_id) const {
-	const double dealt = damage * scale;
-	target.take_hit(is_finite_real2d(dealt) ? dealt : damage, hit_statuses, scale, source_id);
+	double dealt = 0.0;
+	if (damage > 0.0 && scale > 0.0) {
+		const double raw = damage * scale;
+		dealt = std::isfinite(raw) ? raw : std::numeric_limits<double>::max();
+	}
+	target.take_hit(dealt, hit_statuses, scale, source_id);
 }
 
 void HitPayload2D::explode(BulletFactory2D &factory, const Vector2 &at, double rotation, double scale, uint32_t mask, uint64_t source_id, bool gun_mask, const Variant &custom_data) const {

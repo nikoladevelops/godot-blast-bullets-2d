@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace godot;
 
@@ -414,12 +415,27 @@ void BulletHurtbox2D::make_invulnerable(double duration_sec) {
 	invulnerable_left = std::max(invulnerable_left, duration_sec);
 }
 
+double BulletHurtbox2D::get_damage_taken_now() const {
+	const double base = hurtbox.damage_taken_scale;
+	const double mod = carrier.stack.damage_taken_scale();
+	if (!(base > 0.0) || !(mod > 0.0)) {
+		return 0.0;
+	}
+	const double product = base * mod;
+	return std::isfinite(product) ? product : std::numeric_limits<double>::max();
+}
+
 double BulletHurtbox2D::hurt(double amount, uint64_t source_id, bool is_hit) {
 	if (dead || !(amount > 0.0) || (is_hit && invulnerable_left > 0.0)) {
 		return 0.0;
 	}
-	const double due = amount * get_damage_taken_now();
-	if (!(due > 0.0) || !std::isfinite(due)) {
+	const double scale = get_damage_taken_now();
+	if (!(scale > 0.0)) {
+		return 0.0;
+	}
+	const double raw = amount * scale;
+	const double due = std::isfinite(raw) ? raw : std::numeric_limits<double>::max();
+	if (!(due > 0.0)) {
 		return 0.0;
 	}
 	const double took = std::min(due, health);

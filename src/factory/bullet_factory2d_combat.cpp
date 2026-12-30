@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace godot;
 
@@ -286,7 +287,11 @@ bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive
 				continue;
 			}
 			const double share = 1.0 - settings.damage_falloff * std::clamp(target.away / reach, 0.0, 1.0);
-			const double damage = settings.damage * share * call.damage_scale;
+			double damage = 0.0;
+			if (settings.damage > 0.0 && share > 0.0 && call.damage_scale > 0.0) {
+				const double raw = settings.damage * share * call.damage_scale;
+				damage = std::isfinite(raw) ? raw : std::numeric_limits<double>::max();
+			}
 			++combat_stats.targets_hit;
 			emit_on2d(this, "explosion_hit", Variant(node), call.explosion, call.position, damage);
 			if (!sweep_may_continue(alive) || !is_inside_tree()) {

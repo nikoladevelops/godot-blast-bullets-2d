@@ -131,7 +131,7 @@ public:
 	// What its statuses come to: for a script that moves it.
 	double get_speed_scale() const { return carrier.stack.speed_scale(); }
 	double get_fire_rate_scale() const { return carrier.stack.fire_rate_scale(); }
-	double get_damage_taken_now() const { return hurtbox.damage_taken_scale * carrier.stack.damage_taken_scale(); }
+	double get_damage_taken_now() const;
 
 	Node *get_body() const;
 	BulletFactory2D *get_bullet_factory() const; // the one of its world
