@@ -41,14 +41,19 @@ public:
 		bool reaches(double x, double y, double pad) const { return x >= x0 - pad && x <= x1 + pad && y >= y0 - pad && y <= y1 + pad; }
 	};
 	Box get_box() const;
-	// How far a place is from the shape, 0 on it (a scaled circle counts as
-	// round, points in no useful order as their box).
+	// How far a place is from the shape, 0 on it (points in no useful order
+	// count as their box).
 	double distance_to(double x, double y) const;
+	// Exact Euclidean distance from (x, y) to a circle of `radius` transformed
+	// by `at` (0 inside). Fast path for uniform scale.
+	static double circle_distance(const Transform2D &at, double radius, double x, double y);
 
 private:
 	enum Kind {
 		KIND_ANYWHERE, // a shape type nobody knows: every cell
 		KIND_CONVEX, // one point, a line, or a convex polygon in order
+		KIND_ELLIPSE, // a circle under `at` (points[0] is its center)
+		KIND_CAPSULE, // a capsule under `at` (points[0..1] are segment ends; [2..5] its box when skewed)
 		KIND_CLOUD, // points in no useful order: their box
 		KIND_SEGMENTS, // pairs of points
 		KIND_HALF_PLANE, // solid below points[0] + normal
@@ -57,11 +62,28 @@ private:
 		double x = 0.0;
 		double y = 0.0;
 	};
+	struct Ellipse {
+		double major = 0.0;
+		double minor = 0.0;
+		double ux = 1.0;
+		double uy = 0.0;
+		double pad_x = 0.0;
+		double pad_y = 0.0;
+		bool uniform = true;
+
+		static Ellipse from(const Transform2D &at, double radius);
+		double distance_to(double dx, double dy) const;
+	};
 
 	Kind kind = KIND_ANYWHERE;
 	std::vector<Point> points;
-	double round_x = 0.0; // the round border of a circle or a capsule
+	double round_x = 0.0; // the round border of a circle or a capsule (for painting / box)
 	double round_y = 0.0;
+	Ellipse ellipse;
+	Transform2D capsule_at;
+	double capsule_radius = 0.0;
+	double capsule_half = 0.0;
+	bool capsule_skewed = false;
 	Point normal;
 
 	void add(const Transform2D &at, const Vector2 &point);
@@ -70,6 +92,7 @@ private:
 	bool is_convex() const;
 	static void paint_convex(const Grid &grid, const Point *p, int count, double pad_x, double pad_y);
 	static void paint_box(const Grid &grid, double x0, double y0, double x1, double y1);
+	void paint_ellipse(const Grid &grid, double pad) const;
 	void paint_half_plane(const Grid &grid, double pad) const;
 };
 

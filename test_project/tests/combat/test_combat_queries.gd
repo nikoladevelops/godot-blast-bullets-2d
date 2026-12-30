@@ -165,3 +165,90 @@ func test_refused_arguments() -> void:
 		expect_error_sequence([nearest])
 	assert_null(factory.get_nearest_hurtbox(Vector2.ZERO, 1 << 32))
 	expect_error_sequence(["BulletFactory2D.get_nearest_hurtbox" + layers])
+
+
+func test_rotated_non_uniform_circle_and_capsule_match_exact_shape() -> void:
+	# Own-shape circle: r=20, scale=(2, 1), rot=PI/4 -> major=40 along 45 deg, minor=20 along 135 deg.
+	var own := _box(Vector2.ZERO, 20.0)
+	own.scale = Vector2(2.0, 1.0)
+	own.rotation = PI * 0.25
+
+	# CollisionShape2D circle with the same rotated non-uniform scale at (400, 0).
+	var circle_shape := CircleShape2D.new()
+	circle_shape.radius = 20.0
+	var shaped_circle := _box(Vector2(400, 0))
+	var cs_circle := CollisionShape2D.new()
+	cs_circle.shape = circle_shape
+	shaped_circle.add_child(cs_circle)
+	shaped_circle.scale = Vector2(2.0, 1.0)
+	shaped_circle.rotation = PI * 0.25
+
+	# Capsule: r=10, height=60 (half=20), scale=(1, 2), rot=PI/4
+	# Local X (45 deg): width = 10; local Y (135 deg): length = 2 * (20 + 10) = 60.
+	var cap_shape := CapsuleShape2D.new()
+	cap_shape.radius = 10.0
+	cap_shape.height = 60.0
+	var shaped_cap := _box(Vector2(800, 0))
+	var cs_cap := CollisionShape2D.new()
+	cs_cap.shape = cap_shape
+	shaped_cap.add_child(cs_cap)
+	shaped_cap.scale = Vector2(1.0, 2.0)
+	shaped_cap.rotation = PI * 0.25
+
+	# Skewed capsule: r=10, height=60, scale=(2, 1), skew=0.5 at (1200, 0).
+	var skewed_cap := _box(Vector2(1200, 0))
+	var cs_skew := CollisionShape2D.new()
+	cs_skew.shape = cap_shape
+	skewed_cap.add_child(cs_skew)
+	skewed_cap.transform = Transform2D(0.0, Vector2(2.0, 1.0), 0.5, Vector2(1200, 0))
+
+	await idle(2)
+
+	var d45 := Vector2(cos(PI * 0.25), sin(PI * 0.25))
+	var d135 := Vector2(-sin(PI * 0.25), cos(PI * 0.25))
+	var blast := BulletExplosion2D.new()
+	blast.radius = 1.0
+	blast.damage = 1.0
+	var hit_list: Array = []
+	factory.explosion_hit.connect(func(target: Object, _e: BulletExplosion2D, _at: Vector2, _d: float) -> void: hit_list.append(target))
+
+	var check_point := func(label: String, pt: Vector2, expected: BulletHurtbox2D) -> void:
+		var in_circle := Array(factory.get_hurtboxes_in_circle(pt, 1.0))
+		var nearest := factory.get_nearest_hurtbox(pt, 0, 1.0)
+		hit_list.clear()
+		factory.explode(blast, pt)
+		await idle(1)
+		if expected != null:
+			assert_eq(in_circle, [expected], label + ": get_hurtboxes_in_circle")
+			assert_same(nearest, expected, label + ": get_nearest_hurtbox")
+			assert_eq(hit_list, [expected], label + ": explode")
+		else:
+			assert_eq(in_circle, [], label + ": get_hurtboxes_in_circle")
+			assert_null(nearest, label + ": get_nearest_hurtbox")
+			assert_eq(hit_list, [], label + ": explode")
+
+	# Own circle: major=40 along 45 deg, minor=20 along 135 deg
+	await check_point.call("own_major_in", d45 * 36.0, own)
+	await check_point.call("own_major_out", d45 * 43.0, null)
+	await check_point.call("own_minor_in", d135 * 18.0, own)
+	await check_point.call("own_minor_out", d135 * 26.0, null)
+	# Off-axis 0 deg: exact ellipse boundary is 25.30 (old circle approximation said 31.62)
+	await check_point.call("own_0deg_in", Vector2(24.0, 0.0), own)
+	await check_point.call("own_0deg_out", Vector2(28.0, 0.0), null)
+
+	# CollisionShape2D circle: same geometry shifted to (400, 0)
+	await check_point.call("cs_circle_major_in", Vector2(400, 0) + d45 * 36.0, shaped_circle)
+	await check_point.call("cs_circle_minor_out", Vector2(400, 0) + d135 * 26.0, null)
+	await check_point.call("cs_circle_0deg_out", Vector2(428, 0), null)
+
+	# Capsule: local X (45 deg) reach=10, local Y (135 deg) reach=60
+	await check_point.call("cap_tip_in", Vector2(800, 0) + d135 * 58.0, shaped_cap)
+	await check_point.call("cap_tip_out", Vector2(800, 0) + d135 * 63.0, null)
+	await check_point.call("cap_side_in", Vector2(800, 0) + d45 * 8.0, shaped_cap)
+	await check_point.call("cap_side_out", Vector2(800, 0) + d45 * 13.0, null)
+
+	# Skewed capsule: col0=(2,0), col1=(-sin0.5, cos0.5)=(-0.479, 0.878)
+	# Tip at local (0, 30) -> world (-14.38, 26.33); opposite corner (+15, +26) is inside AABB but outside capsule.
+	await check_point.call("skew_cap_tip_in", Vector2(1200, 0) + Vector2(-13.5, 25.0), skewed_cap)
+	await check_point.call("skew_cap_box_corner_out", Vector2(1200, 0) + Vector2(15.0, 26.0), null)
+

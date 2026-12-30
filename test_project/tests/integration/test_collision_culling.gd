@@ -1309,3 +1309,41 @@ func test_a_factory_culls_by_default_once_there_are_many_bullets() -> void:
 	make_area(few.get_bullet_transform(0).origin, Vector2(6, 6), 8)
 	await idle(4)
 	assert_signal_emit_count(fresh, "area_entered", 2, "one bullet of each volley hits what appears on them")
+
+
+func test_culling_paints_rotated_non_uniform_circle_reach() -> void:
+	var target := Area2D.new()
+	target.collision_layer = 2
+	var cs := CollisionShape2D.new()
+	cs.shape = H.make_circle_shape(200.0)
+	target.add_child(cs)
+	target.scale = Vector2(2.0, 1.0)
+	target.rotation = PI * 0.25
+	add(target)
+
+	var plain := BulletFactory2D.new()
+	plain.collision_culling_enabled = false
+	add(plain)
+	var culled := BulletFactory2D.new()
+	culled.collision_culling_enabled = true
+	culled.collision_culling_min_bullets = 10
+	culled.collision_culling_margin = 0.0
+	add(culled)
+
+	var hits := { plain: 0, culled: 0 }
+	plain.area_entered.connect(func(_a: Area2D, _v: BulletVolley2D, _i: int) -> void: hits[plain] += 1)
+	culled.area_entered.connect(func(_a: Area2D, _v: BulletVolley2D, _i: int) -> void: hits[culled] += 1)
+
+	var xfs: Array[Transform2D] = [Transform2D(0.0, Vector2(340.0, 140.0))]
+	for i in 60:
+		xfs.append(Transform2D(0.0, Vector2(2000.0 + i * 20.0, 2000.0)))
+	var d := H.make_volley_data(xfs.size(), 0.0, 2.0)
+	d.collision_mask = 2
+	d.collision_shape = H.make_circle_shape(1.0)
+	d.transforms = xfs
+	plain.spawn_volley(d)
+	culled.spawn_volley(d)
+	await idle(4)
+	assert_eq(hits[plain], 1, "uncullled Godot physics hits at (340, 140)")
+	assert_eq(hits[culled], 1, "culled factory also wakes and hits at (340, 140)")
+

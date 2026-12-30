@@ -343,9 +343,7 @@ double BulletHurtbox2D::distance_from(const Vector2 &place, double reach, uint32
 	const RID rid = get_rid();
 	double away = INFINITY;
 	if (own_shape != UINT32_MAX) {
-		const double wide = std::max(std::hypot((double)stands.columns[0].x, (double)stands.columns[1].x), std::hypot((double)stands.columns[0].y, (double)stands.columns[1].y));
-		const Vector2 &at = stands.columns[2];
-		away = std::max(0.0, std::hypot((double)place.x - at.x, (double)place.y - at.y) - (double)(real_t)hurtbox.hit_radius * wide);
+		away = ShapeFootprint2D::circle_distance(stands, (double)(real_t)hurtbox.hit_radius, (double)place.x, (double)place.y);
 	} else {
 		const PackedInt32Array owners = const_cast<BulletHurtbox2D *>(this)->get_shape_owners();
 		for (int64_t i = 0; i < owners.size(); ++i) {
