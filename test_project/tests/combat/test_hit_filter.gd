@@ -1,0 +1,169 @@
+extends BlastTest
+## BulletHurtbox2D.hit_filter: a function of the game decides what a hit does
+## before it counts (critical hits, armor, shields): asked once per hit, never
+## for statuses; blocked hits hurt nobody and give nothing.
+
+
+func _box(health := 100.0) -> BulletHurtbox2D:
+	var h := BulletHurtbox2D.new()
+	h.max_health = health
+	h.on_death = BulletHurtbox2D.DEATH_NOTHING
+	return add(h) as BulletHurtbox2D
+
+
+func _ice() -> BulletStatus2D:
+	return BulletStatus2D.create_preset(BulletStatus2D.PRESET_FROZEN)
+
+
+func test_it_changes_what_a_hit_does() -> void:
+	var h := _box()
+	var asked: Array = []
+	h.damage_taken_scale = 2.0
+	h.hit_filter = func(amount: float, source: Object) -> float:
+		asked.append([amount, source])
+		return amount * 3.0
+	watch_signals(h)
+	assert_eq(h.take_damage(5.0, self), 30.0, "three times, then what it takes more anyway")
+	assert_eq(asked, [[5.0, self]], "once, with the damage as it came")
+	assert_signal_emitted_with_parameters(h, "damaged", [30.0, self])
+	assert_signal_not_emitted(h, "blocked")
+	h.hit_filter = Callable()
+	assert_eq(h.take_damage(5.0), 10.0, "without one")
+
+
+func test_a_blocked_hit_does_nothing_but_say_so() -> void:
+	var h := _box()
+	h.invulnerable_sec = 1.0
+	h.hit_filter = func(_amount: float, _source: Object) -> int: return 0
+	watch_signals(h)
+	assert_eq(h.take_damage(5.0, self), 0.0)
+	assert_signal_emitted_with_parameters(h, "blocked", [5.0, self])
+	assert_signal_not_emitted(h, "damaged")
+	assert_signal_not_emitted(h, "health_changed")
+	assert_false(h.is_invulnerable(), "it was no hit")
+	assert_eq(h.health, 100.0)
+
+
+func test_a_blocked_explosion_gives_no_status() -> void:
+	var h := _box()
+	await idle(3)
+	var e := BulletExplosion2D.new()
+	e.damage = 4.0
+	e.statuses = [_ice()]
+	for answer: float in [0.0, 1.0]:
+		h.hit_filter = func(amount: float, _source: Object) -> float: return amount * answer
+		factory.explode(e, Vector2.ZERO)
+		await idle(1)
+		assert_eq(h.has_status(&"frozen"), answer > 0.0, "answer %s" % answer)
+	assert_lt(h.health, 100.0, "the second one hurt")
+
+
+func test_a_hit_without_damage_gives_its_statuses_unless_refused() -> void:
+	var h := _box()
+	await idle(3)
+	var e := BulletExplosion2D.new()
+	e.statuses = [_ice()]
+	watch_signals(h)
+	h.hit_filter = func(_amount: float, _source: Object) -> float: return -1.0
+	factory.explode(e, Vector2.ZERO)
+	await idle(1)
+	assert_false(h.has_status(&"frozen"), "below 0 refuses even that")
+	assert_signal_emitted_with_parameters(h, "blocked", [0.0, null])
+	h.hit_filter = func(amount: float, _source: Object) -> float: return amount * 0.5
+	factory.explode(e, Vector2.ZERO)
+	await idle(1)
+	assert_true(h.has_status(&"frozen"), "half of nothing is no refusal")
+
+
+func test_only_hits_are_asked_about() -> void:
+	var h := _box()
+	var asked := [0]
+	h.hit_filter = func(_amount: float, _source: Object) -> float:
+		asked[0] += 1
+		return 0.0
+	var fire := BulletStatus2D.create_preset(BulletStatus2D.PRESET_BURNING)
+	h.add_status(fire)
+	await idle(30)
+	assert_lt(h.health, 100.0, "it burns all the same")
+	h.make_invulnerable(1.0)
+	h.take_damage(5.0)
+	h.make_invulnerable(0.0)
+	h.take_damage(0.0)
+	h.health = 50.0
+	h.kill()
+	h.take_damage(5.0)
+	assert_eq([asked[0], h.is_dead()], [0, true], "never asked")
+
+
+func test_an_answer_that_is_no_number_counts_in_full_and_is_told_once() -> void:
+	var h := _box()
+	var text := "BulletHurtbox2D: hit_filter must return a finite number (how much of the damage gets through), the hit counts in full."
+	for bad: Variant in [null, "no", NAN, INF, Vector2.ONE]:
+		h.health = 100.0
+		h.hit_filter = func(_amount: float, _source: Object) -> Variant: return bad
+		assert_eq([h.take_damage(5.0), h.take_damage(5.0)], [5.0, 5.0], str(bad))
+		expect_error_sequence([text])
+
+
+func test_a_filter_whose_owner_is_gone_is_none() -> void:
+	var h := _box()
+	var shield := FilterOwner.new()
+	h.hit_filter = shield.stop_it
+	assert_eq(h.take_damage(5.0), 0.0, "it stops them")
+	shield.free()
+	assert_eq(h.take_damage(5.0), 5.0, "nobody does any more")
+	assert_false(&"hit_filter" in h.get_property_list().filter(func(p: Dictionary) -> bool: return p.usage & PROPERTY_USAGE_STORAGE).map(func(p: Dictionary) -> StringName: return p.name), "never saved")
+
+
+class FilterOwner extends Node:
+	func stop_it(_amount: float, _source: Object) -> float:
+		return 0.0
+
+
+## What a filter may do to the one it is asked about.
+func test_a_filter_may_do_anything() -> void:
+	for what in 6:
+		var h := _box()
+		var other := _box()
+		h.start_statuses = []
+		h.hit_filter = func(amount: float, _source: Object) -> float:
+			match what:
+				0: h.free()
+				1: h.queue_free()
+				2: h.kill()
+				3: h.take_damage(1.0) # not asked again: no endless loop
+				4: h.hit_filter = Callable()
+				5: h.get_parent().remove_child(h)
+			return amount
+		h.collision_mask = 0
+		await idle(2)
+		var e := BulletExplosion2D.new()
+		e.damage = 4.0
+		e.statuses = [_ice()]
+		factory.explode(e, Vector2.ZERO)
+		await idle(2)
+		assert_eq(other.health, 95.0, "%d: the others are hit as ever (4, frozen a quarter more)" % what)
+		match what:
+			0, 1: assert_false(is_instance_valid(h), "%d: gone" % what)
+			2: assert_true(h.is_dead() and not h.has_status(&"frozen"))
+			3: assert_eq(h.health, 94.0)
+			4: assert_eq(h.health, 95.0)
+			5: h.free()
+		if is_instance_valid(h):
+			h.queue_free()
+		other.queue_free()
+		await idle(1)
+
+
+func test_bullets_ask_it_too() -> void:
+	var h := _box()
+	h.position = Vector2(60, 0)
+	handle_events(factory)
+	await idle(3)
+	h.hit_filter = func(amount: float, _source: Object) -> float: return amount * 10.0
+	var data := H.make_volley_data(1, 600.0, 30.0)
+	data.collision_mask = 1
+	data.damage = 2.0
+	factory.spawn_volley(data)
+	await idle(20)
+	assert_eq(h.health, 80.0)

@@ -10,6 +10,7 @@
 
 #include <godot_cpp/classes/area2d.hpp>
 #include <godot_cpp/classes/circle_shape2d.hpp>
+#include <godot_cpp/variant/callable.hpp>
 #include <godot_cpp/variant/node_path.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
@@ -140,6 +141,11 @@ public:
 	Dictionary debug_get_health_bar() const;
 	int debug_get_painted_count() const { return carrier.worn_count(); }
 
+	// Asked before a hit counts: (amount, source) -> how much of it gets
+	// through; 0 = blocked (a hit without damage: below 0). Never saved.
+	Callable get_hit_filter() const { return hit_filter; }
+	void set_hit_filter(const Callable &value);
+
 	// ---- For whoever looks for one ----
 	// All that are in the tree, in no order.
 	static const std::vector<BulletHurtbox2D *> &all_in_tree() { return living; }
@@ -190,6 +196,9 @@ protected:
 private:
 	static std::vector<BulletHurtbox2D *> living;
 	size_t place_in_living = SIZE_MAX;
+	Callable hit_filter;
+	bool filter_said = false; // that its answer is no number
+	bool asking_filter = false;
 	double invulnerable_left = 0.0;
 	double unhurt_sec = 0.0;
 	double flash_left = 0.0;
@@ -221,6 +230,8 @@ private:
 	// Every way to lose health ends here. `is_hit`: it flashes and makes it
 	// invulnerable for a while, a status does neither.
 	double hurt(double amount, uint64_t source_id, bool is_hit);
+	// Asks hit_filter; false: nothing of the hit is left.
+	bool gets_through(double &amount, uint64_t source_id);
 	void change_health(double to);
 	void join_living();
 	void leave_living();

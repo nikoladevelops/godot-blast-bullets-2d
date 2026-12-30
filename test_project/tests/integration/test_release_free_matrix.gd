@@ -421,6 +421,10 @@ func _play_hurtbox(h: BulletHurtbox2D, fired: Array) -> void:
 		if not fired.is_empty():
 			return
 		match k:
+			2:
+				h.hit_filter = func(_amount: float, _source: Object) -> float: return 0.0
+				h.take_damage(1.0) # blocked
+				h.hit_filter = Callable()
 			5:
 				h.add_status(_short_status())
 			25:

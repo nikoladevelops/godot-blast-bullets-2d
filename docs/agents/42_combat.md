@@ -17,6 +17,8 @@ bullets (`src/combat/volley_statuses2d.hpp`, `src/bullet_volley/bullet_volley2d_
 | Camera | `core/camera_shake2d.hpp` | adds to `Camera2D.offset` and takes back exactly what it added |
 
 Rules and facts:
+- `hit_filter` (a Callable of the game) runs in `gets_through`, first thing in
+  `take_hit` and `take_damage`: user code before any status is given.
 - Who is near: `BulletHurtbox2D::living` lists all in the tree;
   `each_hurtbox_near` walks it with `distance_from` (plain math for the own
   circle, `ShapeFootprint2D` for CollisionShape2D children, the physics space

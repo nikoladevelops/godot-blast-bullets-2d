@@ -415,13 +415,52 @@ double BulletHurtbox2D::hurt(double amount, uint64_t source_id, bool is_hit) {
 	return took;
 }
 
+void BulletHurtbox2D::set_hit_filter(const Callable &value) {
+	GuardedScope2D scope(this, emit_guard);
+	const Callable old = hit_filter; // the last holder of a script lets go at the end
+	hit_filter = value;
+	filter_said = false;
+}
+
+bool BulletHurtbox2D::gets_through(double &amount, uint64_t source_id) {
+	if (dead || invulnerable_left > 0.0) {
+		return false;
+	}
+	if (asking_filter || !hit_filter.is_valid()) { // (a hit from inside the filter just counts)
+		return true;
+	}
+	const Callable filter = hit_filter; // it may be replaced from inside
+	asking_filter = true;
+	const Variant answer = filter.call(amount, object_of(source_id));
+	asking_filter = false;
+	if (dead || invulnerable_left > 0.0 || is_queued_for_deletion()) {
+		return false;
+	}
+	const bool is_number = answer.get_type() == Variant::FLOAT || answer.get_type() == Variant::INT;
+	const double left = is_number ? (double)answer : NAN;
+	if (!std::isfinite(left)) {
+		if (!filter_said) {
+			filter_said = true;
+			UtilityFunctions::push_error("BulletHurtbox2D: hit_filter must return a finite number (how much of the damage gets through), the hit counts in full.");
+		}
+		return true;
+	}
+	if (amount > 0.0 ? left <= 0.0 : left < 0.0) {
+		emit_guarded2d(this, emit_guard, "blocked", amount, object_of(source_id));
+		return false;
+	}
+	amount = left;
+	return true;
+}
+
 double BulletHurtbox2D::take_damage(double amount, const Variant &source) {
 	if (!is_finite_real2d(amount) || amount < 0.0) {
 		UtilityFunctions::push_error("BulletHurtbox2D.take_damage: amount must be a finite number >= 0, nothing changed.");
 		return 0.0;
 	}
 	GuardedScope2D scope(this, emit_guard);
-	return hurt(amount, id_of(source), true);
+	const uint64_t source_id = id_of(source);
+	return amount > 0.0 && gets_through(amount, source_id) ? hurt(amount, source_id, true) : 0.0;
 }
 
 double BulletHurtbox2D::heal(double amount) {
@@ -581,6 +620,9 @@ void BulletHurtbox2D::take_hit(double damage, const TypedArray<BulletStatus2D> &
 	}
 	GuardedScope2D scope(this, emit_guard);
 	const TypedArray<BulletStatus2D> held = statuses; // a handler may change them
+	if ((damage > 0.0 || !held.is_empty()) && !gets_through(damage, source_id)) {
+		return;
+	}
 	for (int64_t i = 0; i < held.size() && !dead && goes_on(); ++i) {
 		const Ref<BulletStatus2D> status = held[i];
 		if (status.is_valid()) {
@@ -888,6 +930,9 @@ void BulletHurtbox2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_health"), &BulletHurtbox2D::get_health);
 	ClassDB::bind_method(D_METHOD("set_health", "value"), &BulletHurtbox2D::set_health);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "health", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_health", "get_health");
+	ClassDB::bind_method(D_METHOD("get_hit_filter"), &BulletHurtbox2D::get_hit_filter);
+	ClassDB::bind_method(D_METHOD("set_hit_filter", "value"), &BulletHurtbox2D::set_hit_filter);
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "hit_filter", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_hit_filter", "get_hit_filter");
 	ClassDB::bind_method(D_METHOD("is_dead"), &BulletHurtbox2D::is_dead);
 	ClassDB::bind_method(D_METHOD("is_invulnerable"), &BulletHurtbox2D::is_invulnerable);
 	ClassDB::bind_method(D_METHOD("make_invulnerable", "duration_sec"), &BulletHurtbox2D::make_invulnerable);
@@ -917,6 +962,7 @@ void BulletHurtbox2D::_bind_methods() {
 	const PropertyInfo source(Variant::OBJECT, "source", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT, "Object");
 	const PropertyInfo status(Variant::OBJECT, "status", PROPERTY_HINT_RESOURCE_TYPE, "BulletStatus2D");
 	ADD_SIGNAL(MethodInfo("damaged", PropertyInfo(Variant::FLOAT, "amount"), source));
+	ADD_SIGNAL(MethodInfo("blocked", PropertyInfo(Variant::FLOAT, "amount"), source));
 	ADD_SIGNAL(MethodInfo("health_changed", PropertyInfo(Variant::FLOAT, "health"), PropertyInfo(Variant::FLOAT, "max_health")));
 	ADD_SIGNAL(MethodInfo("died", source));
 	ADD_SIGNAL(MethodInfo("revived"));

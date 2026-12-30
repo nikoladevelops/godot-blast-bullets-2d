@@ -171,7 +171,7 @@
 			<param index="0" name="amount" type="float" />
 			<param index="1" name="source" type="Variant" default="null" />
 			<description>
-				Hurts it like a hit: it flashes and is invulnerable for [member invulnerable_sec] afterwards. Gives back what it really took. 0 while it is dead or invulnerable. [param source] is handed to [signal damaged] and [signal died].
+				Hurts it like a hit: it asks [member hit_filter], flashes and is invulnerable for [member invulnerable_sec] afterwards. Gives back what it really took. 0 while it is dead or invulnerable. [param source] is handed to [signal damaged] and [signal died].
 			</description>
 		</method>
 	</methods>
@@ -212,6 +212,16 @@
 		</member>
 		<member name="health_bar_when_full" type="bool" setter="set_health_bar_when_full" getter="get_health_bar_when_full" default="false">
 			Shows the bar also while nothing is missing.
+		</member>
+		<member name="hit_filter" type="Callable" setter="set_hit_filter" getter="get_hit_filter">
+			Your own function that decides what a hit does before it counts: [code]func(amount: float, source: Object) -&gt; float[/code] gets the damage as it comes and gives back what gets through. More is a critical hit, less is armor, 0 (or less) is [b]blocked[/b]: no damage, none of the hit's statuses, no flash, only [signal blocked]. A hit that only gives statuses asks with an amount of 0 and is blocked by an answer below 0.
+			[codeblock]
+			$BulletHurtbox2D.hit_filter = func(amount: float, source: Object) -&gt; float:
+			    if source is Node2D and source.global_position.x &lt; global_position.x:
+			        return 0.0 # the shield is on the left
+			    return amount * (2.0 if randf() &lt; 0.1 else 1.0)
+			[/codeblock]
+			Asked for bullets, lasers, explosions, touching and [method take_damage]; never for the damage of a status, for [method kill] or while it is invulnerable. [member damage_taken_scale] and its statuses multiply what gets through. Set from a script, never saved. An empty Callable, or one whose object is gone, lets everything through.
 		</member>
 		<member name="hit_radius" type="float" setter="set_hit_radius" getter="get_hit_radius" default="16.0">
 			The radius of its round shape. [CollisionShape2D] or [CollisionPolygon2D] children replace it. 0: only those.
@@ -263,6 +273,13 @@
 		</member>
 	</members>
 	<signals>
+		<signal name="blocked">
+			<param index="0" name="amount" type="float" />
+			<param index="1" name="source" type="Object" />
+			<description>
+				[member hit_filter] let nothing of a hit through. [param amount]: the damage it would have been, [param source] as in [signal damaged].
+			</description>
+		</signal>
 		<signal name="damaged">
 			<param index="0" name="amount" type="float" />
 			<param index="1" name="source" type="Object" />
