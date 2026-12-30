@@ -119,8 +119,13 @@ PackedStringArray ActorState2D::_get_configuration_warnings() const {
 	if (cfg.move == MOVE_PATH && (cfg.path.is_empty() || (is_inside_tree() && !Object::cast_to<Path2D>(get_node_or_null(cfg.path))))) {
 		out.push_back("Choose a Path2D in path for this movement.");
 	}
-	if (cfg.move == MOVE_DASH && actor && ((actor->get_target_source() == BulletActor2D::SOURCE_NODE_GROUP && actor->get_target_group().is_empty()) || (actor->get_target_source() == BulletActor2D::SOURCE_NODE_PATH && actor->get_target_path().is_empty()))) {
-		out.push_back("Choose a target group or path on the actor before using Dash.");
+	static const char *const NAMES[] = { "Stay", "Path", "Patrol", "Wander", "Chase", "Keep Distance", "Orbit", "Dash", "Return", "Navigate" };
+	const bool needs_target = cfg.move == MOVE_CHASE || cfg.move == MOVE_KEEP_DISTANCE || cfg.move == MOVE_ORBIT || cfg.move == MOVE_DASH || cfg.move == MOVE_NAVIGATE;
+	if (cfg.move == MOVE_PATROL && cfg.points.is_empty()) {
+		out.push_back("Add points for this movement.");
+	}
+	if (needs_target && actor && ((actor->get_target_source() == BulletActor2D::SOURCE_NODE_GROUP && actor->get_target_group().is_empty()) || (actor->get_target_source() == BulletActor2D::SOURCE_NODE_PATH && actor->get_target_path().is_empty()))) {
+		out.push_back(String("Choose a target group or path on the actor before using ") + NAMES[cfg.move] + ".");
 	}
 	if (cfg.next == NEXT_NAMED && actor) {
 		bool found = false;

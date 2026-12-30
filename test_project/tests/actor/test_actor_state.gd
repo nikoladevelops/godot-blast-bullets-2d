@@ -254,3 +254,25 @@ func test_the_rest_of_a_tick_is_never_lost() -> void:
 		assert_almost_eq(walked[[hz, 0]], Vector2(9.5, 10.5), Vector2(0.05, 0.05), "patrol at %d ticks" % hz)
 		assert_almost_eq(walked[[hz, 1]], walked[[240, 1]], Vector2(0.05, 0.05), "wander at %d ticks" % hz)
 		assert_eq(changes[hz], 40, "0.11 s states at %d ticks" % hz)
+
+
+func test_moves_say_what_they_lack() -> void:
+	var a := BulletActor2D.new()
+	var states := {}
+	for move in ["CHASE", "KEEP_DISTANCE", "ORBIT", "DASH", "NAVIGATE", "PATROL", "STAY", "WANDER", "RETURN"]:
+		var state := ActorState2D.new()
+		state.move = ClassDB.class_get_integer_constant("ActorState2D", "MOVE_" + move)
+		a.add_child(state)
+		states[move] = state
+	add(a)
+	var names := {"CHASE": "Chase", "KEEP_DISTANCE": "Keep Distance", "ORBIT": "Orbit", "DASH": "Dash", "NAVIGATE": "Navigate"}
+	for move in names:
+		var shown: String = names[move]
+		assert_eq(states[move].get_setup_warnings(), PackedStringArray(["Choose a target group or path on the actor before using %s." % shown]))
+	assert_eq(states["PATROL"].get_setup_warnings(), PackedStringArray(["Add points for this movement."]))
+	for move in ["STAY", "WANDER", "RETURN"]:
+		assert_eq(states[move].get_setup_warnings(), PackedStringArray(), move)
+	a.target_group = &"x"
+	states["PATROL"].points = PackedVector2Array([Vector2.ZERO])
+	for move in states:
+		assert_eq(states[move].get_setup_warnings(), PackedStringArray(), move)
