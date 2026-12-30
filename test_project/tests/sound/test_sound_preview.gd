@@ -111,7 +111,7 @@ func test_preview_at_centered_ignores_pose() -> void:
 ## to pin at full length, like the WAV one, which is equally unpinned): this
 ## locks that looping OGG/MP3 reach the capped path without crashing or hanging.
 func test_preview_looping_compressed_caps_without_hanging() -> void:
-	for path in ["res://shared/sound/loop_silence.ogg", "res://shared/sound/loop_silence.mp3"]:
+	for path in ["res://tests/sound/loop_silence.ogg", "res://tests/sound/loop_silence.mp3"]:
 		var loaded: AudioStream = (load(path) as AudioStream).duplicate()
 		loaded.set("loop", true)
 		var s := BulletSoundData2D.new()

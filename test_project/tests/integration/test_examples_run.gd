@@ -4,7 +4,7 @@ extends BlastTest
 ## leaks nothing. Each runs in its own World2D (the harness keeps a factory of
 ## its own in the main world). The examples with a lesson to prove are also
 ## played: the weapons, the one-handler fight, the bomb, the phases, the fuel,
-## the launcher.
+## the launcher, the sound keys.
 
 const EXAMPLES_DIR := "res://examples"
 
@@ -1006,3 +1006,35 @@ func test_every_weapon_of_the_arsenal_shoots() -> void:
 			break
 	assert_gt(hits[0], 10, "the towers burn drones")
 	_key(KEY_T, false)
+
+
+## M switches the sound off and on, comma and period change the volume: once
+## per scene (two of these nodes would undo each other).
+func test_the_sound_keys_mute_and_change_the_volume() -> void:
+	var db_before := AudioServer.get_bus_volume_db(0)
+	var mute_before := AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_volume_db(0, 0.0)
+	AudioServer.set_bus_mute(0, false)
+	for path: String in ["res://examples/01_ring_turret.tscn", "res://stress/stress_test.tscn", "res://test_lab/test_lab.tscn", "res://main.tscn"]:
+		var scene := await _play(path)
+		assert_eq(scene.find_children("SoundKeys", "", true, false).size(), 1, "%s has the sound keys once" % path)
+	_key(KEY_M, true)
+	_key(KEY_M, false)
+	assert_true(AudioServer.is_bus_mute(0), "M: silence")
+	_key(KEY_M, true)
+	_key(KEY_M, false)
+	assert_false(AudioServer.is_bus_mute(0), "M again: sound")
+	_key(KEY_COMMA, true)
+	_key(KEY_COMMA, false)
+	_key(KEY_COMMA, true)
+	_key(KEY_COMMA, false)
+	assert_almost_eq(db_to_linear(AudioServer.get_bus_volume_db(0)), 0.8, 0.001, "comma: quieter")
+	_key(KEY_PERIOD, true)
+	_key(KEY_PERIOD, false)
+	assert_almost_eq(db_to_linear(AudioServer.get_bus_volume_db(0)), 0.9, 0.001, "period: louder")
+	for i in 12:
+		_key(KEY_PERIOD, true)
+		_key(KEY_PERIOD, false)
+	assert_almost_eq(AudioServer.get_bus_volume_db(0), 0.0, 0.001, "never above full")
+	AudioServer.set_bus_volume_db(0, db_before)
+	AudioServer.set_bus_mute(0, mute_before)

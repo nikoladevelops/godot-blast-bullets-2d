@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://uah685ptkp5g"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/keys/sound_keys.tscn" id="sound_keys"]
 [ext_resource type="Script" uid="uid://cra6l828ru3yj" path="res://examples/common/ui/hud.gd" id="1_hud"]
 [ext_resource type="Theme" uid="uid://c6cpu3vb8k65x" path="res://shared/kit/ui/neon_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" uid="uid://c46p3k0yeoer8" path="res://examples/common/ui/card.tscn" id="3_card"]
@@ -170,3 +171,5 @@ mouse_filter = 2
 visible = false
 layout_mode = 1
 color = Color(0.06, 0.066, 0.058, 0.78)
+
+[node name="SoundKeys" parent="." instance=ExtResource("sound_keys")]

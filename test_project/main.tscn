@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://b1fu11mnceq1m"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/keys/sound_keys.tscn" id="sound_keys"]
 [ext_resource type="AudioStream" uid="uid://dgrnmh2ookdiq" path="res://shared/sound/ui/click.wav" id="snd_click"]
 [ext_resource type="AudioStream" uid="uid://bshxg3ymk5tms" path="res://shared/sound/ui/hover.wav" id="snd_hover"]
 [ext_resource type="Theme" path="res://shared/kit/ui/neon_theme.tres" id="6_4c57u"]
@@ -328,9 +329,11 @@ scene = "res://test_lab/test_lab.tscn"
 modulate = Color(1, 1, 1, 0.6)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "Click a card to play it.      In a scene:  Esc  back to this menu      R  restart      F2  live inspector"
+text = "Click a card to play it.      In a scene:  Esc  back to this menu      R  restart      F2  live inspector      M  sound on / off      ,  .  quieter / louder"
 
 [node name="Music" type="AudioStreamPlayer" parent="." unique_id=414447066]
 stream = ExtResource("music")
 volume_db = -16.0
 autoplay = true
+
+[node name="SoundKeys" parent="." instance=ExtResource("sound_keys")]
