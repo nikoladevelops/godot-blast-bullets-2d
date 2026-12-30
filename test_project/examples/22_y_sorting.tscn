@@ -108,7 +108,7 @@ y_sort_root = NodePath("../Grove")
 
 [node name="Ground" type="Polygon2D" parent="." unique_id=1434377323]
 z_index = -2
-color = Color(0.13, 0.19, 0.3, 0.9)
+color = Color(0.105, 0.118, 0.145, 0.65)
 polygon = PackedVector2Array(-400, 170, 1600, 170, 1600, 900, -400, 900)
 
 [node name="Grove" type="Node2D" parent="." unique_id=2132656326]

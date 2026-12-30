@@ -45,7 +45,7 @@ var _readout_in := 0.0
 
 func _ready() -> void:
 	super()
-	hud.set_hint("Up/Down spawners   Left/Right bullets per shot   G ramp   O overdrive   H targets   K collision culling   C collision shapes   I interpolation   V vsync")
+	hud.set_hint("Up/Down spawners   Left/Right bullets per shot   G ramp   O overdrive\nH targets   K collision culling   C collision shapes   I interpolation   V vsync")
 	factory.area_entered.connect(_on_bullet_hit)
 	_rebuild()
 	_show()

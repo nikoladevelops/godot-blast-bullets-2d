@@ -34,7 +34,7 @@ radius = 6.0
 [sub_resource type="EffectLayerData2D" id="EffectLayerData2D_5"]
 trigger = 4
 sprite_frames = ExtResource("e6")
-self_modulate = Color(0.6, 1.4, 1.8, 1)
+self_modulate = Color(0.95, 0.82, 0.5, 1)
 scale = Vector2(0.5, 0.5)
 randomize_rotation = true
 
@@ -98,7 +98,7 @@ offset_top = -4.0
 offset_right = 500.0
 offset_bottom = 4.0
 mouse_filter = 2
-color = Color(0.2, 0.75, 0.95, 0.85)
+color = Color(0.72, 0.53, 0.24, 0.92)
 
 [node name="WallBottom" type="StaticBody2D" parent="." unique_id=849872537]
 position = Vector2(576, 610)
@@ -114,7 +114,7 @@ offset_top = -4.0
 offset_right = 500.0
 offset_bottom = 4.0
 mouse_filter = 2
-color = Color(0.2, 0.75, 0.95, 0.85)
+color = Color(0.72, 0.53, 0.24, 0.92)
 
 [node name="WallLeft" type="StaticBody2D" parent="." unique_id=1778433679]
 position = Vector2(84, 340)
@@ -130,7 +130,7 @@ offset_top = -266.0
 offset_right = 4.0
 offset_bottom = 266.0
 mouse_filter = 2
-color = Color(0.2, 0.75, 0.95, 0.85)
+color = Color(0.72, 0.53, 0.24, 0.92)
 
 [node name="WallRight" type="StaticBody2D" parent="." unique_id=898822742]
 position = Vector2(1068, 340)
@@ -146,7 +146,7 @@ offset_top = -266.0
 offset_right = 4.0
 offset_bottom = 266.0
 mouse_filter = 2
-color = Color(0.2, 0.75, 0.95, 0.85)
+color = Color(0.72, 0.53, 0.24, 0.92)
 
 [node name="Turret" parent="." unique_id=689314130 instance=ExtResource("e11")]
 position = Vector2(576, 200)

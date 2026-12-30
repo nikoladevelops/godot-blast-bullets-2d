@@ -8,22 +8,6 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e6"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
 
-[sub_resource type="Environment" id="Environment_glow"]
-background_mode = 3
-glow_enabled = true
-glow_levels/1 = 0.6
-glow_levels/2 = 1.0
-glow_levels/3 = 0.9
-glow_levels/4 = 0.5
-glow_levels/5 = 0.25
-glow_intensity = 0.75
-glow_bloom = 0.05
-glow_hdr_threshold = 0.95
-glow_hdr_scale = 1.6
-adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.12
-
 [sub_resource type="CircleShape2D" id="CircleShape2D_3"]
 radius = 6.0
 
@@ -54,7 +38,6 @@ tip = "Every pattern is one dropdown: pattern_source, plus a few knobs of its ow
 [node name="WorkshopBackground" parent="." unique_id=1244949004 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=1674371478 instance=ExtResource("e3")]
-environment = SubResource("Environment_glow")
 
 [node name="ShakeCamera" parent="." unique_id=1875838507 instance=ExtResource("e4")]
 

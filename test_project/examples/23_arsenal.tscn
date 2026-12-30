@@ -64,6 +64,7 @@ scale = Vector2(0.45, 0.45)
 texture = ExtResource("pad")
 
 [node name="Head" type="Sprite2D" parent="Towers/Left" unique_id=182497624]
+z_index = 2
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("head")
 
@@ -83,6 +84,7 @@ scale = Vector2(0.45, 0.45)
 texture = ExtResource("pad")
 
 [node name="Head" type="Sprite2D" parent="Towers/Right" unique_id=118625687]
+z_index = 2
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("head")
 
@@ -97,6 +99,7 @@ position = Vector2(625, 560)
 rotation = -1.5707964
 
 [node name="Head" type="Sprite2D" parent="Hand" unique_id=332613363]
+z_index = 2
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("hand")
 

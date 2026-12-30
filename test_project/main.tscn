@@ -8,22 +8,6 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="orb"]
 [ext_resource type="Script" uid="uid://bdboknteuhlqw" path="res://launcher/launcher.gd" id="script"]
 
-[sub_resource type="Environment" id="Environment_glow"]
-background_mode = 3
-glow_enabled = true
-glow_levels/1 = 0.6
-glow_levels/2 = 1.0
-glow_levels/3 = 0.9
-glow_levels/4 = 0.5
-glow_levels/5 = 0.25
-glow_intensity = 0.75
-glow_bloom = 0.05
-glow_hdr_threshold = 0.95
-glow_hdr_scale = 1.6
-adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.12
-
 [sub_resource type="BulletSpeedData2D" id="speed"]
 speed = 70.0
 max_speed = 70.0
@@ -49,7 +33,6 @@ script = ExtResource("script")
 [node name="WorkshopBackground" parent="." unique_id=709252440 instance=ExtResource("bg")]
 
 [node name="WorldEnvironment" parent="." unique_id=138060856 instance=ExtResource("env")]
-environment = SubResource("Environment_glow")
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1107361506]
 
@@ -90,7 +73,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Menu/Margin/Column" unique_id=731184771]
-modulate = Color(0.55, 1.5, 1.8, 1)
+modulate = Color(0.96, 0.91, 0.81, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 52
 text = "BlastBullets2D"
@@ -113,7 +96,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
 [node name="GamesHeading" type="Label" parent="Menu/Margin/Column/Scroll/Sections" unique_id=1691013644]
-modulate = Color(1.6, 0.55, 1.1, 1)
+modulate = Color(0.85, 0.67, 0.34, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "GAMES"
@@ -149,7 +132,7 @@ scene = "res://examples/games/void_runner/void_runner.tscn"
 big = true
 
 [node name="ExamplesHeading" type="Label" parent="Menu/Margin/Column/Scroll/Sections" unique_id=829492455]
-modulate = Color(1.6, 0.55, 1.1, 1)
+modulate = Color(0.85, 0.67, 0.34, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "EXAMPLES"
@@ -299,7 +282,7 @@ about = "31 finished weapons, in your hand and on towers."
 scene = "res://examples/23_arsenal.tscn"
 
 [node name="ToolsHeading" type="Label" parent="Menu/Margin/Column/Scroll/Sections" unique_id=443813525]
-modulate = Color(1.6, 0.55, 1.1, 1)
+modulate = Color(0.85, 0.67, 0.34, 1)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "TOOLS"

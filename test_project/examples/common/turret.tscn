@@ -11,10 +11,12 @@ radius = 30.0
 script = ExtResource("script")
 
 [node name="Base" type="Sprite2D" parent="." unique_id=221688460]
+z_index = -1
 scale = Vector2(0.34, 0.34)
 texture = ExtResource("base")
 
 [node name="Gun" type="Sprite2D" parent="." unique_id=880872923]
+z_index = 2
 rotation = 1.5707964
 scale = Vector2(0.34, 0.34)
 texture = ExtResource("gun")
