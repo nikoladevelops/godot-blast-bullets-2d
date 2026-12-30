@@ -1,6 +1,6 @@
 extends BlastTest
 ## The live inspector on a spawner: every property has a row that writes it and takes it back, a refused
-## value is said, a search leaves the groups as they were, and a freed object is no error.
+## value is said, arrays grow and shrink, a search leaves the groups as they were, and a freed object is no error.
 
 const INSPECTOR := preload("res://shared/live_inspector/live_inspector.tscn")
 
@@ -37,6 +37,13 @@ func _row(property: String) -> PropertyRow:
 
 func _status() -> String:
 	return (_inspector.get_node("%Status") as Label).text
+
+
+func _button(root: Node, text: String) -> Button:
+	for button: Button in root.find_children("*", "Button", true, false):
+		if button.text.begins_with(text) and button.visible:
+			return button
+	return null
 
 
 func test_every_property_has_a_row_that_writes_and_undoes() -> void:
@@ -92,6 +99,26 @@ func _open_groups() -> Dictionary:
 	for group: InspectorGroup in _inspector.get_node("%List").get_children():
 		open[group.title] = (group.get_node("Rows") as Control).visible
 	return open
+
+
+func test_resources_and_arrays_grow_open_and_shrink() -> void:
+	var data := BulletVolleyData2D.new()
+	_inspector.call("_open_child", data, "data")
+	var row := _row("effect_layers")
+	assert_not_null(_button(row, "+ EffectLayerData2D"), "an array of a Resource class can grow")
+	_button(row, "+").pressed.emit()
+	_button(row, "+").pressed.emit()
+	assert_eq(data.effect_layers.size(), 2, "two layers added")
+	var second := data.effect_layers[1]
+	_button(row, "x").pressed.emit()
+	assert_eq(data.effect_layers, [second], "x takes out its own")
+	assert_eq((row.get_node("Lines/Head/Count") as Label).text, "1 item")
+	_button(row, "[0]").pressed.emit()
+	assert_eq(_inspector.call("_current"), second, "a layer opens")
+	(_inspector.get_node("%Back") as Button).pressed.emit()
+	assert_eq(_inspector.call("_current"), data, "Back returns")
+	assert_null(_button(_row("transforms"), "+"), "plain values cannot")
+	expect_no_errors()
 
 
 func test_rows_of_a_freed_object_do_nothing() -> void:

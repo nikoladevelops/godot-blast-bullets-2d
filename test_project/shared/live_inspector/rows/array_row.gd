@@ -6,7 +6,7 @@ const VALUE := preload("res://shared/live_inspector/rows/array_value.tscn")
 ## Plain values are listed up to this many.
 const MAX_VALUES := 8
 
-var _item_class := "" # "24/17:ClassName" in the hint
+var _item_class := "" # "" when the items are no Resources
 var _shown := -1 # which items the lines stand for
 @onready var _count: Label = $Lines/Head/Count
 @onready var _add: Button = $Lines/Head/Add
@@ -14,10 +14,10 @@ var _shown := -1 # which items the lines stand for
 
 
 func _prepare() -> void:
-	var hint: String = property.hint_string
-	if hint.contains(":") and hint.begins_with("%d/" % TYPE_OBJECT):
-		_item_class = hint.get_slice(":", 1)
-	_add.visible = _item_class != "" and ClassDB.can_instantiate(_item_class)
+	var cls: String = property.hint_string
+	if ClassDB.class_exists(cls) and ClassDB.can_instantiate(cls) and ClassDB.is_parent_class(cls, "Resource"):
+		_item_class = cls
+	_add.visible = _item_class != ""
 	_add.text = "+ " + _item_class
 
 
