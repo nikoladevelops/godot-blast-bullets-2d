@@ -293,3 +293,58 @@ func test_slowed_guns() -> void:
 	await idle(61)
 	assert_between(slowed, 4, 6, "half as often")
 	assert_between(get_signal_emit_count(gun, "volley_fired") - slowed, 9, 12, "as before")
+
+
+func _smoky() -> BulletStatus2D:
+	var puff := LookBurst2D.new()
+	puff.layers = [LookParticles2D.new()]
+	var s := _status(&"smoky", 5.0)
+	s.bursts = [puff] as Array[LookBurst2D]
+	return s
+
+
+## The puffs of a status are as big as the picture they rise from, whoever
+## draws it: a sprite below the body or the character itself.
+func test_puffs_fit_a_character_that_draws_itself(turned: bool = use_parameters([false, true])) -> void:
+	var frames := SpriteFrames.new()
+	frames.add_frame(&"default", H.make_texture(120))
+	var s := _smoky()
+	var widths: Array[float] = []
+	for draws_itself: bool in [true, false]:
+		var actor := BulletActor2D.new()
+		actor.body_radius = 10.0
+		actor.position = Vector2(300, 300)
+		actor.rotation = 0.7 if turned else 0.0
+		if draws_itself:
+			actor.sprite_frames = frames
+			actor.sprite_scale = Vector2(1.5, 0.5)
+		else:
+			var sprite := Sprite2D.new()
+			sprite.texture = frames.get_frame_texture(&"default", 0)
+			sprite.scale = Vector2(1.5, 0.5)
+			actor.add_child(sprite)
+		add(actor)
+		await idle(2)
+		actor.add_status(s)
+		await idle(2)
+		var row: Dictionary = factory.debug_get_look_stats()["drawn"][0]
+		var buf: PackedFloat32Array = (row["multimesh"] as MultiMesh).buffer
+		widths.append(Vector2(buf[0], buf[4]).length())
+		actor.free()
+		await idle(120)
+		assert_eq(factory.debug_get_look_stats()["ghosts"], 0, "the air is clear again")
+	assert_almost_eq(widths[0], widths[1], 0.01, "drawn by itself / by a sprite")
+
+
+## Without a picture it draws its circle.
+func test_puffs_fit_a_character_drawn_as_a_circle() -> void:
+	var s := _smoky()
+	var actor := BulletActor2D.new()
+	actor.body_radius = 50.0
+	add(actor)
+	await idle(2)
+	actor.add_status(s)
+	await idle(2)
+	var row: Dictionary = factory.debug_get_look_stats()["drawn"][0]
+	var buf: PackedFloat32Array = (row["multimesh"] as MultiMesh).buffer
+	assert_almost_eq(Vector2(buf[0], buf[4]).length(), 100.0, 0.01)

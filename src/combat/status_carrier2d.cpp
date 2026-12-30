@@ -72,6 +72,8 @@ double width_of(CanvasItem &item) {
 		}
 	} else if (const Control *control = Object::cast_to<Control>(&item)) {
 		size = control->get_size();
+	} else if (const BulletHurtbox2D *character = Object::cast_to<BulletHurtbox2D>(&item)) {
+		size = character->drawn_size();
 	}
 	const Transform2D at = item.get_global_transform();
 	const double across = 0.5 * (size.x * (double)at.columns[0].length() + size.y * (double)at.columns[1].length());

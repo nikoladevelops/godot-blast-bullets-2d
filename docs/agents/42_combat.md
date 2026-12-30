@@ -56,6 +56,9 @@ Rules and facts:
   children inherit none. All last `Ref<BulletStatus2D>` drops in givers run under
   `GuardedStatusDrop2D`.
 
+- Puffs are as big as the widest picture of the body: `width_of` asks a node that
+  draws itself for `drawn_size()` (a character: its frame or its circle), 32 px
+  when nobody knows.
 - Several carriers may share a body (weak points, `give_status` on its root).
   `status_carrier2d.cpp` keeps two small tables: gun -> rates of all carriers
   (their product, walked anew every tick while something slows, so guns may join,

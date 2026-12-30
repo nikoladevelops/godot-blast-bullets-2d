@@ -47,6 +47,7 @@ public:
 	virtual bool holds_gun(uint64_t state_id) const = 0;
 	virtual Variant gun_target() const = 0;
 	bool draws_itself() const override { return true; }
+	Vector2 drawn_size() const override;
 #define PROPERTY_FIELD(name) look.name
 #define PROPERTY_TABLE "actor/character_properties2d.inc"
 #include "core/property_table_declarations2d.inc"

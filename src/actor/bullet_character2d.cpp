@@ -205,6 +205,12 @@ double BulletCharacter2D::get_reach() const {
 	}
 	return reach;
 }
+Vector2 BulletCharacter2D::drawn_size() const {
+	if (!playing || playing->empty()) {
+		return Vector2(1, 1) * (real_t)(hurtbox.hit_radius * 2.0);
+	}
+	return (frame_draw_size2d(playing->frames[frame], Vector2(1, 1)) * look.sprite_scale).abs();
+}
 void BulletCharacter2D::draw_frame(const SpriteAnim2D &anim, int i, float alpha, const RID &overlay) {
 	const Ref<Texture2D> texture = anim.frames[i];
 	const Vector2 size = frame_draw_size2d(texture, Vector2(1, 1));

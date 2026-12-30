@@ -165,6 +165,8 @@ public:
 	void remove_watcher(HurtboxWatcher2D *watcher);
 	// A character: its own body, drawn by itself.
 	virtual bool draws_itself() const { return false; }
+	// What it draws itself, in its own px.
+	virtual Vector2 drawn_size() const { return Vector2(); }
 
 protected:
 	static void _bind_methods();
