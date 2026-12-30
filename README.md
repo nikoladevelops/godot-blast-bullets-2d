@@ -164,7 +164,7 @@ The games are built the way a Godot game usually is: every enemy, boss, creep, t
 
 ### Twenty-three examples ([`test_project/examples/`](test_project/examples))
 
-Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
+Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, the mouse wheel changes the rate of fire, <kbd>M</kbd> mutes, <kbd>,</kbd> and <kbd>.</kbd> change the volume, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
 | Scene | Shows |
 |---|---|
