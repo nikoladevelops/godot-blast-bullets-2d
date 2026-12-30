@@ -11,7 +11,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_cyan.tres" id="f1"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_amber.tres" id="f2"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="f3"]
-[ext_resource type="BulletLook2D" uid="uid://6qdb6883hvya" path="res://shared/kit/looks/fireball_twilight.tres" id="l1"]
+[ext_resource type="BulletLook2D" uid="uid://b1kqb26gec63" path="res://shared/kit/looks/fireball.tres" id="l1"]
 [ext_resource type="PackedScene" path="res://examples/actors/street_lamp.tscn" id="p1"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_nova.tres" id="s1"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_spread.tres" id="s2"]

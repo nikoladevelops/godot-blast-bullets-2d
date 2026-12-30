@@ -1,0 +1,109 @@
+[gd_resource type="BulletLook2D" format=3 uid="uid://bjaqyyaslpqr"]
+
+[sub_resource type="Gradient" id="Gradient_kj6b3"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.35, 1, 0.85, 1, 0.05, 0.45, 1, 0.5)
+
+[sub_resource type="LookBody2D" id="LookBody2D_r5ra3"]
+picture = 17
+size = 1.3
+gradient = SubResource("Gradient_kj6b3")
+brightness = 1.4
+glow = 1.0
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_2oqqf"]
+triggers = 2
+layers = Array[LookLayer2D]([SubResource("LookBody2D_r5ra3")])
+flash_sec = 0.08
+flash_to = 1.2
+
+[sub_resource type="Gradient" id="Gradient_t8gk6"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.35, 1, 0.85, 1, 0.05, 0.45, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_peolr"]
+count = 11
+life_sec = 0.3
+picture = 5
+size = 0.42
+end_size = 0.08
+facing = 2
+fade_in = 0.0
+speed = 11.0
+drag = 6.0
+gradient = SubResource("Gradient_t8gk6")
+brightness = 1.7
+glow = 1.0
+
+[sub_resource type="Gradient" id="Gradient_hkak1"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.35, 1, 0.85, 0.8, 0.05, 0.45, 1, 0.4)
+
+[sub_resource type="LookBody2D" id="LookBody2D_inqgq"]
+size = 1.5
+gradient = SubResource("Gradient_hkak1")
+brightness = 1.5
+glow = 1.0
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_vil7y"]
+triggers = 528
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_peolr"), SubResource("LookBody2D_inqgq")])
+flash_sec = 0.12
+
+[sub_resource type="Gradient" id="Gradient_bkioe"]
+colors = PackedColorArray(0.35, 1, 0.85, 0.85, 0.05, 0.45, 1, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_ihuwl"]
+length = 2.8
+width = 0.42
+end_width = 0.05039999999999999
+fraying = 0.8
+flow_speed = 2.0
+gradient = SubResource("Gradient_bkioe")
+brightness = 1.5
+glow = 1.0
+
+[sub_resource type="Gradient" id="Gradient_c4y2c"]
+colors = PackedColorArray(0.85, 1, 1, 0.9, 0.05, 0.45, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_s3hpy"]
+count = 10
+life_sec = 0.35
+size = 0.45
+end_size = 0.05
+area = 0.25
+speed = 0.8
+gradient = SubResource("Gradient_c4y2c")
+brightness = 1.4
+glow = 1.0
+
+[sub_resource type="Gradient" id="Gradient_ixtfx"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.35, 1, 0.85, 1, 0.05, 0.45, 1, 1)
+
+[sub_resource type="LookBody2D" id="LookBody2D_ce4c2"]
+picture = 11
+size = 1.35
+animation_speed = 1.0
+gradient = SubResource("Gradient_ixtfx")
+brightness = 1.5
+glow = 0.9
+
+[sub_resource type="Gradient" id="Gradient_rar67"]
+colors = PackedColorArray(1, 1, 1, 1, 0.35, 1, 0.85, 1)
+
+[sub_resource type="LookSatellites2D" id="LookSatellites2D_vnf04"]
+count = 2
+picture = 2
+size = 0.34
+radius = 0.6
+orbit_degrees = 700.0
+gradient = SubResource("Gradient_rar67")
+brightness = 1.5
+glow = 1.0
+
+[resource]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_ihuwl"), SubResource("LookParticles2D_s3hpy"), SubResource("LookBody2D_ce4c2"), SubResource("LookSatellites2D_vnf04")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_2oqqf"), SubResource("LookBurst2D_vil7y")])
+recolor = true
+color = Color(0.35, 0.95, 0.4, 1)

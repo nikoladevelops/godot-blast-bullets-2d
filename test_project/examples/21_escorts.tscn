@@ -9,23 +9,22 @@
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e8"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_nova.tres" id="e9"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/ice_shard.tres" id="l1"]
-[ext_resource type="BulletLook2D" path="res://shared/kit/looks/ice_splinter.tres" id="l2"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/ice_needle.tres" id="l3"]
-[ext_resource type="BulletLook2D" path="res://shared/kit/looks/fireball_twilight.tres" id="l4"]
+[ext_resource type="BulletLook2D" path="res://shared/kit/looks/fireball.tres" id="l4"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/flame.tres" id="l5"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/lightning_ball.tres" id="l6"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/spark.tres" id="l7"]
-[ext_resource type="BulletLook2D" path="res://shared/kit/looks/sun.tres" id="l8"]
-[ext_resource type="BulletLook2D" path="res://shared/kit/looks/moon.tres" id="l9"]
-[ext_resource type="BulletLook2D" path="res://shared/kit/looks/stardust.tres" id="l10"]
+[ext_resource type="BulletLook2D" path="res://shared/kit/looks/plasma_green.tres" id="l8"]
+[ext_resource type="BulletLook2D" path="res://shared/kit/looks/orb_green.tres" id="l9"]
+[ext_resource type="BulletLook2D" path="res://shared/kit/looks/spark_green.tres" id="l10"]
 [ext_resource type="PackedScene" uid="uid://cw7plbase0tnk" path="res://examples/common/player_base.tscn" id="player"]
 
 [sub_resource type="CircleShape2D" id="big"]
 radius = 14.0
 
 [sub_resource type="BulletSpeedData2D" id="slow"]
-speed = 170.0
-max_speed = 170.0
+speed = 290.0
+max_speed = 290.0
 
 [sub_resource type="BulletVolleyData2D" id="shard"]
 look = ExtResource("l1")
@@ -51,8 +50,8 @@ speed = 420.0
 max_speed = 420.0
 
 [sub_resource type="BulletVolleyData2D" id="splinter"]
-look = ExtResource("l2")
-texture_size = Vector2(22, 22)
+look = ExtResource("l1")
+texture_size = Vector2(20, 20)
 max_life_time = 6.0
 scale_in_sec = 0.3
 shared_bullet_speed_data = SubResource("quick")
@@ -220,7 +219,7 @@ spawn_data = SubResource("shard")
 pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
-shoot_interval_sec = 0.5
+shoot_interval_sec = 0.7
 escorts_enabled = true
 escorts = SubResource("swarm")
 escorts_spawner_path = NodePath("Splinters")
@@ -250,7 +249,7 @@ pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
 shooting_enabled = false
-shoot_interval_sec = 0.5
+shoot_interval_sec = 0.65
 escorts_enabled = true
 escorts = SubResource("dive")
 escorts_spawner_path = NodePath("Flames")
@@ -270,7 +269,7 @@ pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
 shooting_enabled = false
-shoot_interval_sec = 0.5
+shoot_interval_sec = 0.65
 escorts_enabled = true
 escorts = SubResource("atom")
 escorts_spawner_path = NodePath("Electrons")
@@ -290,7 +289,7 @@ pattern_source = 3
 helper_bullets_amount = 1
 helper_ring_radius = 0.0
 shooting_enabled = false
-shoot_interval_sec = 0.7
+shoot_interval_sec = 0.85
 escorts_enabled = true
 escorts = SubResource("planet_orbit")
 escorts_spawner_path = NodePath("Planets")
