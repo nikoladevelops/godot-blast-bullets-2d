@@ -172,6 +172,7 @@ private:
 	double max_health_seen = 10.0;
 	bool ready_once = false;
 	bool start_statuses_given = false;
+	const std::vector<Ref<BulletStatus2D>> *ending_now = nullptr; // while the damage of this tick is dealt
 	uint32_t own_shape = UINT32_MAX; // its shape owner
 	Ref<CircleShape2D> circle;
 	mutable uint64_t factory_id = 0;

@@ -383,6 +383,14 @@ void BulletHurtbox2D::die(uint64_t source_id) {
 			explosions.push_back(explosion);
 		}
 	}
+	if (ending_now != nullptr) { // its last portion killed it: it still had it
+		for (const Ref<BulletStatus2D> &status : *ending_now) {
+			const Ref<BulletExplosion2D> explosion = status->read().death_explosion;
+			if (explosion.is_valid() && std::find(explosions.begin(), explosions.end(), explosion) == explosions.end()) {
+				explosions.push_back(explosion);
+			}
+		}
+	}
 	carrier.slow_guns(*get_body(), 1.0);
 	on_died();
 	emit_guarded2d(this, emit_guard, "died", object_of(source_id));
@@ -628,7 +636,9 @@ bool BulletHurtbox2D::run_statuses(double delta) {
 		}
 		for (const StatusStack2D::Damage &damage : tick.damage) {
 			if (damage.amount > 0.0) {
+				ending_now = &tick.ended;
 				hurt(damage.amount, damage.source_id, false);
+				ending_now = nullptr;
 			} else {
 				change_health(health - damage.amount);
 			}

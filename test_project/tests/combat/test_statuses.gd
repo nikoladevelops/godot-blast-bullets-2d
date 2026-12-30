@@ -220,6 +220,38 @@ func test_a_node_freed_with_statuses_on_leaves_nothing() -> void:
 	assert_eq(factory.debug_get_combat_stats().nodes_with_statuses, 0, "forgotten")
 
 
+func test_the_last_portion_counts_as_having_the_status() -> void:
+	var went := []
+	factory.exploded.connect(func(e: BulletExplosion2D, _at: Vector2) -> void: went.append(e.resource_name))
+	var s := _status(&"poison", 1.0)
+	s.damage_per_sec = 2.0
+	s.damage_interval_sec = 0.5
+	s.death_explosion = BulletExplosion2D.new()
+	s.death_explosion.resource_name = "death"
+	s.end_explosion = BulletExplosion2D.new()
+	s.end_explosion.resource_name = "end"
+	for health: float in [1.0, 2.0]: # killed halfway, killed as it ends
+		went.clear()
+		var h := BulletHurtbox2D.new()
+		h.max_health = health
+		h.on_death = BulletHurtbox2D.DEATH_NOTHING
+		add(h)
+		h.add_status(s)
+		await idle(70)
+		assert_true(h.is_dead(), "health %s" % health)
+		assert_eq(went, ["death"], "health %s" % health)
+	went.clear()
+	var cleared := BulletHurtbox2D.new()
+	cleared.on_death = BulletHurtbox2D.DEATH_NOTHING
+	add(cleared)
+	cleared.add_status(s)
+	await idle(5)
+	cleared.clear_statuses()
+	cleared.kill()
+	await idle(5)
+	assert_eq(went, [], "cleared before it died")
+
+
 func test_slowed_guns() -> void:
 	var body := Node2D.new()
 	add(body)
