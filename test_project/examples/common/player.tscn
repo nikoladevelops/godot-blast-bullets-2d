@@ -99,7 +99,7 @@ script = ExtResource("script")
 
 [node name="Ship" type="AnimatedSprite2D" parent="." unique_id=1479560919]
 rotation = -1.5707964
-scale = Vector2(0.3, 0.3)
+scale = Vector2(0.36, 0.36)
 sprite_frames = ExtResource("ship")
 autoplay = "default"
 
@@ -113,7 +113,7 @@ scale = Vector2(0.52, 0.52)
 texture = ExtResource("dot")
 
 [node name="Weapons" type="Node2D" parent="." unique_id=93563609]
-position = Vector2(0, -22)
+position = Vector2(0, -28)
 
 [node name="Rapid" type="BulletSpawner2D" parent="Weapons" unique_id=1897449408]
 spawn_data = SubResource("data_rapid")

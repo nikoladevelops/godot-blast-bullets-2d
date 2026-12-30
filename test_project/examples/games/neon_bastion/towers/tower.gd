@@ -26,7 +26,7 @@ var range_px: float:
 		return ($Turret as BulletTurret2D).max_range
 var tier := 1
 var spent := 0
-@onready var head: Sprite2D = $Turret/Head
+@onready var head: Sprite2D = $Head if has_node("Head") else $Turret/Head
 @onready var weapon: Node2D = $Turret/Weapon
 
 

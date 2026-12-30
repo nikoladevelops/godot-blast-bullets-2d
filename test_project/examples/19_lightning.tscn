@@ -83,6 +83,11 @@ position = Vector2(576, 500)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("e6")
 
+[node name="CoilHead" type="Sprite2D" parent="." unique_id=361735859]
+position = Vector2(576, 500)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("e7")
+
 [node name="Coil" type="BulletTurret2D" parent="." unique_id=1433427607]
 target_group = &"enemy"
 max_range = 420.0
@@ -90,16 +95,12 @@ turn_speed_degrees = 540.0
 fire_angle_degrees = 15.0
 position = Vector2(576, 500)
 
-[node name="Head" type="Sprite2D" parent="Coil" unique_id=361735859]
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("e7")
-
 [node name="Spawner" type="LaserSpawner2D" parent="Coil" unique_id=2018427545]
 laser_data = SubResource("chain")
 pattern_source = 4
 helper_bullets_amount = 1
-spawn_position_offset = Vector2(30, 0)
-spawn_position_offset_space = 1
+spawn_position_offset = Vector2(0, -24)
+spawn_position_offset_space = 0
 shoot_interval_sec = 0.75
 laser_target_source = 7
 sound_enabled = true
