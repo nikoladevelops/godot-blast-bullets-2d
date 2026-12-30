@@ -10,6 +10,7 @@ var rng := RandomNumberGenerator.new()
 var bodies: Array[Sprite2D] = []
 var statuses: Array[BulletStatus2D] = []
 var explosions: Array[BulletExplosion2D] = []
+var materials: Array[Material] = [] # bare, a shader that calls bb_status(), another one
 var calm := false # nobody meddles any more
 var done := {} # what the handlers did, to see that they did it
 var problems: Array[String] = []
@@ -32,10 +33,20 @@ func before_each() -> void:
 	explosions.clear()
 	for preset in [BulletExplosion2D.PRESET_FIREBALL, BulletExplosion2D.PRESET_SHOCKWAVE, BulletExplosion2D.PRESET_FROST_NOVA]:
 		explosions.append(BulletExplosion2D.create_preset(preset))
+	var calling := ShaderMaterial.new()
+	calling.shader = Shader.new()
+	calling.shader.code = "shader_type canvas_item;\n#include \"res://addons/blastbullets2d/shaders/status_surface.gdshaderinc\"\nvoid fragment() { COLOR = bb_status(COLOR, UV); }\n"
+	materials = [null, calling, CanvasItemMaterial.new()]
 
 
 func _any(list: Array) -> Variant:
 	return list[rng.randi() % list.size()]
+
+
+## Its own material, shared with others.
+func _dress(body: Sprite2D) -> void:
+	body.material = _any(materials)
+	body.set_meta("own", [body.material])
 
 
 ## A picture with two weak points and a gun.
@@ -43,6 +54,7 @@ func _make_body() -> Sprite2D:
 	var body := Sprite2D.new()
 	body.texture = PlaceholderTexture2D.new()
 	body.position = Vector2(rng.randf_range(0, 500), rng.randf_range(0, 300))
+	_dress(body)
 	for k in 2:
 		var h := BulletHurtbox2D.new()
 		h.name = "Part%d" % k
@@ -55,7 +67,10 @@ func _make_body() -> Sprite2D:
 		h.invulnerable_sec = 0.05
 		h.on_death = _any([BulletHurtbox2D.DEATH_NOTHING, BulletHurtbox2D.DEATH_FREE_BODY, BulletHurtbox2D.DEATH_HIDE_BODY])
 		h.death_explosion = _any(explosions)
+		if k == 0:
+			h.start_statuses = [_any(statuses)]
 		body.add_child(h)
+		h.blocked.connect(func(_a: float, _s: Object) -> void: _meddle(body))
 		h.damaged.connect(func(_a: float, _s: Object) -> void: _meddle(body))
 		h.died.connect(func(_s: Object) -> void: _meddle(body))
 		h.status_started.connect(func(_s: BulletStatus2D) -> void: _meddle(body))
@@ -84,7 +99,7 @@ func _meddle(body: Sprite2D) -> void:
 	var part := body.get_node_or_null("Part%d" % (rng.randi() % 2)) as BulletHurtbox2D
 	if part == null:
 		return
-	var what := rng.randi() % 12
+	var what := rng.randi() % 14
 	done[what] = done.get(what, 0) + 1
 	match what:
 		0: body.queue_free()
@@ -98,6 +113,11 @@ func _meddle(body: Sprite2D) -> void:
 		8: factory.explode(_any(explosions), body.global_position, 0.0, 1.0, Color.WHITE, 0, part)
 		9: factory.give_status_in_circle(body.global_position, 80.0, _any(statuses))
 		10: factory.debug_free_like_release(part)
+		12: _dress(body)
+		13:
+			part.hit_filter = Callable() if part.hit_filter.is_valid() else func(amount: float, _source: Object) -> float:
+				_meddle(body)
+				return amount * _any([0.0, 0.5, 1.0, 3.0])
 		11:
 			var other: Variant = _any(bodies)
 			if is_instance_valid(other) and other != body and not other.has_node("Guest"):
@@ -132,12 +152,13 @@ func test_two_minutes_of_meddling() -> void:
 		await idle(1)
 	expect_no_errors("meddling")
 	assert_eq(problems, [] as Array[String], "invariants")
-	assert_eq(done.size(), 12, "every kind of meddling happened: %s" % str(done))
+	assert_eq(done.size(), 14, "every kind of meddling happened: %s" % str(done))
 	# Whoever is left gets well.
 	calm = true
 	for body in bodies:
 		if is_instance_valid(body):
 			for part in body.find_children("Part*", "BulletHurtbox2D", true, false):
+				part.start_statuses = []
 				part.revive()
 				part.clear_statuses()
 				part.touch_damage = 0.0
@@ -151,8 +172,14 @@ func test_two_minutes_of_meddling() -> void:
 	for body in bodies:
 		if is_instance_valid(body) and not body.is_queued_for_deletion():
 			looked_at += 1
-			if body.material != null:
+			if body.material != body.get_meta("own")[0]:
 				problems.append("%s still wears a status" % body.name)
+			var head: Variant = RenderingServer.canvas_item_get_instance_shader_parameter(body.get_canvas_item(), "bb_status_head")
+			if head is Vector4 and head != Vector4.ZERO:
+				problems.append("%s still has the numbers of one" % body.name)
+			for part in body.find_children("Part*", "BulletHurtbox2D", true, false):
+				if not part.debug_get_paint().is_empty():
+					problems.append("%s is still painted" % body.name)
 			for gun in body.find_children("*", "BulletSpawner2D", true, false):
 				var shots := [0]
 				gun.volley_fired.connect(func(_v: BulletVolley2D, _n: int) -> void: shots[0] += 1)

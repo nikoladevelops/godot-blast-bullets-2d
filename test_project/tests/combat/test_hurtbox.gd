@@ -319,6 +319,15 @@ func test_a_hidden_body_holds_its_guns() -> void:
 			body.queue_free()
 			continue
 		assert_eq(shots[0], 0, "not while hidden")
+		var late := make_spawner(H.make_volley_data(1, 100.0, 5.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+		late.shoot_interval_sec = 0.1
+		late.reparent(body)
+		late.volley_fired.connect(func(_v: BulletVolley2D, _n: int) -> void: shots[0] += 1)
+		await idle(1)
+		late.shooting_enabled = true
+		await idle(20)
+		assert_eq(shots[0], 0, "nor one that comes later")
+		late.free()
 		remove_child(body)
 		add_child(body)
 		await idle(30)
