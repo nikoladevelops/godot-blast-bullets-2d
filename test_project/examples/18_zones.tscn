@@ -12,9 +12,14 @@
 [ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark_cyan.tres" id="e10"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e11"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/gem.tres" id="e12"]
-[ext_resource type="Texture2D" uid="uid://ccbafdl8cky5o" path="res://shared/art/bullets/ring_violet.png" id="e13"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e14"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e15"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/zone_shield.png" id="shield"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/zone_pulse.png" id="pulse"]
+[ext_resource type="Texture2D" path="res://shared/art/effects/zone_field.png" id="field"]
+[ext_resource type="Texture2D" uid="uid://crqp5htwspebn" path="res://shared/art/towers/tesla_2.png" id="device"]
+[ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="pad"]
+[ext_resource type="PackedScene" path="res://examples/actors/station_sign.tscn" id="sign"]
 
 [sub_resource type="CircleShape2D" id="orb_shape"]
 radius = 7.0
@@ -61,7 +66,6 @@ collision_shape = SubResource("orb_shape")
 [node name="Zones" type="Node2D" unique_id=1515610220]
 script = ExtResource("e1")
 title = "18  Zones"
-tip = "Areas that answer bullets by themselves (BulletZone2D). Your shield throws orbs back at the turret and breaks after 12; the right mouse button parries what is close into gems; the black hole bends what flies past."
 
 [node name="Battlefield" parent="." unique_id=1224149408 instance=ExtResource("e2")]
 floor_offset = Vector2(1533, 1067)
@@ -72,32 +76,127 @@ floor_offset = Vector2(1533, 1067)
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=837807374]
 
-[node name="BlackHole" type="BulletZone2D" parent="." unique_id=1824785732]
-radius = 130.0
-response = 3
-pull = 700.0
-swirl = 260.0
-preview_during_runtime = true
-preview_color = Color(0.72, 0.4, 1, 0.35)
-position = Vector2(350, 320)
+[node name="ShieldStation" type="Node2D" parent="."]
+position = Vector2(196, 0)
 
-[node name="Swirl" type="Sprite2D" parent="BlackHole" unique_id=1538501333]
-modulate = Color(1.3, 1.1, 1.6, 0.9)
-scale = Vector2(0.55, 0.4)
-texture = ExtResource("e13")
+[node name="Turret" parent="ShieldStation" instance=ExtResource("e6")]
+position = Vector2(0, 130)
+
+[node name="Spawner" type="BulletSpawner2D" parent="ShieldStation/Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 4
+helper_bullets_amount = 3
+helper_fan_spread = 0.24
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 0.5
+sound_enabled = true
+sound_effects = [ExtResource("e11")]
+
+[node name="Sign" parent="ShieldStation" instance=ExtResource("sign")]
+offset_left = -158.0
+offset_top = 496.0
+title = "SHIELD"
+sentence = "Sends their shots back at the gun."
+counts = "Hits on the gun"
+
+[node name="ParryStation" type="Node2D" parent="."]
+position = Vector2(576, 0)
+
+[node name="Turret" parent="ParryStation" instance=ExtResource("e6")]
+position = Vector2(0, 130)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="ParryStation/Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 4
+helper_bullets_amount = 3
+helper_fan_spread = 0.24
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 0.5
+sound_enabled = true
+sound_effects = [ExtResource("e11")]
+
+[node name="Generator" type="Sprite2D" parent="ParryStation"]
+position = Vector2(0, 410)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("device")
+
+[node name="Pulse" type="BulletZone2D" parent="ParryStation"]
+enabled = false
+radius = 74.0
+can_hit_mask = 2
+response = 2
+pickup = SubResource("gem")
+position = Vector2(0, 410)
+
+[node name="Field" type="Sprite2D" parent="ParryStation/Pulse"]
+scale = Vector2(0.306, 0.306)
+texture = ExtResource("pulse")
+
+[node name="Timer" type="Timer" parent="ParryStation/Pulse"]
+wait_time = 0.55
+autostart = true
+
+[node name="Sign" parent="ParryStation" instance=ExtResource("sign")]
+offset_left = -158.0
+offset_top = 496.0
+title = "PARRY"
+sentence = "Turns their shots into fuel."
+counts = "Fuel won"
+
+[node name="FieldStation" type="Node2D" parent="."]
+position = Vector2(956, 0)
+
+[node name="Turret" parent="FieldStation" instance=ExtResource("e6")]
+position = Vector2(0, 130)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="FieldStation/Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 4
+helper_bullets_amount = 5
+helper_fan_spread = 0.9
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 0.5
+sound_enabled = true
+sound_effects = [ExtResource("e11")]
+
+[node name="SlowField" type="BulletZone2D" parent="FieldStation"]
+radius = 118.0
+can_hit_mask = 2
+response = 3
+speed_scale = 0.35
+pull = 260.0
+swirl = 420.0
+position = Vector2(0, 340)
+
+[node name="Field" type="Sprite2D" parent="FieldStation/SlowField"]
+z_index = -1
+scale = Vector2(0.489, 0.489)
+texture = ExtResource("field")
+
+[node name="Sign" parent="FieldStation" instance=ExtResource("sign")]
+offset_left = -158.0
+offset_top = 496.0
+title = "SLOW FIELD"
+sentence = "Slows their shots and bends their way."
+counts = "Shots caught"
 
 [node name="Player" parent="." unique_id=285012815 instance=ExtResource("e5")]
-position = Vector2(576, 520)
+position = Vector2(196, 410)
 
 [node name="Shield" type="BulletZone2D" parent="Player" unique_id=1124550673]
-radius = 52.0
+radius = 56.0
 can_hit_mask = 2
 response = 1
 reflect_mode = 3
 reflected_data = SubResource("returned")
 capacity = 12
-preview_during_runtime = true
-preview_color = Color(0.35, 1.2, 1.5, 0.8)
+
+[node name="Field" type="Sprite2D" parent="Player/Shield"]
+z_index = 3
+scale = Vector2(0.232, 0.232)
+texture = ExtResource("shield")
 
 [node name="Parry" type="BulletZone2D" parent="Player" unique_id=114574315]
 enabled = false
@@ -106,21 +205,12 @@ can_hit_mask = 2
 response = 2
 pickup = SubResource("gem")
 collector_path = NodePath("..")
-preview_during_runtime = true
-preview_color = Color(0.5, 1, 0.6, 0.2)
 
-[node name="Turret" parent="." unique_id=2001784089 instance=ExtResource("e6")]
-position = Vector2(576, 120)
-
-[node name="Spawner" type="BulletSpawner2D" parent="Turret" unique_id=1654848198]
-spawn_data = SubResource("orb")
-pattern_source = 4
-helper_bullets_amount = 9
-helper_fan_spread = 1.2
-helper_fan_direction_angle = 1.5707964
-shoot_interval_sec = 0.55
-sound_enabled = true
-sound_effects = [ExtResource("e11")]
+[node name="Field" type="Sprite2D" parent="Player/Parry"]
+visible = false
+modulate = Color(1, 1, 1, 0.7)
+scale = Vector2(0.497, 0.497)
+texture = ExtResource("pulse")
 
 [node name="LiveInspector" parent="." unique_id=794399836 instance=ExtResource("e14")]
 
