@@ -1,0 +1,13 @@
+[gd_resource type="BulletSoundData2D" format=3]
+
+[ext_resource type="AudioStream" uid="uid://dhnplrxdcq18j" path="res://shared/sound/booms/big_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://mv1snpve1h2c" path="res://shared/sound/booms/big_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://dbdsuxcj44q27" path="res://shared/sound/booms/big_3.wav" id="3"]
+
+[resource]
+trigger = 2
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3")]
+stream_mode = 3
+volume_db = -2.0
+random_pitch = 1.1
+random_volume_offset_db = 1.0

@@ -1,11 +1,14 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://00aourjnsk0n"]
 
-[ext_resource type="AudioStream" uid="uid://bf01kllocjqu4" path="res://shared/sound/game/flame_hit.wav" id="1_hit"]
+[ext_resource type="AudioStream" uid="uid://75coii3sdsmp" path="res://shared/sound/flame/hit_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://6impvbahflsi" path="res://shared/sound/flame/hit_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://bh2v66yf6s1jt" path="res://shared/sound/flame/hit_3.wav" id="3"]
 
 [resource]
 trigger = 13
-streams = [ExtResource("1_hit")]
-volume_db = -10.0
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3")]
+stream_mode = 3
+volume_db = -9.0
 random_pitch = 1.08
 random_volume_offset_db = 1.0
 min_interval_sec = 0.09

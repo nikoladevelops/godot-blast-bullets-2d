@@ -1,11 +1,13 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://b00faie78kff2"]
 
-[ext_resource type="AudioStream" uid="uid://cxfwiabdin6d0" path="res://shared/sound/game/bomb.wav" id="1_ywwi1"]
+[ext_resource type="AudioStream" uid="uid://bsp43dr4cljgg" path="res://shared/sound/booms/bomb_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://coad4eeahdxv3" path="res://shared/sound/booms/bomb_2.wav" id="2"]
 
 [resource]
 trigger = 1
-streams = [ExtResource("1_ywwi1")]
-volume_db = -6.0
+streams = [ExtResource("1"), ExtResource("2")]
+stream_mode = 3
+volume_db = -2.0
 random_volume_offset_db = 1.0
 positional = false
 min_interval_sec = 0.0

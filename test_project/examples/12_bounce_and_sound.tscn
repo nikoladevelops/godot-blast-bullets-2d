@@ -6,12 +6,12 @@
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="e6"]
-[ext_resource type="AudioStream" uid="uid://dc2se6b038150" path="res://shared/sound/game/graze_01.wav" id="e7"]
-[ext_resource type="AudioStream" uid="uid://dojinjljw7amu" path="res://shared/sound/game/graze_02.wav" id="e8"]
-[ext_resource type="AudioStream" uid="uid://dnk42expp2ixt" path="res://shared/sound/game/graze_03.wav" id="e9"]
-[ext_resource type="AudioStream" uid="uid://cldo5q2px5nl3" path="res://shared/sound/game/graze_04.wav" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e11"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_ring_cyan.tres" id="e12"]
+[ext_resource type="AudioStream" uid="uid://be0gwxo2wbwkp" path="res://shared/sound/hits/graze_1.wav" id="e7"]
+[ext_resource type="AudioStream" uid="uid://b6a72u0sj70in" path="res://shared/sound/hits/graze_2.wav" id="e8"]
+[ext_resource type="AudioStream" uid="uid://btkkagxta706q" path="res://shared/sound/hits/graze_3.wav" id="e9"]
+[ext_resource type="AudioStream" uid="uid://dmcu2aoxh4bx" path="res://shared/sound/hits/graze_4.wav" id="e10"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e13"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e14"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
@@ -64,7 +64,7 @@ effect_layers = Array[EffectLayerData2D]([SubResource("EffectLayerData2D_5")])
 trigger = 3
 streams = [ExtResource("e7"), ExtResource("e8"), ExtResource("e9"), ExtResource("e10")]
 stream_mode = 3
-volume_db = -10.0
+volume_db = -7.0
 random_pitch = 1.12
 min_interval_sec = 0.04
 

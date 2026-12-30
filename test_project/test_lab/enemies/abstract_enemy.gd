@@ -14,7 +14,9 @@ signal died
 const HIT_SPARKS:Array[EffectLayerData2D] = [preload("res://test_lab/effects/enemy_hit_spark_effect.tres"), preload("res://test_lab/effects/enemy_kill_spark_effect.tres")]
 const BULLET_ATTACHMENT:PackedScene = preload("res://test_lab/attachments/attached_particles.tscn")
 const EXPLOSION_EFFECT:EffectLayerData2D = preload("res://test_lab/effects/explosion_effect.tres")
-const EXPLOSION_SOUND:BulletSoundData2D = preload("res://test_lab/effects/explosion_sound.tres")
+
+# What one hears when it blows up (set in the scene of each enemy).
+@export var explosion_sound:BulletSoundData2D
 
 # Handed in by the EnemySpawner before the enemy enters the tree: the factory its
 # bullets come from and the node it hunts (the player).
@@ -36,7 +38,8 @@ static func ahead_of_muzzle(muzzle:Transform2D, data:BulletVolleyData2D, clearan
 func die()->void:
 	if is_instance_valid(factory) and factory.is_inside_tree():
 		factory.spawn_layer_effect(EXPLOSION_EFFECT, Transform2D(0.0, global_position))
-		factory.play_sound(EXPLOSION_SOUND, global_position)
+		if explosion_sound != null:
+			factory.play_sound(explosion_sound, global_position)
 	emit_signal("died")
 	queue_free()
 

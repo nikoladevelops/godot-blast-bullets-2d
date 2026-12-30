@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://3dxd6rfhxqym"]
 
+[ext_resource type="BulletSoundData2D" uid="uid://cm0ea562bftbh" path="res://shared/kit/sounds/explosion.tres" id="snd_explosion"]
 [ext_resource type="Script" uid="uid://vmu7hbo17mwy" path="res://test_lab/enemies/enemy_ship/enemy_ship.gd" id="1_vp35s"]
 [ext_resource type="PackedScene" uid="uid://d17ruamw4uuqo" path="res://test_lab/components/health_bar_component/health_bar_component.tscn" id="2_eiqo5"]
 [ext_resource type="BulletVolleyData2D" uid="uid://cbafvj2w3822h" path="res://test_lab/enemies/enemy_ship/ship_bullets.tres" id="8_5vb7x"]
@@ -92,6 +93,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("1_vp35s")
+explosion_sound = ExtResource("snd_explosion")
 bullets_data = ExtResource("8_5vb7x")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=202931782]

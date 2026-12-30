@@ -1,15 +1,15 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://ls3u3w4hvye0"]
 
-[ext_resource type="AudioStream" uid="uid://dc2se6b038150" path="res://shared/sound/game/graze_01.wav" id="1_ptyd8"]
-[ext_resource type="AudioStream" uid="uid://dojinjljw7amu" path="res://shared/sound/game/graze_02.wav" id="2_vsur0"]
-[ext_resource type="AudioStream" uid="uid://dnk42expp2ixt" path="res://shared/sound/game/graze_03.wav" id="3_adwcu"]
-[ext_resource type="AudioStream" uid="uid://cldo5q2px5nl3" path="res://shared/sound/game/graze_04.wav" id="4_3uflq"]
+[ext_resource type="AudioStream" uid="uid://be0gwxo2wbwkp" path="res://shared/sound/hits/graze_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://b6a72u0sj70in" path="res://shared/sound/hits/graze_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://btkkagxta706q" path="res://shared/sound/hits/graze_3.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://dmcu2aoxh4bx" path="res://shared/sound/hits/graze_4.wav" id="4"]
 
 [resource]
 trigger = 7
-streams = [ExtResource("1_ptyd8"), ExtResource("2_vsur0"), ExtResource("3_adwcu"), ExtResource("4_3uflq")]
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3"), ExtResource("4")]
 stream_mode = 3
-volume_db = -14.0
+volume_db = -9.0
 random_pitch = 1.08
 random_volume_offset_db = 1.0
 min_interval_sec = 0.03

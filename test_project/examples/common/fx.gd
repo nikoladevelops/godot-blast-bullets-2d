@@ -14,6 +14,7 @@ const GLINT := preload("res://shared/kit/effects/graze_glint.tres")
 const HIT_SOUND := preload("res://shared/kit/sounds/hit.tres")
 const HURT_SOUND := preload("res://shared/kit/sounds/player_hurt.tres")
 const EXPLOSION_SOUND := preload("res://shared/kit/sounds/explosion.tres")
+const EXPLOSION_BIG_SOUND := preload("res://shared/kit/sounds/explosion_big.tres")
 const BOMB_SOUND := preload("res://shared/kit/sounds/bomb.tres")
 const GRAZE_SOUND := preload("res://shared/kit/sounds/graze.tres")
 
@@ -37,7 +38,7 @@ static func explosion(factory: BulletFactory2D, at: Vector2, size := 1) -> void:
 	factory.spawn_layer_effect(layer, Transform2D(0.0, at)) # the layer turns it randomly
 	if size >= 1:
 		factory.spawn_layer_effect(SHOCKWAVE_BIG if size == 2 else SHOCKWAVE, Transform2D(0.0, at))
-	factory.play_sound(EXPLOSION_SOUND, at)
+	factory.play_sound(EXPLOSION_BIG_SOUND if size == 2 else EXPLOSION_SOUND, at)
 	Juice.shake(factory, [0.12, 0.3, 0.8][clampi(size, 0, 2)])
 
 

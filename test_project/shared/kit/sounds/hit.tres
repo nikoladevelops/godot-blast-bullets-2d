@@ -1,15 +1,16 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://kbwtvsbat6w6"]
 
-[ext_resource type="AudioStream" uid="uid://dvqt2kovgf2ir" path="res://shared/sound/enemy_hit_01.wav" id="1_63inm"]
-[ext_resource type="AudioStream" uid="uid://3hbgnu67rvyb" path="res://shared/sound/enemy_hit_02.wav" id="2_d5rwf"]
-[ext_resource type="AudioStream" uid="uid://8g7wanppnm45" path="res://shared/sound/enemy_hit_03.wav" id="3_37ofu"]
-[ext_resource type="AudioStream" uid="uid://c3elq2p4ylw1r" path="res://shared/sound/enemy_hit_04.wav" id="4_a37ic"]
+[ext_resource type="AudioStream" uid="uid://dmuy0lvf6ctr4" path="res://shared/sound/hits/armor_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://bhumvcmhmh0iv" path="res://shared/sound/hits/armor_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://dbuwl8rgmgm14" path="res://shared/sound/hits/armor_3.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://d4aqqq856v1eg" path="res://shared/sound/hits/armor_4.wav" id="4"]
+[ext_resource type="AudioStream" uid="uid://bo0ja2qu5so5n" path="res://shared/sound/hits/armor_5.wav" id="5"]
 
 [resource]
 trigger = 13
-streams = [ExtResource("1_63inm"), ExtResource("2_d5rwf"), ExtResource("3_37ofu"), ExtResource("4_a37ic")]
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5")]
 stream_mode = 3
-volume_db = -9.0
+volume_db = -7.0
 random_pitch = 1.06
 random_volume_offset_db = 1.0
 min_interval_sec = 0.03

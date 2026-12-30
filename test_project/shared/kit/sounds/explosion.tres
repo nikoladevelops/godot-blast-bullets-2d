@@ -1,13 +1,14 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://cm0ea562bftbh"]
 
-[ext_resource type="AudioStream" uid="uid://vrmj70b2a8g3" path="res://shared/sound/explosion_01.wav" id="1_k80mn"]
-[ext_resource type="AudioStream" uid="uid://cdgk4o2a0p6df" path="res://shared/sound/explosion_02.wav" id="2_gbqwe"]
-[ext_resource type="AudioStream" uid="uid://jiyj1l7lehhc" path="res://shared/sound/explosion_03.wav" id="3_8nsfu"]
-[ext_resource type="AudioStream" uid="uid://dsfxnvi5gmkx5" path="res://shared/sound/explosion_04.wav" id="4_3bg8n"]
+[ext_resource type="AudioStream" uid="uid://dvmi48pxbaq5b" path="res://shared/sound/booms/small_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://pyehw1scp4dk" path="res://shared/sound/booms/small_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://dqof85kt0a7e6" path="res://shared/sound/booms/small_3.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://tuucnr8wqsbc" path="res://shared/sound/booms/small_4.wav" id="4"]
+[ext_resource type="AudioStream" uid="uid://ngrrlkl8apd3" path="res://shared/sound/booms/small_5.wav" id="5"]
 
 [resource]
 trigger = 2
-streams = [ExtResource("1_k80mn"), ExtResource("2_gbqwe"), ExtResource("3_8nsfu"), ExtResource("4_3bg8n")]
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5")]
 stream_mode = 3
 volume_db = -6.0
 random_pitch = 1.1

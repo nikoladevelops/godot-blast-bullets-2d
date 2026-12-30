@@ -43,11 +43,11 @@
 [ext_resource type="Texture2D" uid="uid://wx108m8cf1tu" path="res://shared/art/effects/laser_orb_08.png" id="fx_laser_orb_08"]
 [ext_resource type="PackedScene" uid="uid://cybmsgfhjgmhm" path="res://shared/live_inspector/live_inspector.tscn" id="live_inspector"]
 [ext_resource type="PackedScene" uid="uid://bokqll8dlh75q" path="res://examples/common/world_environment.tscn" id="neon_env"]
-[ext_resource type="AudioStream" uid="uid://dvqt2kovgf2ir" path="res://shared/sound/enemy_hit_01.wav" id="snd_hit_01"]
-[ext_resource type="AudioStream" uid="uid://3hbgnu67rvyb" path="res://shared/sound/enemy_hit_02.wav" id="snd_hit_02"]
-[ext_resource type="AudioStream" uid="uid://8g7wanppnm45" path="res://shared/sound/enemy_hit_03.wav" id="snd_hit_03"]
-[ext_resource type="AudioStream" uid="uid://c3elq2p4ylw1r" path="res://shared/sound/enemy_hit_04.wav" id="snd_hit_04"]
-[ext_resource type="AudioStream" uid="uid://d28rup8ndjhhh" path="res://shared/sound/player_hurt_01.wav" id="snd_hit_05"]
+[ext_resource type="AudioStream" uid="uid://dmuy0lvf6ctr4" path="res://shared/sound/hits/armor_1.wav" id="snd_hit_01"]
+[ext_resource type="AudioStream" uid="uid://bhumvcmhmh0iv" path="res://shared/sound/hits/armor_2.wav" id="snd_hit_02"]
+[ext_resource type="AudioStream" uid="uid://dbuwl8rgmgm14" path="res://shared/sound/hits/armor_3.wav" id="snd_hit_03"]
+[ext_resource type="AudioStream" uid="uid://d4aqqq856v1eg" path="res://shared/sound/hits/armor_4.wav" id="snd_hit_04"]
+[ext_resource type="AudioStream" uid="uid://dljwa6jknik42" path="res://shared/sound/hits/hurt_1.wav" id="snd_hit_05"]
 [ext_resource type="AudioStream" uid="uid://b3fdvyxv3kk8u" path="res://shared/sound/energy/laser_1.wav" id="snd_laser_fire_01"]
 [ext_resource type="AudioStream" uid="uid://ci1a7hx7q3pcw" path="res://shared/sound/energy/laser_2.wav" id="snd_laser_fire_02"]
 [ext_resource type="AudioStream" uid="uid://dfhtwlt8n3mew" path="res://shared/sound/energy/laser_3.wav" id="snd_laser_fire_03"]
@@ -274,6 +274,7 @@ inherit_bullet_velocity = true
 trigger = 2
 streams = [ExtResource("snd_hit_01"), ExtResource("snd_hit_02"), ExtResource("snd_hit_03"), ExtResource("snd_hit_04")]
 stream_mode = 3
+volume_db = -7.0
 random_pitch = 1.06
 audibility_mode = 1
 zoom_scales_distance = true

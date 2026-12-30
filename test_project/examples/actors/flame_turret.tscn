@@ -6,9 +6,9 @@
 [ext_resource type="Texture2D" uid="uid://dyc7ocyj5snxs" path="res://shared/art/towers/flame_glow.png" id="4_glow"]
 [ext_resource type="BulletLook2D" uid="uid://cyg2oywdfdww1" path="res://shared/kit/looks/flame.tres" id="5_look"]
 [ext_resource type="BulletSoundData2D" uid="uid://00aourjnsk0n" path="res://shared/kit/sounds/flame_hit.tres" id="6_hit_snd"]
-[ext_resource type="AudioStream" uid="uid://5tgocorkhi07" path="res://shared/sound/game/flame_ignite.wav" id="7_ignite"]
-[ext_resource type="AudioStream" uid="uid://3uvhc65651e1" path="res://shared/sound/game/flame_loop.wav" id="8_loop"]
-[ext_resource type="AudioStream" uid="uid://do3vot2x3dqi4" path="res://shared/sound/game/flame_out.wav" id="9_out"]
+[ext_resource type="AudioStream" uid="uid://b6iv5e0tj5egn" path="res://shared/sound/flame/on.wav" id="7_ignite"]
+[ext_resource type="AudioStream" uid="uid://3uvhc65651e1" path="res://shared/sound/flame/loop.wav" id="8_loop"]
+[ext_resource type="AudioStream" uid="uid://dmdh4f56msiok" path="res://shared/sound/flame/out.wav" id="9_out"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
 blend_mode = 1

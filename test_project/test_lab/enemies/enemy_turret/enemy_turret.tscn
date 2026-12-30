@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://cjrcvxa7bnus"]
 
+[ext_resource type="BulletSoundData2D" uid="uid://cm0ea562bftbh" path="res://shared/kit/sounds/explosion.tres" id="snd_explosion"]
 [ext_resource type="Script" uid="uid://dpcvrqqwn57li" path="res://test_lab/enemies/enemy_turret/enemy_turret.gd" id="1_3gihl"]
 [ext_resource type="Texture2D" uid="uid://b7cwhgeh1682b" path="res://shared/art/enemy_turret/turret_base.png" id="1_me7l0"]
 [ext_resource type="Texture2D" uid="uid://mvvmwa052d6a" path="res://shared/art/enemy_turret/turret_gun.png" id="2_wqeu6"]
@@ -20,6 +21,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 script = ExtResource("1_3gihl")
+explosion_sound = ExtResource("snd_explosion")
 bullets_data = ExtResource("5_6vbbr")
 
 [node name="TurretBase" type="Sprite2D" parent="." unique_id=72497411]
