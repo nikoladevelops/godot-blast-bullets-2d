@@ -1347,3 +1347,58 @@ func test_culling_paints_rotated_non_uniform_circle_reach() -> void:
 	assert_eq(hits[plain], 1, "uncullled Godot physics hits at (340, 140)")
 	assert_eq(hits[culled], 1, "culled factory also wakes and hits at (340, 140)")
 
+
+func test_culling_matches_plain_on_randomized_round_and_capsule_targets() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261230
+	factory.collision_culling_margin = 0.0
+	_log_hits(factory)
+	_log_hits(plain)
+	for i in 200:
+		var target := Area2D.new()
+		target.name = "RandTarget%d" % i
+		target.collision_layer = 4
+		target.position = Vector2((i % 20) * 160.0 - 1520.0, int(i / 20) * 160.0 - 720.0)
+		target.rotation = rng.randf_range(-PI, PI)
+		var sx := rng.randf_range(0.4, 2.8) * (-1.0 if rng.randf() < 0.25 else 1.0)
+		var sy := rng.randf_range(0.4, 2.8) * (-1.0 if rng.randf() < 0.25 else 1.0)
+		target.scale = Vector2(sx, sy)
+		target.skew = rng.randf_range(-0.6, 0.6) if (i % 3 == 0) else 0.0
+		var cs := CollisionShape2D.new()
+		if i % 2 == 0:
+			cs.shape = H.make_circle_shape(rng.randf_range(8.0, 28.0))
+		else:
+			var cap := CapsuleShape2D.new()
+			cap.radius = rng.randf_range(6.0, 18.0)
+			cap.height = cap.radius * 2.0 + rng.randf_range(0.0, 40.0)
+			cs.shape = cap
+		target.add_child(cs)
+		add(target)
+
+	var shapes: Array[Shape2D] = []
+	shapes.append(H.make_circle_shape(10.0))
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(26.0, 12.0)
+	shapes.append(rect)
+	var bcap := CapsuleShape2D.new()
+	bcap.radius = 8.0
+	bcap.height = 30.0
+	shapes.append(bcap)
+
+	for s_idx in shapes.size():
+		var xfs: Array[Transform2D] = []
+		for j in 200:
+			var origin := Vector2((j % 20) * 160.0 - 1520.0 + rng.randf_range(-70.0, 70.0), int(j / 20) * 160.0 - 720.0 + rng.randf_range(-70.0, 70.0))
+			xfs.append(Transform2D(rng.randf_range(-PI, PI), origin))
+		var d := H.make_volley_data(xfs.size(), 180.0, 3.0)
+		d.transforms = xfs
+		d.collision_shape = shapes[s_idx]
+		d.collision_mask = 4
+		d.bullet_max_collision_count = 0
+		_spawn_twins(d, 100 + s_idx)
+
+	await idle(12)
+	assert_gt(hits[plain].size(), 50, "randomized bullets hit many targets")
+	assert_eq(hits[factory], hits[plain], "culled and plain report the exact same hits on 200 transformed round/capsule targets")
+
+

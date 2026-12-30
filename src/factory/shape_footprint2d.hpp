@@ -92,7 +92,6 @@ private:
 	bool is_convex() const;
 	static void paint_convex(const Grid &grid, const Point *p, int count, double pad_x, double pad_y);
 	static void paint_box(const Grid &grid, double x0, double y0, double x1, double y1);
-	void paint_ellipse(const Grid &grid, double pad) const;
 	void paint_half_plane(const Grid &grid, double pad) const;
 };
 

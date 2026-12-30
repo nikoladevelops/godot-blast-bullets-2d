@@ -75,9 +75,29 @@ ShapeFootprint2D::Ellipse ShapeFootprint2D::Ellipse::from(const Transform2D &at,
 		e.uy = vy / vlen;
 	}
 	// Godot's circle-vs-circle SAT tests r * |M^T n| along center-to-center;
-	// c^2 * (a c^2 + 2 b c s + d s^2) <= a + (3*sqrt(3)/8)|b| + 0.25*d.
-	e.pad_x = std::min(e.major, sr * std::sqrt(a + 0.65 * std::fabs(b) + 0.25 * d));
-	e.pad_y = std::min(e.major, sr * std::sqrt(d + 0.65 * std::fabs(b) + 0.25 * a));
+	// its x-extent squared is max_{z>=0} (a + 2|b|z + d z^2) / (1 + z^2)^2,
+	// whose derivative root lies uniquely in (0, 1] when b != 0.
+	const auto sat_extent_sq = [](double p, double q_abs, double s) {
+		if (!(q_abs > 0.0)) {
+			return s > 2.0 * p ? (s * s) / (4.0 * (s - p)) : p;
+		}
+		double lo = 0.0;
+		double hi = 1.0;
+		for (int iter = 0; iter < 16; ++iter) {
+			const double mid = 0.5 * (lo + hi);
+			if (((s * mid + 3.0 * q_abs) * mid + (2.0 * p - s)) * mid - q_abs < 0.0) {
+				lo = mid;
+			} else {
+				hi = mid;
+			}
+		}
+		const double z = 0.5 * (lo + hi);
+		const double denom = 1.0 + z * z;
+		return std::max(p, (p + 2.0 * q_abs * z + s * z * z) / (denom * denom));
+	};
+	const double abs_b = std::fabs(b);
+	e.pad_x = std::min(e.major, sr * std::sqrt(sat_extent_sq(a, abs_b, d)));
+	e.pad_y = std::min(e.major, sr * std::sqrt(sat_extent_sq(d, abs_b, a)));
 	return e;
 }
 
@@ -441,88 +461,6 @@ void ShapeFootprint2D::paint_convex(const Grid &grid, const Point *p, int count,
 	}
 }
 
-void ShapeFootprint2D::paint_ellipse(const Grid &grid, double pad) const {
-	const double cx = points[0].x;
-	const double cy = points[0].y;
-	const double reach = ellipse.major + pad;
-	const double bx0 = cx - (pad + round_x);
-	const double bx1 = cx + (pad + round_x);
-	const double by0 = cy - (pad + round_y);
-	const double by1 = cy + (pad + round_y);
-	if (bx1 - bx0 <= grid.cell || by1 - by0 <= grid.cell) {
-		paint_box(grid, bx0, by0, bx1, by1);
-		return;
-	}
-	const double inv = 1.0 / grid.cell;
-	const double first = std::max(std::floor((std::max(by0, cy - reach) - grid.min_y) * inv), 0.0);
-	const double last = std::min(std::floor((std::min(by1, cy + reach) - grid.min_y) * inv), (double)(grid.height - 1));
-	if (!(first <= last)) {
-		return;
-	}
-	const double maj2 = ellipse.major * ellipse.major;
-	if (ellipse.uniform) {
-		for (int r = (int)first; r <= (int)last; ++r) {
-			const double row = grid.min_y + (double)r * grid.cell;
-			const double top = row - pad;
-			const double bottom = row + grid.cell + pad;
-			const double dy = cy < top ? top - cy : (cy > bottom ? cy - bottom : 0.0);
-			if (dy <= ellipse.major) {
-				const double dx = std::sqrt(std::max(0.0, maj2 - dy * dy));
-				const double middle = row + grid.cell * 0.5;
-				paint_box(grid, cx - dx - pad, middle, cx + dx + pad, middle);
-			}
-		}
-		return;
-	}
-	// Godot's circle-vs-circle SAT boundary R(t) = sqrt(major^2 cos^2 t + minor^2 sin^2 t)
-	// stays inside the disk of radius `major` and inside the oriented box
-	// |u| <= major, |v| <= minor_bound in the ellipse frame.
-	const double min2 = ellipse.minor * ellipse.minor;
-	const double minor_bound = maj2 <= 2.0 * min2 ? ellipse.minor : maj2 / (2.0 * std::sqrt(maj2 - min2));
-	const double mx = ellipse.ux * ellipse.major;
-	const double my = ellipse.uy * ellipse.major;
-	const double nx = -ellipse.uy * minor_bound;
-	const double ny = ellipse.ux * minor_bound;
-	const Point obb[4] = {
-		{ cx + mx + nx, cy + my + ny },
-		{ cx - mx + nx, cy - my + ny },
-		{ cx - mx - nx, cy - my - ny },
-		{ cx + mx - nx, cy + my - ny },
-	};
-	for (int r = (int)first; r <= (int)last; ++r) {
-		const double row = grid.min_y + (double)r * grid.cell;
-		const double top = row - pad;
-		const double bottom = row + grid.cell + pad;
-		const double dy = cy < top ? top - cy : (cy > bottom ? cy - bottom : 0.0);
-		if (dy > ellipse.major) {
-			continue;
-		}
-		double from = INFINITY;
-		double to = -INFINITY;
-		for (int i = 0; i < 4; ++i) {
-			const Point &a = obb[i];
-			const Point &b = obb[(i + 1) & 3];
-			if (std::max(a.y, b.y) < top || std::min(a.y, b.y) > bottom) {
-				continue;
-			}
-			const double slope = b.y != a.y ? (b.x - a.x) / (b.y - a.y) : 0.0;
-			const double ax = a.y < top ? a.x + (top - a.y) * slope : (a.y > bottom ? a.x + (bottom - a.y) * slope : a.x);
-			const double bx = b.y < top ? a.x + (top - a.y) * slope : (b.y > bottom ? a.x + (bottom - a.y) * slope : b.x);
-			from = std::min(from, std::min(ax, bx));
-			to = std::max(to, std::max(ax, bx));
-		}
-		if (from <= to) {
-			const double dx = std::sqrt(std::max(0.0, maj2 - dy * dy));
-			const double left = std::max(from, cx - dx) - pad;
-			const double right = std::min(to, cx + dx) + pad;
-			if (left <= right) {
-				const double middle = row + grid.cell * 0.5;
-				paint_box(grid, left, middle, right, middle);
-			}
-		}
-	}
-}
-
 void ShapeFootprint2D::paint_half_plane(const Grid &grid, double pad) const {
 	// The grid's own box cut along the plane (moved out by the pad).
 	const double x0 = grid.min_x;
@@ -594,7 +532,7 @@ void ShapeFootprint2D::paint(const Grid &grid, double pad) const {
 			break;
 		case KIND_ELLIPSE:
 			if (count > 0) {
-				paint_ellipse(grid, pad);
+				paint_convex(grid, points.data(), 1, pad_x, pad_y);
 			}
 			break;
 		case KIND_CAPSULE:
