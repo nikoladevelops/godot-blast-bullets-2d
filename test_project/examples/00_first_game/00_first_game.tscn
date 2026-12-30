@@ -1,36 +1,35 @@
-[gd_scene format=3 uid="uid://33wx4nptelim"]
+[gd_scene format=3 uid="uid://b8ro47xrpcydm"]
 
-[ext_resource type="PackedScene" path="res://shared/background/workshop_background.tscn" id="1_hwqhm"]
-[ext_resource type="Script" path="res://shared/background/workshop_background.gd" id="2_tsu64"]
-[ext_resource type="SpriteFrames" path="res://shared/kit/frames/player_ship.tres" id="3_6ecp0"]
-[ext_resource type="SpriteFrames" path="res://shared/kit/frames/enemy_drone.tres" id="4_srpyg"]
-[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_warden.tres" id="5_6iemd"]
+[ext_resource type="PackedScene" path="res://shared/background/battlefield.tscn" id="1_luwj8"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/player_ship.tres" id="2_hwqhm"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/creep_brute.tres" id="3_tsu64"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_warden.tres" id="4_6ecp0"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_gxe15"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_srpyg"]
 radius = 4.0
 
-[sub_resource type="Gradient" id="Gradient_m4iyg"]
+[sub_resource type="Gradient" id="Gradient_6iemd"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 1, 1, 0.4, 0.08, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_d2h44"]
+[sub_resource type="LookBody2D" id="LookBody2D_gxe15"]
 picture = 17
 size = 1.3
-gradient = SubResource("Gradient_m4iyg")
+gradient = SubResource("Gradient_6iemd")
 brightness = 1.4
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_2uwab"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_m4iyg"]
 triggers = 2
-layers = Array[LookLayer2D]([SubResource("LookBody2D_d2h44")])
+layers = Array[LookLayer2D]([SubResource("LookBody2D_gxe15")])
 flash_sec = 0.08
 flash_to = 1.2
 
-[sub_resource type="Gradient" id="Gradient_2d6o0"]
+[sub_resource type="Gradient" id="Gradient_d2h44"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 1, 1, 0.4, 0.08, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_t2140"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_2uwab"]
 count = 7
 life_sec = 0.3
 picture = 5
@@ -40,73 +39,73 @@ facing = 2
 fade_in = 0.0
 speed = 11.0
 drag = 6.0
-gradient = SubResource("Gradient_2d6o0")
+gradient = SubResource("Gradient_d2h44")
 brightness = 1.7
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_c4qv8"]
+[sub_resource type="Gradient" id="Gradient_2d6o0"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 0.8, 1, 0.4, 0.08, 0.4)
 
-[sub_resource type="LookBody2D" id="LookBody2D_ycq2d"]
+[sub_resource type="LookBody2D" id="LookBody2D_t2140"]
 size = 1.5
-gradient = SubResource("Gradient_c4qv8")
+gradient = SubResource("Gradient_2d6o0")
 brightness = 1.5
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_tsjof"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_c4qv8"]
 triggers = 528
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_t2140"), SubResource("LookBody2D_ycq2d")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_2uwab"), SubResource("LookBody2D_t2140")])
 flash_sec = 0.12
 
-[sub_resource type="Gradient" id="Gradient_ce32e"]
+[sub_resource type="Gradient" id="Gradient_ycq2d"]
 colors = PackedColorArray(1, 0.82, 0.4, 0.85, 1, 0.4, 0.08, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_34vui"]
+[sub_resource type="LookTail2D" id="LookTail2D_tsjof"]
 length = 5.0
 width = 0.22
 end_width = 0.0264
 fraying = 0.0
 flow_speed = 2.0
-gradient = SubResource("Gradient_ce32e")
+gradient = SubResource("Gradient_ycq2d")
 brightness = 1.5
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_ao4vu"]
+[sub_resource type="Gradient" id="Gradient_ce32e"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.82, 0.4, 1, 1, 0.4, 0.08, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_xutmk"]
+[sub_resource type="LookBody2D" id="LookBody2D_34vui"]
 picture = 18
 size = 1.1
-gradient = SubResource("Gradient_ao4vu")
+gradient = SubResource("Gradient_ce32e")
 brightness = 1.5
 glow = 0.7
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_0x0ah"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_34vui"), SubResource("LookBody2D_xutmk")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_2uwab"), SubResource("LookBurst2D_tsjof")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_ao4vu"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_tsjof"), SubResource("LookBody2D_34vui")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_m4iyg"), SubResource("LookBurst2D_c4qv8")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_pcqb8"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_xutmk"]
 speed = 1150.0
 max_speed = 1150.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5ysql"]
-look = SubResource("BulletLook2D_0x0ah")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_0x0ah"]
+look = SubResource("BulletLook2D_ao4vu")
 texture_size = Vector2(14, 14)
 max_life_time = 1.1
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_pcqb8")
-collision_shape = SubResource("CircleShape2D_gxe15")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_xutmk")
+collision_shape = SubResource("CircleShape2D_srpyg")
 continuous_collision = true
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_h17jq"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_pcqb8"]
 radius = 14.0
 
-[sub_resource type="Gradient" id="Gradient_7gvhg"]
+[sub_resource type="Gradient" id="Gradient_5ysql"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_nw3nx"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_h17jq"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -115,13 +114,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_7gvhg")
+gradient = SubResource("Gradient_5ysql")
 
-[sub_resource type="Gradient" id="Gradient_2yq3u"]
+[sub_resource type="Gradient" id="Gradient_7gvhg"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_b7ikc"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_nw3nx"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -130,14 +129,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_2yq3u")
+gradient = SubResource("Gradient_7gvhg")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_asay4"]
+[sub_resource type="Gradient" id="Gradient_2yq3u"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_xf2p8"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_b7ikc"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -147,62 +146,62 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_asay4")
+gradient = SubResource("Gradient_2yq3u")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_miuu3"]
+[sub_resource type="Gradient" id="Gradient_asay4"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_l6axs"]
+[sub_resource type="LookBody2D" id="LookBody2D_xf2p8"]
 size = 2.0
-gradient = SubResource("Gradient_miuu3")
+gradient = SubResource("Gradient_asay4")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_5cqdt"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_miuu3"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_nw3nx"), SubResource("LookParticles2D_b7ikc"), SubResource("LookParticles2D_xf2p8"), SubResource("LookBody2D_l6axs")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_h17jq"), SubResource("LookParticles2D_nw3nx"), SubResource("LookParticles2D_b7ikc"), SubResource("LookBody2D_xf2p8")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
+
+[sub_resource type="Gradient" id="Gradient_l6axs"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_5cqdt"]
+length = 2.4
+width = 0.85
+end_width = 0.102
+fraying = 1.1
+flow_speed = 1.75
+gradient = SubResource("Gradient_l6axs")
+brightness = 1.4
+glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_tf704"]
 offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_hysqb"]
-length = 2.4
-width = 0.85
-end_width = 0.102
-fraying = 1.1
-flow_speed = 1.75
+[sub_resource type="LookParticles2D" id="LookParticles2D_hysqb"]
+count = 14
+life_sec = 0.34
+picture = 3
+size = 0.6
+end_size = 0.12
+spin_degrees = 115.0
+area = 0.22
+pull = Vector2(0, -1.2)
 gradient = SubResource("Gradient_tf704")
-brightness = 1.4
+brightness = 1.35
 glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_a8f3l"]
-offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
-
-[sub_resource type="LookParticles2D" id="LookParticles2D_mmdbw"]
-count = 14
-life_sec = 0.34
-picture = 3
-size = 0.6
-end_size = 0.12
-spin_degrees = 115.0
-area = 0.22
-pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_a8f3l")
-brightness = 1.35
-glow = 0.8
-
-[sub_resource type="Gradient" id="Gradient_krcro"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_gxw73"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_mmdbw"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -211,45 +210,45 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_krcro")
+gradient = SubResource("Gradient_a8f3l")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_6dof1"]
+[sub_resource type="Gradient" id="Gradient_krcro"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_0l7en"]
+[sub_resource type="LookBody2D" id="LookBody2D_gxw73"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_6dof1")
+gradient = SubResource("Gradient_krcro")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_xo4wv"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_hysqb"), SubResource("LookParticles2D_mmdbw"), SubResource("LookParticles2D_gxw73"), SubResource("LookBody2D_0l7en")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_5cqdt")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_6dof1"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_5cqdt"), SubResource("LookParticles2D_hysqb"), SubResource("LookParticles2D_mmdbw"), SubResource("LookBody2D_gxw73")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_miuu3")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_oxge2"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_0l7en"]
 speed = 460.0
 max_speed = 460.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_dv8jv"]
-look = SubResource("BulletLook2D_xo4wv")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_xo4wv"]
+look = SubResource("BulletLook2D_6dof1")
 texture_size = Vector2(40, 40)
 max_life_time = 1.6
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_oxge2")
-collision_shape = SubResource("CircleShape2D_h17jq")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_0l7en")
+collision_shape = SubResource("CircleShape2D_pcqb8")
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_5w3po"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_oxge2"]
 radius = 5.0
 
-[sub_resource type="Gradient" id="Gradient_gpphf"]
+[sub_resource type="Gradient" id="Gradient_dv8jv"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_cs48n"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_5w3po"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -258,13 +257,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_gpphf")
+gradient = SubResource("Gradient_dv8jv")
 
-[sub_resource type="Gradient" id="Gradient_s0rk7"]
+[sub_resource type="Gradient" id="Gradient_gpphf"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_5lux5"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_cs48n"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -273,14 +272,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_s0rk7")
+gradient = SubResource("Gradient_gpphf")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_8anej"]
+[sub_resource type="Gradient" id="Gradient_s0rk7"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_hx1q6"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_5lux5"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -290,62 +289,62 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_8anej")
+gradient = SubResource("Gradient_s0rk7")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_v238p"]
+[sub_resource type="Gradient" id="Gradient_8anej"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_b3gvu"]
+[sub_resource type="LookBody2D" id="LookBody2D_hx1q6"]
 size = 2.0
-gradient = SubResource("Gradient_v238p")
+gradient = SubResource("Gradient_8anej")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_3vmd0"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_v238p"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_cs48n"), SubResource("LookParticles2D_5lux5"), SubResource("LookParticles2D_hx1q6"), SubResource("LookBody2D_b3gvu")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_5w3po"), SubResource("LookParticles2D_cs48n"), SubResource("LookParticles2D_5lux5"), SubResource("LookBody2D_hx1q6")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
+
+[sub_resource type="Gradient" id="Gradient_b3gvu"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_3vmd0"]
+length = 2.4
+width = 0.85
+end_width = 0.102
+fraying = 1.1
+flow_speed = 1.75
+gradient = SubResource("Gradient_b3gvu")
+brightness = 1.4
+glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_0ed3r"]
 offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_63qyq"]
-length = 2.4
-width = 0.85
-end_width = 0.102
-fraying = 1.1
-flow_speed = 1.75
+[sub_resource type="LookParticles2D" id="LookParticles2D_63qyq"]
+count = 14
+life_sec = 0.34
+picture = 3
+size = 0.6
+end_size = 0.12
+spin_degrees = 115.0
+area = 0.22
+pull = Vector2(0, -1.2)
 gradient = SubResource("Gradient_0ed3r")
-brightness = 1.4
+brightness = 1.35
 glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_x3o5r"]
-offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
-
-[sub_resource type="LookParticles2D" id="LookParticles2D_o6a7b"]
-count = 14
-life_sec = 0.34
-picture = 3
-size = 0.6
-end_size = 0.12
-spin_degrees = 115.0
-area = 0.22
-pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_x3o5r")
-brightness = 1.35
-glow = 0.8
-
-[sub_resource type="Gradient" id="Gradient_dj73r"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_kfv6a"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_o6a7b"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -354,55 +353,55 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_dj73r")
+gradient = SubResource("Gradient_x3o5r")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_5qanq"]
+[sub_resource type="Gradient" id="Gradient_dj73r"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_a5bcm"]
+[sub_resource type="LookBody2D" id="LookBody2D_kfv6a"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_5qanq")
+gradient = SubResource("Gradient_dj73r")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_tpgd6"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_63qyq"), SubResource("LookParticles2D_o6a7b"), SubResource("LookParticles2D_kfv6a"), SubResource("LookBody2D_a5bcm")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_3vmd0")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_5qanq"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_3vmd0"), SubResource("LookParticles2D_63qyq"), SubResource("LookParticles2D_o6a7b"), SubResource("LookBody2D_kfv6a")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_v238p")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_7pqgu"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_a5bcm"]
 speed = 260.0
 max_speed = 260.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_ret0f"]
-look = SubResource("BulletLook2D_tpgd6")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_tpgd6"]
+look = SubResource("BulletLook2D_5qanq")
 texture_size = Vector2(14, 14)
 max_life_time = 0.35
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_7pqgu")
-collision_shape = SubResource("CircleShape2D_5w3po")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_a5bcm")
+collision_shape = SubResource("CircleShape2D_oxge2")
 
-[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_uxr40"]
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_7pqgu"]
 count = 8
 direction_mode = 1
 angle_jitter_degrees = 12.0
 speed_mode = 2
-child_data = SubResource("BulletVolleyData2D_ret0f")
+child_data = SubResource("BulletVolleyData2D_tpgd6")
 
-[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_5t4hf"]
-stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_uxr40")])
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_ret0f"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_7pqgu")])
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_lnoeh"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_uxr40"]
 radius = 14.0
 
-[sub_resource type="Gradient" id="Gradient_py7hi"]
+[sub_resource type="Gradient" id="Gradient_5t4hf"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_kums3"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_lnoeh"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -411,13 +410,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_py7hi")
+gradient = SubResource("Gradient_5t4hf")
 
-[sub_resource type="Gradient" id="Gradient_1qb72"]
+[sub_resource type="Gradient" id="Gradient_py7hi"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_0rxdf"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_kums3"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -426,14 +425,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_1qb72")
+gradient = SubResource("Gradient_py7hi")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_fjsc4"]
+[sub_resource type="Gradient" id="Gradient_1qb72"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_h8rp8"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_0rxdf"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -443,62 +442,62 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_fjsc4")
+gradient = SubResource("Gradient_1qb72")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_6jali"]
+[sub_resource type="Gradient" id="Gradient_fjsc4"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_47ywx"]
+[sub_resource type="LookBody2D" id="LookBody2D_h8rp8"]
 size = 2.0
-gradient = SubResource("Gradient_6jali")
+gradient = SubResource("Gradient_fjsc4")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_aebp8"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_6jali"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_kums3"), SubResource("LookParticles2D_0rxdf"), SubResource("LookParticles2D_h8rp8"), SubResource("LookBody2D_47ywx")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_lnoeh"), SubResource("LookParticles2D_kums3"), SubResource("LookParticles2D_0rxdf"), SubResource("LookBody2D_h8rp8")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
+
+[sub_resource type="Gradient" id="Gradient_47ywx"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_aebp8"]
+length = 2.4
+width = 0.85
+end_width = 0.102
+fraying = 1.1
+flow_speed = 1.75
+gradient = SubResource("Gradient_47ywx")
+brightness = 1.4
+glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_gontu"]
 offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_snq8p"]
-length = 2.4
-width = 0.85
-end_width = 0.102
-fraying = 1.1
-flow_speed = 1.75
+[sub_resource type="LookParticles2D" id="LookParticles2D_snq8p"]
+count = 14
+life_sec = 0.34
+picture = 3
+size = 0.6
+end_size = 0.12
+spin_degrees = 115.0
+area = 0.22
+pull = Vector2(0, -1.2)
 gradient = SubResource("Gradient_gontu")
-brightness = 1.4
+brightness = 1.35
 glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_6hjdr"]
-offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
-
-[sub_resource type="LookParticles2D" id="LookParticles2D_rlsxp"]
-count = 14
-life_sec = 0.34
-picture = 3
-size = 0.6
-end_size = 0.12
-spin_degrees = 115.0
-area = 0.22
-pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_6hjdr")
-brightness = 1.35
-glow = 0.8
-
-[sub_resource type="Gradient" id="Gradient_7pef5"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_m15sk"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_rlsxp"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -507,45 +506,45 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_7pef5")
+gradient = SubResource("Gradient_6hjdr")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_2jyxc"]
+[sub_resource type="Gradient" id="Gradient_7pef5"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_2gbxd"]
+[sub_resource type="LookBody2D" id="LookBody2D_m15sk"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_2jyxc")
+gradient = SubResource("Gradient_7pef5")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_b43kp"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_snq8p"), SubResource("LookParticles2D_rlsxp"), SubResource("LookParticles2D_m15sk"), SubResource("LookBody2D_2gbxd")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_aebp8")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_2jyxc"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_aebp8"), SubResource("LookParticles2D_snq8p"), SubResource("LookParticles2D_rlsxp"), SubResource("LookBody2D_m15sk")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_6jali")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_b6tty"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_2gbxd"]
 speed = 460.0
 max_speed = 460.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_2sx6l"]
-look = SubResource("BulletLook2D_b43kp")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_b43kp"]
+look = SubResource("BulletLook2D_2jyxc")
 texture_size = Vector2(40, 40)
 max_life_time = 1.6
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_b6tty")
-collision_shape = SubResource("CircleShape2D_lnoeh")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_2gbxd")
+collision_shape = SubResource("CircleShape2D_uxr40")
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_05ak3"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_b6tty"]
 radius = 5.0
 
-[sub_resource type="Gradient" id="Gradient_0fnc4"]
+[sub_resource type="Gradient" id="Gradient_2sx6l"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_xhx5q"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_05ak3"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -554,13 +553,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_0fnc4")
+gradient = SubResource("Gradient_2sx6l")
 
-[sub_resource type="Gradient" id="Gradient_dnh8p"]
+[sub_resource type="Gradient" id="Gradient_0fnc4"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_v2454"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_xhx5q"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -569,14 +568,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_dnh8p")
+gradient = SubResource("Gradient_0fnc4")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_5p3xj"]
+[sub_resource type="Gradient" id="Gradient_dnh8p"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_jx6sw"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_v2454"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -586,62 +585,62 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_5p3xj")
+gradient = SubResource("Gradient_dnh8p")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_qikoa"]
+[sub_resource type="Gradient" id="Gradient_5p3xj"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_cad7d"]
+[sub_resource type="LookBody2D" id="LookBody2D_jx6sw"]
 size = 2.0
-gradient = SubResource("Gradient_qikoa")
+gradient = SubResource("Gradient_5p3xj")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_s357j"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_qikoa"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_xhx5q"), SubResource("LookParticles2D_v2454"), SubResource("LookParticles2D_jx6sw"), SubResource("LookBody2D_cad7d")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_05ak3"), SubResource("LookParticles2D_xhx5q"), SubResource("LookParticles2D_v2454"), SubResource("LookBody2D_jx6sw")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
+
+[sub_resource type="Gradient" id="Gradient_cad7d"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_s357j"]
+length = 2.4
+width = 0.85
+end_width = 0.102
+fraying = 1.1
+flow_speed = 1.75
+gradient = SubResource("Gradient_cad7d")
+brightness = 1.4
+glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_w66ov"]
 offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_r12j4"]
-length = 2.4
-width = 0.85
-end_width = 0.102
-fraying = 1.1
-flow_speed = 1.75
+[sub_resource type="LookParticles2D" id="LookParticles2D_r12j4"]
+count = 14
+life_sec = 0.34
+picture = 3
+size = 0.6
+end_size = 0.12
+spin_degrees = 115.0
+area = 0.22
+pull = Vector2(0, -1.2)
 gradient = SubResource("Gradient_w66ov")
-brightness = 1.4
+brightness = 1.35
 glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_xwa5x"]
-offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
-
-[sub_resource type="LookParticles2D" id="LookParticles2D_t84dc"]
-count = 14
-life_sec = 0.34
-picture = 3
-size = 0.6
-end_size = 0.12
-spin_degrees = 115.0
-area = 0.22
-pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_xwa5x")
-brightness = 1.35
-glow = 0.8
-
-[sub_resource type="Gradient" id="Gradient_6r8t8"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_tokiv"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_t84dc"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -650,55 +649,55 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_6r8t8")
+gradient = SubResource("Gradient_xwa5x")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_xn0b7"]
+[sub_resource type="Gradient" id="Gradient_6r8t8"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_qbuh6"]
+[sub_resource type="LookBody2D" id="LookBody2D_tokiv"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_xn0b7")
+gradient = SubResource("Gradient_6r8t8")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_sjvd2"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_r12j4"), SubResource("LookParticles2D_t84dc"), SubResource("LookParticles2D_tokiv"), SubResource("LookBody2D_qbuh6")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_s357j")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_xn0b7"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_s357j"), SubResource("LookParticles2D_r12j4"), SubResource("LookParticles2D_t84dc"), SubResource("LookBody2D_tokiv")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_qikoa")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_g5sha"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_qbuh6"]
 speed = 260.0
 max_speed = 260.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_v03ww"]
-look = SubResource("BulletLook2D_sjvd2")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_sjvd2"]
+look = SubResource("BulletLook2D_xn0b7")
 texture_size = Vector2(14, 14)
 max_life_time = 0.35
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_g5sha")
-collision_shape = SubResource("CircleShape2D_05ak3")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_qbuh6")
+collision_shape = SubResource("CircleShape2D_b6tty")
 
-[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_ku6tn"]
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_g5sha"]
 count = 8
 direction_mode = 1
 angle_jitter_degrees = 12.0
 speed_mode = 2
-child_data = SubResource("BulletVolleyData2D_v03ww")
+child_data = SubResource("BulletVolleyData2D_sjvd2")
 
-[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_hhji8"]
-stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_ku6tn")])
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_v03ww"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_g5sha")])
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_e65nd"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_ku6tn"]
 radius = 14.0
 
-[sub_resource type="Gradient" id="Gradient_dibap"]
+[sub_resource type="Gradient" id="Gradient_hhji8"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_w34as"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_e65nd"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -707,13 +706,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_dibap")
+gradient = SubResource("Gradient_hhji8")
 
-[sub_resource type="Gradient" id="Gradient_666fj"]
+[sub_resource type="Gradient" id="Gradient_dibap"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_t08er"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_w34as"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -722,14 +721,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_666fj")
+gradient = SubResource("Gradient_dibap")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_t6eya"]
+[sub_resource type="Gradient" id="Gradient_666fj"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_a8pan"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_t08er"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -739,62 +738,62 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_t6eya")
+gradient = SubResource("Gradient_666fj")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_lotf8"]
+[sub_resource type="Gradient" id="Gradient_t6eya"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_fyrau"]
+[sub_resource type="LookBody2D" id="LookBody2D_a8pan"]
 size = 2.0
-gradient = SubResource("Gradient_lotf8")
+gradient = SubResource("Gradient_t6eya")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_ccugc"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_lotf8"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_w34as"), SubResource("LookParticles2D_t08er"), SubResource("LookParticles2D_a8pan"), SubResource("LookBody2D_fyrau")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_e65nd"), SubResource("LookParticles2D_w34as"), SubResource("LookParticles2D_t08er"), SubResource("LookBody2D_a8pan")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
+
+[sub_resource type="Gradient" id="Gradient_fyrau"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_ccugc"]
+length = 2.4
+width = 0.85
+end_width = 0.102
+fraying = 1.1
+flow_speed = 1.75
+gradient = SubResource("Gradient_fyrau")
+brightness = 1.4
+glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_bxgsf"]
 offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_g4o57"]
-length = 2.4
-width = 0.85
-end_width = 0.102
-fraying = 1.1
-flow_speed = 1.75
+[sub_resource type="LookParticles2D" id="LookParticles2D_g4o57"]
+count = 14
+life_sec = 0.34
+picture = 3
+size = 0.6
+end_size = 0.12
+spin_degrees = 115.0
+area = 0.22
+pull = Vector2(0, -1.2)
 gradient = SubResource("Gradient_bxgsf")
-brightness = 1.4
+brightness = 1.35
 glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_fg6cr"]
-offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
-
-[sub_resource type="LookParticles2D" id="LookParticles2D_vy8sa"]
-count = 14
-life_sec = 0.34
-picture = 3
-size = 0.6
-end_size = 0.12
-spin_degrees = 115.0
-area = 0.22
-pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_fg6cr")
-brightness = 1.35
-glow = 0.8
-
-[sub_resource type="Gradient" id="Gradient_cl6il"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_a6cdk"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_vy8sa"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -803,45 +802,45 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_cl6il")
+gradient = SubResource("Gradient_fg6cr")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_admcr"]
+[sub_resource type="Gradient" id="Gradient_cl6il"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_yvvv8"]
+[sub_resource type="LookBody2D" id="LookBody2D_a6cdk"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_admcr")
+gradient = SubResource("Gradient_cl6il")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_tv5uc"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_g4o57"), SubResource("LookParticles2D_vy8sa"), SubResource("LookParticles2D_a6cdk"), SubResource("LookBody2D_yvvv8")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_ccugc")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_admcr"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_ccugc"), SubResource("LookParticles2D_g4o57"), SubResource("LookParticles2D_vy8sa"), SubResource("LookBody2D_a6cdk")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_lotf8")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_rq3k8"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_yvvv8"]
 speed = 460.0
 max_speed = 460.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_7cedr"]
-look = SubResource("BulletLook2D_tv5uc")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_tv5uc"]
+look = SubResource("BulletLook2D_admcr")
 texture_size = Vector2(40, 40)
 max_life_time = 1.6
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_rq3k8")
-collision_shape = SubResource("CircleShape2D_e65nd")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_yvvv8")
+collision_shape = SubResource("CircleShape2D_ku6tn")
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_y6c5e"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_rq3k8"]
 radius = 5.0
 
-[sub_resource type="Gradient" id="Gradient_5ykfk"]
+[sub_resource type="Gradient" id="Gradient_7cedr"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_6qk4l"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_y6c5e"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -850,13 +849,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_5ykfk")
+gradient = SubResource("Gradient_7cedr")
 
-[sub_resource type="Gradient" id="Gradient_acs3p"]
+[sub_resource type="Gradient" id="Gradient_5ykfk"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_t58uy"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_6qk4l"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -865,14 +864,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_acs3p")
+gradient = SubResource("Gradient_5ykfk")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_b80ra"]
+[sub_resource type="Gradient" id="Gradient_acs3p"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_tc6d1"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_t58uy"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -882,62 +881,62 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_b80ra")
+gradient = SubResource("Gradient_acs3p")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_d0oo7"]
+[sub_resource type="Gradient" id="Gradient_b80ra"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_24s8k"]
+[sub_resource type="LookBody2D" id="LookBody2D_tc6d1"]
 size = 2.0
-gradient = SubResource("Gradient_d0oo7")
+gradient = SubResource("Gradient_b80ra")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_1j0xq"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_d0oo7"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_6qk4l"), SubResource("LookParticles2D_t58uy"), SubResource("LookParticles2D_tc6d1"), SubResource("LookBody2D_24s8k")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_y6c5e"), SubResource("LookParticles2D_6qk4l"), SubResource("LookParticles2D_t58uy"), SubResource("LookBody2D_tc6d1")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
+
+[sub_resource type="Gradient" id="Gradient_24s8k"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_1j0xq"]
+length = 2.4
+width = 0.85
+end_width = 0.102
+fraying = 1.1
+flow_speed = 1.75
+gradient = SubResource("Gradient_24s8k")
+brightness = 1.4
+glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_q64me"]
 offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_43qj7"]
-length = 2.4
-width = 0.85
-end_width = 0.102
-fraying = 1.1
-flow_speed = 1.75
+[sub_resource type="LookParticles2D" id="LookParticles2D_43qj7"]
+count = 14
+life_sec = 0.34
+picture = 3
+size = 0.6
+end_size = 0.12
+spin_degrees = 115.0
+area = 0.22
+pull = Vector2(0, -1.2)
 gradient = SubResource("Gradient_q64me")
-brightness = 1.4
+brightness = 1.35
 glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_xnrhi"]
-offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
-
-[sub_resource type="LookParticles2D" id="LookParticles2D_baq7r"]
-count = 14
-life_sec = 0.34
-picture = 3
-size = 0.6
-end_size = 0.12
-spin_degrees = 115.0
-area = 0.22
-pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_xnrhi")
-brightness = 1.35
-glow = 0.8
-
-[sub_resource type="Gradient" id="Gradient_xj50w"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_pldbm"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_baq7r"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -946,55 +945,55 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_xj50w")
+gradient = SubResource("Gradient_xnrhi")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_jxyig"]
+[sub_resource type="Gradient" id="Gradient_xj50w"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_xpj50"]
+[sub_resource type="LookBody2D" id="LookBody2D_pldbm"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_jxyig")
+gradient = SubResource("Gradient_xj50w")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_76qdq"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_43qj7"), SubResource("LookParticles2D_baq7r"), SubResource("LookParticles2D_pldbm"), SubResource("LookBody2D_xpj50")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_1j0xq")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_jxyig"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_1j0xq"), SubResource("LookParticles2D_43qj7"), SubResource("LookParticles2D_baq7r"), SubResource("LookBody2D_pldbm")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_d0oo7")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_0c1s2"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_xpj50"]
 speed = 260.0
 max_speed = 260.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_csc56"]
-look = SubResource("BulletLook2D_76qdq")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_76qdq"]
+look = SubResource("BulletLook2D_jxyig")
 texture_size = Vector2(14, 14)
 max_life_time = 0.35
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_0c1s2")
-collision_shape = SubResource("CircleShape2D_y6c5e")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_xpj50")
+collision_shape = SubResource("CircleShape2D_rq3k8")
 
-[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_jit74"]
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_0c1s2"]
 count = 8
 direction_mode = 1
 angle_jitter_degrees = 12.0
 speed_mode = 2
-child_data = SubResource("BulletVolleyData2D_csc56")
+child_data = SubResource("BulletVolleyData2D_76qdq")
 
-[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_pqfej"]
-stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_jit74")])
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_csc56"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_0c1s2")])
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_sxbxq"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_jit74"]
 radius = 14.0
 
-[sub_resource type="Gradient" id="Gradient_taal7"]
+[sub_resource type="Gradient" id="Gradient_pqfej"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_lk1mn"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_sxbxq"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -1003,13 +1002,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_taal7")
+gradient = SubResource("Gradient_pqfej")
 
-[sub_resource type="Gradient" id="Gradient_evuhl"]
+[sub_resource type="Gradient" id="Gradient_taal7"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_u4472"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_lk1mn"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -1018,14 +1017,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_evuhl")
+gradient = SubResource("Gradient_taal7")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_8m2tr"]
+[sub_resource type="Gradient" id="Gradient_evuhl"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_hccmr"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_u4472"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -1035,46 +1034,46 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_8m2tr")
+gradient = SubResource("Gradient_evuhl")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_atk7x"]
+[sub_resource type="Gradient" id="Gradient_8m2tr"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_t61ti"]
+[sub_resource type="LookBody2D" id="LookBody2D_hccmr"]
 size = 2.0
-gradient = SubResource("Gradient_atk7x")
+gradient = SubResource("Gradient_8m2tr")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_4ncw6"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_atk7x"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_lk1mn"), SubResource("LookParticles2D_u4472"), SubResource("LookParticles2D_hccmr"), SubResource("LookBody2D_t61ti")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_sxbxq"), SubResource("LookParticles2D_lk1mn"), SubResource("LookParticles2D_u4472"), SubResource("LookBody2D_hccmr")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
+
+[sub_resource type="Gradient" id="Gradient_t61ti"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
+
+[sub_resource type="LookTail2D" id="LookTail2D_4ncw6"]
+length = 2.4
+width = 0.85
+end_width = 0.102
+fraying = 1.1
+flow_speed = 1.75
+gradient = SubResource("Gradient_t61ti")
+brightness = 1.4
+glow = 0.8
 
 [sub_resource type="Gradient" id="Gradient_lhnfs"]
 offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
-
-[sub_resource type="LookTail2D" id="LookTail2D_1xum7"]
-length = 2.4
-width = 0.85
-end_width = 0.102
-fraying = 1.1
-flow_speed = 1.75
-gradient = SubResource("Gradient_lhnfs")
-brightness = 1.4
-glow = 0.8
-
-[sub_resource type="Gradient" id="Gradient_th1ue"]
-offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_4qaks"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_1xum7"]
 count = 14
 life_sec = 0.34
 picture = 3
@@ -1083,14 +1082,14 @@ end_size = 0.12
 spin_degrees = 115.0
 area = 0.22
 pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_th1ue")
+gradient = SubResource("Gradient_lhnfs")
 brightness = 1.35
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_ise08"]
+[sub_resource type="Gradient" id="Gradient_th1ue"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_1iaqp"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_4qaks"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -1099,45 +1098,45 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_ise08")
+gradient = SubResource("Gradient_th1ue")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_rgmd7"]
+[sub_resource type="Gradient" id="Gradient_ise08"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_ajyxd"]
+[sub_resource type="LookBody2D" id="LookBody2D_1iaqp"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_rgmd7")
+gradient = SubResource("Gradient_ise08")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_3wvlt"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_1xum7"), SubResource("LookParticles2D_4qaks"), SubResource("LookParticles2D_1iaqp"), SubResource("LookBody2D_ajyxd")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_4ncw6")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_rgmd7"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_4ncw6"), SubResource("LookParticles2D_1xum7"), SubResource("LookParticles2D_4qaks"), SubResource("LookBody2D_1iaqp")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_atk7x")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_spp1h"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_ajyxd"]
 speed = 460.0
 max_speed = 460.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_yjtvn"]
-look = SubResource("BulletLook2D_3wvlt")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3wvlt"]
+look = SubResource("BulletLook2D_rgmd7")
 texture_size = Vector2(40, 40)
 max_life_time = 1.6
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_spp1h")
-collision_shape = SubResource("CircleShape2D_sxbxq")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_ajyxd")
+collision_shape = SubResource("CircleShape2D_jit74")
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_gdvsv"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_spp1h"]
 radius = 5.0
 
-[sub_resource type="Gradient" id="Gradient_lntbo"]
+[sub_resource type="Gradient" id="Gradient_yjtvn"]
 offsets = PackedFloat32Array(0, 0.3, 1)
 colors = PackedColorArray(0.5, 0.2, 0.1, 0.6, 0.25, 0.18, 0.16, 0.5, 0.1, 0.1, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_2nng6"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_gdvsv"]
 count = 5
 life_sec = 0.75
 picture = 4
@@ -1146,13 +1145,13 @@ end_size = 1.4
 speed = 2.4
 drag = 3.0
 pull = Vector2(0, -1)
-gradient = SubResource("Gradient_lntbo")
+gradient = SubResource("Gradient_yjtvn")
 
-[sub_resource type="Gradient" id="Gradient_o0bhf"]
+[sub_resource type="Gradient" id="Gradient_lntbo"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.85, 0.4, 0.95, 1, 0.35, 0.05, 0.7, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_ohw2b"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_2nng6"]
 count = 14
 life_sec = 0.36
 picture = 3
@@ -1161,14 +1160,14 @@ end_size = 0.15
 spin_degrees = 180.0
 speed = 7.0
 drag = 5.0
-gradient = SubResource("Gradient_o0bhf")
+gradient = SubResource("Gradient_lntbo")
 brightness = 1.5
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_4tbx2"]
+[sub_resource type="Gradient" id="Gradient_o0bhf"]
 colors = PackedColorArray(1, 0.95, 0.7, 1, 1, 0.3, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_n8k5v"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_ohw2b"]
 count = 10
 life_sec = 0.4
 picture = 5
@@ -1178,46 +1177,46 @@ facing = 2
 fade_in = 0.0
 speed = 12.0
 drag = 4.0
-gradient = SubResource("Gradient_4tbx2")
+gradient = SubResource("Gradient_o0bhf")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_yd6dq"]
+[sub_resource type="Gradient" id="Gradient_4tbx2"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 0.9, 1, 1, 0.6, 0.15, 0.8, 1, 0.2, 0.03, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_d76y6"]
+[sub_resource type="LookBody2D" id="LookBody2D_n8k5v"]
 size = 2.0
-gradient = SubResource("Gradient_yd6dq")
+gradient = SubResource("Gradient_4tbx2")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_vuuyb"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_yd6dq"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_2nng6"), SubResource("LookParticles2D_ohw2b"), SubResource("LookParticles2D_n8k5v"), SubResource("LookBody2D_d76y6")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_gdvsv"), SubResource("LookParticles2D_2nng6"), SubResource("LookParticles2D_ohw2b"), SubResource("LookBody2D_n8k5v")])
 flash_sec = 0.16
 flash_from = 0.7
 flash_to = 1.7
 
-[sub_resource type="Gradient" id="Gradient_nrl0y"]
+[sub_resource type="Gradient" id="Gradient_d76y6"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.55, 0.12, 0.95, 1, 0.26, 0.05, 0.6, 0.7, 0.05, 0.02, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_yq27r"]
+[sub_resource type="LookTail2D" id="LookTail2D_vuuyb"]
 length = 2.4
 width = 0.85
 end_width = 0.102
 fraying = 1.1
 flow_speed = 1.75
-gradient = SubResource("Gradient_nrl0y")
+gradient = SubResource("Gradient_d76y6")
 brightness = 1.4
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_2xga5"]
+[sub_resource type="Gradient" id="Gradient_nrl0y"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.78, 0.28, 0.9, 1, 0.3, 0.05, 0.6, 0.2, 0.05, 0.03, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_pobb1"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_yq27r"]
 count = 14
 life_sec = 0.34
 picture = 3
@@ -1226,14 +1225,14 @@ end_size = 0.12
 spin_degrees = 115.0
 area = 0.22
 pull = Vector2(0, -1.2)
-gradient = SubResource("Gradient_2xga5")
+gradient = SubResource("Gradient_nrl0y")
 brightness = 1.35
 glow = 0.8
 
-[sub_resource type="Gradient" id="Gradient_ecslg"]
+[sub_resource type="Gradient" id="Gradient_2xga5"]
 colors = PackedColorArray(1, 0.9, 0.5, 1, 1, 0.2, 0.04, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_6jdgm"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_pobb1"]
 count = 7
 life_sec = 0.6
 picture = 8
@@ -1242,55 +1241,55 @@ end_size = 0.04
 area = 0.35
 speed = 1.6
 pull = Vector2(0, -0.8)
-gradient = SubResource("Gradient_ecslg")
+gradient = SubResource("Gradient_2xga5")
 brightness = 1.9
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_sl6ba"]
+[sub_resource type="Gradient" id="Gradient_ecslg"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 0.93, 0.62, 1, 1, 0.5, 0.08, 1, 0.78, 0.08, 0.02, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_qasvu"]
+[sub_resource type="LookBody2D" id="LookBody2D_6jdgm"]
 picture = 11
 size = 1.5
 animation_speed = 0.625
-gradient = SubResource("Gradient_sl6ba")
+gradient = SubResource("Gradient_ecslg")
 brightness = 1.5
 glow = 0.75
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_wvl1x"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_yq27r"), SubResource("LookParticles2D_pobb1"), SubResource("LookParticles2D_6jdgm"), SubResource("LookBody2D_qasvu")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_vuuyb")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_sl6ba"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_vuuyb"), SubResource("LookParticles2D_yq27r"), SubResource("LookParticles2D_pobb1"), SubResource("LookBody2D_6jdgm")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_yd6dq")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_b3rcw"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_qasvu"]
 speed = 260.0
 max_speed = 260.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_8ec7q"]
-look = SubResource("BulletLook2D_wvl1x")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_wvl1x"]
+look = SubResource("BulletLook2D_sl6ba")
 texture_size = Vector2(14, 14)
 max_life_time = 0.35
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_b3rcw")
-collision_shape = SubResource("CircleShape2D_gdvsv")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_qasvu")
+collision_shape = SubResource("CircleShape2D_spp1h")
 
-[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_djnc2"]
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_b3rcw"]
 count = 8
 direction_mode = 1
 angle_jitter_degrees = 12.0
 speed_mode = 2
-child_data = SubResource("BulletVolleyData2D_8ec7q")
+child_data = SubResource("BulletVolleyData2D_wvl1x")
 
-[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_7xwpy"]
-stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_djnc2")])
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_8ec7q"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_b3rcw")])
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_8rl05"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_djnc2"]
 radius = 7.0
 
-[sub_resource type="Gradient" id="Gradient_ffcqs"]
+[sub_resource type="Gradient" id="Gradient_7xwpy"]
 offsets = PackedFloat32Array(0, 0.4, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.78499997, 0.3875, 1, 1, 0.78499997, 0.3875, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_41gye"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_8rl05"]
 count = 13
 life_sec = 0.6
 picture = 8
@@ -1298,14 +1297,14 @@ end_size = 0.06
 spin_degrees = 180.0
 speed = 6.0
 drag = 4.0
-gradient = SubResource("Gradient_ffcqs")
+gradient = SubResource("Gradient_7xwpy")
 brightness = 1.5
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_77dwq"]
+[sub_resource type="Gradient" id="Gradient_ffcqs"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.78499997, 0.3875, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_qfbj0"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_41gye"]
 count = 8
 life_sec = 0.35
 picture = 5
@@ -1314,54 +1313,54 @@ facing = 2
 fade_in = 0.0
 speed = 10.0
 drag = 5.0
-gradient = SubResource("Gradient_77dwq")
+gradient = SubResource("Gradient_ffcqs")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_ek3xt"]
+[sub_resource type="Gradient" id="Gradient_77dwq"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.78499997, 0.3875, 0.9, 1, 0.78499997, 0.3875, 0.4)
 
-[sub_resource type="LookBody2D" id="LookBody2D_mu8x6"]
+[sub_resource type="LookBody2D" id="LookBody2D_qfbj0"]
 size = 1.8
-gradient = SubResource("Gradient_ek3xt")
+gradient = SubResource("Gradient_77dwq")
 brightness = 1.4
 glow = 0.7
 
-[sub_resource type="Gradient" id="Gradient_dtd7l"]
+[sub_resource type="Gradient" id="Gradient_ek3xt"]
 colors = PackedColorArray(1, 1, 1, 0.8, 1, 0.78499997, 0.3875, 0.5)
 
-[sub_resource type="LookBody2D" id="LookBody2D_ijp50"]
+[sub_resource type="LookBody2D" id="LookBody2D_mu8x6"]
 picture = 9
 size = 1.8
-gradient = SubResource("Gradient_dtd7l")
+gradient = SubResource("Gradient_ek3xt")
 brightness = 1.3
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_67joc"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_dtd7l"]
 triggers = 512
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_41gye"), SubResource("LookParticles2D_qfbj0"), SubResource("LookBody2D_mu8x6"), SubResource("LookBody2D_ijp50")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_8rl05"), SubResource("LookParticles2D_41gye"), SubResource("LookBody2D_qfbj0"), SubResource("LookBody2D_mu8x6")])
 flash_sec = 0.18
 flash_from = 0.5
 flash_to = 1.6
 
-[sub_resource type="Gradient" id="Gradient_2rj3x"]
+[sub_resource type="Gradient" id="Gradient_ijp50"]
 colors = PackedColorArray(1, 0.88, 0.5, 0.8, 1, 0.5, 0.05, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_x2mwi"]
+[sub_resource type="LookTail2D" id="LookTail2D_67joc"]
 length = 2.6
 width = 0.45
 end_width = 0.054
 fraying = 0.2
-gradient = SubResource("Gradient_2rj3x")
+gradient = SubResource("Gradient_ijp50")
 brightness = 1.4
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_c4bh6"]
+[sub_resource type="Gradient" id="Gradient_2rj3x"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.8, 0.3, 1, 1, 0.55, 0.1, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_l8uni"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_x2mwi"]
 count = 11
 life_sec = 0.7
 picture = 8
@@ -1369,67 +1368,67 @@ size = 0.28
 end_size = 0.05
 area = 0.4
 pull = Vector2(0, 0.8)
-gradient = SubResource("Gradient_c4bh6")
+gradient = SubResource("Gradient_2rj3x")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_3amhu"]
+[sub_resource type="Gradient" id="Gradient_c4bh6"]
 colors = PackedColorArray(1, 0.85, 0.5, 0.4, 1, 0.6, 0.15, 0.3)
 
-[sub_resource type="LookBody2D" id="LookBody2D_2y48b"]
+[sub_resource type="LookBody2D" id="LookBody2D_l8uni"]
 size = 1.9
 pulse = 0.12
-gradient = SubResource("Gradient_3amhu")
+gradient = SubResource("Gradient_c4bh6")
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_wnby5"]
+[sub_resource type="Gradient" id="Gradient_3amhu"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.92, 0.6, 1, 1, 0.62, 0.12, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_wwmhg"]
+[sub_resource type="LookBody2D" id="LookBody2D_2y48b"]
 picture = 17
 size = 1.7
 spin_degrees = 45.0
-gradient = SubResource("Gradient_wnby5")
+gradient = SubResource("Gradient_3amhu")
 brightness = 1.5
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_n4itk"]
+[sub_resource type="Gradient" id="Gradient_wnby5"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.8, 0.3, 1)
 
-[sub_resource type="LookSatellites2D" id="LookSatellites2D_pfy0h"]
+[sub_resource type="LookSatellites2D" id="LookSatellites2D_wwmhg"]
 count = 4
 picture = 8
 size = 0.36
 radius = 0.95
 orbit_degrees = 120.0
-gradient = SubResource("Gradient_n4itk")
+gradient = SubResource("Gradient_wnby5")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_0nn6j"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_x2mwi"), SubResource("LookParticles2D_l8uni"), SubResource("LookBody2D_2y48b"), SubResource("LookBody2D_wwmhg"), SubResource("LookSatellites2D_pfy0h")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_67joc")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_n4itk"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_67joc"), SubResource("LookParticles2D_x2mwi"), SubResource("LookBody2D_l8uni"), SubResource("LookBody2D_2y48b"), SubResource("LookSatellites2D_wwmhg")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_dtd7l")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_5bfgw"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_pfy0h"]
 speed = 330.0
 max_speed = 330.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_p0ais"]
-look = SubResource("BulletLook2D_0nn6j")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_0nn6j"]
+look = SubResource("BulletLook2D_n4itk")
 texture_size = Vector2(22, 22)
 max_life_time = 1.8
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_5bfgw")
-collision_shape = SubResource("CircleShape2D_8rl05")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_pfy0h")
+collision_shape = SubResource("CircleShape2D_djnc2")
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_b6ctv"]
+[sub_resource type="CircleShape2D" id="CircleShape2D_5bfgw"]
 radius = 9.0
 
-[sub_resource type="Gradient" id="Gradient_gm0ek"]
+[sub_resource type="Gradient" id="Gradient_p0ais"]
 offsets = PackedFloat32Array(0, 0.4, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.85, 0.5, 1, 1, 0.35, 0.05, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_xjq3h"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_b6ctv"]
 count = 15
 life_sec = 0.38
 picture = 5
@@ -1440,15 +1439,15 @@ fade_in = 0.0
 speed = 12.0
 drag = 4.0
 pull = Vector2(0, 14)
-gradient = SubResource("Gradient_gm0ek")
+gradient = SubResource("Gradient_p0ais")
 brightness = 1.8
 glow = 1.0
 
-[sub_resource type="Gradient" id="Gradient_8m8b5"]
+[sub_resource type="Gradient" id="Gradient_gm0ek"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 0.78, 0.84, 0.92, 1, 0.22, 0.26, 0.34, 0)
 
-[sub_resource type="LookParticles2D" id="LookParticles2D_wcvns"]
+[sub_resource type="LookParticles2D" id="LookParticles2D_xjq3h"]
 count = 6
 life_sec = 0.7
 picture = 6
@@ -1459,89 +1458,87 @@ fade_in = 0.0
 speed = 6.0
 drag = 1.5
 pull = Vector2(0, 14)
-gradient = SubResource("Gradient_8m8b5")
+gradient = SubResource("Gradient_gm0ek")
 
-[sub_resource type="Gradient" id="Gradient_de2nk"]
+[sub_resource type="Gradient" id="Gradient_8m8b5"]
 offsets = PackedFloat32Array(0, 0.5, 1)
 colors = PackedColorArray(1, 1, 1, 1, 1, 0.9, 0.6, 0.9, 1, 0.5, 0.1, 0.4)
 
-[sub_resource type="LookBody2D" id="LookBody2D_hfath"]
+[sub_resource type="LookBody2D" id="LookBody2D_wcvns"]
 picture = 17
 size = 1.3
-gradient = SubResource("Gradient_de2nk")
+gradient = SubResource("Gradient_8m8b5")
 brightness = 1.6
 glow = 1.0
 
-[sub_resource type="LookBurst2D" id="LookBurst2D_tw2eu"]
+[sub_resource type="LookBurst2D" id="LookBurst2D_de2nk"]
 triggers = 528
-layers = Array[LookLayer2D]([SubResource("LookParticles2D_xjq3h"), SubResource("LookParticles2D_wcvns"), SubResource("LookBody2D_hfath")])
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_b6ctv"), SubResource("LookParticles2D_xjq3h"), SubResource("LookBody2D_wcvns")])
 flash_sec = 0.1
 flash_to = 1.3
 
-[sub_resource type="Gradient" id="Gradient_mscyg"]
+[sub_resource type="Gradient" id="Gradient_hfath"]
 colors = PackedColorArray(1, 1, 1, 0.35, 0.78, 0.84, 0.92, 0)
 
-[sub_resource type="LookTail2D" id="LookTail2D_ayjii"]
+[sub_resource type="LookTail2D" id="LookTail2D_tw2eu"]
 length = 1.8
 width = 0.9
 end_width = 0.108
 fraying = 0.4
-gradient = SubResource("Gradient_mscyg")
+gradient = SubResource("Gradient_hfath")
 glow = 0.4
 
-[sub_resource type="Gradient" id="Gradient_p6avu"]
+[sub_resource type="Gradient" id="Gradient_mscyg"]
 colors = PackedColorArray(1, 1, 1, 0.3, 0.78, 0.84, 0.92, 0.2)
 
-[sub_resource type="LookBody2D" id="LookBody2D_c4c4t"]
+[sub_resource type="LookBody2D" id="LookBody2D_ayjii"]
 picture = 9
 size = 1.5
 pulse = 0.04
-gradient = SubResource("Gradient_p6avu")
+gradient = SubResource("Gradient_mscyg")
 glow = 0.5
 
-[sub_resource type="Gradient" id="Gradient_tfnyg"]
+[sub_resource type="Gradient" id="Gradient_p6avu"]
 offsets = PackedFloat32Array(0, 0.45, 1)
 colors = PackedColorArray(1, 1, 1, 1, 0.78, 0.84, 0.92, 1, 0.22, 0.26, 0.34, 1)
 
-[sub_resource type="LookBody2D" id="LookBody2D_davr5"]
+[sub_resource type="LookBody2D" id="LookBody2D_c4c4t"]
 picture = 39
 size = 1.6
 spin_degrees = 1080.0
-gradient = SubResource("Gradient_tfnyg")
+gradient = SubResource("Gradient_p6avu")
 brightness = 1.05
 glow = 0.05
 
-[sub_resource type="BulletLook2D" id="BulletLook2D_xcvrs"]
-layers = Array[LookLayer2D]([SubResource("LookTail2D_ayjii"), SubResource("LookBody2D_c4c4t"), SubResource("LookBody2D_davr5")])
-bursts = Array[LookBurst2D]([SubResource("LookBurst2D_tw2eu")])
+[sub_resource type="BulletLook2D" id="BulletLook2D_tfnyg"]
+layers = Array[LookLayer2D]([SubResource("LookTail2D_tw2eu"), SubResource("LookBody2D_ayjii"), SubResource("LookBody2D_c4c4t")])
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_de2nk")])
 
-[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_ohqif"]
+[sub_resource type="BulletSpeedData2D" id="BulletSpeedData2D_davr5"]
 speed = 700.0
 max_speed = 700.0
 
-[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_rr450"]
-look = SubResource("BulletLook2D_xcvrs")
+[sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_xcvrs"]
+look = SubResource("BulletLook2D_tfnyg")
 texture_size = Vector2(26, 26)
 max_life_time = 1.4
-shared_bullet_speed_data = SubResource("BulletSpeedData2D_ohqif")
-collision_shape = SubResource("CircleShape2D_b6ctv")
+shared_bullet_speed_data = SubResource("BulletSpeedData2D_davr5")
+collision_shape = SubResource("CircleShape2D_5bfgw")
 bullet_max_collision_count = 2
 
-[node name="FirstGame" type="Node2D" unique_id=1041717762]
+[node name="FirstGame" type="Node2D" unique_id=400846108]
 
-[node name="Background" type="CanvasLayer" parent="." unique_id=1054571282 instance=ExtResource("1_hwqhm")]
-layer = -100
-script = ExtResource("2_tsu64")
+[node name="Background" parent="." unique_id=1711910756 instance=ExtResource("1_luwj8")]
 
-[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=130204751]
+[node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=525659855]
 
-[node name="Player" type="BulletPlayer2D" parent="." unique_id=1944045370 groups=["player"]]
-sprite_frames = ExtResource("3_6ecp0")
+[node name="Player" type="BulletPlayer2D" parent="." unique_id=200609512 groups=["player"]]
+sprite_frames = ExtResource("2_hwqhm")
 sprite_scale = Vector2(0.36, 0.36)
 position = Vector2(576, 540)
 
-[node name="Gun" type="BulletSpawner2D" parent="Player" unique_id=351052794]
-spawn_data = SubResource("BulletVolleyData2D_5ysql")
+[node name="Gun" type="BulletSpawner2D" parent="Player" unique_id=396603063]
+spawn_data = SubResource("BulletVolleyData2D_0x0ah")
 pattern_source = 4
 helper_bullets_amount = 1
 helper_ring_radius = 24.0
@@ -1552,19 +1549,19 @@ burst_interval_sec = 0.06
 bullet_rotation_min_degrees = -2.5
 bullet_rotation_max_degrees = 2.5
 
-[node name="HealthBar" type="BulletHealthBar" parent="Player" unique_id=913002647]
+[node name="HealthBar" type="BulletHealthBar" parent="Player" unique_id=635104874]
 
-[node name="Wave1" type="BulletWave2D" parent="." unique_id=1742209218]
+[node name="Wave1" type="BulletWave2D" parent="." unique_id=1156347002]
 
-[node name="Grunt" type="BulletActor2D" parent="Wave1" unique_id=1861616631]
+[node name="Grunt" type="BulletActor2D" parent="Wave1" unique_id=1493471028]
 facing = 1
 target_group = &"player"
-sprite_frames = ExtResource("4_srpyg")
+sprite_frames = ExtResource("3_tsu64")
 sprite_scale = Vector2(0.4, 0.4)
 position = Vector2(300, 150)
 
-[node name="Gun" type="BulletSpawner2D" parent="Wave1/Grunt" unique_id=1118161801]
-spawn_data = SubResource("BulletVolleyData2D_dv8jv")
+[node name="Gun" type="BulletSpawner2D" parent="Wave1/Grunt" unique_id=1233275867]
+spawn_data = SubResource("BulletVolleyData2D_xo4wv")
 pattern_source = 4
 helper_bullets_amount = 1
 helper_ring_radius = 24.0
@@ -1573,19 +1570,19 @@ shoot_interval_sec = 0.7
 burst_count = 1
 burst_interval_sec = 0.06
 split_enabled = true
-split_data = SubResource("BulletSplitData2D_5t4hf")
+split_data = SubResource("BulletSplitData2D_ret0f")
 
-[node name="HealthBar" type="BulletHealthBar" parent="Wave1/Grunt" unique_id=1911254412]
+[node name="HealthBar" type="BulletHealthBar" parent="Wave1/Grunt" unique_id=1203191309]
 
-[node name="Grunt2" type="BulletActor2D" parent="Wave1" unique_id=1441923674]
+[node name="Grunt2" type="BulletActor2D" parent="Wave1" unique_id=266290136]
 facing = 1
 target_group = &"player"
-sprite_frames = ExtResource("4_srpyg")
+sprite_frames = ExtResource("3_tsu64")
 sprite_scale = Vector2(0.4, 0.4)
 position = Vector2(576, 100)
 
-[node name="Gun" type="BulletSpawner2D" parent="Wave1/Grunt2" unique_id=1723711528]
-spawn_data = SubResource("BulletVolleyData2D_2sx6l")
+[node name="Gun" type="BulletSpawner2D" parent="Wave1/Grunt2" unique_id=1496188755]
+spawn_data = SubResource("BulletVolleyData2D_b43kp")
 pattern_source = 4
 helper_bullets_amount = 1
 helper_ring_radius = 24.0
@@ -1594,19 +1591,19 @@ shoot_interval_sec = 0.7
 burst_count = 1
 burst_interval_sec = 0.06
 split_enabled = true
-split_data = SubResource("BulletSplitData2D_hhji8")
+split_data = SubResource("BulletSplitData2D_v03ww")
 
-[node name="HealthBar" type="BulletHealthBar" parent="Wave1/Grunt2" unique_id=1715414410]
+[node name="HealthBar" type="BulletHealthBar" parent="Wave1/Grunt2" unique_id=456410720]
 
-[node name="Grunt3" type="BulletActor2D" parent="Wave1" unique_id=1051827570]
+[node name="Grunt3" type="BulletActor2D" parent="Wave1" unique_id=774528325]
 facing = 1
 target_group = &"player"
-sprite_frames = ExtResource("4_srpyg")
+sprite_frames = ExtResource("3_tsu64")
 sprite_scale = Vector2(0.4, 0.4)
 position = Vector2(850, 150)
 
-[node name="Gun" type="BulletSpawner2D" parent="Wave1/Grunt3" unique_id=121515087]
-spawn_data = SubResource("BulletVolleyData2D_7cedr")
+[node name="Gun" type="BulletSpawner2D" parent="Wave1/Grunt3" unique_id=224182229]
+spawn_data = SubResource("BulletVolleyData2D_tv5uc")
 pattern_source = 4
 helper_bullets_amount = 1
 helper_ring_radius = 24.0
@@ -1615,25 +1612,25 @@ shoot_interval_sec = 0.7
 burst_count = 1
 burst_interval_sec = 0.06
 split_enabled = true
-split_data = SubResource("BulletSplitData2D_pqfej")
+split_data = SubResource("BulletSplitData2D_csc56")
 
-[node name="HealthBar" type="BulletHealthBar" parent="Wave1/Grunt3" unique_id=513288919]
+[node name="HealthBar" type="BulletHealthBar" parent="Wave1/Grunt3" unique_id=2100783699]
 
-[node name="Wave2" type="BulletWave2D" parent="." unique_id=2489661]
+[node name="Wave2" type="BulletWave2D" parent="." unique_id=1887021585]
 spawn_place = 3
 repeat = 5
 next_repeat = 1
 repeat_delay_sec = 1.0
 
-[node name="Grunt" type="BulletActor2D" parent="Wave2" unique_id=1692369617]
+[node name="Grunt" type="BulletActor2D" parent="Wave2" unique_id=2064140018]
 facing = 1
 target_group = &"player"
-sprite_frames = ExtResource("4_srpyg")
+sprite_frames = ExtResource("3_tsu64")
 sprite_scale = Vector2(0.4, 0.4)
 position = Vector2(300, 150)
 
-[node name="Gun" type="BulletSpawner2D" parent="Wave2/Grunt" unique_id=1621221149]
-spawn_data = SubResource("BulletVolleyData2D_yjtvn")
+[node name="Gun" type="BulletSpawner2D" parent="Wave2/Grunt" unique_id=1710084400]
+spawn_data = SubResource("BulletVolleyData2D_3wvlt")
 pattern_source = 4
 helper_bullets_amount = 1
 helper_ring_radius = 24.0
@@ -1642,32 +1639,32 @@ shoot_interval_sec = 0.7
 burst_count = 1
 burst_interval_sec = 0.06
 split_enabled = true
-split_data = SubResource("BulletSplitData2D_7xwpy")
+split_data = SubResource("BulletSplitData2D_8ec7q")
 
-[node name="HealthBar" type="BulletHealthBar" parent="Wave2/Grunt" unique_id=1249477512]
+[node name="HealthBar" type="BulletHealthBar" parent="Wave2/Grunt" unique_id=1433007942]
 
-[node name="Chase" type="ActorState2D" parent="Wave2/Grunt" unique_id=1385977283]
+[node name="Chase" type="ActorState2D" parent="Wave2/Grunt" unique_id=1899296343]
 move = 4
 
-[node name="Wave3" type="BulletWave2D" parent="." unique_id=2079647112]
+[node name="Wave3" type="BulletWave2D" parent="." unique_id=353311685]
 
-[node name="Boss" type="BulletActor2D" parent="Wave3" unique_id=1916741289]
+[node name="Boss" type="BulletActor2D" parent="Wave3" unique_id=1482152654]
 facing = 1
 target_group = &"player"
 body_radius = 40.0
-sprite_frames = ExtResource("5_6iemd")
+sprite_frames = ExtResource("4_6ecp0")
 sprite_scale = Vector2(0.4, 0.4)
 sprite_rotation_degrees = -90.0
 max_health = 150.0
 position = Vector2(576, 240)
 
-[node name="HealthBar" type="BulletHealthBar" parent="Wave3/Boss" unique_id=1258757374]
+[node name="HealthBar" type="BulletHealthBar" parent="Wave3/Boss" unique_id=1300044911]
 
-[node name="Calm" type="ActorState2D" parent="Wave3/Boss" unique_id=1788588233]
+[node name="Calm" type="ActorState2D" parent="Wave3/Boss" unique_id=1522020813]
 move = 3
 
-[node name="Gun" type="BulletSpawner2D" parent="Wave3/Boss/Calm" unique_id=1318626086]
-spawn_data = SubResource("BulletVolleyData2D_p0ais")
+[node name="Gun" type="BulletSpawner2D" parent="Wave3/Boss/Calm" unique_id=1867045560]
+spawn_data = SubResource("BulletVolleyData2D_0nn6j")
 pattern_source = 3
 helper_bullets_amount = 24
 helper_ring_radius = 24.0
@@ -1676,12 +1673,12 @@ shoot_interval_sec = 1.5
 burst_count = 1
 burst_interval_sec = 0.06
 
-[node name="Rage" type="ActorState2D" parent="Wave3/Boss" unique_id=313927873]
+[node name="Rage" type="ActorState2D" parent="Wave3/Boss" unique_id=1083710033]
 move = 5
 begins_at_once_below_health = 0.5
 
-[node name="Gun" type="BulletSpawner2D" parent="Wave3/Boss/Rage" unique_id=1842830230]
-spawn_data = SubResource("BulletVolleyData2D_rr450")
+[node name="Gun" type="BulletSpawner2D" parent="Wave3/Boss/Rage" unique_id=830537261]
+spawn_data = SubResource("BulletVolleyData2D_xcvrs")
 pattern_source = 4
 helper_bullets_amount = 3
 helper_ring_radius = 24.0
