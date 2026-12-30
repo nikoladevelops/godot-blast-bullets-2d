@@ -332,5 +332,5 @@ text = "Click a card to play it.      In a scene:  Esc  back to this menu      R
 
 [node name="Music" type="AudioStreamPlayer" parent="." unique_id=414447066]
 stream = ExtResource("music")
-volume_db = -14.0
+volume_db = -16.0
 autoplay = true

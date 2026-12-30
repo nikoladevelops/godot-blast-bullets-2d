@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="AudioStream" uid="uid://bnkyp6sfa5g6b" path="res://shared/sound/music/examples.ogg" id="1"]
+
+[node name="Music" type="AudioStreamPlayer"]
+editor_description = "The quiet loop of the examples."
+process_mode = 3
+stream = ExtResource("1")
+volume_db = -22.0
+autoplay = true

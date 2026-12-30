@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://bp871xjcgkpjk"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/music/example_music.tscn" id="music"]
 [ext_resource type="Script" path="res://examples/common/example.gd" id="e1"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
@@ -102,3 +103,5 @@ position = Vector2(0, 34)
 [node name="LiveInspector" parent="." unique_id=1699675445 instance=ExtResource("e15")]
 
 [node name="HUD" parent="." unique_id=551911633 instance=ExtResource("hud_scene")]
+
+[node name="Music" parent="." instance=ExtResource("music")]

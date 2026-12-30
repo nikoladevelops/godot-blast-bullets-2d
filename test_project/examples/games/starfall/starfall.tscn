@@ -67,4 +67,4 @@ game = NodePath("..")
 [node name="Music" type="AudioStreamPlayer" parent="." unique_id=1701616089]
 process_mode = 3
 stream = ExtResource("e6")
-volume_db = -15.0
+volume_db = -17.0

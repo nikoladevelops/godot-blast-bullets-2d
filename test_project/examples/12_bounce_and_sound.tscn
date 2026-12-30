@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://matxlw5caf1o"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/music/example_music.tscn" id="music"]
 [ext_resource type="Script" uid="uid://be5nwq3dwk6yx" path="res://examples/12_bounce_and_sound.gd" id="e1"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
@@ -169,3 +170,5 @@ sound_effects = [ExtResource("e13"), SubResource("BulletSoundData2D_6")]
 [node name="LiveInspector" parent="." unique_id=1391436732 instance=ExtResource("e14")]
 
 [node name="HUD" parent="." unique_id=1925437656 instance=ExtResource("hud_scene")]
+
+[node name="Music" parent="." instance=ExtResource("music")]

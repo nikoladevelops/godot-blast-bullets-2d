@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://do7maqvbl5who"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/music/example_music.tscn" id="music"]
 [ext_resource type="Script" uid="uid://cjh6nhcqodo87" path="res://examples/18_zones.gd" id="e1"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
@@ -219,3 +220,5 @@ texture = ExtResource("pulse")
 [node name="LiveInspector" parent="." unique_id=794399836 instance=ExtResource("e14")]
 
 [node name="HUD" parent="." unique_id=1498353442 instance=ExtResource("e15")]
+
+[node name="Music" parent="." instance=ExtResource("music")]

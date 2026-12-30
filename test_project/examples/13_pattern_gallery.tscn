@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://kehkl5844504"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/music/example_music.tscn" id="music"]
 [ext_resource type="Script" uid="uid://bkocepcs1yacy" path="res://examples/13_pattern_gallery.gd" id="e1"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
@@ -436,3 +437,5 @@ visible = false
 [node name="LiveInspector" parent="." unique_id=891253151 instance=ExtResource("e6")]
 
 [node name="HUD" parent="." unique_id=354776252 instance=ExtResource("hud_scene")]
+
+[node name="Music" parent="." instance=ExtResource("music")]

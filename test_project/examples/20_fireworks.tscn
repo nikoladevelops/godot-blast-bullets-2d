@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://c072g755rdmsu"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/music/example_music.tscn" id="music"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/explosion.tres" id="bang"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="camera"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="glow"]
@@ -274,3 +275,5 @@ sound_effects = [ExtResource("bang")]
 [node name="LiveInspector" parent="." unique_id=1945058665 instance=ExtResource("inspector")]
 
 [node name="HUD" parent="." unique_id=2093836063 instance=ExtResource("hud")]
+
+[node name="Music" parent="." instance=ExtResource("music")]

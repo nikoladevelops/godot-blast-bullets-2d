@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://b7c6qqpvloc2y"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/music/example_music.tscn" id="music"]
 [ext_resource type="Script" uid="uid://c1vrcdeui8mcs" path="res://examples/03_graze_score.gd" id="e1"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
@@ -74,3 +75,5 @@ sound_effects = [ExtResource("e8")]
 [node name="LiveInspector" parent="." unique_id=199257686 instance=ExtResource("e9")]
 
 [node name="HUD" parent="." unique_id=1358420909 instance=ExtResource("hud_scene")]
+
+[node name="Music" parent="." instance=ExtResource("music")]

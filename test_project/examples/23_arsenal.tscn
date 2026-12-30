@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://d4gls6oy7uyut"]
 
+[ext_resource type="PackedScene" path="res://shared/sound/music/example_music.tscn" id="music"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
@@ -94,3 +95,5 @@ sprite_scale = Vector2(0.45, 0.45)
 [node name="LiveInspector" parent="." unique_id=821073726 instance=ExtResource("e9")]
 
 [node name="HUD" parent="." unique_id=1515462741 instance=ExtResource("e10")]
+
+[node name="Music" parent="." instance=ExtResource("music")]
