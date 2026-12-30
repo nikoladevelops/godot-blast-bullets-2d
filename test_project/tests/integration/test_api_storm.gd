@@ -301,7 +301,7 @@ func _restock() -> void:
 	var have := nodes.map(func(n: Node) -> String: return n.get_class())
 	if not factory in nodes:
 		nodes.append(factory)
-	for cls: String in ["BulletSpawner2D", "BulletSpawner2D", "LaserSpawner2D", "BulletFormation2D", "BulletZone2D", "BulletTurret2D"]:
+	for cls: String in ["BulletSpawner2D", "BulletSpawner2D", "LaserSpawner2D", "BulletFormation2D", "BulletZone2D", "BulletTurret2D", "BulletHurtbox2D"]:
 		var at := have.find(cls)
 		if at >= 0:
 			have[at] = "" # taken
@@ -320,8 +320,18 @@ func _restock() -> void:
 				node.laser_data = resources["LaserData2D"][0]
 				node.laser_fired.connect(_seen)
 		_listen(node)
-		world.add_child(node)
+		_add_to_battle(node)
 		nodes.append(node)
+
+
+func _add_to_battle(node: Node2D) -> void:
+	if node is BulletHurtbox2D:
+		# DEATH_FREE_BODY frees the parent. Give it a disposable one.
+		var body := Node2D.new()
+		world.add_child(body)
+		body.add_child(node)
+	else:
+		world.add_child(node)
 
 
 func _seen(what: Object, _pattern: Variant = null) -> void:
@@ -393,8 +403,9 @@ func _move_about(node: Node) -> void:
 			node.queue_free()
 		2:
 			if node in nodes:
-				world.remove_child(node) if node.get_parent() == world else node.get_parent().remove_child(node)
-				world.add_child(node)
+				var parent := node.get_parent()
+				parent.remove_child(node)
+				parent.add_child(node)
 		3:
 			node.position = Vector2(rng.randf_range(-100, 600), rng.randf_range(-100, 500))
 		4:
@@ -444,6 +455,30 @@ func _problems() -> Array:
 	return out
 
 
+func test_a_hurtbox_can_die_without_taking_the_battle_with_it() -> void:
+	world = add(Node2D.new())
+	var box := BulletHurtbox2D.new()
+	_add_to_battle(box)
+	box.health = 0.0
+	await idle(1)
+	assert_false(is_instance_valid(box))
+	assert_true(is_instance_valid(world), "the battle must survive a death")
+
+
+func test_teardown_releases_an_explosion_that_gives_its_own_status() -> void:
+	var blast := BulletExplosion2D.new()
+	var status := BulletStatus2D.new()
+	blast.statuses = [status]
+	status.end_explosion = blast
+	resources = {"BulletExplosion2D": [blast], "BulletStatus2D": [status]}
+	var ref: WeakRef = weakref(blast)
+	_untie_resources()
+	resources = {}
+	blast = null
+	status = null
+	assert_null(ref.get_ref())
+
+
 func test_no_call_breaks_a_running_battle(storm_seed: int = use_parameters(_seeds())) -> void:
 	H.audio_used = true
 	rng.seed = storm_seed
@@ -490,6 +525,10 @@ func test_no_call_breaks_a_running_battle(storm_seed: int = use_parameters(_seed
 func _untie_resources() -> void:
 	for list: Array in resources.values():
 		for res: Variant in list:
+			# A status can end or die in an explosion that gives it back.
+			if res is BulletStatus2D:
+				res.end_explosion = null
+				res.death_explosion = null
 			if res is Resource:
 				for p: Dictionary in res.get_property_list():
 					if (p.name.ends_with("custom_data") and p.type != TYPE_BOOL) or (p.type == TYPE_NIL and p.usage & PROPERTY_USAGE_NIL_IS_VARIANT):
