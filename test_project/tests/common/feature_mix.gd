@@ -32,7 +32,7 @@ const FEATURES := [
 	# steering
 	"homing", "orbit", "flock", "retarget", "aimed", "follow", "formation",
 	# collision
-	"bounce", "hits", "graze", "clash", "zone", "ccd", "lightning", "bullet_status", "combat",
+	"bounce", "hits", "graze", "clash", "zone", "ccd", "lightning", "bullet_status", "combat", "actors",
 	# lifecycle
 	"lifetime_short", "lifetime_handler", "split", "despawn_bounds", "area_clear", "teleport",
 	"freeze_wake", "park", "pickups", "timers", "orphan", "life_times", "emitter",
@@ -233,6 +233,9 @@ func _data() -> BulletVolleyData2D:
 		mask.append(4)
 		d.set_bounce_mask_from_array([4])
 		d.bounce_mode = BulletVolleyData2D.BOUNCE_PRECISE_SHAPE # precise: flat walls
+	if has("actors"):
+		mask.append(7)
+		d.bullet_max_collision_count = maxi(1, d.bullet_max_collision_count)
 	if has("combat"):
 		mask.append(6)
 		d.bullet_max_collision_count = maxi(1, d.bullet_max_collision_count)
@@ -319,6 +322,67 @@ func _configure_combat() -> void:
 	_link(factory, "bullet_status_started", func(_v, _i, s):
 		if s.status_name == &"blast":
 			_stat("blast_paint"))
+
+
+## A wave whose enemies the mix's bullets kill, each with a gun below a state
+## that hits only the player beside them, and bars over both.
+func _configure_actors() -> void:
+	_link(factory, "volley_spawned", func(v, owner_spawner):
+		if owner_spawner != null and owner_spawner.has_meta(&"mix_gun"):
+			_stat("foe_shots")
+			_seen(v))
+	var player := BulletPlayer2D.new()
+	player.position = Vector2(-90, -60)
+	player.collision_layer = 128
+	player.max_health = 1000.0
+	player.use_default_keys = false
+	player.stays_on_screen = false
+	player.add_to_group(&"mix_player")
+	player.damaged.connect(func(_amount, _source): _stat("player_hurt"))
+	player.add_child(BulletHealthBar.new())
+	world.add_child(player)
+	var wave := BulletWave2D.new()
+	wave.position = Vector2(-70, 0)
+	wave.repeat = 3
+	wave.repeat_delay_sec = 0.1
+	wave.health_scale_per_repeat = 1.5
+	wave.seed = seed_value
+	wave.wave_cleared.connect(func(_n): _stat("waves_cleared"))
+	wave.enemy_spawned.connect(func(foe):
+		_stat("foes")
+		if foe.get_node("Bar").get_hurtbox() == foe:
+			_stat("bars"))
+	for i in 2:
+		var foe := BulletActor2D.new()
+		foe.position = Vector2(0, 30 * i)
+		foe.body_radius = 14.0
+		foe.collision_layer = 64
+		foe.max_health = 2.0
+		foe.guns_hit_layers = 128
+		foe.target_group = &"mix_player"
+		foe.facing = BulletActor2D.FACING_TARGET
+		foe.seed = seed_value + i
+		var state := ActorState2D.new()
+		state.move = ActorState2D.MOVE_WANDER
+		state.radius = 6.0
+		foe.add_child(state)
+		var weapon := BulletSpawner2D.new()
+		weapon.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_RING
+		weapon.helper_bullets_amount = 12
+		weapon.helper_ring_radius = 20.0
+		weapon.spawn_data = B.make_volley_data(12, 200.0, 0.4)
+		weapon.spawn_data.collision_shape = B.make_circle_shape(4.0)
+		weapon.shoot_interval_sec = 0.1
+		weapon.max_volleys = 1
+		weapon.set_meta(&"mix_gun", true)
+		weapon.area_entered.connect(func(_a, _v, _i): pass)
+		weapon.life_time_over.connect(func(_v, _i): pass)
+		state.add_child(weapon)
+		var bar := BulletHealthBar.new()
+		bar.name = "Bar"
+		foe.add_child(bar)
+		wave.add_child(foe)
+	world.add_child(wave)
 
 
 func _explode(frame: int) -> void:
@@ -409,6 +473,8 @@ func _configure() -> void:
 		_configure_statuses()
 	if has("combat"):
 		_configure_combat()
+	if has("actors"):
+		_configure_actors()
 	if has("zone"):
 		# A slanted shield on one side (every other seed with bullets of its
 		# own; every third one curved), a hole on the other, a slow field
@@ -919,6 +985,8 @@ func _evidence(f: String) -> String:
 			ok = ["freeze", "burn", "ended_freeze", "ended_burn", "circle", "contact", "zone_slow"].all(func(k): return stats.has(k)) and c.has("disable:status") and c.has("signal:bullet_split")
 		"combat":
 			ok = ["damaged", "box_hit", "blast_hit", "blast_paint", "fragments"].all(func(k): return stats.has(k)) and c.has("disable:clear")
+		"actors":
+			ok = int(stats.get("waves_cleared", 0)) > 0 and int(stats.get("foes", 0)) > 2 and stats.get("bars") == stats.get("foes") and stats.has("foe_shots") and stats.has("player_hurt")
 		"clash":
 			ok = int(stats.get("clashes", 0)) > 0
 		"zone":

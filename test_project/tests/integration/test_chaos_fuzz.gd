@@ -84,6 +84,9 @@ var weapon_rng := RandomNumberGenerator.new() # the same
 var combat_rng := RandomNumberGenerator.new()
 var boxes: Array = []
 var combat_busy := false
+var actor_rng := RandomNumberGenerator.new() # the same
+var cast: Array = [] # actors, players, waves and bars
+var actors_busy := false
 var debug_rng := RandomNumberGenerator.new() # the same
 var sorted_world: Node2D
 var escort_settings: Array = []
@@ -1029,6 +1032,131 @@ func _operate_combat(inside := false) -> void:
 	combat_busy = false
 
 
+## An actor with two states, sometimes with a gun of the battlefield below one.
+func _chaos_actor(r: RandomNumberGenerator) -> BulletActor2D:
+	var actor := BulletActor2D.new()
+	actor.position = Vector2(r.randf_range(-200, 200), r.randf_range(-200, 200))
+	actor.max_health = 4.0
+	actor.collision_layer = 4
+	actor.guns_hit_layers = [0, 4][r.randi() % 2]
+	actor.target_group = TARGET_GROUP
+	actor.on_death = (r.randi() % 3) as BulletHurtbox2D.OnDeath
+	actor.seed = 1 + r.randi() % 1000
+	for k in 2:
+		var state := ActorState2D.new()
+		state.name = ["Calm", "Rage"][k]
+		state.move = (r.randi() % 10) as ActorState2D.Move
+		state.duration_sec = r.randf_range(0.0, 0.2)
+		state.begins_at_once_below_health = 0.5 * k
+		state.guns_time_scale = [0.0, 1.0, 3.0][r.randi() % 3]
+		actor.add_child(state)
+	if r.randf() < 0.6:
+		actor.add_child(BulletHealthBar.new())
+	return actor
+
+
+func _join_cast(node: Node) -> void:
+	for sig in ["state_changed", "died", "respawned", "life_lost", "wave_started", "about_to_spawn", "enemy_spawned", "wave_cleared", "finished"]:
+		if node.has_signal(sig):
+			var args := 0
+			for s in node.get_signal_list():
+				if s.name == sig:
+					args = s.args.size()
+			var act := func() -> void:
+				stats["cast_signals"] = int(stats.get("cast_signals", 0)) + 1
+				if not passive_handlers and actor_rng.randf() < 0.15:
+					_operate_actors(true)
+			node.connect(sig, act.unbind(args) if args > 0 else act)
+	cast.append(node)
+
+
+## Actors, players, waves and bars: made, moved, killed, freed and restarted,
+## from outside and from their own signals.
+func _operate_actors(inside := false) -> void:
+	if not is_instance_valid(factory) or not is_instance_valid(world) or actors_busy:
+		return
+	actors_busy = true
+	cast = cast.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion())
+	var r := actor_rng
+	var op := r.randi_range(0, 13)
+	if cast.size() < 3 or (op <= 3 and cast.size() < 14):
+		match op % 4:
+			0:
+				var actor := _chaos_actor(r)
+				_join_cast(actor)
+				world.add_child(actor)
+			1:
+				var player := BulletPlayer2D.new()
+				player.position = Vector2(r.randf_range(-200, 200), r.randf_range(-200, 200))
+				player.max_health = 3.0
+				player.collision_layer = 4
+				player.respawn_sec = r.randf_range(0.0, 0.1)
+				player.clears_bullets_on_respawn = r.randf() < 0.3
+				player.aim = (r.randi() % 4) as BulletPlayer2D.Aim
+				player.fire_mode = BulletPlayer2D.FIRE_ALWAYS
+				_join_cast(player)
+				world.add_child(player)
+			2:
+				var wave := BulletWave2D.new()
+				for k in r.randi_range(0, 3):
+					wave.add_child(_chaos_actor(r))
+				wave.starts = (r.randi() % 4) as BulletWave2D.Starts
+				wave.spawn_place = (r.randi() % 4) as BulletWave2D.SpawnPlace
+				wave.target_group = TARGET_GROUP
+				wave.repeat = r.randi_range(0, 3)
+				wave.next_repeat = (r.randi() % 2) as BulletWave2D.NextRepeat
+				wave.repeat_delay_sec = r.randf_range(0.0, 0.1)
+				wave.max_alive = r.randi_range(1, 6)
+				wave.stagger_sec = [0.0, 0.05][r.randi() % 2]
+				wave.spawn_warning_sec = [0.0, 0.03][r.randi() % 2]
+				wave.seed = 1 + r.randi() % 1000
+				_join_cast(wave)
+				world.add_child(wave)
+			3:
+				var bar := BulletHealthBar.new()
+				_join_cast(bar)
+				world.add_child(bar)
+	else:
+		var it: Node = cast[r.randi() % cast.size()]
+		stats["cast"] = int(stats.get("cast", 0)) + 1
+		if it is BulletHurtbox2D and op <= 9:
+			match op:
+				4: it.kill()
+				5: it.revive()
+				6: it.take_damage(r.randf_range(0.0, 5.0))
+				7:
+					if it is BulletActor2D:
+						it.change_state([&"Calm", &"Rage"][r.randi() % 2])
+				8, 9: # a gun of the battlefield moves in
+					var guns := spawners.filter(func(g): return is_instance_valid(g) and not g.is_queued_for_deletion() and g.is_inside_tree())
+					var home: Node = it.get_child(0) if it is BulletActor2D and it.get_child_count() > 0 and it.get_child(0) is ActorState2D else it
+					if not inside and not guns.is_empty():
+						guns[r.randi() % guns.size()].reparent(home, false)
+						stats["cast_guns"] = int(stats.get("cast_guns", 0)) + 1
+		elif it is BulletWave2D and op <= 10:
+			match op:
+				4, 5: it.start()
+				6: it.stop()
+				7, 8: it.restart()
+				9: it.max_alive = r.randi_range(1, 6)
+				10:
+					if it.get_child_count() > 0:
+						var foe := it.get_child(r.randi() % it.get_child_count())
+						if foe is BulletHurtbox2D:
+							foe.kill()
+		elif it is BulletHealthBar and op <= 11:
+			it.watch(cast.filter(func(n): return n is BulletHurtbox2D).pop_back())
+		elif op <= 11:
+			if it.get_parent() == world and not inside:
+				world.remove_child(it)
+				world.add_child(it)
+		elif inside or op == 12:
+			it.queue_free()
+		else:
+			it.free()
+	actors_busy = false
+
+
 func _handler(v: Object, i: int) -> void:
 	if not passive_handlers and combat_rng.randf() < 0.02:
 		_operate_combat(true)
@@ -1800,7 +1928,9 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	weapon_rng.seed = chaos_seed
 	debug_rng.seed = chaos_seed
 	combat_rng.seed = chaos_seed
+	actor_rng.seed = chaos_seed
 	boxes.clear()
+	cast.clear()
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1843,6 +1973,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_debugger()
 		if step % 3 == 1:
 			_operate_combat()
+		if step % 4 == 3:
+			_operate_actors()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)
@@ -1866,6 +1998,9 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	for turret: Variant in turrets:
 		if is_instance_valid(turret):
 			turret.free()
+	for one: Variant in cast:
+		if is_instance_valid(one):
+			one.free()
 	await idle(2)
 	factory.reset()
 	await idle(2)

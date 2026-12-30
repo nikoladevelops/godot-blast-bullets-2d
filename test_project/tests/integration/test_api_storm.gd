@@ -301,12 +301,13 @@ func _restock() -> void:
 	var have := nodes.map(func(n: Node) -> String: return n.get_class())
 	if not factory in nodes:
 		nodes.append(factory)
-	for cls: String in ["BulletSpawner2D", "BulletSpawner2D", "LaserSpawner2D", "BulletFormation2D", "BulletZone2D", "BulletTurret2D", "BulletHurtbox2D"]:
+	for cls: String in ["BulletSpawner2D", "BulletSpawner2D", "LaserSpawner2D", "BulletFormation2D", "BulletZone2D", "BulletTurret2D", "BulletHurtbox2D",
+			"BulletActor2D", "BulletPlayer2D", "BulletWave2D", "BulletHealthBar"]:
 		var at := have.find(cls)
 		if at >= 0:
 			have[at] = "" # taken
 			continue
-		var node: Node2D = ClassDB.instantiate(cls)
+		var node: CanvasItem = ClassDB.instantiate(cls)
 		node.name = "Storm" + cls.trim_prefix("Bullet").trim_suffix("2D")
 		node.position = Vector2(rng.randf_range(0, 500), rng.randf_range(0, 400))
 		if node is PatternSpawner2D:
@@ -319,12 +320,21 @@ func _restock() -> void:
 			else:
 				node.laser_data = resources["LaserData2D"][0]
 				node.laser_fired.connect(_seen)
+		if node is BulletActor2D:
+			var state := ActorState2D.new()
+			state.move = ActorState2D.MOVE_CHASE
+			node.add_child(state)
+			node.target_group = GROUP
+			nodes.append(state)
+		if node is BulletWave2D:
+			for i in 2:
+				node.add_child(BulletActor2D.new())
 		_listen(node)
 		_add_to_battle(node)
 		nodes.append(node)
 
 
-func _add_to_battle(node: Node2D) -> void:
+func _add_to_battle(node: CanvasItem) -> void:
 	if node is BulletHurtbox2D:
 		# DEATH_FREE_BODY frees the parent. Give it a disposable one.
 		var body := Node2D.new()
@@ -396,6 +406,9 @@ func _act() -> void:
 ## What a game does to any node.
 func _move_about(node: Node) -> void:
 	_note("%s: about" % node)
+	if not node is CanvasItem: # a state
+		node.process_mode = _pick([Node.PROCESS_MODE_INHERIT, Node.PROCESS_MODE_DISABLED])
+		return
 	match rng.randi() % 5:
 		0:
 			node.visible = not node.visible

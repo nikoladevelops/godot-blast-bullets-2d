@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://33wx4nptelim"]
 
 [ext_resource type="PackedScene" path="res://shared/background/workshop_background.tscn" id="1_hwqhm"]
 [ext_resource type="Script" path="res://shared/background/workshop_background.gd" id="2_tsu64"]
