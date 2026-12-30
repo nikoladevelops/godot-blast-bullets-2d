@@ -457,6 +457,10 @@ func _play_actor_family(node: Node, fired: Array) -> void:
 	for k in 60:
 		if not fired.is_empty():
 			return
+		if k == 2 and node is BulletHurtbox2D:
+			node.hit_filter = func(_amount: float, _source: Object) -> float: return 0.0
+			node.take_damage(1.0) # blocked
+			node.hit_filter = Callable()
 		if k == 25: # after its status ran out
 			if node is BulletWave2D:
 				for foe in node.get_children():
