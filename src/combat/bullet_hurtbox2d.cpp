@@ -263,7 +263,7 @@ PackedStringArray BulletHurtbox2D::_get_configuration_warnings() const {
 	}
 	if (hurtbox.death_explosion.is_valid() && get_collision_mask() == 0) {
 		const BulletExplosion2D::Settings &blast = hurtbox.death_explosion->read();
-		const bool for_somebody = blast.damage > 0.0 || (!blast.statuses.is_empty() && blast.bullet_response != BulletExplosion2D::BULLETS_GET_STATUSES);
+		const bool for_somebody = blast.damage > 0.0 || (has_valid_status2d(blast.statuses) && blast.bullet_response != BulletExplosion2D::BULLETS_GET_STATUSES);
 		if (for_somebody && blast.collision_mask == 0) {
 			warnings.push_back("death_explosion hurts nobody: choose whom it hits, in its own collision_mask or in the one of this hurtbox.");
 		}
@@ -672,7 +672,7 @@ void BulletHurtbox2D::take_hit(double damage, const TypedArray<BulletStatus2D> &
 	}
 	GuardedScope2D scope(this, emit_guard);
 	const TypedArray<BulletStatus2D> held = statuses; // a handler may change them
-	if ((damage > 0.0 || !held.is_empty()) && !gets_through(damage, source_id)) {
+	if ((damage > 0.0 || has_valid_status2d(held)) && !gets_through(damage, source_id)) {
 		return;
 	}
 	for (int64_t i = 0; i < held.size() && !dead && goes_on(); ++i) {
@@ -849,7 +849,7 @@ bool BulletHurtbox2D::run_statuses(double delta) {
 
 // Hurts the hurtboxes that touch it, again after an interval.
 bool BulletHurtbox2D::run_touch(double delta) {
-	if (!(hurtbox.touch_damage > 0.0 || !hurtbox.touch_statuses.is_empty()) || !is_monitoring()) {
+	if (!(hurtbox.touch_damage > 0.0 || has_valid_status2d(hurtbox.touch_statuses)) || !is_monitoring()) {
 		touched.clear();
 		return true;
 	}

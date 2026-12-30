@@ -159,6 +159,16 @@ private:
 	void on_setting_changed(bool gates);
 };
 
+inline bool has_valid_status2d(const TypedArray<BulletStatus2D> &statuses) {
+	for (int64_t i = 0; i < statuses.size(); ++i) {
+		const Ref<BulletStatus2D> status = statuses[i];
+		if (status.is_valid()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 } // namespace BlastBullets2D
 
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletStatus2D::Stacking);

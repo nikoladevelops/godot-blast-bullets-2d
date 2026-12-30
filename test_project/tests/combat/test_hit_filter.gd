@@ -227,3 +227,75 @@ func test_overflowing_damage_stays_finite_and_lethal() -> void:
 	assert_true(blast_target.is_dead(), "overflowing explosion stays lethal")
 	assert_eq(blast_damages.size(), 1)
 	assert_true(is_finite(blast_damages[0]), "explosion_hit damage stays finite")
+
+
+func test_null_only_statuses_count_as_nothing() -> void:
+	var h := _box(100.0)
+	h.position = Vector2(80, 0)
+	h.collision_layer = 8 | 4 | 1
+	var filter_calls := [0]
+	h.hit_filter = func(amount: float, _source: Object) -> float:
+		filter_calls[0] += 1
+		return amount + 10.0
+	watch_signals(h)
+	handle_events(factory)
+	await idle(3)
+
+	# 1. Bullet with 0 damage and [null] statuses.
+	var data := H.make_volley_data(1, 600.0, 30.0)
+	data.collision_mask = 1
+	data.damage = 0.0
+	data.hit_statuses = [null]
+	factory.spawn_volley(data)
+	await idle(15)
+	assert_eq(filter_calls[0], 0, "bullet [null] statuses must not invoke hit_filter")
+	assert_eq(h.health, 100.0)
+
+	# 2. Laser with 0 damage and [null] statuses.
+	var laser_data := H.make_laser(0.0, 0.0, 0.2)
+	laser_data.collision_mask = 4
+	laser_data.damage = 0.0
+	laser_data.hit_statuses = [null]
+	factory.spawn_laser(laser_data, [Transform2D()])
+	await idle(15)
+	assert_eq(filter_calls[0], 0, "laser [null] statuses must not invoke hit_filter")
+	assert_eq(h.health, 100.0)
+
+	# 3. Explosion with 0 damage and [null] statuses.
+	var e := BulletExplosion2D.new()
+	e.damage = 0.0
+	e.radius = 60.0
+	e.statuses = [null]
+	var blast_hits := [0]
+	factory.explosion_hit.connect(func(_t: Object, _e: BulletExplosion2D, _at: Vector2, _dmg: float) -> void: blast_hits[0] += 1)
+	factory.explode(e, Vector2(80, 0))
+	await idle(2)
+	assert_eq(blast_hits[0], 0, "explosion [null] statuses must not emit explosion_hit")
+	assert_eq(filter_calls[0], 0, "explosion [null] statuses must not invoke hit_filter")
+
+	# 4. Touch hurtbox with 0 touch_damage and [null] touch_statuses.
+	var toucher := _box(100.0)
+	toucher.position = Vector2(80, 0)
+	toucher.collision_mask = 1
+	toucher.touch_damage = 0.0
+	toucher.touch_statuses = [null]
+	toucher.touch_interval_sec = 0.05
+	watch_signals(toucher)
+	await idle(10)
+	assert_signal_emit_count(toucher, "touched", 0, "touch [null] statuses must not emit touched")
+	assert_eq(filter_calls[0], 0, "touch [null] statuses must not invoke hit_filter")
+
+	# 5. Setup warning for death_explosion with 0 damage and [null] statuses.
+	var warned := _box(100.0)
+	warned.collision_mask = 0
+	var de := BulletExplosion2D.new()
+	de.damage = 0.0
+	de.statuses = [null]
+	de.collision_mask = 0
+	warned.death_explosion = de
+	var warnings := warned.get_setup_warnings()
+	var has_blast_warning := false
+	for w: String in warnings:
+		if "death_explosion hurts nobody" in w:
+			has_blast_warning = true
+	assert_false(has_blast_warning, "death_explosion with only [null] statuses needs no target warning")

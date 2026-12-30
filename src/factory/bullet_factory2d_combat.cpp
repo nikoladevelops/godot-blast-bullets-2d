@@ -277,7 +277,7 @@ bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive
 	}
 	const uint32_t mask = !call.gun_mask && settings.collision_mask != 0 ? settings.collision_mask : call.collision_mask;
 	const double reach = (settings.damage_radius > 0.0 ? settings.damage_radius : settings.radius) * call.scale;
-	if (settings.damage > 0.0 || !settings.statuses.is_empty()) {
+	if (settings.damage > 0.0 || has_valid_status2d(settings.statuses)) {
 		for (const BlastTarget2D &target : find_targets_in_circle(call.position, reach, mask)) {
 			if (target.id == call.spared_id) {
 				continue;

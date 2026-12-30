@@ -111,7 +111,7 @@ public:
 	// comes before the bullet's.
 	Variant custom_data_or(const Variant &of_the_bullet) const { return settings.custom_data.is_valid() ? Variant(settings.custom_data) : of_the_bullet; }
 	double get_reach() const { return settings.damage_radius > 0.0 ? settings.damage_radius : settings.radius; }
-	bool reaches_targets() const { return settings.damage > 0.0 || !settings.statuses.is_empty(); }
+	bool reaches_targets() const { return settings.damage > 0.0 || has_valid_status2d(settings.statuses); }
 
 protected:
 	static void _bind_methods();
