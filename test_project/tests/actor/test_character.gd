@@ -68,3 +68,54 @@ func test_status_and_factory_time_drive_both_clocks() -> void:
 	await idle(5)
 	assert_almost_eq(a.position.x, 6.0, 0.001)
 	assert_almost_eq(a.get_state_time(), 0.05, 0.0001)
+
+
+func test_intro_hurt_and_death_each_play_once_and_revive_cancels_death() -> void:
+	var a := BulletActor2D.new()
+	var frames := SpriteFrames.new()
+	for clip in [&"default", &"intro", &"run", &"hurt", &"death"]:
+		if clip != &"default":
+			frames.add_animation(clip)
+		frames.set_animation_speed(clip, 10.0)
+		frames.add_frame(clip, GradientTexture2D.new())
+	a.sprite_frames = frames
+	a.hurt_animation = &"hurt"
+	a.death_animation = &"death"
+	var s := ActorState2D.new()
+	s.transition_animation = &"intro"
+	s.animation = &"run"
+	s.blend_sec = 0.05
+	s.entry_status = BulletStatus2D.new()
+	s.entry_status.status_name = &"fresh"
+	a.add_child(s)
+	add(a)
+	await idle(2)
+	assert_true(a.has_status(&"fresh"))
+	assert_same(a.debug_get_frame(), frames.get_frame_texture(&"intro", 0))
+	assert_gt(a.get_state_time(), 0.0)
+	await idle(6)
+	assert_same(a.debug_get_frame(), frames.get_frame_texture(&"run", 0))
+	a.take_damage(1.0)
+	assert_same(a.debug_get_frame(), frames.get_frame_texture(&"hurt", 0))
+	await idle(7)
+	assert_same(a.debug_get_frame(), frames.get_frame_texture(&"run", 0))
+	a.kill()
+	await idle(2)
+	assert_true(a.is_dead())
+	assert_same(a.debug_get_frame(), frames.get_frame_texture(&"death", 0))
+	a.revive()
+	await idle(9)
+	assert_false(a.is_dead())
+	a.kill()
+	await idle(9)
+	assert_false(is_instance_valid(a))
+
+
+func test_missing_state_clip_warns_once() -> void:
+	var a := BulletActor2D.new()
+	var s := ActorState2D.new()
+	a.add_child(s)
+	s.animation = &"missing"
+	s.transition_animation = &"missing"
+	add(a)
+	assert_eq(s.get_setup_warnings().size(), 1)

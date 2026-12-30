@@ -123,6 +123,9 @@ PackedStringArray ActorState2D::_get_configuration_warnings() const {
 			out.push_back("Set next_state to the name of a state below the actor.");
 		}
 	}
+	if (actor && (!actor->has_clip(cfg.animation) || !actor->has_clip(cfg.transition_animation))) {
+		out.push_back("Choose animation and transition_animation names from the actor's SpriteFrames. Missing clips use the character animation.");
+	}
 	return out;
 }
 } // namespace BlastBullets2D

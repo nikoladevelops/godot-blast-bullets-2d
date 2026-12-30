@@ -41,6 +41,14 @@ BulletActor2D::BulletActor2D() {
 	rng->randomize();
 }
 
+PackedStringArray BulletActor2D::_get_configuration_warnings() const {
+	auto out = BulletHurtbox2D::_get_configuration_warnings();
+	if (!has_clip(settings.hurt_animation) || !has_clip(settings.death_animation)) {
+		out.push_back("Choose hurt_animation and death_animation names from sprite_frames.");
+	}
+	return out;
+}
+
 void BulletActor2D::set_seed(int64_t value) {
 	if (!assign_if_changed2d(settings.seed, value)) {
 		return;
@@ -97,6 +105,8 @@ void BulletActor2D::reset_life() {
 }
 
 void BulletActor2D::on_revived() {
+	dying = false;
+	play_state();
 	reset_life();
 	if (settings.seed) {
 		rng->set_seed((uint64_t)settings.seed);
@@ -264,6 +274,7 @@ bool BulletActor2D::enter(ActorState2D *state) {
 	active = next_id;
 	state = current();
 	if (!state) {
+		play_state();
 		active = 0;
 		label = StringName();
 	} else {
@@ -288,6 +299,36 @@ bool BulletActor2D::enter(ActorState2D *state) {
 			destination = here + here.direction_to(target.at) * (real_t)c.distance;
 			has_destination = true;
 		}
+	}
+	if (state) {
+		const auto &c = state->cfg;
+		play_state(c.animation, c.transition_animation, c.blend_sec, c.animation_speed_scale);
+		if (c.entry_status.is_valid() || c.entry_explosion.is_valid() || c.entry_sound.is_valid()) {
+			const auto status = c.entry_status;
+			const auto explosion = c.entry_explosion;
+			const auto sound = c.entry_sound;
+			auto valid = [&]() { return !user_code_freed2d(this, id) && goes_on() && revision == token && !dead && current(); };
+			if (status.is_valid()) {
+				add_status(status, -1, 1, this);
+				if (!valid()) {
+					return false;
+				}
+			}
+			if (explosion.is_valid()) {
+				set_off(explosion, (uint32_t)get_guns_hit_layers(), id);
+				if (!valid()) {
+					return false;
+				}
+			}
+			if (sound.is_valid()) {
+				if (auto *factory = get_bullet_factory()) {
+					factory->play_sound(sound, get_global_position());
+				}
+			}
+		}
+	}
+	if (user_code_freed2d(this, id) || !goes_on() || revision != token || dead || (active && !current())) {
+		return false;
 	}
 	const StringName now = label;
 	if (active || !previous.is_empty()) {
@@ -316,6 +357,11 @@ void BulletActor2D::change_state(const StringName &name) {
 
 bool BulletActor2D::run_character(double delta, double slowed) {
 	BulletCharacter2D::run_character(delta, slowed);
+	if (dead && dying && !playing_once()) {
+		dying = false;
+		finish_death();
+		return false;
+	}
 	if (dead || !(slowed > 0)) {
 		return true;
 	}

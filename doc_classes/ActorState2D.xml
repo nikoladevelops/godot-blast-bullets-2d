@@ -18,6 +18,12 @@
 		</method>
 	</methods>
 	<members>
+		<member name="animation" type="StringName" setter="set_animation" getter="get_animation" default="&amp;&quot;&quot;">
+			Loop or play this clip using its SpriteFrames settings. Empty or missing uses the character's animation.
+		</member>
+		<member name="animation_speed_scale" type="float" setter="set_animation_speed_scale" getter="get_animation_speed_scale" default="1.0">
+			Playback rate during the state. Zero holds the picture.
+		</member>
 		<member name="begins_at_once_below_health" type="float" setter="set_begins_at_once_below_health" getter="get_begins_at_once_below_health" default="0.0">
 			Interrupt once per life below this health fraction. Zero disables the interrupt.
 		</member>
@@ -26,6 +32,9 @@
 		</member>
 		<member name="below_health" type="float" setter="set_below_health" getter="get_below_health" default="1.0">
 			Require a health fraction strictly below this value. One disables this condition.
+		</member>
+		<member name="blend_sec" type="float" setter="set_blend_sec" getter="get_blend_sec" default="0.0">
+			Seconds to fade the previous frame out while the entering picture fades in.
 		</member>
 		<member name="clockwise" type="bool" setter="set_clockwise" getter="get_clockwise" default="true">
 			Orbit or strafe clockwise. Turn off to reverse.
@@ -47,6 +56,18 @@
 		</member>
 		<member name="ends_on_target_lost" type="bool" setter="set_ends_on_target_lost" getter="get_ends_on_target_lost" default="false">
 			End when a previously available target is lost.
+		</member>
+		<member name="entry_explosion" type="BulletExplosion2D" setter="set_entry_explosion" getter="get_entry_explosion">
+			Explode at the actor on entry, using its guns_hit_layers when the explosion has no mask.
+		</member>
+		<member name="entry_sound" type="BulletSoundData2D" setter="set_entry_sound" getter="get_entry_sound">
+			Offer this sound at the actor's position to its factory mixer on entry.
+		</member>
+		<member name="entry_status" type="BulletStatus2D" setter="set_entry_status" getter="get_entry_status">
+			Give the actor this status on entry.
+		</member>
+		<member name="guns_time_scale" type="float" setter="set_guns_time_scale" getter="get_guns_time_scale" default="1.0">
+			Multiplier on the clocks of guns below this state. Zero freezes them. Already fired shots keep their speed.
 		</member>
 		<member name="guns_wait_for_windup" type="bool" setter="set_guns_wait_for_windup" getter="get_guns_wait_for_windup" default="true">
 			Hold this state’s guns until dash windup ends.
@@ -98,6 +119,9 @@
 		</member>
 		<member name="teleport" type="bool" setter="set_teleport" getter="get_teleport" default="false">
 			Return instantly and reset physics interpolation.
+		</member>
+		<member name="transition_animation" type="StringName" setter="set_transition_animation" getter="get_transition_animation" default="&amp;&quot;&quot;">
+			Play this clip once on entry while the state clock runs, then start animation.
 		</member>
 		<member name="weight" type="float" setter="set_weight" getter="get_weight" default="1.0">
 			Relative chance when a state chooses a random successor. Zero excludes this state from the weighted draw.

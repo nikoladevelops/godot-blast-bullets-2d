@@ -26,6 +26,22 @@ void BulletCharacter2D::set_guns_hit_layers(int64_t value) {
 	}
 }
 
+void BulletCharacter2D::set_sprite_scale(const Vector2 &v) {
+	if (!v.is_finite()) {
+		reject_property2d<BulletCharacter2D>("sprite_scale", "must be finite");
+	} else if (assign_if_changed2d(look.sprite_scale, v)) {
+		queue_redraw();
+	}
+}
+
+void BulletCharacter2D::set_sprite_offset(const Vector2 &v) {
+	if (!v.is_finite()) {
+		reject_property2d<BulletCharacter2D>("sprite_offset", "must be finite");
+	} else if (assign_if_changed2d(look.sprite_offset, v)) {
+		queue_redraw();
+	}
+}
+
 void BulletCharacter2D::set_body_radius(double value) {
 	if (!is_finite_real2d(value) || value < 0) {
 		reject_property2d<BulletCharacter2D>("body_radius", "must be a finite number >= 0");
@@ -35,6 +51,7 @@ void BulletCharacter2D::set_body_radius(double value) {
 }
 
 void BulletCharacter2D::on_setting_changed(bool gates) {
+	set_notify_transform(!look.sprite_turns);
 	queue_redraw();
 	BulletHurtbox2D::on_setting_changed(gates);
 }
@@ -81,16 +98,94 @@ void BulletCharacter2D::bake() {
 	} else if (frames.is_valid()) {
 		UtilityFunctions::push_error("BulletCharacter2D: sprite_frames has no animation with frames.");
 	}
+	std::vector<SpriteAnim2D> baked;
+	if (frames.is_valid()) {
+		const auto names = frames->get_animation_names();
+		for (int i = 0; i < names.size(); ++i) {
+			const StringName name = names[i];
+			if (name == choice.anim || !frames->get_frame_count(name)) {
+				continue;
+			}
+			SpriteAnim2D anim;
+			SpriteAnimBakeReport2D details;
+			if (bake_sprite_animation2d(frames, name, {}, anim, details)) {
+				baked.push_back(std::move(anim));
+			}
+		}
+	}
 	std::swap(art, next);
+	clips.swap(baked);
+	play_state();
+	update_configuration_warnings();
+}
+const SpriteAnim2D *BulletCharacter2D::clip(const StringName &name) const {
+	if (name.is_empty()) {
+		return nullptr;
+	}
+	if (!art.empty() && name == art.name) {
+		return &art;
+	}
+	for (const auto &item : clips) {
+		if (item.name == name) {
+			return &item;
+		}
+	}
+	return nullptr;
+}
+void BulletCharacter2D::play_state(const StringName &name, const StringName &intro, double fade, double speed) {
+	previous = fade > 0 ? playing : nullptr;
+	old_frame = frame;
+	blend = remaining = previous ? fade : 0;
+	rest = clip(name);
+	if (!rest) {
+		rest = &art;
+	}
+	playing = clip(intro);
+	one_shot = playing && playing->total > 0;
+	if (!one_shot) {
+		playing = rest;
+	}
+	rate = speed;
 	elapsed = 0;
 	frame = 0;
 	queue_redraw();
 }
-
+bool BulletCharacter2D::play_once(const StringName &name) {
+	const auto *anim = clip(name);
+	if (!anim || !(anim->total > 0)) {
+		return false;
+	}
+	playing = anim;
+	one_shot = true;
+	elapsed = 0;
+	frame = 0;
+	remaining = 0;
+	queue_redraw();
+	return true;
+}
 bool BulletCharacter2D::run_character(double delta, double slowed) {
-	if (!dead && art.size() > 1) {
-		elapsed += slowed;
-		const int now = art.frame_at(elapsed);
+	if (!playing || (dead && !one_shot)) {
+		return true;
+	}
+	const double step = dead ? delta : slowed * rate;
+	if (remaining > 0) {
+		remaining = std::max(0.0, remaining - step);
+		queue_redraw();
+	}
+	if (one_shot || playing->size() > 1) {
+		elapsed += step;
+		if (one_shot && elapsed + 1e-10 >= playing->total) {
+			one_shot = false;
+			if (dead) {
+				frame = playing->size() - 1;
+				queue_redraw();
+				return true;
+			}
+			elapsed = std::max(0.0, elapsed - playing->total);
+			playing = rest;
+			queue_redraw();
+		}
+		const int now = playing->frame_at(elapsed);
 		if (now != frame) {
 			frame = now;
 			queue_redraw();
@@ -98,22 +193,39 @@ bool BulletCharacter2D::run_character(double delta, double slowed) {
 	}
 	return true;
 }
-
+void BulletCharacter2D::draw_frame(const SpriteAnim2D &anim, int i, float alpha) {
+	const Ref<Texture2D> texture = anim.frames[i];
+	const Vector2 size = frame_draw_size2d(texture, Vector2(1, 1));
+	if (!is_queued_for_deletion()) {
+		draw_texture_rect(texture, Rect2(-size * 0.5f, size), false, Color(1, 1, 1, alpha));
+	}
+}
 void BulletCharacter2D::_notification(int what) {
+	if (what == NOTIFICATION_TRANSFORM_CHANGED && !look.sprite_turns) {
+		queue_redraw();
+	}
 	if (what != NOTIFICATION_DRAW) {
 		return;
 	}
-	if (art.empty()) {
+	if (!playing || playing->empty()) {
 		if (hurtbox.hit_radius > 0) {
 			draw_circle(Vector2(), hurtbox.hit_radius, look.color);
 		}
-	} else {
-		GuardedScope2D scope(this, emit_guard);
-		const Ref<Texture2D> texture = art.frames[frame];
-		const Vector2 size = frame_draw_size2d(texture, Vector2(1, 1));
-		if (!is_queued_for_deletion()) {
-			draw_texture_rect(texture, Rect2(-size * 0.5f, size), false);
-		}
+		return;
+	}
+	GuardedScope2D scope(this, emit_guard);
+	Vector2 scale = look.sprite_scale;
+	const real_t angle = look.sprite_turns ? 0 : get_global_rotation();
+	if (!look.sprite_turns && Math::cos(angle) < 0) {
+		scale.x = -scale.x;
+	}
+	draw_set_transform(look.sprite_offset.rotated(-angle), (real_t)Math::deg_to_rad(look.sprite_rotation_degrees) - angle, scale);
+	const float mix = remaining > 0 ? (float)(remaining / blend) : 0;
+	if (mix > 0 && previous && !previous->empty()) {
+		draw_frame(*previous, old_frame, mix);
+	}
+	if (!is_queued_for_deletion() && playing && !playing->empty()) {
+		draw_frame(*playing, frame, 1 - mix);
 	}
 }
 } // namespace BlastBullets2D

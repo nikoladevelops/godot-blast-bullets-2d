@@ -376,8 +376,15 @@ void BulletHurtbox2D::die(uint64_t source_id) {
 		// One of its own hurts whom it touches, one of a status its neighbours.
 		set_off(explosion, explosion == hurtbox.death_explosion ? get_collision_mask() : get_collision_layer(), source_id);
 	}
-	Node *body = get_body();
 	repaint();
+	if (delay_death() && dead && goes_on()) {
+		settle_monitorable_later();
+		return;
+	}
+	finish_death();
+}
+void BulletHurtbox2D::finish_death() {
+	Node *body = get_body();
 	if (!goes_on() || !dead) {
 		return;
 	}

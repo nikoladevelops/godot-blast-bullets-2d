@@ -152,6 +152,8 @@ protected:
 	// a handler took it out of the tree.
 	virtual bool run_character(double delta, double slowed) { return true; }
 	virtual void on_hurt(double amount) {}
+	virtual bool delay_death() const { return false; }
+	void finish_death();
 	virtual void on_died() {}
 	virtual void on_revived() {}
 	// After user code: whether there is anything left to go on with.

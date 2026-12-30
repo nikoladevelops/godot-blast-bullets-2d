@@ -4,3 +4,7 @@ ROW_OWN(PropertyInfo(Variant::INT, "guns_hit_layers", PROPERTY_HINT_LAYERS_2D_PH
 ROW_COLOR(color)
 ROW_OWN(PropertyInfo(Variant::OBJECT, "sprite_frames", PROPERTY_HINT_RESOURCE_TYPE, "SpriteFrames"), sprite_frames)
 ROW_OWN(PropertyInfo(Variant::STRING_NAME, "animation"), animation)
+ROW_OWN(PropertyInfo(Variant::VECTOR2,"sprite_scale"), sprite_scale)
+ROW_OWN(PropertyInfo(Variant::VECTOR2,"sprite_offset"), sprite_offset)
+ROW_BOOL(sprite_turns,false)
+ROW_REAL(sprite_rotation_degrees,"-360,360,0.1,or_less,or_greater,suffix:deg", true,"must be a finite number")

@@ -8,6 +8,8 @@ namespace BlastBullets2D {
 class BulletActor2D : public BulletCharacter2D {
 	GDCLASS(BulletActor2D, BulletCharacter2D)
 	struct ActorSettings : TargetSettings2D {
+		StringName hurt_animation;
+		StringName death_animation;
 		double speed = 120;
 		int facing = 0;
 		int64_t seed = 0;
@@ -46,16 +48,41 @@ protected:
 	void _validate_property(PropertyInfo &property) const;
 	void on_setting_changed(bool gates) override;
 	bool run_character(double delta, double slowed) override;
-	void on_hurt(double amount) override { ++hits; }
-	void on_died() override { reset_life(); }
+	void on_hurt(double amount) override {
+		++hits;
+		play_once(settings.hurt_animation);
+	}
+	void on_died() override {
+		reset_life();
+		dying = play_once(settings.death_animation);
+	}
+	bool dying = false;
+	bool delay_death() const override { return dying; }
 	void on_revived() override;
 
 public:
+	PackedStringArray _get_configuration_warnings() const override;
 	BulletActor2D();
 	enum Facing : int { FACING_MOVEMENT,
 		FACING_TARGET,
 		FACING_NONE };
 #include "targets/target_enums2d.inc"
+	StringName get_hurt_animation() const { return settings.hurt_animation; }
+	void set_hurt_animation(const StringName &v) {
+		GuardedScope2D scope(this, emit_guard);
+		const auto old = settings.hurt_animation;
+		if (assign_if_changed2d(settings.hurt_animation, v)) {
+			on_setting_changed(false);
+		}
+	}
+	StringName get_death_animation() const { return settings.death_animation; }
+	void set_death_animation(const StringName &v) {
+		GuardedScope2D scope(this, emit_guard);
+		const auto old = settings.death_animation;
+		if (assign_if_changed2d(settings.death_animation, v)) {
+			on_setting_changed(false);
+		}
+	}
 #define PROPERTY_FIELD(name) settings.name
 #define PROPERTY_TABLE "actor/actor_properties2d.inc"
 #include "core/property_table_declarations2d.inc"

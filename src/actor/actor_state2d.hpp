@@ -1,6 +1,9 @@
 #pragma once
+#include "combat/bullet_explosion2d.hpp"
+#include "combat/bullet_status2d.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/variant_enum_cast2d.hpp"
+#include "data/bullet_sound_data2d.hpp"
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 namespace BlastBullets2D {
@@ -9,6 +12,12 @@ class ActorState2D : public Node2D {
 	GDCLASS(ActorState2D, Node2D)
 	friend class BulletActor2D;
 	struct Settings {
+		double guns_time_scale = 1, blend_sec = 0, animation_speed_scale = 1;
+		StringName animation;
+		StringName transition_animation;
+		Ref<BulletStatus2D> entry_status;
+		Ref<BulletExplosion2D> entry_explosion;
+		Ref<BulletSoundData2D> entry_sound;
 		int move = 0, path_mode = 0, next = 0;
 		double speed_scale = 1, radius = 120, pause_sec = 0.5, min_distance = 80, max_distance = 160, distance = 200, windup_sec = 0;
 		bool clockwise = true, teleport = false, guns_wait_for_windup = true;
@@ -52,6 +61,46 @@ public:
 		NEXT_RANDOM,
 		NEXT_NAMED };
 #define PROPERTY_TABLE "actor/state_properties2d.inc"
+	StringName get_animation() const { return cfg.animation; }
+	void set_animation(const StringName &v) {
+		GuardedScope2D scope(this, guard);
+		const auto old = cfg.animation;
+		if (assign_if_changed2d(cfg.animation, v)) {
+			on_setting_changed(false);
+		}
+	}
+	StringName get_transition_animation() const { return cfg.transition_animation; }
+	void set_transition_animation(const StringName &v) {
+		GuardedScope2D scope(this, guard);
+		const auto old = cfg.transition_animation;
+		if (assign_if_changed2d(cfg.transition_animation, v)) {
+			on_setting_changed(false);
+		}
+	}
+	Ref<BulletStatus2D> get_entry_status() const { return cfg.entry_status; }
+	void set_entry_status(const Ref<BulletStatus2D> &v) {
+		GuardedScope2D scope(this, guard);
+		const auto old = cfg.entry_status;
+		if (assign_if_changed2d(cfg.entry_status, v)) {
+			on_setting_changed(false);
+		}
+	}
+	Ref<BulletExplosion2D> get_entry_explosion() const { return cfg.entry_explosion; }
+	void set_entry_explosion(const Ref<BulletExplosion2D> &v) {
+		GuardedScope2D scope(this, guard);
+		const auto old = cfg.entry_explosion;
+		if (assign_if_changed2d(cfg.entry_explosion, v)) {
+			on_setting_changed(false);
+		}
+	}
+	Ref<BulletSoundData2D> get_entry_sound() const { return cfg.entry_sound; }
+	void set_entry_sound(const Ref<BulletSoundData2D> &v) {
+		GuardedScope2D scope(this, guard);
+		const auto old = cfg.entry_sound;
+		if (assign_if_changed2d(cfg.entry_sound, v)) {
+			on_setting_changed(false);
+		}
+	}
 #define PROPERTY_FIELD(name) cfg.name
 #include "core/property_table_declarations2d.inc"
 #undef PROPERTY_TABLE
@@ -65,7 +114,7 @@ public:
 	PackedStringArray _get_configuration_warnings() const override;
 	PackedStringArray get_setup_warnings() const { return _get_configuration_warnings(); }
 };
-} // namespace BlastBullets2D
+} //namespace BlastBullets2D
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::ActorState2D::Move);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::ActorState2D::PathMode);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::ActorState2D::Next);

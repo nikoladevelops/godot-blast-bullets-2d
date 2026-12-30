@@ -100,3 +100,19 @@ func test_gun_mask_is_for_one_life_even_when_reused() -> void:
 	assert_true(gun.shoot_once())
 	assert_same(shots[1], shots[0])
 	assert_eq(shots[1].get_collision_mask(), 8)
+
+
+func test_state_clock_only_scales_its_own_guns() -> void:
+	var a := BulletActor2D.new()
+	var s := ActorState2D.new()
+	a.add_child(s)
+	s.guns_time_scale = 0.0
+	var normal := _gun(a)
+	var held := _gun(s)
+	add(a)
+	await idle(40)
+	assert_eq(normal.get_volleys_fired(), 2)
+	assert_eq(held.get_volleys_fired(), 0)
+	s.guns_time_scale = 2.0
+	await idle(20)
+	assert_eq(held.get_volleys_fired(), 2)

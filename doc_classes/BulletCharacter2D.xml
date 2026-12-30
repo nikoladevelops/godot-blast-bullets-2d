@@ -32,5 +32,17 @@
 		<member name="sprite_frames" type="SpriteFrames" setter="set_sprite_frames" getter="get_sprite_frames">
 			Art drawn centered at its original size. The animation uses frame durations, loop mode and the slowed actor clock. A speed of zero holds frame zero.
 		</member>
+		<member name="sprite_offset" type="Vector2" setter="set_sprite_offset" getter="get_sprite_offset" default="Vector2(0, 0)">
+			Picture offset in pixels from the character center.
+		</member>
+		<member name="sprite_rotation_degrees" type="float" setter="set_sprite_rotation_degrees" getter="get_sprite_rotation_degrees" default="0.0">
+			Art correction in degrees. Use 90 for art pointing up.
+		</member>
+		<member name="sprite_scale" type="Vector2" setter="set_sprite_scale" getter="get_sprite_scale" default="Vector2(1, 1)">
+			Scales the picture only. The collision shape keeps its size.
+		</member>
+		<member name="sprite_turns" type="bool" setter="set_sprite_turns" getter="get_sprite_turns" default="true">
+			Turn with the node. Disable to stay upright and mirror when facing left.
+		</member>
 	</members>
 </class>

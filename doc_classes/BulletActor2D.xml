@@ -37,11 +37,17 @@
 		</method>
 	</methods>
 	<members>
+		<member name="death_animation" type="StringName" setter="set_death_animation" getter="get_death_animation" default="&amp;&quot;&quot;">
+			Play once before applying on_death. Hits and guns stop immediately. Revival cancels the wait.
+		</member>
 		<member name="facing" type="int" setter="set_facing" getter="get_facing" enum="BulletActor2D.Facing" default="0">
 			What the local positive X axis follows. Turning does not steer movement.
 		</member>
 		<member name="filter_group" type="StringName" setter="set_filter_group" getter="get_filter_group" default="&amp;&quot;&quot;">
 			If set, only members of [member target_group] that are in this group too are targets.
+		</member>
+		<member name="hurt_animation" type="StringName" setter="set_hurt_animation" getter="get_hurt_animation" default="&amp;&quot;&quot;">
+			Play once after taking damage, then return to the state's animation.
 		</member>
 		<member name="keep_target" type="bool" setter="set_keep_target" getter="get_keep_target" default="true">
 			Stays with its target until that one is gone, out of reach or out of sight. Off, it picks again every [member search_interval_sec].

@@ -1411,6 +1411,12 @@ Variant PatternSpawner2D::get_turret_target() const {
 
 double PatternSpawner2D::get_process_time_scale() const {
 	double scale = time_scale * status_fire_rate;
+	if (state_id && actor_id) {
+		auto *state = Object::cast_to<ActorState2D>(ObjectDB::get_instance(ObjectID(state_id)));
+		if (state && state->get_parent() && state->get_parent()->get_instance_id() == actor_id) {
+			scale *= state->get_guns_time_scale();
+		}
+	}
 	const BulletFactory2D *factory = get_bullet_factory();
 	if (factory != nullptr) {
 		scale *= factory->get_time_scale();
