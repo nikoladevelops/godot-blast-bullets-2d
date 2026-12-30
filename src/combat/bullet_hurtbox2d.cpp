@@ -88,6 +88,9 @@ void BulletHurtbox2D::_notification(int p_what) {
 		case NOTIFICATION_ENTER_TREE:
 			join_living();
 			refresh_shape();
+			if (dead && hid_body) {
+				carrier.slow_guns(*get_body(), 0.0);
+			}
 			callbacks.apply(*this, false, !in_editor);
 			refresh_preview();
 			break;
@@ -149,8 +152,8 @@ void BulletHurtbox2D::leave_tree() {
 
 void BulletHurtbox2D::on_setting_changed(bool gates) {
 	GuardedScope2D scope(this, emit_guard);
-	const double before = health;
-	if (hurtbox.max_health != max_health_seen) { // full health stays full
+	const bool new_maximum = hurtbox.max_health != max_health_seen;
+	if (new_maximum) { // full health stays full
 		const bool was_full = health >= max_health_seen;
 		max_health_seen = hurtbox.max_health;
 		health = was_full && !dead ? hurtbox.max_health : std::min(health, hurtbox.max_health);
@@ -162,7 +165,7 @@ void BulletHurtbox2D::on_setting_changed(bool gates) {
 	if (gates) {
 		notify_property_list_changed();
 	}
-	if (health != before) {
+	if (new_maximum) { // a health bar shows both numbers
 		emit_guarded2d(this, emit_guard, "health_changed", health, hurtbox.max_health);
 	}
 }
@@ -244,6 +247,23 @@ PackedStringArray BulletHurtbox2D::_get_configuration_warnings() const {
 	}
 	if (get_collision_layer() == 0) {
 		warnings.push_back("collision_layer is empty: no bullet can hit it.");
+	}
+	if (!draws_itself()) {
+		const Node *const suspects[] = { get_body(), get_parent() };
+		for (const Node *node : suspects) {
+			const CollisionObject2D *solid = Object::cast_to<CollisionObject2D>(node);
+			if (solid != nullptr && Object::cast_to<BulletHurtbox2D>(node) == nullptr && (solid->get_collision_layer() & get_collision_layer()) != 0) {
+				warnings.push_back(vformat("%s is on a collision layer of this hurtbox: it takes the bullets away before they hurt. Give %s other layers (its collision_layer).", solid->get_name(), solid->get_name()));
+				break;
+			}
+		}
+	}
+	if (hurtbox.death_explosion.is_valid() && get_collision_mask() == 0) {
+		const BulletExplosion2D::Settings &blast = hurtbox.death_explosion->read();
+		const bool for_somebody = blast.damage > 0.0 || (!blast.statuses.is_empty() && blast.bullet_response != BulletExplosion2D::BULLETS_GET_STATUSES);
+		if (for_somebody && blast.collision_mask == 0) {
+			warnings.push_back("death_explosion hurts nobody: choose whom it hits, in its own collision_mask or in the one of this hurtbox.");
+		}
 	}
 	return warnings;
 }
@@ -543,6 +563,10 @@ void BulletHurtbox2D::finish_death() {
 			if (CanvasItem *item = Object::cast_to<CanvasItem>(body)) {
 				item->set_visible(false);
 			}
+			if (dead && goes_on()) {
+				hid_body = true;
+				carrier.slow_guns(*get_body(), 0.0);
+			}
 			[[fallthrough]];
 		default:
 			settle_monitorable_later();
@@ -580,11 +604,16 @@ void BulletHurtbox2D::revive(double p_health) {
 	GuardedScope2D scope(this, emit_guard);
 	const bool was_dead = dead;
 	dead = false;
+	if (hid_body) {
+		hid_body = false;
+		carrier.slow_guns(*get_body(), 1.0);
+	}
 	invulnerable_left = 0.0;
 	unhurt_sec = 0.0;
 	flash_left = 0.0;
 	touched.clear();
 	if (was_dead) {
+		start_statuses_given = false; // a new life
 		settle_monitorable_later();
 		if (hid_itself || hurtbox.on_death == DEATH_HIDE_BODY) {
 			hid_itself = false;
@@ -742,6 +771,8 @@ void BulletHurtbox2D::run_frame(double real_delta) {
 		if (!goes_on() || !run_statuses(delta) || !run_touch(delta)) {
 			return;
 		}
+	} else if (hid_body) {
+		carrier.slow_guns(*get_body(), 0.0); // (also those that came later)
 	}
 	if (!run_character(delta, delta * get_speed_scale()) || !goes_on()) {
 		return;

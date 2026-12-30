@@ -63,7 +63,7 @@
 			How long it lasts. [code]0[/code]: until something ends it ([method BulletHurtbox2D.clear_status], [member ends_statuses], death).
 		</member>
 		<member name="end_explosion" type="BulletExplosion2D" setter="set_end_explosion" getter="get_end_explosion">
-			Goes off where the target is when the time of the status is up: a frozen enemy breaks out of its ice. Not when something else ends it. Without a [member BulletExplosion2D.collision_mask] it hits the target's own layer, never the target itself.
+			Goes off where the target is when the time of the status is up: a frozen enemy breaks out of its ice. Not when something else ends it. Without a [member BulletExplosion2D.collision_mask] it hits the target's own layer, never the target itself. A target without layers (a [Sprite2D] that got the status with [method BulletFactory2D.give_status]) needs an explosion with a [member BulletExplosion2D.collision_mask]: otherwise it hurts nobody.
 		</member>
 		<member name="ends_statuses" type="PackedStringArray" setter="set_ends_statuses" getter="get_ends_statuses" default="PackedStringArray()">
 			The names of the statuses it ends as it starts: burning ends frozen, soaked ends burning.

@@ -163,7 +163,7 @@
 			<return type="void" />
 			<param index="0" name="health" type="float" default="0.0" />
 			<description>
-				Brings it back with [param health] (0 or less: all of it), without invulnerability. A hidden body is shown again. Also fills up one that is alive.
+				Brings it back with [param health] (0 or less: all of it), without invulnerability. A hidden body is shown again, its guns go on. The [member start_statuses] are given again. Also fills up one that is alive (it keeps its statuses).
 			</description>
 		</method>
 		<method name="take_damage">
@@ -260,7 +260,7 @@
 			Health it gets back per second.
 		</member>
 		<member name="start_statuses" type="BulletStatus2D[]" setter="set_start_statuses" getter="get_start_statuses" default="[]">
-			Statuses it has from the start: a burning enemy, a shielded boss.
+			Statuses it has from the start, and again after every [method revive]: a burning enemy, a shielded boss.
 		</member>
 		<member name="touch_damage" type="float" setter="set_touch_damage" getter="get_touch_damage" default="0.0">
 			What it does to other hurtboxes that touch it. Its [member CollisionObject2D.collision_mask] says whom, and [member Area2D.monitoring] must be on.
@@ -297,7 +297,7 @@
 			<param index="0" name="health" type="float" />
 			<param index="1" name="max_health" type="float" />
 			<description>
-				Its health is another one now, for whatever reason: for health bars.
+				Its health or its [member max_health] is another one now, for whatever reason: for health bars.
 			</description>
 		</signal>
 		<signal name="revived">
@@ -332,7 +332,7 @@
 			The body is freed at the end of the frame.
 		</constant>
 		<constant name="DEATH_HIDE_BODY" value="2" enum="OnDeath">
-			The body is hidden until [method revive]: for enemies that are used again.
+			The body is hidden until [method revive], and the guns below it wait: for enemies that are used again.
 		</constant>
 	</constants>
 </class>

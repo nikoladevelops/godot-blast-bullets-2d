@@ -62,7 +62,9 @@ func test_a_new_maximum_tells_the_health_bar() -> void:
 	h.take_damage(20.0)
 	assert_signal_emit_count(h, "health_changed", 3)
 	h.max_health = 40.0
-	assert_signal_emit_count(h, "health_changed", 3, "it still has its 30")
+	assert_signal_emitted_with_parameters(h, "health_changed", [30.0, 40.0]) # a bar shows both numbers
+	h.max_health = 40.0
+	assert_signal_emit_count(h, "health_changed", 4, "nothing new")
 
 
 func test_invulnerable_after_a_hit() -> void:
@@ -274,3 +276,94 @@ func test_setup_warnings() -> void:
 	h.monitoring = false
 	h.collision_layer = 0
 	assert_eq(Array(h.get_setup_warnings()), ["touch_damage is set, but monitoring is off: it notices nobody.", "collision_layer is empty: no bullet can hit it."])
+
+
+func test_a_revived_one_gets_its_start_statuses_again() -> void:
+	var h := _hurtbox()
+	h.start_statuses = [BulletStatus2D.create_preset(BulletStatus2D.PRESET_SHIELDED)]
+	await idle(2)
+	assert_eq(h.get_statuses().size(), 1, "from the start")
+	h.revive() # it lives: nothing to give again
+	h.clear_statuses()
+	await idle(2)
+	assert_eq(h.get_statuses().size(), 0, "it was never dead")
+	h.kill()
+	await idle(2)
+	assert_eq(h.get_statuses().size(), 0, "the dead have none")
+	h.revive()
+	await idle(2)
+	assert_eq(h.get_statuses().size(), 1, "a new life")
+
+
+## Hide the Body: whoever is not seen does not shoot.
+func test_a_hidden_body_holds_its_guns() -> void:
+	for how: int in [BulletHurtbox2D.DEATH_HIDE_BODY, BulletHurtbox2D.DEATH_NOTHING]:
+		var body := Node2D.new()
+		add(body)
+		var h := BulletHurtbox2D.new()
+		h.on_death = how
+		body.add_child(h)
+		var gun := make_spawner(H.make_volley_data(1, 100.0, 5.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+		gun.shoot_interval_sec = 0.1
+		gun.shooting_enabled = true
+		gun.reparent(body)
+		var shots := [0]
+		gun.volley_fired.connect(func(_v: BulletVolley2D, _n: int) -> void: shots[0] += 1)
+		await idle(30)
+		assert_gt(shots[0], 2, "it shoots")
+		h.kill()
+		shots[0] = 0
+		await idle(60)
+		if how == BulletHurtbox2D.DEATH_NOTHING:
+			assert_gt(shots[0], 4, "a corpse that is seen is the game's business")
+			body.queue_free()
+			continue
+		assert_eq(shots[0], 0, "not while hidden")
+		remove_child(body)
+		add_child(body)
+		await idle(30)
+		assert_eq(shots[0], 0, "nor after it was away")
+		h.revive()
+		await idle(2)
+		assert_between(shots[0], 0, 1, "no burst for the lost time")
+		await idle(30)
+		assert_between(shots[0], 4, 6, "as before")
+		body.queue_free()
+
+
+func test_a_body_on_the_same_layer_is_warned_about() -> void:
+	var text := "Enemy is on a collision layer of this hurtbox: it takes the bullets away before they hurt. Give Enemy other layers (its collision_layer)."
+	for body: CollisionObject2D in [CharacterBody2D.new(), Area2D.new(), BulletHurtbox2D.new()]:
+		body.name = "Enemy"
+		var h := BulletHurtbox2D.new()
+		body.add_child(h)
+		add(body)
+		assert_eq(text in h.get_setup_warnings(), not body is BulletHurtbox2D, body.get_class())
+		body.collision_layer = 2
+		assert_false(text in h.get_setup_warnings(), "layers of its own")
+		body.collision_layer = 3
+		assert_eq(text in h.get_setup_warnings(), not body is BulletHurtbox2D, "one in common")
+		h.collision_layer = 4
+		assert_false(text in h.get_setup_warnings())
+		body.name = "Done"
+
+
+func test_a_death_explosion_that_hurts_nobody_is_warned_about() -> void:
+	var text := "death_explosion hurts nobody: choose whom it hits, in its own collision_mask or in the one of this hurtbox."
+	var h := _hurtbox()
+	assert_false(text in h.get_setup_warnings(), "none")
+	h.death_explosion = BulletExplosion2D.new()
+	assert_false(text in h.get_setup_warnings(), "only a picture")
+	h.death_explosion.damage = 5.0
+	assert_true(text in h.get_setup_warnings())
+	h.collision_mask = 1
+	assert_false(text in h.get_setup_warnings(), "the mask of the hurtbox")
+	h.collision_mask = 0
+	h.death_explosion.collision_mask = 1
+	assert_false(text in h.get_setup_warnings(), "one of its own")
+	h.death_explosion.collision_mask = 0
+	h.death_explosion.damage = 0.0
+	h.death_explosion.statuses = [BulletStatus2D.create_preset(BulletStatus2D.PRESET_FROZEN)]
+	assert_true(text in h.get_setup_warnings(), "statuses need somebody too")
+	h.death_explosion.bullet_response = BulletExplosion2D.BULLETS_GET_STATUSES
+	assert_false(text in h.get_setup_warnings(), "bullets are somebody")

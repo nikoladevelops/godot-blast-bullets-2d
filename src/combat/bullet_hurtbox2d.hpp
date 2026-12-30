@@ -199,6 +199,7 @@ private:
 	Callable hit_filter;
 	bool filter_said = false; // that its answer is no number
 	bool asking_filter = false;
+	bool hid_body = false; // its guns wait until it is back
 	double invulnerable_left = 0.0;
 	double unhurt_sec = 0.0;
 	double flash_left = 0.0;
