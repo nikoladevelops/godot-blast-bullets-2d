@@ -448,6 +448,72 @@ func test_freeing_a_hurtbox_from_its_own_signal(sig: String = use_parameters(_si
 	assert_true(books["ok"], "%s: %s" % [sig, books["error"]])
 
 
+## An actor, a player and a wave whose enemy dies: every signal of their own.
+func _play_actor_family(node: Node, fired: Array) -> void:
+	for k in 60:
+		if not fired.is_empty():
+			return
+		if k == 25: # after its status ran out
+			if node is BulletWave2D:
+				for foe in node.get_children():
+					foe.kill()
+			else:
+				node.kill()
+		if k == 40 and node is BulletHurtbox2D:
+			node.revive()
+		await idle(1)
+
+
+func _freeing_from_its_signal(node: Node, sig: String) -> void:
+	_handle_all(node)
+	var fired: Array = []
+	_arm(node, sig, fired)
+	add(node)
+	if node is BulletHurtbox2D:
+		node.add_status(_short_status())
+		var other := _busy_hurtbox()
+		other.max_health = 1000.0
+		add(other)
+	await _play_actor_family(node, fired)
+	assert_false(fired.is_empty(), "%s was raised by the scenario" % sig)
+	assert_true(not fired.is_empty() and fired[0], "%s: its handler ran inside the user-code scope" % sig)
+	await idle(2)
+	assert_false(is_instance_valid(node), "%s: the freed node is gone" % sig)
+	assert_eq(_errors(), [], "%s: freeing the emitter reported nothing" % sig)
+
+
+func test_freeing_an_actor_from_its_own_signal(sig: String = use_parameters(_signal_names("BulletActor2D"))) -> void:
+	var actor := BulletActor2D.new()
+	actor.on_death = BulletHurtbox2D.DEATH_NOTHING
+	actor.collision_mask = 1
+	actor.touch_damage = 0.1
+	actor.position = Vector2(0, 300)
+	for i in 2:
+		var state := ActorState2D.new()
+		state.duration_sec = 0.04
+		actor.add_child(state)
+	await _freeing_from_its_signal(actor, sig)
+
+
+func test_freeing_a_player_from_its_own_signal(sig: String = use_parameters(_signal_names("BulletPlayer2D"))) -> void:
+	var player := BulletPlayer2D.new()
+	player.lives = 1 if sig == "game_over" else 2
+	player.respawn_sec = 0.05
+	player.stays_on_screen = false
+	player.collision_mask = 1
+	player.touch_damage = 0.1
+	player.position = Vector2(0, 300)
+	await _freeing_from_its_signal(player, sig)
+
+
+func test_freeing_a_wave_from_its_own_signal(sig: String = use_parameters(_signal_names("BulletWave2D"))) -> void:
+	var wave := BulletWave2D.new()
+	wave.spawn_warning_sec = 0.02
+	for i in 2:
+		wave.add_child(BulletActor2D.new())
+	await _freeing_from_its_signal(wave, sig)
+
+
 ## The factory freed inside a signal of a hurtbox it was just hitting.
 func test_freeing_the_factory_from_a_hurtboxs_signal(sig: String = use_parameters(_signal_names("BulletHurtbox2D"))) -> void:
 	check_factory_after = false

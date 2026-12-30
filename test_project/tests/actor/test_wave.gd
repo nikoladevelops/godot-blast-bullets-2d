@@ -1,0 +1,526 @@
+extends BlastTest
+## BulletWave2D: when its children come, where, how many at once, and that
+## copies are whole. Every tick is 1/60 s.
+
+const TICK := 1.0 / 60.0
+
+var _log: Array = []
+
+
+func before_each() -> void:
+	super.before_each()
+	_log = []
+
+
+func _foe(foe_name := "Foe", at := Vector2.ZERO) -> BulletActor2D:
+	var foe := BulletActor2D.new()
+	foe.name = foe_name
+	foe.position = at
+	return foe
+
+
+func _wave(count := 1, where: Node = null) -> BulletWave2D:
+	var wave := BulletWave2D.new()
+	for i in count:
+		wave.add_child(_foe("Foe%d" % i, Vector2(10 * i, 0)))
+	wave.wave_started.connect(func(n): _log.append("start %d" % n))
+	wave.wave_cleared.connect(func(n): _log.append("clear %d" % n))
+	wave.finished.connect(func(): _log.append("finished"))
+	if where == null:
+		add(wave)
+	else:
+		where.add_child(wave)
+	return wave
+
+
+func _kill_all(wave: BulletWave2D) -> void:
+	for foe in wave.get_children():
+		if foe is BulletHurtbox2D:
+			foe.kill()
+
+
+func test_children_wait_out_of_the_tree_and_never_get_ready() -> void:
+	var seen := []
+	var script := GDScript.new()
+	script.source_code = "extends BulletActor2D\nstatic var log := []\n@onready var gun = %Gun\nfunc _enter_tree():\n\tlog.append('enter')\nfunc _ready():\n\tlog.append(gun)\n"
+	script.reload()
+	var level := Node2D.new()
+	var wave := BulletWave2D.new()
+	level.add_child(wave)
+	wave.starts = BulletWave2D.STARTS_BY_START
+	var foe: Node = BulletActor2D.new()
+	foe.set_script(script)
+	foe.name = "Boss"
+	wave.add_child(foe)
+	foe.owner = level
+	foe.unique_name_in_owner = true
+	var gun := Node2D.new()
+	gun.name = "Gun"
+	foe.add_child(gun)
+	gun.owner = level
+	gun.unique_name_in_owner = true
+	add(level)
+	await idle(3)
+	seen = script.get("log")
+	assert_eq(seen, [])
+	assert_eq(wave.get_child_count(), 0)
+	assert_false(foe.is_inside_tree())
+	assert_eq(wave.get_alive_count(), 0)
+	wave.start()
+	await idle(2)
+	assert_eq(seen, ["enter", gun])
+	assert_eq(foe.get_parent(), wave)
+	assert_eq(level.get_node_or_null("%Boss"), foe, "the first one is the child itself, under its own name")
+	assert_eq(wave.get_alive_count(), 1)
+
+
+func test_waves_follow_each_other() -> void:
+	var one := _wave(2)
+	var two := _wave(1)
+	await idle(3)
+	assert_eq(_log, ["start 1"])
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [2, 0])
+	one.get_child(0).kill()
+	await idle(3)
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [1, 0])
+	one.get_child(0).kill()
+	await idle(3)
+	assert_eq(_log, ["start 1", "clear 1", "finished", "start 1"])
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [0, 1])
+
+
+func test_after_previous_started_counts_the_delay_from_its_start() -> void:
+	var one := _wave()
+	one.starts = BulletWave2D.STARTS_AFTER_PREVIOUS_CLEARED
+	one.delay_sec = 4 * TICK
+	var two := _wave()
+	two.starts = BulletWave2D.STARTS_AFTER_PREVIOUS_STARTED
+	two.delay_sec = 3 * TICK
+	await idle(3)
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [0, 0])
+	await idle(1)
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [1, 0])
+	await idle(1)
+	assert_eq(two.get_alive_count(), 0)
+	await idle(1)
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [1, 1])
+
+
+func test_stagger_max_alive_and_max_per_frame() -> void:
+	var wave := _wave(5)
+	wave.stagger_sec = 3 * TICK
+	var counts := []
+	for i in 8:
+		await idle(1)
+		counts.append(wave.get_alive_count())
+	assert_eq(counts, [1, 1, 1, 2, 2, 2, 3, 3])
+	wave.free() # with the ones it still holds
+	var held := _wave(5)
+	held.starts = BulletWave2D.STARTS_AT_ONCE
+	held.max_alive = 2
+	await idle(4)
+	assert_eq(held.get_alive_count(), 2)
+	held.get_child(0).kill()
+	await idle(3)
+	assert_eq(held.get_alive_count(), 2)
+	assert_eq(held.get_children().map(func(n): return str(n.name)), ["Foe1", "Foe2"])
+	held.free()
+	var crowd := _wave(5)
+	crowd.starts = BulletWave2D.STARTS_AT_ONCE
+	crowd.max_per_frame = 2
+	counts = []
+	for i in 4:
+		await idle(1)
+		counts.append(crowd.get_alive_count())
+	assert_eq(counts, [2, 4, 5, 5])
+
+
+func test_repeats_bring_fresh_and_tougher_copies() -> void:
+	var wave := _wave(2)
+	wave.repeat = 3
+	wave.repeat_delay_sec = 3 * TICK
+	wave.health_scale_per_repeat = 2.0
+	await idle(2)
+	var health := []
+	for round in 3:
+		health.append(wave.get_children().map(func(n): return [str(n.name), n.health, n.max_health]))
+		_kill_all(wave)
+		await idle(1)
+		assert_eq(wave.get_alive_count(), 0)
+		await idle(5)
+	assert_eq(health, [[["Foe0", 10.0, 10.0], ["Foe1", 10.0, 10.0]], [["Foe0", 20.0, 20.0], ["Foe1", 20.0, 20.0]], [["Foe0", 40.0, 40.0], ["Foe1", 40.0, 40.0]]])
+	assert_eq(_log, ["start 1", "clear 1", "start 2", "clear 2", "start 3", "clear 3", "finished"])
+	assert_eq(wave.get_child_count(), 0, "the dead are gone")
+
+
+func test_repeat_by_time_overlaps_and_clears_each_round() -> void:
+	var wave := _wave(1)
+	wave.repeat = 2
+	wave.next_repeat = BulletWave2D.NEXT_BY_TIME
+	wave.repeat_delay_sec = 4 * TICK
+	await idle(4)
+	assert_eq(wave.get_alive_count(), 1)
+	await idle(1)
+	assert_eq(wave.get_alive_count(), 2)
+	wave.get_child(1).kill()
+	await idle(2)
+	assert_eq(_log, ["start 1", "start 2", "clear 2"])
+	wave.get_child(0).kill()
+	await idle(2)
+	assert_eq(_log, ["start 1", "start 2", "clear 2", "clear 1", "finished"])
+
+
+func test_endless_refill_keeps_max_alive() -> void:
+	var wave := _wave(1)
+	wave.repeat = 0
+	wave.next_repeat = BulletWave2D.NEXT_BY_TIME
+	wave.repeat_delay_sec = 0.0
+	wave.max_alive = 4
+	await idle(8)
+	assert_eq(wave.get_alive_count(), 4)
+	for i in 3:
+		_kill_all(wave)
+		await idle(7)
+		assert_eq(wave.get_alive_count(), 4)
+		assert_eq(wave.get_child_count(), 4)
+
+
+func test_an_endless_refill_of_one_kind_is_not_held_back_by_its_rounds() -> void:
+	var wave := _wave(1)
+	wave.repeat = 0
+	wave.next_repeat = BulletWave2D.NEXT_BY_TIME
+	wave.repeat_delay_sec = 0.0
+	wave.max_alive = 30
+	wave.max_per_frame = 12
+	await idle(1)
+	assert_eq(wave.get_alive_count(), 12)
+	await idle(2)
+	assert_eq(wave.get_alive_count(), 30)
+	var warned := _wave(1)
+	warned.starts = BulletWave2D.STARTS_AT_ONCE
+	warned.repeat = 0
+	warned.next_repeat = BulletWave2D.NEXT_BY_TIME
+	warned.repeat_delay_sec = 2 * TICK
+	warned.spawn_warning_sec = 10 * TICK
+	await idle(10)
+	assert_eq(warned.get_alive_count(), 0)
+	await idle(10)
+	assert_eq(warned.get_alive_count(), 5, "announced ones of several rounds at once")
+	var broken := BulletWave2D.new()
+	broken.starts = BulletWave2D.STARTS_AT_ONCE
+	broken.repeat = 0
+	broken.next_repeat = BulletWave2D.NEXT_BY_TIME
+	broken.repeat_delay_sec = 0.0
+	broken.max_alive = 3
+	broken.max_per_frame = 0
+	var script := GDScript.new()
+	script.source_code = "extends Node2D\nfunc _ready():\n\tqueue_free()\n"
+	script.reload()
+	var ghost := Node2D.new()
+	ghost.set_script(script)
+	broken.add_child(ghost)
+	add(broken)
+	await idle(3)
+	assert_eq(broken.get_alive_count(), 0, "who never stays does not hang the frame")
+
+
+func test_what_counts_as_dead() -> void:
+	var wave := BulletWave2D.new()
+	var body := CharacterBody2D.new()
+	var hurtbox := BulletHurtbox2D.new()
+	hurtbox.on_death = BulletHurtbox2D.DEATH_NOTHING
+	body.add_child(hurtbox)
+	wave.add_child(body)
+	var plain := Node2D.new()
+	wave.add_child(plain)
+	var not_2d := Node.new()
+	wave.add_child(not_2d)
+	watch_signals(wave)
+	add(wave)
+	await idle(2)
+	assert_eq(wave.get_alive_count(), 3)
+	hurtbox.kill()
+	assert_eq(wave.get_alive_count(), 2, "its hurtbox died, the corpse stays")
+	plain.queue_free()
+	assert_eq(wave.get_alive_count(), 1)
+	wave.remove_child(not_2d)
+	assert_eq(wave.get_alive_count(), 0)
+	await idle(2)
+	assert_signal_emit_count(wave, "wave_cleared", 1)
+	assert_signal_emit_count(wave, "finished", 1)
+	assert_eq(body.get_parent(), wave)
+	not_2d.free()
+	wave.restart()
+	await idle(3)
+	assert_false(is_instance_valid(body), "restart() clears corpses away")
+	assert_eq(wave.get_alive_count(), 3)
+
+
+func test_copies_keep_what_ties_them_to_the_level() -> void:
+	var script := GDScript.new()
+	script.source_code = "extends BulletActor2D\n@export var hero: Node2D\n@export var gun: Node\n@export var list: Array[Node2D]\nvar seen = []\nfunc _ready():\n\tseen = [hero, gun == get_node('Gun'), list.size(), list[0]]\n"
+	script.reload()
+	var hero := Node2D.new()
+	add(hero)
+	var wave := BulletWave2D.new()
+	wave.repeat = 2
+	wave.repeat_delay_sec = 0.0
+	var foe: Node = BulletActor2D.new()
+	foe.set_script(script)
+	foe.name = "Foe"
+	var gun := Node2D.new()
+	gun.name = "Gun"
+	foe.add_child(gun)
+	wave.add_child(foe)
+	foe.set("hero", hero)
+	foe.set("gun", gun)
+	var list: Array[Node2D] = [hero, gun]
+	foe.set("list", list)
+	foe.add_to_group(&"enemies")
+	var deaths := []
+	foe.died.connect(func(_by): deaths.append(1))
+	add(wave)
+	await idle(2)
+	assert_eq(foe.get("seen"), [hero, true, 2, hero])
+	foe.kill()
+	await idle(3)
+	var copy := wave.get_child(0)
+	assert_ne(copy, foe)
+	assert_eq(copy.get("seen"), [hero, true, 2, hero])
+	assert_eq(copy.get("list")[1], copy.get_node("Gun"))
+	assert_true(copy.is_in_group(&"enemies"))
+	copy.kill()
+	assert_eq(deaths, [1, 1])
+
+
+func test_places() -> void:
+	var hero := Node2D.new()
+	hero.position = Vector2(300, 200)
+	hero.add_to_group(&"heroes")
+	add(hero)
+	var ring := _wave(4)
+	ring.spawn_place = BulletWave2D.PLACE_RING_AROUND_TARGET
+	ring.target_group = &"heroes"
+	ring.ring_radius = 100.0
+	ring.position = Vector2(50, 0)
+	ring.rotation = 1.0
+	await idle(2)
+	var spots := ring.get_children().map(func(n): return n.global_position)
+	for i in 4:
+		assert_almost_eq(spots[i].distance_to(hero.position), 100.0, 0.01)
+		assert_almost_eq(spots[i].distance_to(spots[(i + 1) % 4]), 100.0 * sqrt(2.0), 0.01, "evenly around")
+	var box := _wave(30)
+	box.starts = BulletWave2D.STARTS_AT_ONCE
+	box.max_per_frame = 0
+	box.seed = 7
+	box.spawn_place = BulletWave2D.PLACE_RANDOM_IN_RECT
+	box.spawn_rect = Rect2(10, 20, 30, 40)
+	box.position = Vector2(1000, 0)
+	await idle(1)
+	assert_eq(box.get_alive_count(), 30, "no limit per frame")
+	var spread := Rect2(box.get_child(0).position, Vector2.ZERO)
+	for foe in box.get_children():
+		assert_true(box.spawn_rect.grow(0.01).has_point(foe.position), str(foe.position))
+		spread = spread.expand(foe.position)
+	assert_gt(spread.get_area(), 600.0)
+	var first := box.get_children().map(func(n): return n.position)
+	box.restart()
+	await idle(3)
+	assert_eq(box.get_children().map(func(n): return n.position), first, "the same seed, the same places")
+
+
+func test_outside_the_screen_with_a_camera() -> void:
+	var camera := Camera2D.new()
+	camera.position = Vector2(1200, 800)
+	camera.zoom = Vector2(2, 2)
+	add(camera)
+	camera.make_current()
+	camera.force_update_scroll()
+	var wave := _wave(40)
+	wave.max_per_frame = 0
+	wave.spawn_place = BulletWave2D.PLACE_OUTSIDE_THE_SCREEN
+	wave.screen_margin = 25.0
+	await idle(1)
+	var screen: Rect2 = wave.get_canvas_transform().affine_inverse() * wave.get_viewport_rect()
+	var sides := {}
+	for foe in wave.get_children():
+		assert_false(screen.grow(24.9).has_point(foe.global_position))
+		assert_true(screen.grow(25.1).has_point(foe.global_position))
+		sides[[signf(foe.global_position.x - screen.get_center().x) if absf(foe.global_position.x - screen.get_center().x) > screen.size.x / 2 else 0.0, signf(foe.global_position.y - screen.get_center().y) if absf(foe.global_position.y - screen.get_center().y) > screen.size.y / 2 else 0.0]] = true
+	assert_gt(sides.size(), 3, "from every side")
+
+
+func test_a_warning_comes_before_the_enemy() -> void:
+	var wave := _wave(3)
+	wave.max_alive = 2
+	wave.spawn_warning_sec = 4 * TICK
+	wave.position = Vector2(100, 0)
+	var marks := []
+	wave.about_to_spawn.connect(func(place): marks.append(place))
+	await idle(1)
+	assert_eq(marks, [Vector2(100, 0), Vector2(110, 0)], "announced ones count as alive")
+	assert_eq(wave.get_child_count(), 0)
+	wave.position = Vector2.ZERO
+	await idle(3)
+	assert_eq(wave.get_child_count(), 0)
+	await idle(1)
+	assert_eq(wave.get_children().map(func(n): return n.global_position), marks, "where the mark was, wherever the wave went")
+	wave.free() # with the one it still holds
+
+
+func test_pause_and_time_scale() -> void:
+	var wave := _wave(1)
+	wave.delay_sec = 6 * TICK
+	factory.time_scale = 0.5
+	await idle(11)
+	assert_eq(wave.get_alive_count(), 0)
+	factory.is_factory_processing_bullets = false
+	await idle(10)
+	assert_eq(wave.get_alive_count(), 0)
+	factory.is_factory_processing_bullets = true
+	await idle(1)
+	assert_eq(wave.get_alive_count(), 1)
+
+
+func test_stop_start_and_restart() -> void:
+	var one := _wave(3)
+	one.stagger_sec = 2 * TICK
+	var two := _wave(1)
+	await idle(2)
+	one.stop()
+	await idle(6)
+	assert_eq(one.get_alive_count(), 1)
+	assert_eq(_log, ["start 1"])
+	_kill_all(one)
+	await idle(3)
+	assert_eq(_log, ["start 1", "clear 1", "finished", "start 1"], "a stopped wave whose last one died lets the next go on")
+	one.start()
+	one.start()
+	await idle(8)
+	assert_eq(one.get_alive_count(), 3)
+	var old := two.get_child(0)
+	one.restart()
+	two.restart()
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [0, 0])
+	await idle(4)
+	assert_false(is_instance_valid(old))
+	assert_eq([one.get_alive_count(), two.get_alive_count()], [2, 0], "all of it from the beginning")
+	var never := _wave(1)
+	never.starts = BulletWave2D.STARTS_BY_START
+	var after := _wave(1)
+	await idle(3)
+	assert_eq(after.get_alive_count(), 0)
+	never.stop()
+	await idle(3)
+	assert_eq([never.get_alive_count(), after.get_alive_count()], [0, 1])
+	never.free()
+
+
+func test_children_added_before_it_begins_are_taken_and_later_ones_are_not() -> void:
+	var wave := _wave(0)
+	wave.starts = BulletWave2D.STARTS_BY_START
+	var foe := _foe()
+	wave.add_child(foe)
+	await idle(2)
+	assert_false(foe.is_inside_tree())
+	wave.start()
+	await idle(2)
+	assert_true(foe.is_inside_tree())
+	var gem := Node2D.new()
+	wave.add_child(gem)
+	foe.kill()
+	await idle(3)
+	assert_eq(_log, ["start 1", "clear 1", "finished"], "what was dropped below it is not an enemy")
+	wave.start()
+	await idle(2)
+	assert_true(gem.is_inside_tree())
+	assert_eq(wave.get_alive_count(), 1)
+
+
+func test_handlers_may_end_everything() -> void:
+	for signal_name in ["wave_started", "about_to_spawn", "enemy_spawned", "wave_cleared", "finished"]:
+		for what in ["queue_free", "stop", "restart", "leave", "free_next", "free_factory_child"]:
+			var level := Node2D.new()
+			add_child(level)
+			var wave := _wave(2, level)
+			var next := _wave(1, level)
+			if signal_name == "about_to_spawn":
+				wave.spawn_warning_sec = TICK
+			var fired := [0]
+			var act := func(_x = null) -> void:
+				fired[0] += 1
+				if fired[0] > 1:
+					return
+				match what:
+					"queue_free":
+						wave.queue_free()
+					"stop":
+						wave.stop()
+					"restart":
+						wave.restart()
+					"leave":
+						level.remove_child(wave)
+						wave.queue_free()
+					"free_next":
+						next.queue_free()
+					"free_factory_child":
+						for foe in wave.get_children():
+							foe.queue_free()
+			wave.connect(signal_name, act)
+			await idle(4)
+			if is_instance_valid(wave) and wave.is_inside_tree():
+				_kill_all(wave)
+			await idle(4)
+			assert_gt(fired[0], 0, "%s was heard" % signal_name)
+			level.queue_free()
+			await idle(1)
+
+
+func test_an_enemy_that_ends_its_wave_in_ready() -> void:
+	for call in ["restart()", "stop()", "queue_free()", "get_parent().remove_child.call_deferred(get_parent())"]:
+		var script := GDScript.new()
+		script.source_code = "extends BulletActor2D\nstatic var times := 0\nfunc _ready():\n\ttimes += 1\n\tif times == 1: get_parent().%s\n" % call
+		script.reload()
+		var wave := BulletWave2D.new()
+		var foe: Node = BulletActor2D.new()
+		foe.set_script(script)
+		wave.add_child(foe)
+		wave.add_child(_foe())
+		add_child(wave)
+		await idle(5)
+		if is_instance_valid(wave):
+			assert_lt(wave.get_alive_count(), 3)
+			wave.queue_free()
+		await idle(1)
+
+
+func test_refused_values_and_warnings() -> void:
+	var wave := _wave(0)
+	wave.stagger_sec = -1.0
+	expect_error("BulletWave2D: stagger_sec must be a finite number >= 0, keeping the old value.")
+	wave.health_scale_per_repeat = 0.0
+	expect_error("BulletWave2D: health_scale_per_repeat must be a finite number > 0, keeping the old value.")
+	wave.spawn_rect = Rect2(0, 0, -5, 2)
+	expect_error("BulletWave2D: spawn_rect must be finite with a size >= 0, keeping the old value.")
+	assert_eq([wave.stagger_sec, wave.health_scale_per_repeat, wave.spawn_rect.size], [0.0, 1.0, Vector2(400, 200)])
+	assert_eq(wave.get_setup_warnings().size(), 1)
+	wave.repeat = 0
+	wave.next_repeat = BulletWave2D.NEXT_BY_TIME
+	wave.repeat_delay_sec = 0.0
+	assert_eq(wave.get_setup_warnings().size(), 2)
+	wave.max_alive = 5
+	assert_eq(wave.get_setup_warnings().size(), 1)
+	var after := _wave(1)
+	assert_eq(after.get_setup_warnings().size(), 1)
+	after.starts = BulletWave2D.STARTS_AT_ONCE
+	assert_eq(after.get_setup_warnings().size(), 0)
+
+
+func test_preview_of_the_place() -> void:
+	var wave := _wave(1)
+	wave.preview_during_runtime = true
+	assert_false(wave.debug_get_preview()["visible"])
+	wave.spawn_place = BulletWave2D.PLACE_RANDOM_IN_RECT
+	assert_true(wave.debug_get_preview()["visible"])
+	wave.spawn_place = BulletWave2D.PLACE_OUTSIDE_THE_SCREEN
+	assert_false(wave.debug_get_preview()["visible"])

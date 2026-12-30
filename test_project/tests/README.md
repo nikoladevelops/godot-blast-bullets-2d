@@ -414,4 +414,5 @@ deferred free inside collision handlers).
 - `actor/test_actor.gd` — state selection, interrupts, signals and edits.
 - `actor/test_actor_guns.gd` — due shots, lasers, nested turrets and windup.
 - `actor/test_player.gd` — movement, aiming, camera bounds, held guns, grazing and lives.
+- `actor/test_wave.gd` — what a wave sends, when, where, how many, whole copies, handlers.
 - `actor/test_actor_state.gd` — movement, arrival, target loss, paths, seeded choices and configuration.

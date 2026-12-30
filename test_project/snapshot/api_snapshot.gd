@@ -2014,3 +2014,29 @@ func _snap_actors(section: String) -> void:
 		_rec(section, "player/%d" % frame, [player.position, player.health, player.is_invulnerable(), player.is_dead(), player.guns_hit_layers])
 	Input.action_release(player.action_right)
 	player.free()
+	var wave := BulletWave2D.new()
+	var wave_events: Array = []
+	wave.seed = 91
+	wave.spawn_place = BulletWave2D.PLACE_RANDOM_IN_RECT
+	wave.repeat = 2
+	wave.repeat_delay_sec = 0.05
+	wave.stagger_sec = 0.05
+	wave.spawn_warning_sec = 0.03
+	wave.health_scale_per_repeat = 1.5
+	wave.wave_started.connect(func(n: int) -> void: wave_events.append(["started", n]))
+	wave.about_to_spawn.connect(func(at: Vector2) -> void: wave_events.append(["about", at]))
+	wave.enemy_spawned.connect(func(node: Node) -> void: wave_events.append(["spawned", str(node.name), node.position, node.max_health]))
+	wave.wave_cleared.connect(func(n: int) -> void: wave_events.append(["cleared", n]))
+	wave.finished.connect(func() -> void: wave_events.append(["finished"]))
+	for i in 3:
+		var crate := BulletHurtbox2D.new()
+		crate.name = "Crate%d" % i
+		wave.add_child(crate)
+	add_child(wave)
+	for frame in 40:
+		await get_tree().physics_frame
+		if frame % 16 == 15:
+			for node in wave.get_children():
+				node.free()
+		_rec(section, "wave/%d" % frame, [wave.get_alive_count(), wave_events.duplicate()])
+	wave.free()

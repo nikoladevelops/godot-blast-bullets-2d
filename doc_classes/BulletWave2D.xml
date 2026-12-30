@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletWave2D" inherits="Node2D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Sends its children as a wave of enemies: when, where, how many at once and how often.
+	</brief_description>
+	<description>
+		Put enemies (a [BulletActor2D], any scene, anything) below this node. In the editor they are ordinary children. In the game they wait out of the tree until the wave begins, so nobody can hit, aim at or hear them, and their [method Node._ready] runs only when they come.
+		Waves next to each other run one after the other by themselves: [member starts] is After Previous Cleared by default, and the first one begins at once.
+		A child counts as dead when its [BulletHurtbox2D] died (the child itself or the one below it whose body it is), and as gone when it left the tree. The first round sends the children themselves, every later one fresh copies with the same scripts, groups, signal connections and references to nodes of the level.
+		[b]Note:[/b] Children added by code belong to the wave until its first round begins. Later ones (a dropped gem) are left alone. Copies of an enemy that is kept after its death ([member BulletHurtbox2D.on_death] is not Free Body) stay in the tree until [method restart], so let enemies of an endless wave free themselves.
+		The wave runs on the time of the bullet world: it stands still while the [BulletFactory2D] is paused and follows [member BulletFactory2D.time_scale].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="debug_get_preview" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				State of the preview drawing: [code]alive[/code], [code]visible[/code], [code]draws[/code]. For tests.
+			</description>
+		</method>
+		<method name="get_alive_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many of those it sent are alive now.
+			</description>
+		</method>
+		<method name="get_setup_warnings" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The configuration warnings the editor shows.
+			</description>
+		</method>
+		<method name="restart">
+			<return type="void" />
+			<description>
+				Frees everything this wave sent and puts it back to where it was when the scene began: it waits for its start condition again (with By start() it begins after [member delay_sec]). Call it on every wave, first to last, to play a level again.
+			</description>
+		</method>
+		<method name="start">
+			<return type="void" />
+			<description>
+				Begins a wave that waits, or one that has finished, whatever [member starts] says. [member delay_sec] still passes first. Does nothing while the wave runs.
+			</description>
+		</method>
+		<method name="stop">
+			<return type="void" />
+			<description>
+				Sends nobody any more. Who is out stays. Once these are dead too, [signal wave_cleared] and [signal finished] follow as usual and the next wave may begin. A wave that never began counts as finished at once, without a signal.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="delay_sec" type="float" setter="set_delay_sec" getter="get_delay_sec" default="0.0">
+			Time between the start condition (or [method start]) and the first round.
+		</member>
+		<member name="health_scale_per_repeat" type="float" setter="set_health_scale_per_repeat" getter="get_health_scale_per_repeat" default="1.0">
+			Every round multiplies the [member BulletHurtbox2D.max_health] of its enemies by this once more: 1.2 gives 100 %, 120 %, 144 %.
+		</member>
+		<member name="max_alive" type="int" setter="set_max_alive" getter="get_max_alive" default="0">
+			At most this many are alive or announced at once. The others follow as soon as there is room. 0 = no limit.
+		</member>
+		<member name="max_per_frame" type="int" setter="set_max_per_frame" getter="get_max_per_frame" default="20">
+			At most this many enter the tree in one physics frame, the others follow in the next ones. It keeps a large wave from causing a stutter. 0 = no limit.
+		</member>
+		<member name="next_repeat" type="int" setter="set_next_repeat" getter="get_next_repeat" enum="BulletWave2D.NextRepeat" default="0">
+			When the next round begins.
+		</member>
+		<member name="preview_color" type="Color" setter="set_preview_color" getter="get_preview_color" default="Color(1, 0.6, 0.25, 0.8)">
+			Color of the preview.
+		</member>
+		<member name="preview_during_runtime" type="bool" setter="set_preview_during_runtime" getter="get_preview_during_runtime" default="false">
+			Draws the preview in the running game too.
+		</member>
+		<member name="preview_enabled" type="bool" setter="set_preview_enabled" getter="get_preview_enabled" default="true">
+			Draws the rectangle or the ring in the editor.
+		</member>
+		<member name="preview_z_as_relative" type="bool" setter="set_preview_z_as_relative" getter="get_preview_z_as_relative" default="true">
+			Whether [member preview_z_index] counts from the z index of this node.
+		</member>
+		<member name="preview_z_index" type="int" setter="set_preview_z_index" getter="get_preview_z_index" default="4000">
+			Z index of the preview.
+		</member>
+		<member name="repeat" type="int" setter="set_repeat" getter="get_repeat" default="1">
+			How many rounds there are. 0 = without an end.
+		</member>
+		<member name="repeat_delay_sec" type="float" setter="set_repeat_delay_sec" getter="get_repeat_delay_sec" default="2.0">
+			When Cleared: the pause after a round was cleared. By Time: the time from the start of one round to the start of the next, but never before everybody of the round is out or announced. 0 with [member max_alive] fills up at once whenever somebody dies: the endless horde.
+		</member>
+		<member name="ring_radius" type="float" setter="set_ring_radius" getter="get_ring_radius" default="300.0">
+			Ring Around Target: distance from the middle. The children of a round stand evenly around it, turned by a random angle.
+		</member>
+		<member name="screen_margin" type="float" setter="set_screen_margin" getter="get_screen_margin" default="40.0">
+			Outside The Screen: distance from the edge of what the camera shows.
+		</member>
+		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
+			Same seed, same random places. 0 = different ones every time.
+		</member>
+		<member name="spawn_place" type="int" setter="set_spawn_place" getter="get_spawn_place" enum="BulletWave2D.SpawnPlace" default="0">
+			Where the children appear.
+		</member>
+		<member name="spawn_rect" type="Rect2" setter="set_spawn_rect" getter="get_spawn_rect" default="Rect2(-200, -100, 400, 200)">
+			The area of Random In Rect, around this node.
+		</member>
+		<member name="spawn_warning_sec" type="float" setter="set_spawn_warning_sec" getter="get_spawn_warning_sec" default="0.0">
+			Time between [signal about_to_spawn] and the arrival, for a mark on the ground. 0 = no warning and no signal.
+		</member>
+		<member name="stagger_sec" type="float" setter="set_stagger_sec" getter="get_stagger_sec" default="0.0">
+			Time between one child and the next. 0 sends them together.
+		</member>
+		<member name="starts" type="int" setter="set_starts" getter="get_starts" enum="BulletWave2D.Starts" default="1">
+			What the wave waits for before its first round. The previous wave is the nearest [BulletWave2D] before it among its siblings. Without one it begins at once.
+		</member>
+		<member name="target_group" type="StringName" setter="set_target_group" getter="get_target_group" default="&amp;&quot;&quot;">
+			Ring Around Target: the first node of this group is the middle. With neither a group nor a path the wave itself is.
+		</member>
+		<member name="target_path" type="NodePath" setter="set_target_path" getter="get_target_path" default="NodePath(&quot;&quot;)">
+			Ring Around Target: this node is the middle. It goes before [member target_group].
+		</member>
+	</members>
+	<signals>
+		<signal name="about_to_spawn">
+			<param index="0" name="place" type="Vector2" />
+			<description>
+				Somebody appears at [param place] (global) in [member spawn_warning_sec].
+			</description>
+		</signal>
+		<signal name="enemy_spawned">
+			<param index="0" name="node" type="Node" />
+			<description>
+				[param node] has just entered the tree.
+			</description>
+		</signal>
+		<signal name="finished">
+			<description>
+				The last round was cleared.
+			</description>
+		</signal>
+		<signal name="wave_cleared">
+			<param index="0" name="number" type="int" />
+			<description>
+				Everybody of round [param number] is dead or gone.
+			</description>
+		</signal>
+		<signal name="wave_started">
+			<param index="0" name="number" type="int" />
+			<description>
+				A round begins. [param number] counts from 1.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="STARTS_AT_ONCE" value="0" enum="Starts">
+			Begins with the scene.
+		</constant>
+		<constant name="STARTS_AFTER_PREVIOUS_CLEARED" value="1" enum="Starts">
+			Begins when the previous wave has finished: all its rounds are cleared.
+		</constant>
+		<constant name="STARTS_AFTER_PREVIOUS_STARTED" value="2" enum="Starts">
+			Begins when the first round of the previous wave began.
+		</constant>
+		<constant name="STARTS_BY_START" value="3" enum="Starts">
+			Waits for [method start].
+		</constant>
+		<constant name="PLACE_WHERE_THEY_ARE" value="0" enum="SpawnPlace">
+			Where they stand in the editor.
+		</constant>
+		<constant name="PLACE_RANDOM_IN_RECT" value="1" enum="SpawnPlace">
+			Anywhere in [member spawn_rect].
+		</constant>
+		<constant name="PLACE_RING_AROUND_TARGET" value="2" enum="SpawnPlace">
+			Evenly on a ring of [member ring_radius] around a target.
+		</constant>
+		<constant name="PLACE_OUTSIDE_THE_SCREEN" value="3" enum="SpawnPlace">
+			Anywhere along the edge of what the camera shows, [member screen_margin] outside of it.
+		</constant>
+		<constant name="NEXT_WHEN_CLEARED" value="0" enum="NextRepeat">
+			[member repeat_delay_sec] after the round was cleared.
+		</constant>
+		<constant name="NEXT_BY_TIME" value="1" enum="NextRepeat">
+			[member repeat_delay_sec] after the round began, whoever is still alive.
+		</constant>
+	</constants>
+</class>

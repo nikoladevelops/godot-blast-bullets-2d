@@ -1,0 +1,810 @@
+#include "actor/bullet_wave2d.hpp"
+
+#include "combat/bullet_hurtbox2d.hpp"
+#include "core/live_object2d.hpp"
+#include "core/property_table2d.hpp"
+#include "factory/bullet_factory2d.hpp"
+
+#include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/core/object.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <utility>
+
+namespace BlastBullets2D {
+
+namespace {
+
+constexpr double TIME_EPSILON = 1e-9;
+
+Node *node_of(uint64_t id) {
+	return id != 0 ? Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(id))) : nullptr;
+}
+
+// Visits `root` and everything below it, parents first.
+template <typename F>
+void each_node_below(Node *root, F &&visit) {
+	std::vector<Node *> stack{ root };
+	while (!stack.empty()) {
+		Node *node = stack.back();
+		stack.pop_back();
+		for (int i = node->get_child_count() - 1; i >= 0; --i) {
+			stack.push_back(node->get_child(i));
+		}
+		visit(node);
+	}
+}
+
+} // namespace
+
+BulletWave2D::BulletWave2D() {
+	rng.instantiate();
+	rng->randomize();
+}
+
+BulletWave2D::~BulletWave2D() {
+	destroying = true;
+	teardown();
+}
+
+void BulletWave2D::teardown() {
+	preview.item.free_item();
+	free_unsent();
+}
+
+void BulletWave2D::free_unsent() {
+	std::vector<Template> all;
+	all.swap(templates);
+	for (const Template &one : all) {
+		Node *node = node_of(one.original);
+		if (node != nullptr && node->get_parent() == nullptr && !node->is_queued_for_deletion()) {
+			memdelete(node);
+		}
+	}
+}
+
+void BulletWave2D::_notification(int p_what) {
+	const bool in_editor = Engine::get_singleton()->is_editor_hint();
+	switch (p_what) {
+		case NOTIFICATION_ENTER_TREE:
+			if (!in_editor) {
+				// Godot enters a node before its children: taken out here, they
+				// never see the tree, no _ready runs and nobody can aim at them.
+				GuardedScope2D scope(this, emit_guard);
+				take_children();
+			}
+			callbacks.apply(*this, false, !in_editor);
+			refresh_preview();
+			break;
+		case NOTIFICATION_PHYSICS_PROCESS:
+			if (callbacks.physics_on) {
+				run(get_physics_process_delta_time());
+			}
+			break;
+		case NOTIFICATION_CHILD_ORDER_CHANGED:
+			if (in_editor) {
+				update_configuration_warnings();
+			}
+			break;
+		case NOTIFICATION_VISIBILITY_CHANGED:
+		case NOTIFICATION_TRANSFORM_CHANGED:
+			refresh_preview();
+			break;
+		case NOTIFICATION_EXIT_CANVAS:
+			preview.item.free_item(); // the next canvas gets its own
+			break;
+		case NOTIFICATION_PREDELETE:
+			if (!refuse_free_in_user_code2d(this, emit_guard, destroying)) {
+				teardown();
+			}
+			break;
+	}
+}
+
+// ---- Settings ----------------------------------------------------------------------
+
+#define PROPERTY_CLASS BulletWave2D
+#define PROPERTY_TABLE "actor/wave_properties2d.inc"
+#define PROPERTY_FIELD(name) settings.name
+#include "core/property_table_accessors2d.inc"
+#undef PROPERTY_FIELD
+
+void BulletWave2D::on_setting_changed(bool gates) {
+	GuardedScope2D scope(this, emit_guard);
+	refresh_preview();
+	update_configuration_warnings();
+	if (gates) {
+		notify_property_list_changed();
+	}
+}
+
+void BulletWave2D::set_spawn_rect(const Rect2 &value) {
+	if (!value.is_finite() || value.size.x < 0 || value.size.y < 0) {
+		reject_property2d<BulletWave2D>("spawn_rect", "must be finite with a size >= 0");
+	} else if (assign_if_changed2d(settings.spawn_rect, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void BulletWave2D::set_target_group(const StringName &value) {
+	if (assign_if_changed2d(settings.target_group, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void BulletWave2D::set_target_path(const NodePath &value) {
+	if (assign_if_changed2d(settings.target_path, value)) {
+		on_setting_changed(false);
+	}
+}
+
+void BulletWave2D::set_seed(int64_t value) {
+	if (!assign_if_changed2d(settings.seed, value)) {
+		return;
+	}
+	if (value != 0) {
+		rng->set_seed((uint64_t)value);
+	} else {
+		rng->randomize();
+	}
+}
+
+void BulletWave2D::_validate_property(PropertyInfo &property) const {
+	const String name = property.name;
+	const int place = settings.spawn_place;
+	bool show = true;
+	if (name == "spawn_rect") {
+		show = place == PLACE_RANDOM_IN_RECT;
+	} else if (name == "target_group" || name == "target_path" || name == "ring_radius") {
+		show = place == PLACE_RING_AROUND_TARGET;
+	} else if (name == "screen_margin") {
+		show = place == PLACE_OUTSIDE_THE_SCREEN;
+	} else if (name == "seed") {
+		show = place != PLACE_WHERE_THEY_ARE;
+	}
+	if (!show) {
+		property.usage &= ~PROPERTY_USAGE_EDITOR; // hidden, still saved
+	}
+}
+
+PackedStringArray BulletWave2D::_get_configuration_warnings() const {
+	PackedStringArray warnings;
+	if (get_child_count() == 0 && templates.empty()) {
+		warnings.push_back("Add what this wave sends as its children, for example a BulletActor2D.");
+	}
+	if (settings.repeat == 0 && settings.next_repeat == NEXT_BY_TIME && settings.repeat_delay_sec <= 0.0 && settings.max_alive == 0) {
+		warnings.push_back("This wave repeats every frame without an end: set repeat_delay_sec or max_alive.");
+	}
+	const BulletWave2D *before = previous();
+	if (settings.starts == STARTS_AFTER_PREVIOUS_CLEARED && before != nullptr && before->settings.repeat == 0) {
+		warnings.push_back(String("The wave before this one (") + before->get_name() + ") repeats without an end, so this one starts only after its stop().");
+	}
+	return warnings;
+}
+
+// ---- What it sends -----------------------------------------------------------------
+
+// Only before its first round: what lies below it later are its enemies and
+// whatever they dropped.
+void BulletWave2D::take_children() {
+	if (started) {
+		return;
+	}
+	const uint64_t token = revision;
+	for (int i = 0; i < get_child_count();) {
+		Node *child = get_child(i);
+		if (child->is_queued_for_deletion()) {
+			++i;
+			continue;
+		}
+		const uint64_t id = child->get_instance_id();
+		take_child(child);
+		if (is_queued_for_deletion() || revision != token) {
+			return;
+		}
+		if (i < get_child_count() && get_child(i)->get_instance_id() == id) {
+			++i; // Godot did not let it go
+		}
+	}
+}
+
+void BulletWave2D::take_child(Node *child) {
+	Template one;
+	one.original = child->get_instance_id();
+	Node *outer = child->get_owner();
+	one.owner = outer != nullptr ? (uint64_t)outer->get_instance_id() : 0;
+	one.file = child->get_scene_file_path();
+	if (Node2D *placed = Object::cast_to<Node2D>(child)) {
+		one.has_place = true;
+		one.stands = placed->get_position();
+	}
+	auto is_outer = [child](Object *object) {
+		Node *node = Object::cast_to<Node>(object);
+		return node != nullptr && node != child && !child->is_ancestor_of(node);
+	};
+	each_node_below(child, [&](Node *node) {
+		if (node != child) {
+			// Its owner is what a %UniqueName and a PackedScene go by.
+			Node *owner = node->get_owner();
+			if (owner == nullptr || is_outer(owner)) {
+				node->set_owner(child);
+			}
+		}
+		const NodePath at = child->get_path_to(node);
+		const TypedArray<StringName> groups = node->get_groups();
+		for (int64_t i = 0; i < groups.size(); ++i) {
+			const StringName group = groups[i];
+			if (!String(group).begins_with("_")) { // (the engine's own)
+				one.groups.push_back({ at, group });
+			}
+		}
+		const TypedArray<Dictionary> signals = node->get_signal_list();
+		for (int64_t i = 0; i < signals.size(); ++i) {
+			const StringName name = Dictionary(signals[i])["name"];
+			if (!node->has_connections(name)) {
+				continue;
+			}
+			const TypedArray<Dictionary> list = node->get_signal_connection_list(name);
+			for (int64_t k = 0; k < list.size(); ++k) {
+				const Dictionary wire = list[k];
+				const Callable callable = wire["callable"];
+				Object *listener = callable.get_object();
+				if (Object::cast_to<Node>(listener) == nullptr || is_outer(listener)) {
+					one.wires.push_back({ at, name, callable, -1, (uint32_t)(int64_t)wire["flags"] });
+				}
+			}
+		}
+		if (node->get_script().get_type() == Variant::NIL) {
+			return;
+		}
+		const TypedArray<Dictionary> list = node->get_property_list();
+		for (int64_t i = 0; i < list.size(); ++i) {
+			const Dictionary info = list[i];
+			const int64_t usage = info["usage"];
+			const int64_t type = info["type"];
+			if (!(usage & PROPERTY_USAGE_SCRIPT_VARIABLE) || !(usage & PROPERTY_USAGE_STORAGE) || (type != Variant::OBJECT && type != Variant::ARRAY)) {
+				continue;
+			}
+			const StringName name = info["name"];
+			const Variant value = node->get(name);
+			if (is_outer(live_object2d(value))) {
+				one.refs.push_back({ at, name, value });
+			} else if (value.get_type() == Variant::ARRAY) {
+				const Array items = value;
+				for (int64_t k = 0; k < items.size(); ++k) {
+					if (is_outer(live_object2d(items[k]))) {
+						one.refs.push_back({ at, name, items[k], (int)k });
+					}
+				}
+			}
+		}
+	});
+	// Packed while it still hangs in the scene: a reference to a node outside
+	// becomes a path, which needs a common parent.
+	one.scene.instantiate();
+	if (one.scene->pack(child) != OK) {
+		one.scene.unref();
+		UtilityFunctions::push_error(String("BulletWave2D: can't make copies of \"") + child->get_name() + "\", it is sent only once.");
+	}
+	if (!object_id_alive2d(one.original)) {
+		return;
+	}
+	remove_child(child);
+	if (object_id_alive2d(one.original) && child->get_parent() == nullptr && !child->is_queued_for_deletion()) {
+		templates.push_back(std::move(one));
+	}
+}
+
+Node *BulletWave2D::make(size_t what, bool &r_is_original) {
+	r_is_original = false;
+	const uint64_t original = std::exchange(templates[what].original, 0);
+	if (Node *node = node_of(original)) {
+		if (node->get_parent() == nullptr && !node->is_queued_for_deletion()) {
+			r_is_original = true;
+			return node;
+		}
+	}
+	const Template one = templates[what]; // scripts run below
+	Node *node = one.scene.is_valid() ? one.scene->instantiate() : nullptr;
+	if (node == nullptr) {
+		return nullptr;
+	}
+	const uint64_t id = node->get_instance_id();
+	if (!one.file.is_empty()) {
+		node->set_scene_file_path(one.file);
+	}
+	for (const OuterTie &tie : one.groups) {
+		Node *at = node->get_node_or_null(tie.at);
+		if (at != nullptr && !at->is_in_group(tie.name)) {
+			at->add_to_group(tie.name);
+		}
+	}
+	for (const OuterTie &tie : one.wires) {
+		Node *at = node->get_node_or_null(tie.at);
+		const Callable callable = tie.value;
+		if (at != nullptr && callable.is_valid() && !at->is_connected(tie.name, callable)) {
+			at->connect(tie.name, callable, tie.flags);
+		}
+	}
+	for (const OuterTie &tie : one.refs) {
+		Node *at = node->get_node_or_null(tie.at);
+		if (at == nullptr || live_object2d(tie.value) == nullptr) {
+			continue;
+		}
+		if (tie.index < 0) {
+			at->set(tie.name, tie.value);
+		} else {
+			Array items = at->get(tie.name);
+			if (tie.index < items.size() && !items.is_read_only()) {
+				items[tie.index] = tie.value;
+				at->set(tie.name, items);
+			}
+		}
+		if (!object_id_alive2d(id)) {
+			return nullptr;
+		}
+	}
+	return node;
+}
+
+// ---- When --------------------------------------------------------------------------
+
+const BulletWave2D *BulletWave2D::previous() const {
+	const Node *parent = get_parent();
+	for (int i = parent != nullptr ? get_index() - 1 : -1; i >= 0; --i) {
+		const BulletWave2D *wave = Object::cast_to<BulletWave2D>(parent->get_child(i));
+		if (wave != nullptr && !wave->is_queued_for_deletion()) {
+			return wave;
+		}
+	}
+	return nullptr;
+}
+
+bool BulletWave2D::may_start() const {
+	if (settings.starts == STARTS_AT_ONCE || settings.starts == STARTS_BY_START) {
+		return settings.starts == STARTS_AT_ONCE;
+	}
+	const BulletWave2D *before = previous();
+	return before == nullptr || before->stage == Stage::FINISHED || (settings.starts == STARTS_AFTER_PREVIOUS_STARTED && before->number > 0);
+}
+
+void BulletWave2D::forget_rounds() {
+	++revision;
+	rounds.clear();
+	coming.clear();
+	first_round = 1;
+	number = 0;
+	left = settings.delay_sec;
+	if (settings.seed != 0) {
+		rng->set_seed((uint64_t)settings.seed);
+	}
+}
+
+void BulletWave2D::start() {
+	if (stage != Stage::WAITING && stage != Stage::FINISHED) {
+		return;
+	}
+	forget_rounds();
+	stage = Stage::DELAYED;
+}
+
+void BulletWave2D::stop() {
+	if (stage == Stage::FINISHED || stage == Stage::LAST) {
+		return;
+	}
+	++revision;
+	for (const Coming &one : coming) {
+		--round_of(one.round).out;
+	}
+	coming.clear();
+	if (rounds.empty() && number == 0) {
+		stage = Stage::FINISHED; // it never began: the wave after it goes on
+		return;
+	}
+	if (!rounds.empty()) {
+		rounds.back().all_sent = true;
+	}
+	stage = Stage::LAST;
+}
+
+void BulletWave2D::restart() {
+	GuardedScope2D scope(this, emit_guard);
+	forget_rounds();
+	stage = settings.starts == STARTS_BY_START ? Stage::DELAYED : Stage::WAITING;
+	std::vector<Sent> all;
+	all.swap(sent);
+	alive = 0;
+	for (const Sent &one : all) {
+		if (Node *node = node_of(one.id)) {
+			node->queue_free();
+		}
+	}
+}
+
+// ---- Who is alive ------------------------------------------------------------------
+
+bool BulletWave2D::lives(const Sent &one) {
+	if (one.dead) {
+		return false;
+	}
+	const Node *node = static_cast<const Node *>(ObjectDB::get_instance(ObjectID(one.id)));
+	if (node == nullptr || !node->is_inside_tree() || node->is_queued_for_deletion()) {
+		return false;
+	}
+	const Object *life = one.life == one.id ? static_cast<const Object *>(node) : (one.life != 0 ? ObjectDB::get_instance(ObjectID(one.life)) : nullptr);
+	return life == nullptr || !static_cast<const BulletHurtbox2D *>(life)->is_dead();
+}
+
+int BulletWave2D::get_alive_count() const {
+	return (int)std::count_if(sent.begin(), sent.end(), [](const Sent &one) { return lives(one); });
+}
+
+void BulletWave2D::reap() {
+	for (size_t i = 0; i < sent.size();) {
+		Sent &one = sent[i];
+		if (lives(one)) {
+			++i;
+			continue;
+		}
+		if (!one.dead) {
+			--alive;
+			--round_of(one.round).out;
+			one.dead = true;
+		}
+		const Node *node = node_of(one.id);
+		if (node != nullptr && node->is_inside_tree() && !node->is_queued_for_deletion()) {
+			++i; // a corpse
+			continue;
+		}
+		sent[i] = sent.back();
+		sent.pop_back();
+	}
+}
+
+bool BulletWave2D::announce_cleared(uint64_t token) {
+	for (size_t i = 0; i < rounds.size(); ++i) {
+		Round &round = rounds[i];
+		if (!round.all_sent || round.out > 0 || round.cleared) {
+			continue;
+		}
+		round.cleared = true;
+		emit_guarded2d(this, emit_guard, "wave_cleared", first_round + (int64_t)i);
+		if (!goes_on(token)) {
+			return false;
+		}
+	}
+	while (!rounds.empty() && rounds.front().cleared) {
+		rounds.pop_front();
+		++first_round;
+	}
+	return true;
+}
+
+// ---- Where -------------------------------------------------------------------------
+
+Vector2 BulletWave2D::ring_center() const {
+	Node2D *target = nullptr;
+	if (!settings.target_path.is_empty()) {
+		target = Object::cast_to<Node2D>(get_node_or_null(settings.target_path));
+	} else if (!settings.target_group.is_empty()) {
+		target = Object::cast_to<Node2D>(get_tree()->get_first_node_in_group(settings.target_group));
+	}
+	return target != nullptr && target->is_inside_tree() ? target->get_global_position() : get_global_position();
+}
+
+Vector2 BulletWave2D::choose_place(size_t what) {
+	const Transform2D here = get_global_transform();
+	const Vector2 own = templates[what].has_place ? here.xform(templates[what].stands) : here.get_origin();
+	Vector2 place = own;
+	switch (settings.spawn_place) {
+		case PLACE_RANDOM_IN_RECT: {
+			const Rect2 &rect = settings.spawn_rect;
+			const real_t x = rng->randf(), y = rng->randf();
+			place = here.xform(rect.position + rect.size * Vector2(x, y));
+		} break;
+		case PLACE_RING_AROUND_TARGET: {
+			const double angle = ring_angle + Math::TAU * (double)what / (double)templates.size();
+			place = ring_center() + Vector2((real_t)std::cos(angle), (real_t)std::sin(angle)) * (real_t)settings.ring_radius;
+		} break;
+		case PLACE_OUTSIDE_THE_SCREEN: {
+			const Transform2D canvas = get_canvas_transform();
+			if (canvas.determinant() == (real_t)0.0) {
+				break;
+			}
+			const Vector2 margin = canvas.get_scale().abs() * (real_t)settings.screen_margin;
+			const Rect2 screen = get_viewport_rect().grow_individual(margin.x, margin.y, margin.x, margin.y);
+			const Vector2 size = screen.size, corner = screen.position;
+			real_t way = rng->randf() * (size.x + size.y) * (real_t)2.0;
+			Vector2 at;
+			if (way < size.x) {
+				at = Vector2(way, 0);
+			} else if ((way -= size.x) < size.y) {
+				at = Vector2(size.x, way);
+			} else if ((way -= size.y) < size.x) {
+				at = Vector2(way, size.y);
+			} else {
+				at = Vector2(0, way - size.x);
+			}
+			place = canvas.affine_inverse().xform(corner + at);
+		} break;
+		default:
+			break;
+	}
+	return place.is_finite() ? place : own;
+}
+
+// ---- Every physics frame -----------------------------------------------------------
+
+bool BulletWave2D::begin_round(uint64_t token) {
+	started = true;
+	++number;
+	rounds.push_back(Round());
+	next = 0;
+	gap = since_start = since_cleared = 0.0;
+	held = false;
+	ring_angle = settings.spawn_place == PLACE_RING_AROUND_TARGET ? rng->randf() * Math::TAU : 0.0;
+	stage = Stage::SENDING;
+	emit_guarded2d(this, emit_guard, "wave_started", number);
+	return goes_on(token);
+}
+
+// One of `round`, which counts it as out already. `place`: where in the world,
+// null = where it stands. False: a handler ended what was going on.
+bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint64_t token) {
+	bool is_original = false;
+	Node *node = make(what, is_original);
+	if (node == nullptr) {
+		if (revision == token) {
+			--round_of(round).out;
+		}
+		return goes_on(token);
+	}
+	const uint64_t id = node->get_instance_id();
+	const double scale = round > 1 ? std::pow(settings.health_scale_per_repeat, (double)(round - 1)) : 1.0;
+	if (scale != 1.0) {
+		each_node_below(node, [scale](Node *below) {
+			if (BulletHurtbox2D *hurtbox = Object::cast_to<BulletHurtbox2D>(below)) {
+				const double health = hurtbox->get_max_health() * scale;
+				if (std::isfinite(health) && health > 0.0) {
+					hurtbox->set_max_health(health);
+				}
+			}
+		});
+	}
+	Node2D *placed = Object::cast_to<Node2D>(node);
+	const Transform2D here = get_global_transform();
+	if (place != nullptr && placed != nullptr && here.determinant() != (real_t)0.0) {
+		placed->set_position(here.affine_inverse().xform(*place));
+	}
+	if (!goes_on(token) || !object_id_alive2d(id)) {
+		if (object_id_alive2d(id)) {
+			node->queue_free();
+		}
+		if (revision == token) {
+			--round_of(round).out;
+		}
+		return goes_on(token);
+	}
+	// Known before it enters: its _ready may call restart().
+	sent.push_back({ id, 0, round });
+	++alive;
+	add_child(node);
+	if (object_id_alive2d(id) && node->get_parent() == this) {
+		Node *owner = is_original ? node_of(templates[what].owner) : nullptr;
+		if (owner != nullptr && owner->is_ancestor_of(node)) {
+			node->set_owner(owner);
+		}
+	}
+	if (!goes_on(token)) {
+		return false;
+	}
+	if (!object_id_alive2d(id)) {
+		return true;
+	}
+	uint64_t life = 0;
+	each_node_below(node, [&life, node](Node *below) {
+		BulletHurtbox2D *hurtbox = life == 0 ? Object::cast_to<BulletHurtbox2D>(below) : nullptr;
+		if (hurtbox != nullptr && (hurtbox == node || hurtbox->get_body() == node)) {
+			life = hurtbox->get_instance_id();
+		}
+	});
+	sent.back().life = life;
+	emit_guarded2d(this, emit_guard, "enemy_spawned", node);
+	return goes_on(token);
+}
+
+void BulletWave2D::run(double real_delta) {
+	BulletFactory2D *factory = BulletFactory2D::find_for(*this, factory_id);
+	double delta = std::min(real_delta, 0.5);
+	if (factory != nullptr) {
+		delta = factory->is_bullet_processing_paused() ? 0.0 : BulletFactory2D::capped_volley_delta(real_delta, factory->get_time_scale());
+	}
+	if (!(delta > 0.0) || is_queued_for_deletion()) {
+		return; // the bullet world stands still, and it with it
+	}
+	GuardedScope2D scope(this, emit_guard);
+	const uint64_t token = revision;
+	reap();
+	if (!announce_cleared(token)) {
+		return;
+	}
+	since_start += delta;
+	if (stage == Stage::LAST && rounds.empty()) {
+		stage = Stage::FINISHED;
+		emit_guarded2d(this, emit_guard, "finished");
+		return;
+	}
+	if (stage == Stage::WAITING || stage == Stage::DELAYED) {
+		take_children();
+		if (!goes_on(token)) {
+			return;
+		}
+	}
+	if (stage == Stage::WAITING && may_start()) {
+		left = settings.delay_sec;
+		stage = Stage::DELAYED;
+	}
+	bool due = false;
+	if (stage == Stage::DELAYED) {
+		left -= delta;
+		due = left <= TIME_EPSILON;
+	} else if (stage == Stage::RESTING) {
+		since_cleared += rounds.empty() ? delta : 0.0;
+		const bool by_time = settings.next_repeat == NEXT_BY_TIME;
+		due = (by_time || rounds.empty()) && (by_time ? since_start : since_cleared) + TIME_EPSILON >= settings.repeat_delay_sec;
+	}
+	if (due && !begin_round(token)) {
+		return;
+	}
+	int budget = settings.max_per_frame > 0 ? settings.max_per_frame : INT32_MAX;
+	for (Coming &one : coming) {
+		one.left -= delta;
+	}
+	while (budget > 0 && !coming.empty() && coming.front().left <= TIME_EPSILON) {
+		const Coming one = coming.front();
+		coming.pop_front();
+		--budget;
+		if (!arrive(one.what, one.round, &one.place, token)) {
+			return;
+		}
+	}
+	if (stage != Stage::SENDING) {
+		return;
+	}
+	if (!due && !held) { // counted from the one before, not from this frame's start
+		gap -= delta;
+	}
+	// A wave that refills up to max_alive goes through as many rounds in one
+	// frame as that takes, while they bring anybody.
+	for (;;) {
+		const int64_t before = get_out();
+		if (!send_round(budget, token)) {
+			return;
+		}
+		const bool refills = stage == Stage::RESTING && settings.next_repeat == NEXT_BY_TIME && settings.repeat_delay_sec <= 0.0;
+		if (!refills || budget <= 0 || get_out() <= before || get_out() >= settings.max_alive) {
+			return;
+		}
+		if (!begin_round(token)) {
+			return;
+		}
+	}
+}
+
+// Whoever of the current round is due now. False: a handler ended it.
+bool BulletWave2D::send_round(int &budget, uint64_t token) {
+	held = false;
+	while (next < templates.size() && gap <= TIME_EPSILON && budget > 0) {
+		if (settings.max_alive > 0 && get_out() >= settings.max_alive) {
+			gap = 0.0; // the next one comes as soon as there is room, not a crowd
+			held = true;
+			break;
+		}
+		const size_t what = next++;
+		gap += settings.stagger_sec;
+		++rounds.back().out;
+		const Vector2 place = choose_place(what);
+		if (settings.spawn_warning_sec > 0.0) {
+			coming.push_back({ what, number, place, settings.spawn_warning_sec });
+			emit_guarded2d(this, emit_guard, "about_to_spawn", place);
+			if (!goes_on(token)) {
+				return false;
+			}
+			continue;
+		}
+		--budget;
+		if (!arrive(what, number, settings.spawn_place == PLACE_WHERE_THEY_ARE ? nullptr : &place, token)) {
+			return false;
+		}
+	}
+	if (next >= templates.size()) {
+		rounds.back().all_sent = true;
+		const bool over = (settings.repeat > 0 && number >= settings.repeat) || templates.empty();
+		stage = over ? Stage::LAST : Stage::RESTING;
+	}
+	return true;
+}
+
+// ---- Preview -----------------------------------------------------------------------
+
+NODE_PREVIEW_ACCESSORS2D(BulletWave2D)
+
+// The rectangle or the ring they come in.
+void BulletWave2D::refresh_preview() {
+	if (destroying || !is_inside_tree()) {
+		return;
+	}
+	if (settings.spawn_place != PLACE_RANDOM_IN_RECT && settings.spawn_place != PLACE_RING_AROUND_TARGET) {
+		preview.item.hide();
+		return;
+	}
+	if (!preview.begin(*this)) {
+		return;
+	}
+	const Transform2D at = get_global_transform();
+	PackedVector2Array points;
+	if (settings.spawn_place == PLACE_RANDOM_IN_RECT) {
+		const Rect2 &rect = settings.spawn_rect;
+		for (const Vector2 &corner : { Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 0) }) {
+			points.push_back(at.xform(rect.position + rect.size * corner));
+		}
+	} else {
+		for (int k = 0; k <= 64; ++k) {
+			const double angle = Math::TAU * (k % 64) / 64;
+			points.push_back(at.get_origin() + Vector2((real_t)std::cos(angle), (real_t)std::sin(angle)) * (real_t)settings.ring_radius);
+		}
+	}
+	for (int64_t k = 0; k < points.size(); ++k) {
+		if (!points[k].is_finite()) {
+			return; // the renderer gets no broken point
+		}
+	}
+	RenderingServer::get_singleton()->canvas_item_add_polyline(preview.item.item, points, PackedColorArray({ preview.color }), 1.5);
+}
+
+Dictionary BulletWave2D::debug_get_preview() const {
+	Dictionary info;
+	info["alive"] = preview.item.valid();
+	info["visible"] = preview.item.shown;
+	info["draws"] = preview.item.draws;
+	return info;
+}
+
+// ---- Binds -------------------------------------------------------------------------
+
+void BulletWave2D::_bind_methods() {
+#include "core/property_table_binds2d.inc"
+	NODE_PREVIEW_BINDS2D(BulletWave2D);
+
+	ClassDB::bind_method(D_METHOD("start"), &BulletWave2D::start);
+	ClassDB::bind_method(D_METHOD("stop"), &BulletWave2D::stop);
+	ClassDB::bind_method(D_METHOD("restart"), &BulletWave2D::restart);
+	ClassDB::bind_method(D_METHOD("get_alive_count"), &BulletWave2D::get_alive_count);
+	ClassDB::bind_method(D_METHOD("get_setup_warnings"), &BulletWave2D::get_setup_warnings);
+	ClassDB::bind_method(D_METHOD("debug_get_preview"), &BulletWave2D::debug_get_preview);
+
+	ADD_SIGNAL(MethodInfo("wave_started", PropertyInfo(Variant::INT, "number")));
+	ADD_SIGNAL(MethodInfo("about_to_spawn", PropertyInfo(Variant::VECTOR2, "place")));
+	ADD_SIGNAL(MethodInfo("enemy_spawned", PropertyInfo(Variant::OBJECT, "node", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT, "Node")));
+	ADD_SIGNAL(MethodInfo("wave_cleared", PropertyInfo(Variant::INT, "number")));
+	ADD_SIGNAL(MethodInfo("finished"));
+
+	BIND_ENUM_CONSTANT(STARTS_AT_ONCE);
+	BIND_ENUM_CONSTANT(STARTS_AFTER_PREVIOUS_CLEARED);
+	BIND_ENUM_CONSTANT(STARTS_AFTER_PREVIOUS_STARTED);
+	BIND_ENUM_CONSTANT(STARTS_BY_START);
+	BIND_ENUM_CONSTANT(PLACE_WHERE_THEY_ARE);
+	BIND_ENUM_CONSTANT(PLACE_RANDOM_IN_RECT);
+	BIND_ENUM_CONSTANT(PLACE_RING_AROUND_TARGET);
+	BIND_ENUM_CONSTANT(PLACE_OUTSIDE_THE_SCREEN);
+	BIND_ENUM_CONSTANT(NEXT_WHEN_CLEARED);
+	BIND_ENUM_CONSTANT(NEXT_BY_TIME);
+}
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
+
+} // namespace BlastBullets2D
