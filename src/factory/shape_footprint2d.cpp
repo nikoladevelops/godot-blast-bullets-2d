@@ -200,7 +200,7 @@ bool ShapeFootprint2D::is_convex() const {
 }
 
 int ShapeFootprint2D::read(PhysicsServer2D *server, const RID &rid, bool is_area, int index, const Transform2D &object) {
-	kind = KIND_ANYWHERE;
+	kind = KIND_EMPTY;
 	points.clear();
 	round_x = 0.0;
 	round_y = 0.0;
@@ -282,6 +282,9 @@ int ShapeFootprint2D::read(PhysicsServer2D *server, const RID &rid, bool is_area
 				return 0;
 			}
 			const PackedVector2Array local = data;
+			if (local.is_empty()) {
+				return 0;
+			}
 			const Vector2 *from = local.ptr();
 			for (int64_t i = 0; i < local.size(); ++i) {
 				add(at, from[i]);
@@ -308,6 +311,7 @@ int ShapeFootprint2D::read(PhysicsServer2D *server, const RID &rid, bool is_area
 			found = KIND_HALF_PLANE;
 		} break;
 		default:
+			kind = KIND_ANYWHERE;
 			return 0;
 	}
 	for (const Point &p : points) {
@@ -391,6 +395,8 @@ double ShapeFootprint2D::distance_to(double x, double y) const {
 			const Box box = get_box();
 			return std::hypot(std::max({ box.x0 - x, 0.0, x - box.x1 }), std::max({ box.y0 - y, 0.0, y - box.y1 }));
 		}
+		case KIND_EMPTY:
+			return INFINITY;
 		default:
 			return 0.0;
 	}
@@ -492,6 +498,9 @@ void ShapeFootprint2D::paint_half_plane(const Grid &grid, double pad) const {
 }
 
 ShapeFootprint2D::Box ShapeFootprint2D::get_box() const {
+	if (kind == KIND_EMPTY) {
+		return Box{ INFINITY, INFINITY, -INFINITY, -INFINITY };
+	}
 	if (kind == KIND_ANYWHERE || kind == KIND_HALF_PLANE) {
 		return Box();
 	}
@@ -519,6 +528,8 @@ void ShapeFootprint2D::paint(const Grid &grid, double pad) const {
 	const double pad_y = pad + round_y;
 	const int count = (int)points.size();
 	switch (kind) {
+		case KIND_EMPTY:
+			break;
 		case KIND_ANYWHERE:
 			std::memset(grid.cells, 1, (size_t)grid.width * (size_t)grid.height);
 			break;

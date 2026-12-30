@@ -50,6 +50,7 @@ public:
 
 private:
 	enum Kind {
+		KIND_EMPTY, // unconfigured, empty, or invalid shape: reaches nowhere
 		KIND_ANYWHERE, // a shape type nobody knows: every cell
 		KIND_CONVEX, // one point, a line, or a convex polygon in order
 		KIND_ELLIPSE, // a circle under `at` (points[0] is its center)

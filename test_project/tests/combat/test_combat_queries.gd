@@ -252,3 +252,25 @@ func test_rotated_non_uniform_circle_and_capsule_match_exact_shape() -> void:
 	await check_point.call("skew_cap_tip_in", Vector2(1200, 0) + Vector2(-13.5, 25.0), skewed_cap)
 	await check_point.call("skew_cap_box_corner_out", Vector2(1200, 0) + Vector2(15.0, 26.0), null)
 
+
+func test_unconfigured_or_empty_shapes_are_not_matched_at_origin() -> void:
+	var empty_conv := _box(Vector2(5000, 5000))
+	var cs_conv := CollisionShape2D.new()
+	cs_conv.shape = ConvexPolygonShape2D.new()
+	empty_conv.add_child(cs_conv)
+
+	var empty_conc := _box(Vector2(5000, 5000))
+	var cs_conc := CollisionShape2D.new()
+	cs_conc.shape = ConcavePolygonShape2D.new()
+	empty_conc.add_child(cs_conc)
+
+	var null_box := _box(Vector2(5000, 5000))
+	var cs_null := CollisionShape2D.new()
+	null_box.add_child(cs_null)
+
+	await idle(2)
+	assert_eq(Array(factory.get_hurtboxes_in_circle(Vector2.ZERO, 10.0, 1)), [], "empty shapes at (5000, 5000) must not match origin")
+	assert_null(factory.get_nearest_hurtbox(Vector2.ZERO, 1, 10.0), "nearest at origin ignores empty shapes")
+	expect_errors_containing("!shape->is_configured()", 2)
+
+
