@@ -168,6 +168,29 @@ vec2 bb_flown(BbPath path, float moment, out vec2 speed) {
 	speed = (a + ((d * 3.0 - a * 2.0 - b) * 2.0 + (a + b - d * 2.0) * 3.0 * u) * u) / h * rate;
 	return p0 + (a + (d * 3.0 - a * 2.0 - b + (a + b - d * 2.0) * u) * u) * u;
 }
+
+#ifdef BB_HAS_TAIL
+// How long ago it was `px` back along its way, `most_sec` where that is longer.
+float bb_sec_back(BbPath path, float px, float most_sec) {
+	float rate = float(bb_path_rate);
+	float end = path.clock * rate;
+	int last = int(floor(end - 0.08));
+	int first = max(int(floor(path.start * rate)), last - 30);
+	vec2 from = path.head;
+	float at = end;
+	for (int k = max(last, first); k >= first && end - at < most_sec * rate; k--) {
+		vec2 to = bb_place(path, k);
+		float way = distance(from, to);
+		if (way > px) {
+			return min((end - mix(at, float(k), px / way)) / rate, most_sec);
+		}
+		px -= way;
+		from = to;
+		at = float(k);
+	}
+	return most_sec;
+}
+#endif
 #endif
 )glsl";
 
@@ -288,6 +311,7 @@ const char *const VERTEX_TAIL = R"glsl(
 	if (kind.x == 1) {
 		float along = (float(quad) + corner.x) / float(kind.z);
 		float long_sec = min(size.x * unit / max(length(wake), 1.0), clamp(path.clock - path.start, 0.0, 1.0));
+		long_sec = bb_sec_back(path, size.x * unit, long_sec); // it was faster before: no longer than it is
 		float rest_sec = long_sec - since;
 		shown = shown && rest_sec > 0.0;
 		vec2 flight;

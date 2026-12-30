@@ -36,6 +36,8 @@ Rules and facts:
   the tail across the screen. A teleport starts a new path (`jump`): nothing is
   drawn between the two places. `tools/showcase/trail_pixels.gd` proves it in a
   window (every painted trail pixel lies on the flown way, both renderers).
+  A tail is as many seconds long as its px take at the speed of now, but never
+  longer than those px along the way (`bb_sec_back`: a bullet that brakes).
 - A velocity becomes a wake only through `wake_of2d` (60000 px/s at most, same
   direction): half floats end at 65504 and the squares of absurd speeds leave float32.
 - Interpolation is one uniform per look and frame (`back`); only bullets whose

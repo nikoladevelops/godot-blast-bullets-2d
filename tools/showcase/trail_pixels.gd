@@ -8,6 +8,9 @@ const SIZE := Vector2i(900, 640)
 const LIFE := 0.8
 ## Half a dot, one step of a bullet, and what a pixel is wide.
 const LOOSE_PX := 5.0
+const TAIL_PX := 145.0 # what is bright enough to count of 12 bullet sizes of 16 px, it fades to its end
+const TAIL_LOOSE_PX := 12.0
+const CORNER_PX := 22.0 # a sharp corner between two noted places is cut off: the way is longer than the tail
 
 var factory: BulletFactory2D
 var out_dir := ""
@@ -22,6 +25,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	seed(1)
 	root.size = SIZE
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	RenderingServer.set_default_clear_color(Color.BLACK)
@@ -29,7 +33,7 @@ func _run() -> void:
 	physics_frame.connect(func() -> void: ticks += 1)
 	for between: bool in [false, true]:
 		for tail: bool in [false, true]:
-			for flight: String in ["straight", "homing", "circle", "wobble", "bounce", "teleport", "slow", "gone"]:
+			for flight: String in ["straight", "homing", "circle", "wobble", "bounce", "teleport", "slow", "gone", "brake"]:
 				await _check(flight, tail, between)
 	print("TRAIL PIXELS: %s (%s)" % ["OK" if wrong == 0 else "%d WRONG" % wrong, RenderingServer.get_current_rendering_method()])
 	quit()
@@ -127,12 +131,14 @@ func _check(flight: String, tail: bool, between: bool) -> void:
 			v.teleport_bullet(0, Vector2(300, 500))
 			way.append(Vector2.INF)
 			moments.append(moments.back())
+		elif flight == "brake" and age == 60:
+			v.set_bullet_speed(0, 8.0) # almost still: its tail is no longer than before
 		elif flight == "gone" and age == 60:
 			v.disable_bullet(0)
 			gone_at = age
 		if age > 30 and age % 9 == 0:
 			await RenderingServer.frame_post_draw
-			_compare(way, "%s%s%s, tick %d" % [flight, ", tail" if tail else "", ", between ticks" if between else "", age])
+			_compare(way, "%s%s%s, tick %d" % [flight, ", tail" if tail else "", ", between ticks" if between else "", age], tail)
 		if age >= (100 if flight != "slow" else 200):
 			break
 	factory.queue_free()
@@ -142,13 +148,19 @@ func _check(flight: String, tail: bool, between: bool) -> void:
 
 
 ## Every bright pixel is on the way.
-func _compare(way: Array[Vector2], what: String) -> void:
+func _compare(way: Array[Vector2], what: String, tail: bool) -> void:
 	var img := root.get_texture().get_image()
 	if out_dir != "":
 		img.save_png("%s/%s.png" % [out_dir, what.replace(", ", "_").replace(" ", "_")])
 	var worst := 0.0
 	var painted := 0
 	var at := Vector2.ZERO
+	var back: Array[float] = [] # px along the way from there to the bullet
+	back.resize(way.size())
+	back[way.size() - 1] = 0.0
+	for i in range(way.size() - 1, 0, -1):
+		back[i - 1] = back[i] + (way[i].distance_to(way[i - 1]) if way[i].is_finite() and way[i - 1].is_finite() else 0.0)
+	var longest := 0.0
 	for y in range(0, SIZE.y, 2):
 		for x in range(0, SIZE.x, 2):
 			if img.get_pixel(x, y).r < 0.4:
@@ -156,14 +168,24 @@ func _compare(way: Array[Vector2], what: String) -> void:
 			painted += 1
 			var p := Vector2(x, y) + Vector2(0.5, 0.5)
 			var near := INF
+			var along := 0.0
 			for i in range(way.size() - 1, 0, -1):
 				if way[i].is_finite() and way[i - 1].is_finite():
-					near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, way[i - 1], way[i])))
+					var spot := Geometry2D.get_closest_point_to_segment(p, way[i - 1], way[i])
+					if p.distance_to(spot) < near:
+						near = p.distance_to(spot)
+						along = back[i] + way[i].distance_to(spot)
 					if near < LOOSE_PX:
 						break
+			longest = maxf(longest, along)
 			if near > worst:
 				worst = near
 				at = p
 	if worst > LOOSE_PX or (painted < 3 and not what.begins_with("gone")):
 		wrong += 1
 		print("%s: %d painted, one of them %.1f px beside the way, at %s" % [what, painted, worst, at])
+	var steady := what.begins_with("straight") and way.size() > 45
+	var most := TAIL_PX + TAIL_LOOSE_PX + (CORNER_PX if what.begins_with("bounce") else 0.0)
+	if tail and (longest > most or (steady and longest < TAIL_PX - TAIL_LOOSE_PX)):
+		wrong += 1
+		print("%s: the tail is %.0f px long, not %.0f" % [what, longest, TAIL_PX])
