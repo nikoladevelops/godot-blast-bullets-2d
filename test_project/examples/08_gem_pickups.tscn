@@ -53,12 +53,12 @@ collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_4")
 
-[node name="GemPickups" type="Node2D" unique_id=1817750321]
+[node name="FuelPickups" type="Node2D" unique_id=1817750321]
 script = ExtResource("e1")
-gem = SubResource("BulletPickupData2D_1")
-title = "08  Gem pickups"
+fuel_can = SubResource("BulletPickupData2D_1")
+title = "08  Fuel pickups"
 tip = "Press B: every bullet that could hit you
-becomes a pickup and flies to your tank."
+becomes a fuel can and flies to your tank."
 
 [node name="Battlefield" parent="." unique_id=1458607466 instance=ExtResource("e2")]
 floor_offset = Vector2(1507, 873)

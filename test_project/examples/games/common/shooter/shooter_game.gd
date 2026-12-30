@@ -2,11 +2,11 @@ extends "res://examples/games/common/game.gd"
 ## What the two shooters (Starfall, Void Runner) share:
 ## - ONE hit handler on the factory for every bullet, yours and theirs: the
 ##   player loses a life, a HurtboxComponent takes the bullet's damage;
-## - lives and bombs: a bomb turns every dangerous bullet into gems
+## - lives and bombs: a bomb turns every dangerous bullet into fuel
 ##   (convert_all_bullets_to_pickups) and ends the lasers;
 ## - graze: near misses score through the factory's bullet_grazed (every
 ##   enemy gun has a Graze group around the "player" group, in its scene);
-## - gems: collected through the factory's pickup_collected;
+## - fuel (`gems`): collected through the factory's pickup_collected;
 ## - the level: a Level node (level.gd) brings the enemies, this script
 ##   hooks each one up as it arrives and wins when the level is done.
 
@@ -17,7 +17,7 @@ const SND_POWER := preload("res://shared/kit/sounds/powerup.tres")
 
 @export var lives := 6
 @export var bombs := 4
-## Every this many gems are worth an extra life.
+## This much fuel is worth an extra life.
 @export var gems_per_extra_life := 150
 ## What the bullets turn into on a bomb or a boss's phase break.
 @export var gem: BulletPickupData2D
@@ -92,7 +92,7 @@ func on_enemy_died(_enemy: Node2D) -> void:
 
 
 func _on_boss_phase(phase: Node) -> void:
-	if phase != boss.phases[0]: # a phase break: the screen clears into gems
+	if phase != boss.phases[0]: # a phase break: the screen clears into fuel
 		factory.convert_all_bullets_to_pickups(gem, player, PLAYER_LAYER)
 		factory.clear_active_lasers(true)
 		FX.explosion(factory, boss.global_position, 2)
@@ -105,7 +105,7 @@ func _on_level_finished() -> void:
 	win(win_text)
 
 
-# ---------------------------------------------------------------- hits, bombs, graze, gems
+# ---------------------------------------------------------------- hits, bombs, graze, fuel
 ## Every bullet in the game reports here.
 func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) -> void:
 	if target == player:
@@ -133,8 +133,8 @@ func player_hit() -> void:
 		player.make_invulnerable(2.5)
 
 
-## Turns every bullet that can hit the player into gems and ends the lasers.
-## Returns how many gems it made (0: no bomb left).
+## Turns every bullet that can hit the player into fuel and ends the lasers.
+## Returns how many fuel cans it made (0: no bomb left).
 func bomb() -> int:
 	if bombs <= 0 or over:
 		return 0
@@ -165,7 +165,7 @@ func _on_gem_collected(_target: Node2D, _at: Vector2, _volley: BulletVolley2D, _
 	var before := gems
 	gems += int(value)
 	add_score(int(value) * 20)
-	hud.set_counter("gems", "Gems", gems)
+	hud.set_counter("gems", "Fuel", gems)
 	@warning_ignore("integer_division") # whole lives only
 	if gems_per_extra_life > 0 and gems / gems_per_extra_life > before / gems_per_extra_life and not over:
 		lives += 1
@@ -179,4 +179,4 @@ func _show_stats() -> void:
 	hud.set_counter("lives", "Lives", maxi(lives, 0))
 	hud.set_counter("bombs", "Bombs", bombs)
 	hud.set_counter("graze", "Graze", grazes)
-	hud.set_counter("gems", "Gems", gems)
+	hud.set_counter("gems", "Fuel", gems)

@@ -68,7 +68,7 @@ floor_offset = Vector2(640, 1467)
 position = Vector2(150, 0)
 
 [node name="Turret" parent="Freeze" instance=ExtResource("e6")]
-position = Vector2(0, 118)
+position = Vector2(0, 200)
 track_player = false
 
 [node name="Spawner" type="BulletSpawner2D" parent="Freeze/Turret"]
@@ -88,12 +88,12 @@ response = 3
 bullet_status = ExtResource("ice")
 preview_during_runtime = true
 preview_color = Color(0.55, 0.85, 1, 0.7)
-position = Vector2(0, 225)
+position = Vector2(0, 307)
 
 [node name="Sign" parent="Freeze" instance=ExtResource("sign")]
 custom_minimum_size = Vector2(250, 0)
 offset_left = -125.0
-offset_top = 392.0
+offset_top = 78.0
 title = "FREEZE"
 sentence = "They hang still, then shatter."
 counts = "Shattered"
@@ -102,7 +102,7 @@ counts = "Shattered"
 position = Vector2(420, 0)
 
 [node name="Turret" parent="Burn" instance=ExtResource("e6")]
-position = Vector2(0, 118)
+position = Vector2(0, 200)
 track_player = false
 
 [node name="Spawner" type="BulletSpawner2D" parent="Burn/Turret"]
@@ -122,12 +122,12 @@ response = 3
 bullet_status = ExtResource("fire")
 preview_during_runtime = true
 preview_color = Color(1, 0.55, 0.2, 0.7)
-position = Vector2(0, 225)
+position = Vector2(0, 307)
 
 [node name="Sign" parent="Burn" instance=ExtResource("sign")]
 custom_minimum_size = Vector2(250, 0)
 offset_left = -125.0
-offset_top = 392.0
+offset_top = 78.0
 title = "BURN"
 sentence = "They burn, then blow up."
 counts = "Blown up"
@@ -136,7 +136,7 @@ counts = "Blown up"
 position = Vector2(690, 0)
 
 [node name="Turret" parent="Split" instance=ExtResource("e6")]
-position = Vector2(0, 118)
+position = Vector2(0, 200)
 track_player = false
 
 [node name="Spawner" type="BulletSpawner2D" parent="Split/Turret"]
@@ -156,12 +156,12 @@ response = 3
 bullet_status = ExtResource("shock")
 preview_during_runtime = true
 preview_color = Color(1, 0.9, 0.4, 0.7)
-position = Vector2(0, 225)
+position = Vector2(0, 307)
 
 [node name="Sign" parent="Split" instance=ExtResource("sign")]
 custom_minimum_size = Vector2(250, 0)
 offset_left = -125.0
-offset_top = 392.0
+offset_top = 78.0
 title = "SPLIT"
 sentence = "They break into six."
 counts = "Split"

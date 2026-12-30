@@ -3,7 +3,7 @@ extends BlastTest
 ## lasers on screen within a few seconds, reports no error or warning and
 ## leaks nothing. Each runs in its own World2D (the harness keeps a factory of
 ## its own in the main world). The examples with a lesson to prove are also
-## played: the weapons, the one-handler fight, the bomb, the phases, the gems,
+## played: the weapons, the one-handler fight, the bomb, the phases, the fuel,
 ## the launcher.
 
 const EXAMPLES_DIR := "res://examples"
@@ -312,7 +312,7 @@ func test_the_strafing_boss_explodes_where_it_dies() -> void:
 	await idle(2)
 
 
-func test_the_gem_example_turns_bullets_into_gems_you_collect() -> void:
+func test_the_fuel_example_turns_bullets_into_fuel_you_collect() -> void:
 	var scene := await _play("res://examples/08_gem_pickups.tscn")
 	var example_factory: BulletFactory2D = scene.get_node("BulletFactory2D")
 	scene.get_node("Player").global_position = Vector2(576, 560)
@@ -320,14 +320,14 @@ func test_the_gem_example_turns_bullets_into_gems_you_collect() -> void:
 		await physics(1)
 		if example_factory.get_active_bullet_count() > 20:
 			break
-	assert_gt(scene.bomb(), 0, "the bomb made gems")
+	assert_gt(scene.bomb(), 0, "the bomb made fuel")
 	assert_eq(example_factory.get_nearest_bullet(Vector2.ZERO, 1.0e6, scene.PLAYER_LAYER), {}, "nothing dangerous is left")
 	for i in 240:
 		await physics(1)
-		if scene.gems > 0:
+		if scene.fuel > 0:
 			break
-	assert_gt(scene.gems, 0, "the gems flew to the player and were collected")
-	assert_string_contains(_texts(scene.hud), "Gems  %d" % scene.gems, "the counter shows them")
+	assert_gt(scene.fuel, 0, "the cans flew to the player and were collected")
+	assert_string_contains(_texts(scene.hud), "Fuel  %d" % scene.fuel, "the counter shows them")
 	scene.queue_free()
 	await idle(2)
 
@@ -499,7 +499,7 @@ func test_zones_shield_parry_and_bend() -> void:
 	click.button_index = MOUSE_BUTTON_RIGHT
 	click.pressed = true
 	_viewport.push_input(click)
-	assert_gt(scene.parried, 0, "the press turned them into gems")
+	assert_gt(scene.parried, 0, "the press turned them into fuel")
 	for i in 240:
 		await idle(1)
 	assert_false(shield.is_used_up(), "the shield grew back")

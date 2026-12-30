@@ -47,7 +47,7 @@ enemy_parent = NodePath("../Enemies")
 [node name="TitleCard" parent="HUD" unique_id=1877985174 instance=ExtResource("card_scene")]
 title = "STARFALL"
 body = "Three stages, three bosses. Brush past bullets to graze them for score.
-B is a bomb: every bullet turns into gems. Shift slows you and shows your hitbox."
+B is a bomb: every bullet turns into fuel. Shift slows you and shows your hitbox."
 
 [node name="PauseMenu" parent="." unique_id=224611561 node_paths=PackedStringArray("game") instance=ExtResource("pause_scene")]
 game = NodePath("..")

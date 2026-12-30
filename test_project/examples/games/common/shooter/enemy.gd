@@ -7,7 +7,7 @@ extends Node2D
 ##   Gun      a BulletSpawner2D (or several): pattern, bullets, graze, sound
 ## This script only moves the plane (fly() in and out, or follow() a path),
 ## opens fire once it has arrived, and dies: an explosion, and every bullet it
-## still has in the air turns into gems that fly to the player
+## still has in the air turns into fuel cans that fly to the player
 ## (BulletSpawner2D.convert_live_bullets_to_pickups).
 
 signal died(enemy: Node2D)

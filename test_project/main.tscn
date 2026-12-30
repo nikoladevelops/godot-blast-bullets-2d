@@ -119,7 +119,7 @@ big = true
 custom_minimum_size = Vector2(340, 92)
 layout_mode = 2
 title = "Starfall"
-about = "Bullet hell: three bosses, graze for score, bombs turn bullets into gems."
+about = "Bullet hell: three bosses, graze for score, bombs turn bullets into fuel."
 scene = "res://examples/games/starfall/starfall.tscn"
 big = true
 
@@ -193,7 +193,7 @@ scene = "res://examples/07_player_gun.tscn"
 
 [node name="GemPickups" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=376312246 instance=ExtResource("7_efxa6")]
 layout_mode = 2
-title = "08  Gem pickups"
+title = "08  Fuel pickups"
 about = "Bullets become pickups that fly to you."
 scene = "res://examples/08_gem_pickups.tscn"
 
