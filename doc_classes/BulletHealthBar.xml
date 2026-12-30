@@ -34,7 +34,7 @@
 			<return type="void" />
 			<param index="0" name="node" type="Variant" />
 			<description>
-				Shows the health of [param node] from now on: a [BulletHurtbox2D] or a node with one right below it. [code]null[/code] shows nobody. It goes before [member hurtbox_path] until that is set again.
+				Shows the health of [param node] from now on: a [BulletHurtbox2D] or a node with one right below it. [code]null[/code] watches nobody and draws nothing until the next target. It goes before [member hurtbox_path] until that is set again.
 			</description>
 		</method>
 	</methods>

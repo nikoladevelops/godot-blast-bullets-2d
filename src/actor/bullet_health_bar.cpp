@@ -175,6 +175,14 @@ void BulletHealthBar::watch(const Variant &node) {
 	}
 	by_code = true;
 	searching = false;
+	if (found == nullptr) {
+		had_one = false;
+		if (hurtbox == nullptr) {
+			shown = trail = 0.0;
+			put_in_place(true);
+			queue_redraw();
+		}
+	}
 	attach(found);
 	settle_running();
 }
