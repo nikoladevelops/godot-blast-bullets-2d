@@ -392,7 +392,7 @@ ShotResult2D BulletSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	String refusal_message;
 	{
 		SpawnReportCapture2D capture;
-		bullets = factory->spawn_volley_span(volley_data, transforms.data(), (int)transforms.size(), inherited_velocity, get_instance_id(), shot_colors.empty() ? nullptr : shot_colors.data());
+		bullets = factory->spawn_volley_span(volley_data, transforms.data(), (int)transforms.size(), inherited_velocity, get_instance_id(), shot_colors.empty() ? nullptr : shot_colors.data(), gun_mask());
 		refusal_message = capture.message;
 	}
 	if (bullets == nullptr) {

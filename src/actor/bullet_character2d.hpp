@@ -5,6 +5,7 @@
 namespace BlastBullets2D {
 class BulletCharacter2D : public BulletHurtbox2D {
 	GDCLASS(BulletCharacter2D, BulletHurtbox2D)
+	uint32_t gun_layers = 2;
 	struct Look {
 		Color color = Color(1, 0.45f, 0.2f);
 		Ref<SpriteFrames> sprite_frames;
@@ -29,6 +30,8 @@ public:
 #include "core/property_table_declarations2d.inc"
 #undef PROPERTY_TABLE
 #undef PROPERTY_FIELD
+	int64_t get_guns_hit_layers() const { return gun_layers; }
+	void set_guns_hit_layers(int64_t value);
 	double get_body_radius() const { return get_hit_radius(); }
 	void set_body_radius(double value);
 	Ref<SpriteFrames> get_sprite_frames() const { return look.sprite_frames; }

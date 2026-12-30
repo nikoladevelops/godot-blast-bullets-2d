@@ -140,6 +140,7 @@ int BulletVolley2D::split_capture_stage(int bullet_index, int cause, const Trans
 		request.frame_x = all_bounce_frame[bullet_index].x_axis;
 		request.frame_y = all_bounce_frame[bullet_index].y_axis;
 	}
+	request.gun_mask = gun_mask;
 	request.owner_id = owner_spawner_id;
 	request.source_volley_id = get_instance_id();
 	request.source_life = volley_generation;

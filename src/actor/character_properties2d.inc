@@ -1,5 +1,6 @@
 ROW_GROUP("Character")
 ROW_OWN(PropertyInfo(Variant::FLOAT, "body_radius",  PROPERTY_HINT_RANGE, "0,200,0.5,or_greater,suffix:px"), body_radius)
+ROW_OWN(PropertyInfo(Variant::INT, "guns_hit_layers", PROPERTY_HINT_LAYERS_2D_PHYSICS), guns_hit_layers)
 ROW_COLOR(color)
 ROW_OWN(PropertyInfo(Variant::OBJECT, "sprite_frames", PROPERTY_HINT_RESOURCE_TYPE, "SpriteFrames"), sprite_frames)
 ROW_OWN(PropertyInfo(Variant::STRING_NAME, "animation"), animation)

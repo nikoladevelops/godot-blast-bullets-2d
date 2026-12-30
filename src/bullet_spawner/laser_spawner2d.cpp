@@ -633,7 +633,7 @@ ShotResult2D LaserSpawner2D::fire_shot(std::vector<Transform2D> &transforms) {
 	String refusal_message;
 	{
 		SpawnReportCapture2D capture;
-		laser = factory->spawn_laser_span(laser_data, transforms.data(), (int)transforms.size(), self_id, anchor, frame, "LaserSpawner2D::shoot_once", offset, false, shot_inherited_velocity(), tuning);
+		laser = factory->spawn_laser_span(laser_data, transforms.data(), (int)transforms.size(), self_id, anchor, frame, "LaserSpawner2D::shoot_once", offset, false, shot_inherited_velocity(), tuning, gun_mask());
 		refusal_message = capture.message;
 	}
 	if (laser == nullptr) {

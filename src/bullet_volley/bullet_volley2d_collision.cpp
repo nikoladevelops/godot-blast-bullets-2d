@@ -755,6 +755,9 @@ void BulletVolley2D::set_collision_mask(int new_collision_mask) {
 	}
 	physics_server->area_set_collision_mask(area, new_collision_mask);
 	shape_mask = (uint32_t)new_collision_mask;
+	if (gun_mask >= 0) {
+		gun_mask = shape_mask;
+	}
 	note_all_shapes_placed(); // the map looked for the old mask
 }
 
@@ -765,6 +768,9 @@ void BulletVolley2D::set_collision_mask_from_array(const TypedArray<int> &number
 	}
 	physics_server->area_set_collision_mask(area, bitmask);
 	shape_mask = (uint32_t)bitmask;
+	if (gun_mask >= 0) {
+		gun_mask = shape_mask;
+	}
 	note_all_shapes_placed(); // the map looked for the old mask
 }
 

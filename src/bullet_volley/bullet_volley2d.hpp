@@ -218,6 +218,7 @@ public:
 	// Native colors for the NEXT spawn()/enable_volley() (one per bullet,
 	// finite): the volley takes the colors format even when the data draws
 	// none. Set and cleared by the factory like the transforms span.
+	int64_t gun_mask = -1; // -1 keeps child resources independent, 0 is a live edit to hit nothing.
 	const Color *spawn_colors_ptr = nullptr;
 	_ALWAYS_INLINE_ int spawn_transform_count(const BulletVolleyData2D &data) const {
 		return spawn_transforms_ptr != nullptr ? spawn_transforms_count : (int)data.transforms.size();

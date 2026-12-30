@@ -202,7 +202,7 @@ bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive
 	if (!sweep_may_continue(alive) || !is_inside_tree()) {
 		return false;
 	}
-	const uint32_t mask = settings.collision_mask != 0 ? settings.collision_mask : call.collision_mask;
+	const uint32_t mask = !call.gun_mask && settings.collision_mask != 0 ? settings.collision_mask : call.collision_mask;
 	const double reach = (settings.damage_radius > 0.0 ? settings.damage_radius : settings.radius) * call.scale;
 	if (settings.damage > 0.0 || !settings.statuses.is_empty()) {
 		for (const BlastTarget2D &target : find_targets_in_circle(call.position, reach, mask)) {
@@ -255,7 +255,7 @@ bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive
 		}
 		// They belong to whoever's bullet blew up: its spawner hears their hits.
 		const BulletSpawner2D *owner = Object::cast_to<BulletSpawner2D>(ObjectDB::get_instance(ObjectID(call.source_id)));
-		spawn_volley_span(settings.fragments, ways.data(), (int)ways.size(), Vector2(), owner != nullptr && !owner->is_queued_for_deletion() ? call.source_id : 0);
+		spawn_volley_span(settings.fragments, ways.data(), (int)ways.size(), Vector2(), owner != nullptr && !owner->is_queued_for_deletion() ? call.source_id : 0, nullptr, call.gun_mask ? (int64_t)mask : -1);
 	}
 	return sweep_may_continue(alive) && is_inside_tree();
 }

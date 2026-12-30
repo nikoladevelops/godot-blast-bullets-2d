@@ -35,7 +35,7 @@ struct HitPayload2D {
 	// itself.
 	void deal_to(BulletHurtbox2D &target, double scale, uint64_t source_id) const;
 	// Runs none. `mask`: whom an explosion without layers of its own hits.
-	void explode(BulletFactory2D &factory, const Vector2 &at, double rotation, double scale, uint32_t mask, uint64_t source_id) const;
+	void explode(BulletFactory2D &factory, const Vector2 &at, double rotation, double scale, uint32_t mask, uint64_t source_id, bool gun_mask) const;
 	void forget();
 };
 

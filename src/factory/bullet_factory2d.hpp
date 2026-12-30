@@ -148,7 +148,7 @@ public:
 	// colors (count entries, finite): per-bullet colors for this volley only
 	// (a colored volley even when the data has none; the spawner's Bullet
 	// Colors group, split children wearing their parent's color).
-	BulletVolley2D *spawn_volley_span(const Ref<BulletVolleyData2D> &spawn_data, const Transform2D *transforms, int count, const Vector2 &new_inherited_velocity_offset = Vector2(0, 0), uint64_t spawner_id = 0, const Color *colors = nullptr);
+	BulletVolley2D *spawn_volley_span(const Ref<BulletVolleyData2D> &spawn_data, const Transform2D *transforms, int count, const Vector2 &new_inherited_velocity_offset = Vector2(0, 0), uint64_t spawner_id = 0, const Color *colors = nullptr, int64_t mask_override = -1);
 
 	// ---- Lasers (bullet_factory2d_lasers.cpp) ----
 	// One LaserVolley2D per call: a beam per transform (its origin is the
@@ -169,7 +169,7 @@ public:
 	// anchor and its frame at fire time. Validated like spawn_laser.
 	// anchor_offset: a world shift already in `transforms` that a following
 	// laser keeps apart from its anchor-local slots (the spawn offset).
-	LaserVolley2D *spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset = Vector2(), bool anchor_frame_pending = false, const Vector2 &inherited_velocity = Vector2(), const LaserTuning2D &tuning = LaserTuning2D());
+	LaserVolley2D *spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset = Vector2(), bool anchor_frame_pending = false, const Vector2 &inherited_velocity = Vector2(), const LaserTuning2D &tuning = LaserTuning2D(), int64_t mask_override = -1);
 	Array get_active_lasers() const;
 	int get_active_laser_count() const;
 	// Ends every firing laser (fading, or at once). Safe from handlers.
@@ -1883,7 +1883,7 @@ private:
 	// physics/tree activation (configure-then-attach): 0 = factory-owned.
 	// transforms_ptr/transforms_count: native span path (no Variant boxing).
 	// colors_ptr: transforms_count colors (span path only; see spawn_volley_span).
-	BulletVolley2D *spawn_volley_internal(const Ref<BulletVolleyData2D> &spawn_data, const Vector2 &new_inherited_velocity_offset, uint64_t spawner_id = 0, const Transform2D *transforms_ptr = nullptr, int transforms_count = -1, const Color *colors_ptr = nullptr);
+	BulletVolley2D *spawn_volley_internal(const Ref<BulletVolleyData2D> &spawn_data, const Vector2 &new_inherited_velocity_offset, uint64_t spawner_id = 0, const Transform2D *transforms_ptr = nullptr, int transforms_count = -1, const Color *colors_ptr = nullptr, int64_t mask_override = -1);
 
 	// Copies the active volleys into iteration_scratch, the first fired in
 	// front, so the sweeps below survive re-entrant frees.

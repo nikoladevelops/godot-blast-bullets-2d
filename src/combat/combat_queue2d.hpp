@@ -20,6 +20,7 @@ struct ExplosionCall2D {
 	double scale = 1.0;
 	Color color = Color(1, 1, 1);
 	double damage_scale = 1.0;
+	bool gun_mask = false;
 	uint32_t collision_mask = 0; // for an explosion without one of its own
 	uint64_t source_id = 0; // who caused it: a spawner, a hurtbox, any node
 	uint64_t spared_id = 0; // whom it does nothing to

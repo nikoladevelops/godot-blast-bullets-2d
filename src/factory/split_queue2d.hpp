@@ -80,6 +80,7 @@ enum SplitCaptureFlags2D : int {
 // parent was disabled. Never a volley pointer: the parent may be pooled,
 // reused or freed before the flush.
 struct SplitRequest2D {
+	int64_t gun_mask = -1;
 	std::shared_ptr<SplitConfig2D> config;
 	Ref<BulletSplitStage2D> stage;
 	Ref<BulletVolleyData2D> data; // the children's spawn data

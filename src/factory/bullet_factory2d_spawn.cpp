@@ -233,7 +233,7 @@ void BulletFactory2D::populate_pool_bucket(const PoolKey &key, const Ref<BulletV
 	}
 }
 
-BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyData2D> &spawn_data, const Vector2 &new_inherited_velocity_offset, uint64_t spawner_id, const Transform2D *transforms_ptr, int transforms_count, const Color *colors_ptr) {
+BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyData2D> &spawn_data, const Vector2 &new_inherited_velocity_offset, uint64_t spawner_id, const Transform2D *transforms_ptr, int transforms_count, const Color *colors_ptr, int64_t mask_override) {
 	// Quiet: creation prints the shape error once per spawn. The pool key must
 	// use the effective type (fallback included) to match the area's shape.
 	const PhysicsServer2D::ShapeType shape_type = CollisionShapeHelper2D::get_effective_type(spawn_data->collision_shape, false);
@@ -254,6 +254,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	const LifeWatch watch = watch_life();
 	BulletVolley2D *volley = volley_pool.pop(key);
 	if (volley != nullptr) {
+		volley->gun_mask = mask_override;
 		volley->spawn_transforms_ptr = transforms_ptr;
 		volley->spawn_transforms_count = bullet_count;
 		volley->spawn_colors_ptr = colors_ptr;
@@ -336,6 +337,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	// Pool miss: allocate a brand new volley.
 	++pool_misses;
 	volley = memnew(BulletVolley2D);
+	volley->gun_mask = mask_override;
 	volley->spawn_transforms_ptr = transforms_ptr;
 	volley->spawn_transforms_count = bullet_count;
 	volley->spawn_colors_ptr = colors_ptr;
@@ -376,7 +378,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_internal(const Ref<BulletVolleyDat
 	return volley;
 }
 
-BulletVolley2D *BulletFactory2D::spawn_volley_span(const Ref<BulletVolleyData2D> &spawn_data, const Transform2D *transforms, int count, const Vector2 &new_inherited_velocity_offset, uint64_t spawner_id, const Color *colors) {
+BulletVolley2D *BulletFactory2D::spawn_volley_span(const Ref<BulletVolleyData2D> &spawn_data, const Transform2D *transforms, int count, const Vector2 &new_inherited_velocity_offset, uint64_t spawner_id, const Color *colors, int64_t mask_override) {
 	// Same order as the script path: request + data fields, transforms, then
 	// the invisibility heads-up.
 	if (!validate_spawn_request("spawn_volley", spawn_data, new_inherited_velocity_offset, MAX(count, 0))) {
@@ -389,7 +391,7 @@ BulletVolley2D *BulletFactory2D::spawn_volley_span(const Ref<BulletVolleyData2D>
 	// refusal of this request, so a shot's capture stops listening.
 	SpawnReport2D::release_capture();
 	warn_if_spawn_invisible(spawn_data, "spawn_volley");
-	return spawn_volley_internal(spawn_data, new_inherited_velocity_offset, spawner_id, transforms, count, colors);
+	return spawn_volley_internal(spawn_data, new_inherited_velocity_offset, spawner_id, transforms, count, colors, mask_override);
 }
 
 bool BulletFactory2D::validate_owner_spawner_id(uint64_t spawner_id, const char *function_name) {

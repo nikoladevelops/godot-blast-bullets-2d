@@ -26,6 +26,9 @@
 		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(1, 0.45, 0.2, 1)">
 			Fill of the circle shown without art.
 		</member>
+		<member name="guns_hit_layers" type="int" setter="set_guns_hit_layers" getter="get_guns_hit_layers" default="2">
+			Replaces the hit mask of bullets and lasers fired by descendant guns, including turret guns, splits, explosions, fragments and chain hits. Include walls here if bullets should stop at them. Zero keeps each gun's data. Defaults to layer 2 on enemies and layer 1 on players. Changing this affects future shots only.
+		</member>
 		<member name="sprite_frames" type="SpriteFrames" setter="set_sprite_frames" getter="get_sprite_frames">
 			Art drawn centered at its original size. The animation uses frame durations, loop mode and the slowed actor clock. A speed of zero holds frame zero.
 		</member>

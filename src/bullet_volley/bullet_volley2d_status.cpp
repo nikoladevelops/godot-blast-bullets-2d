@@ -107,6 +107,7 @@ void BulletVolley2D::status_collect_death_explosions(int bullet_index, const Tra
 		call.explosion = explosion;
 		call.position = pose.get_origin();
 		call.rotation = pose.get_rotation();
+		call.gun_mask = gun_mask >= 0;
 		call.collision_mask = mask;
 		call.source_id = one.source_id != 0 ? one.source_id : owner_spawner_id;
 		r_out.push_back(call);
@@ -379,6 +380,7 @@ bool BulletVolley2D::dispatch_status_events() {
 				call.explosion = s.end_explosion;
 				call.position = pose.get_origin();
 				call.rotation = pose.get_rotation();
+				call.gun_mask = gun_mask >= 0;
 				call.collision_mask = (uint32_t)get_collision_mask();
 				call.source_id = ev.source_id != 0 ? ev.source_id : owner_spawner_id;
 				note_user_code();

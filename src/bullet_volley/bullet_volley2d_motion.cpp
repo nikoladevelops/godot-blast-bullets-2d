@@ -466,8 +466,9 @@ bool BulletVolley2D::speed_curve_owns_speed(int bullet_index, const char *what) 
 	if (owner == nullptr) {
 		return false;
 	}
-	if (!what)
+	if (!what) {
 		return true;
+	}
 	UtilityFunctions::push_warning(String("You are trying to set bullet ") + what + " directly while having a movement speed curve assigned " + owner + ". The curve will override any direct " + what + " changes. Set the curve to null first if you want to set " + what + " directly.");
 	return true;
 }
@@ -1158,8 +1159,9 @@ void BulletVolley2D::all_bullets_set_direction_towards_node2d(const Node2D *targ
 }
 
 void BulletVolley2D::set_bullet_texture_rotation_towards_position(int bullet_index, const Vector2 &target_position) {
-	if (!validate_bullet_index(bullet_index, "set_bullet_texture_rotation_towards_position"))
+	if (!validate_bullet_index(bullet_index, "set_bullet_texture_rotation_towards_position")) {
 		return;
+	}
 	if (!target_position.is_finite()) {
 		UtilityFunctions::push_error("set_bullet_texture_rotation_towards_position: target_position must be finite.");
 		return;
@@ -1195,8 +1197,9 @@ void BulletVolley2D::all_bullets_set_texture_rotation_towards_position(const Vec
 }
 
 void BulletVolley2D::set_bullet_texture_rotation_towards_node2d(int bullet_index, const Node2D *target_node) {
-	if (!validate_bullet_index(bullet_index, "set_bullet_texture_rotation_towards_node2d"))
+	if (!validate_bullet_index(bullet_index, "set_bullet_texture_rotation_towards_node2d")) {
 		return;
+	}
 
 	if (target_node == nullptr) {
 		UtilityFunctions::push_error("The target_node provided to set_bullet_texture_rotation_towards_node2d is null. Cannot set texture rotation towards a null node.");

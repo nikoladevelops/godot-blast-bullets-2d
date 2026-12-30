@@ -1233,6 +1233,7 @@ public:
 	virtual bool shots_ignore_despawn_bounds() const { return false; }
 	// The collision mask of what a shot fires (0 = nothing assigned):
 	// BulletFactory2D.set_time_scale_for_mask slows this spawner by it.
+	int64_t gun_mask() const;
 	virtual int64_t shot_collision_mask() const { return 0; }
 	// What a spawner's modifiers do to the pattern and the trigger: the
 	// pattern is generated (and previewed) from a changed copy of the knobs,

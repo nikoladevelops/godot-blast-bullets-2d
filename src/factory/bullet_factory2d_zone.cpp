@@ -403,7 +403,7 @@ void BulletFactory2D::zone_clear(BulletZone2D &zone, const ZoneLook2D &look, con
 	if (!user_code_freed2d(&zone, zone_id)) {
 		if (zone.get_settings().ends_lasers) {
 			for (LaserVolley2D *laser : living_lasers.in_order()) {
-				if (room > 0 && laser_listed(laser) && laser->get_laser_data().is_valid() && can_hit(zone.get_settings().can_hit_mask, laser->get_laser_data()->get_collision_mask()) && laser->touches_zone(look)) {
+				if (room > 0 && laser_listed(laser) && laser->get_laser_data().is_valid() && can_hit(zone.get_settings().can_hit_mask, laser->hit_mask()) && laser->touches_zone(look)) {
 					laser->end_laser(true); // no user code: the next tick announces it
 					++cleared;
 					--room;

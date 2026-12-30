@@ -19,7 +19,7 @@ void HitPayload2D::deal_to(BulletHurtbox2D &target, double scale, uint64_t sourc
 	target.take_hit(is_finite_real2d(dealt) ? dealt : damage, hit_statuses, scale, source_id);
 }
 
-void HitPayload2D::explode(BulletFactory2D &factory, const Vector2 &at, double rotation, double scale, uint32_t mask, uint64_t source_id) const {
+void HitPayload2D::explode(BulletFactory2D &factory, const Vector2 &at, double rotation, double scale, uint32_t mask, uint64_t source_id, bool gun_mask) const {
 	if (!at.is_finite() || !Math::is_finite(rotation)) {
 		return;
 	}
@@ -28,6 +28,7 @@ void HitPayload2D::explode(BulletFactory2D &factory, const Vector2 &at, double r
 	call.position = at;
 	call.rotation = rotation;
 	call.damage_scale = scale;
+	call.gun_mask = gun_mask;
 	call.collision_mask = mask;
 	call.source_id = source_id;
 	factory.set_off(call);

@@ -34,7 +34,7 @@ double BulletFactory2D::laser_time_factor(const LaserVolley2D &laser) const {
 		}
 	}
 	if (!mask_time_scales.empty() && laser.data.is_valid()) {
-		factor *= mask_time_factor(laser.data->get_collision_mask());
+		factor *= mask_time_factor(laser.hit_mask());
 	}
 	return Math::is_finite(factor) && factor > 0.0 ? factor : 0.0;
 }
@@ -66,7 +66,7 @@ LaserVolley2D *BulletFactory2D::spawn_laser(const Ref<LaserData2D> &data, const 
 	return spawn_laser_span(data, slots.data(), (int)slots.size(), 0, anchor_id, frame, caller, offset, anchor != nullptr && !in_tree);
 }
 
-LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset, bool anchor_frame_pending, const Vector2 &inherited_velocity, const LaserTuning2D &tuning) {
+LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, const Transform2D *transforms, int count, uint64_t owner_id, uint64_t anchor_id, const Transform2D &anchor_frame, const char *caller, const Vector2 &anchor_offset, bool anchor_frame_pending, const Vector2 &inherited_velocity, const LaserTuning2D &tuning, int64_t mask_override) {
 	if (is_factory_busy) {
 		SpawnReport2D::error(String(caller) + ": BulletFactory2D is currently busy. Ignoring the request.");
 		return nullptr;
@@ -141,6 +141,7 @@ LaserVolley2D *BulletFactory2D::spawn_laser_span(const Ref<LaserData2D> &data, c
 	// its emit guard). Never hand out a laser of a life that died there.
 	const uint64_t laser_id = (uint64_t)laser->get_instance_id();
 	const LifeWatch watch = watch_life();
+	laser->gun_mask = mask_override;
 	laser->begin_life(this, data, transforms, count, owner_id, anchor_id, anchor_frame, anchor_offset.is_finite() ? anchor_offset : Vector2(), anchor_frame_pending, inherited_velocity.is_finite() ? inherited_velocity : Vector2(), tuning);
 	if (watch.died() || ObjectDB::get_instance(ObjectID(laser_id)) != (Object *)laser || laser->is_queued_for_deletion()) {
 		return nullptr;
@@ -519,7 +520,7 @@ int BulletFactory2D::clear_active_lasers(bool fade, int64_t can_hit_mask) {
 	}
 	int n = 0;
 	for (LaserVolley2D *laser : living_lasers.in_order()) {
-		if (laser_listed(laser) && laser->phase != LaserVolley2D::PHASE_FINISHED && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask())))) {
+		if (laser_listed(laser) && laser->phase != LaserVolley2D::PHASE_FINISHED && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->hit_mask())))) {
 			laser->end_laser(fade);
 			++n;
 		}

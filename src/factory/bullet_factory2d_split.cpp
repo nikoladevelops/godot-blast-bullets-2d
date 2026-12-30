@@ -368,7 +368,7 @@ bool BulletFactory2D::flush_splits(const bool &alive) {
 		if (stopped()) {
 			return false;
 		}
-		BulletVolley2D *child = spawn_volley_span(child_data, split_pose_scratch.data(), count, inherited, r.owner_id, child_colors);
+		BulletVolley2D *child = spawn_volley_span(child_data, split_pose_scratch.data(), count, inherited, r.owner_id, child_colors, r.gun_mask);
 		if (stopped()) {
 			return false;
 		}

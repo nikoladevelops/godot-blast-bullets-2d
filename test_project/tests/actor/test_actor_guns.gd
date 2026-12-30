@@ -81,3 +81,22 @@ func test_shot_limit_holds_other_guns_in_the_same_tick() -> void:
 	await idle(4)
 	assert_eq(left.get_volleys_fired() + right.get_volleys_fired(), 1)
 	assert_eq(a.get_state(), &"Rest")
+
+
+func test_gun_mask_is_for_one_life_even_when_reused() -> void:
+	var a := BulletActor2D.new()
+	var gun := _gun(a)
+	gun.spawn_data.collision_mask = 8
+	var shots: Array[BulletVolley2D] = []
+	gun.volley_fired.connect(func(v, _n): shots.append(v))
+	add(a)
+	assert_true(gun.shoot_once())
+	assert_eq(shots[0].get_collision_mask(), 2)
+	assert_eq(gun.spawn_data.collision_mask, 8)
+	shots[0].set_collision_mask(4)
+	assert_eq(shots[0].get_collision_mask(), 4)
+	factory.clear_active_bullets()
+	a.set("guns_hit_layers", 0)
+	assert_true(gun.shoot_once())
+	assert_same(shots[1], shots[0])
+	assert_eq(shots[1].get_collision_mask(), 8)

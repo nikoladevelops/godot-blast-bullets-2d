@@ -627,7 +627,7 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 	}
 	const real_t half_width = laser_query_half_width2d(get_current_width());
 	shape_query->set_shape_rid(query_shape);
-	shape_query->set_collision_mask((uint32_t)d->collision_mask);
+	shape_query->set_collision_mask((uint32_t)hit_mask());
 	shape_query->set_collide_with_bodies(d->collide_with_bodies);
 	shape_query->set_collide_with_areas(d->collide_with_areas);
 	shape_query->set_margin(0.0);
@@ -879,7 +879,7 @@ void LaserVolley2D::fire_event(int event, const Vector2 &pos, int beam, int ring
 	if (data.is_valid() && factory != nullptr && data->hits.explodes_on(event)) {
 		const bool has_line = beam >= 0 && beam < (int)beams.size() && beams[(size_t)beam].points.size() >= 2;
 		const double angle = has_line ? (double)polyline_angle_at2d(beams[(size_t)beam].points, pos) : 0.0;
-		data->hits.explode(*factory, pos, angle, get_damage_factor(), (uint32_t)data->collision_mask, owner_spawner_id);
+		data->hits.explode(*factory, pos, angle, get_damage_factor(), (uint32_t)hit_mask(), owner_spawner_id, gun_mask >= 0);
 	}
 }
 

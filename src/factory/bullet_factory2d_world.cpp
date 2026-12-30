@@ -428,7 +428,7 @@ int BulletFactory2D::end_lasers_in_area(const char *function_name, bool circle, 
 	// end_laser runs no user code (the next tick announces and signals).
 	int n = 0;
 	for (LaserVolley2D *laser : living_lasers.in_order()) {
-		if (laser_listed(laser) && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->data->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
+		if (laser_listed(laser) && (can_hit_mask == 0 || (laser->data.is_valid() && can_hit(can_hit_mask, laser->hit_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
 			laser->end_laser(fade);
 			++n;
 		}
@@ -440,7 +440,7 @@ namespace {
 TypedArray<LaserVolley2D> lasers_in_area(const std::vector<LaserVolley2D *> &lasers, bool circle, const Vector2 &center, real_t radius, const Rect2 &normalized, int64_t can_hit_mask) {
 	TypedArray<LaserVolley2D> out;
 	for (LaserVolley2D *laser : lasers) {
-		if (BulletFactory2D::laser_listed(laser) && (can_hit_mask == 0 || (laser->get_laser_data().is_valid() && BulletFactory2D::can_hit(can_hit_mask, laser->get_laser_data()->get_collision_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
+		if (BulletFactory2D::laser_listed(laser) && (can_hit_mask == 0 || (laser->get_laser_data().is_valid() && BulletFactory2D::can_hit(can_hit_mask, laser->hit_mask()))) && laser->touches_area(circle, center, radius, normalized)) {
 			out.push_back(laser);
 		}
 	}

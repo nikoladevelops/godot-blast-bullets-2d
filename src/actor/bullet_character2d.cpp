@@ -18,6 +18,14 @@ void BulletCharacter2D::_validate_property(PropertyInfo &property) const {
 	}
 }
 
+void BulletCharacter2D::set_guns_hit_layers(int64_t value) {
+	if (value < 0 || value > UINT32_MAX) {
+		reject_property2d<BulletCharacter2D>("guns_hit_layers", "must be between 0 and 4294967295");
+	} else {
+		gun_layers = (uint32_t)value;
+	}
+}
+
 void BulletCharacter2D::set_body_radius(double value) {
 	if (!is_finite_real2d(value) || value < 0) {
 		reject_property2d<BulletCharacter2D>("body_radius", "must be a finite number >= 0");

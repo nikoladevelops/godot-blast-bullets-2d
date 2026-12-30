@@ -794,6 +794,9 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	}
 
 	const uint64_t self_id = get_instance_id();
+	if (!spawn_transforms_ptr) { // direct script enable has no gun override
+		gun_mask = -1;
+	}
 	begin_life(data, spawner_id, new_inherited_velocity_offset);
 	if (user_code_freed2d(this, self_id)) {
 		return false;
@@ -1453,7 +1456,7 @@ void BulletVolley2D::seed_motion_features(const BulletVolleyData2D &data) {
 	homing_delay_sec = (real_t)volley_data->homing_delay_sec;
 	homing_duration_sec = (real_t)volley_data->homing_duration_sec;
 	homing_lose_range_px = (real_t)volley_data->homing_lose_range_px;
-	apply_bounce_from_data(*volley_data, data.collision_mask);
+	apply_bounce_from_data(*volley_data, gun_mask < 0 ? data.collision_mask : (int)gun_mask);
 }
 
 void BulletVolley2D::on_volley_deactivated() {

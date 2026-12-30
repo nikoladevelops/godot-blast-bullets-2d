@@ -46,7 +46,7 @@ void BulletVolley2D::set_up_bullet_instances(const BulletVolleyData2D &data) {
 
 	is_life_time_infinite = data.is_life_time_infinite;
 
-	set_up_area(data.collision_layer, data.collision_mask, data.monitorable, bullet_factory != nullptr ? bullet_factory->physics_space : RID());
+	set_up_area(data.collision_layer, gun_mask < 0 ? data.collision_mask : (int)gun_mask, data.monitorable, bullet_factory != nullptr ? bullet_factory->physics_space : RID());
 	continuous_collision = data.continuous_collision;
 
 	stop_rotation_when_max_reached = data.stop_rotation_when_max_reached;

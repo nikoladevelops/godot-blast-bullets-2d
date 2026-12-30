@@ -63,7 +63,7 @@ void BulletVolley2D::set_explosion_triggers(int64_t value) {
 
 void BulletVolley2D::explode_at(const Transform2D &at) {
 	if (bullet_factory != nullptr && factory_alive()) {
-		hits.explode(*bullet_factory, at.get_origin(), at.get_rotation(), hits.damage_scale, (uint32_t)get_collision_mask(), owner_spawner_id);
+		hits.explode(*bullet_factory, at.get_origin(), at.get_rotation(), hits.damage_scale, (uint32_t)get_collision_mask(), owner_spawner_id, gun_mask >= 0);
 	}
 }
 

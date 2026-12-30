@@ -227,6 +227,8 @@ public:
 	int get_beam_count() const { return (int)beams.size(); }
 	LaserPhase get_phase() const { return phase; }
 	double get_phase_time() const { return phase_time; }
+	int64_t gun_mask = -1;
+	int64_t hit_mask() const { return gun_mask >= 0 ? gun_mask : data->get_collision_mask(); }
 	Ref<LaserData2D> get_laser_data() const { return data; }
 	int get_life_id() const { return (int)life_id; }
 	// What the shot handed to this laser (its spawner's motion times the
