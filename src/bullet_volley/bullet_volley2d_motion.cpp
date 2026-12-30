@@ -71,6 +71,9 @@ _ALWAYS_INLINE_ BulletCurvesData2D *BulletVolley2D::find_bullet_curves_data_ptr(
 }
 
 void BulletVolley2D::bullet_set_velocity(int bullet_index, const Vector2 &new_velocity) {
+	apply_velocity(bullet_index, new_velocity, false);
+}
+void BulletVolley2D::apply_velocity(int bullet_index, const Vector2 &new_velocity, bool push) {
 	if (!validate_bullet_index(bullet_index, "bullet_set_velocity")) {
 		return;
 	}
@@ -89,7 +92,8 @@ void BulletVolley2D::bullet_set_velocity(int bullet_index, const Vector2 &new_ve
 		return;
 	}
 
-	if (speed_curve_owns_speed(bullet_index, "velocity")) {
+	const bool keep_speed = speed_curve_owns_speed(bullet_index, push ? nullptr : "velocity");
+	if (keep_speed && !push) {
 		return;
 	}
 
@@ -109,9 +113,14 @@ void BulletVolley2D::bullet_set_velocity(int bullet_index, const Vector2 &new_ve
 		return;
 	}
 	if (new_speed > 0.0001) {
-		all_cached_direction[bullet_index] = without_offset / new_speed;
+		// With a negative curve speed the heading points against the flight.
+		all_cached_direction[bullet_index] = without_offset / (keep_speed && all_cached_speed[bullet_index] < 0 ? -new_speed : new_speed);
 	}
 
+	if (keep_speed) {
+		refresh_cached_velocity(bullet_index);
+		return;
+	}
 	all_cached_speed[bullet_index] = new_speed;
 	// max_speed <= 0 is unlimited (bullet_accelerate_speed): only a cap rises.
 	if (all_cached_max_speed[bullet_index] > 0.0 && all_cached_max_speed[bullet_index] < new_speed) {
@@ -457,6 +466,8 @@ bool BulletVolley2D::speed_curve_owns_speed(int bullet_index, const char *what) 
 	if (owner == nullptr) {
 		return false;
 	}
+	if (!what)
+		return true;
 	UtilityFunctions::push_warning(String("You are trying to set bullet ") + what + " directly while having a movement speed curve assigned " + owner + ". The curve will override any direct " + what + " changes. Set the curve to null first if you want to set " + what + " directly.");
 	return true;
 }

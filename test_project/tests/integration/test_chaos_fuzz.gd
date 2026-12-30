@@ -84,7 +84,6 @@ var weapon_rng := RandomNumberGenerator.new() # the same
 var combat_rng := RandomNumberGenerator.new()
 var boxes: Array = []
 var combat_busy := false
-var pushes: Array[WeakRef] = []
 var debug_rng := RandomNumberGenerator.new() # the same
 var sorted_world: Node2D
 var escort_settings: Array = []
@@ -1015,8 +1014,6 @@ func _operate_combat(inside := false) -> void:
 		blast.bullet_response = r.randi_range(0, 3) as BulletExplosion2D.BulletResponse
 		blast.fragments = H.make_volley_data(1, 150.0, 0.4)
 		blast.fragment_count = 3
-		if blast.bullet_response == BulletExplosion2D.BULLETS_PUSH_AWAY:
-			pushes.append(weakref(blast))
 		factory.explode(blast, at)
 	elif op == 9:
 		factory.give_status_in_circle(at, 120.0, status)
@@ -1751,16 +1748,9 @@ func _step_errors() -> Array:
 			continue
 		err.handled = true
 		var text := str(err.code)
-		# A blast pushes through bullet_set_velocity. A shared speed curve
-		# owns that write (test_spawner_live_volleys).
-		if not pushes.is_empty() and err.is_push_warning() and text.begins_with("You are trying to set bullet velocity directly while having a movement speed curve assigned to the shared curves data."):
-			continue
 		if err.is_push_warning() and WARNING_OK.any(func(w): return text.to_lower().contains(w)):
 			continue
 		out.append(text)
-	# A paused factory can keep the blast until wind-down. Forget it
-	# after checking the step that released the queue's last reference.
-	pushes = pushes.filter(func(w): return w.get_ref() != null)
 	return out
 
 
@@ -1811,7 +1801,6 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	debug_rng.seed = chaos_seed
 	combat_rng.seed = chaos_seed
 	boxes.clear()
-	pushes.clear()
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()

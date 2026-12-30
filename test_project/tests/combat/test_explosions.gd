@@ -238,3 +238,30 @@ func test_a_crowd_is_hit_once_each() -> void:
 	factory.explode(_blast(), Vector2.ZERO)
 	await idle(1)
 	assert_eq(crowd.filter(func(h: BulletHurtbox2D) -> bool: return h.health == 90.0).size(), 300, "every one, once")
+
+
+func test_push_turns_a_curve_driven_bullet(individual = use_parameters([false, true])) -> void:
+	var data := H.make_volley_data(1, 50.0, 5.0)
+	data.transforms = H.transforms_at([Vector2(0, 20)])
+	var v := factory.spawn_volley(data)
+	var curves := BulletCurvesData2D.new()
+	var flat := Curve.new()
+	flat.max_value = 100.0
+	flat.add_point(Vector2(0, 50))
+	flat.add_point(Vector2(1, 50))
+	curves.movement_speed_curve = flat
+	if individual:
+		v.bullet_set_curves_data(0, curves)
+	else:
+		v.set_shared_bullet_curves_data(curves)
+	await idle(2)
+	var before := v.get_bullet_velocity(0)
+	var e := _blast(0.0)
+	e.bullet_response = BulletExplosion2D.BULLETS_PUSH_AWAY
+	e.push_speed = 400.0
+	factory.explode(e, Vector2.ZERO)
+	await idle(1)
+	var after := v.get_bullet_velocity(0)
+	assert_gt(after.y, before.y, "pushed away from the center")
+	assert_almost_eq(after.length(), before.length(), 0.001, "the curve keeps control")
+	expect_no_errors("a push is not a direct speed edit")

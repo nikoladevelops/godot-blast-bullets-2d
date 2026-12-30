@@ -276,7 +276,7 @@ void BulletFactory2D::push_bullets(const Vector2 &center, double radius, double 
 			const Vector2 out = away > 0.001 ? way / (real_t)away : Vector2::from_angle((real_t)(CosmeticRng2D::randf() * Math::TAU));
 			const Vector2 velocity = volley->get_bullet_velocity(index) + out * (real_t)(speed * share);
 			if (velocity.is_finite()) {
-				volley->bullet_set_velocity(index, velocity);
+				volley->apply_velocity(index, velocity, true);
 			}
 		}
 	}
