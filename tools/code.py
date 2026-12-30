@@ -9,6 +9,7 @@ Works from the current directory. Prints at most 260 lines; the rest is named.
 """
 import re
 import sys
+from pathlib import Path
 
 LIMIT = 260
 
@@ -50,7 +51,7 @@ def blocks(lines, gd):
 if len(sys.argv) < 2:
     sys.exit(__doc__)
 path = sys.argv[1]
-lines = open(path, encoding="utf-8").read().split("\n")
+lines = Path(path).read_text(encoding="utf-8").split("\n")
 wanted = sys.argv[2:]
 every = blocks(lines, path.endswith(".gd"))
 if not wanted:
