@@ -83,7 +83,13 @@ Rules and facts:
   then `tools/update_shaders.py` (a test compares). Traps: a uniform group named
   like a macro makes Godot drop the whole include ("Unknown character #");
   `get_shader_uniform_list` leaves out samplers that have a default texture.
-- `tools/showcase/status_own_materials.gd` (window, both renderers) measures
+- Godot takes a uniform for every local of the same name, above and below it, and
+  only a real compile (a window) says so. So `shader_with_private_names2d`
+  (`look/look_own_code2d.cpp`) writes the include and all shaders with own code:
+  locals, parameters and struct members become `bb_l_...`; write plain names in
+  the source. A new struct type needs its name in `TYPES` there.
+- `tools/showcase/status_own_materials.gd` (window, both renderers; its shader has
+  uniforms of all common names, look for SHADER ERROR in the output) measures
   every preset against the plain sprite: include within 0.2 of 255 (Glitch 9:
   it cannot read the picture beside the spot), on top within 1.2 (Ghost, Acid
   and Glitch more: nothing on top makes what is below transparent).

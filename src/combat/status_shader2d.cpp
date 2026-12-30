@@ -644,12 +644,11 @@ String status_include_code2d() {
 	String transfer = TRANSFER;
 	const int64_t from = transfer.find("uniform vec4 bb_mid"); // (up in the group)
 	transfer = transfer.substr(0, from) + transfer.substr(transfer.find("\n", from) + 1);
-	String code = INCLUDE_HEAD;
-	code += transfer;
+	String code = transfer;
 	for (const char *part : { SURFACES, GLITCH, CHOOSE, INCLUDE_PAINT }) {
 		code += part;
 	}
-	return code;
+	return INCLUDE_HEAD + shader_with_private_names2d(code);
 }
 
 String status_shader_code2d(bool shell, const std::vector<String> &own) {
@@ -666,7 +665,7 @@ String status_shader_code2d(bool shell, const std::vector<String> &own) {
 		head += part;
 	}
 	if (!own.empty()) {
-		const String users = status_own_code_text2d(own, rest);
+		const String users = status_own_code_text2d(own, head, rest);
 		return code + head + users + rest;
 	}
 	return code + head + rest;

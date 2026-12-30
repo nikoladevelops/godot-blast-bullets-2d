@@ -133,6 +133,11 @@ func test_code_may_use_any_name() -> void:
 	text += DISC.replace("heat = length(spot)", "heat = length(spot) + " + sum)
 	var volley := _fire(_look([_body(LookLayer2D.PICTURE_OWN_SHADER, _code(text)), LookTail2D.new(), LookParticles2D.new(), LookSatellites2D.new()]))
 	assert_has(_uniforms(volley), "size", "it compiled with all of them")
+	# Godot takes a uniform for every local of its name, also for one in a function above it.
+	var above := _material(probe).shader.code
+	above = RegEx.create_from_string("//[^\\n]*").sub(above.left(above.find("#define look_picture ")), "", true)
+	var open := RegEx.create_from_string("\\b(?:float|int|bool|[iu]?vec[234]|BbPath)\\s+(?!bb_|BB_|look_)(\\w+)").search_all(above).map(func(m: RegExMatch) -> String: return m.get_string(1))
+	assert_eq(open, [], "the part above the user's code")
 	expect_no_errors()
 
 

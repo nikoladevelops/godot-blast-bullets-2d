@@ -79,6 +79,35 @@ func test_the_shipped_include_is_the_code_of_the_plugin() -> void:
 	assert_true("bb_mid" in names and "mine" in names, "it compiles in a shader of the game: %s" % [names])
 
 
+## Godot takes a uniform for every local of its name, above and below it: without an error in a
+## headless run (tools/showcase/status_own_materials.gd compiles these names in a window).
+func test_no_name_of_the_plugin_can_be_a_uniform_of_the_game() -> void:
+	var declared := "\\b(?:float|u?int|bool|[iub]?vec[234]|mat[234]|sampler2D|Bb\\w+)\\s+(\\w+)"
+	assert_eq(_open_names(BulletStatus2D.debug_get_shader_include(), declared), [], "the include")
+	assert_eq(_open_names(BulletStatus2D.debug_get_shader_include(), "#define \\w+\\((\\w+)"), [], "its macros")
+	var own := _status(BulletStatus2D.SURFACE_OWN_SHADER, &"own")
+	own.surface_shader = ShaderInclude.new()
+	own.surface_shader.code = "uniform float heat = 1.0;\nvec4 status_surface(vec4 color, vec2 spot, float time, float amount) { return color * heat; }"
+	var body := _sprite()
+	_box(body).add_status(own)
+	await idle(2)
+	var code: String = (body.material as ShaderMaterial).shader.code
+	assert_string_contains(code, "uniform float heat")
+	assert_eq(_open_names(code, declared), ["amount", "color", "heat", "spot", "status_surface", "time"], "only the names of the user's code")
+
+
+func _open_names(code: String, pattern: String) -> Array:
+	var found := {}
+	code = RegEx.create_from_string("//[^\n]*").sub(code, "", true)
+	for one in RegEx.create_from_string(pattern).search_all(code):
+		var title := one.get_string(1)
+		if not (title.to_lower().begins_with("bb_") or title in ["look_noise", "look_turned"]):
+			found[title] = true
+	var names := found.keys()
+	names.sort()
+	return names
+
+
 func test_a_shader_that_calls_it_gets_the_numbers_of_its_own_sprite() -> void:
 	var shared := _material(_calling)
 	var burns := _sprite(shared)

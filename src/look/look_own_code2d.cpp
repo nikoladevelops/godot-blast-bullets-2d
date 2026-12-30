@@ -146,16 +146,27 @@ std::string kept_apart(const std::string &raw, const std::string &mark, const st
 	return before + out + after;
 }
 
-// Renames every variable and parameter `code` declares.
+// Gives every variable, parameter, struct member and function `code` declares a
+// name nobody else has. Not renamed: what begins with bb_ / BB_ (ours already)
+// and look_ (functions we lend to the users' code).
 std::string with_private_names(const std::string &code) {
-	static const char *const TYPES[] = { "float", "int", "uint", "bool", "vec2", "vec3", "vec4", "ivec2", "ivec4", "uvec4" };
+	static const char *const TYPES[] = { "float", "int", "uint", "bool", "vec2", "vec3", "vec4", "ivec2", "ivec4", "uvec4", "BbSpot", "BbPath" };
+	const auto is_open = [](const std::string &word) {
+		return word.compare(0, 3, "bb_") == 0 || word.compare(0, 3, "BB_") == 0 || word.compare(0, 5, "look_") == 0;
+	};
 	std::set<std::string> declared;
+	std::set<std::string> structs; // variables with members of ours: ".a" of anything else is a color's
 	std::string out;
 	for (const bool collecting : { true, false }) {
 		std::string before; // the word before this one, while only spaces lie between
+		std::string last; // the word before this one, whatever lies between
 		for (size_t i = 0; i < code.size();) {
 			if (code.compare(i, 2, "//") == 0) {
-				i = std::min(code.find('\n', i), code.size());
+				const size_t end = std::min(code.find('\n', i), code.size());
+				if (!collecting) {
+					out.append(code, i, end - i);
+				}
+				i = end;
 			} else if (!in_a_name(code[i])) {
 				if (code[i] != ' ') {
 					before.clear();
@@ -170,20 +181,35 @@ std::string with_private_names(const std::string &code) {
 					++end;
 				}
 				const std::string word = code.substr(i, end - i);
-				const bool is_member = i > 0 && code[i - 1] == '.';
 				if (collecting) {
-					if (std::find(std::begin(TYPES), std::end(TYPES), before) != std::end(TYPES) && word.compare(0, 3, "bb_") != 0) {
+					if (std::find(std::begin(TYPES), std::end(TYPES), before) != std::end(TYPES) && !is_open(word)) {
 						declared.insert(word);
+						if (before.compare(0, 2, "Bb") == 0) {
+							structs.insert(word);
+						}
 					}
 				} else {
-					out += !is_member && declared.count(word) != 0 ? "bb_l_" + word : word;
+					const bool is_swizzle = i > 0 && code[i - 1] == '.' && structs.count(last) == 0;
+					out += !is_swizzle && declared.count(word) != 0 ? "bb_l_" + word : word;
 				}
 				before = word;
+				last = word;
 				i = end;
 			}
 		}
 	}
 	return out;
+}
+
+// Both parts of a shader of ours, with the users' code between them: Godot
+// takes a uniform for every local of its name, also in functions above it.
+void make_private(String &head, String &rest) {
+	const std::string first = head.utf8().get_data();
+	const std::string border = "\n//=\n";
+	const std::string all = with_private_names(first + border + rest.utf8().get_data());
+	const size_t at = all.find(border);
+	head = String::utf8(all.substr(0, at).c_str());
+	rest = String::utf8(all.substr(at + border.size()).c_str());
 }
 
 } // namespace
@@ -193,7 +219,11 @@ bool look_code_defines2d(const String &code, const char *function) {
 	return defines(code.utf8().get_data(), function, seen);
 }
 
-String look_own_code_text2d(const LookOwnCode2D &own, String &rest) {
+String shader_with_private_names2d(const String &code) {
+	return String::utf8(with_private_names(code.utf8().get_data()).c_str());
+}
+
+String look_own_code_text2d(const LookOwnCode2D &own, String &head, String &rest) {
 	std::string text;
 	std::string choice;
 	std::set<std::string> uniforms;
@@ -208,11 +238,11 @@ String look_own_code_text2d(const LookOwnCode2D &own, String &rest) {
 	if (!own.pictures.empty()) {
 		text += "vec4 bb_own_picture(int bb_which, vec2 bb_p, float bb_time, float bb_seed, inout float bb_heat) {\n" + choice + "\treturn vec4(1.0);\n}\n";
 	}
-	rest = String::utf8(with_private_names(rest.utf8().get_data()).c_str());
+	make_private(head, rest);
 	return String::utf8(text.c_str());
 }
 
-String status_own_code_text2d(const std::vector<String> &surfaces, String &rest) {
+String status_own_code_text2d(const std::vector<String> &surfaces, String &head, String &rest) {
 	std::string text;
 	std::string choice;
 	std::set<std::string> uniforms;
@@ -222,7 +252,7 @@ String status_own_code_text2d(const std::vector<String> &surfaces, String &rest)
 		choice += "\tif (bb_which == " + std::to_string(k) + ") { return bb_" + mark + "_status_surface(bb_base, bb_p, bb_time, bb_amount); }\n";
 	}
 	text += "vec4 bb_own_surface(int bb_which, vec4 bb_base, vec2 bb_p, float bb_time, float bb_amount) {\n" + choice + "\treturn bb_base;\n}\n";
-	rest = String::utf8(with_private_names(rest.utf8().get_data()).c_str());
+	make_private(head, rest);
 	return String::utf8(text.c_str());
 }
 

@@ -8,6 +8,8 @@ extends "../tool_tree.gd"
 
 const CELL := 150
 const INCLUDE := "#include \"res://addons/blastbullets2d/shaders/status_surface.gdshaderinc\"\n"
+## Uniforms of a game may have any name: Godot takes them for locals of that name, wherever they stand.
+const NAMES: Array[String] = ["flash", "heat", "glow", "edge", "keep", "color", "given", "region", "count", "first", "second", "what", "spot", "span", "size", "speed", "time", "seed", "light", "spread", "uv", "px", "p", "a", "b", "at", "base", "turn", "wave", "pulse", "rim", "tone", "shine", "noise", "strength", "amount", "weight", "alpha", "scale", "angle", "cell", "band", "beat", "roll", "painted", "state"]
 const RIM := "\tfloat wave = sin(UV.y * 40.0 + TIME * 4.0) * 0.012;\n\tCOLOR = texture(TEXTURE, UV + vec2(wave, 0.0));\n\tCOLOR.rgb = mix(COLOR.rgb, vec3(0.2, 1.0, 0.9), 0.3 + 0.3 * step(0.8, fract(UV.y * 8.0 + TIME)));\n"
 
 var _factory: BulletFactory2D
@@ -93,7 +95,12 @@ func _run() -> void:
 	seen.save_png("%s/own_materials-%s.png" % [out, method])
 	_wash()
 
-	var same := _shader(INCLUDE + "void fragment() { COLOR = bb_status(COLOR, UV); }\n")
+	var taken := ""
+	var used := "0.0"
+	for i in NAMES.size(): # (instance uniforms: only 7 are left beside those of the include)
+		taken += "%suniform float %s = 0.9;\n" % ["instance " if i < 7 else "", NAMES[i]]
+		used += " + " + NAMES[i]
+	var same := _shader(taken + INCLUDE + "void fragment() { COLOR = bb_status(COLOR, UV); COLOR.a += min(%s, 0.0); }\n" % used)
 	var same_deaf := _shader("void fragment() { COLOR = COLOR; }\n")
 	var wrong := 0
 	for preset in 19:

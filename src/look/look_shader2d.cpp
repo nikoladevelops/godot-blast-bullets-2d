@@ -825,11 +825,12 @@ String look_shader_code2d(const LookFeatures2D &features, const LookOwnCode2D &o
 	for (const char *part : { VERTEX_START, VERTEX_TAIL, VERTEX_PARTICLES, VERTEX_REST, PICTURES, FRAGMENT }) {
 		rest += part;
 	}
-	code += HEAD;
+	String head = HEAD;
+	String users;
 	if (!own.is_empty()) {
-		code += look_own_code_text2d(own, rest);
+		users = look_own_code_text2d(own, head, rest);
 	}
-	return code + rest;
+	return code + head + users + rest;
 }
 
 } // namespace BlastBullets2D

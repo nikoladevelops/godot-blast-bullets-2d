@@ -26,12 +26,16 @@ struct LookOwnCode2D {
 // Whether the code, or a file it includes, has a function of that name.
 bool look_code_defines2d(const godot::String &code, const char *function);
 
-// The users' part of the shader. `rest`, the plugin's part that follows it,
-// gets names nobody else has: a uniform called "size" is everybody's idea.
-godot::String look_own_code_text2d(const LookOwnCode2D &own, godot::String &rest);
+// Shader code of the plugin whose every name begins with bb_: a uniform called
+// "size" is everybody's idea, and Godot takes it for a local of that name too.
+godot::String shader_with_private_names2d(const godot::String &code);
+
+// The users' part of the shader. `head` and `rest`, the plugin's parts before
+// and behind it, get private names (see above).
+godot::String look_own_code_text2d(const LookOwnCode2D &own, godot::String &head, godot::String &rest);
 
 // The same for the surfaces of statuses (BulletStatus2D.surface_shader):
 //   vec4 status_surface(vec4 color, vec2 spot, float time, float amount)
-godot::String status_own_code_text2d(const std::vector<godot::String> &surfaces, godot::String &rest);
+godot::String status_own_code_text2d(const std::vector<godot::String> &surfaces, godot::String &head, godot::String &rest);
 
 } // namespace BlastBullets2D
