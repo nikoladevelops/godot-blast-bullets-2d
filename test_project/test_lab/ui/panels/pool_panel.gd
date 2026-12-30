@@ -83,13 +83,13 @@ func _volley_pools() -> String:
 	var pools := _factory.debug_get_bullets_pool_info()
 	for key: VolleyPoolKey2D in pools:
 		var shape: String = SHAPE_NAMES.get(key.shape_type, "others")
-		lines.append("\n%d x %d %s" % [pools[key], key.amount_bullets, shape])
-	return "".join(lines) if not lines.is_empty() else "-"
+		lines.append("%d x %d %s" % [pools[key], key.amount_bullets, shape])
+	return "\n".join(lines) if not lines.is_empty() else "-"
 
 
 func _attachment_pools() -> String:
 	var lines := PackedStringArray()
 	var pools := _factory.debug_get_attachments_pool_info()
 	for scene in pools:
-		lines.append("\n%d x %s" % [pools[scene], str(scene).get_file().get_basename()])
-	return "".join(lines) if not lines.is_empty() else "-"
+		lines.append("%d x %s" % [pools[scene], str(scene).get_file().get_basename()])
+	return "\n".join(lines) if not lines.is_empty() else "-"
