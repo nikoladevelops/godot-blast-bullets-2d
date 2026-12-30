@@ -48,12 +48,11 @@
 [ext_resource type="AudioStream" uid="uid://8g7wanppnm45" path="res://shared/sound/enemy_hit_03.wav" id="snd_hit_03"]
 [ext_resource type="AudioStream" uid="uid://c3elq2p4ylw1r" path="res://shared/sound/enemy_hit_04.wav" id="snd_hit_04"]
 [ext_resource type="AudioStream" uid="uid://d28rup8ndjhhh" path="res://shared/sound/player_hurt_01.wav" id="snd_hit_05"]
-[ext_resource type="AudioStream" uid="uid://bugrgx1lm0yux" path="res://shared/sound/laser_fire_01.wav" id="snd_laser_fire_01"]
-[ext_resource type="AudioStream" uid="uid://cmteocsp6nrne" path="res://shared/sound/laser_fire_02.wav" id="snd_laser_fire_02"]
-[ext_resource type="AudioStream" uid="uid://dx77v70tg7m0i" path="res://shared/sound/laser_fire_03.wav" id="snd_laser_fire_03"]
-[ext_resource type="AudioStream" uid="uid://dldbhcmfm14hr" path="res://shared/sound/laser_fire_04.wav" id="snd_laser_fire_04"]
-[ext_resource type="AudioStream" uid="uid://c71j5i62ihhcy" path="res://shared/sound/laser_fire_05.wav" id="snd_laser_fire_05"]
-[ext_resource type="AudioStream" uid="uid://q41dpcwa1tn7" path="res://shared/sound/laser_fire_06.wav" id="snd_laser_fire_06"]
+[ext_resource type="AudioStream" uid="uid://b3fdvyxv3kk8u" path="res://shared/sound/energy/laser_1.wav" id="snd_laser_fire_01"]
+[ext_resource type="AudioStream" uid="uid://ci1a7hx7q3pcw" path="res://shared/sound/energy/laser_2.wav" id="snd_laser_fire_02"]
+[ext_resource type="AudioStream" uid="uid://dfhtwlt8n3mew" path="res://shared/sound/energy/laser_3.wav" id="snd_laser_fire_03"]
+[ext_resource type="AudioStream" uid="uid://t12q1huo1way" path="res://shared/sound/energy/laser_4.wav" id="snd_laser_fire_04"]
+[ext_resource type="AudioStream" uid="uid://o58tn0v6jipo" path="res://shared/sound/energy/laser_5.wav" id="snd_laser_fire_05"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_jbfhk"]
 animations = [{
@@ -179,9 +178,9 @@ wall_impact_look = SubResource("LaserSpriteLook2D_3oxbl")
 
 [sub_resource type="LaserSoundData2D" id="LaserSoundData2D_fire"]
 trigger = 3
-streams = [ExtResource("snd_laser_fire_01"), ExtResource("snd_laser_fire_02"), ExtResource("snd_laser_fire_03"), ExtResource("snd_laser_fire_04"), ExtResource("snd_laser_fire_05"), ExtResource("snd_laser_fire_06")]
+streams = [ExtResource("snd_laser_fire_01"), ExtResource("snd_laser_fire_02"), ExtResource("snd_laser_fire_03"), ExtResource("snd_laser_fire_04"), ExtResource("snd_laser_fire_05")]
 stream_mode = 3
-volume_db = -8.0
+volume_db = -7.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_jbfhk"]
 radius = 50.0

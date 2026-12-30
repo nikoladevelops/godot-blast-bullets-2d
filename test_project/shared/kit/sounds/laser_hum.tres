@@ -1,11 +1,11 @@
 [gd_resource type="LaserSoundData2D" format=3 uid="uid://ksg50vnq4n87"]
 
-[ext_resource type="AudioStream" uid="uid://i4qbv6vm1wk3" path="res://shared/sound/game/laser_hum.wav" id="1_yp4bm"]
+[ext_resource type="AudioStream" uid="uid://cmc7l7mhk8mtr" path="res://shared/sound/energy/hum.wav" id="1"]
 
 [resource]
 trigger = 3
-streams = [ExtResource("1_yp4bm")]
-volume_db = -18.0
+streams = [ExtResource("1")]
+volume_db = -15.0
 random_volume_offset_db = 1.0
 max_voices = 3
 fade_out_sec = 0.15

@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://i4qbv6vm1wk3"
-path="res://.godot/imported/laser_hum.wav-a50a021c031fe5ed0c465f29cfa0cd58.sample"
+uid="uid://cmc7l7mhk8mtr"
+path="res://.godot/imported/hum.wav-81376cd24173e27f38b2dcdc7e2c9e4e.sample"
 
 [deps]
 
-source_file="res://shared/sound/game/laser_hum.wav"
-dest_files=["res://.godot/imported/laser_hum.wav-a50a021c031fe5ed0c465f29cfa0cd58.sample"]
+source_file="res://shared/sound/energy/hum.wav"
+dest_files=["res://.godot/imported/hum.wav-81376cd24173e27f38b2dcdc7e2c9e4e.sample"]
 
 [params]
 

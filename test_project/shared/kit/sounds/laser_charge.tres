@@ -1,11 +1,13 @@
 [gd_resource type="LaserSoundData2D" format=3 uid="uid://bw4qbchxunls0"]
 
-[ext_resource type="AudioStream" uid="uid://c0cmt0rrfi7e6" path="res://shared/sound/game/laser_charge.wav" id="1_w52bq"]
+[ext_resource type="AudioStream" uid="uid://sc0m3runvd34" path="res://shared/sound/energy/charge_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://bcx5fk5r81htm" path="res://shared/sound/energy/charge_2.wav" id="2"]
 
 [resource]
 trigger = 2
-streams = [ExtResource("1_w52bq")]
-volume_db = -12.0
+streams = [ExtResource("1"), ExtResource("2")]
+stream_mode = 3
+volume_db = -10.0
 random_pitch = 1.04
 random_volume_offset_db = 1.0
 max_voices = 3

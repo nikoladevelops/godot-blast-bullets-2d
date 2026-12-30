@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="e6"]
 [ext_resource type="Texture2D" uid="uid://8fjmsbnnktpu" path="res://shared/art/towers/tesla_3.png" id="e7"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="e8"]
+[ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/thunder.tres" id="e8b"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
 
@@ -45,7 +46,7 @@ lightning = SubResource("looks")
 script = ExtResource("e1")
 looks = SubResource("looks")
 strike = SubResource("strike")
-thunder = ExtResource("e8")
+thunder = ExtResource("e8b")
 title = "19  Lightning"
 tip = "Watch the arc jump from tank to tank.
 Click anywhere: a strike comes down there."

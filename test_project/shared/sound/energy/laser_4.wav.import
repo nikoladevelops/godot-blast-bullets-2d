@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://b7rr02ww7tnct"
-path="res://.godot/imported/laser_fire.wav-63b3f0bb7715e81dc00968ad7536e708.sample"
+uid="uid://t12q1huo1way"
+path="res://.godot/imported/laser_4.wav-4c89ca60504df7c2b1a4ae4636b802be.sample"
 
 [deps]
 
-source_file="res://shared/sound/laser_fire.wav"
-dest_files=["res://.godot/imported/laser_fire.wav-63b3f0bb7715e81dc00968ad7536e708.sample"]
+source_file="res://shared/sound/energy/laser_4.wav"
+dest_files=["res://.godot/imported/laser_4.wav-4c89ca60504df7c2b1a4ae4636b802be.sample"]
 
 [params]
 
