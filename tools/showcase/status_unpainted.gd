@@ -70,6 +70,27 @@ func _run() -> void:
 							changed += 1
 			print("PIXELS hdr=", hdr, " half=", half, " at zero=", at_zero, " changed=", changed, "/", untouched)
 			wrong += at_zero + changed + int(untouched == 0 or untouched == 128 * 128)
+		# Opaque white under a green tint. The red highlight should fall
+		# continuously to zero, including the first 5% of paint.
+		sprite.modulate = glow
+		s.surface_color = Color.GREEN
+		s.surface_cover = 1.0
+		var previous := before.get_pixel(96, 96).r
+		# A 2.0 highlight drops by 0.1 per step in sRGB. Allow one
+		# quantization level and scale the bound for linear HDR.
+		var limit := previous * 0.1 + 1.0 / 255.0
+		var peak := 0.0
+		for step in 21:
+			s.surface_strength = step / 20.0
+			for i in 3:
+				await physics_frame
+			var frame := await _picture()
+			var red := frame.get_pixel(96, 96).r
+			peak = maxf(peak, absf(previous - red))
+			wrong += int(red > previous + 0.005)
+			previous = red
+		print("PIXELS tint hdr=", hdr, " largest step=", peak, " end=", previous)
+		wrong += int(peak > limit or previous > 0.01)
 		sprite.free()
 	print("PIXELS unpainted errors ", wrong)
 	quit(int(wrong > 0))

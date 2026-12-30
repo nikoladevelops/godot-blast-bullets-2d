@@ -400,6 +400,7 @@ void fragment() {
 	vec2 uv = (UV - region.xy) / span;
 	vec4 unpainted = vec4(bb_display(COLOR.rgb), COLOR.a);
 	vec4 color = unpainted;
+	float keep = 1.0;
 	float solid = texture(TEXTURE, UV).a;
 	// The outline: how much of a small ring around this spot is empty.
 	float empty = 0.0;
@@ -432,13 +433,17 @@ void fragment() {
 		// These spread in a way of their own.
 		bool whole = what == 17 || what == 14 || what == 15 || what == 13;
 		float there = whole ? (what == 17 ? 1.0 : spread) : bb_spread(at.p, at.seed, spread);
-		color = mix(color, painted, there * bb_first[k].a);
+		float weight = there * bb_first[k].a;
+		keep *= 1.0 - weight;
+		color = mix(color, painted, weight);
 	}
 	color.rgb = mix(color.rgb, bb_flash.rgb, bb_flash.a);
-	// The paint transfer adjusts translucent edges and highlights. Leave
-	// the original texture and modulation untouched outside the paint.
-	if (color != unpainted) {
-		COLOR = vec4(bb_output(color.rgb, color.a), color.a);
+	keep *= 1.0 - bb_flash.a;
+	// Only the painted share should pay the transfer's adjustment for
+	// coverage and HDR highlights. Leave untouched pixels bit exact.
+	if (keep < 1.0) {
+		vec3 correction = COLOR.rgb - bb_output(unpainted.rgb, unpainted.a);
+		COLOR = vec4(bb_output(color.rgb, color.a) + keep * correction, color.a);
 	}
 }
 )glsl";
