@@ -121,3 +121,42 @@ func test_configuration_and_refusals() -> void:
 	a.speed = INF
 	expect_error("BulletActor2D: speed must be a finite number >= 0, keeping the old value.")
 	assert_eq(a.speed, 60.0)
+
+
+func test_navigation_routes_around_a_wall_and_retries_after_map_sync() -> void:
+	var prey := _prey(Vector2(100, 0))
+	var a := _moving(ActorState2D.MOVE_NAVIGATE)
+	a.speed = 180
+	var state := a.get_child(0) as ActorState2D
+	state.repath_sec = 0.1
+	state.navigation_layers = 2
+	state.arrive_distance = 1.0
+	await idle(10)
+	assert_eq(a.position, Vector2.ZERO)
+	var region := NavigationRegion2D.new()
+	var poly := NavigationPolygon.new()
+	poly.vertices = PackedVector2Array([
+		Vector2(-10,-10), Vector2(30,-10), Vector2(30,40), Vector2(30,60),
+		Vector2(-10,60), Vector2(70,40), Vector2(70,60), Vector2(70,-10),
+		Vector2(110,-10), Vector2(110,60), Vector2(140,-10), Vector2(160,-10),
+		Vector2(160,10), Vector2(140,10)])
+	for indices in [[0,1,2,3,4], [2,5,6,3], [7,8,9,6,5], [10,11,12,13]]:
+		poly.add_polygon(PackedInt32Array(indices))
+	region.navigation_polygon = poly
+	region.navigation_layers = 2
+	prey.position.x = 150
+	add(region)
+	await idle(15)
+	assert_eq(a.position, Vector2.ZERO)
+	prey.position.x = 100
+	var went_around := false
+	for i in 90:
+		await idle(1)
+		if a.position.x > 30 and a.position.x < 70:
+			went_around = true
+			assert_gte(a.position.y, 39.99)
+		if a.get_state() == &"Stop":
+			break
+	assert_true(went_around)
+	assert_lte(a.position.distance_to(prey.position), 1.0)
+	assert_eq(a.get_state(), &"Stop")

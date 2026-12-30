@@ -18,6 +18,8 @@ class ActorState2D : public Node2D {
 		Ref<BulletStatus2D> entry_status;
 		Ref<BulletExplosion2D> entry_explosion;
 		Ref<BulletSoundData2D> entry_sound;
+		uint32_t navigation_layers = 1;
+		double repath_sec = 0.25, arrive_distance = 4;
 		int move = 0, path_mode = 0, next = 0;
 		double speed_scale = 1, radius = 120, pause_sec = 0.5, min_distance = 80, max_distance = 160, distance = 200, windup_sec = 0;
 		bool clockwise = true, teleport = false, guns_wait_for_windup = true;
@@ -53,7 +55,8 @@ public:
 		MOVE_KEEP_DISTANCE,
 		MOVE_ORBIT,
 		MOVE_DASH,
-		MOVE_RETURN };
+		MOVE_RETURN,
+		MOVE_NAVIGATE };
 	enum PathMode : int { PATH_LOOP,
 		PATH_PING_PONG,
 		PATH_ONCE };
@@ -105,6 +108,8 @@ public:
 #include "core/property_table_declarations2d.inc"
 #undef PROPERTY_TABLE
 #undef PROPERTY_FIELD
+	int64_t get_navigation_layers() const { return cfg.navigation_layers; }
+	void set_navigation_layers(int64_t v);
 	NodePath get_path_to_curve() const { return cfg.path; }
 	void set_path(const NodePath &value);
 	PackedVector2Array get_points() const { return cfg.points; }

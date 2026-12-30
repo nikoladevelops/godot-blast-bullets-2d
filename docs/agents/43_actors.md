@@ -10,3 +10,4 @@
 - Proof in tests/actor, integration/test_sprite_frames_contract, snapshot section actors, benchmark actors_300 (read frame time, as actor callbacks run outside the factory timer).
 - Character clips bake together on assignment. State entry selects stable pointers, keeps the outgoing frame for the blend and runs entry effects under the transition revision. The hurtbox delays only the final death action, so hits and guns stop before the death clip. Revival cancels the wait.
 - State guns multiply their spawner clock by guns_time_scale. The actor clock, direct guns and existing projectiles keep their own rates.
+- Navigate uses the world map after its first iteration, rejects partial paths and spreads initial queries across repath_sec by a golden-ratio phase increment. The test map has a wall and a disconnected island.

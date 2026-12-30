@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/curve2d.hpp>
+#include <godot_cpp/classes/navigation_server2d.hpp>
 #include <godot_cpp/classes/path2d.hpp>
+#include <godot_cpp/classes/world2d.hpp>
 
 namespace BlastBullets2D {
 void BulletActor2D::face(const Vector2 &motion, double delta) {
@@ -128,6 +130,47 @@ bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
 			to = here.move_toward(destination, (real_t)step);
 			arrived = to == destination;
 			break;
+		case S::MOVE_NAVIGATE: {
+			if (!target.found) {
+				route.clear();
+				return false;
+			}
+			if (here.distance_to(target.at) <= c.arrive_distance) {
+				return true;
+			}
+			if (route_target != target.id) {
+				route.clear();
+				route_target = target.id;
+			}
+			repath_left -= delta;
+			if (repath_left <= 0) {
+				repath_left = c.repath_sec;
+				route.clear();
+				point = 0;
+				auto *server = NavigationServer2D::get_singleton();
+				const RID map = get_world_2d()->get_navigation_map();
+				if (server && map.is_valid() && c.navigation_layers && server->map_get_iteration_id(map)) {
+					route = server->map_get_path(map, here, target.at, true, c.navigation_layers);
+					// A disconnected island gives a partial path. Never walk through a wall to finish it.
+					if (!route.is_empty() && (route[0].distance_to(here) > 0.01 || route[route.size() - 1].distance_to(target.at) > std::max(0.01, c.arrive_distance))) {
+						route.clear();
+					}
+				}
+			}
+			double left = step;
+			while (point < route.size() && left > 0) {
+				const Vector2 corner = route[point];
+				const double dist = to.distance_to(corner);
+				to = to.move_toward(corner, (real_t)left);
+				if (to != corner) {
+					break;
+				}
+				++point;
+				left -= dist;
+			}
+			arrived = to.distance_to(target.at) <= c.arrive_distance;
+			break;
+		}
 		case S::MOVE_RETURN:
 			jump = c.teleport;
 			to = jump ? start : here.move_toward(start, (real_t)step);

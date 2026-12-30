@@ -28,6 +28,9 @@ class BulletActor2D : public BulletCharacter2D {
 	double clock = 0, time = 0, limit = 0;
 	Vector2 start, destination;
 	bool had_target = false, has_destination = false, started = false;
+	PackedVector2Array route;
+	double repath_left = 0;
+	uint64_t route_target = 0;
 	int point = 0;
 	double wait = 0, offset = 0;
 	uint64_t curve_id = 0;

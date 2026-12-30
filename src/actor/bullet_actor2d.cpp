@@ -291,6 +291,16 @@ bool BulletActor2D::enter(ActorState2D *state) {
 		}
 		time = wait = offset = 0;
 		shots = curve_id = 0;
+		if (!route.is_empty()) {
+			route.clear();
+		}
+		route_target = 0;
+		// Low-discrepancy phases avoid a burst when a wave enters together.
+		static uint32_t phase = 0;
+		if (c.move == ActorState2D::MOVE_NAVIGATE) {
+			phase += 2654435769u;
+			repath_left = c.repath_sec * (double)phase / 4294967296.0;
+		}
 		point = 0;
 		had_target = target.found;
 		has_destination = false;

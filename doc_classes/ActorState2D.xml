@@ -24,6 +24,9 @@
 		<member name="animation_speed_scale" type="float" setter="set_animation_speed_scale" getter="get_animation_speed_scale" default="1.0">
 			Playback rate during the state. Zero holds the picture.
 		</member>
+		<member name="arrive_distance" type="float" setter="set_arrive_distance" getter="get_arrive_distance" default="4.0">
+			End Navigate when the target is within this many pixels.
+		</member>
 		<member name="begins_at_once_below_health" type="float" setter="set_begins_at_once_below_health" getter="get_begins_at_once_below_health" default="0.0">
 			Interrupt once per life below this health fraction. Zero disables the interrupt.
 		</member>
@@ -84,6 +87,9 @@
 		<member name="move" type="int" setter="set_move" getter="get_move" enum="ActorState2D.Move" default="0">
 			How to move during this state.
 		</member>
+		<member name="navigation_layers" type="int" setter="set_navigation_layers" getter="get_navigation_layers" default="1">
+			Navigation regions used by Navigate on the current world map.
+		</member>
 		<member name="next" type="int" setter="set_next" getter="get_next" enum="ActorState2D.Next" default="0">
 			How to select the successor. If the selection fails, retry from the first eligible child.
 		</member>
@@ -107,6 +113,9 @@
 		</member>
 		<member name="radius" type="float" setter="set_radius" getter="get_radius" default="120.0">
 			Wander boundary around the start, or desired orbit radius around the target, in pixels.
+		</member>
+		<member name="repath_sec" type="float" setter="set_repath_sec" getter="get_repath_sec" default="0.25">
+			Seconds between path queries, including retries when the map is not ready. The first query is staggered across actors.
 		</member>
 		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
 			Multiplier of the actor speed. Zero stops travel while the state clock runs.
@@ -154,6 +163,9 @@
 		</constant>
 		<constant name="MOVE_DASH" value="7" enum="Move">
 			Lock the direction to the target, wait, dash and finish on arrival.
+		</constant>
+		<constant name="MOVE_NAVIGATE" value="9" enum="Move">
+			Follow a path to the target using NavigationServer2D. Wait and retry when no complete path exists.
 		</constant>
 		<constant name="MOVE_RETURN" value="8" enum="Move">
 			Go back to the original position and finish on arrival.

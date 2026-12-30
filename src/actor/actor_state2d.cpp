@@ -22,6 +22,7 @@ void ActorState2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(MOVE_KEEP_DISTANCE);
 	BIND_ENUM_CONSTANT(MOVE_ORBIT);
 	BIND_ENUM_CONSTANT(MOVE_DASH);
+	BIND_ENUM_CONSTANT(MOVE_NAVIGATE);
 	BIND_ENUM_CONSTANT(MOVE_RETURN);
 	BIND_ENUM_CONSTANT(PATH_LOOP);
 	BIND_ENUM_CONSTANT(PATH_PING_PONG);
@@ -57,6 +58,14 @@ void ActorState2D::set_points(const PackedVector2Array &value) {
 	}
 }
 
+void ActorState2D::set_navigation_layers(int64_t v) {
+	if (v < 0 || v > UINT32_MAX) {
+		reject_property2d<ActorState2D>("navigation_layers", "must be between 0 and 4294967295");
+	} else {
+		cfg.navigation_layers = (uint32_t)v;
+	}
+}
+
 void ActorState2D::set_path(const NodePath &value) {
 	if (assign_if_changed2d(cfg.path, value)) {
 		on_setting_changed(false);
@@ -73,7 +82,9 @@ void ActorState2D::_validate_property(PropertyInfo &property) const {
 	const String n = property.name;
 	const int m = cfg.move;
 	bool show = true;
-	if (n == "path" || n == "path_mode") {
+	if (n == "navigation_layers" || n == "repath_sec" || n == "arrive_distance") {
+		show = m == MOVE_NAVIGATE;
+	} else if (n == "path" || n == "path_mode") {
 		show = m == MOVE_PATH;
 	} else if (n == "points") {
 		show = m == MOVE_PATROL;
