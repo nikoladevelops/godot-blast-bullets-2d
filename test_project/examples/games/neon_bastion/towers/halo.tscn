@@ -16,7 +16,7 @@ max_speed = 260.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_3"]
 sprite_frames = ExtResource("e6")
-texture_size = Vector2(36, 36)
+texture_size = Vector2(52, 52)
 is_life_time_infinite = true
 max_life_time = 1.0
 scale_in_sec = 0.15
@@ -29,8 +29,8 @@ effect_layers = Array[EffectLayerData2D]([ExtResource("e5")])
 
 [node name="Halo" type="Node2D" unique_id=1845626405]
 script = ExtResource("e4")
-display_name = "Halo"
-about = "A ring of orbs circling the tower. Everything that walks through it is hit."
+display_name = "Beehive"
+about = "A swarm of bees orbiting the beehive. Everything that walks through it is hit."
 cost = 150
 damage = PackedInt32Array(1, 2, 3)
 interval = PackedFloat32Array(1, 1, 1)

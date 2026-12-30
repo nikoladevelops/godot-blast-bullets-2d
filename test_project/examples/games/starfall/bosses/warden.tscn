@@ -23,7 +23,7 @@ max_speed = 160.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5441x"]
 sprite_frames = ExtResource("6_65iue")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_utyi5")
@@ -40,7 +40,7 @@ max_speed = 230.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_fog05"]
 sprite_frames = ExtResource("9_eig0h")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_al5kr")
@@ -57,7 +57,7 @@ max_speed = 150.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_ghrkl"]
 sprite_frames = ExtResource("10_whddj")
-texture_size = Vector2(42, 42)
+texture_size = Vector2(60, 60)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_qkb1r")
@@ -77,7 +77,7 @@ max_speed = 190.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_u7bds"]
 sprite_frames = ExtResource("6_65iue")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_4668a")
@@ -122,7 +122,7 @@ color = Color(1, 0.3, 0.6, 1)
 spawn_data = SubResource("BulletVolleyData2D_5441x")
 pattern_source = 3
 helper_bullets_amount = 20
-helper_ring_radius = 46.0
+helper_ring_radius = 86.0
 shooting_enabled = false
 shoot_interval_sec = 0.5
 spin_enabled = true
@@ -134,6 +134,7 @@ sound_enabled = true
 sound_effects = [ExtResource("8_kifhs")]
 
 [node name="AimedBursts" type="BulletSpawner2D" parent="Phases/Opening" unique_id=1045467917]
+position = Vector2(0, 68)
 spawn_data = SubResource("BulletVolleyData2D_fog05")
 pattern_source = 7
 helper_bullets_amount = 5
@@ -160,7 +161,7 @@ sway_speed = 0.9
 spawn_data = SubResource("BulletVolleyData2D_ghrkl")
 pattern_source = 8
 helper_bullets_amount = 36
-helper_flower_radius = 60.0
+helper_flower_radius = 86.0
 shooting_enabled = false
 shoot_interval_sec = 0.75
 spin_enabled = true
@@ -174,6 +175,7 @@ sound_enabled = true
 sound_effects = [ExtResource("8_kifhs")]
 
 [node name="MultiSpiral" type="BulletSpawner2D" parent="Phases/PetalStorm" unique_id=228550695]
+position = Vector2(0, 68)
 spawn_data = SubResource("BulletVolleyData2D_u7bds")
 pattern_source = 13
 helper_bullets_amount = 4

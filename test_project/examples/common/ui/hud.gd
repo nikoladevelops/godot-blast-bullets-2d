@@ -13,10 +13,11 @@ const WEAPON_SLOT := preload("res://examples/common/ui/weapon_slot.tscn")
 
 var _counters := {}
 var _bars := {}
-@onready var _title: Label = $Root/TopLeft/Title
-@onready var _counter_list: VBoxContainer = $Root/TopLeft/Counters
+@onready var _title: Label = $Root/TopLeftPanel/TopLeft/Title
+@onready var _counter_list: VBoxContainer = $Root/TopLeftPanel/TopLeft/Counters
 @onready var _bar_list: VBoxContainer = $Root/Bars
-@onready var _hint: Label = $Root/Hint
+@onready var _hint_panel: PanelContainer = $Root/HintPanel
+@onready var _hint: Label = $Root/HintPanel/Hint
 @onready var _tip_panel: PanelContainer = $Root/TipPanel
 @onready var _tip: Label = $Root/TipPanel/Tip
 @onready var _weapon_bar: HBoxContainer = $Root/WeaponBar
@@ -37,6 +38,7 @@ func set_tip(text: String) -> void:
 ## The controls, top right.
 func set_hint(text: String) -> void:
 	_hint.text = text
+	_hint_panel.visible = text != ""
 
 
 ## One slot per weapon (key 1 = names[0]).
@@ -89,8 +91,14 @@ func set_counter(key: String, label: String, value: Variant) -> void:
 	_counters[key].show_value(label, value)
 
 
+func remove_counter(key: String) -> void:
+	if _counters.has(key):
+		_counters[key].queue_free()
+		_counters.erase(key)
+
+
 ## A big centred banner for a moment ("PHASE 2", "WAVE 3").
-func announce(text: String, color := Color.WHITE, hold_sec := 1.0) -> void:
+func announce(text: String, color := Color.WHITE, hold_sec := 0.65) -> void:
 	for existing in _banners.get_children():
 		existing.queue_free()
 	var banner := BANNER.instantiate()

@@ -5,7 +5,7 @@
 
 [resource]
 texture = ExtResource("2_amagk")
-texture_size = Vector2(26, 26)
+texture_size = Vector2(34, 34)
 scatter_speed_min = 60.0
 scatter_speed_max = 200.0
 magnet_acceleration = 2600.0

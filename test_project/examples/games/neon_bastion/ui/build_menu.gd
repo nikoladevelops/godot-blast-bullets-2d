@@ -10,12 +10,13 @@ signal sell_pressed
 @onready var _buttons: HBoxContainer = $Lines/Buttons
 
 
-## The towers a free pad can get: entries {kind, name, cost, about}.
+## The towers a free pad can get: entries {kind, name, cost, about, icon}.
 func show_build_choices(catalog: Array[Dictionary], gold: int) -> void:
 	_clear()
 	_text.text = "Build a tower"
 	for entry in catalog:
-		var button := _add_button("%s   %d" % [entry.name, entry.cost], entry.cost, build_pressed.emit.bind(entry.kind))
+		var icon: Texture2D = entry.get("icon", null)
+		var button := _add_button("%s   %d" % [entry.name, entry.cost], entry.cost, build_pressed.emit.bind(entry.kind), icon)
 		button.tooltip_text = entry.about
 	update_gold(gold)
 	show()
@@ -48,9 +49,15 @@ func _clear() -> void:
 		button.queue_free()
 
 
-func _add_button(text: String, cost: int, action: Callable) -> Button:
+func _add_button(text: String, cost: int, action: Callable, icon: Texture2D = null) -> Button:
 	var button := Button.new()
 	button.text = text
+	if icon != null:
+		button.icon = icon
+		button.expand_icon = true
+		button.add_theme_constant_override(&"icon_max_width", 28)
+		button.add_theme_constant_override(&"h_separation", 8)
+		button.custom_minimum_size = Vector2(0, 42)
 	button.focus_mode = Control.FOCUS_NONE
 	button.set_meta(&"cost", cost)
 	button.pressed.connect(action)

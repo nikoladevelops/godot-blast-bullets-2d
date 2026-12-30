@@ -47,7 +47,8 @@ func _ready() -> void:
 	next_wave_in = first_wave_in_sec
 	for scene in tower_scenes:
 		var sample: Node2D = scene.instantiate()
-		_catalog.append({kind = scene.resource_path.get_file().get_basename(), name = sample.display_name, cost = sample.cost, about = sample.about, scene = scene})
+		var icon: Texture2D = sample.heads[0] if not sample.heads.is_empty() else null
+		_catalog.append({kind = scene.resource_path.get_file().get_basename(), name = sample.display_name, cost = sample.cost, about = sample.about, icon = icon, scene = scene})
 		sample.free()
 	build_menu.build_pressed.connect(func(kind: String) -> void: build(selected, kind))
 	build_menu.upgrade_pressed.connect(func() -> void: upgrade(selected))
@@ -100,7 +101,7 @@ func start_wave() -> void:
 		return
 	wave += 1
 	wave_running = true
-	hud.set_counter("next", "Next wave in", "-")
+	hud.remove_counter("next")
 	var current: Node = waves[wave - 1]
 	hud.announce("FINAL WAVE" if current.final else "WAVE %d" % wave, Color(0.9, 0.26, 0.26) if current.final else Color(0.88, 0.69, 0.34))
 	factory.play_sound(SND_BOSS if current.final else SND_WAVE, Vector2.ZERO)

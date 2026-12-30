@@ -27,7 +27,7 @@ max_speed = 190.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5iari"]
 sprite_frames = ExtResource("6_t48vk")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_y6ejd")
@@ -44,7 +44,7 @@ max_speed = 170.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_36keo"]
 sprite_frames = ExtResource("9_cf1o4")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_7smry")
@@ -61,7 +61,7 @@ max_speed = 240.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_lywh2"]
 sprite_frames = ExtResource("10_0tr3w")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_rribh")
@@ -104,6 +104,7 @@ color = Color(1, 0.3, 0.6, 1)
 attack_sec = 4.5
 
 [node name="Fan" type="BulletSpawner2D" parent="Phases/Opening" unique_id=125630006]
+position = Vector2(0, 68)
 spawn_data = SubResource("BulletVolleyData2D_5iari")
 pattern_source = 4
 helper_bullets_amount = 9
@@ -124,7 +125,7 @@ sound_effects = [ExtResource("8_gjfyp")]
 spawn_data = SubResource("BulletVolleyData2D_36keo")
 pattern_source = 3
 helper_bullets_amount = 22
-helper_ring_radius = 46.0
+helper_ring_radius = 86.0
 shooting_enabled = false
 shoot_interval_sec = 0.55
 spin_enabled = true
@@ -146,6 +147,7 @@ sway_speed = 0.9
 [node name="AimedBurstsAndLaser" type="Node2D" parent="Phases/Lockdown" unique_id=1927376656]
 
 [node name="Gun" type="BulletSpawner2D" parent="Phases/Lockdown/AimedBurstsAndLaser" unique_id=827386803]
+position = Vector2(0, 68)
 spawn_data = SubResource("BulletVolleyData2D_lywh2")
 pattern_source = 7
 helper_bullets_amount = 5
@@ -162,6 +164,7 @@ sound_enabled = true
 sound_effects = [ExtResource("8_gjfyp")]
 
 [node name="Laser" type="LaserSpawner2D" parent="Phases/Lockdown/AimedBurstsAndLaser" unique_id=768420068]
+position = Vector2(0, 68)
 laser_data = ExtResource("11_hpu2w")
 pattern_source = 4
 helper_bullets_amount = 2

@@ -31,7 +31,7 @@ script = ExtResource("damage")
 
 [sub_resource type="BulletVolleyData2D" id="data_rapid"]
 sprite_frames = ExtResource("bolt")
-texture_size = Vector2(52, 52)
+texture_size = Vector2(74, 74)
 max_life_time = 1.2
 shared_bullet_speed_data = SubResource("speed_rapid")
 collision_layer = 0
@@ -46,7 +46,7 @@ max_speed = 640.0
 
 [sub_resource type="BulletVolleyData2D" id="data_spread"]
 sprite_frames = ExtResource("shard")
-texture_size = Vector2(46, 46)
+texture_size = Vector2(66, 66)
 max_life_time = 1.1
 shared_bullet_speed_data = SubResource("speed_spread")
 collision_layer = 0
@@ -66,7 +66,7 @@ amount = 2
 
 [sub_resource type="BulletVolleyData2D" id="data_homing"]
 sprite_frames = ExtResource("dart")
-texture_size = Vector2(48, 48)
+texture_size = Vector2(68, 68)
 max_life_time = 2.4
 shared_bullet_speed_data = SubResource("speed_homing")
 homing_take_control_of_texture_rotation = true
@@ -82,7 +82,7 @@ max_speed = 520.0
 
 [sub_resource type="BulletVolleyData2D" id="data_nova"]
 sprite_frames = ExtResource("ring")
-texture_size = Vector2(44, 44)
+texture_size = Vector2(62, 62)
 max_life_time = 0.9
 fade_out_sec = 0.25
 shared_bullet_speed_data = SubResource("speed_nova")
@@ -109,7 +109,7 @@ shape = SubResource("hitbox")
 [node name="HitboxDot" type="Sprite2D" parent="." unique_id=561829269]
 modulate = Color(1, 1, 1, 0)
 z_index = 30
-scale = Vector2(0.36, 0.36)
+scale = Vector2(0.52, 0.52)
 texture = ExtResource("dot")
 
 [node name="Weapons" type="Node2D" parent="." unique_id=93563609]

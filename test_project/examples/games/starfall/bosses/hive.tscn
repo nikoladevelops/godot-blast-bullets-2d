@@ -25,7 +25,7 @@ max_speed = 80.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_d6oiv"]
 sprite_frames = ExtResource("6_0j2uv")
-texture_size = Vector2(72, 72)
+texture_size = Vector2(102, 102)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_7eonr")
@@ -46,7 +46,7 @@ max_speed = 170.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_py6iu"]
 sprite_frames = ExtResource("9_juwvl")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_n5o6y")
@@ -63,7 +63,7 @@ max_speed = 170.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_htthr"]
 sprite_frames = ExtResource("10_6c6bv")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 6.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_l7ln4")
@@ -81,7 +81,7 @@ max_speed = 150.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5xd56"]
 sprite_frames = ExtResource("11_rh6sw")
-texture_size = Vector2(42, 42)
+texture_size = Vector2(60, 60)
 max_life_time = 7.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_0i63h")
@@ -98,7 +98,7 @@ max_speed = 210.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_kou1d"]
 sprite_frames = ExtResource("12_q3qxb")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 2.6
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_s0msv")

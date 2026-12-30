@@ -22,7 +22,7 @@ max_speed = 620.0
 
 [sub_resource type="BulletVolleyData2D" id="blade"]
 sprite_frames = ExtResource("e7")
-texture_size = Vector2(40, 40)
+texture_size = Vector2(58, 58)
 max_life_time = 12.0
 scale_in_sec = 0.2
 shared_bullet_speed_data = SubResource("blade_speed")
@@ -45,7 +45,7 @@ max_speed = 260.0
 
 [sub_resource type="BulletVolleyData2D" id="orb"]
 sprite_frames = ExtResource("e8")
-texture_size = Vector2(28, 28)
+texture_size = Vector2(40, 40)
 max_life_time = 7.0
 scale_in_sec = 0.2
 shared_bullet_speed_data = SubResource("orb_speed")

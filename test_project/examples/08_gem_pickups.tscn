@@ -44,7 +44,7 @@ max_speed = 150.0
 
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5"]
 sprite_frames = ExtResource("e9")
-texture_size = Vector2(42, 42)
+texture_size = Vector2(60, 60)
 max_life_time = 6.0
 scale_in_sec = 0.15
 shared_bullet_speed_data = SubResource("BulletSpeedData2D_3")

@@ -1,8 +1,8 @@
-extends VBoxContainer
+extends PanelContainer
 ## One labelled bar of the HUD (a boss's health, the core's integrity).
 
-@onready var _title: Label = $Title
-@onready var _bar: ProgressBar = $Bar
+@onready var _title: Label = $Lines/Title
+@onready var _bar: ProgressBar = $Lines/Bar
 
 
 func setup(label: String, color: Color) -> void:

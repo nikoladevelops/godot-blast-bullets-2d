@@ -22,7 +22,7 @@ acceleration = -320.0
 
 [sub_resource type="BulletVolleyData2D" id="rocket"]
 sprite_frames = ExtResource("rocket")
-texture_size = Vector2(46, 46)
+texture_size = Vector2(66, 66)
 max_life_time = 1.15
 shared_bullet_speed_data = SubResource("rocket_speed")
 collision_layer = 0
@@ -40,7 +40,7 @@ max_speed = 520.0
 
 [sub_resource type="BulletVolleyData2D" id="slow"]
 sprite_frames = ExtResource("spark")
-texture_size = Vector2(30, 30)
+texture_size = Vector2(42, 42)
 max_life_time = 2.4
 fade_out_sec = 0.8
 shared_bullet_speed_data = SubResource("slow_speed")
@@ -61,7 +61,7 @@ max_speed = 520.0
 
 [sub_resource type="BulletVolleyData2D" id="stars"]
 sprite_frames = ExtResource("star")
-texture_size = Vector2(34, 34)
+texture_size = Vector2(48, 48)
 max_life_time = 2.6
 fade_out_sec = 0.8
 shared_bullet_speed_data = SubResource("stars_speed")
@@ -82,7 +82,7 @@ max_speed = 760.0
 
 [sub_resource type="BulletVolleyData2D" id="fast"]
 sprite_frames = ExtResource("spark")
-texture_size = Vector2(28, 28)
+texture_size = Vector2(40, 40)
 max_life_time = 2.4
 fade_out_sec = 0.8
 shared_bullet_speed_data = SubResource("fast_speed")
@@ -108,7 +108,7 @@ acceleration = 330.0
 
 [sub_resource type="BulletVolleyData2D" id="closing"]
 sprite_frames = ExtResource("spark")
-texture_size = Vector2(26, 26)
+texture_size = Vector2(38, 38)
 max_life_time = 1.1
 fade_in_sec = 0.25
 fade_out_sec = 0.1
