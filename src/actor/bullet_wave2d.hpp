@@ -218,6 +218,7 @@ private:
 	Round &round_of(int64_t round) { return rounds[(size_t)(round - first_round)]; }
 	int64_t get_out() const { return alive + (int64_t)coming.size(); }
 	bool arrive(size_t what, int64_t round, const Vector2 *place, uint64_t token);
+	bool drain_coming(int &budget, uint64_t token);
 	bool send_round(int &budget, uint64_t token);
 	Vector2 ring_center() const;
 	Vector2 choose_place(size_t what);

@@ -814,13 +814,8 @@ void BulletWave2D::run(double real_delta) {
 	for (Coming &one : coming) {
 		one.left -= delta;
 	}
-	while (budget > 0 && !coming.empty() && coming.front().left <= TIME_EPSILON) {
-		const Coming one = coming.front();
-		coming.pop_front();
-		--budget;
-		if (!arrive(one.what, one.round, &one.place, token)) {
-			return;
-		}
+	if (!drain_coming(budget, token)) {
+		return;
 	}
 	if (stage != Stage::SENDING) {
 		return;
@@ -828,21 +823,62 @@ void BulletWave2D::run(double real_delta) {
 	if (!due && !held) { // counted from the one before, not from this frame's start
 		gap -= delta;
 	}
-	// A wave that refills up to max_alive goes through as many rounds in one
-	// frame as that takes, while they bring anybody.
+	// A wave that refills up to max_alive, or whose timed repeat interval is
+	// shorter than this tick, goes through as many rounds as due in one frame.
+	int announce_budget = budget;
 	for (;;) {
 		const int64_t before = get_out();
 		if (!send_round(budget, token)) {
 			return;
 		}
-		const bool refills = stage == Stage::RESTING && settings.next_repeat == NEXT_BY_TIME && settings.repeat_delay_sec <= 0.0;
-		if (!refills || budget <= 0 || get_out() <= before || get_out() >= settings.max_alive) {
+		if (!drain_coming(budget, token)) {
 			return;
 		}
-		if (!begin_round(0.0, token)) {
+		if (stage != Stage::RESTING || settings.next_repeat != NEXT_BY_TIME) {
+			return;
+		}
+		const int64_t added = get_out() - before;
+		if (added <= 0 || budget <= 0) {
+			return;
+		}
+		if (settings.repeat_delay_sec <= 0.0) {
+			if (get_out() >= settings.max_alive) {
+				return;
+			}
+			if (!begin_round(0.0, token)) {
+				return;
+			}
+			continue;
+		}
+		if (since_start < settings.repeat_delay_sec - TIME_EPSILON) {
+			return;
+		}
+		if (settings.max_alive > 0 && get_out() >= settings.max_alive) {
+			return;
+		}
+		if (settings.max_per_frame > 0) {
+			announce_budget -= (int)added;
+			if (announce_budget <= 0) {
+				return;
+			}
+		}
+		const double next_late = std::max(0.0, since_start - settings.repeat_delay_sec);
+		if (!begin_round(next_late, token)) {
 			return;
 		}
 	}
+}
+
+bool BulletWave2D::drain_coming(int &budget, uint64_t token) {
+	while (budget > 0 && !coming.empty() && coming.front().left <= TIME_EPSILON) {
+		const Coming one = coming.front();
+		coming.pop_front();
+		--budget;
+		if (!arrive(one.what, one.round, &one.place, token)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 // Whoever of the current round is due now. False: a handler ended it.
@@ -860,7 +896,12 @@ bool BulletWave2D::send_round(int &budget, uint64_t token) {
 		++rounds.back().out;
 		const Vector2 place = choose_place(what);
 		if (settings.spawn_warning_sec > 0.0) {
-			coming.push_back({ what, number, place, settings.spawn_warning_sec + overdue });
+			const Coming item{ what, number, place, settings.spawn_warning_sec + overdue };
+			auto pos = coming.end();
+			while (pos != coming.begin() && std::prev(pos)->left > item.left) {
+				--pos;
+			}
+			coming.insert(pos, item);
 			emit_guarded2d(this, emit_guard, "about_to_spawn", place);
 			if (!goes_on(token)) {
 				return false;

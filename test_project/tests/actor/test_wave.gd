@@ -689,3 +689,55 @@ func test_repeat_zero_delay_keeps_name_over_dying_copy() -> void:
 			await get_tree().physics_frame
 			cur.kill()
 	await idle(2)
+
+
+func test_lowering_spawn_warning_does_not_stall_behind_longer_warning() -> void:
+	var wave := _wave(2)
+	wave.starts = BulletWave2D.STARTS_AT_ONCE
+	wave.stagger_sec = 2 * TICK
+	wave.spawn_warning_sec = 10 * TICK
+	var arrived: Array[String] = []
+	wave.about_to_spawn.connect(func(_place: Vector2):
+		if wave.spawn_warning_sec > 5 * TICK:
+			wave.spawn_warning_sec = 2 * TICK
+	)
+	wave.enemy_spawned.connect(func(n: Node): arrived.append(str(n.name)))
+	await idle(6)
+	assert_eq(arrived, ["Foe1"], "shorter warning arrives without waiting for earlier longer warning")
+	await idle(7)
+	assert_eq(arrived, ["Foe1", "Foe0"])
+
+
+func test_sub_tick_warning_and_repeat_delay_match_across_tick_rates() -> void:
+	var before := Engine.physics_ticks_per_second
+	var results := {}
+	for hz: int in [30, 60, 120, 240]:
+		Engine.physics_ticks_per_second = hz
+		await get_tree().physics_frame
+		var warned := _wave(2)
+		warned.starts = BulletWave2D.STARTS_AT_ONCE
+		warned.delay_sec = 0.01
+		warned.stagger_sec = 0.01
+		warned.spawn_warning_sec = 0.01
+		var fast_repeat := _wave(1)
+		fast_repeat.starts = BulletWave2D.STARTS_AT_ONCE
+		fast_repeat.delay_sec = 0.05
+		fast_repeat.repeat = 0
+		fast_repeat.next_repeat = BulletWave2D.NEXT_BY_TIME
+		fast_repeat.repeat_delay_sec = 0.02
+		fast_repeat.max_per_frame = 0
+		var early_ticks := int(round(hz / 30.0))
+		var total_ticks := int(round(hz * 0.5))
+		var warned_at_early := 0
+		for tick in total_ticks:
+			await get_tree().physics_frame
+			if tick + 1 == early_ticks:
+				warned_at_early = warned.get_alive_count()
+		results[hz] = [warned_at_early, fast_repeat.get_alive_count()]
+		warned.free()
+		fast_repeat.free()
+	Engine.physics_ticks_per_second = before
+	await get_tree().physics_frame
+	for hz in results:
+		assert_eq(results[hz][0], 2, "sub-tick delay+stagger+warning at %d Hz" % hz)
+		assert_eq(results[hz][1], 23, "sub-tick NEXT_BY_TIME repeat_delay at %d Hz" % hz)
