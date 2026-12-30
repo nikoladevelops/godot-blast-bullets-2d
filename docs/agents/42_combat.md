@@ -67,7 +67,10 @@ Rules and facts:
 - Status paint math (including flash and shader literals) runs in sRGB.
   A source_color reference selects linear input/output conversion per viewport.
   Unpainted fragments retain the original COLOR, including HDR highlights
-  and translucent texels. status_unpainted.gd compares raw framebuffers.
+  and translucent texels. For partial paint, carry the original HDR correction
+  in proportion to the unpainted share (multiply by one minus each surface
+  weight and one minus flash alpha). status_unpainted.gd checks the ramp
+  from no paint to full tint against raw framebuffers.
   Compare renderers with tools/showcase/status_pixels.gd and status_pixels.py;
   status_order.gd checks ordering against ordinary sprites.
 
@@ -75,8 +78,37 @@ Rules and facts:
   for a status. Measure the first freeze with tools/showcase/status_warm_up.gd
   in separate processes with -- cold and -- warm.
 
-Still open: FeatureMix, chaos fuzz, snapshot
-flights and benchmarks for combat.
+### 42.1 Stress tests and cost
+
+- FeatureMix combines `bullet_status` and `combat` with the other features.
+  Snapshot sections `combat` and `bullet_status` cover 90 frames of events
+  and paced flights across steering modes.
+- Chaos exercises statuses, explosions and hurtbox lifetimes both in normal
+  play and from sweep handlers. A paused factory can keep a Push Away blast
+  queued until wind-down. Track its weak reference through the warning check.
+- API storm gives each hurtbox its own parent because death can free the
+  body. Teardown breaks the resource cycle when a status ends in an
+  explosion that gives the same status.
+
+Headless debug build on Ryzen 7 8840HS, fixed 60 Hz, median of nine runs
+(60 warm-up frames, 300 measured). Each column is a separate p50 in ms.
+
+| Scenario | Frame | Script step | Factory tick |
+|---|---:|---:|---:|
+| `volley_10k_flight` | 0.127 | 0.000 | 0.119 |
+| `status_swarm_5k` | 0.225 | 0.039 | 0.178 |
+| `explosions_2k` | 0.323 | 0.003 | 0.180 |
+
+For a matched control use the swarm rings with an empty step. Plain flight
+took 0.067 ms. Applying one lasting status per bullet in setup (cycle the
+three presets, duration override 0) took 0.211 ms, about 29 ns extra per
+bullet per frame. Applying to every third bullet took 0.155 ms. The rotating
+swarm adds about 83 applications and expirations each frame. Relative to
+that last control, script calls cost 0.039 ms and the tick grew by 0.030 ms.
+Headless skips shell drawing. Run in a window to include rendering.
+The explosion scenario pushes through 2,000 carriers and spawns 12 fragments
+per tick among 64 hurtboxes. Physics and rendering outside the factory
+tick are included in the frame column.
 
 Tests: `test_project/tests/combat/`, `integration/test_release_free_matrix`
 (freeing from every signal). Look at it: `tools/showcase/statuses.gd` draws
