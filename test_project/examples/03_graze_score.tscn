@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b7c6qqpvloc2y"]
 
 [ext_resource type="Script" uid="uid://c1vrcdeui8mcs" path="res://examples/03_graze_score.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -39,7 +39,7 @@ script = ExtResource("e1")
 title = "03  Graze score"
 tip = "Brush past bullets without touching them. The spawner's Graze group draws two rings around you: the outer one scores 5, the inner one 25. Hold Shift to see your hitbox."
 
-[node name="SpaceBackground" parent="." unique_id=1910736320 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=1910736320 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=469119015 instance=ExtResource("e3")]
 

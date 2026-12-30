@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dt1j1dgmmems7"]
 
 [ext_resource type="Script" uid="uid://clgttuov10mvo" path="res://examples/16_bullet_clash.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -93,7 +93,7 @@ script = ExtResource("e1")
 title = "16  Bullet clash"
 tip = "Your shots and the sweeping beam cancel the orbs (BulletClash2D: what a bullet is, what it reacts to, what happens to it). Set the Clash group on any spawner; no physics layers needed."
 
-[node name="SpaceBackground" parent="." unique_id=2143166285 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=2143166285 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=2077829503 instance=ExtResource("e3")]
 

@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cc0p5o20axmlv"]
 
 [ext_resource type="Script" uid="uid://biwonoqc5wvu6" path="res://examples/22_y_sorting.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/grove_walker.tscn" id="e5"]
@@ -96,7 +96,7 @@ script = ExtResource("e1")
 title = "22  Y-Sorting"
 tip = "Top-down worlds: every shot passes behind what stands in front of it. The Grove has Y Sort Enabled on, the factory's Y-Sorting group names it. Fireballs, darts, their sparks and the arc (cut where it passes a trunk) are sorted by the ground below them (Y Sort Offset). Tab shows it without."
 
-[node name="SpaceBackground" parent="." unique_id=1955699128 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=1955699128 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=1514395030 instance=ExtResource("e3")]
 

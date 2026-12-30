@@ -20,7 +20,7 @@
 [ext_resource type="Texture2D" uid="uid://dg0c7m6y01olu" path="res://shared/art/player_bullets/rocket_08.png" id="art_rocket_08"]
 [ext_resource type="Texture2D" uid="uid://k8p2wk82o4cy" path="res://shared/art/player_bullets/rocket_09.png" id="art_rocket_09"]
 [ext_resource type="Texture2D" uid="uid://bjvu32axcidkc" path="res://shared/art/player_bullets/rocket_10.png" id="art_rocket_10"]
-[ext_resource type="PackedScene" uid="uid://chtt7yfpyxj8l" path="res://shared/background/space_background.tscn" id="bg_space"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="bg_space"]
 [ext_resource type="Texture2D" uid="uid://6t7towg1t5f8" path="res://shared/art/effects/hit_spark_01.png" id="fx_hit_spark_01"]
 [ext_resource type="Texture2D" uid="uid://bn774ies4ad0h" path="res://shared/art/effects/hit_spark_02.png" id="fx_hit_spark_02"]
 [ext_resource type="Texture2D" uid="uid://qyce64p5635k" path="res://shared/art/effects/hit_spark_03.png" id="fx_hit_spark_03"]
@@ -317,7 +317,7 @@ point_count = 5
 [node name="BenchmarkScene" type="Node2D" unique_id=775074199]
 script = ExtResource("1_cfubd")
 
-[node name="SpaceBackground" parent="." unique_id=465766128 instance=ExtResource("bg_space")]
+[node name="WorkshopBackground" parent="." unique_id=465766128 instance=ExtResource("bg_space")]
 
 [node name="WorldEnvironment" parent="." unique_id=160826328 instance=ExtResource("neon_env")]
 

@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://focq8exhobqw"]
 
 [ext_resource type="Script" uid="uid://c01wq5swfeue6" path="res://examples/15_time_and_bombs.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -33,7 +33,7 @@ script = ExtResource("e1")
 title = "15  Time and bombs"
 tip = "Hold Q for slow motion: BulletFactory2D.time_scale slows bullets AND every spawner (yours too); T lets the ship ignore it. B clears the bullets around you (clear_bullets_in_circle). The dashed frame is the factory's Despawn Bounds: bullets that leave it are removed."
 
-[node name="SpaceBackground" parent="." unique_id=1157886903 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=1157886903 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=1943210807 instance=ExtResource("e3")]
 

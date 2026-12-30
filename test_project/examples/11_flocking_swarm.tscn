@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b57dstvawnf05"]
 
 [ext_resource type="Script" uid="uid://dujccrg3c2if4" path="res://examples/11_flocking_swarm.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -39,7 +39,7 @@ script = ExtResource("e1")
 title = "11  Flocking swarm"
 tip = "Hive/Spawner's bullets flock (Flocking group) while homing on you (Homing group): a living cloud, not a line. F switches the flock off and on."
 
-[node name="SpaceBackground" parent="." unique_id=199433810 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=199433810 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=1282108951 instance=ExtResource("e3")]
 

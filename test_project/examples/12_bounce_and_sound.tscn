@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://matxlw5caf1o"]
 
 [ext_resource type="Script" uid="uid://be5nwq3dwk6yx" path="res://examples/12_bounce_and_sound.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -73,7 +73,7 @@ script = ExtResource("e1")
 title = "12  Bounce and sound"
 tip = "Bullets ricochet off the walls up to 3 times (Bounce and Ricochet group of the spawn data). Sparks and sounds use the On Bounce trigger; the mixer keeps many bounces from stacking. The Clash group makes the rings bounce off each other too."
 
-[node name="SpaceBackground" parent="." unique_id=118239031 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=118239031 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=2053185517 instance=ExtResource("e3")]
 

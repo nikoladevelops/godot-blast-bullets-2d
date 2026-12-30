@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bp871xjcgkpjk"]
 
 [ext_resource type="Script" uid="uid://cm8m2ulixa5jt" path="res://examples/04_laser.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -60,7 +60,7 @@ script = ExtResource("e1")
 title = "04  Laser"
 tip = "Lancer/Laser is a LaserSpawner2D. The beam charges (a thin warning line), fires, then sweeps: stay out of it. Its LaserData2D holds the phases, the sweep and the looks."
 
-[node name="SpaceBackground" parent="." unique_id=756709753 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=756709753 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=1574441507 instance=ExtResource("e3")]
 

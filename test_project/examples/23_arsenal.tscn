@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://d4gls6oy7uyut"]
 
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
@@ -18,7 +18,7 @@ script = ExtResource("script")
 title = "23  Arsenal"
 tip = "31 finished weapons: choose one in a spawner's Weapon Preset menu, or call apply_weapon_preset(weapon, color). Under a BulletTurret2D each of them is a tower."
 
-[node name="SpaceBackground" parent="." unique_id=1105759911 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=1105759911 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=2144252139 instance=ExtResource("e3")]
 

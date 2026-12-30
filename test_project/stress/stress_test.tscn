@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b2f72d4x0kp2o"]
 
 [ext_resource type="Script" uid="uid://bvoyon0b8bbl1" path="res://stress/stress_test.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://chtt7yfpyxj8l" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" uid="uid://bokqll8dlh75q" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" uid="uid://cc7286sh1btau" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" uid="uid://5in0tgcucwym" path="res://examples/common/player.tscn" id="e5"]
@@ -26,7 +26,7 @@ script = ExtResource("e1")
 title = "Stress test"
 tip = "How many bullets hold a steady frame rate here? G ramps the load up until it drops. C shows the collision shapes."
 
-[node name="SpaceBackground" parent="." unique_id=1426713616 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=1426713616 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=1222318343 instance=ExtResource("e3")]
 

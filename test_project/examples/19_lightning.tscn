@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b5bkg2yp6pdd5"]
 
 [ext_resource type="Script" uid="uid://bl22pwyfivy3m" path="res://examples/19_lightning.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
@@ -47,7 +47,7 @@ thunder = ExtResource("e8")
 title = "19  Lightning"
 tip = "Any laser becomes an electric arc with a LaserLightning2D in its data. The coil's arc jumps from drone to drone (Chain Jumps); a click calls one down from the sky (strike_lightning). Q / E, T and 1-9 go through the ready-made shapes, textures and colors."
 
-[node name="SpaceBackground" parent="." unique_id=1294910073 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=1294910073 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=11787371 instance=ExtResource("e3")]
 

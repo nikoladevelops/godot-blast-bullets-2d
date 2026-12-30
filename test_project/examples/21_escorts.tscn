@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bj3hs2inso41p"]
 
 [ext_resource type="Script" uid="uid://crri8n1uksco4" path="res://examples/21_escorts.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
@@ -181,7 +181,7 @@ script = ExtResource("e1")
 title = "21  Escorts"
 tip = "Bullets that fly around other bullets. Every spell is a spawner whose Escorts group names a second one: its pattern circles each shot. The ice splinters shoot needles, break away to circle the first drone they find and come back. No code."
 
-[node name="SpaceBackground" parent="." unique_id=523265089 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=523265089 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=335248948 instance=ExtResource("e3")]
 

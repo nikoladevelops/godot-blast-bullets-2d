@@ -229,7 +229,7 @@ func _rebuild() -> void:
 				var sub := Label.new()
 				sub.text = "  " + last_sub
 				sub.add_theme_font_size_override(&"font_size", 12)
-				sub.modulate = Color(0.55, 0.95, 1.0)
+				sub.modulate = Color(0.84, 0.65, 0.32)
 				box.add_child(sub)
 				_rows.append({"name": "", "row": sub, "group_title": p.group, "subgroup_label": true})
 		var row := _make_row(obj, p)

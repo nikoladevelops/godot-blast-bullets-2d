@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://do7maqvbl5who"]
 
 [ext_resource type="Script" uid="uid://cjh6nhcqodo87" path="res://examples/18_zones.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -63,7 +63,7 @@ script = ExtResource("e1")
 title = "18  Zones"
 tip = "Areas that answer bullets by themselves (BulletZone2D). Your shield throws orbs back at the turret and breaks after 12; the right mouse button parries what is close into gems; the black hole bends what flies past."
 
-[node name="SpaceBackground" parent="." unique_id=1224149408 instance=ExtResource("e2")]
+[node name="WorkshopBackground" parent="." unique_id=1224149408 instance=ExtResource("e2")]
 
 [node name="WorldEnvironment" parent="." unique_id=967692658 instance=ExtResource("e3")]
 
