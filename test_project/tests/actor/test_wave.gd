@@ -580,3 +580,80 @@ func test_stop_during_copy_init_still_finishes_wave() -> void:
 	assert_eq(events, ["clear 1", "clear 2", "finished"])
 	assert_eq(after.get_alive_count(), 1, "next wave starts after stopped round clears")
 	stopper.set("target_wave", null)
+
+
+func test_copies_keep_container_refs_and_internal_signals() -> void:
+	var script := GDScript.new()
+	script.source_code = """extends BulletActor2D
+@export var any_outer = null
+@export var any_inner = null
+@export var arr: Array = []
+@export var nested: Array = []
+@export var dict: Dictionary = {}
+@export var typed_dict: Dictionary[String, Node2D] = {}
+signal ping(x)
+var ping_sum := 0
+var ping_part: Node = null
+var ping_count := 0
+func _on_ping(x, bonus, p):
+	ping_sum += x + bonus
+	ping_part = p
+func _on_ping_unbound():
+	ping_count += 1
+"""
+	script.reload()
+	var hero := Node2D.new()
+	add(hero)
+	var wave := BulletWave2D.new()
+	wave.starts = BulletWave2D.STARTS_AT_ONCE
+	wave.repeat = 3
+	wave.repeat_delay_sec = 2 * TICK
+	var foe: Node = BulletActor2D.new()
+	foe.set_script(script)
+	foe.name = "Foe"
+	var part := Node2D.new()
+	part.name = "Part"
+	foe.add_child(part)
+	var a := Node.new()
+	a.name = "A"
+	var b := Node2D.new()
+	b.name = "B"
+	foe.add_child(a)
+	foe.add_child(b)
+	foe.set("any_outer", hero)
+	foe.set("any_inner", part)
+	foe.set("arr", [hero, part])
+	foe.set("nested", [[hero, part]])
+	foe.set("dict", {"h": hero, "p": part, hero: "hk", part: "pk", "nest": [hero, part]})
+	var td: Dictionary[String, Node2D] = {"h": hero, "p": part}
+	foe.set("typed_dict", td)
+	foe.ping.connect(foe._on_ping.bind(5, part))
+	foe.ping.connect(foe._on_ping_unbound.unbind(1))
+	a.renamed.connect(b.hide)
+	wave.add_child(foe)
+	add(wave)
+	for round_idx in 3:
+		await idle(4)
+		var cur := wave.get_child(0)
+		var cur_part := cur.get_node("Part")
+		assert_same(cur.get("any_outer"), hero, "round %d any_outer" % round_idx)
+		assert_same(cur.get("any_inner"), cur_part, "round %d any_inner" % round_idx)
+		assert_eq(cur.get("arr"), [hero, cur_part], "round %d untyped array" % round_idx)
+		assert_eq(cur.get("nested"), [[hero, cur_part]], "round %d nested array" % round_idx)
+		var d: Dictionary = cur.get("dict")
+		assert_same(d.get("h"), hero, "round %d dict outer val" % round_idx)
+		assert_same(d.get("p"), cur_part, "round %d dict inner val" % round_idx)
+		assert_eq(d.get(hero), "hk", "round %d dict outer key" % round_idx)
+		assert_eq(d.get(cur_part), "pk", "round %d dict inner key" % round_idx)
+		assert_eq(d.get("nest"), [hero, cur_part], "round %d dict nested" % round_idx)
+		var ctd: Dictionary = cur.get("typed_dict")
+		assert_same(ctd.get("h"), hero, "round %d typed_dict outer" % round_idx)
+		assert_same(ctd.get("p"), cur_part, "round %d typed_dict inner" % round_idx)
+		cur.ping.emit(3)
+		assert_eq(cur.get("ping_sum"), 8, "round %d internal bound signal" % round_idx)
+		assert_same(cur.get("ping_part"), cur_part, "round %d internal bound inner node arg" % round_idx)
+		assert_eq(cur.get("ping_count"), 1, "round %d internal unbound signal" % round_idx)
+		cur.get_node("A").name = "A2"
+		assert_false(cur.get_node("B").visible, "round %d internal cross-child signal" % round_idx)
+		cur.kill()
+		await idle(2)

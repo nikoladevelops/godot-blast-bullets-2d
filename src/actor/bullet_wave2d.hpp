@@ -114,9 +114,37 @@ private:
 	// What a PackedScene forgets of a node: what ties it to nodes outside of it.
 	struct OuterTie {
 		NodePath at;
-		StringName name; // of a signal, a script variable or a group
-		Variant value; // the Callable, the node, or nil for a group
-		int index = -1; // in an Array variable
+		StringName name; // of a signal or a group
+		Variant value; // the Callable, or nil for a group
+		uint32_t flags = 0;
+	};
+	// Snapshot of a script variable (or container) holding outer or inner Node refs.
+	struct RefValue {
+		enum class Kind : uint8_t {
+			PLAIN,
+			OUTER,
+			INNER,
+			ARRAY,
+			DICT,
+		};
+		Kind kind = Kind::PLAIN;
+		Variant plain;
+		NodePath inner;
+		std::vector<RefValue> items;
+	};
+	struct PropRef {
+		NodePath at;
+		StringName name;
+		RefValue value;
+	};
+	// Code-connected signal between two nodes inside the same template.
+	struct InnerWire {
+		NodePath at;
+		StringName signal;
+		NodePath target;
+		StringName method;
+		RefValue bound;
+		int64_t unbound = 0;
 		uint32_t flags = 0;
 	};
 	// One child. It goes out first itself, then its copies do: made from a
@@ -128,7 +156,9 @@ private:
 		String file;
 		bool has_place = false;
 		Vector2 stands;
-		std::vector<OuterTie> wires, refs, groups;
+		std::vector<OuterTie> wires, groups;
+		std::vector<InnerWire> inner_wires;
+		std::vector<PropRef> refs;
 	};
 	struct Sent {
 		uint64_t id = 0;

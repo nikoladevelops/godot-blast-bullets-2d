@@ -222,9 +222,55 @@ void BulletWave2D::take_child(Node *child) {
 		one.has_place = true;
 		one.stands = placed->get_position();
 	}
+	auto is_inner = [child](Object *object) {
+		Node *node = Object::cast_to<Node>(object);
+		return node != nullptr && (node == child || child->is_ancestor_of(node));
+	};
 	auto is_outer = [child](Object *object) {
 		Node *node = Object::cast_to<Node>(object);
 		return node != nullptr && node != child && !child->is_ancestor_of(node);
+	};
+	auto capture_ref = [&](auto &&self, const Variant &v, bool &has_node, int depth) -> RefValue {
+		if (depth >= 16) {
+			return { RefValue::Kind::PLAIN, v };
+		}
+		const Variant::Type vt = v.get_type();
+		if (vt == Variant::OBJECT) {
+			if (Object *obj = live_object2d(v)) {
+				if (Node *n = Object::cast_to<Node>(obj)) {
+					has_node = true;
+					if (is_inner(n)) {
+						return { RefValue::Kind::INNER, Variant(), child->get_path_to(n) };
+					}
+					return { RefValue::Kind::OUTER, v };
+				}
+			}
+			return { RefValue::Kind::PLAIN, v };
+		}
+		if (vt == Variant::ARRAY) {
+			const Array arr = v;
+			RefValue out;
+			out.kind = RefValue::Kind::ARRAY;
+			out.items.reserve((size_t)arr.size());
+			for (int64_t k = 0; k < arr.size(); ++k) {
+				out.items.push_back(self(self, arr[k], has_node, depth + 1));
+			}
+			return out;
+		}
+		if (vt == Variant::DICTIONARY) {
+			const Dictionary dict = v;
+			const Array keys = dict.keys();
+			RefValue out;
+			out.kind = RefValue::Kind::DICT;
+			out.items.reserve((size_t)keys.size() * 2);
+			for (int64_t k = 0; k < keys.size(); ++k) {
+				const Variant key = keys[k];
+				out.items.push_back(self(self, key, has_node, depth + 1));
+				out.items.push_back(self(self, dict[key], has_node, depth + 1));
+			}
+			return out;
+		}
+		return { RefValue::Kind::PLAIN, v };
 	};
 	each_node_below(child, [&](Node *node) {
 		if (node != child) {
@@ -252,9 +298,17 @@ void BulletWave2D::take_child(Node *child) {
 			for (int64_t k = 0; k < list.size(); ++k) {
 				const Dictionary wire = list[k];
 				const Callable callable = wire["callable"];
+				const uint32_t flags = (uint32_t)(int64_t)wire["flags"];
 				Object *listener = callable.get_object();
 				if (Object::cast_to<Node>(listener) == nullptr || is_outer(listener)) {
-					one.wires.push_back({ at, name, callable, -1, (uint32_t)(int64_t)wire["flags"] });
+					one.wires.push_back({ at, name, callable, flags });
+				} else if (is_inner(listener) && (flags & CONNECT_PERSIST) == 0) {
+					const StringName method = callable.get_method();
+					if (!method.is_empty() && listener->has_method(method)) {
+						bool bound_has_node = false;
+						RefValue bound = capture_ref(capture_ref, Variant(callable.get_bound_arguments()), bound_has_node, 0);
+						one.inner_wires.push_back({ at, name, child->get_path_to(Object::cast_to<Node>(listener)), method, std::move(bound), callable.get_unbound_arguments_count(), flags });
+					}
 				}
 			}
 		}
@@ -266,21 +320,24 @@ void BulletWave2D::take_child(Node *child) {
 			const Dictionary info = list[i];
 			const int64_t usage = info["usage"];
 			const int64_t type = info["type"];
-			if (!(usage & PROPERTY_USAGE_SCRIPT_VARIABLE) || !(usage & PROPERTY_USAGE_STORAGE) || (type != Variant::OBJECT && type != Variant::ARRAY)) {
+			if (!(usage & PROPERTY_USAGE_SCRIPT_VARIABLE) || !(usage & PROPERTY_USAGE_STORAGE)) {
+				continue;
+			}
+			if (type != Variant::OBJECT && type != Variant::ARRAY && type != Variant::DICTIONARY && type != Variant::NIL) {
 				continue;
 			}
 			const StringName name = info["name"];
 			const Variant value = node->get(name);
-			if (is_outer(live_object2d(value))) {
-				one.refs.push_back({ at, name, value });
-			} else if (value.get_type() == Variant::ARRAY) {
-				const Array items = value;
-				for (int64_t k = 0; k < items.size(); ++k) {
-					if (is_outer(live_object2d(items[k]))) {
-						one.refs.push_back({ at, name, items[k], (int)k });
-					}
-				}
+			const Variant::Type vt = value.get_type();
+			if (vt != Variant::OBJECT && vt != Variant::ARRAY && vt != Variant::DICTIONARY) {
+				continue;
 			}
+			bool has_node = false;
+			RefValue captured = capture_ref(capture_ref, value, has_node, 0);
+			if (!has_node) {
+				continue;
+			}
+			one.refs.push_back({ at, name, std::move(captured) });
 		}
 	});
 	// Packed while it still hangs in the scene: a reference to a node outside
@@ -317,6 +374,55 @@ Node *BulletWave2D::make(size_t what, bool &r_is_original) {
 	if (!one.file.is_empty()) {
 		node->set_scene_file_path(one.file);
 	}
+	auto restore_ref = [&](auto &&self, const RefValue &rv, const Variant &existing) -> Variant {
+		switch (rv.kind) {
+			case RefValue::Kind::PLAIN:
+				return rv.plain;
+			case RefValue::Kind::OUTER:
+				return live_object2d(rv.plain) != nullptr ? rv.plain : Variant();
+			case RefValue::Kind::INNER: {
+				Node *target = node->get_node_or_null(rv.inner);
+				return target != nullptr ? Variant(target) : Variant();
+			}
+			case RefValue::Kind::ARRAY: {
+				Array dst;
+				Array prev;
+				if (existing.get_type() == Variant::ARRAY) {
+					prev = existing;
+					if (prev.is_read_only()) {
+						return prev;
+					}
+					dst = prev.duplicate(false);
+				}
+				dst.resize((int64_t)rv.items.size());
+				for (size_t k = 0; k < rv.items.size(); ++k) {
+					const Variant slot = (int64_t)k < prev.size() ? prev[(int64_t)k] : Variant();
+					dst[(int64_t)k] = self(self, rv.items[k], slot);
+				}
+				return dst;
+			}
+			case RefValue::Kind::DICT: {
+				Dictionary dst;
+				Dictionary prev;
+				if (existing.get_type() == Variant::DICTIONARY) {
+					prev = existing;
+					if (prev.is_read_only()) {
+						return prev;
+					}
+					dst = prev.duplicate(false);
+					dst.clear();
+				}
+				for (size_t k = 0; k + 1 < rv.items.size(); k += 2) {
+					const Variant key = self(self, rv.items[k], Variant());
+					const Variant slot = prev.has(key) ? prev[key] : Variant();
+					const Variant val = self(self, rv.items[k + 1], slot);
+					dst[key] = val;
+				}
+				return dst;
+			}
+		}
+		return Variant();
+	};
 	for (const OuterTie &tie : one.groups) {
 		Node *at = node->get_node_or_null(tie.at);
 		if (at != nullptr && !at->is_in_group(tie.name)) {
@@ -330,20 +436,36 @@ Node *BulletWave2D::make(size_t what, bool &r_is_original) {
 			at->connect(tie.name, callable, tie.flags);
 		}
 	}
-	for (const OuterTie &tie : one.refs) {
-		Node *at = node->get_node_or_null(tie.at);
-		if (at == nullptr || live_object2d(tie.value) == nullptr) {
+	for (const InnerWire &wire : one.inner_wires) {
+		Node *at = node->get_node_or_null(wire.at);
+		Node *target = node->get_node_or_null(wire.target);
+		if (at == nullptr || target == nullptr) {
 			continue;
 		}
-		if (tie.index < 0) {
-			at->set(tie.name, tie.value);
-		} else {
-			Array items = at->get(tie.name);
-			if (tie.index < items.size() && !items.is_read_only()) {
-				items[tie.index] = tie.value;
-				at->set(tie.name, items);
+		Callable callable(target, wire.method);
+		if (!wire.bound.items.empty()) {
+			const Array bound = restore_ref(restore_ref, wire.bound, Variant());
+			if (!bound.is_empty()) {
+				callable = callable.bindv(bound);
 			}
 		}
+		if (wire.unbound > 0) {
+			callable = callable.unbind(wire.unbound);
+		}
+		if (callable.is_valid() && !at->is_connected(wire.signal, callable)) {
+			at->connect(wire.signal, callable, wire.flags);
+		}
+	}
+	for (const PropRef &ref : one.refs) {
+		Node *at = node->get_node_or_null(ref.at);
+		if (at == nullptr) {
+			continue;
+		}
+		if (ref.value.kind == RefValue::Kind::OUTER && live_object2d(ref.value.plain) == nullptr) {
+			continue;
+		}
+		const Variant existing = ref.value.kind == RefValue::Kind::ARRAY || ref.value.kind == RefValue::Kind::DICT ? at->get(ref.name) : Variant();
+		at->set(ref.name, restore_ref(restore_ref, ref.value, existing));
 		if (!object_id_alive2d(id)) {
 			return nullptr;
 		}
