@@ -4,7 +4,7 @@ extends "res://examples/common/example.gd"
 ##   Player/Shield  reflects the orbs back at the turret as YOUR bullets
 ##                  (Reflected Data) and breaks after 12 of them (Capacity).
 ##   Player/Parry   is switched off and pulsed by the RIGHT mouse button: orbs
-##                  close to the ship become gems, once per press.
+##                  close to the tank become gems, once per press.
 ##   BlackHole      lets everything through and bends its flight (Field group).
 ## The turret loses a point for every orb it gets back.
 

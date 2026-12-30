@@ -1,5 +1,5 @@
-extends "res://examples/actors/storm_drone.gd"
-## A walker of 22_y_sorting. Its origin is at its feet: that is the height
+extends "res://examples/actors/light_tank.gd"
+## An enemy soldier of 22_y_sorting. Its origin is at its feet: that is the height
 ## everything in a y-sorted world is sorted at. It walks in circles, so it
 ## passes in front of the trees and behind them.
 

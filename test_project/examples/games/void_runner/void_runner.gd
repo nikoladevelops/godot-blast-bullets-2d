@@ -38,7 +38,7 @@ func power_up() -> void:
 		return
 	power += 1
 	_apply_power()
-	hud.announce("POWER UP", Color(0.176, 0.651, 0.659), 0.4)
+	hud.announce("POWER UP", Color(0.363, 0.559, 0.659), 0.4)
 
 
 ## The guns ARE the player's weapon spawners; a level only changes their

@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://djfblqqdd00wy"]
 
 [ext_resource type="Script" uid="uid://bdtiycxsan36j" path="res://examples/games/common/shooter/boss.gd" id="1_lh4n4"]
-[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_sovereign.tres" id="2_lagfr"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_dreadnought.tres" id="2_lagfr"]
 [ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3_bafh4"]
 [ext_resource type="Script" uid="uid://bqcboeqhh0782" path="res://examples/common/components/hurtbox_component.gd" id="4_x2tun"]
 [ext_resource type="Script" uid="uid://m3wq5t6h6lvf" path="res://examples/games/common/shooter/boss_phase.gd" id="5_elhub"]
@@ -17,6 +17,7 @@
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_hum.tres" id="15_pa88d"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_red.tres" id="16_bd4w5"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_needle_cyan.tres" id="17_hc1eg"]
+[ext_resource type="Texture2D" uid="uid://c27puov3e8s3c" path="res://shared/art/bosses/dreadnought_shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_at47k"]
 radius = 60.0
@@ -135,6 +136,12 @@ boss_name = "DREADNOUGHT"
 bar_color = Color(0.7, 0.45, 1, 1)
 score = 20000
 explosion_size = 2
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.38, 0.38)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=548661938]
 scale = Vector2(0.38, 0.38)

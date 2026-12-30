@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://examples/actors/rage_boss.tscn" id="boss"]
 [ext_resource type="Script" uid="uid://24mvsxm5hslf" path="res://examples/09_shmup_boss.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -14,7 +14,8 @@ script = ExtResource("e1")
 title = "09  Shmup boss"
 tip = "Beat the boss: three phases, then it rages. Patterns switch as it sways; every phase has its own bullet colors. Open actors/rage_boss.tscn to see how it is built."
 
-[node name="WorkshopBackground" parent="." unique_id=1775539113 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=1775539113 instance=ExtResource("e2")]
+floor_offset = Vector2(588, 278)
 
 [node name="WorldEnvironment" parent="." unique_id=2051241963 instance=ExtResource("e3")]
 

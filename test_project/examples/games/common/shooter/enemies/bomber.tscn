@@ -9,6 +9,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_rice_violet.tres" id="7_amwmr"]
 [ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="8_3t5bu"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="9_uyxwo"]
+[ext_resource type="Texture2D" uid="uid://ctyv2xrowdycb" path="res://shared/art/enemy_bomber/shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_0q184"]
 radius = 30.0
@@ -61,6 +62,12 @@ stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_wsw5s")])
 script = ExtResource("1_sswth")
 score = 500
 gem = ExtResource("2_xuuen")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(9, 15)
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1209082222]
 scale = Vector2(0.3, 0.3)

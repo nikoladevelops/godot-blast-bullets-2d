@@ -14,6 +14,7 @@
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_charge.tres" id="12_7lq1j"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="13_d7d3m"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_hum.tres" id="14_dunnk"]
+[ext_resource type="Texture2D" uid="uid://c1pm6quypnu8i" path="res://shared/art/bosses/warden_shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_rt7h2"]
 radius = 58.0
@@ -75,6 +76,12 @@ boss_name = "GATEKEEPER"
 bar_color = Color(1, 0.25, 0.6, 1)
 score = 13000
 explosion_size = 2
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=663912435]
 scale = Vector2(0.36, 0.36)

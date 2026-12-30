@@ -43,7 +43,7 @@ fire_angle_degrees = 20.0
 
 [node name="Head" type="Sprite2D" parent="Turret" unique_id=1019300491]
 z_index = 2
-scale = Vector2(0.3, 0.3)
+scale = Vector2(0.345, 0.345)
 texture = ExtResource("e1")
 
 [node name="Weapon" type="BulletSpawner2D" parent="Turret" unique_id=1840311324]

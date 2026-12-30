@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dmovpnx1pigf4"]
 
-[ext_resource type="Script" uid="uid://dl4yaais0kojv" path="res://examples/actors/grove_walker.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://h1ihh3qrlx83" path="res://shared/art/grove/walker.png" id="2"]
+[ext_resource type="Script" uid="uid://dl4yaais0kojv" path="res://examples/actors/enemy_soldier.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://bbtmxrcy66mfa" path="res://shared/art/grove/enemy_soldier.png" id="2"]
 [ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3"]
 [ext_resource type="Texture2D" uid="uid://dy62woycqa8ws" path="res://shared/art/grove/shadow.png" id="4"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/explosion.tres" id="5"]
@@ -18,7 +18,7 @@ randomize_rotation = true
 radius = 16.0
 height = 50.0
 
-[node name="GroveWalker" type="Area2D" unique_id=359400266 node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
+[node name="EnemySoldier" type="Area2D" unique_id=359400266 node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("1")
@@ -34,9 +34,9 @@ scale = Vector2(0.24, 0.24)
 texture = ExtResource("4")
 
 [node name="Body" type="Sprite2D" parent="." unique_id=1938161811]
-scale = Vector2(0.32, 0.32)
+scale = Vector2(0.34, 0.34)
 texture = ExtResource("2")
-offset = Vector2(0, -104)
+offset = Vector2(0, -112)
 
 [node name="Shape" type="CollisionShape2D" parent="." unique_id=211223016]
 position = Vector2(0, -32)

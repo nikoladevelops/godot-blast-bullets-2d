@@ -1,16 +1,16 @@
 [gd_scene format=3 uid="uid://cs5sh3i12xxae"]
 
-[ext_resource type="Texture2D" uid="uid://cl3tje1vnqq5j" path="res://shared/art/grove/crystal_violet.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://d10lfg3qomsnu" path="res://shared/art/grove/ruin.png" id="1"]
 [ext_resource type="Texture2D" uid="uid://dy62woycqa8ws" path="res://shared/art/grove/shadow.png" id="2"]
 
-[node name="GroveCrystalViolet" type="Node2D" unique_id=144745941]
+[node name="Ruin" type="Node2D" unique_id=144745941]
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=1517424525]
 z_index = -1
-scale = Vector2(0.32, 0.32)
+scale = Vector2(0.52, 0.26)
 texture = ExtResource("2")
 
 [node name="Body" type="Sprite2D" parent="." unique_id=1515125284]
-scale = Vector2(0.35, 0.35)
+scale = Vector2(0.52, 0.52)
 texture = ExtResource("1")
-offset = Vector2(0, -192)
+offset = Vector2(0, -112)

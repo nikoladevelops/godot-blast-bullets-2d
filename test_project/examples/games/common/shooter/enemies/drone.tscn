@@ -8,6 +8,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_amber.tres" id="6_ja2y8"]
 [ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="7_1br2e"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_3g77o"]
+[ext_resource type="Texture2D" uid="uid://c6fjwwwbvcnav" path="res://shared/art/enemy_drone/shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ubke5"]
 radius = 28.0
@@ -33,6 +34,12 @@ collision_shape = SubResource("CircleShape2D_fkjbh")
 script = ExtResource("1_y5eue")
 explosion_size = 0
 gem = ExtResource("2_q7krc")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(9, 15)
+scale = Vector2(0.31, 0.31)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1490062121]
 scale = Vector2(0.31, 0.31)

@@ -2,10 +2,10 @@ extends "res://examples/common/example.gd"
 ## Lightning: a LaserData2D with a LaserLightning2D in its Lightning slot draws
 ## as an electric arc. Both lasers of this scene share ONE LaserLightning2D
 ## (Looks), so a key press restyles every arc, also the ones on screen.
-##   Coil/Spawner   chain lightning: it locks on to the drone its turret aims at
+##   Coil/Spawner   chain lightning: it locks on to the tank its turret aims at
 ##                  and jumps on to four more (Chain Jumps, Chain Range).
 ##   Left click     BulletFactory2D.strike_lightning: a bolt from the sky onto
-##                  the cursor, or onto the drone next to it.
+##                  the cursor, or onto the tank next to it.
 ## Q / E change the shape, T the texture, 1-9 the color. All of them are ready
 ## made; every knob behind them is in the inspector.
 
@@ -32,8 +32,8 @@ func _ready() -> void:
 	# The strikes belong to nobody, so the factory reports their hits.
 	factory.laser_hit.connect(_on_laser_hit)
 	$Coil/Spawner.laser_hit.connect(_on_laser_hit)
-	for drone: HurtboxComponent in $Drones.get_children():
-		drone.health.died.connect(func() -> void:
+	for tank: HurtboxComponent in $Drones.get_children():
+		tank.health.died.connect(func() -> void:
 			downed += 1
 			hud.set_counter("downed", "Downed", downed))
 	_show_looks()
@@ -61,22 +61,22 @@ func _restyle(key: Key) -> void:
 
 func strike_at(at: Vector2) -> void:
 	var sky := Vector2(at.x + randf_range(-160.0, 160.0), -30.0)
-	var drone := _drone_near(at)
+	var tank := _tank_near(at)
 	# A node is followed while the strike lasts, a Vector2 stays put.
 	var to: Variant = at
-	if drone != null:
-		to = drone
+	if tank != null:
+		to = tank
 	factory.strike_lightning(sky, to, strike)
 	factory.play_sound(thunder, at)
 	factory.spawn_layer_effect(FX.SHOCKWAVE, Transform2D(0.0, at), 1.0, looks.color)
 	Juice.shake(self, 0.25)
 
 
-func _drone_near(at: Vector2) -> Node2D:
+func _tank_near(at: Vector2) -> Node2D:
 	var nearest: Node2D = null
-	for drone: Node2D in $Drones.get_children():
-		if drone.visible and drone.global_position.distance_to(at) < (SNAP_PX if nearest == null else nearest.global_position.distance_to(at)):
-			nearest = drone
+	for tank: Node2D in $Drones.get_children():
+		if tank.visible and tank.global_position.distance_to(at) < (SNAP_PX if nearest == null else nearest.global_position.distance_to(at)):
+			nearest = tank
 	return nearest
 
 

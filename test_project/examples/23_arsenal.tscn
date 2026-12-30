@@ -1,16 +1,17 @@
 [gd_scene format=3 uid="uid://d4gls6oy7uyut"]
 
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
-[ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/actors/light_tank.tscn" id="e5"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/actors/any_gun.tscn" id="gun"]
 [ext_resource type="PackedScene" uid="uid://b12fw74v8x6af" path="res://examples/actors/flame_turret.tscn" id="flame_turret"]
 [ext_resource type="Texture2D" uid="uid://cspdmj6tijfvf" path="res://shared/art/player_tank/turret.png" id="hand"]
 [ext_resource type="Texture2D" uid="uid://dxvh1w0h8vtor" path="res://shared/art/player_tank/hull.png" id="hull"]
-[ext_resource type="Texture2D" uid="uid://57bx1v3ahg8i" path="res://shared/art/towers/gatling_2.png" id="head"]
+[ext_resource type="Texture2D" uid="uid://cc7fgy08phnxx" path="res://shared/art/towers/missile_2.png" id="head"]
+[ext_resource type="Texture2D" uid="uid://2cnmqc0iwwbw" path="res://shared/art/towers/plasma_head.png" id="head_right"]
 [ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="pad"]
 [ext_resource type="Script" uid="uid://dpjtmcpgx37wk" path="res://examples/23_arsenal.gd" id="script"]
 
@@ -19,7 +20,8 @@ script = ExtResource("script")
 title = "23  Arsenal"
 tip = "31 finished weapons: choose one in a spawner's Weapon Preset menu, or call apply_weapon_preset(weapon, color). Under a BulletTurret2D each of them is a tower."
 
-[node name="WorkshopBackground" parent="." unique_id=1105759911 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=1105759911 instance=ExtResource("e2")]
+floor_offset = Vector2(10, 1164)
 
 [node name="WorldEnvironment" parent="." unique_id=2144252139 instance=ExtResource("e3")]
 
@@ -88,7 +90,7 @@ texture = ExtResource("pad")
 [node name="Head" type="Sprite2D" parent="Towers/Right" unique_id=118625687]
 z_index = 2
 scale = Vector2(0.45, 0.45)
-texture = ExtResource("head")
+texture = ExtResource("head_right")
 
 [node name="Gun" parent="Towers/Right" unique_id=359685051 instance=ExtResource("gun")]
 position = Vector2(18, 0)

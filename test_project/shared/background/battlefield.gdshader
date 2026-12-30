@@ -7,7 +7,7 @@ uniform sampler2D floor_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec2 rect_size = vec2(1152.0, 648.0);
 uniform vec2 camera_center = vec2(576.0, 324.0);
 uniform float camera_zoom = 1.0;
-uniform float floor_scale = 0.78;
+uniform float floor_scale = 1.0;
 uniform vec2 scroll_offset = vec2(0.0);
 uniform float vignette_strength = 0.24;
 uniform float brightness = 1.0;

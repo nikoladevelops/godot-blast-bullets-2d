@@ -1,10 +1,12 @@
 extends Area2D
-## The player ship of the examples and the games.
+## The player of the examples (player.tscn, a tank) and of the two shooters
+## (player_plane.tscn, a plane). Both inherit player_base.tscn; the child Look
+## is what differs: it turns itself and says where the guns point.
 ##   Move: WASD or the arrow keys. Hold Shift to focus (slow, the hitbox shows).
 ##   Fire: hold Space or the left mouse button.
 ##   Weapons: keys 1-4. Every weapon is a BulletSpawner2D under Weapons, set
 ##   up in the inspector; this script only decides which one may shoot.
-## The ship is an Area2D on the "player" layer (2): enemy bullets mask it.
+## The player is an Area2D on the "player" layer (2): enemy bullets mask it.
 
 signal weapon_changed(index: int, weapon_name: String)
 signal was_hit
@@ -14,9 +16,9 @@ const FX := preload("res://examples/common/fx.gd")
 
 @export var speed := 340.0
 @export var focus_speed := 150.0
-## Seconds of invulnerability after a hit (the ship blinks).
+## Seconds of invulnerability after a hit (the player blinks).
 @export var invulnerable_sec := 1.0
-## The play area the ship stays in; an empty rect means the visible screen.
+## The play area the player stays in; an empty rect means the visible screen.
 @export var bounds := Rect2()
 
 ## Off while the player is dead or a cutscene runs.
@@ -27,18 +29,20 @@ var weapons: Array[BulletSpawner2D] = []
 var extra_weapons: Array[int] = []
 ## On: the number keys do not switch weapons (a game that hands them out itself).
 var weapon_keys_locked := false
-## Scales the ship's own speed (the slow-motion example sets it to the factory's time_scale).
+## Scales the player's own speed (the slow-motion example sets it to the factory's time_scale).
 var time_scale := 1.0
 var _invulnerable_until := 0.0
 var _blink: Tween
-var _base_ship_rotation := 0.0
-@onready var _ship: AnimatedSprite2D = $Ship
+## From the middle to the end of the barrel.
+var _muzzle := 0.0
+@onready var _look: Node2D = $Look
+@onready var _guns: Node2D = $Weapons
 @onready var _dot: Sprite2D = $HitboxDot
 
 
 func _ready() -> void:
 	add_to_group(&"player")
-	_base_ship_rotation = _ship.rotation
+	_muzzle = _guns.position.length()
 	for child in $Weapons.get_children():
 		if child is BulletSpawner2D:
 			child.shooting_enabled = false # a weapon fires only while the button is held
@@ -52,11 +56,8 @@ func _physics_process(delta: float) -> void:
 	position += move.limit_length(1.0) * (focus_speed if focus else speed) * time_scale * delta
 	var area := bounds if bounds.has_area() else Rect2(Vector2.ZERO, get_viewport_rect().size)
 	position = position.clamp(area.position + Vector2(20, 20), area.end - Vector2(20, 20))
-	# The ship leans into a turn and lights its engines when it moves.
-	_ship.rotation = lerp_angle(_ship.rotation, _base_ship_rotation + move.x * 0.22, 1.0 - exp(-14.0 * delta))
-	var wanted := &"moving" if move.y < -0.1 or absf(move.x) > 0.1 else &"default"
-	if _ship.animation != wanted:
-		_ship.play(wanted)
+	_guns.rotation = _look.drive(move, delta)
+	_guns.position = Vector2(0, -_muzzle).rotated(_guns.rotation)
 	_dot.modulate.a = move_toward(_dot.modulate.a, 1.0 if focus else 0.0, delta * 8.0)
 	var firing := can_fire and Input.is_action_pressed(&"player_shoot")
 	for i in weapons.size():
@@ -72,7 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func select_weapon(slot: int) -> void:
 	if weapons.is_empty():
-		return # a Player without weapon spawners just flies
+		return # a Player without weapon spawners just moves
 	weapon = clampi(slot, 0, weapons.size() - 1)
 	weapon_changed.emit(weapon, weapons[weapon].name)
 
@@ -85,7 +86,7 @@ func is_invulnerable() -> bool:
 	return Time.get_ticks_msec() / 1000.0 < _invulnerable_until
 
 
-## Call when a bullet touches the ship. Returns false while it is still
+## Call when a bullet touches the player. Returns false while it is still
 ## invulnerable from the last hit (the caller then takes no health).
 func hit() -> bool:
 	if is_invulnerable():
@@ -94,22 +95,22 @@ func hit() -> bool:
 	var factory := FX.factory_of(self)
 	if factory != null:
 		FX.player_hurt(factory, global_position)
-	Juice.flash(_ship, Color(3.0, 0.6, 0.6), 0.25)
+	Juice.flash(_look, Color(3.0, 0.6, 0.6), 0.25)
 	was_hit.emit()
 	return true
 
 
-## No hit counts for `seconds` (after a hit, a bomb, a respawn); the ship blinks.
+## No hit counts for `seconds` (after a hit, a bomb, a respawn); the player blinks.
 func make_invulnerable(seconds: float) -> void:
 	_invulnerable_until = maxf(_invulnerable_until, Time.get_ticks_msec() / 1000.0 + seconds)
 	if _blink != null:
 		_blink.kill()
 	_blink = create_tween().set_loops(maxi(int(seconds / 0.16), 1))
-	_blink.tween_property(_ship, "self_modulate:a", 0.25, 0.08)
-	_blink.tween_property(_ship, "self_modulate:a", 1.0, 0.08)
+	_blink.tween_property(self, "modulate:a", 0.25, 0.08)
+	_blink.tween_property(self, "modulate:a", 1.0, 0.08)
 
 
-## The ship is gone: no input, no hits (the caller plays the explosion).
+## The player is gone: no input, no hits (the caller plays the explosion).
 func die() -> void:
 	can_fire = false
 	hide()

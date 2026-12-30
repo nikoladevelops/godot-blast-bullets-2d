@@ -20,7 +20,7 @@
 [ext_resource type="Texture2D" uid="uid://dg0c7m6y01olu" path="res://shared/art/player_bullets/rocket_08.png" id="art_rocket_08"]
 [ext_resource type="Texture2D" uid="uid://k8p2wk82o4cy" path="res://shared/art/player_bullets/rocket_09.png" id="art_rocket_09"]
 [ext_resource type="Texture2D" uid="uid://bjvu32axcidkc" path="res://shared/art/player_bullets/rocket_10.png" id="art_rocket_10"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="bg_space"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="bg_space"]
 [ext_resource type="Texture2D" uid="uid://6t7towg1t5f8" path="res://shared/art/effects/hit_spark_01.png" id="fx_hit_spark_01"]
 [ext_resource type="Texture2D" uid="uid://bn774ies4ad0h" path="res://shared/art/effects/hit_spark_02.png" id="fx_hit_spark_02"]
 [ext_resource type="Texture2D" uid="uid://qyce64p5635k" path="res://shared/art/effects/hit_spark_03.png" id="fx_hit_spark_03"]
@@ -317,7 +317,8 @@ point_count = 5
 [node name="BenchmarkScene" type="Node2D" unique_id=775074199]
 script = ExtResource("1_cfubd")
 
-[node name="WorkshopBackground" parent="." unique_id=465766128 instance=ExtResource("bg_space")]
+[node name="Battlefield" parent="." unique_id=465766128 instance=ExtResource("bg_space")]
+floor_offset = Vector2(955, 417)
 
 [node name="WorldEnvironment" parent="." unique_id=160826328 instance=ExtResource("neon_env")]
 
@@ -421,7 +422,7 @@ monitoring = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/Area2D" unique_id=1017317209]
 shape = SubResource("RectangleShape2D_860qe")
-debug_color = Color(0.16, 0.44, 0.48, 0.42)
+debug_color = Color(0.264, 0.407, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/Area2D" unique_id=209708546]
 offset_left = -76.0
@@ -438,7 +439,7 @@ collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/StaticBody2D" unique_id=1442990611]
 shape = SubResource("RectangleShape2D_qn5x5")
-debug_color = Color(0.16, 0.44, 0.48, 0.42)
+debug_color = Color(0.264, 0.407, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/StaticBody2D" unique_id=1911862129]
 offset_left = -147.0
@@ -463,7 +464,7 @@ collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/CharacterBody2D" unique_id=1469232897]
 shape = SubResource("RectangleShape2D_0th2j")
-debug_color = Color(0.16, 0.44, 0.48, 0.42)
+debug_color = Color(0.264, 0.407, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/CharacterBody2D" unique_id=2053126180]
 offset_left = -181.0
@@ -481,7 +482,7 @@ gravity_scale = 0.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Level/RigidBody2D" unique_id=1311326134]
 shape = SubResource("RectangleShape2D_1d8s5")
-debug_color = Color(0.16, 0.44, 0.48, 0.42)
+debug_color = Color(0.264, 0.407, 0.48, 0.42)
 
 [node name="Label" type="Label" parent="Level/RigidBody2D" unique_id=1628091459]
 offset_left = -120.0

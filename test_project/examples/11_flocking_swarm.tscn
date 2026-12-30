@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b57dstvawnf05"]
 
 [ext_resource type="Script" uid="uid://dujccrg3c2if4" path="res://examples/11_flocking_swarm.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -10,6 +10,7 @@
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
+[ext_resource type="Texture2D" uid="uid://cutivm13v5c7r" path="res://shared/art/bosses/hive_shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_3"]
 radius = 5.0
@@ -39,7 +40,8 @@ script = ExtResource("e1")
 title = "11  Flocking swarm"
 tip = "Hive/Spawner's bullets flock (Flocking group) while homing on you (Homing group): a living cloud, not a line. F switches the flock off and on."
 
-[node name="WorkshopBackground" parent="." unique_id=199433810 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=199433810 instance=ExtResource("e2")]
+floor_offset = Vector2(286, 624)
 
 [node name="WorldEnvironment" parent="." unique_id=1282108951 instance=ExtResource("e3")]
 
@@ -52,6 +54,12 @@ position = Vector2(576, 540)
 
 [node name="Hive" type="Node2D" parent="." unique_id=1777273668]
 position = Vector2(576, 130)
+
+[node name="Shadow" type="Sprite2D" parent="Hive"]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.3, 0.3)
+texture = ExtResource("shadow")
 
 [node name="Ship" type="AnimatedSprite2D" parent="Hive" unique_id=1706609724]
 scale = Vector2(0.3, 0.3)

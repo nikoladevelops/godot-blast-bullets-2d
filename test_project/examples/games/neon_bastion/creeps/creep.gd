@@ -15,7 +15,7 @@ const FX := preload("res://examples/common/fx.gd")
 @export var gold := 6
 ## Lives it takes when it reaches the core.
 @export var core_damage := 1
-## 0 small, 1 a ship, 2 a big one.
+## 0 small, 1 a tank, 2 a big one.
 @export_range(0, 2) var explosion_size := 0
 
 @onready var health: HealthComponent = $Health

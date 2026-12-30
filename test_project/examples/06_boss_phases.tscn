@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c8vfbwen126uf"]
 
 [ext_resource type="Script" uid="uid://cq1phbn1gj81e" path="res://examples/06_boss_phases.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -10,6 +10,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_warden.tres" id="e8"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e9"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
+[ext_resource type="Texture2D" uid="uid://c1pm6quypnu8i" path="res://shared/art/bosses/warden_shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_2"]
 radius = 6.0
@@ -36,7 +37,8 @@ script = ExtResource("e1")
 title = "06  Boss phases"
 tip = "Shoot the boss: below half health it trades its ring for a fast double spiral. The boss is a BulletSpawner2D with a sprite and a hurtbox as children."
 
-[node name="WorkshopBackground" parent="." unique_id=401498897 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=401498897 instance=ExtResource("e2")]
+floor_offset = Vector2(273, 527)
 
 [node name="WorldEnvironment" parent="." unique_id=1472994349 instance=ExtResource("e3")]
 
@@ -58,6 +60,12 @@ spin_speed_deg_per_sec = 60.0
 sound_enabled = true
 sound_effects = [ExtResource("e7")]
 position = Vector2(576, 160)
+
+[node name="Shadow" type="Sprite2D" parent="Boss"]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("shadow")
 
 [node name="Ship" type="AnimatedSprite2D" parent="Boss" unique_id=1767041346]
 scale = Vector2(0.36, 0.36)

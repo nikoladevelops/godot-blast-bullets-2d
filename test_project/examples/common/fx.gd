@@ -31,7 +31,7 @@ static func player_hurt(factory: BulletFactory2D, at: Vector2) -> void:
 	Juice.hit_stop(factory, 0.09)
 
 
-## size: 0 small (a drone), 1 normal (a ship), 2 big (a boss).
+## size: 0 small (a car), 1 normal (a tank), 2 big (a boss).
 static func explosion(factory: BulletFactory2D, at: Vector2, size := 1) -> void:
 	var layer: EffectLayerData2D = [EXPLOSION_SMALL, EXPLOSION, EXPLOSION_BIG][clampi(size, 0, 2)]
 	factory.spawn_layer_effect(layer, Transform2D(0.0, at)) # the layer turns it randomly

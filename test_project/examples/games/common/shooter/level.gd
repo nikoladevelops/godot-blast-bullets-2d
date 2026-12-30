@@ -1,7 +1,7 @@
 extends Node2D
 ## A shooter's level, laid out in the editor (starfall/level.tscn). Its children are stages
 ## (stage.gd), a stage's children are waves (wave.gd) and a wave's children
-## bring the enemies: EnemySpawn markers (one ship flying in to the marker)
+## bring the enemies: EnemySpawn markers (one plane flying in to the marker)
 ## and Formation paths (ships following a Path2D). They play in tree order.
 ## Hide every stage but one to edit it on its own; the markers are not drawn
 ## in the game.

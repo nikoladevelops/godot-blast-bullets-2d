@@ -8,6 +8,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_needle_red.tres" id="6_j6bwa"]
 [ext_resource type="GrazeZone2D" path="res://examples/games/common/shooter/graze_zone.tres" id="7_i6rs2"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_l4ukk"]
+[ext_resource type="Texture2D" uid="uid://duajthc8wm81s" path="res://shared/art/enemy_lancer/shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_wjpwq"]
 radius = 22.0
@@ -34,6 +35,12 @@ script = ExtResource("1_emu1u")
 score = 300
 explosion_size = 0
 gem = ExtResource("2_auxkm")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(9, 15)
+scale = Vector2(0.26, 0.26)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=984535613]
 scale = Vector2(0.26, 0.26)

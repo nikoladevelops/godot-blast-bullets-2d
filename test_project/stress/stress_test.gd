@@ -1,6 +1,6 @@
 extends "res://examples/common/example.gd"
 ## The stress test: how many bullets does this machine carry at a steady frame
-## rate? Spawners sit on a ring and fire rings inward and outward; your ship's
+## rate? Spawners sit on a ring and fire rings inward and outward; your tank's
 ## gun has an overdrive that fires walls of bullets. Everything is plain
 ## plugin use: one spawner scene (ring_spawner.tscn, all of it set in the
 ## inspector) instanced as often as the load asks, one bullet data resource
@@ -45,7 +45,7 @@ var _readout_in := 0.0
 
 func _ready() -> void:
 	super()
-	hud.set_hint("Up/Down spawners   Left/Right bullets per shot   G ramp   O overdrive\nH targets   K collision culling   C collision shapes   I interpolation   V vsync")
+	hud.set_hint("Up / Down  spawners      Left / Right  bullets per shot      G  ramp      O  overdrive\nH  targets      K  culling      C  shapes      I  interpolation      V  vsync")
 	factory.area_entered.connect(_on_bullet_hit)
 	_rebuild()
 	_show()

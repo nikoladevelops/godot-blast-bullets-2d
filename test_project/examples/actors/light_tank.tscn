@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dmsahdeifr7hr"]
 
-[ext_resource type="Script" uid="uid://dmjurgsunmct5" path="res://examples/actors/storm_drone.gd" id="1"]
+[ext_resource type="Script" uid="uid://dmjurgsunmct5" path="res://examples/actors/light_tank.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://ttn3dfl1fnkf" path="res://shared/art/enemy_tank/light_tank.png" id="2"]
 [ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3"]
 

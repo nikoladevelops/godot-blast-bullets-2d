@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dt1j1dgmmems7"]
 
 [ext_resource type="Script" uid="uid://clgttuov10mvo" path="res://examples/16_bullet_clash.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -16,6 +16,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/hit_spark.tres" id="e14"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e15"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="hud_scene"]
+[ext_resource type="Texture2D" uid="uid://duajthc8wm81s" path="res://shared/art/enemy_lancer/shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_orb"]
 radius = 7.0
@@ -93,7 +94,8 @@ script = ExtResource("e1")
 title = "16  Bullet clash"
 tip = "Your shots and the sweeping beam cancel the orbs (BulletClash2D: what a bullet is, what it reacts to, what happens to it). Set the Clash group on any spawner; no physics layers needed."
 
-[node name="WorkshopBackground" parent="." unique_id=2143166285 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=2143166285 instance=ExtResource("e2")]
+floor_offset = Vector2(299, 721)
 
 [node name="WorldEnvironment" parent="." unique_id=2077829503 instance=ExtResource("e3")]
 
@@ -122,6 +124,12 @@ sound_effects = [ExtResource("e13")]
 
 [node name="Lancer" type="Node2D" parent="." unique_id=1852260649]
 position = Vector2(140, 90)
+
+[node name="Shadow" type="Sprite2D" parent="Lancer"]
+z_index = -1
+position = Vector2(9, 15)
+scale = Vector2(0.42, 0.42)
+texture = ExtResource("shadow")
 
 [node name="Ship" type="AnimatedSprite2D" parent="Lancer" unique_id=1675011181]
 scale = Vector2(0.42, 0.42)

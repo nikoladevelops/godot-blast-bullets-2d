@@ -3,19 +3,19 @@
 [ext_resource type="Script" uid="uid://cui627ny2x5xx" path="res://test_lab/components/health_bar_component/health_bar_component.gd" id="1_5jwsr"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ujani"]
-bg_color = Color(0.086, 0.106, 0.141, 0.95)
+bg_color = Color(0.102, 0.11, 0.0931, 0.95)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.56, 0.42, 0.21, 0.72)
+border_color = Color(0.347, 0.37, 0.269, 0.72)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1ettl"]
-bg_color = Color(0.15, 0.56, 0.58, 1)
+bg_color = Color(0.319, 0.492, 0.58, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4

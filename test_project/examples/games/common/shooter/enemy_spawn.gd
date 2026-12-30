@@ -19,10 +19,10 @@ extends Marker2D
 
 
 func spawn(parent: Node) -> Array[Node2D]:
-	var ship: Node2D = enemy.instantiate()
-	parent.add_child(ship)
-	ship.fly(from, global_position, stay_sec)
-	return [ship]
+	var plane: Node2D = enemy.instantiate()
+	parent.add_child(plane)
+	plane.fly(from, global_position, stay_sec)
+	return [plane]
 
 
 func _draw() -> void:

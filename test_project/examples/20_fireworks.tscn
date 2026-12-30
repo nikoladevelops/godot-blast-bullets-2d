@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="inspector"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_bolt_amber.tres" id="rocket"]
 [ext_resource type="Script" uid="uid://bidsc1dxc8yb4" path="res://examples/20_fireworks.gd" id="script"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="sky"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="sky"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="spark"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_star_white.tres" id="star"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_homing.tres" id="whistle"]
@@ -122,7 +122,8 @@ script = ExtResource("script")
 title = "20  Fireworks"
 tip = "Shape Burst: a pattern that grows and stays itself. Every rocket is one bullet whose emitter fires the spawner below it: Shape Burst on Grow, from a Start Scale of 0. The sunflower on the right is set to Shrink: it closes into its middle."
 
-[node name="WorkshopBackground" parent="." unique_id=1647130577 instance=ExtResource("sky")]
+[node name="Battlefield" parent="." unique_id=1647130577 instance=ExtResource("sky")]
+floor_offset = Vector2(1231, 1413)
 
 [node name="WorldEnvironment" parent="." unique_id=1027074927 instance=ExtResource("glow")]
 

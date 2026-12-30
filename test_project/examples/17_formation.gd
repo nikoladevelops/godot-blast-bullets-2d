@@ -1,6 +1,6 @@
 extends "res://examples/common/example.gd"
 ## Bullets with a place of their own: BulletFormation2D. Player/Blades holds
-## eight slots around the ship. BladeGun's Formation group points at it, so the
+## eight slots around the tank. BladeGun's Formation group points at it, so the
 ## gun fires only while a slot is free: the ring grows blade by blade and
 ## refills what it loses. Seated blades cut what they touch (and cancel orbs:
 ## the Clash group). RIGHT mouse button throws them all at the cursor; after

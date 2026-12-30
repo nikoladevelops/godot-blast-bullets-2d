@@ -10,6 +10,7 @@
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_kifhs"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_amber.tres" id="9_eig0h"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_rice_white.tres" id="10_whddj"]
+[ext_resource type="Texture2D" uid="uid://c1pm6quypnu8i" path="res://shared/art/bosses/warden_shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_rx3jr"]
 radius = 58.0
@@ -91,6 +92,12 @@ boss_name = "WARDEN"
 bar_color = Color(1, 0.25, 0.6, 1)
 score = 14000
 explosion_size = 2
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=346214089]
 scale = Vector2(0.36, 0.36)

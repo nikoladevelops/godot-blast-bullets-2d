@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://cftyp1ksh7b68"]
 
-[ext_resource type="Texture2D" uid="uid://bm0eunh851p5n" path="res://shared/art/towers/swarm_1.png" id="e1"]
-[ext_resource type="Texture2D" uid="uid://coyt56is8hrsi" path="res://shared/art/towers/swarm_2.png" id="e2"]
-[ext_resource type="Texture2D" uid="uid://bgygy2gyxligw" path="res://shared/art/towers/swarm_3.png" id="e3"]
+[ext_resource type="Texture2D" uid="uid://qap4xg5mst40" path="res://shared/art/towers/halo_1.png" id="e1"]
+[ext_resource type="Texture2D" uid="uid://crsyo2qg0bxc3" path="res://shared/art/towers/halo_2.png" id="e2"]
+[ext_resource type="Texture2D" uid="uid://wmof0j1by305" path="res://shared/art/towers/halo_3.png" id="e3"]
 [ext_resource type="Script" uid="uid://c6cmpets4hipb" path="res://examples/games/neon_bastion/towers/halo.gd" id="e4"]
 [ext_resource type="EffectLayerData2D" path="res://shared/kit/effects/hit_spark_magenta.tres" id="e5"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="e6"]
@@ -29,8 +29,8 @@ effect_layers = Array[EffectLayerData2D]([ExtResource("e5")])
 
 [node name="Halo" type="Node2D" unique_id=1845626405]
 script = ExtResource("e4")
-display_name = "Beehive"
-about = "A swarm of bees orbiting the beehive. Everything that walks through it is hit."
+display_name = "Halo"
+about = "A ring of energy orbs around a generator. Everything that drives through it is hit."
 cost = 150
 damage = PackedInt32Array(1, 2, 3)
 interval = PackedFloat32Array(1, 1, 1)
@@ -46,7 +46,7 @@ fire_angle_degrees = 20.0
 
 [node name="Head" type="Sprite2D" parent="Turret" unique_id=2132764122]
 z_index = 2
-scale = Vector2(0.3, 0.3)
+scale = Vector2(0.345, 0.345)
 texture = ExtResource("e1")
 
 [node name="Weapon" type="BulletSpawner2D" parent="Turret" unique_id=1604699360]

@@ -2,7 +2,7 @@ extends "res://examples/common/example.gd"
 ## The bullet world's controls:
 ## - Hold Q: slow motion. BulletFactory2D.time_scale scales every bullet,
 ##   laser, timer and effect AND every spawner's clock, so the turret and your
-##   own guns fire slower too. The ship is this project's own node: the script
+##   own guns fire slower too. The tank is this project's own node: the script
 ##   hands it the same scale (press T to keep it at full speed: bullet time).
 ## - B: a bomb. clear_bullets_in_circle removes the bullets around you; the
 ##   bullets_cleared signal says where they were (here: a glint on each).
@@ -13,14 +13,14 @@ const BOMB_RADIUS := 230.0
 const SLOW := 0.25
 
 var cleared := 0
-## T toggles it: the ship ignores the slow motion (it dodges at full speed).
+## T toggles it: the tank ignores the slow motion (it dodges at full speed).
 var bullet_time := false
 
 
 func _ready() -> void:
 	super()
-	hud.set_hint("Q  slow motion      T  ship ignores it      B  bomb      WASD  move      Space  fire")
-	hud.set_counter("ship", "Ship", "slowed with the world")
+	hud.set_hint("Q  slow motion      T  tank ignores it      B  bomb      WASD  move      Space  fire")
+	hud.set_counter("tank", "Tank", "slowed with the world")
 	hud.set_counter("time", "Time scale", "1.0")
 	hud.set_counter("cleared", "Bullets bombed", 0)
 	factory.bullets_cleared.connect(_on_bullets_cleared)
@@ -43,7 +43,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		bomb()
 	elif event.pressed and not event.echo and event.physical_keycode == KEY_T:
 		bullet_time = not bullet_time
-		hud.set_counter("ship", "Ship", "full speed (bullet time)" if bullet_time else "slowed with the world")
+		hud.set_counter("tank", "Tank", "full speed (bullet time)" if bullet_time else "slowed with the world")
 
 
 func bomb() -> int:

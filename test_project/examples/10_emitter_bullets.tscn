@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dbli6bgvlg6br"]
 
 [ext_resource type="Script" uid="uid://ckdsna2noi05n" path="res://examples/10_emitter_bullets.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -56,7 +56,8 @@ script = ExtResource("e1")
 title = "10  Emitter bullets"
 tip = "Bullets that shoot: each slow carrier orb fires the pattern of Turret/Needles (a template spawner with its own shooting off) every 0.45 s."
 
-[node name="WorkshopBackground" parent="." unique_id=1640297006 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=1640297006 instance=ExtResource("e2")]
+floor_offset = Vector2(1205, 1219)
 
 [node name="WorldEnvironment" parent="." unique_id=139545098 instance=ExtResource("e3")]
 

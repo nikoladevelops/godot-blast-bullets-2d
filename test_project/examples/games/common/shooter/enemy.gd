@@ -1,11 +1,11 @@
 extends Node2D
-## An enemy ship of the shooters. Its scene (enemies/*.tscn) holds everything
+## An enemy plane of the shooters. Its scene (enemies/*.tscn) holds everything
 ## it is made of, set up in the inspector:
-##   Sprite   the ship
+##   Sprite   the plane
 ##   Health   a HealthComponent (how much it takes)
 ##   Hurtbox  a HurtboxComponent on the enemy layer, in the group "enemy"
 ##   Gun      a BulletSpawner2D (or several): pattern, bullets, graze, sound
-## This script only moves the ship (fly() in and out, or follow() a path),
+## This script only moves the plane (fly() in and out, or follow() a path),
 ## opens fire once it has arrived, and dies: an explosion, and every bullet it
 ## still has in the air turns into gems that fly to the player
 ## (BulletSpawner2D.convert_live_bullets_to_pickups).
@@ -16,7 +16,7 @@ const FX := preload("res://examples/common/fx.gd")
 
 ## Points for the kill.
 @export var score := 100
-## 0 small, 1 a ship, 2 a big one.
+## 0 small, 1 a plane, 2 a big one.
 @export_range(0, 2) var explosion_size := 1
 ## What its bullets become when it dies (null: they fly on).
 @export var gem: BulletPickupData2D

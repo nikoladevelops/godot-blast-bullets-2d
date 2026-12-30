@@ -1,10 +1,10 @@
 [gd_scene format=3 uid="uid://bj3hs2inso41p"]
 
 [ext_resource type="Script" uid="uid://crri8n1uksco4" path="res://examples/21_escorts.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
-[ext_resource type="PackedScene" path="res://examples/actors/storm_drone.tscn" id="e5"]
+[ext_resource type="PackedScene" path="res://examples/actors/light_tank.tscn" id="e5"]
 [ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="e6"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e8"]
@@ -19,6 +19,7 @@
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/sun.tres" id="l8"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/moon.tres" id="l9"]
 [ext_resource type="BulletLook2D" path="res://shared/kit/looks/stardust.tres" id="l10"]
+[ext_resource type="Texture2D" uid="uid://d1hus811oii4j" path="res://shared/art/towers/railgun_head.png" id="gun_head"]
 
 [sub_resource type="CircleShape2D" id="big"]
 radius = 14.0
@@ -179,9 +180,10 @@ collision_shape = SubResource("tiny")
 [node name="Escorts" type="Node2D" unique_id=1071249143]
 script = ExtResource("e1")
 title = "21  Escorts"
-tip = "Bullets that fly around other bullets. Every spell is a spawner whose Escorts group names a second one: its pattern circles each shot. The ice splinters shoot needles, break away to circle the first drone they find and come back. No code."
+tip = "Bullets that fly around other bullets. Every weapon is a spawner whose Escorts group names a second one: its pattern circles each shot. The ice splinters shoot needles, break away to circle the first tank they find and come back. No code."
 
-[node name="WorkshopBackground" parent="." unique_id=523265089 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=523265089 instance=ExtResource("e2")]
+floor_offset = Vector2(312, 818)
 
 [node name="WorldEnvironment" parent="." unique_id=335248948 instance=ExtResource("e3")]
 
@@ -210,6 +212,15 @@ position = Vector2(950, 260)
 position = Vector2(576, 490)
 scale = Vector2(0.4, 0.4)
 texture = ExtResource("e6")
+
+[node name="Barrel" type="Node2D" parent="."]
+position = Vector2(576, 490)
+rotation = -1.5707964
+
+[node name="Head" type="Sprite2D" parent="Barrel"]
+z_index = 2
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("gun_head")
 
 [node name="Wand" type="Node2D" parent="." unique_id=1072306541]
 position = Vector2(576, 490)
@@ -244,7 +255,7 @@ helper_bullets_amount = 1
 helper_aimed_target_group = &"enemy"
 shooting_enabled = false
 
-[node name="Fireball" type="BulletSpawner2D" parent="Wand" unique_id=1982567931]
+[node name="Napalm" type="BulletSpawner2D" parent="Wand" unique_id=1982567931]
 spawn_data = SubResource("fireball")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -256,7 +267,7 @@ escorts_spawner_path = NodePath("Flames")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Flames" type="BulletSpawner2D" parent="Wand/Fireball" unique_id=1628177090]
+[node name="Flames" type="BulletSpawner2D" parent="Wand/Napalm" unique_id=1628177090]
 spawn_data = SubResource("flame")
 pattern_source = 3
 helper_bullets_amount = 4
@@ -282,7 +293,7 @@ helper_bullets_amount = 6
 helper_ring_radius = 62.0
 shooting_enabled = false
 
-[node name="SolarSystem" type="BulletSpawner2D" parent="Wand" unique_id=1934117147]
+[node name="DoubleOrbit" type="BulletSpawner2D" parent="Wand" unique_id=1934117147]
 spawn_data = SubResource("sun")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -295,7 +306,7 @@ escorts_spawner_path = NodePath("Planets")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Planets" type="BulletSpawner2D" parent="Wand/SolarSystem" unique_id=313622430]
+[node name="Planets" type="BulletSpawner2D" parent="Wand/DoubleOrbit" unique_id=313622430]
 spawn_data = SubResource("planet")
 pattern_source = 3
 helper_bullets_amount = 3
@@ -305,7 +316,7 @@ escorts_enabled = true
 escorts = SubResource("moon_orbit")
 escorts_spawner_path = NodePath("../Moons")
 
-[node name="Moons" type="BulletSpawner2D" parent="Wand/SolarSystem" unique_id=1297542496]
+[node name="Moons" type="BulletSpawner2D" parent="Wand/DoubleOrbit" unique_id=1297542496]
 spawn_data = SubResource("moon")
 pattern_source = 3
 helper_bullets_amount = 2

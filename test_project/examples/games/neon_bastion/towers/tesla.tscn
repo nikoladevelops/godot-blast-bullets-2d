@@ -3,10 +3,12 @@
 [ext_resource type="Texture2D" uid="uid://r3ohtorjwsif" path="res://shared/art/towers/tesla_1.png" id="e1"]
 [ext_resource type="Texture2D" uid="uid://crqp5htwspebn" path="res://shared/art/towers/tesla_2.png" id="e2"]
 [ext_resource type="Texture2D" uid="uid://8fjmsbnnktpu" path="res://shared/art/towers/tesla_3.png" id="e3"]
-[ext_resource type="Script" uid="uid://btok5bcgo6iqj" path="res://examples/games/neon_bastion/towers/tower.gd" id="e4"]
+[ext_resource type="Script" path="res://examples/games/neon_bastion/towers/tesla.gd" id="e4"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_orb.tres" id="e5"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/laser_impact.tres" id="e6"]
 [ext_resource type="LaserSoundData2D" path="res://shared/kit/sounds/laser_fire.tres" id="e8"]
+
+[ext_resource type="Script" path="res://examples/games/neon_bastion/towers/idle_arc.gd" id="arc"]
 
 [sub_resource type="LaserLightning2D" id="arc"]
 color = Color(0.6, 0.2, 1, 1)
@@ -49,8 +51,11 @@ heads = Array[Texture2D]([ExtResource("e1"), ExtResource("e2"), ExtResource("e3"
 
 [node name="Head" type="Sprite2D" parent="." unique_id=1872114819]
 z_index = 2
-scale = Vector2(0.3, 0.3)
+scale = Vector2(0.345, 0.345)
 texture = ExtResource("e1")
+
+[node name="IdleArc" type="Node2D" parent="Head"]
+script = ExtResource("arc")
 
 [node name="Turret" type="BulletTurret2D" parent="." unique_id=677210759]
 target_group = &"creep"
@@ -62,8 +67,6 @@ fire_angle_degrees = 20.0
 laser_data = SubResource("LaserData2D_3")
 pattern_source = 4
 helper_bullets_amount = 1
-spawn_position_offset = Vector2(0, -14)
-spawn_position_offset_space = 0
 laser_target_source = 7
 laser_retarget_interval_sec = 0.1
 sound_enabled = true

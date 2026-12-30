@@ -12,6 +12,7 @@
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_green.tres" id="10_6c6bv"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_star_amber.tres" id="11_rh6sw"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_needle_green.tres" id="12_q3qxb"]
+[ext_resource type="Texture2D" uid="uid://cutivm13v5c7r" path="res://shared/art/bosses/hive_shadow.png" id="shadow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_a47w2"]
 radius = 56.0
@@ -112,6 +113,12 @@ boss_name = "HIVE"
 bar_color = Color(0.3, 1, 0.55, 1)
 score = 18000
 explosion_size = 2
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.36, 0.36)
+texture = ExtResource("shadow")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1723021575]
 scale = Vector2(0.36, 0.36)

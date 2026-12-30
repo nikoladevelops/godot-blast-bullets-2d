@@ -9,7 +9,9 @@ const PROP_SANDBAGS := preload("res://shared/art/background/prop_sandbags.png")
 ## Scroll velocity in px/sec. Zero for stationary boards; negative Y scrolls downward.
 @export var drift := Vector2.ZERO
 ## Tile scale of the earth texture.
-@export var floor_scale := 0.78
+@export var floor_scale := 1.0
+## Which piece of the ground this scene shows.
+@export var floor_offset := Vector2.ZERO
 ## When true, places low-contrast craters and sandbags strictly in the outer left/right margins.
 @export var show_edge_props := false
 ## Opacity of the outer-margin props so they never compete with gameplay.
@@ -38,7 +40,7 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter(&"rect_size", size)
 	mat.set_shader_parameter(&"camera_zoom", zoom)
 	mat.set_shader_parameter(&"camera_center", canvas.affine_inverse() * (size * 0.5))
-	mat.set_shader_parameter(&"scroll_offset", _scroll)
+	mat.set_shader_parameter(&"scroll_offset", _scroll + floor_offset)
 	if not _props.is_empty():
 		_update_edge_props(delta, size)
 

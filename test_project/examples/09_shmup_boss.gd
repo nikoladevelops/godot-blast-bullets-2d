@@ -44,7 +44,7 @@ func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -
 		return
 	if target is HurtboxComponent:
 		target.hit(damage_of(volley, bullet_index))
-	elif target == player and player.hit(): # false while the ship is still invulnerable
+	elif target == player and player.hit(): # false while the player is still invulnerable
 		player_hp = maxi(player_hp - damage_of(volley, bullet_index), 0)
 		_hits_taken += 1
 		_show_health()

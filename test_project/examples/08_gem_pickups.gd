@@ -1,7 +1,7 @@
 extends "res://examples/common/example.gd"
 ## Bombs that pay out: press B and every bullet that could hit you turns into
 ## a gem (BulletFactory2D.convert_all_bullets_to_pickups). The gems burst out,
-## then a magnet pulls them to your ship; each one collected chimes and adds
+## then a magnet pulls them to your tank; each one collected chimes and adds
 ## its `value` to the counter (the factory's pickup_collected signal).
 ## The pickup is the `gem` resource of this node: look, burst, magnet and
 ## collection are all inspector settings of a BulletPickupData2D.

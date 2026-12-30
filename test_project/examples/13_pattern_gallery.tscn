@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://kehkl5844504"]
 
 [ext_resource type="Script" uid="uid://bkocepcs1yacy" path="res://examples/13_pattern_gallery.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="e5"]
@@ -35,7 +35,8 @@ script = ExtResource("e1")
 title = "13  Pattern gallery"
 tip = "Every pattern is one dropdown: pattern_source, plus a few knobs of its own. The dots are the spawner's own preview (Preview group), shown at runtime here."
 
-[node name="WorkshopBackground" parent="." unique_id=1244949004 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=1244949004 instance=ExtResource("e2")]
+floor_offset = Vector2(1520, 970)
 
 [node name="WorldEnvironment" parent="." unique_id=1674371478 instance=ExtResource("e3")]
 

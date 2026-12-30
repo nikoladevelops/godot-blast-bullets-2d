@@ -1,18 +1,18 @@
 [gd_resource type="Theme" format=3 uid="uid://dcv76y8fw2fr6"]
 
-[ext_resource type="FontFile" uid="uid://cg6qaq41lglk5" path="res://shared/kit/fonts/Exo2.ttf" id="1_medp7"]
+[ext_resource type="FontVariation" uid="uid://b1wfontvar0ui" path="res://shared/kit/fonts/ui_font.tres" id="1_medp7"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2gf2i"]
 content_margin_left = 8.0
 content_margin_top = 3.0
 content_margin_right = 8.0
 content_margin_bottom = 3.0
-bg_color = Color(0.114, 0.133, 0.173, 0.94)
+bg_color = Color(0.125, 0.135, 0.114, 0.94)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.45, 0.36, 0.22, 0.55)
+border_color = Color(0.279, 0.297, 0.216, 0.55)
 corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
@@ -25,12 +25,12 @@ content_margin_left = 8.0
 content_margin_top = 3.0
 content_margin_right = 8.0
 content_margin_bottom = 3.0
-bg_color = Color(0.137, 0.176, 0.224, 0.98)
+bg_color = Color(0.161, 0.175, 0.148, 0.98)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.176, 0.651, 0.659, 0.9)
+border_color = Color(0.363, 0.559, 0.659, 0.9)
 corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
@@ -41,12 +41,12 @@ content_margin_left = 8.0
 content_margin_top = 3.0
 content_margin_right = 8.0
 content_margin_bottom = 3.0
-bg_color = Color(0.09, 0.231, 0.251, 0.98)
+bg_color = Color(0.171, 0.226, 0.251, 0.98)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.176, 0.651, 0.659, 1)
+border_color = Color(0.363, 0.559, 0.659, 1)
 corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
@@ -54,7 +54,7 @@ corner_radius_bottom_left = 5
 
 [resource]
 default_font = ExtResource("1_medp7")
-default_font_size = 11
+default_font_size = 15
 Button/colors/font_color = Color(0.75, 0.71, 0.63, 1)
 Button/colors/font_focus_color = Color(0.98, 0.953, 0.89, 1)
 Button/colors/font_hover_color = Color(0.98, 0.953, 0.89, 1)

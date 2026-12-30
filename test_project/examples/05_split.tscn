@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://boxpkmrs3ny23"]
 
 [ext_resource type="Script" uid="uid://ttiq02cjv7vd" path="res://examples/05_split.gd" id="e1"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
@@ -87,7 +87,8 @@ script = ExtResource("e1")
 title = "05  Split"
 tip = "The Splitting group of Turret/Spawner: each big orb bursts into a ring of 8 after 0.9 s, and each of those splits into a fan of 3 when its life ends."
 
-[node name="WorkshopBackground" parent="." unique_id=92144172 instance=ExtResource("e2")]
+[node name="Battlefield" parent="." unique_id=92144172 instance=ExtResource("e2")]
+floor_offset = Vector2(1192, 1122)
 
 [node name="WorldEnvironment" parent="." unique_id=2028418339 instance=ExtResource("e3")]
 

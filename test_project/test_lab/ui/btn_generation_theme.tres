@@ -1,6 +1,6 @@
 [gd_resource type="Theme" format=3 uid="uid://b5tn6xadwlx2r"]
 
-[ext_resource type="FontFile" uid="uid://cg6qaq41lglk5" path="res://shared/kit/fonts/Exo2.ttf" id="1_e4bcm"]
+[ext_resource type="FontVariation" uid="uid://b1wfontvar0ui" path="res://shared/kit/fonts/ui_font.tres" id="1_e4bcm"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5o3ud"]
 content_margin_left = 8.0
@@ -12,7 +12,7 @@ border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.722, 0.525, 0.231, 0.78)
+border_color = Color(0.448, 0.477, 0.347, 0.78)
 corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
@@ -25,12 +25,12 @@ content_margin_left = 8.0
 content_margin_top = 3.0
 content_margin_right = 8.0
 content_margin_bottom = 3.0
-bg_color = Color(0.208, 0.173, 0.118, 0.98)
+bg_color = Color(0.129, 0.137, 0.0998, 0.98)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.86, 0.66, 0.32, 1)
+border_color = Color(0.83, 0.81, 0.66, 1)
 corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
@@ -41,12 +41,12 @@ content_margin_left = 8.0
 content_margin_top = 3.0
 content_margin_right = 8.0
 content_margin_bottom = 3.0
-bg_color = Color(0.255, 0.2, 0.118, 1)
+bg_color = Color(0.158, 0.168, 0.122, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.92, 0.74, 0.38, 1)
+border_color = Color(0.83, 0.81, 0.66, 1)
 corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
@@ -54,7 +54,7 @@ corner_radius_bottom_left = 5
 
 [resource]
 default_font = ExtResource("1_e4bcm")
-default_font_size = 11
+default_font_size = 15
 Button/colors/font_color = Color(0.949, 0.906, 0.812, 1)
 Button/colors/font_focus_color = Color(0.98, 0.953, 0.89, 1)
 Button/colors/font_hover_color = Color(0.98, 0.953, 0.89, 1)

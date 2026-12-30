@@ -1,7 +1,7 @@
 extends Node2D
-## Clockwork flamethrower turret: stationary Base and turning BulletTurret2D
+## Flamethrower turret: stationary Base and turning BulletTurret2D
 ## share one Node2D root so visibility and modulate apply to both. Drives the
-## furnace ember glow, subtle thrust shiver (physics-interpolated), and a single
+## glow of the furnace slit, subtle thrust shiver (physics-interpolated), and a single
 ## crossfaded burning loop with ignition and flame-out cues only while shooting.
 
 const FADE_IN_SEC := 0.09

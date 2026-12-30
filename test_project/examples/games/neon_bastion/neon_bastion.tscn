@@ -8,7 +8,7 @@
 [ext_resource type="PackedScene" path="res://examples/games/neon_bastion/creeps/titan.tscn" id="creep_titan"]
 [ext_resource type="Script" uid="uid://d12l2i1ucnuiq" path="res://examples/games/neon_bastion/neon_bastion.gd" id="e1"]
 [ext_resource type="AudioStream" uid="uid://be2m2tqp03v6a" path="res://shared/sound/music/bastion.ogg" id="e2"]
-[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e3"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e3"]
 [ext_resource type="PackedScene" uid="uid://bokqll8dlh75q" path="res://examples/common/world_environment.tscn" id="e4"]
 [ext_resource type="PackedScene" uid="uid://cc7286sh1btau" path="res://examples/common/shake_camera.tscn" id="e5"]
 [ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e7"]
@@ -42,7 +42,8 @@ save_name = "neon_bastion"
 controls = "Click a pad  build      Click a tower  upgrade / sell      Space  next wave now      P  pause"
 title = "Neon Bastion"
 
-[node name="WorkshopBackground" parent="." unique_id=1077711865 instance=ExtResource("e3")]
+[node name="Battlefield" parent="." unique_id=1077711865 instance=ExtResource("e3")]
+floor_offset = Vector2(620, 140)
 
 [node name="WorldEnvironment" parent="." unique_id=1262928497 instance=ExtResource("e4")]
 

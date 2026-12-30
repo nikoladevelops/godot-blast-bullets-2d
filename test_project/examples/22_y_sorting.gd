@@ -1,6 +1,6 @@
 extends "res://examples/common/example.gd"
-## Bullets that pass behind trees and in front of walkers: Y-Sorting. The Grove
-## has Y Sort Enabled on, as in every top-down game of Godot's. The factory's
+## Bullets that pass behind trees and in front of soldiers: Y-Sorting. The Grove
+## has Y Sort Enabled on, as in every top-down game made with Godot. The factory's
 ## Y-Sorting group names it (Y Sort Root) and has Y Sort Bullets on: that is all.
 ## The factory, its bullets and the spawners stay where they are in the tree.
 ##
@@ -9,7 +9,7 @@ extends "res://examples/common/example.gd"
 ## sorting off and on, to see the difference.
 
 const SPEED := 190.0
-## Where the caster may walk.
+## Where the soldier may walk.
 const GROUND := Rect2(60, 210, 1030, 400)
 
 var downed := 0
@@ -21,10 +21,10 @@ var chosen := 0
 
 func _ready() -> void:
 	super()
-	hud.set_hint("WASD  walk      Mouse  aim      1-3  spell      Tab  sorting on / off      Esc  back")
-	for spell: PatternSpawner2D in hand.get_children():
-		spells.append(spell)
-	hud.set_weapons(spells.map(func(spell: PatternSpawner2D) -> String: return String(spell.name).capitalize()))
+	hud.set_hint("WASD  walk      Mouse  aim      1-3  weapon      Tab  sorting on / off      Esc  back")
+	for gun: PatternSpawner2D in hand.get_children():
+		spells.append(gun)
+	hud.set_weapons(spells.map(func(gun: PatternSpawner2D) -> String: return String(gun.name).capitalize()))
 	choose(0)
 	show_sorting()
 	# Bullets and beams, whoever fired them.
@@ -34,8 +34,8 @@ func _ready() -> void:
 	factory.laser_hit.connect(func(target: Object, _laser: LaserVolley2D, _beam: int, _at: Vector2) -> void:
 		if target is HurtboxComponent:
 			target.hit(1))
-	for walker: HurtboxComponent in get_tree().get_nodes_in_group(&"enemy"):
-		walker.health.died.connect(func() -> void:
+	for soldier: HurtboxComponent in get_tree().get_nodes_in_group(&"enemy"):
+		soldier.health.died.connect(func() -> void:
 			downed += 1
 			hud.set_counter("downed", "Downed", downed))
 

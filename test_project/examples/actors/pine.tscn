@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://ckhdqv5tmherj"]
 
-[ext_resource type="Texture2D" uid="uid://hgfd4w4jy4qo" path="res://shared/art/grove/crystal_cyan.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://dsechpawgnlse" path="res://shared/art/grove/pine.png" id="1"]
 [ext_resource type="Texture2D" uid="uid://dy62woycqa8ws" path="res://shared/art/grove/shadow.png" id="2"]
 
-[node name="GroveCrystal" type="Node2D" unique_id=240367876]
+[node name="Pine" type="Node2D" unique_id=240367876]
 
 [node name="Shadow" type="Sprite2D" parent="." unique_id=931739022]
 z_index = -1
@@ -11,6 +11,6 @@ scale = Vector2(0.32, 0.32)
 texture = ExtResource("2")
 
 [node name="Body" type="Sprite2D" parent="." unique_id=818393860]
-scale = Vector2(0.35, 0.35)
+scale = Vector2(0.64, 0.64)
 texture = ExtResource("1")
-offset = Vector2(0, -192)
+offset = Vector2(0, -112)

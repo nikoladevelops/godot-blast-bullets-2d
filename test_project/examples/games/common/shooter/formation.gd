@@ -1,7 +1,7 @@
 @tool
 extends Path2D
-## Brings a formation: Count ships of one kind follow this path, Gap Px apart,
-## and leave at its end. Draw the path in the editor. The last ship can be a
+## Brings a formation: Count planes of one kind follow this path, Gap Px apart,
+## and leave at its end. Draw the path in the editor. The last plane can be a
 ## carrier (it glows amber; the game decides what it drops).
 
 @export var enemy: PackedScene
@@ -14,14 +14,14 @@ extends Path2D
 @export var scale_with_stage := true
 
 
-## Keep gap_px * (count - 1) shorter than the path: ships further back wait
+## Keep gap_px * (count - 1) shorter than the path: planes further back wait
 ## at its start until their turn.
 func spawn(parent: Node) -> Array[Node2D]:
-	var ships: Array[Node2D] = []
+	var planes: Array[Node2D] = []
 	for i in count:
-		var ship: Node2D = enemy.instantiate()
-		parent.add_child(ship)
-		ship.follow(self, speed, -gap_px * i)
-		ship.carrier = last_is_carrier and i == count - 1
-		ships.append(ship)
-	return ships
+		var plane: Node2D = enemy.instantiate()
+		parent.add_child(plane)
+		plane.follow(self, speed, -gap_px * i)
+		plane.carrier = last_is_carrier and i == count - 1
+		planes.append(plane)
+	return planes
