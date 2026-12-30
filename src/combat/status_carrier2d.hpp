@@ -25,9 +25,16 @@ struct StatusSpot2D {
 // The statuses of a node: what it has, painted over its pictures, thrown around
 // it, and slowing the guns under it. BulletHurtbox2D has one, the factory one
 // per node a script gave a status to. Whoever owns it passes the damage on.
+// Several may share a body (weak points): its guns follow them all, a picture
+// shows whoever came last.
 class StatusCarrier2D {
 public:
 	StatusStack2D stack;
+
+	StatusCarrier2D() = default;
+	~StatusCarrier2D();
+	StatusCarrier2D(const StatusCarrier2D &) = delete;
+	StatusCarrier2D &operator=(const StatusCarrier2D &) = delete;
 
 	// The pictures of `body`: itself, or everything under it that draws (without
 	// the parts that have a life of their own). None: its parent's.
@@ -43,21 +50,23 @@ public:
 	void take_off();
 	int worn_count() const { return (int)worn.size(); }
 
-	// The guns under `body` shoot this much slower; 1 gives them their speed
-	// back. No user code.
+	// The guns under `body` (as it is now) shoot this much slower; 1 gives them
+	// their speed back. No user code.
 	void slow_guns(Node &body, double rate);
 
 private:
 	StatusPaint2D painter;
 	bool pictures_known = false;
 	std::vector<uint64_t> pictures;
-	std::vector<uint64_t> worn; // the nodes that have our material
+	std::vector<uint64_t> worn; // the nodes that have our material, or get it back from a newer one
 	bool refusal_said = false;
 	double guns_rate = 1.0;
 	std::vector<uint64_t> slowed_guns;
+	std::vector<uint64_t> guns_now; // scratch
 
 	void dress(CanvasItem &picture, const Ref<ShaderMaterial> &material);
 	void undress(uint64_t id);
+	void release_guns();
 };
 
 } // namespace BlastBullets2D

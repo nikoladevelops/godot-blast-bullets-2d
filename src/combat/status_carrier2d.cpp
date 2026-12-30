@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
+#include <utility>
 
 using namespace godot;
 
@@ -86,7 +88,38 @@ int drawn_z(CanvasItem *item) {
 	return Math::clamp(z, (int)RenderingServer::CANVAS_ITEM_Z_MIN, (int)RenderingServer::CANVAS_ITEM_Z_MAX - 1);
 }
 
+// Who slows a gun, and by how much. Only slowed guns are in here.
+using GunRates = std::vector<std::pair<const StatusCarrier2D *, double>>;
+std::unordered_map<uint64_t, GunRates> &slowed_by() {
+	static std::unordered_map<uint64_t, GunRates> all;
+	return all;
+}
+
+// Who paints a picture: the last one is seen.
+std::unordered_map<uint64_t, std::vector<StatusCarrier2D *>> &painted_by() {
+	static std::unordered_map<uint64_t, std::vector<StatusCarrier2D *>> all;
+	return all;
+}
+
+void forget_painter(uint64_t id, const StatusCarrier2D *who) {
+	const auto found = painted_by().find(id);
+	if (found != painted_by().end()) {
+		auto &list = found->second;
+		list.erase(std::remove(list.begin(), list.end(), who), list.end());
+		if (list.empty()) {
+			painted_by().erase(found);
+		}
+	}
+}
+
 } // namespace
+
+StatusCarrier2D::~StatusCarrier2D() {
+	release_guns();
+	for (const uint64_t id : worn) {
+		forget_painter(id, this);
+	}
+}
 
 std::vector<CanvasItem *> StatusCarrier2D::pictures_of(Node &body) {
 	std::vector<CanvasItem *> found;
@@ -122,21 +155,34 @@ void StatusCarrier2D::dress(CanvasItem &picture, const Ref<ShaderMaterial> &mate
 		return;
 	}
 	if (has.is_valid()) {
-		worn.erase(std::remove(worn.begin(), worn.end(), id), worn.end());
-		if (!refusal_said) {
-			refusal_said = true;
-			UtilityFunctions::push_warning("BulletStatus2D: ", String(picture.get_name()), " has a material of its own, so the surface of a status can't be painted over it (everything else about the status works).");
+		const auto found = painted_by().find(id);
+		const bool of_a_status = found != painted_by().end() && std::any_of(found->second.begin(), found->second.end(), [&](const StatusCarrier2D *one) { return one->painter.is_ours(has); });
+		if (!of_a_status) {
+			worn.erase(std::remove(worn.begin(), worn.end(), id), worn.end());
+			forget_painter(id, this);
+			if (!refusal_said) {
+				refusal_said = true;
+				UtilityFunctions::push_warning("BulletStatus2D: ", String(picture.get_name()), " has a material of its own, so the surface of a status can't be painted over it (everything else about the status works).");
+			}
+			return;
 		}
-		return;
 	}
-	worn.push_back(id);
-	picture.set_material(material);
+	std::vector<StatusCarrier2D *> &painters = painted_by()[id];
+	if (std::find(painters.begin(), painters.end(), this) == painters.end()) {
+		painters.push_back(this);
+		worn.push_back(id);
+	}
+	if (painters.back() == this) {
+		picture.set_material(material); // (user code: nothing of ours is touched after it)
+	}
 }
 
 void StatusCarrier2D::undress(uint64_t id) {
+	forget_painter(id, this);
 	CanvasItem *picture = Object::cast_to<CanvasItem>(ObjectDB::get_instance(ObjectID(id)));
 	if (picture != nullptr && painter.is_ours(picture->get_material())) {
-		picture->set_material(Ref<Material>());
+		const auto found = painted_by().find(id);
+		picture->set_material(found != painted_by().end() ? found->second.back()->painter.get_material() : Ref<ShaderMaterial>());
 	}
 }
 
@@ -189,26 +235,52 @@ bool StatusCarrier2D::throw_bursts(BulletFactory2D &factory, const std::vector<R
 	return true;
 }
 
-void StatusCarrier2D::slow_guns(Node &body, double rate) {
-	if (rate == guns_rate) {
-		return;
-	}
-	guns_rate = rate;
+void StatusCarrier2D::release_guns() {
 	for (const uint64_t id : slowed_guns) {
+		const auto found = slowed_by().find(id);
+		if (found == slowed_by().end()) {
+			continue;
+		}
+		GunRates &rates = found->second;
+		rates.erase(std::remove_if(rates.begin(), rates.end(), [&](const auto &one) { return one.first == this; }), rates.end());
+		double rate = 1.0;
+		for (const auto &one : rates) {
+			rate *= one.second;
+		}
 		if (PatternSpawner2D *gun = Object::cast_to<PatternSpawner2D>(ObjectDB::get_instance(ObjectID(id)))) {
-			gun->status_fire_rate = 1.0;
+			gun->status_fire_rate = std::isfinite(rate) ? rate : 1.0;
+		}
+		if (rates.empty()) {
+			slowed_by().erase(found);
 		}
 	}
 	slowed_guns.clear();
-	if (rate == 1.0) {
+}
+
+void StatusCarrier2D::slow_guns(Node &body, double rate) {
+	guns_now.clear();
+	if (rate != 1.0) {
+		each_below(body, [&](Node &node) {
+			if (Object::cast_to<PatternSpawner2D>(&node) != nullptr) {
+				guns_now.push_back((uint64_t)node.get_instance_id());
+			}
+		});
+	}
+	if (guns_now == slowed_guns && (rate == guns_rate || guns_now.empty())) {
 		return;
 	}
-	each_below(body, [&](Node &node) {
-		if (PatternSpawner2D *gun = Object::cast_to<PatternSpawner2D>(&node)) {
-			gun->status_fire_rate = rate;
-			slowed_guns.push_back((uint64_t)gun->get_instance_id());
+	release_guns();
+	guns_rate = rate;
+	slowed_guns.swap(guns_now);
+	for (const uint64_t id : slowed_guns) {
+		GunRates &rates = slowed_by()[id];
+		rates.emplace_back(this, rate);
+		double all = 1.0;
+		for (const auto &one : rates) {
+			all *= one.second;
 		}
-	});
+		Object::cast_to<PatternSpawner2D>(ObjectDB::get_instance(ObjectID(id)))->status_fire_rate = std::isfinite(all) ? all : 1.0;
+	}
 }
 
 } // namespace BlastBullets2D

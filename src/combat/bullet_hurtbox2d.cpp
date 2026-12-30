@@ -372,6 +372,7 @@ void BulletHurtbox2D::die(uint64_t source_id) {
 			explosions.push_back(explosion);
 		}
 	}
+	carrier.slow_guns(*get_body(), 1.0);
 	on_died();
 	emit_guarded2d(this, emit_guard, "died", object_of(source_id));
 	if (!dead || !is_inside_tree()) {

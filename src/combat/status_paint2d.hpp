@@ -22,6 +22,7 @@ public:
 	// alpha.
 	Ref<ShaderMaterial> material_for(const StatusStack2D &stack, const Color &flash);
 	bool is_ours(const Ref<Material> &other) const { return material.is_valid() && other == material; }
+	Ref<ShaderMaterial> get_material() const { return material; }
 
 	// Fills `r_own` with the code of the statuses' own surfaces and gives back
 	// the shader; statuses whose surface can't be painted draw a tint.
