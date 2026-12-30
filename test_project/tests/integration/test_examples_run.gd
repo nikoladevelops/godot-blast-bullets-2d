@@ -387,6 +387,45 @@ func test_the_boss_fight_shows_the_death_screen() -> void:
 	await idle(2)
 
 
+## 24_status_lab: orbs freeze, burn and split on their way, the shots stack
+## statuses on the tanks, and every number key has an explosion.
+func test_the_status_lab_freezes_burns_splits_and_explodes() -> void:
+	var scene := await _play("res://examples/24_status_lab.tscn")
+	var lab: BulletFactory2D = scene.factory
+	var seen := {}
+	for lane: String in ["Freeze", "Burn", "Split"]:
+		var spawner: BulletSpawner2D = scene.get_node(lane + "/Turret/Spawner")
+		spawner.bullet_status_started.connect(func(volley: BulletVolley2D, bullet: int, _status: BulletStatus2D) -> void: seen[lane] = volley.bullet_get_status_speed_scale(bullet))
+		spawner.bullet_split.connect(func(_at: Vector2, _cause: int, children: BulletVolley2D, _depth: int) -> void: seen["pieces"] = children.get_amount_bullets())
+	for tank: BulletActor2D in scene.get_node("Tanks").get_children():
+		assert_eq(tank.get_statuses().size(), 2, "%s starts with two statuses" % tank.name)
+	await physics(180)
+	assert_eq(seen.get("Freeze", -1.0), 0.0, "a frozen orb hangs still")
+	assert_eq(seen.get("Burn", -1.0), 1.0, "a burning one flies on")
+	assert_eq(seen.get("pieces", 0), 6, "the third kind breaks into six")
+	assert_string_contains(_texts(scene.get_node("Freeze")), "Shattered  ", "the sign counts")
+	var tank: BulletActor2D = scene.get_node("Tanks/Tank1")
+	tank.clear_statuses()
+	scene.choose(BulletStatus2D.PRESET_POISONED - 1)
+	scene.gun.spawn_data.damage = 0.0 # this test is about the statuses
+	for i in 240:
+		scene.player.global_position = tank.global_position + Vector2(0, 90)
+		_fire(true)
+		await physics(1)
+		if tank.get_status_stacks(&"poisoned") > 1:
+			break
+	_fire(false)
+	assert_gt(tank.get_status_stacks(&"poisoned"), 1, "two hits, two stacks")
+	assert_eq(scene.explosions.size(), 20, "a number key each, with and without Shift")
+	for i in 20:
+		scene.explode(i)
+		await physics(4)
+	assert_gt(lab.get_active_effect_count() + lab.get_active_bullet_count(), 0, "they go off")
+	expect_no_errors()
+	scene.queue_free()
+	await idle(2)
+
+
 func test_carrier_bullets_fire_the_template() -> void:
 	var scene := await _play("res://examples/10_emitter_bullets.tscn")
 	var template: BulletSpawner2D = scene.get_node("Turret/Needles")

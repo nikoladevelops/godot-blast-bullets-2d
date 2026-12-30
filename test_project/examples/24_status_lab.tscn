@@ -1,0 +1,205 @@
+[gd_scene format=3 uid="uid://b1um3uelf5jm"]
+
+[ext_resource type="Script" path="res://examples/24_status_lab.gd" id="e1"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
+[ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
+[ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
+[ext_resource type="PackedScene" path="res://examples/common/turret.tscn" id="e6"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_magenta.tres" id="e7"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e11"]
+[ext_resource type="PackedScene" path="res://shared/live_inspector/live_inspector.tscn" id="e14"]
+[ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e15"]
+[ext_resource type="PackedScene" path="res://examples/actors/station_sign.tscn" id="sign"]
+[ext_resource type="PackedScene" uid="uid://cw7plbase0tnk" path="res://examples/common/player_base.tscn" id="player"]
+[ext_resource type="PackedScene" path="res://examples/actors/practice_tank.tscn" id="tank"]
+[ext_resource type="BulletStatus2D" path="res://shared/kit/statuses/orb_frozen.tres" id="ice"]
+[ext_resource type="BulletStatus2D" path="res://shared/kit/statuses/orb_burning.tres" id="fire"]
+[ext_resource type="BulletStatus2D" path="res://shared/kit/statuses/orb_shocked.tres" id="shock"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_bolt_cyan.tres" id="bolt"]
+[ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/shot_rapid.tres" id="snd"]
+
+[sub_resource type="CircleShape2D" id="shape"]
+radius = 8.0
+
+[sub_resource type="BulletSpeedData2D" id="orb_speed"]
+speed = 190.0
+max_speed = 190.0
+
+[sub_resource type="BulletVolleyData2D" id="orb"]
+sprite_frames = ExtResource("e7")
+texture_size = Vector2(46, 46)
+max_life_time = 1.9
+fade_out_sec = 0.3
+scale_in_sec = 0.15
+shared_bullet_speed_data = SubResource("orb_speed")
+collision_layer = 0
+collision_mask = 2
+collision_shape = SubResource("shape")
+
+[sub_resource type="BulletSpeedData2D" id="shot_speed"]
+speed = 800.0
+max_speed = 800.0
+
+[sub_resource type="BulletVolleyData2D" id="shot"]
+sprite_frames = ExtResource("bolt")
+texture_size = Vector2(66, 66)
+max_life_time = 1.4
+shared_bullet_speed_data = SubResource("shot_speed")
+collision_layer = 0
+collision_mask = 4
+collision_shape = SubResource("shape")
+
+[node name="StatusLab" type="Node2D"]
+script = ExtResource("e1")
+title = "24  Status lab"
+tip = "Shoot the tanks: every shot carries a status, and they stack.
+Q and E change it. A number key sets off an explosion."
+
+[node name="Battlefield" parent="." instance=ExtResource("e2")]
+floor_offset = Vector2(640, 1467)
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("e3")]
+
+[node name="ShakeCamera" parent="." instance=ExtResource("e4")]
+
+[node name="BulletFactory2D" type="BulletFactory2D" parent="."]
+
+[node name="Freeze" type="Node2D" parent="."]
+position = Vector2(150, 0)
+
+[node name="Turret" parent="Freeze" instance=ExtResource("e6")]
+position = Vector2(0, 118)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="Freeze/Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 0.4
+sound_enabled = true
+sound_effects = [ExtResource("e11")]
+
+[node name="Gate" type="BulletZone2D" parent="Freeze"]
+shape = 1
+size = Vector2(150, 16)
+can_hit_mask = 2
+response = 3
+bullet_status = ExtResource("ice")
+preview_during_runtime = true
+preview_color = Color(0.55, 0.85, 1, 0.7)
+position = Vector2(0, 225)
+
+[node name="Sign" parent="Freeze" instance=ExtResource("sign")]
+custom_minimum_size = Vector2(250, 0)
+offset_left = -125.0
+offset_top = 392.0
+title = "FREEZE"
+sentence = "They hang still, then shatter."
+counts = "Shattered"
+
+[node name="Burn" type="Node2D" parent="."]
+position = Vector2(420, 0)
+
+[node name="Turret" parent="Burn" instance=ExtResource("e6")]
+position = Vector2(0, 118)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="Burn/Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 0.4
+sound_enabled = true
+sound_effects = [ExtResource("e11")]
+
+[node name="Gate" type="BulletZone2D" parent="Burn"]
+shape = 1
+size = Vector2(150, 16)
+can_hit_mask = 2
+response = 3
+bullet_status = ExtResource("fire")
+preview_during_runtime = true
+preview_color = Color(1, 0.55, 0.2, 0.7)
+position = Vector2(0, 225)
+
+[node name="Sign" parent="Burn" instance=ExtResource("sign")]
+custom_minimum_size = Vector2(250, 0)
+offset_left = -125.0
+offset_top = 392.0
+title = "BURN"
+sentence = "They burn, then blow up."
+counts = "Blown up"
+
+[node name="Split" type="Node2D" parent="."]
+position = Vector2(690, 0)
+
+[node name="Turret" parent="Split" instance=ExtResource("e6")]
+position = Vector2(0, 118)
+track_player = false
+
+[node name="Spawner" type="BulletSpawner2D" parent="Split/Turret"]
+spawn_data = SubResource("orb")
+pattern_source = 4
+helper_bullets_amount = 1
+helper_fan_direction_angle = 1.5707964
+shoot_interval_sec = 0.4
+sound_enabled = true
+sound_effects = [ExtResource("e11")]
+
+[node name="Gate" type="BulletZone2D" parent="Split"]
+shape = 1
+size = Vector2(150, 16)
+can_hit_mask = 2
+response = 3
+bullet_status = ExtResource("shock")
+preview_during_runtime = true
+preview_color = Color(1, 0.9, 0.4, 0.7)
+position = Vector2(0, 225)
+
+[node name="Sign" parent="Split" instance=ExtResource("sign")]
+custom_minimum_size = Vector2(250, 0)
+offset_left = -125.0
+offset_top = 392.0
+title = "SPLIT"
+sentence = "They break into six."
+counts = "Split"
+
+[node name="Tanks" type="Node2D" parent="."]
+
+[node name="Tank1" parent="Tanks" instance=ExtResource("tank")]
+position = Vector2(900, 190)
+
+[node name="Tank2" parent="Tanks" instance=ExtResource("tank")]
+position = Vector2(1060, 190)
+
+[node name="Tank3" parent="Tanks" instance=ExtResource("tank")]
+position = Vector2(900, 330)
+
+[node name="Tank4" parent="Tanks" instance=ExtResource("tank")]
+position = Vector2(1060, 330)
+
+[node name="Tank5" parent="Tanks" instance=ExtResource("tank")]
+position = Vector2(900, 470)
+
+[node name="Tank6" parent="Tanks" instance=ExtResource("tank")]
+position = Vector2(1060, 470)
+
+[node name="Player" parent="." instance=ExtResource("player")]
+position = Vector2(690, 548)
+
+[node name="Weapons" type="Node2D" parent="Player"]
+position = Vector2(40, 0)
+
+[node name="StatusGun" type="BulletSpawner2D" parent="Player/Weapons"]
+spawn_data = SubResource("shot")
+pattern_source = 4
+helper_bullets_amount = 1
+shoot_interval_sec = 0.1
+sound_enabled = true
+sound_effects = [ExtResource("snd")]
+
+[node name="LiveInspector" parent="." instance=ExtResource("e14")]
+
+[node name="HUD" parent="." instance=ExtResource("e15")]

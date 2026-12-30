@@ -1,0 +1,38 @@
+[gd_scene format=3 uid="uid://bex3w4avy065"]
+
+[ext_resource type="Script" path="res://examples/actors/practice_tank.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://shared/kit/frames/creep_brute.tres" id="2"]
+[ext_resource type="Theme" uid="uid://c6cpu3vb8k65x" path="res://shared/kit/ui/neon_theme.tres" id="3"]
+
+[node name="PracticeTank" type="BulletActor2D" groups=["enemy"]]
+editor_description = "Wanders around its place without a script. The script only brings it back and writes down its statuses."
+collision_layer = 4
+max_health = 40.0
+regeneration_per_sec = 4.0
+health_bar_enabled = true
+health_bar_offset = Vector2(0, -34)
+hit_radius = 24.0
+sprite_frames = ExtResource("2")
+sprite_scale = Vector2(0.31, 0.31)
+speed = 45.0
+turn_speed_degrees = 200.0
+on_death = 2
+script = ExtResource("1")
+
+[node name="Wander" type="ActorState2D" parent="."]
+move = 3
+radius = 34.0
+
+[node name="Names" type="Node2D" parent="."]
+top_level = true
+z_index = 5
+
+[node name="Text" type="Label" parent="Names"]
+offset_left = -75.0
+offset_top = 28.0
+offset_right = 75.0
+theme = ExtResource("3")
+theme_type_variation = &"HUDLabel"
+theme_override_font_sizes/font_size = 16
+theme_override_constants/line_spacing = -4
+horizontal_alignment = 1

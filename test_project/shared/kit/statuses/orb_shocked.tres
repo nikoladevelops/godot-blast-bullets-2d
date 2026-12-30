@@ -1,0 +1,63 @@
+[gd_resource type="BulletStatus2D" format=3 uid="uid://bht8txvjrbjo"]
+
+[sub_resource type="BulletSplitStage2D" id="BulletSplitStage2D_xqpll"]
+count = 6
+spread_degrees = 130.0
+scale_multiplier = 0.7
+
+[sub_resource type="BulletSplitData2D" id="BulletSplitData2D_uurnk"]
+stages = Array[BulletSplitStage2D]([SubResource("BulletSplitStage2D_xqpll")])
+
+[sub_resource type="Gradient" id="Gradient_skx3s"]
+colors = PackedColorArray(0.9, 0.97, 1, 1, 0.3, 0.55, 1, 0.2)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_fmluv"]
+count = 1
+life_sec = 0.12
+picture = 14
+size = 0.95
+end_size = 1.15
+fade_in = 0.0
+area = 0.15
+speed = 0.0
+gradient = SubResource("Gradient_skx3s")
+brightness = 1.5
+glow = 1.0
+
+[sub_resource type="Gradient" id="Gradient_yx4jb"]
+colors = PackedColorArray(1, 1, 1, 1, 0.35, 0.6, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_n2ijt"]
+count = 3
+life_sec = 0.25
+picture = 5
+size = 0.22
+end_size = 0.06
+facing = 2
+fade_in = 0.0
+area = 0.35
+speed = 3.0
+drag = 4.0
+gradient = SubResource("Gradient_yx4jb")
+brightness = 1.8
+glow = 1.0
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_jx42l"]
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_fmluv"), SubResource("LookParticles2D_n2ijt")])
+every_sec = 0.13
+
+[resource]
+status_name = &"shocked"
+duration_sec = 0.45
+speed_scale = 0.6
+fire_rate_scale = 0.5
+damage_taken_scale = 1.2
+surface = 5
+surface_color = Color(0.9, 0.97, 1, 1)
+surface_second_color = Color(0.25, 0.55, 1, 1)
+surface_glow = 1.6
+grow_sec = 0.05
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_jx42l")])
+bullet_end = 2
+bullet_split = SubResource("BulletSplitData2D_uurnk")
+bullet_shell_scale = 1.4

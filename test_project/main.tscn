@@ -287,6 +287,12 @@ title = "23  Arsenal"
 about = "31 finished weapons, in your hand and on towers."
 scene = "res://examples/23_arsenal.tscn"
 
+[node name="StatusLab" parent="Menu/Margin/Column/Scroll/Sections/Examples" instance=ExtResource("7_efxa6")]
+layout_mode = 2
+title = "24  Status lab"
+about = "Freeze, burn and split bullets, stack statuses, set off explosions."
+scene = "res://examples/24_status_lab.tscn"
+
 [node name="ToolsHeading" type="Label" parent="Menu/Margin/Column/Scroll/Sections" unique_id=443813525]
 modulate = Color(0.83, 0.81, 0.66, 1)
 layout_mode = 2

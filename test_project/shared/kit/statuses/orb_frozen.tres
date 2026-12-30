@@ -1,0 +1,171 @@
+[gd_resource type="BulletStatus2D" format=3 uid="uid://b6ujcupme1gx"]
+
+[sub_resource type="Gradient" id="Gradient_84718"]
+colors = PackedColorArray(0.9, 0.98, 1, 0.9, 0.35, 0.7, 1, 0.5)
+
+[sub_resource type="LookBody2D" id="LookBody2D_6tajc"]
+picture = 9
+size = 1.5
+gradient = SubResource("Gradient_84718")
+brightness = 1.3
+glow = 1.0
+
+[sub_resource type="Gradient" id="Gradient_tkigw"]
+colors = PackedColorArray(1, 1, 1, 1, 0.45, 0.75, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_ma405"]
+count = 9
+life_sec = 0.45
+picture = 6
+size = 0.2
+end_size = 0.06
+spin_degrees = 300.0
+fade_in = 0.0
+area = 0.4
+speed = 2.6
+drag = 4.0
+gradient = SubResource("Gradient_tkigw")
+brightness = 1.2
+glow = 0.3
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_v7gvm"]
+layers = Array[LookLayer2D]([SubResource("LookBody2D_6tajc"), SubResource("LookParticles2D_ma405")])
+flash_sec = 0.22
+flash_from = 1.5
+flash_to = 0.85
+
+[sub_resource type="Gradient" id="Gradient_f8u5b"]
+offsets = PackedFloat32Array(0, 0.3, 1)
+colors = PackedColorArray(0.75, 0.92, 1, 0, 0.75, 0.92, 1, 0.3, 0.4, 0.7, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_h4snn"]
+count = 1
+life_sec = 1.0
+picture = 4
+size = 0.45
+end_size = 0.8
+fade_in = 0.0
+area = 0.4
+speed = 0.15
+drag = 0.4
+pull = Vector2(0, 0.5)
+gradient = SubResource("Gradient_f8u5b")
+glow = 0.5
+
+[sub_resource type="Gradient" id="Gradient_7sfm2"]
+colors = PackedColorArray(1, 1, 1, 1, 0.6, 0.85, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_xul7y"]
+count = 1
+life_sec = 0.9
+picture = 20
+size = 0.17
+end_size = 0.08
+spin_degrees = 160.0
+fade_in = 0.0
+area = 0.5
+speed = 0.25
+drag = 0.4
+pull = Vector2(0, 0.9)
+gradient = SubResource("Gradient_7sfm2")
+brightness = 1.3
+glow = 0.8
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_t378m"]
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_h4snn"), SubResource("LookParticles2D_xul7y")])
+every_sec = 0.22
+
+[sub_resource type="Gradient" id="Gradient_2quvj"]
+offsets = PackedFloat32Array(0, 0.12, 0.5, 1)
+colors = PackedColorArray(0.78, 0.93, 1, 0, 0.78, 0.93, 1, 0.42, 0.49199998, 0.702, 0.96999997, 0.294, 0.3, 0.55, 0.95, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_rovjh"]
+count = 6
+life_sec = 1.0
+picture = 4
+size = 0.32
+end_size = 0.608
+size_random = 0.45
+spin_degrees = 50.0
+fade_in = 0.0
+area = 0.12
+speed = 0.8
+drag = 3.2
+gradient = SubResource("Gradient_2quvj")
+
+[sub_resource type="Gradient" id="Gradient_alk7c"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.72, 0.93, 1, 1, 0.2, 0.5, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_0imo5"]
+count = 16
+life_sec = 0.7
+picture = 6
+size = 0.26
+end_size = 0.05
+size_random = 0.6
+stretch = 1.2
+spin_degrees = 420.0
+fade_in = 0.0
+speed = 2.1
+drag = 3.4
+pull = Vector2(0, 2.6)
+gradient = SubResource("Gradient_alk7c")
+brightness = 1.35
+glow = 0.25
+
+[sub_resource type="Gradient" id="Gradient_6jvyd"]
+colors = PackedColorArray(1, 1, 1, 1, 0.6, 0.85, 1, 0)
+
+[sub_resource type="LookParticles2D" id="LookParticles2D_g4hns"]
+count = 5
+life_sec = 1.1
+picture = 20
+size = 0.12
+end_size = 0.05
+spin_degrees = 180.0
+fade_in = 0.0
+speed = 1.2
+drag = 2.4
+pull = Vector2(0, 0.3)
+gradient = SubResource("Gradient_6jvyd")
+brightness = 1.4
+glow = 0.8
+
+[sub_resource type="Gradient" id="Gradient_w0svq"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.73, 0.91, 1, 0.95, 0.55, 0.85, 1, 0.55)
+
+[sub_resource type="LookBody2D" id="LookBody2D_mene0"]
+size = 0.7
+gradient = SubResource("Gradient_w0svq")
+brightness = 1.9
+glow = 1.0
+
+[sub_resource type="LookBurst2D" id="LookBurst2D_nwv5b"]
+layers = Array[LookLayer2D]([SubResource("LookParticles2D_rovjh"), SubResource("LookParticles2D_0imo5"), SubResource("LookParticles2D_g4hns"), SubResource("LookBody2D_mene0")])
+flash_sec = 0.2
+flash_from = 0.15
+flash_to = 0.9
+
+[sub_resource type="BulletExplosion2D" id="BulletExplosion2D_reut8"]
+radius = 46.0
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_nwv5b")])
+shake_sec = 0.15
+
+[resource]
+status_name = &"frozen"
+duration_sec = 0.9
+ends_statuses = PackedStringArray("burning", "molten", "chilled")
+speed_scale = 0.0
+fire_rate_scale = 0.0
+damage_taken_scale = 1.25
+surface = 3
+surface_color = Color(0.8, 0.94, 1, 1)
+surface_second_color = Color(0.13, 0.38, 0.7, 1)
+grow_sec = 0.15
+fade_sec = 0.05
+bursts = Array[LookBurst2D]([SubResource("LookBurst2D_v7gvm"), SubResource("LookBurst2D_t378m")])
+end_explosion = SubResource("BulletExplosion2D_reut8")
+bullet_end = 1
+bullet_shell_scale = 1.4
