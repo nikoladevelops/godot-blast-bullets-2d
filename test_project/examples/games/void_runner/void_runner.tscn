@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://c46p3k0yeoer8" path="res://examples/common/ui/card.tscn" id="card_scene"]
 [ext_resource type="Script" uid="uid://ci88tmsyiqpvw" path="res://examples/games/void_runner/void_runner.gd" id="e1"]
-[ext_resource type="PackedScene" path="res://shared/background/space_background.tscn" id="e2"]
+[ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/workshop_background.tscn" id="e2"]
 [ext_resource type="PackedScene" uid="uid://bokqll8dlh75q" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" uid="uid://cc7286sh1btau" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" uid="uid://5in0tgcucwym" path="res://examples/common/player.tscn" id="e5"]
@@ -21,8 +21,9 @@ save_name = "void_runner"
 controls = "WASD  move      Shift  focus      Space  fire      B  bomb      P  pause"
 title = "Void Runner"
 
-[node name="SpaceBackground" parent="." unique_id=1099313243 instance=ExtResource("e2")]
-drift = Vector2(0, -70)
+[node name="WorkshopBackground" parent="." unique_id=1099313243 instance=ExtResource("e2")]
+drift = Vector2(0, -32)
+show_edge_props = true
 
 [node name="WorldEnvironment" parent="." unique_id=1495456946 instance=ExtResource("e3")]
 

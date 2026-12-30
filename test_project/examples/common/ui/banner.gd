@@ -5,7 +5,7 @@ extends Label
 
 func play(message: String, color: Color, hold_sec: float) -> void:
 	text = message
-	modulate = Color(color.r * 1.7, color.g * 1.7, color.b * 1.7, 0.0)
+	modulate = Color(minf(color.r, 1.0), minf(color.g, 1.0), minf(color.b, 1.0), 0.0)
 	var t := create_tween()
 	t.tween_property(self, "modulate:a", 1.0, 0.15)
 	t.tween_interval(hold_sec)

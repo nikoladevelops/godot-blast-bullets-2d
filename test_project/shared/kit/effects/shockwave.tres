@@ -5,6 +5,6 @@
 [resource]
 trigger = 3
 sprite_frames = ExtResource("1_sajk6")
-self_modulate = Color(1.2, 1.5, 2, 1)
+self_modulate = Color(1.45, 1.22, 0.9, 1)
 z_index = 20
 randomize_rotation = true

@@ -16,7 +16,7 @@ func setup(index: int, weapon_name: String) -> void:
 
 func set_selected(on: bool) -> void:
 	add_theme_stylebox_override(&"panel", selected_style if on else normal_style)
-	modulate = Color(1.3, 1.3, 1.3) if on else Color(1, 1, 1, 0.7)
+	modulate = Color(1.0, 1.0, 1.0, 1.0) if on else Color(0.92, 0.9, 0.86, 0.78)
 	_icon.lit = on
 
 

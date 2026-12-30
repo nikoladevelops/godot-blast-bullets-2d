@@ -5,7 +5,7 @@
 [resource]
 trigger = 2
 sprite_frames = ExtResource("1_tv067")
-self_modulate = Color(1.6, 1.6, 2, 1)
+self_modulate = Color(1.5, 1.35, 0.98, 1)
 z_index = 20
 scale = Vector2(0.9, 0.9)
 randomize_rotation = true

@@ -29,7 +29,7 @@ mouse_filter = 2
 theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="Root/TopLeft" unique_id=2071752915]
-modulate = Color(1.5, 1.5, 1.5, 1)
+modulate = Color(0.949, 0.906, 0.812, 1)
 layout_mode = 2
 theme_type_variation = &"HUDLabel"
 theme_override_font_sizes/font_size = 22
@@ -50,7 +50,7 @@ mouse_filter = 2
 theme_override_constants/separation = 6
 
 [node name="Hint" type="Label" parent="Root" unique_id=1877871490]
-modulate = Color(1, 1, 1, 0.6)
+modulate = Color(0.949, 0.906, 0.812, 0.88)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -106,4 +106,4 @@ mouse_filter = 2
 [node name="EndScreen" parent="Root" unique_id=834909468 instance=ExtResource("3_card")]
 visible = false
 layout_mode = 1
-color = Color(0.02, 0.03, 0.07, 0.72)
+color = Color(0.055, 0.067, 0.094, 0.78)

@@ -91,6 +91,8 @@ func set_counter(key: String, label: String, value: Variant) -> void:
 
 ## A big centred banner for a moment ("PHASE 2", "WAVE 3").
 func announce(text: String, color := Color.WHITE, hold_sec := 1.0) -> void:
+	for existing in _banners.get_children():
+		existing.queue_free()
 	var banner := BANNER.instantiate()
 	_banners.add_child(banner)
 	banner.play(text, color, hold_sec)
@@ -98,7 +100,8 @@ func announce(text: String, color := Color.WHITE, hold_sec := 1.0) -> void:
 
 ## The end card: a title, a line under it and what the keys do.
 func show_end_screen(title: String, subtitle: String, color: Color, keys := "R  play again        Esc  menu") -> void:
-	_end_screen.present(title, subtitle, keys, "", Color(color.r * 1.6, color.g * 1.6, color.b * 1.6), 0.6)
+	var clamped := Color(minf(color.r, 1.0), minf(color.g, 1.0), minf(color.b, 1.0), 1.0)
+	_end_screen.present(title, subtitle, keys, "", clamped, 0.6)
 
 
 func hide_end_screen() -> void:

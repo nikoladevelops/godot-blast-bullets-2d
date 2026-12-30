@@ -10,7 +10,7 @@
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_diktq"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_0uxys"]
-radius = 24.0
+radius = 32.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_4ykbi"]
 radius = 6.0
@@ -36,7 +36,7 @@ explosion_size = 0
 gem = ExtResource("2_dybcd")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1411940256]
-scale = Vector2(0.26, 0.26)
+scale = Vector2(0.35, 0.35)
 sprite_frames = ExtResource("3_47v4t")
 autoplay = "default"
 

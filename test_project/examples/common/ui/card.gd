@@ -4,7 +4,7 @@ extends ColorRect
 ## card and the end card ("VICTORY", "GAME OVER"). Set its lines in the
 ## inspector, or from code with present(). Empty lines are hidden.
 
-const TITLE_COLOR := Color(0.55, 1.5, 1.8)
+const TITLE_COLOR := Color(0.949, 0.906, 0.812, 1.0)
 
 @export var title := "TITLE":
 	set(value):

@@ -5,8 +5,8 @@ extends Control
 
 enum Kind { RAPID, SPREAD, HOMING, NOVA }
 
-const ACCENT := Color(0.21, 0.91, 1.0)
-const DIM := Color(0.55, 0.62, 0.75, 0.55)
+const ACCENT := Color(0.176, 0.651, 0.659)
+const DIM := Color(0.72, 0.68, 0.6, 0.65)
 
 @export var kind := Kind.RAPID:
 	set(value):

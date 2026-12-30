@@ -1,0 +1,34 @@
+[gd_scene format=3 uid="uid://cffise82nlg1j"]
+
+[ext_resource type="Script" uid="uid://cta5ixtrbhifi" path="res://shared/background/workshop_background.gd" id="1_script"]
+[ext_resource type="Shader" uid="uid://b05g2cnujs38u" path="res://shared/background/workshop_background.gdshader" id="2_shader"]
+[ext_resource type="Texture2D" uid="uid://de1623baan8ds" path="res://shared/art/background/workshop_floor.png" id="3_floor"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_workshop"]
+resource_local_to_scene = true
+shader = ExtResource("2_shader")
+shader_parameter/floor_tex = ExtResource("3_floor")
+shader_parameter/rect_size = Vector2(1152, 648)
+shader_parameter/camera_center = Vector2(576, 324)
+shader_parameter/camera_zoom = 1.0
+shader_parameter/floor_scale = 0.78
+shader_parameter/scroll_offset = Vector2(0, 0)
+shader_parameter/vignette_strength = 0.24
+shader_parameter/brightness = 1.0
+shader_parameter/tint = Color(1, 1, 1, 1)
+
+[node name="WorkshopBackground" type="CanvasLayer"]
+layer = -100
+script = ExtResource("1_script")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_workshop")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.08, 0.09, 0.11, 1)
+
+[node name="EdgeProps" type="Node2D" parent="."]

@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://d16wskes5b65" path="res://examples/common/components/health_bar.tscn" id="5_bar"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
-radius = 18.0
+radius = 23.0
 
 [node name="Brute" type="PathFollow2D" unique_id=2050325819]
 loop = false
@@ -16,7 +16,7 @@ speed = 55.0
 gold = 14
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1774176003]
-scale = Vector2(0.24, 0.24)
+scale = Vector2(0.31, 0.31)
 sprite_frames = ExtResource("2_frames")
 autoplay = "default"
 
@@ -36,5 +36,5 @@ shape = SubResource("CircleShape2D_body")
 
 [node name="HealthBar" parent="." unique_id=1049175882 node_paths=PackedStringArray("health") instance=ExtResource("5_bar")]
 health = NodePath("../Health")
-width = 36.0
-lift = 27.0
+width = 44.0
+lift = 34.0

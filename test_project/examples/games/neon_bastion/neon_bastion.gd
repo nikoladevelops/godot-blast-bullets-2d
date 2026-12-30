@@ -56,7 +56,7 @@ func _ready() -> void:
 
 
 func start_game() -> void:
-	hud.announce("DEFEND THE CORE", Color(0.4, 1.0, 1.0))
+	hud.announce("DEFEND THE CORE", Color(0.949, 0.906, 0.812))
 
 
 func _process(delta: float) -> void:
@@ -102,7 +102,7 @@ func start_wave() -> void:
 	wave_running = true
 	hud.set_counter("next", "Next wave in", "-")
 	var current: Node = waves[wave - 1]
-	hud.announce("FINAL WAVE" if current.final else "WAVE %d" % wave, Color(1.0, 0.35, 0.5) if current.final else Color(1.0, 0.8, 0.3))
+	hud.announce("FINAL WAVE" if current.final else "WAVE %d" % wave, Color(0.9, 0.26, 0.26) if current.final else Color(0.88, 0.69, 0.34))
 	factory.play_sound(SND_BOSS if current.final else SND_WAVE, Vector2.ZERO)
 	for group: Node in current.get_children():
 		for i in group.count:
