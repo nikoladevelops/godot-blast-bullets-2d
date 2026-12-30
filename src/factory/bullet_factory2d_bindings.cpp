@@ -412,7 +412,9 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_camera_shake_scale"), &BulletFactory2D::get_camera_shake_scale);
 	ClassDB::bind_method(D_METHOD("set_camera_shake_scale", "value"), &BulletFactory2D::set_camera_shake_scale);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "camera_shake_scale", PROPERTY_HINT_RANGE, "0,2,0.01,or_greater,suffix:x"), "set_camera_shake_scale", "get_camera_shake_scale");
-	ClassDB::bind_method(D_METHOD("explode", "explosion", "position", "rotation", "scale", "color", "collision_mask", "source"), &BulletFactory2D::explode, DEFVAL(0.0), DEFVAL(1.0), DEFVAL(Color(1, 1, 1, 1)), DEFVAL(0), DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("explode", "explosion", "position", "rotation", "scale", "color", "collision_mask", "source", "custom_data"), &BulletFactory2D::explode, DEFVAL(0.0), DEFVAL(1.0), DEFVAL(Color(1, 1, 1, 1)), DEFVAL(0), DEFVAL(Variant()), DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("get_explosion_source"), &BulletFactory2D::get_explosion_source);
+	ClassDB::bind_method(D_METHOD("get_explosion_custom_data"), &BulletFactory2D::get_explosion_custom_data);
 	ClassDB::bind_method(D_METHOD("get_hurtboxes_in_circle", "center", "radius", "collision_mask"), &BulletFactory2D::get_hurtboxes_in_circle, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("get_nearest_hurtbox", "position", "collision_mask", "max_distance", "except"), &BulletFactory2D::get_nearest_hurtbox, DEFVAL(0), DEFVAL(INFINITY), DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("shake_camera", "strength_px", "duration_sec"), &BulletFactory2D::shake_camera, DEFVAL(0.3));

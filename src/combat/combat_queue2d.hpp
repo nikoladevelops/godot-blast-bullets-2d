@@ -24,6 +24,7 @@ struct ExplosionCall2D {
 	uint32_t collision_mask = 0; // for an explosion without one of its own
 	uint64_t source_id = 0; // who caused it: a spawner, a hurtbox, any node
 	uint64_t spared_id = 0; // whom it does nothing to
+	Variant custom_data; // of whoever set it off, for the game's handlers
 	int z_index = 0;
 	double left_sec = 0.0;
 };

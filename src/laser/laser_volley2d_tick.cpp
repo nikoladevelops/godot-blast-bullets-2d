@@ -879,7 +879,7 @@ void LaserVolley2D::fire_event(int event, const Vector2 &pos, int beam, int ring
 	if (data.is_valid() && factory != nullptr && data->hits.explodes_on(event)) {
 		const bool has_line = beam >= 0 && beam < (int)beams.size() && beams[(size_t)beam].points.size() >= 2;
 		const double angle = has_line ? (double)polyline_angle_at2d(beams[(size_t)beam].points, pos) : 0.0;
-		data->hits.explode(*factory, pos, angle, get_damage_factor(), (uint32_t)hit_mask(), owner_spawner_id, gun_mask >= 0);
+		data->hits.explode(*factory, pos, angle, get_damage_factor(), (uint32_t)hit_mask(), owner_spawner_id, gun_mask >= 0, custom_data);
 	}
 }
 

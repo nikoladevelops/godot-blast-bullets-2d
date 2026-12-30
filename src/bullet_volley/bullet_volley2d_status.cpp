@@ -110,6 +110,7 @@ void BulletVolley2D::status_collect_death_explosions(int bullet_index, const Tra
 		call.gun_mask = gun_mask >= 0;
 		call.collision_mask = mask;
 		call.source_id = one.source_id != 0 ? one.source_id : owner_spawner_id;
+		call.custom_data = explosion->custom_data_or(custom_data_of(bullet_index));
 		r_out.push_back(call);
 	}
 }
@@ -383,6 +384,7 @@ bool BulletVolley2D::dispatch_status_events() {
 				call.gun_mask = gun_mask >= 0;
 				call.collision_mask = (uint32_t)get_collision_mask();
 				call.source_id = ev.source_id != 0 ? ev.source_id : owner_spawner_id;
+				call.custom_data = s.end_explosion->custom_data_or(custom_data_of(ev.bullet));
 				note_user_code();
 				bullet_factory->set_off(call);
 				if (!survived_user_code(self_id)) {

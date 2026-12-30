@@ -48,6 +48,9 @@
 		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(1, 1, 1, 1)">
 			The color while [member recolor] is on.
 		</member>
+		<member name="custom_data" type="Resource" setter="set_custom_data" getter="get_custom_data">
+			Your own data (an element, a team, a table of numbers) for the handlers of [signal BulletFactory2D.explosion_hit]: they read it with [method BulletFactory2D.get_explosion_custom_data]. Without any, the explosion of a bullet or a laser brings the custom data of that bullet or laser along.
+		</member>
 		<member name="damage" type="float" setter="set_damage" getter="get_damage" default="0.0">
 			What it does to a target in its middle.
 		</member>

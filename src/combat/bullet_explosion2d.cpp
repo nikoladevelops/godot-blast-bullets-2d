@@ -39,6 +39,13 @@ void BulletExplosion2D::set_statuses(const TypedArray<BulletStatus2D> &value) {
 	on_setting_changed(false);
 }
 
+void BulletExplosion2D::set_custom_data(const Ref<Resource> &value) {
+	const Ref<Resource> old = settings.custom_data;
+	if (assign_if_changed2d(settings.custom_data, value)) {
+		on_setting_changed(false);
+	}
+}
+
 void BulletExplosion2D::set_bullet_mask(int64_t value) {
 	if (value < 0 || value > (int64_t)UINT32_MAX) {
 		reject_property2d<BulletExplosion2D>("bullet_mask", "must be between 0 and 4294967295 (0 = every bullet)");
@@ -96,10 +103,11 @@ void BulletExplosion2D::apply_preset(Preset preset) {
 	}
 	const Settings old = settings; // the last holder of a part lets go at the end
 	settings = ExplosionPresets2D::make(preset);
-	// Whom it hits and what it sounds like are the game's.
+	// Whom it hits, what it sounds like and what it carries are the game's.
 	settings.collision_mask = old.collision_mask;
 	settings.bullet_mask = old.bullet_mask;
 	settings.sound = old.sound;
+	settings.custom_data = old.custom_data;
 	on_setting_changed(true);
 }
 

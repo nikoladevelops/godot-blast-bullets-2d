@@ -204,6 +204,11 @@ src/
   `bullet_graze_exited` bubble to the owner spawner (while alive) and then
   ALWAYS to the factory (graze changes nothing and must outlive enemies). A freed spawner takes its connections along
   (`orphaned_volleys` decides what its bullets do).
+- A signal that lacks something gets no further argument: that breaks every
+  handler with a fixed list. What a handler may want to know beyond it is asked
+  inside the signal, from the volley it names (`get_custom_data`, ...) or, for
+  explosions, which are no objects, from the factory (`exploding`:
+  `get_explosion_source()`, `get_explosion_custom_data()`; null outside).
 - C++ liveness: never carry a raw `Object*` across user code or
   `call_deferred` (godot-cpp converts Variant args before your id check
   runs). Capture `get_instance_id()` before the emit and compare

@@ -655,10 +655,15 @@ public:
 	static BulletFactory2D *find_for(const CanvasItem &node, uint64_t &r_known_id);
 	// An explosion where nobody else plays it. collision_mask 0: whoever is
 	// near, unless the explosion names layers itself.
-	bool explode(const Ref<BulletExplosion2D> &explosion, const Vector2 &position, double rotation = 0.0, double scale = 1.0, const Color &color = Color(1, 1, 1, 1), int64_t collision_mask = 0, const Variant &source = Variant());
+	bool explode(const Ref<BulletExplosion2D> &explosion, const Vector2 &position, double rotation = 0.0, double scale = 1.0, const Color &color = Color(1, 1, 1, 1), int64_t collision_mask = 0, const Variant &source = Variant(), const Variant &custom_data = Variant());
 	// explode after its checks: draws it now (user code: resource signals),
 	// the rest of it comes with the next sweep.
 	bool set_off(const ExplosionCall2D &call);
+	// While an explosion does its work (in `exploded`, `explosion_hit` and
+	// whatever its damage calls): who set it off and what it carries. Null
+	// outside of it.
+	Object *get_explosion_source() const;
+	Variant get_explosion_custom_data() const { return exploding != nullptr ? exploding->custom_data : Variant(); }
 	// The hurtboxes somebody could hit within `radius` (to the nearest point of
 	// their shapes), nearest first; collision_mask 0: on any layer. Plain math
 	// over the living ones, no physics query: a new or moved one counts at once.
@@ -696,6 +701,7 @@ private:
 		int targets_hit = 0;
 	};
 	CombatQueue2D combat;
+	const ExplosionCall2D *exploding = nullptr; // the one that does its work right now
 	struct NearHurtbox2D {
 		BulletHurtbox2D *hurtbox = nullptr;
 		double away = 0.0; // px to its nearest shape

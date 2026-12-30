@@ -60,7 +60,7 @@ void BulletFactory2D::play_sound_later(const Ref<BulletSoundData2D> &sound, cons
 
 // ---- Explosions --------------------------------------------------------------------
 
-bool BulletFactory2D::explode(const Ref<BulletExplosion2D> &explosion, const Vector2 &position, double rotation, double scale, const Color &color, int64_t collision_mask, const Variant &source) {
+bool BulletFactory2D::explode(const Ref<BulletExplosion2D> &explosion, const Vector2 &position, double rotation, double scale, const Color &color, int64_t collision_mask, const Variant &source, const Variant &custom_data) {
 	const auto refuse = [](const char *why) {
 		UtilityFunctions::push_error(String("BulletFactory2D.explode: ") + why);
 		return false;
@@ -93,6 +93,7 @@ bool BulletFactory2D::explode(const Ref<BulletExplosion2D> &explosion, const Vec
 	call.collision_mask = collision_mask != 0 ? (uint32_t)collision_mask : UINT32_MAX;
 	call.source_id = by != nullptr ? (uint64_t)by->get_instance_id() : 0;
 	call.spared_id = Object::cast_to<BulletHurtbox2D>(by) != nullptr ? call.source_id : 0;
+	call.custom_data = custom_data;
 	return set_off(call);
 }
 
@@ -126,6 +127,9 @@ bool BulletFactory2D::set_off(const ExplosionCall2D &asked) {
 	camera_shake.start(settings.shake_px, settings.shake_sec);
 	if (settings.hit_stop_sec > 0.0) {
 		hit_stop(settings.hit_stop_sec);
+	}
+	if (call.custom_data.get_type() == Variant::NIL && settings.custom_data.is_valid()) {
+		call.custom_data = settings.custom_data;
 	}
 	call.left_sec = settings.damage_delay_sec;
 	combat.explosions.push_back(call);
@@ -194,6 +198,10 @@ std::vector<BulletFactory2D::BlastTarget2D> BulletFactory2D::find_targets_in_cir
 	// The nearest first, then the older: the same in every run.
 	std::sort(found.begin(), found.end(), [](const BlastTarget2D &a, const BlastTarget2D &b) { return a.away != b.away ? a.away < b.away : a.id < b.id; });
 	return found;
+}
+
+Object *BulletFactory2D::get_explosion_source() const {
+	return exploding != nullptr && exploding->source_id != 0 ? ObjectDB::get_instance(ObjectID(exploding->source_id)) : nullptr;
 }
 
 // ---- Who is near -------------------------------------------------------------------
@@ -461,7 +469,9 @@ bool BulletFactory2D::flush_combat(double delta, const bool &alive) {
 					break;
 				}
 				++combat_stats.explosions;
+				exploding = &due[i];
 				goes_on = explode_now(due[i], alive);
+				exploding = nullptr; // (the guard above keeps the factory until its end)
 			}
 		}
 		if (goes_on && !worn_statuses.empty() && !sweep_paused()) {

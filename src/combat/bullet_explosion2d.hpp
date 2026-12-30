@@ -66,6 +66,7 @@ public:
 		double damage_delay_sec = 0.0;
 		uint32_t collision_mask = 0;
 		TypedArray<BulletStatus2D> statuses;
+		Ref<Resource> custom_data;
 
 		int bullet_response = BULLETS_NOTHING;
 		uint32_t bullet_mask = 0;
@@ -90,6 +91,8 @@ public:
 	void set_collision_mask(int64_t value);
 	TypedArray<BulletStatus2D> get_statuses() const { return settings.statuses; }
 	void set_statuses(const TypedArray<BulletStatus2D> &value);
+	Ref<Resource> get_custom_data() const { return settings.custom_data; }
+	void set_custom_data(const Ref<Resource> &value);
 	int64_t get_bullet_mask() const { return settings.bullet_mask; }
 	void set_bullet_mask(int64_t value);
 	Ref<BulletVolleyData2D> get_fragments() const { return settings.fragments; }
@@ -104,6 +107,9 @@ public:
 
 	const Settings &read() const { return settings; }
 	static uint64_t fingerprint(const Settings &of); // presets are told apart by it
+	// What handlers read of one that somebody's bullet sets off: its own data
+	// comes before the bullet's.
+	Variant custom_data_or(const Variant &of_the_bullet) const { return settings.custom_data.is_valid() ? Variant(settings.custom_data) : of_the_bullet; }
 	double get_reach() const { return settings.damage_radius > 0.0 ? settings.damage_radius : settings.radius; }
 	bool reaches_targets() const { return settings.damage > 0.0 || !settings.statuses.is_empty(); }
 

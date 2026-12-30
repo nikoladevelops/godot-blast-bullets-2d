@@ -634,8 +634,9 @@
 			<param index="4" name="color" type="Color" default="Color(1, 1, 1, 1)" />
 			<param index="5" name="collision_mask" type="int" default="0" />
 			<param index="6" name="source" type="Variant" default="null" />
+			<param index="7" name="custom_data" type="Variant" default="null" />
 			<description>
-				Sets off [param explosion] at [param position]. [param scale] makes it larger or smaller (not its damage), [param color] tints it unless it has a color of its own. [param collision_mask] is whom it hurts when the explosion has no layers of its own; 0 is every layer. A [BulletHurtbox2D] as [param source] isn't hurt by it. [code]false[/code] and an error for bad arguments. Safe in signal handlers: only the picture starts at once.
+				Sets off [param explosion] at [param position]. [param scale] makes it larger or smaller (not its damage), [param color] tints it unless it has a color of its own. [param collision_mask] is whom it hurts when the explosion has no layers of its own; 0 is every layer. A [BulletHurtbox2D] as [param source] isn't hurt by it. [param custom_data] is anything of yours; handlers read it with [method get_explosion_custom_data]. [code]false[/code] and an error for bad arguments. Safe in signal handlers: only the picture starts at once.
 			</description>
 		</method>
 		<method name="free_active_bullets">
@@ -807,6 +808,22 @@
 			<return type="LaserData2D" />
 			<description>
 				The laser data [method strike_lightning] uses when it gets none: a short blue storm bolt that hurts nobody. Made on first use and shared by every such strike, so changing it changes them all.
+			</description>
+		</method>
+		<method name="get_explosion_custom_data" qualifiers="const">
+			<return type="Variant" />
+			<description>
+				What the explosion that is at work right now carries: the [code]custom_data[/code] of [method explode], else [member BulletExplosion2D.custom_data], else the custom data of the bullet or laser that exploded. For handlers of [signal exploded] and [signal explosion_hit], and for everything their damage calls ([signal BulletHurtbox2D.damaged], [member BulletHurtbox2D.hit_filter]). [code]null[/code] at any other time.
+			</description>
+		</method>
+		<method name="get_explosion_source" qualifiers="const">
+			<return type="Object" />
+			<description>
+				Who set off the explosion that is at work right now: the [code]source[/code] of [method explode], the spawner whose bullet or laser exploded, the hurtbox whose status ended, whoever killed the one with a [member BulletHurtbox2D.death_explosion]. For handlers of [signal exploded] and [signal explosion_hit], and for everything their damage calls. [code]null[/code] when nobody is known or it is gone, and at any other time.
+				[codeblock]
+				func _on_bullet_factory_2d_explosion_hit(target: Object, _explosion: BulletExplosion2D, _position: Vector2, damage: float) -&gt; void:
+				    print($BulletFactory2D.get_explosion_source(), " hurts ", target, " with ", $BulletFactory2D.get_explosion_custom_data(), ": ", damage)
+				[/codeblock]
 			</description>
 		</method>
 		<method name="get_frame_stats" qualifiers="const">
@@ -1531,7 +1548,7 @@
 			<param index="2" name="position" type="Vector2" />
 			<param index="3" name="damage" type="float" />
 			<description>
-				An explosion reached [param target], a body or an area. [param damage] is what is left of its damage there. A [BulletHurtbox2D] takes it by itself right after; for everything else this is the place to do it.
+				An explosion reached [param target], a body or an area. [param damage] is what is left of its damage there. A [BulletHurtbox2D] takes it by itself right after; for everything else this is the place to do it. Whose explosion it is: [method get_explosion_source], [method get_explosion_custom_data].
 			</description>
 		</signal>
 		<signal name="laser_despawned">

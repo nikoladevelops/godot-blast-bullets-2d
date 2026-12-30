@@ -14,6 +14,7 @@ ROW_REAL(damage_falloff, "0,1,0.01", v >= 0.0 && v <= 1.0, "must be between 0 (t
 ROW_REAL(damage_delay_sec, "0,3,0.01,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0")
 ROW_OWN(PropertyInfo(Variant::INT, "collision_mask", PROPERTY_HINT_LAYERS_2D_PHYSICS), collision_mask)
 ROW_OWN(PropertyInfo(Variant::ARRAY, "statuses", PROPERTY_HINT_ARRAY_TYPE, vformat("%d/%d:BulletStatus2D", (int64_t)Variant::OBJECT, (int64_t)PROPERTY_HINT_RESOURCE_TYPE)), statuses)
+ROW_OWN(PropertyInfo(Variant::OBJECT, "custom_data", PROPERTY_HINT_RESOURCE_TYPE, "Resource"), custom_data)
 
 ROW_GROUP("Bullets")
 ROW_ENUM(bullet_response, BulletResponse, BULLETS_GET_STATUSES, "Nothing:0,Clear:1,Push Away:2,Give Statuses:3", true)

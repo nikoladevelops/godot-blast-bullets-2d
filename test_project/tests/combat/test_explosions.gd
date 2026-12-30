@@ -265,3 +265,64 @@ func test_push_turns_a_curve_driven_bullet(individual = use_parameters([false, t
 	assert_gt(after.y, before.y, "pushed away from the center")
 	assert_almost_eq(after.length(), before.length(), 0.001, "the curve keeps control")
 	expect_no_errors("a push is not a direct speed edit")
+
+
+## Who set it off and what it carries: readable in every handler it calls.
+func test_a_handler_can_ask_whose_explosion_it_is() -> void:
+	var target := _target(Vector2.ZERO)
+	var tag := Resource.new()
+	var heard: Array = []
+	var note := func() -> void: heard.append([factory.get_explosion_source(), factory.get_explosion_custom_data()])
+	factory.exploded.connect(func(_e: BulletExplosion2D, _at: Vector2) -> void: note.call())
+	factory.explosion_hit.connect(func(_t: Object, _e: BulletExplosion2D, _at: Vector2, _d: float) -> void: note.call())
+	target.damaged.connect(func(_amount: float, _source: Object) -> void: note.call())
+	await idle(3)
+	var e := _blast()
+	factory.explode(e, Vector2.ZERO, 0.0, 1.0, Color.WHITE, 0, self, {"spell": 3})
+	assert_true(factory.get_explosion_source() == null and factory.get_explosion_custom_data() == null, "none is going on")
+	await idle(1)
+	assert_eq(heard, [[self, {"spell": 3}], [self, {"spell": 3}], [self, {"spell": 3}]], "in all three")
+	assert_true(factory.get_explosion_source() == null and factory.get_explosion_custom_data() == null, "over")
+	heard.clear()
+	e.custom_data = tag
+	factory.explode(e, Vector2.ZERO)
+	factory.explode(e, Vector2.ZERO, 0.0, 1.0, Color.WHITE, 0, null, 7)
+	await idle(1)
+	assert_eq([heard[0][1], heard[3][1]], [tag, 7], "its own, unless the call brings some")
+	var freed := Node2D.new()
+	heard.clear()
+	factory.explode(_blast(), Vector2.ZERO, 0.0, 1.0, Color.WHITE, 0, freed)
+	freed.free()
+	await idle(1)
+	assert_true(heard[0][0] == null, "whoever is gone is nobody")
+
+
+func test_the_explosion_of_a_bullet_brings_its_custom_data() -> void:
+	_target(Vector2(60, 0))
+	var heard: Array = []
+	factory.explosion_hit.connect(func(_t: Object, _e: BulletExplosion2D, _at: Vector2, _d: float) -> void: heard.append(factory.get_explosion_custom_data()))
+	handle_events(factory)
+	await idle(3)
+	var mine := Resource.new()
+	var special := Resource.new()
+	var data := H.make_volley_data(1, 600.0, 30.0)
+	data.collision_mask = 1
+	data.damage = 0.0
+	data.shared_bullets_custom_data = mine
+	data.explosion = _blast(1.0, 40.0)
+	data.explosion_triggers = 1 << EffectLayerData2D.EFFECT_ON_ANY_HIT
+	for own: Resource in [null, special]:
+		data.explosion.custom_data = own
+		heard.clear()
+		factory.spawn_volley(data)
+		await idle(20)
+		assert_eq(heard, [mine if own == null else own], "the bullet's, unless the explosion has some")
+
+
+func test_a_preset_leaves_custom_data_alone() -> void:
+	var e := BulletExplosion2D.new()
+	var tag := Resource.new()
+	e.custom_data = tag
+	e.apply_preset(BulletExplosion2D.PRESET_FIREBALL)
+	assert_same(e.custom_data, tag)
+	assert_eq(e.get_matching_preset(), BulletExplosion2D.PRESET_FIREBALL, "still the preset")

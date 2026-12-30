@@ -61,9 +61,9 @@ void BulletVolley2D::set_explosion_triggers(int64_t value) {
 	hits.explosion_triggers = value;
 }
 
-void BulletVolley2D::explode_at(const Transform2D &at) {
+void BulletVolley2D::explode_at(int bullet_index, const Transform2D &at) {
 	if (bullet_factory != nullptr && factory_alive()) {
-		hits.explode(*bullet_factory, at.get_origin(), at.get_rotation(), hits.damage_scale, (uint32_t)get_collision_mask(), owner_spawner_id, gun_mask >= 0);
+		hits.explode(*bullet_factory, at.get_origin(), at.get_rotation(), hits.damage_scale, (uint32_t)get_collision_mask(), owner_spawner_id, gun_mask >= 0, custom_data_of(bullet_index));
 	}
 }
 
@@ -90,7 +90,7 @@ int BulletVolley2D::all_bullets_explode(int bullet_index_start, int bullet_index
 	}
 	if (_bullet_enable_depth == 0 && !hits.explodes_on(EFFECT_ON_CLEAR)) { // else they explode as they leave
 		for (const int i : going) {
-			explode_at(all_cached_instance_transforms[(size_t)i]);
+			explode_at(i, all_cached_instance_transforms[(size_t)i]);
 		}
 	}
 	return disable_bullets_bulk(going, EFFECT_ON_CLEAR, nullptr, SPLIT_CAUSE_CLEAR, false, "clear");

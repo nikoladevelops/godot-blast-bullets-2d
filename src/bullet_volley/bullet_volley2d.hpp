@@ -319,7 +319,7 @@ public:
 			look_throw_all(trigger, bullet_index, at);
 		}
 		if (hits.explodes_on(trigger)) {
-			explode_at(at);
+			explode_at(bullet_index, at);
 		}
 	}
 	void look_throw_all(int trigger, int bullet_index, const Transform2D &at);
@@ -1390,7 +1390,12 @@ public:
 	// many did.
 	bool explode_bullet(int bullet_index);
 	int all_bullets_explode(int bullet_index_start = 0, int bullet_index_end_inclusive = -1);
-	void explode_at(const Transform2D &at); // runs no user code
+	void explode_at(int bullet_index, const Transform2D &at); // runs no user code
+	// A bullet's own custom data, or what all of them share: what its explosion carries.
+	Ref<Resource> custom_data_of(int bullet_index) const {
+		const bool has_own = bullet_index >= 0 && bullet_index < (int)all_bullets_custom_data.size() && all_bullets_custom_data[(size_t)bullet_index].is_valid();
+		return has_own ? all_bullets_custom_data[(size_t)bullet_index] : shared_bullets_custom_data;
+	}
 
 	// ---- Bullet statuses (bullet_volley2d_status.cpp, combat/volley_statuses2d.hpp) ----
 	// Null until a bullet gets a status (one pointer test per tick otherwise),
