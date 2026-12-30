@@ -5,6 +5,8 @@
 // ONE timing rule, ONE frame loop and ONE frame sampler. Nothing here prints:
 // each caller reports the outcome in its own class-prefixed wording.
 
+#include "sprite/shared_frames2d.hpp"
+
 #include <godot_cpp/classes/sprite_frames.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/defs.hpp>
@@ -114,6 +116,9 @@ struct SpriteAnimBakeOptions2D {
 	bool whiten = false;
 	// The factory's frame cache (null: build uncached).
 	FrameTextureCache2D *cache = nullptr;
+	// Without a cache: cut frames are shared with whoever else holds them, and
+	// added here (whiten never shares).
+	std::vector<SharedFrame2D> *holds = nullptr;
 };
 
 // What one bake ran into, for the caller's own texts.

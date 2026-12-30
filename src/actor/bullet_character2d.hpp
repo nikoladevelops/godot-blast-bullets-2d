@@ -16,6 +16,7 @@ class BulletCharacter2D : public BulletHurtbox2D {
 	} look;
 	// Stable until the next bake. A state switch only selects already baked clips.
 	std::vector<SpriteAnim2D> clips;
+	std::vector<SharedFrame2D> holds; // the cut pictures in them, shared with other characters
 	const SpriteAnim2D *playing = nullptr, *rest = nullptr, *previous = nullptr;
 	int old_frame = 0;
 	double blend = 0, remaining = 0, rate = 1;

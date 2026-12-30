@@ -137,7 +137,9 @@ bool bake_sprite_animation2d(const Ref<SpriteFrames> &frames, const StringName &
 			report.bad_duration_frames.push_back(i);
 		}
 		if (!options.whiten) {
-			const Ref<Texture2D> shown = options.cache != nullptr ? options.cache->drawable(tex, reader) : FrameTextureCache2D::build_drawable(tex, reader);
+			const Ref<Texture2D> shown = options.cache != nullptr ? options.cache->drawable(tex, reader)
+					: options.holds != nullptr					  ? shared_drawable2d(tex, reader, *options.holds)
+																  : FrameTextureCache2D::build_drawable(tex, reader);
 			if (shown.is_valid()) {
 				baked.frames.push_back(shown);
 			} else {

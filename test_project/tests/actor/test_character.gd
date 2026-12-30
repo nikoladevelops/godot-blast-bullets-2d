@@ -138,3 +138,68 @@ func test_rotating_art_never_disables_area_transform_updates() -> void:
 	assert_eq(space.intersect_point(query).size(), 1, "hit at new position")
 	query.position = Vector2(640, 200)
 	assert_eq(space.intersect_point(query).size(), 0, "spawn position is clear")
+
+
+func _sheet_frames(sheet: Texture2D, amount := 3) -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	for i in amount:
+		var cut := AtlasTexture.new()
+		cut.atlas = sheet
+		cut.region = Rect2(i * 8, 0, 8, 8)
+		frames.add_frame(&"default", cut)
+	return frames
+
+
+func _wearing(frames: SpriteFrames) -> BulletActor2D:
+	var a := BulletActor2D.new()
+	a.sprite_frames = frames
+	return add(a) as BulletActor2D
+
+
+func test_characters_share_the_pictures_cut_from_a_sheet() -> void:
+	var sheet := H.make_texture(32)
+	var frames := _sheet_frames(sheet)
+	var other := _sheet_frames(sheet)
+	var a := _wearing(frames)
+	var b := _wearing(frames)
+	var first := a.debug_get_frame()
+	assert_true(first is ImageTexture, "cut out")
+	assert_same(b.debug_get_frame(), first, "once for both")
+	a.sprite_frames = other
+	assert_ne(a.debug_get_frame(), first, "another kind")
+	a.sprite_frames = frames
+	assert_same(a.debug_get_frame(), first, "back again: still there, b wears it")
+	# Every edit counts for whoever comes next, whoever wears it already keeps it.
+	(frames.get_frame_texture(&"default", 0) as AtlasTexture).region = Rect2(0, 0, 4, 6)
+	var c := _wearing(frames)
+	assert_eq(c.debug_get_frame().get_size(), Vector2(4, 6), "a new region")
+	assert_eq([a.debug_get_frame().get_size(), b.debug_get_frame().get_size()], [Vector2(8, 8), Vector2(8, 8)])
+	var d := _wearing(frames)
+	assert_same(d.debug_get_frame(), c.debug_get_frame())
+	# With the last user they go.
+	var gone: WeakRef = weakref(first)
+	first = null
+	a.free()
+	assert_not_null(gone.get_ref(), "b still has it")
+	b.sprite_frames = null
+	assert_null(gone.get_ref(), "nobody keeps it")
+
+
+func test_a_speed_edit_reaches_the_next_character_though_they_share() -> void:
+	var frames := _sheet_frames(H.make_texture(32))
+	frames.set_animation_speed(&"default", 0.0)
+	var held := _wearing(frames)
+	frames.set_animation_speed(&"default", 10.0)
+	var quick := _wearing(frames)
+	assert_same(quick.debug_get_frame(), held.debug_get_frame(), "one picture")
+	await idle(9)
+	assert_ne(quick.debug_get_frame(), held.debug_get_frame(), "but it plays")
+
+
+func test_a_reset_cuts_the_pictures_again() -> void:
+	# For a sheet repainted in place (a headless run can't repaint: only the new cut is seen here).
+	var frames := _sheet_frames(H.make_texture(32))
+	var a := _wearing(frames)
+	assert_same(_wearing(frames).debug_get_frame(), a.debug_get_frame())
+	factory.reset()
+	assert_ne(_wearing(frames).debug_get_frame(), a.debug_get_frame())

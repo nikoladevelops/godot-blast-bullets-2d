@@ -80,13 +80,16 @@ void BulletCharacter2D::bake() {
 	const Ref<SpriteFrames> frames = look.sprite_frames;
 	const auto choice = resolve_sprite_animation2d(frames, look.animation);
 	SpriteAnim2D next;
+	std::vector<SharedFrame2D> held;
+	SpriteAnimBakeOptions2D options;
+	options.holds = &held;
 	SpriteAnimBakeReport2D report;
 	const String prefix = "BulletCharacter2D: animation '" + String(choice.anim) + "' ";
 	if (choice.pick == SpriteAnimPick2D::FELL_BACK) {
 		UtilityFunctions::push_error("BulletCharacter2D: missing animation '" + String(look.animation) + "', falling back to '" + String(choice.anim) + "'.");
 	}
 	if (choice.usable()) {
-		if (!bake_sprite_animation2d(frames, choice.anim, {}, next, report)) {
+		if (!bake_sprite_animation2d(frames, choice.anim, options, next, report)) {
 			UtilityFunctions::push_error(String(prefix) + "frame " + String::num_int64(report.null_frame) + " has null texture.");
 		}
 		if (report.bad_speed) {
@@ -111,13 +114,14 @@ void BulletCharacter2D::bake() {
 			}
 			SpriteAnim2D anim;
 			SpriteAnimBakeReport2D details;
-			if (bake_sprite_animation2d(frames, name, {}, anim, details)) {
+			if (bake_sprite_animation2d(frames, name, options, anim, details)) {
 				baked.push_back(std::move(anim));
 			}
 		}
 	}
 	std::swap(art, next);
 	clips.swap(baked);
+	holds.swap(held);
 	play_state();
 	tell_watchers();
 	update_configuration_warnings();
