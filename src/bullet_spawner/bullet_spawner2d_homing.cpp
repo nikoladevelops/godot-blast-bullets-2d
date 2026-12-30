@@ -727,7 +727,7 @@ Array BulletSpawner2D::resolve_homing_targets(bool quiet, bool advance_round_rob
 		return targets;
 	}
 	if (homing_target_source == HOMING_SOURCE_TURRET) {
-		if (turret_id == 0) {
+		if (turret_id == 0 && !actor_id) {
 			warn_empty_homing_targets_once("BulletSpawner2D::resolve_homing_targets: homing_target_source is Turret but the spawner is not under a BulletTurret2D, volley flies without homing.", quiet);
 			return targets;
 		}

@@ -141,6 +141,10 @@ Node2D *PatternSpawner2D::resolve_aimed_target() const {
 	if (Node2D *assigned = get_helper_aimed_target()) {
 		return assigned;
 	}
+	if ((turret_id || actor_id) && helper_aimed_target_group.is_empty() && helper_aimed_target_path.is_empty()) {
+		const Variant aim = get_turret_target();
+		return aim.get_type() == Variant::OBJECT ? Object::cast_to<Node2D>((Object *)aim) : nullptr;
+	}
 	if (helper_aimed_target_group.is_empty() || !is_inside_tree()) {
 		return nullptr;
 	}

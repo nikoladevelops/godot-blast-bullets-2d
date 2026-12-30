@@ -116,3 +116,34 @@ func test_state_clock_only_scales_its_own_guns() -> void:
 	s.guns_time_scale = 2.0
 	await idle(20)
 	assert_eq(held.get_volleys_fired(), 2)
+
+
+func test_turret_source_uses_actor_only_without_a_turret() -> void:
+	var prey := Node2D.new()
+	prey.position = Vector2(0, 100)
+	prey.add_to_group(&"prey")
+	add(prey)
+	var a := BulletActor2D.new()
+	a.target_group = &"prey"
+	var gun := _gun(a)
+	gun.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_AIMED
+	gun.homing_enabled = true
+	gun.homing_target_source = BulletSpawner2D.HOMING_SOURCE_TURRET
+	var ray := LaserSpawner2D.new()
+	ray.laser_data = H.make_laser(0.0, 0.0, 0.2, 0.0)
+	ray.laser_data.aim = LaserData2D.LASER_AIM_TRACK
+	ray.laser_target_source = LaserSpawner2D.LASER_TARGET_TURRET
+	a.add_child(ray)
+	add(a)
+	await idle(3)
+	assert_eq(gun.resolve_aimed_target(), prey)
+	assert_eq(gun.resolve_homing_targets(), [prey])
+	assert_eq(ray.resolve_laser_targets(), [prey])
+	var turret := BulletTurret2D.new()
+	turret.target_group = &"absent"
+	a.add_child(turret)
+	gun.reparent(turret)
+	ray.reparent(turret)
+	assert_null(gun.resolve_aimed_target())
+	assert_eq(gun.resolve_homing_targets(), [])
+	assert_eq(ray.resolve_laser_targets(), [])

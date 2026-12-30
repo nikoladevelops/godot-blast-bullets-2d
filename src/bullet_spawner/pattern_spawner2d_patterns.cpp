@@ -199,6 +199,17 @@ PatternSlots2D PatternSpawner2D::generate_raw_pattern(Node2D *base, const Transf
 				if (aim_unmap.active) {
 					in.aim_position = pattern_unmap_point2d(in.aim_position, marker.get_origin(), aim_unmap.map); // faces it after the node scale
 				}
+			} else if ((turret_id || actor_id) && helper_aimed_target_group.is_empty() && helper_aimed_target_path.is_empty()) {
+				const Variant aim = get_turret_target();
+				if (aim.get_type() != Variant::VECTOR2) {
+					aim_group_empty = true;
+					return PatternSlots2D();
+				}
+				in.has_aim_target = true;
+				in.aim_position = aim;
+				if (aim_unmap.active) {
+					in.aim_position = pattern_unmap_point2d(in.aim_position, marker.get_origin(), aim_unmap.map);
+				}
 			} else if (!helper_aimed_target_group.is_empty()) {
 				// Nobody in the group is a moment of the game (the player just
 				// died), not a mistake: no bullets, no error.

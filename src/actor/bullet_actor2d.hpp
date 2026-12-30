@@ -94,6 +94,7 @@ public:
 #include "targets/target_accessors2d.inc"
 	int64_t get_seed() const { return settings.seed; }
 	void set_seed(int64_t value);
+	Variant gun_target() const;
 	Node2D *get_target() const;
 	void change_state(const StringName &name);
 	StringName get_state() const;

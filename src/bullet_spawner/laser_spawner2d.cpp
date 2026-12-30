@@ -825,7 +825,7 @@ void LaserSpawner2D::append_setup_warnings(PackedStringArray &r_warnings) const 
 	if (laser_target_source == LASER_TARGET_NODE_CHILDREN && laser_target_children_parent_path.is_empty()) {
 		r_warnings.push_back("laser_target_source is Node Children but laser_target_children_parent_path is empty: the lasers have no target.");
 	}
-	if (laser_target_source == LASER_TARGET_TURRET && is_inside_tree() && BulletTurret2D::above(*this) == nullptr) {
+	if (laser_target_source == LASER_TARGET_TURRET && is_inside_tree() && !actor_id && BulletTurret2D::above(*this) == nullptr) {
 		r_warnings.push_back("laser_target_source is Turret but the spawner is not under a BulletTurret2D: the lasers have no target.");
 	}
 	if (!mismatch.is_empty() && laser_target_source != LASER_TARGET_NONE) {

@@ -49,6 +49,14 @@ PackedStringArray BulletActor2D::_get_configuration_warnings() const {
 	return out;
 }
 
+Variant BulletActor2D::gun_target() const {
+	Mark now = target;
+	if (!is_inside_tree() || !find(now)) {
+		return Variant();
+	}
+	return now.id ? Variant(get_target()) : Variant(now.at);
+}
+
 void BulletActor2D::set_seed(int64_t value) {
 	if (!assign_if_changed2d(settings.seed, value)) {
 		return;

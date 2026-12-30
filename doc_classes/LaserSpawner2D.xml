@@ -209,7 +209,7 @@
 			Spacing between aimed origins so bullets do not stack.
 		</member>
 		<member name="helper_aimed_target" type="NodePath" setter="set_helper_aimed_target_path" getter="get_helper_aimed_target_path" default="NodePath(&quot;&quot;)">
-			Node the aimed cone points at (also steers the Corridor wall when one is assigned). Without one, [member helper_aimed_target_group] names who to aim at. No target means no bullets in Aimed mode; Corridor falls back to helper_corridor_aim_direction.
+			Node the aimed cone points at (also steers the Corridor wall when one is assigned). Without one, [member helper_aimed_target_group] names who to aim at. No target means no bullets in Aimed mode; Corridor falls back to helper_corridor_aim_direction. Aimed shots without a path or group and the Turret target source use the nearest ancestor turret, even when it has no target, or the actor if there is no turret.
 		</member>
 		<member name="helper_aimed_target_group" type="StringName" setter="set_helper_aimed_target_group" getter="get_helper_aimed_target_group" default="&amp;&quot;&quot;">
 			Without an assigned [member helper_aimed_target] (or once it is gone), aimed shots and the Corridor wall aim at the member of this group nearest to where the shot leaves, found again at every shot: an enemy scene aims at a player it never knew, without a line of code. Only live [Node2D]s of the same world count, never this spawner, the node that carries it or anything inside a [BulletFactory2D]. While nobody is in the group an Aimed shot is skipped ([signal PatternSpawner2D.volley_skipped] with "no_aimed_target", no error; a group nobody ever joined is named in one warning) and Corridor uses [member helper_corridor_aim_direction]. Empty by default.
@@ -1347,7 +1347,7 @@
 			Each beam aims at the nearest Node2D child of [member laser_target_children_parent_path].
 		</constant>
 		<constant name="LASER_TARGET_TURRET" value="7" enum="LaserTargetSource">
-			The target of the [BulletTurret2D] this spawner is under, read every frame.
+			The target of the [BulletTurret2D] this spawner is under, read every frame. Aimed shots without a path or group and the Turret target source use the nearest ancestor turret, even when it has no target, or the actor if there is no turret.
 		</constant>
 	</constants>
 </class>

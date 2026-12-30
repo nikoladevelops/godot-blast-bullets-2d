@@ -759,7 +759,7 @@ PackedStringArray PatternSpawner2D::_get_configuration_warnings() const {
 		out.push_back("bullet_factory_path does not point to a BulletFactory2D.");
 	}
 	append_payload_warnings(out);
-	if ((pattern_source == PATTERN_FROM_HELPER_AIMED || pattern_source == PATTERN_FROM_HELPER_CORRIDOR) && helper_aimed_target_path.is_empty() && helper_aimed_target_group.is_empty()) {
+	if ((pattern_source == PATTERN_FROM_HELPER_AIMED || pattern_source == PATTERN_FROM_HELPER_CORRIDOR) && helper_aimed_target_path.is_empty() && helper_aimed_target_group.is_empty() && !actor_id && !turret_id) {
 		out.push_back(pattern_source == PATTERN_FROM_HELPER_AIMED ? "Aimed pattern needs helper_aimed_target (the node to aim at) or helper_aimed_target_group." : "Corridor pattern aims at helper_aimed_target or helper_aimed_target_group (falls back to the static aim direction without one).");
 	}
 	if (pattern_source == PATTERN_FROM_HELPER_PATH2D && helper_path2d_path.is_empty()) {
@@ -1406,7 +1406,11 @@ bool PatternSpawner2D::held_by_turret() const {
 
 Variant PatternSpawner2D::get_turret_target() const {
 	const BulletTurret2D *turret = turret_id != 0 ? Object::cast_to<BulletTurret2D>(ObjectDB::get_instance(ObjectID(turret_id))) : nullptr;
-	return turret != nullptr ? turret->get_target_or_place() : Variant();
+	if (turret_id) {
+		return turret ? turret->get_target_or_place() : Variant();
+	}
+	auto *actor = actor_id ? Object::cast_to<BulletActor2D>(ObjectDB::get_instance(ObjectID(actor_id))) : nullptr;
+	return actor ? actor->gun_target() : Variant();
 }
 
 double PatternSpawner2D::get_process_time_scale() const {
