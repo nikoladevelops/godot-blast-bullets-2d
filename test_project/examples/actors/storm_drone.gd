@@ -1,5 +1,5 @@
 extends HurtboxComponent
-## A drone to practice on: it circles its place, goes down with its health and
+## A light tank to practice on: it drives around its place, goes down with its health and
 ## is back a moment later. The scene holds its picture, shape and health.
 
 const FX := preload("res://examples/common/fx.gd")
@@ -29,7 +29,9 @@ func _physics_process(delta: float) -> void:
 func _move(delta: float) -> void:
 	_clock += delta * orbit_speed
 	position = _home + Vector2(cos(_clock), sin(_clock * 1.7)) * orbit
-	($Body as Node2D).rotation = PI / 2 + cos(_clock) * 0.25
+	# it looks where it drives: the direction the position above changes in
+	var way := Vector2(-sin(_clock), 1.7 * cos(_clock * 1.7)) * orbit
+	($Body as Node2D).rotation = way.angle()
 
 
 func _go_down() -> void:

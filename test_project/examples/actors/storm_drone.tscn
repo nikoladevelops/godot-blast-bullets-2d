@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dmsahdeifr7hr"]
 
 [ext_resource type="Script" uid="uid://dmjurgsunmct5" path="res://examples/actors/storm_drone.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://dixy4wcbo0asb" path="res://shared/art/enemy_drone/drone_01.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://ttn3dfl1fnkf" path="res://shared/art/enemy_tank/light_tank.png" id="2"]
 [ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3"]
 
 [sub_resource type="CircleShape2D" id="shape"]
@@ -15,8 +15,7 @@ health = NodePath("Health")
 flash_target = NodePath("Body")
 
 [node name="Body" type="Sprite2D" parent="." unique_id=1264594403]
-rotation = 1.5707964
-scale = Vector2(0.45, 0.45)
+scale = Vector2(0.38, 0.38)
 texture = ExtResource("2")
 
 [node name="Shape" type="CollisionShape2D" parent="." unique_id=1410072770]

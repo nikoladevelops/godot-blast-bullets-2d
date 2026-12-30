@@ -1,12 +1,14 @@
 @tool
 extends Path2D
-## The toy railway the creeps follow: a Path2D (edit its curve in the editor)
-## with a recessed slate-iron trench (Line2D children behind the parent) and
-## timber sleepers + twin satin-brass rails drawn along the curve.
+## The dirt road the creeps follow: a Path2D (edit its curve in the editor).
+## Its Line2D children are the shoulder and the packed dirt; the two worn track
+## marks are drawn along the curve.
 
-const SLEEPER_STEP_PX := 16.0
-const SLEEPER_HALF_WIDTH := 22.5
-const RAIL_OFFSET_PX := 16.5
+const TRACK_OFFSET := 13.0
+const TRACK_WIDTH := 7.0
+const CLEAT_STEP := 9.0
+const TRACK_COLOR := Color(0.175, 0.152, 0.12)
+const CLEAT_COLOR := Color(0.145, 0.126, 0.1)
 
 
 func _ready() -> void:
@@ -26,49 +28,25 @@ func _redraw_lines() -> void:
 
 
 func _draw() -> void:
-	if curve == null:
+	if curve == null or curve.get_baked_length() <= 1.0:
 		return
-	var length := curve.get_baked_length()
-	if length <= 1.0:
+	var middle := _simplify_points(curve.get_baked_points())
+	if middle.size() < 2:
 		return
+	for side: float in [-TRACK_OFFSET, TRACK_OFFSET]:
+		var track := _offset_polyline(middle, side)
+		draw_polyline(track, TRACK_COLOR, TRACK_WIDTH, true)
+		for i in track.size() - 1:
+			_draw_cleats(track[i], track[i + 1])
 
-	# 1. Cross-tie sleepers recessed inside the track bed.
-	var d := 10.0
-	while d <= length - 10.0:
-		var p := curve.sample_baked(d)
-		var p0 := curve.sample_baked(maxf(d - 4.0, 0.0))
-		var p1 := curve.sample_baked(minf(d + 4.0, length))
-		var v0 := (p - p0).normalized()
-		var v1 := (p1 - p).normalized()
-		if v0.length_squared() > 0.5 and v1.length_squared() > 0.5 and v0.dot(v1) > 0.85:
-			var tan_v := (p1 - p0).normalized()
-			var n := Vector2(-tan_v.y, tan_v.x)
-			draw_line(p - n * (SLEEPER_HALF_WIDTH + 1.2), p + n * (SLEEPER_HALF_WIDTH + 1.2), Color(0.04, 0.05, 0.07, 0.72), 7.4)
-			draw_line(p - n * SLEEPER_HALF_WIDTH, p + n * SLEEPER_HALF_WIDTH, Color(0.24, 0.19, 0.14, 0.96), 5.0)
-			# Small iron rail-chair plates under each rail.
-			for side: float in [-1.0, 1.0]:
-				var c := p + n * (side * RAIL_OFFSET_PX)
-				draw_line(c - n * 2.8, c + n * 2.8, Color(0.42, 0.32, 0.18, 0.9), 3.6)
-		d += SLEEPER_STEP_PX
 
-	# 2. Simplified polyline for crisp mitered satin-brass rails.
-	var simplified := _simplify_points(curve.get_baked_points())
-	if simplified.size() < 2:
-		return
-
-	for side: float in [-RAIL_OFFSET_PX, RAIL_OFFSET_PX]:
-		var rail := _offset_polyline(simplified, side)
-		draw_polyline(rail, Color(0.04, 0.05, 0.07, 0.86), 5.6, true)
-		draw_polyline(rail, Color(0.68, 0.50, 0.22, 0.98), 3.2, true)
-		draw_polyline(rail, Color(0.88, 0.72, 0.38, 0.86), 1.2, true)
-
-	# 3. Brass tie-plates at sharp corners.
-	for i in range(1, simplified.size() - 1):
-		var a := (simplified[i] - simplified[i - 1]).normalized()
-		var b := (simplified[i + 1] - simplified[i]).normalized()
-		if a.dot(b) < 0.85:
-			draw_circle(simplified[i], 4.0, Color(0.48, 0.36, 0.17, 0.75))
-			draw_circle(simplified[i], 1.8, Color(0.82, 0.66, 0.34, 0.85))
+## The marks the links of a track leave behind, across the way.
+func _draw_cleats(from: Vector2, to: Vector2) -> void:
+	var way := (to - from).normalized()
+	var across := way.orthogonal() * (TRACK_WIDTH * 0.5)
+	for i in int(from.distance_to(to) / CLEAT_STEP):
+		var at := from + way * (i + 0.5) * CLEAT_STEP
+		draw_line(at - across, at + across, CLEAT_COLOR, 2.0)
 
 
 func _simplify_points(raw: PackedVector2Array) -> PackedVector2Array:

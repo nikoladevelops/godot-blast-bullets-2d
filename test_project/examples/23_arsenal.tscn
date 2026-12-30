@@ -8,7 +8,8 @@
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/actors/any_gun.tscn" id="gun"]
 [ext_resource type="PackedScene" uid="uid://b12fw74v8x6af" path="res://examples/actors/flame_turret.tscn" id="flame_turret"]
-[ext_resource type="Texture2D" uid="uid://d2ejgcvuiddk8" path="res://shared/art/towers/gatling_3.png" id="hand"]
+[ext_resource type="Texture2D" uid="uid://cspdmj6tijfvf" path="res://shared/art/player_tank/turret.png" id="hand"]
+[ext_resource type="Texture2D" uid="uid://dxvh1w0h8vtor" path="res://shared/art/player_tank/hull.png" id="hull"]
 [ext_resource type="Texture2D" uid="uid://57bx1v3ahg8i" path="res://shared/art/towers/gatling_2.png" id="head"]
 [ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="pad"]
 [ext_resource type="Script" uid="uid://dpjtmcpgx37wk" path="res://examples/23_arsenal.gd" id="script"]
@@ -69,6 +70,7 @@ scale = Vector2(0.45, 0.45)
 texture = ExtResource("head")
 
 [node name="Gun" parent="Towers/Left" unique_id=1464126655 instance=ExtResource("gun")]
+position = Vector2(18, 0)
 automatic = true
 
 [node name="Right" type="BulletTurret2D" parent="Towers" unique_id=690841866]
@@ -89,10 +91,17 @@ scale = Vector2(0.45, 0.45)
 texture = ExtResource("head")
 
 [node name="Gun" parent="Towers/Right" unique_id=359685051 instance=ExtResource("gun")]
+position = Vector2(18, 0)
 automatic = true
 
 [node name="FlameTurret" parent="." instance=ExtResource("flame_turret")]
 position = Vector2(1025, 435)
+
+[node name="Hull" type="Sprite2D" parent="."]
+position = Vector2(625, 560)
+rotation = -1.5707964
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("hull")
 
 [node name="Hand" type="Node2D" parent="." unique_id=1085216756]
 position = Vector2(625, 560)
@@ -100,10 +109,11 @@ rotation = -1.5707964
 
 [node name="Head" type="Sprite2D" parent="Hand" unique_id=332613363]
 z_index = 2
-scale = Vector2(0.5, 0.5)
+scale = Vector2(0.45, 0.45)
 texture = ExtResource("hand")
 
 [node name="Gun" parent="Hand" unique_id=1030444875 instance=ExtResource("gun")]
+position = Vector2(18, 0)
 
 [node name="LiveInspector" parent="." unique_id=821073726 instance=ExtResource("e9")]
 
