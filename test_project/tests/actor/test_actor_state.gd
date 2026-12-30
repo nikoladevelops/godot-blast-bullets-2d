@@ -124,6 +124,10 @@ func test_configuration_and_refusals() -> void:
 
 
 func test_navigation_routes_around_a_wall_and_retries_after_map_sync(crowded = use_parameters([false, true])) -> void:
+	# On a busy computer the background worker still answers with the region
+	# of the run before, long after it was freed: this map waits for its own.
+	NavigationServer2D.map_set_use_async_iterations(get_tree().root.world_2d.navigation_map, false)
+	await physics(2)
 	var prey := _prey(Vector2(100, 0))
 	var a := _moving(ActorState2D.MOVE_NAVIGATE)
 	if crowded:
