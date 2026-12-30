@@ -67,7 +67,7 @@
 			How many [member fragments] fly, evenly around.
 		</member>
 		<member name="fragments" type="BulletVolleyData2D" setter="set_fragments" getter="get_fragments">
-			Bullets it throws all around. They belong to the spawner whose bullet or laser exploded, else to the factory.
+			Bullets it throws all around. They belong to the spawner whose bullet or laser exploded, else to the factory. Do not let their [member BulletVolleyData2D.explosion] be this same explosion: two resources that hold each other are never freed by Godot. Give them a second explosion.
 		</member>
 		<member name="hit_stop_sec" type="float" setter="set_hit_stop_sec" getter="get_hit_stop_sec" default="0.0">
 			How long the bullet world stands still ([method BulletFactory2D.hit_stop]).

@@ -492,6 +492,35 @@ func test_teardown_releases_an_explosion_that_gives_its_own_status() -> void:
 	assert_null(ref.get_ref())
 
 
+## Fragments that explode like what threw them, and bullets that shatter into
+## their own kind: circles of the user's making, which Godot never frees.
+func test_teardown_releases_circles_over_several_resources() -> void:
+	var blast := BulletExplosion2D.new()
+	var data := BulletVolleyData2D.new()
+	blast.fragments = data
+	data.explosion = blast
+	var status := BulletStatus2D.new()
+	var chain := BulletSplitData2D.new()
+	var stage := BulletSplitStage2D.new()
+	var child := BulletVolleyData2D.new()
+	child.hit_statuses = [status]
+	status.bullet_split = chain
+	chain.stages = [stage]
+	stage.child_data = child
+	var refs := [blast, data, status, chain, stage, child].map(func(r: Resource) -> WeakRef: return weakref(r))
+	resources = {"All": [blast, data, status, chain, stage, child]}
+	_untie_resources()
+	resources = {}
+	blast = null
+	data = null
+	status = null
+	chain = null
+	stage = null
+	child = null
+	assert_eq(refs.map(func(r: WeakRef) -> bool: return r.get_ref() == null), [true, true, true, true, true, true])
+	expect_no_errors("a teardown is quiet")
+
+
 func test_no_call_breaks_a_running_battle(storm_seed: int = use_parameters(_seeds())) -> void:
 	H.audio_used = true
 	rng.seed = storm_seed
@@ -533,19 +562,26 @@ func test_no_call_breaks_a_running_battle(storm_seed: int = use_parameters(_seed
 	resources = {}
 
 
-## A resource that keeps itself as its custom data is never freed (any Godot
-## resource): the storm's own doing, not a leak of the plugin.
+## Resources that hold each other in a circle (custom data, a status ending in an
+## explosion that gives it, fragments that explode the same way) are never freed,
+## as with any Godot resource: the storm's own doing, not a leak of the plugin.
+## Whatever the plugin itself still held would leak all the same.
 func _untie_resources() -> void:
 	for list: Array in resources.values():
 		for res: Variant in list:
-			# A status can end or die in an explosion that gives it back.
-			if res is BulletStatus2D:
-				res.end_explosion = null
-				res.death_explosion = null
 			if res is Resource:
 				for p: Dictionary in res.get_property_list():
-					if (p.name.ends_with("custom_data") and p.type != TYPE_BOOL) or (p.type == TYPE_NIL and p.usage & PROPERTY_USAGE_NIL_IS_VARIANT):
+					if (p.name.ends_with("custom_data") and p.type != TYPE_BOOL) or (p.type == TYPE_NIL and p.usage & PROPERTY_USAGE_NIL_IS_VARIANT) or _holds_plugin_resources(p):
 						res.set(p.name, [] if p.type == TYPE_ARRAY else null)
+
+
+## A property for one resource of the plugin or an array of them.
+func _holds_plugin_resources(p: Dictionary) -> bool:
+	if p.type != TYPE_OBJECT and p.type != TYPE_ARRAY:
+		return false
+	var hint := String(p.hint_string)
+	var cls := hint.get_slice(":", hint.get_slice_count(":") - 1)
+	return _is_plugin_class(cls) and ClassDB.is_parent_class(cls, "Resource")
 
 
 ## Every setting back to its default and a full reset: a plain shot flies like in a fresh factory.

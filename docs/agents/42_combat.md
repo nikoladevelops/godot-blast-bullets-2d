@@ -127,8 +127,9 @@ Rules and facts:
   A push never prints a refusal of `bullet_set_velocity`: a speed that fits a float is
   applied, a larger one changes nothing (`combat/test_explosions`; chaos seed 40).
 - API storm gives each hurtbox its own parent because death can free the
-  body. Teardown breaks the resource cycle when a status ends in an
-  explosion that gives the same status.
+  body. Teardown empties every property that holds resources of the plugin:
+  the storm builds circles of them (a status ending in an explosion that gives
+  it, fragments with the same explosion), and Godot frees no circle.
 
 Headless debug build on Ryzen 7 8840HS, fixed 60 Hz, median of nine runs
 (60 warm-up frames, 300 measured). Each column is a separate p50 in ms.
