@@ -135,6 +135,13 @@ public:
 	bool is_same_as(const BulletStatus2D &other) const {
 		return this == &other || (!settings.status_name.is_empty() && settings.status_name == other.settings.status_name);
 	}
+	// Cached once per resource, outside repeated engine lookups in a swarm.
+	uint64_t shell_id() const {
+		if (cached_id == 0) {
+			cached_id = get_instance_id();
+		}
+		return cached_id;
+	}
 	// Goes up with every change.
 	uint32_t get_serial() const { return serial; }
 	// Everything it is, in one number (presets are told apart by it).
@@ -146,6 +153,7 @@ protected:
 
 private:
 	Settings settings;
+	mutable uint64_t cached_id = 0;
 	uint32_t serial = 1;
 
 	void on_setting_changed(bool gates);

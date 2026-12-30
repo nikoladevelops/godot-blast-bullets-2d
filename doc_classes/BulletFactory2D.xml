@@ -461,6 +461,12 @@
 				Splitting counters: [code]pending[/code] (splits waiting for the next flush), [code]flushed_last[/code] / [code]children_last[/code] / [code]carried_over_last[/code] (the last flush: parents handled, children spawned, splits that waited because of [member split_max_children_per_sweep]), [code]flushed_total[/code], [code]children_total[/code], [code]dropped_total[/code] (splits refused by [member split_max_pending]) and [code]templates[/code] (cached spawn data copies without per-bullet arrays).
 			</description>
 		</method>
+		<method name="debug_get_status_shells">
+			<return type="Array" />
+			<description>
+				Returns one dictionary per visible batch in drawing order, with [code]status_id[/code], [code]count[/code], [code]z_index[/code], [code]light_mask[/code], [code]visibility_layer[/code], world [code]places[/code], diameters in [code]sizes[/code], bullet opacity in [code]alpha[/code] (volley modulation, fades and individual color alpha), [code]spread[/code] and [code]clocks[/code]. Reads the current draw data even when headless, without creating canvas items.
+			</description>
+		</method>
 		<method name="debug_get_structural_methods" qualifiers="static">
 			<return type="Array" />
 			<description>
@@ -1204,7 +1210,8 @@
 				    $BulletFactory2D.warm_up(preload("res://boss_bullets.tres"))
 				    $BulletFactory2D.warm_up(preload("res://coin_pickup.tres"))
 				[/codeblock]
-				Takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitData2D], [BulletLook2D], [LookBurst2D], [LaserBodyLook2D], [LaserLightning2D], [EffectLayerData2D] or [LaserEffectData2D]. Asking twice costs nothing. Returns [code]false[/code] with an error for anything else, or outside the scene tree.
+				A [BulletStatus2D] prepares both the surface on a sprite and the shell around a flying bullet. A [BulletExplosion2D] prepares its statuses and effects.
+				Also takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitData2D], [BulletLook2D], [LookBurst2D], [LaserBodyLook2D], [LaserLightning2D], [EffectLayerData2D] or [LaserEffectData2D]. Asking twice costs nothing. Returns [code]false[/code] with an error for anything else, or outside the scene tree.
 			</description>
 		</method>
 	</methods>

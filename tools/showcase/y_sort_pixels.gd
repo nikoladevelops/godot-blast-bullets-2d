@@ -190,13 +190,17 @@ func _everything() -> void:
 	factory.spawn_volley(colored).modulate = Color(1, 1, 0.5, 0.8)
 	var trailed := _data([spot.call(7, 0), spot.call(8, 0)])
 	trailed.effect_layers = [_layer(EffectLayerData2D.EFFECT_TRAIL_FOLLOW, -1)] as Array[EffectLayerData2D]
-	factory.spawn_volley(trailed)
+	var ice := BulletStatus2D.new()
+	ice.surface = BulletStatus2D.SURFACE_ICE
+	ice.grow_sec = 0
+	ice.duration_sec = 0
+	factory.spawn_volley(trailed).all_bullets_add_status(ice)
 	var presets := [BulletLook2D.PRESET_FIREBALL, BulletLook2D.PRESET_FROST_ORB, BulletLook2D.PRESET_ICE_SHARD]
 	for k in presets.size():
 		var dressed := _data([spot.call(k * 2, 1), spot.call(k * 2 + 1, 1)], 34.0)
 		(dressed.shared_bullet_speed_data as BulletSpeedData2D).speed = 60.0
 		dressed.look = BulletLook2D.create_preset(presets[k])
-		factory.spawn_volley(dressed)
+		factory.spawn_volley(dressed).bullet_add_status(0, ice)
 	factory.spawn_layer_effect(_layer(EffectLayerData2D.EFFECT_ON_CLEAR, 1), spot.call(7, 1), 1.5, Color(0.6, 1, 1, 0.8))
 	var laser := LaserData2D.new()
 	laser.length = 260.0

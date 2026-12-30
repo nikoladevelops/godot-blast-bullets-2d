@@ -151,6 +151,11 @@ void BulletFactory2D::y_sort_before_frame() {
 	if (!is_y_sorting || sweep_running || is_iterating_bullets) {
 		return;
 	}
+	// A shared status can be edited between ticks even while frozen,
+	// including in-place ShaderInclude edits that do not change its serial.
+	if (status_armed_volleys > 0) {
+		touch_y_sort();
+	}
 	const CanvasItem *root = live_y_sort_root();
 	if (y_sort_changed || root == nullptr || root->get_global_transform() != y_sort_drawn_from) {
 		draw_y_sorted();
@@ -191,6 +196,13 @@ void BulletFactory2D::draw_y_sorted() {
 			if (volley->is_active) {
 				volley->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas(), to_linear);
 			}
+		}
+		if (status_armed_volleys > 0) {
+			if (!status_shells) {
+				status_shells = std::make_unique<StatusShells2D>(); // headless row readback
+			}
+			collect_status_shells(*status_shells);
+			status_shells->draw(this, y_sort_stage.get());
 		}
 		for (const LaserVolley2D *laser : living_lasers.in_order()) {
 			if (laser->active) {

@@ -38,7 +38,8 @@ static_assert((int)YSortKind2D::COUNT <= 1 << KIND_BITS);
 int draw_index(int z_in_row, YSortKind2D kind, int age) {
 	constexpr int AFTER_EVERY_NODE = 1 << 24;
 	const int z = std::clamp(z_in_row, -4096, 4095) + 4096;
-	return AFTER_EVERY_NODE + (((z << KIND_BITS) | (int)kind) << AGE_BITS | (age & ((1 << AGE_BITS) - 1)));
+	const int slot = kind == YSortKind2D::SHELL ? (int)YSortKind2D::TRAIL + 1 : (int)kind + (kind > YSortKind2D::TRAIL ? 1 : 0);
+	return AFTER_EVERY_NODE + (((z << KIND_BITS) | slot) << AGE_BITS | (age & ((1 << AGE_BITS) - 1)));
 }
 
 } // namespace
@@ -181,7 +182,12 @@ YSortStage2D::Group &YSortStage2D::group_for(const YSortLook2D &look, int &hint)
 	groups.emplace_back(new Group());
 	Group &group = *groups.back();
 	group.look = look;
-	group.order = looks_seen = (looks_seen + 1) & 0xFFFFFF;
+	// Shells use their stack order even when their material is rebuilt.
+	if (look.kind == YSortKind2D::SHELL) {
+		group.order = (int)look.alone;
+	} else {
+		group.order = looks_seen = (looks_seen + 1) & 0xFFFFFF;
+	}
 	return group;
 }
 

@@ -27,6 +27,8 @@ public:
 	// the shader; statuses whose surface can't be painted draw a tint.
 	static Ref<Shader> settle(LookLibrary2D &library, bool shell, const std::vector<Ref<BulletStatus2D>> &statuses, std::vector<Ref<ShaderInclude>> &r_own);
 
+	static Ref<ShaderMaterial> shell_material(const Ref<BulletStatus2D> &status);
+
 private:
 	Ref<ShaderMaterial> material;
 	std::vector<Ref<ShaderInclude>> own; // as numbered in the shader

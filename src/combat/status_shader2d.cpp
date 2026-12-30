@@ -22,15 +22,44 @@ namespace BlastBullets2D {
 namespace {
 
 const char *const HEAD = R"glsl(
+#ifdef BB_SHELL
+uniform int bb_kind;
+uniform vec4 bb_color;
+uniform vec4 bb_other;
+uniform float bb_size;
+#else
 uniform int bb_count = 0;
 uniform int bb_what[BB_LAYERS];       // the surface, or 100 + the number of an own one
 uniform vec4 bb_first[BB_LAYERS];     // color, strength
 uniform vec4 bb_second[BB_LAYERS];    // second color, glow
 uniform vec4 bb_state[BB_LAYERS];     // how far it has spread 0..1, size in px, its clock, its number 0..1
+#endif
 uniform sampler2D bb_noise : filter_linear_mipmap, repeat_enable;
 uniform vec4 bb_flash = vec4(0.0);     // of a hit: laid over everything
+// Surfaces, including their literal colors and custom functions, are authored
+// in sRGB. Godot converts source_color to linear only for linear viewports.
+// A mid-grey reference follows that choice even across live HDR changes.
+uniform vec4 bb_mid : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+vec3 bb_display(vec3 c) {
+	if (bb_mid.r > 0.4) { return c; }
+	return mix(12.92 * c, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
+vec3 bb_output(vec3 c, float alpha) {
+	if (bb_mid.r > 0.4) { return c; }
+	// Hardware blends after this conversion. Approximate the displayed
+	// contribution of translucent paint between straight and premultiplied
+	// sRGB, without sampling the canvas or changing coverage. Keep excess
+	// brightness linear so glowing edges do not get gamma boosted twice.
+	float coverage = mix(0.5, 1.0, alpha);
+	vec3 rgb = min(c, vec3(1.0)) * coverage;
+	vec3 linear = mix(rgb / 12.92, pow(max((rgb + 0.055) / 1.055, vec3(0.0)), vec3(2.4)), step(vec3(0.04045), rgb));
+	return linear / coverage + max(c - 1.0, vec3(0.0));
+}
+
 varying vec2 bb_px;
 #ifdef BB_SHELL
+varying flat float bb_opacity;
 varying flat vec4 bb_mine;            // spread, clock, number, px across
 #endif
 
@@ -339,16 +368,23 @@ float bb_spread(vec2 p, float seed, float spread) {
 BbSpot bb_spot_of(int k, vec2 px, vec2 uv, float edge, vec3 color, float spread, float clock, float seed) {
 	BbSpot at;
 	at.px = px;
+	#ifdef BB_SHELL
+	at.p = px / bb_size;
+	at.glow = bb_other.a;
+	at.a = bb_color.rgb;
+	at.b = bb_other.rgb;
+#else
 	at.p = px / bb_state[k].y;
+	at.glow = bb_second[k].a;
+	at.a = bb_first[k].rgb;
+	at.b = bb_second[k].rgb;
+#endif
 	at.uv = uv;
 	at.time = clock;
 	at.seed = seed;
 	at.edge = edge;
 	at.light = clamp(dot(color, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
 	at.spread = spread;
-	at.glow = bb_second[k].a;
-	at.a = bb_first[k].rgb;
-	at.b = bb_second[k].rgb;
 	return at;
 }
 )glsl";
@@ -362,7 +398,8 @@ void fragment() {
 	vec4 region = REGION_RECT;
 	vec2 span = max(abs(region.zw), vec2(0.000001));
 	vec2 uv = (UV - region.xy) / span;
-	vec4 color = COLOR;
+	vec4 unpainted = vec4(bb_display(COLOR.rgb), COLOR.a);
+	vec4 color = unpainted;
 	float solid = texture(TEXTURE, UV).a;
 	// The outline: how much of a small ring around this spot is empty.
 	float empty = 0.0;
@@ -385,6 +422,9 @@ void fragment() {
 			vec4 l = texture(TEXTURE, clamp(UV + vec2(push.x - push.y, 0.0) * region.zw, low, high));
 			vec4 m = texture(TEXTURE, clamp(UV + vec2(push.x, 0.0) * region.zw, low, high));
 			vec4 r = texture(TEXTURE, clamp(UV + vec2(push.x + push.y, 0.0) * region.zw, low, high));
+			l.rgb = bb_display(l.rgb);
+			m.rgb = bb_display(m.rgb);
+			r.rgb = bb_display(r.rgb);
 			painted = bb_glitch(at, l, m, r);
 		} else {
 			painted = bb_surface(what, color, at);
@@ -395,52 +435,86 @@ void fragment() {
 		color = mix(color, painted, there * bb_first[k].a);
 	}
 	color.rgb = mix(color.rgb, bb_flash.rgb, bb_flash.a);
-	COLOR = color;
+	// The paint transfer adjusts translucent edges and highlights. Leave
+	// the original texture and modulation untouched outside the paint.
+	if (color != unpainted) {
+		COLOR = vec4(bb_output(color.rgb, color.a), color.a);
+	}
 }
 )glsl";
 
 const char *const AS_SHELL = R"glsl(
 void vertex() {
-	bb_mine = vec4(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.w);
-	bb_px = (UV - 0.5) * bb_mine.w;
+	bb_mine = INSTANCE_CUSTOM;
+	bb_opacity = MODEL_MATRIX[2].x;
+	// Space beyond the nominal diameter for rising tips and falling drops.
+	VERTEX *= 1.65;
+	bb_px = VERTEX * bb_mine.w;
 }
 
 void fragment() {
-	int what = bb_what[0];
-	vec2 way = UV * 2.0 - 1.0;
+	vec2 way = bb_px * (2.0 / max(bb_mine.w, 0.001));
 	float spread = bb_mine.x;
 	float clock = bb_mine.y;
-	float seed = bb_mine.z;
-	float turn = atan(way.y, way.x);
-	float far = length(way);
-	float shape = 0.0;     // how far the shell bulges here
-	if (what == 3 || what == 7) { // a block: flat faces
-		float face = 6.2831853 / (what == 3 ? 7.0 : 9.0);
-		float number = floor((turn + seed * 6.0) / face + 0.5);
-		float roll = bb_dice(vec2(number, floor(seed * 64.0)));
-		far = cos(turn + seed * 6.0 - number * face) * length(way);
-		shape = 0.70 + roll * 0.12;
-	} else if (what == 2 || what == 6 || what == 13) { // flames lick up
+	// Compatibility stores INSTANCE_CUSTOM in half precision. Use the
+	// same discrete seed for branch decisions on every renderer.
+	float seed = floor(bb_mine.z * 256.0 + 0.5) / 256.0;
+	float turn = atan(way.y, way.x + 0.00001);
+	float radius = length(way);
+	float far = radius;
+	float shape;
+	bool hot = bb_kind == 2 || bb_kind == 6 || bb_kind == 13;
+	if (bb_kind == 3 || bb_kind == 7) {
+		// Intersect planes rather than jumping between faces at the corners.
+		shape = 0.88;
+		far = 0.0;
+		for (int i = 0; i < 7; ++i) {
+			float angle = seed * 6.28 + float(i) * 0.897598;
+			far = max(far, dot(way, vec2(cos(angle), sin(angle))) * (0.94 + 0.13 * bb_dice(vec2(float(i), seed))));
+		}
+	} else if (hot) {
 		float up = max(0.0, -way.y);
-		shape = 0.62 + (bb_clouds(vec2(way.x * 0.35 + seed, way.y * 0.2 + clock * 0.75)).r - 0.42) * (0.5 + up * 1.1) + up * 0.12;
-	} else { // a drop that quivers
-		shape = 0.76 + (bb_clouds(vec2(cos(turn), sin(turn)) * 0.14 + vec2(seed, clock * 0.12)).r - 0.5) * 0.34;
+		float sway = sin(up * 4.0 - clock * 5.0 + seed * 40.0);
+		vec2 flow = vec2(way.x + up * 0.09 * sway, way.y + clock * 2.0);
+		float flicker = bb_clouds(flow * vec2(0.39, 0.12) + seed).r;
+		float tongue = smoothstep(0.26, 0.72, flicker);
+		shape = 0.81 + 0.23 * (flicker - 0.5) + up * (0.04 + 0.39 * tongue);
+	} else if (bb_kind == 16 || bb_kind == 12) {
+		float drop = 0.5 + 0.5 * cos(way.x * 17.0 + seed * 31.0);
+		float drip = drop * (0.65 + 0.35 * sin(clock * 2.5 + way.x * 6.0));
+		shape = 0.87 + max(way.y, 0.0) * 0.41 * drip;
+	} else {
+		shape = 0.90 + (bb_clouds(vec2(cos(turn), sin(turn)) * 0.14 + vec2(seed, clock * 0.12)).r - 0.5) * 0.22;
 	}
-	shape *= mix(0.45, 1.0, spread);
-	float skin = 1.0 - smoothstep(shape - 0.03, shape + 0.03, far);
-	float edge = smoothstep(shape * 0.55, shape, far);
-	vec3 a = bb_first[0].rgb;
-	vec3 b = bb_second[0].rgb;
-	vec4 base = vec4(mix(b, a, 0.35 + 0.3 * (0.5 - way.y * 0.5)), 1.0);
-	BbSpot at = bb_spot_of(0, bb_px, UV, edge, base.rgb, spread, clock, seed);
-	vec4 painted = bb_surface(what, base, at);
-	float veil = what == 7 || what == 6 || what == 18 ? 0.92 : (what == 5 || what == 11 || what == 19 ? 0.10 : 0.42);
-	float shine = clamp(max(painted.r, max(painted.g, painted.b)) - max(a.r, max(a.g, a.b)) * 0.72, 0.0, 1.0);
-	float alpha = clamp(veil + edge * 0.45 + shine, 0.0, 1.0) * painted.a;
-	if (what == 2) {
-		alpha = clamp(shine * 1.3 + edge * 0.35, 0.0, 1.0);
+	shape *= mix(0.48, 1.0, sqrt(spread));
+	float soft = max(0.014, 1.35 / max(bb_mine.w, 1.0));
+	float skin = (1.0 - smoothstep(shape - soft, shape + soft, far)) * (1.0 - smoothstep(1.46, 1.63, radius));
+	float edge = smoothstep(shape * 0.68, shape, far);
+	vec3 a = bb_color.rgb;
+	vec3 b = bb_other.rgb;
+	vec4 base = vec4(mix(b, a, 0.55 - way.y * 0.21), 1.0);
+	BbSpot at = bb_spot_of(0, bb_px, way * 0.5 + 0.5, edge, base.rgb, spread, clock, seed);
+	vec4 painted = bb_surface(bb_kind, base, at);
+	float veil = bb_kind == 7 || bb_kind == 6 || bb_kind == 18 ? 0.82 : (bb_kind == 5 || bb_kind == 11 || bb_kind == 19 ? 0.09 : 0.36);
+	float shine = clamp(max(painted.r, max(painted.g, painted.b)) - max(a.r, max(a.g, a.b)), 0.0, 1.0);
+	float alpha = clamp(veil + edge * 0.56 + shine, 0.0, 1.0);
+	if (bb_kind == 3) {
+		alpha = clamp(0.18 + edge * 0.76 + shine * 0.42, 0.0, 1.0);
+		// A blue underside keeps the silhouette legible against light floors.
+		painted.rgb = mix(painted.rgb, b, edge * smoothstep(-0.4, 0.8, way.y) * 0.78);
+	} else if (bb_kind == 5) {
+		painted.rgb *= 0.64;
+		alpha = clamp(0.12 + edge * 0.40 + shine * 0.58, 0.0, 1.0);
+	} else if (bb_kind == 2) {
+		alpha = smoothstep(0.2, 0.8, radius) * 0.86 + 0.10;
+		painted.rgb = mix(painted.rgb, mix(b, a, edge), 0.28);
+	} else if (bb_kind == 15) {
+		float band = bb_dice(vec2(floor(way.y * 9.0), floor(clock * 14.0) + seed));
+		painted.rgb = mix(a, b, step(0.5, band));
+		alpha *= smoothstep(0.27, 0.7, band);
 	}
-	COLOR = vec4(painted.rgb, alpha * skin * spread * bb_first[0].a);
+	alpha *= painted.a * skin * spread * bb_color.a;
+	COLOR = vec4(bb_output(painted.rgb, alpha), alpha * bb_opacity);
 }
 )glsl";
 

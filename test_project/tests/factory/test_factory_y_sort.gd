@@ -457,3 +457,38 @@ func test_bad_steps_are_refused() -> void:
 		factory.y_sort_step = bad
 		expect_error_sequence(["BulletFactory2D: y_sort_step must be finite and >= 1, keeping the old value."])
 	assert_eq(factory.y_sort_step, 8.0)
+
+
+func test_shells_share_rows_at_the_bullet_offset_and_follow_live_edits() -> void:
+	_sort()
+	var a := _at([Vector2(50, 20), Vector2(70, 32)])
+	var b := _at([Vector2(80, 60)])
+	b.y_sort_offset = -40
+	var ice := BulletStatus2D.new()
+	ice.surface = BulletStatus2D.SURFACE_ICE
+	ice.grow_sec = 0.0
+	a.all_bullets_add_status(ice)
+	b.bullet_add_status(0, ice)
+	step_factory()
+	var probe := YSortProbe.new(factory, world)
+	var rows := probe.rows(YSortProbe.Kind.SHELL)
+	assert_eq(rows.size(), 2)
+	assert_eq(probe.drawn(YSortProbe.Kind.SHELL).size(), 3)
+	if rows.size() == 2:
+		assert_eq(rows[0].bullets, 2)
+		assert_eq(rows[0].y, 24.0)
+		assert_gt(rows[0].index, probe.rows(YSortProbe.Kind.BULLET)[0].index)
+		assert_almost_eq(rows[0].buffer[11], 16 * 1.35, 0.001)
+	factory.is_factory_processing_bullets = false
+	ice.bullet_shell_scale = 0
+	assert_eq(probe.rows(YSortProbe.Kind.SHELL), [])
+	ice.bullet_shell_scale = 1
+	a.hide()
+	assert_eq(probe.drawn(YSortProbe.Kind.SHELL).size(), 1)
+	b.clear_all_bullets()
+	assert_eq(probe.rows(YSortProbe.Kind.SHELL), [])
+	a.show()
+	assert_eq(probe.drawn(YSortProbe.Kind.SHELL).size(), 2)
+	factory.y_sort_bullets = false
+	assert_eq(probe.rows(YSortProbe.Kind.SHELL), [])
+	assert_eq(factory.debug_get_status_shells()[0].count, 2)

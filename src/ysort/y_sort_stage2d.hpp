@@ -35,6 +35,7 @@ enum class YSortKind2D : int {
 	LASER_SPRITE, // five of them (LaserData2D::LOOK_SLOT_COUNT)
 	EFFECT = LASER_SPRITE + 5,
 	BURST,
+	SHELL, // appended to keep debug row ids stable; painted immediately after TRAIL
 	COUNT,
 };
 

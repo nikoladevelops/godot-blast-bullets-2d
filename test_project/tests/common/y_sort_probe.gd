@@ -6,7 +6,7 @@ extends RefCounted
 ## renderer_canvas_cull.cpp; tools/showcase checks it against real pixels).
 
 ## BulletFactory2D's debug_get_y_sort_rows().kind (YSortKind2D).
-enum Kind { BULLET, TRAIL, ATTACHMENT, LASER, LASER_GLOW, LASER_ARC, LASER_SPRITE, EFFECT = 11, BURST = 12 }
+enum Kind { BULLET, TRAIL, ATTACHMENT, LASER, LASER_GLOW, LASER_ARC, LASER_SPRITE, EFFECT = 11, BURST = 12, SHELL = 13 }
 
 var factory: BulletFactory2D
 var world: Node2D

@@ -80,6 +80,26 @@ Ref<Shader> StatusPaint2D::settle(LookLibrary2D &library, bool shell, const std:
 	return library.status_shader(shell, texts);
 }
 
+Ref<ShaderMaterial> StatusPaint2D::shell_material(const Ref<BulletStatus2D> &status) {
+	LookLibrary2D &library = *LookLibrary2D::get();
+	std::vector<Ref<ShaderInclude>> codes;
+	const Ref<Shader> shader = settle(library, true, { status }, codes);
+	const BulletStatus2D::Settings &s = status->read();
+	int surface = s.surface;
+	if (surface == BulletStatus2D::SURFACE_OWN_SHADER) {
+		surface = codes.empty() ? (int)BulletStatus2D::SURFACE_TINT : OWN;
+	}
+	Ref<ShaderMaterial> result;
+	result.instantiate();
+	result->set_shader(shader);
+	result->set_shader_parameter("bb_noise", library.noise());
+	result->set_shader_parameter("bb_kind", surface);
+	result->set_shader_parameter("bb_color", Vector4(s.surface_color.r, s.surface_color.g, s.surface_color.b, (real_t)(s.surface_strength * s.surface_color.a)));
+	result->set_shader_parameter("bb_other", Vector4(s.surface_second_color.r, s.surface_second_color.g, s.surface_second_color.b, (real_t)s.surface_glow));
+	result->set_shader_parameter("bb_size", s.surface_size);
+	return result;
+}
+
 uint64_t StatusPaint2D::key_of(const StatusStack2D &stack) {
 	uint64_t key = 0;
 	for (const ActiveStatus2D &one : stack.all()) {

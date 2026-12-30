@@ -49,9 +49,34 @@ Rules and facts:
   children inherit none. All last `Ref<BulletStatus2D>` drops in givers run under
   `GuardedStatusDrop2D`.
 
-Not built yet: drawing status shells around flying bullets (`bullet_shell_scale`,
-y-sorting of shells), and FeatureMix, chaos fuzz, snapshot flights, and
-benchmarks for combat.
+- Flying shells (`combat/status_shells2d.*`): the factory connects to
+  `frame_pre_draw` while armed. Shared FXShard2D batches use status id and
+  serial, canvas settings and visible stack depth (opposite orders can coexist).
+  Read the same buffer as y-sorting: plain axes need texture size, dressed
+  axes already include it and need look size; subtract the shader's step
+  times `back` before going to world space. Clocks come from the stack.
+  Each visibility layer hangs its batches below its last visible wearer in
+  the tree, with absolute z and the anchor transform undone. In sorted mode
+  the same instances go to YSortKind2D::SHELL rows with the volley offsets.
+  Stack depth then traversal order decides ties, including after live edits.
+  MODEL_MATRIX[2].x carries bullet opacity (modulate, self_modulate, optional
+  instance color alpha). The parent must survive canvas alpha culling.
+  status_alpha.gd checks both paths, including a transparent last wearer.
+  The headless debug method collects CPU rows without GPU items.
+  Never retain a status or its ShaderInclude in a batch.
+- Status paint math (including flash and shader literals) runs in sRGB.
+  A source_color reference selects linear input/output conversion per viewport.
+  Unpainted fragments retain the original COLOR, including HDR highlights
+  and translucent texels. status_unpainted.gd compares raw framebuffers.
+  Compare renderers with tools/showcase/status_pixels.gd and status_pixels.py;
+  status_order.gd checks ordering against ordinary sprites.
+
+- WarmUpList2D adds both the sprite shader and the shell MultiMesh shader
+  for a status. Measure the first freeze with tools/showcase/status_warm_up.gd
+  in separate processes with -- cold and -- warm.
+
+Still open: FeatureMix, chaos fuzz, snapshot
+flights and benchmarks for combat.
 
 Tests: `test_project/tests/combat/`, `integration/test_release_free_matrix`
 (freeing from every signal). Look at it: `tools/showcase/statuses.gd` draws

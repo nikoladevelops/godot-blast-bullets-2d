@@ -238,3 +238,12 @@ func test_warming_up_rolls_nothing() -> void:
 		factory.reset()
 		await idle(1)
 	assert_eq(rolls[0], rolls[1])
+
+
+func test_status_warms_both_the_carrier_and_shell_once() -> void:
+	var status := BulletStatus2D.new()
+	status.surface = BulletStatus2D.SURFACE_ICE
+	assert_true(factory.warm_up(status))
+	assert_eq(factory.debug_get_warm_up_draws(), 2)
+	assert_true(factory.warm_up(status))
+	assert_eq(factory.debug_get_warm_up_draws(), 2)

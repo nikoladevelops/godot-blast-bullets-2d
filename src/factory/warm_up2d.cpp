@@ -121,6 +121,9 @@ bool WarmUpList2D::add(const Ref<Resource> &resource) {
 			painted.instantiate();
 			painted->set_shader(StatusPaint2D::settle(*LookLibrary2D::get(), false, { Ref<BulletStatus2D>(data) }, own));
 			materials.emplace_back(painted, DrawnAs2D::SPRITE);
+			// A shell uses INSTANCE_CUSTOM and its own shader variant, even
+			// when the same surface has already been painted on a sprite.
+			materials.emplace_back(StatusPaint2D::shell_material(Ref<BulletStatus2D>(data)), DrawnAs2D::BULLETS);
 			for (int64_t i = 0; i < s.bursts.size(); ++i) {
 				add(s.bursts[i]);
 			}

@@ -29,6 +29,7 @@
 #include <utility>
 
 #include "attachments/bullet_attachment_object_pool2d.hpp"
+#include "combat/status_shells2d.hpp"
 #include "core/collision_shape_helper2d.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/graze_targets2d.hpp"
@@ -1152,7 +1153,10 @@ public:
 	void escort_note_armed(int delta) { escort_armed_volleys += delta; }
 	// Bullet statuses (bullet_volley2d_status.cpp): volleys whose bullets carry
 	// at least one status.
-	void status_note_armed(int delta) { status_armed_volleys += delta; }
+	void status_note_armed(int delta);
+	void draw_status_shells();
+	void collect_status_shells(StatusShells2D &out);
+	Array debug_get_status_shells();
 	TypedArray<BulletVolley2D> escorts_of(const BulletVolley2D &leaders) const;
 	// The last clash pass at a glance: {armed_volleys, bullets, pairs_tested,
 	// contacts, full, bounces, destroyed, reports, pass_usec}.
@@ -1530,6 +1534,7 @@ private:
 	bool clash_full_warned = false;
 	int escort_armed_volleys = 0;
 	int status_armed_volleys = 0;
+	std::unique_ptr<StatusShells2D> status_shells;
 	// Reorders this sweep's snapshot: whoever escorts ticks after its leaders.
 	void put_escorts_after_leaders();
 	std::vector<std::pair<int, VolleyIterationEntry>> escort_order_scratch;

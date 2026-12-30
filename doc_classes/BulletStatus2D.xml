@@ -39,7 +39,7 @@
 			What happens to a flying bullet when the time of the status runs out: fly on, be destroyed (cause [code]"status"[/code]), or split into [member bullet_split] (stage 0). Ignored when ended early, or when a [signal BulletFactory2D.bullet_status_ended] handler removes, wakes, or re-applies the same status to the bullet.
 		</member>
 		<member name="bullet_shell_scale" type="float" setter="set_bullet_shell_scale" getter="get_bullet_shell_scale" default="1.35">
-			How large the surface is drawn around a bullet, in sizes of the bullet. 0 draws none. [b]Not at work yet:[/b] statuses on bullets are still being built, so nothing reads this for now.
+			Diameter of the surface around a flying bullet, as a multiple of the geometric mean of its drawn width and height, including scale-in and look size. Set to 0 to hide it. The shell stays upright and leaves the bullet’s material and color alone. Newer surfaces draw over older ones.
 		</member>
 		<member name="bullet_split" type="BulletSplitData2D" setter="set_bullet_split" getter="get_bullet_split">
 			What a flying bullet splits into (stage 0, at its place, along its flight heading) when the status times out with [constant BULLET_END_SPLIT].
