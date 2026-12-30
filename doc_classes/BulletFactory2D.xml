@@ -822,6 +822,15 @@
 				Real seconds left of the running [method hit_stop] (0 when none runs).
 			</description>
 		</method>
+		<method name="get_hurtboxes_in_circle" qualifiers="const">
+			<return type="BulletHurtbox2D[]" />
+			<param index="0" name="center" type="Vector2" />
+			<param index="1" name="radius" type="float" />
+			<param index="2" name="collision_mask" type="int" default="0" />
+			<description>
+				Every [BulletHurtbox2D] that something could hit within [param radius] of [param center], the nearest first: for chain lightning, auras, choosing a target. The distance counts to the nearest point of its shape, like for an explosion; whoever stands on the middle is 0 px away (then the one whose own position is nearer comes first). [param collision_mask] names the layers they lie on; 0 is every layer. The dead, those that aren't monitorable and those of another world are left out. It asks no physics, so one that just came or moved counts at once.
+			</description>
+		</method>
 		<method name="get_is_factory_busy" qualifiers="const">
 			<return type="bool" />
 			<description>
@@ -865,6 +874,19 @@
 			<param index="2" name="can_hit_mask" type="int" default="0" />
 			<description>
 				The live bullet closest to [param position] within [param max_distance] (edge included) as [code]{"volley": BulletVolley2D, "index": int, "position": Vector2}[/code], or an empty Dictionary when none is in range. On a tie the first found wins (volley order, then bullet index). [param can_hit_mask] filters by what the bullets can hit: only volleys whose [member BulletVolleyData2D.collision_mask] shares a bit with it count (0, the default, takes every bullet). [param position] must be finite and [param max_distance] a finite number &gt;= 0.
+			</description>
+		</method>
+		<method name="get_nearest_hurtbox" qualifiers="const">
+			<return type="BulletHurtbox2D" />
+			<param index="0" name="position" type="Vector2" />
+			<param index="1" name="collision_mask" type="int" default="0" />
+			<param index="2" name="max_distance" type="float" default="inf" />
+			<param index="3" name="except" type="Variant" default="null" />
+			<description>
+				The first one of [method get_hurtboxes_in_circle], or [code]null[/code] when there is nobody within [param max_distance] (without one: anywhere). [param except] is left out: a hurtbox, or a node that has it below, so an enemy can pass itself. Cheap enough for every enemy in every frame.
+				[codeblock]
+				var next := $BulletFactory2D.get_nearest_hurtbox(global_position, 1, 300.0, self)
+				[/codeblock]
 			</description>
 		</method>
 		<method name="get_pending_emit_count" qualifiers="const">

@@ -196,6 +196,73 @@ std::vector<BulletFactory2D::BlastTarget2D> BulletFactory2D::find_targets_in_cir
 	return found;
 }
 
+// ---- Who is near -------------------------------------------------------------------
+
+template <typename F>
+void BulletFactory2D::each_hurtbox_near(const Vector2 &at, uint32_t mask, double &reach, const F &take) const {
+	if (is_tearing_down || !is_inside_tree()) {
+		return;
+	}
+	const RID space = get_world_2d()->get_space();
+	ShapeFootprint2D footprint;
+	for (BulletHurtbox2D *hurtbox : BulletHurtbox2D::all_in_tree()) {
+		if ((hurtbox->get_collision_layer() & mask) == 0) {
+			continue;
+		}
+		const double away = hurtbox->distance_from(at, reach, space, footprint);
+		if (away <= reach) {
+			const Vector2 stands = hurtbox->get_global_position();
+			take(NearHurtbox2D{ hurtbox, away, std::hypot((double)stands.x - at.x, (double)stands.y - at.y), (uint64_t)hurtbox->get_instance_id() });
+		}
+	}
+}
+
+static bool layers_are_valid(const char *function_name, int64_t collision_mask) {
+	if (collision_mask < 0 || collision_mask > (int64_t)UINT32_MAX) {
+		UtilityFunctions::push_error("BulletFactory2D.", function_name, ": collision_mask must be between 0 and 4294967295 (0 = every layer), nobody found.");
+		return false;
+	}
+	return true;
+}
+
+TypedArray<BulletHurtbox2D> BulletFactory2D::get_hurtboxes_in_circle(const Vector2 &center, double radius, int64_t collision_mask) const {
+	TypedArray<BulletHurtbox2D> found;
+	if (!center.is_finite() || !is_finite_real2d(radius) || radius < 0.0) {
+		UtilityFunctions::push_error("BulletFactory2D.get_hurtboxes_in_circle: center must be finite, radius a finite number >= 0, nobody found.");
+		return found;
+	}
+	if (!layers_are_valid("get_hurtboxes_in_circle", collision_mask)) {
+		return found;
+	}
+	near_hurtboxes.clear();
+	each_hurtbox_near(center, collision_mask != 0 ? (uint32_t)collision_mask : UINT32_MAX, radius, [&](const NearHurtbox2D &one) { near_hurtboxes.push_back(one); });
+	std::sort(near_hurtboxes.begin(), near_hurtboxes.end());
+	found.resize((int64_t)near_hurtboxes.size());
+	for (size_t i = 0; i < near_hurtboxes.size(); ++i) {
+		found[(int64_t)i] = near_hurtboxes[i].hurtbox;
+	}
+	return found;
+}
+
+BulletHurtbox2D *BulletFactory2D::get_nearest_hurtbox(const Vector2 &position, int64_t collision_mask, double max_distance, const Variant &except) const {
+	if (!position.is_finite() || !(max_distance >= 0.0)) {
+		UtilityFunctions::push_error("BulletFactory2D.get_nearest_hurtbox: position must be finite, max_distance a number >= 0, nobody found.");
+		return nullptr;
+	}
+	Node *left_out = nullptr;
+	if (!layers_are_valid("get_nearest_hurtbox", collision_mask) || !live_argument2d<Node>(except, "BulletFactory2D.get_nearest_hurtbox", "except", "Node", left_out)) {
+		return nullptr;
+	}
+	NearHurtbox2D best;
+	each_hurtbox_near(position, collision_mask != 0 ? (uint32_t)collision_mask : UINT32_MAX, max_distance, [&](const NearHurtbox2D &one) {
+		if ((best.hurtbox == nullptr || one < best) && (left_out == nullptr || (left_out != one.hurtbox && !left_out->is_ancestor_of(one.hurtbox)))) {
+			best = one;
+			max_distance = one.away;
+		}
+	});
+	return best.hurtbox;
+}
+
 bool BulletFactory2D::explode_now(const ExplosionCall2D &call, const bool &alive) {
 	const BulletExplosion2D::Settings settings = call.explosion->read();
 	emit_on2d(this, "exploded", call.explosion, call.position);

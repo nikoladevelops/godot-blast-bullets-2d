@@ -76,6 +76,7 @@ struct Hitbox2D;
 class BulletVolley2D;
 class LaserVolley2D;
 class BulletClash2D;
+class BulletHurtbox2D;
 class BulletZone2D;
 
 // Validates spawn data before any pool pop or memnew happens, so a bad resource can
@@ -658,6 +659,12 @@ public:
 	// explode after its checks: draws it now (user code: resource signals),
 	// the rest of it comes with the next sweep.
 	bool set_off(const ExplosionCall2D &call);
+	// The hurtboxes somebody could hit within `radius` (to the nearest point of
+	// their shapes), nearest first; collision_mask 0: on any layer. Plain math
+	// over the living ones, no physics query: a new or moved one counts at once.
+	TypedArray<BulletHurtbox2D> get_hurtboxes_in_circle(const Vector2 &center, double radius, int64_t collision_mask = 0) const;
+	// `except`: this one, or whoever has it below, is left out.
+	BulletHurtbox2D *get_nearest_hurtbox(const Vector2 &position, int64_t collision_mask = 0, double max_distance = INFINITY, const Variant &except = Variant()) const;
 	void play_sound_later(const Ref<BulletSoundData2D> &sound, const Vector2 &position, double delay_sec, float volume_offset_db = 0.0f, const SoundListenerSpec2D &listener = SoundListenerSpec2D(), int volley_amount = 1);
 	// A status for any node that draws. A BulletHurtbox2D takes it itself;
 	// another node looks the part and slows the guns below it, its damage
@@ -689,6 +696,17 @@ private:
 		int targets_hit = 0;
 	};
 	CombatQueue2D combat;
+	struct NearHurtbox2D {
+		BulletHurtbox2D *hurtbox = nullptr;
+		double away = 0.0; // px to its nearest shape
+		double middle = 0.0; // px to where it stands: who comes first on a tie
+		uint64_t id = 0;
+		bool operator<(const NearHurtbox2D &other) const { return away != other.away ? away < other.away : (middle != other.middle ? middle < other.middle : id < other.id); }
+	};
+	mutable std::vector<NearHurtbox2D> near_hurtboxes; // scratch
+	// Calls `take` for each that can be hit within `reach` (which it may shrink).
+	template <typename F>
+	void each_hurtbox_near(const Vector2 &at, uint32_t mask, double &reach, const F &take) const;
 	std::vector<WornStatuses2D> worn_statuses;
 	CombatStats2D combat_stats;
 	CameraShake2D camera_shake;

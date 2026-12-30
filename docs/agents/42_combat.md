@@ -17,6 +17,11 @@ bullets (`src/combat/volley_statuses2d.hpp`, `src/bullet_volley/bullet_volley2d_
 | Camera | `core/camera_shake2d.hpp` | adds to `Camera2D.offset` and takes back exactly what it added |
 
 Rules and facts:
+- Who is near: `BulletHurtbox2D::living` lists all in the tree;
+  `each_hurtbox_near` walks it with `distance_from` (plain math for the own
+  circle, `ShapeFootprint2D` for CollisionShape2D children, the physics space
+  last). No physics query: those build a Dictionary per hit and cannot search
+  without an end. `test_combat_queries` holds it equal to `find_targets_in_circle`.
 - `fire_event(trigger, ...)` is THE place of a bullet's looks, bursts and
   explosion; it stands before the disable (§38).
 - An explosion's picture may roll dice, its fragments may not (they fly the same

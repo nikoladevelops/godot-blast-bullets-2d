@@ -6,11 +6,14 @@
 #include "core/property_table2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "factory/bullet_factory2d.hpp"
+#include "factory/shape_footprint2d.hpp"
 
 #include <godot_cpp/classes/collision_polygon2d.hpp>
 #include <godot_cpp/classes/collision_shape2d.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/physics_server2d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/world2d.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -28,6 +31,27 @@ namespace {
 constexpr const char *WAS_MONITORABLE = "_blast_was_monitorable";
 } // namespace
 
+std::vector<BulletHurtbox2D *> BulletHurtbox2D::living;
+
+void BulletHurtbox2D::join_living() {
+	if (place_in_living == SIZE_MAX) {
+		place_in_living = living.size();
+		living.push_back(this);
+	}
+}
+
+void BulletHurtbox2D::leave_living() {
+	if (place_in_living != SIZE_MAX) {
+		living[place_in_living] = living.back();
+		living[place_in_living]->place_in_living = place_in_living;
+		living.pop_back();
+		place_in_living = SIZE_MAX;
+		if (living.empty()) {
+			std::vector<BulletHurtbox2D *>().swap(living);
+		}
+	}
+}
+
 BulletHurtbox2D::BulletHurtbox2D() {
 	set_collision_mask(0); // it looks for nobody: what hurts it finds it
 }
@@ -38,6 +62,7 @@ BulletHurtbox2D::~BulletHurtbox2D() {
 }
 
 void BulletHurtbox2D::teardown() {
+	leave_living();
 	preview.item.free_item();
 	drop_bar();
 	const std::vector<HurtboxWatcher2D *> told = std::move(watchers);
@@ -61,6 +86,7 @@ void BulletHurtbox2D::_notification(int p_what) {
 	const bool in_editor = Engine::get_singleton()->is_editor_hint();
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
+			join_living();
 			refresh_shape();
 			callbacks.apply(*this, false, !in_editor);
 			refresh_preview();
@@ -106,6 +132,7 @@ void BulletHurtbox2D::_notification(int p_what) {
 }
 
 void BulletHurtbox2D::leave_tree() {
+	leave_living();
 	touched.clear();
 	const std::vector<HurtboxWatcher2D *> told = watchers; // they may leave it
 	for (HurtboxWatcher2D *one : told) {
@@ -280,6 +307,38 @@ void BulletHurtbox2D::refresh_shape() {
 		own_shape = create_shape_owner(this);
 		shape_owner_add_shape(own_shape, circle);
 	}
+}
+
+double BulletHurtbox2D::distance_from(const Vector2 &place, double reach, const RID &space, ShapeFootprint2D &scratch) const {
+	if (dead || is_queued_for_deletion() || !is_monitorable()) {
+		return INFINITY;
+	}
+	const Transform2D stands = get_global_transform();
+	if (!stands.is_finite()) {
+		return INFINITY;
+	}
+	PhysicsServer2D *server = PhysicsServer2D::get_singleton();
+	const RID rid = get_rid();
+	double away = INFINITY;
+	if (own_shape != UINT32_MAX) {
+		const double wide = std::max(std::hypot((double)stands.columns[0].x, (double)stands.columns[1].x), std::hypot((double)stands.columns[0].y, (double)stands.columns[1].y));
+		const Vector2 &at = stands.columns[2];
+		away = std::max(0.0, std::hypot((double)place.x - at.x, (double)place.y - at.y) - (double)(real_t)hurtbox.hit_radius * wide);
+	} else {
+		const PackedInt32Array owners = const_cast<BulletHurtbox2D *>(this)->get_shape_owners();
+		for (int64_t i = 0; i < owners.size(); ++i) {
+			const uint32_t owner = (uint32_t)owners[i];
+			if (is_shape_owner_disabled(owner)) {
+				continue;
+			}
+			for (int k = 0; k < shape_owner_get_shape_count(owner); ++k) {
+				scratch.read(server, rid, true, shape_owner_get_shape_index(owner, k), stands);
+				away = std::min(away, scratch.distance_to(place.x, place.y));
+			}
+		}
+	}
+	// (Another world, or out of the physics while its processing is off.)
+	return away <= reach && server->area_get_space(rid) == space ? away : INFINITY;
 }
 
 // ---- Health ------------------------------------------------------------------------

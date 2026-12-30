@@ -14,6 +14,7 @@
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -21,6 +22,7 @@ namespace BlastBullets2D {
 using namespace godot;
 
 class BulletFactory2D;
+class ShapeFootprint2D;
 
 // Something that shows a hurtbox (a health bar): told at once, in the middle
 // of whatever happens to it, so it only takes note and runs no user code.
@@ -138,6 +140,13 @@ public:
 	Dictionary debug_get_health_bar() const;
 	int debug_get_painted_count() const { return carrier.worn_count(); }
 
+	// ---- For whoever looks for one ----
+	// All that are in the tree, in no order.
+	static const std::vector<BulletHurtbox2D *> &all_in_tree() { return living; }
+	// px from a place to its nearest shape, INFINITY for one nobody can hit in
+	// `space` (dead, not monitorable, elsewhere, without a shape). No user code.
+	double distance_from(const Vector2 &place, double reach, const RID &space, ShapeFootprint2D &scratch) const;
+
 	// ---- For whatever hits it ----
 	// Statuses first (a frozen target may take more), then the damage. User
 	// code: it may be gone afterwards.
@@ -179,6 +188,8 @@ protected:
 	void set_off(const Ref<BulletExplosion2D> &explosion, uint32_t mask, uint64_t source_id);
 
 private:
+	static std::vector<BulletHurtbox2D *> living;
+	size_t place_in_living = SIZE_MAX;
 	double invulnerable_left = 0.0;
 	double unhurt_sec = 0.0;
 	double flash_left = 0.0;
@@ -211,6 +222,8 @@ private:
 	// invulnerable for a while, a status does neither.
 	double hurt(double amount, uint64_t source_id, bool is_hit);
 	void change_health(double to);
+	void join_living();
+	void leave_living();
 	void die(uint64_t source_id);
 	void settle_monitorable_later();
 	void settle_monitorable();
