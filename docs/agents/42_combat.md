@@ -49,6 +49,16 @@ Rules and facts:
   children inherit none. All last `Ref<BulletStatus2D>` drops in givers run under
   `GuardedStatusDrop2D`.
 
+- Several carriers may share a body (weak points, `give_status` on its root).
+  `status_carrier2d.cpp` keeps two small tables: gun -> rates of all carriers
+  (their product, walked anew every tick while something slows, so guns may join,
+  leave or change bodies) and picture -> painters (the newest is seen, the older
+  one comes back). A carrier leaves both in its destructor (`combat/test_shared_body`).
+- A status that ends in the tick whose damage kills still counts as had
+  (`ending_now`): its death explosion goes off, its end explosion does not.
+- A dead hurtbox carries `_blast_was_monitorable` as meta, so that a copy of it
+  (duplicate, PackedScene) can be hit again.
+
 - Flying shells (`combat/status_shells2d.*`): the factory connects to
   `frame_pre_draw` while armed. Shared FXShard2D batches use status id and
   serial, canvas settings and visible stack depth (opposite orders can coexist).
