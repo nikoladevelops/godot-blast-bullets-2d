@@ -198,6 +198,10 @@ z_index = 3
 scale = Vector2(0.232, 0.232)
 texture = ExtResource("shield")
 
+[node name="BackAgain" type="Timer" parent="Player/Shield"]
+wait_time = 3.0
+one_shot = true
+
 [node name="Parry" type="BulletZone2D" parent="Player" unique_id=114574315]
 enabled = false
 radius = 120.0

@@ -4,14 +4,12 @@ extends "res://examples/common/example.gd"
 ## stations, an enemy gun fires at each:
 ##   Player/Shield           Reflect: their orbs fly back at the gun as YOUR
 ##                           bullets (Reflected Data). It breaks after 12 of
-##                           them (Capacity) and is back 3 seconds later.
+##                           them (Capacity), its timer BackAgain refills it.
 ##   ParryStation/Pulse      Pickups: switched off, a timer calls pulse(), and
 ##                           what is inside at that moment becomes fuel. Your
 ##                           tank has one too (Player/Parry): right click.
 ##   FieldStation/SlowField  Let Through: nothing is stopped, but inside its
 ##                           Field group slows the orbs and bends their way.
-
-const SHIELD_BACK_SEC := 3.0
 
 ## Orbs that hit the gun again, that you parried, that became fuel anywhere.
 var returned := 0
@@ -26,6 +24,7 @@ func _ready() -> void:
 	super()
 	hud.set_hint("WASD  move      Right click  parry      Space / click  fire")
 	shield.used_up.connect(_shield_breaks)
+	$Player/Shield/BackAgain.timeout.connect(_shield_is_back)
 	shield.bullets_reflected.connect(func(_volley: BulletVolley2D, _bullets: PackedInt32Array) -> void: Juice.flash($Player/Shield/Field, Color(1.8, 1.8, 1.8)))
 	# Reflected orbs are the factory's bullets now: it reports their hits.
 	factory.area_entered.connect(func(target: Object, _volley: BulletVolley2D, _index: int) -> void:
@@ -65,7 +64,9 @@ func _shield_breaks() -> void:
 	factory.spawn_layer_effect(FX.SHOCKWAVE, Transform2D(0.0, player.global_position))
 	factory.play_sound(FX.HURT_SOUND, player.global_position)
 	$Player/Shield/Field.hide()
-	await get_tree().create_timer(SHIELD_BACK_SEC, false).timeout
-	if is_inside_tree():
-		shield.refill()
-		$Player/Shield/Field.show()
+	$Player/Shield/BackAgain.start()
+
+
+func _shield_is_back() -> void:
+	shield.refill()
+	$Player/Shield/Field.show()
