@@ -151,6 +151,8 @@ It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4
 
 Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, twenty-two feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
+The showcase uses 120 physics ticks per second for finer aiming and shorter bullet steps, which cost about twice as much main-thread CPU for 10,000 bullets in flight and 1.6 times as much in the default stress scene on the test machine.
+
 ### Three small games ([`test_project/examples/games/`](test_project/examples/games))
 
 | | | |

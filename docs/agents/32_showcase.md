@@ -1,5 +1,7 @@
 # 32. The showcase (asset kit, examples, games, launcher)
 
+The showcase uses 120 physics ticks per second for finer aiming and shorter bullet steps, which cost about twice as much main-thread CPU for 10,000 bullets in flight and 1.6 times as much in the default stress scene on the test machine.
+
 `test_project/main.tscn` is the launcher: every entry is a
 `launcher/launcher_card.tscn` instance (title, line, scene) in a section grid;
 a card whose scene is missing hides. Esc in an example, a game or the test lab
