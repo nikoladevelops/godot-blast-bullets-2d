@@ -77,6 +77,7 @@ class BulletVolley2D;
 class LaserVolley2D;
 class BulletClash2D;
 class BulletHurtbox2D;
+class BulletActor2D;
 class BulletZone2D;
 
 // Validates spawn data before any pool pop or memnew happens, so a bad resource can
@@ -690,7 +691,23 @@ public:
 	// Every body and every area that can be hit within `radius`, nearest first.
 	std::vector<BlastTarget2D> find_targets_in_circle(const Vector2 &center, double radius, uint32_t mask);
 
+	Vector2 crowd_motion(const BulletActor2D &actor, const Vector2 &motion, double delta);
+
 private:
+	struct CrowdMember {
+		uint64_t id;
+		Vector2 position;
+		double radius;
+		Vector2 push{};
+		double stiffness = 0;
+		int x = 0, y = 0;
+		size_t next = SIZE_MAX;
+	};
+	std::vector<CrowdMember> crowd;
+	std::vector<size_t> crowd_heads;
+	uint64_t crowd_frame = UINT64_MAX;
+	void prepare_crowd();
+
 	static constexpr int MAX_BLAST_HITS = 64; // per query: more are asked again
 	struct WornStatuses2D {
 		uint64_t node_id = 0;

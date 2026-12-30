@@ -404,6 +404,16 @@ bool BulletActor2D::run_character(double delta, double slowed) {
 	}
 	const Vector2 before = get_global_position();
 	if (!s) {
+		if (settings.separation_radius > 0) {
+			const Vector2 to = separate(before, before, slowed);
+			if (to != before && to.is_finite()) {
+				const uint64_t id = get_instance_id();
+				set_global_position(to);
+				if (user_code_freed2d(this, id) || !goes_on() || token != revision) {
+					return false;
+				}
+			}
+		}
 		face(Vector2(), slowed);
 		return true;
 	}

@@ -70,6 +70,13 @@
 		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
 			Nonzero seeds reproduce random target picks, wander, interrupts, durations and next states. Zero randomizes the generator.
 		</member>
+		<member name="separation_radius" type="float" setter="set_separation_radius" getter="get_separation_radius" default="0.0">
+			Personal space in world pixels. Two participating actors in the same factory push apart when their circles overlap. Zero disables participation. Stationary, chasing, wandering, orbiting and distance-keeping actors yield. A path, patrol, navigation route, dash or return takes priority, so other actors yield to it. Frozen actors stay in place.
+			A nonempty collision mask checks the changed step against physics bodies on those layers, sweeping a circle of this radius.
+		</member>
+		<member name="separation_strength" type="float" setter="set_separation_strength" getter="get_separation_strength" default="600.0">
+			Repulsion speed in pixels per second per neighbor at full overlap, falling to zero at the edge. Zero disables participation. The combined motion slows in dense groups to prevent overshoot. This is soft spacing, so sustained pressure can compress a group.
+		</member>
 		<member name="speed" type="float" setter="set_speed" getter="get_speed" default="120.0">
 			Movement speed in pixels per second before the state multiplier and statuses.
 		</member>

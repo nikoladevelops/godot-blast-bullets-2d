@@ -1,9 +1,12 @@
 #include "actor/bullet_actor2d.hpp"
+#include "factory/bullet_factory2d.hpp"
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/classes/curve2d.hpp>
 #include <godot_cpp/classes/navigation_server2d.hpp>
 #include <godot_cpp/classes/path2d.hpp>
+#include <godot_cpp/classes/physics_direct_space_state2d.hpp>
+#include <godot_cpp/classes/physics_shape_query_parameters2d.hpp>
 #include <godot_cpp/classes/world2d.hpp>
 
 namespace BlastBullets2D {
@@ -28,6 +31,40 @@ void BulletActor2D::lock_dash(double distance) {
 	destination = here + here.direction_to(target.at) * (real_t)distance;
 	has_destination = true;
 	dash_from = time;
+}
+
+Vector2 BulletActor2D::separate(const Vector2 &here, const Vector2 &to, double delta) {
+	if (settings.separation_strength > 0) {
+		if (auto *factory = get_bullet_factory()) {
+			const Vector2 motion = factory->crowd_motion(*this, to - here, delta);
+			if (motion == to - here || !motion.is_finite()) {
+				return to;
+			}
+			// Sweep only a step changed by the crowd. The normal actor mask
+			// is empty, so ordinary crowds never query the physics server.
+			if (get_collision_mask() && !motion.is_zero_approx()) {
+				if (auto *space = get_world_2d()->get_direct_space_state()) {
+					if (wall_query.is_null()) {
+						wall_query.instantiate();
+						wall_circle.instantiate();
+						wall_query->set_shape(wall_circle);
+					}
+					if (wall_circle->get_radius() != (real_t)settings.separation_radius) {
+						wall_circle->set_radius((real_t)settings.separation_radius);
+					}
+					wall_query->set_transform(Transform2D(0, here));
+					wall_query->set_motion(motion);
+					wall_query->set_collision_mask(get_collision_mask());
+					const PackedFloat32Array fractions = space->cast_motion(wall_query);
+					if (fractions.size() >= 1) {
+						return here + motion * fractions[0];
+					}
+				}
+			}
+			return here + motion;
+		}
+	}
+	return to;
 }
 
 bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
@@ -141,11 +178,12 @@ bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
 			}
 			break;
 		}
+		case S::MOVE_STAY:
+			break;
 		case S::MOVE_CHASE:
-			if (!target.found) {
-				return false;
+			if (target.found) {
+				to = here.move_toward(target.at, (real_t)step);
 			}
-			to = here.move_toward(target.at, (real_t)step);
 			break;
 		case S::MOVE_KEEP_DISTANCE:
 		case S::MOVE_ORBIT: {
@@ -219,6 +257,11 @@ bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
 			break;
 		default:
 			return false;
+	}
+	// Do not pull a prescribed route off its curve, through a navigation
+	// wall, or out of a dash windup. Free-moving neighbors still yield.
+	if (settings.separation_radius > 0 && (c.move == S::MOVE_STAY || c.move == S::MOVE_CHASE || c.move == S::MOVE_WANDER || c.move == S::MOVE_ORBIT || c.move == S::MOVE_KEEP_DISTANCE)) {
+		to = separate(here, to, delta);
 	}
 	if (!to.is_finite()) {
 		return false;

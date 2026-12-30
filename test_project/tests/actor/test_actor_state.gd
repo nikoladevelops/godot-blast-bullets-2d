@@ -123,9 +123,12 @@ func test_configuration_and_refusals() -> void:
 	assert_eq(a.speed, 60.0)
 
 
-func test_navigation_routes_around_a_wall_and_retries_after_map_sync() -> void:
+func test_navigation_routes_around_a_wall_and_retries_after_map_sync(crowded = use_parameters([false, true])) -> void:
 	var prey := _prey(Vector2(100, 0))
 	var a := _moving(ActorState2D.MOVE_NAVIGATE)
+	if crowded:
+		a.set("separation_radius", 15.0)
+		_crowd_member(Vector2(-1, 0))
 	a.speed = 180
 	var state := a.get_child(0) as ActorState2D
 	state.repath_sec = 0.1
@@ -276,3 +279,108 @@ func test_moves_say_what_they_lack() -> void:
 	states["PATROL"].points = PackedVector2Array([Vector2.ZERO])
 	for move in states:
 		assert_eq(states[move].get_setup_warnings(), PackedStringArray(), move)
+
+
+func _crowd_member(at: Vector2, mode := ActorState2D.MOVE_STAY) -> BulletActor2D:
+	var actor := _moving(mode)
+	actor.position = at
+	actor.set("separation_radius", 15.0)
+	actor.set("separation_strength", 600.0)
+	return actor
+
+
+func test_coincident_crowd_separates_deterministically_and_settles() -> void:
+	var previous: Array[Vector2] = []
+	for run in 2:
+		var actors: Array[BulletActor2D] = []
+		for i in 8:
+			actors.append(_crowd_member(Vector2.ZERO))
+		await idle(120)
+		var positions: Array[Vector2] = []
+		for a in actors:
+			for at in positions:
+				assert_gt(a.position.distance_to(at), 29.9)
+			positions.append(a.position)
+		if run:
+			assert_eq(positions, previous)
+		previous = positions
+		await idle(15)
+		for i in actors.size():
+			assert_eq(actors[i].position, positions[i], "no trembling")
+			actors[i].queue_free()
+		await idle(1)
+
+
+func test_chasers_settle_with_a_gap_and_frozen_neighbors_stay_put() -> void:
+	_prey(Vector2.ZERO)
+	var left := _crowd_member(Vector2(-40, 0), ActorState2D.MOVE_CHASE)
+	var right := _crowd_member(Vector2(40, 0), ActorState2D.MOVE_CHASE)
+	await idle(90)
+	assert_gt(right.position.x - left.position.x, 25.0)
+	var settled := left.position
+	await idle(10)
+	assert_eq(left.position, settled)
+	left.set("time_scale", 0.0)
+	right.position = left.position
+	await idle(2)
+	assert_eq(left.position, settled)
+	assert_gt(right.position.distance_to(settled), 1.0)
+
+
+func test_zero_radius_or_strength_disables_separation() -> void:
+	var a := _crowd_member(Vector2.ZERO)
+	var b := _crowd_member(Vector2.ZERO)
+	a.set("separation_radius", 0.0)
+	await idle(2)
+	assert_eq([a.position, b.position], [Vector2.ZERO, Vector2.ZERO])
+	a.set("separation_radius", 15.0)
+	b.set("separation_strength", 0.0)
+	await idle(2)
+	assert_eq([a.position, b.position], [Vector2.ZERO, Vector2.ZERO])
+	b.set("separation_strength", 600.0)
+	await idle(1)
+	assert_gt(a.position.distance_to(b.position), 0.0)
+
+
+func test_crowd_push_stops_at_a_wall_in_the_actor_mask() -> void:
+	var wall := StaticBody2D.new()
+	wall.collision_layer = 16
+	wall.position = Vector2(24, 0)
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(2, 200)
+	shape.shape = rect
+	wall.add_child(shape)
+	add(wall)
+	var a := _crowd_member(Vector2.ZERO)
+	a.collision_mask = 16
+	var b := _crowd_member(Vector2(-2, 0))
+	b.time_scale = 0.0
+	await idle(20)
+	assert_gt(a.position.x, 0.0)
+	assert_lte(a.position.x, 8.01, "right edge stays left of the wall")
+
+
+func test_separation_rejects_bad_distances_and_rates() -> void:
+	var a := _crowd_member(Vector2.ZERO)
+	for prop in ["separation_radius", "separation_strength"]:
+		var old = a.get(prop)
+		for bad in [NAN, INF, -INF, -0.5]:
+			a.set(prop, bad)
+			assert_eq(a.get(prop), old)
+		expect_errors_containing("BulletActor2D: %s must be a finite number >= 0, keeping the old value." % prop, 4)
+
+
+func test_crowd_cannot_push_a_path_follower_off_its_curve() -> void:
+	var a := _crowd_member(Vector2.ZERO, ActorState2D.MOVE_PATH)
+	var path := Path2D.new()
+	path.curve = Curve2D.new()
+	path.curve.add_point(Vector2.ZERO)
+	path.curve.add_point(Vector2(100, 0))
+	add(path)
+	var state := a.get_child(0) as ActorState2D
+	state.path = state.get_path_to(path)
+	var b := _crowd_member(Vector2(0, -1))
+	await idle(5)
+	assert_almost_eq(a.position, Vector2(5, 0), Vector2(0.01, 0.01))
+	assert_lt(b.position.y, -1.0)

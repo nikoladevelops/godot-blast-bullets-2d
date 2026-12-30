@@ -2,15 +2,23 @@
 #include "actor/actor_state2d.hpp"
 #include "actor/bullet_character2d.hpp"
 #include "targets/target_settings2d.hpp"
+#include <godot_cpp/classes/physics_shape_query_parameters2d.hpp>
 #include <godot_cpp/classes/random_number_generator.hpp>
 
 namespace BlastBullets2D {
 class BulletActor2D : public BulletCharacter2D {
 	GDCLASS(BulletActor2D, BulletCharacter2D)
+	friend class BulletFactory2D;
+	size_t crowd_slot = SIZE_MAX;
+	Ref<PhysicsShapeQueryParameters2D> wall_query;
+	Ref<CircleShape2D> wall_circle;
+	Vector2 separate(const Vector2 &here, const Vector2 &to, double delta);
 	struct ActorSettings : TargetSettings2D {
 		StringName hurt_animation;
 		StringName death_animation;
 		double speed = 120;
+		double separation_radius = 0;
+		double separation_strength = 600;
 		int facing = 0;
 		int64_t seed = 0;
 	};

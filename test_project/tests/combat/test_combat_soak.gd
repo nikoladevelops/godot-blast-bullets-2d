@@ -141,6 +141,15 @@ func _check() -> void:
 
 
 func test_two_minutes_of_meddling() -> void:
+	var crowd: Array[BulletActor2D] = []
+	for i in 6:
+		var actor := BulletActor2D.new()
+		actor.separation_radius = 12.0
+		actor.separation_strength = 180.0 + i * 10
+		actor.collision_layer = 0
+		actor.time_scale = 0.5 + 0.25 * i
+		crowd.append(actor)
+		add(actor)
 	for frame in FRAMES:
 		if frame % 20 == 0:
 			bodies = bodies.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
@@ -149,6 +158,10 @@ func test_two_minutes_of_meddling() -> void:
 			if frame % 1200 == 1180: # a level is left: nothing of it may be missed
 				factory.reset()
 		if frame % 60 == 0:
+			for actor in crowd:
+				if not actor.position.is_finite():
+					problems.append("non-finite crowd position")
+				actor.position = Vector2.ZERO
 			_check()
 		await idle(1)
 	expect_no_errors("meddling")

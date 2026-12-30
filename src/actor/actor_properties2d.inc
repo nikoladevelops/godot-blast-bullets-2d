@@ -1,6 +1,8 @@
 ROW_GROUP("Actor")
 ROW_REAL(speed, "0,1000,1,or_greater,suffix:px/s", v >= 0, "must be a finite number >= 0")
 ROW_REAL(turn_speed_degrees, "0,1440,1,or_greater,suffix:deg/s", v >= 0, "must be a finite number >= 0 (0 = at once)")
+ROW_REAL(separation_radius, "0,200,0.5,or_greater,suffix:px", v >= 0, "must be a finite number >= 0")
+ROW_REAL(separation_strength, "0,1000,1,or_greater,suffix:px/s", v >= 0, "must be a finite number >= 0")
 ROW_ENUM(facing, Facing, FACING_NONE, "Movement,Target,None", false)
 ROW_OWN(PropertyInfo(Variant::INT, "seed"), seed)
 #include "targets/target_properties2d.inc"

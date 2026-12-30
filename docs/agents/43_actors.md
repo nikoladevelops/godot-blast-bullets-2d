@@ -23,3 +23,7 @@
 - `examples/00_first_game` and QUICKSTART's 16 steps are the same game: `integration/test_first_game.gd` builds the steps, plays both to a win and to a loss and compares every value.
 - Nothing is lost at a tick's end: a state that ends by its duration hands the rest of the tick to the next one (`rest`, cooldowns count from the true end), Patrol and Wander walk on around corners and pauses, waves carry it through delay, stagger, warning and rounds by time. The tests compare 30, 60 and 240 ticks at equal times.
 - A dash without a target waits and locks the first one it sees (`lock_dash`, `dash_from`: the windup counts from there). A player with a life left only hides (`death_mode`), Free the Body waits for the last one.
+
+## Crowd separation
+- A positive radius and strength opt in. The first free-moving actor asks its factory for the physics frame's grid (bullet_factory2d_crowd.cpp). One snapshot of live participants by factory, cells twice the largest radius, nine cells searched, each neighbor pair once. Slots are checked by ID. The flock solver instead owns volley indices and steering groups.
+- Overlap contributes a speed along the normal. Coincident centers use traversal order. Damping scales both desired motion and repulsion, preserving equilibrium. An actor on a prescribed route or frozen acts as a fixed neighbor. A nonempty collision mask sweeps the changed step against bodies. See actor/test_actor_state, actors_500_crowd (frame p50).
