@@ -11,9 +11,6 @@ extends "res://examples/games/common/game.gd"
 ##   hooks each one up as it arrives and wins when the level is done.
 
 const Boss := preload("res://examples/games/common/shooter/boss.gd")
-const SND_BOSS := preload("res://shared/kit/sounds/boss_warning.tres")
-const SND_PHASE := preload("res://shared/kit/sounds/phase_break.tres")
-const SND_POWER := preload("res://shared/kit/sounds/powerup.tres")
 
 @export var lives := 6
 @export var bombs := 4
@@ -23,6 +20,10 @@ const SND_POWER := preload("res://shared/kit/sounds/powerup.tres")
 @export var gem: BulletPickupData2D
 ## The last line of the victory card.
 @export var win_text := "Every enemy down."
+@export_group("Sounds")
+@export var boss_sound: BulletSoundData2D
+@export var phase_sound: BulletSoundData2D
+@export var power_sound: BulletSoundData2D
 
 var gems := 0
 var grazes := 0
@@ -73,7 +74,7 @@ func add_enemy(enemy: Node2D) -> void:
 			hud.set_bar("boss", boss.boss_name, health, max_health))
 		hud.set_bar("boss", boss.boss_name, boss.health.health, boss.health.max_health)
 		hud.announce("WARNING", Color(1.0, 0.3, 0.35), 1.2)
-		factory.play_sound(SND_BOSS, Vector2.ZERO)
+		factory.play_sound(boss_sound, Vector2.ZERO)
 
 
 func _on_enemy_died(enemy: Node2D) -> void:
@@ -96,7 +97,7 @@ func _on_boss_phase(phase: Node) -> void:
 		factory.convert_all_bullets_to_pickups(gem, player, PLAYER_LAYER)
 		factory.clear_active_lasers(true)
 		FX.explosion(factory, boss.global_position, 2)
-		factory.play_sound(SND_PHASE, boss.global_position)
+		factory.play_sound(phase_sound, boss.global_position)
 		hud.announce(phase.title, phase.color) # the first phase is named like the boss: the bar says it
 
 
@@ -169,7 +170,7 @@ func _on_gem_collected(_target: Node2D, _at: Vector2, _volley: BulletVolley2D, _
 	@warning_ignore("integer_division") # whole lives only
 	if gems_per_extra_life > 0 and gems / gems_per_extra_life > before / gems_per_extra_life and not over:
 		lives += 1
-		factory.play_sound(SND_POWER, player.global_position)
+		factory.play_sound(power_sound, player.global_position)
 		hud.announce("EXTRA LIFE", Color(1.0, 0.5, 0.8), 0.5)
 		_show_stats()
 

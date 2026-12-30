@@ -1,5 +1,11 @@
 [gd_scene format=3 uid="uid://c3a6mqeaon1xa"]
 
+[ext_resource type="BulletSoundData2D" uid="uid://do7w88ej0wdvu" path="res://shared/kit/sounds/ui_click.tres" id="snd_ui_click"]
+[ext_resource type="BulletSoundData2D" uid="uid://b76sfvf4kkvbr" path="res://shared/kit/sounds/victory.tres" id="snd_victory"]
+[ext_resource type="BulletSoundData2D" uid="uid://d07gkdbti1yfb" path="res://shared/kit/sounds/defeat.tres" id="snd_defeat"]
+[ext_resource type="BulletSoundData2D" uid="uid://b52x6olckwicg" path="res://shared/kit/sounds/boss_warning.tres" id="snd_boss_warning"]
+[ext_resource type="BulletSoundData2D" uid="uid://bi4jawir83gpl" path="res://shared/kit/sounds/phase_break.tres" id="snd_phase_break"]
+[ext_resource type="BulletSoundData2D" uid="uid://ctqd2sx7ceqjh" path="res://shared/kit/sounds/powerup.tres" id="snd_powerup"]
 [ext_resource type="PackedScene" uid="uid://c46p3k0yeoer8" path="res://examples/common/ui/card.tscn" id="card_scene"]
 [ext_resource type="Script" uid="uid://bg8txlhm8677t" path="res://examples/games/starfall/starfall.gd" id="e1"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="e2"]
@@ -19,6 +25,12 @@ gem = ExtResource("gem")
 win_text = "Three bosses down."
 save_name = "starfall"
 controls = "WASD  move      Shift  focus      Space  fire      1-4  weapon      B  bomb      P  pause"
+begin_sound = ExtResource("snd_ui_click")
+victory_sound = ExtResource("snd_victory")
+defeat_sound = ExtResource("snd_defeat")
+boss_sound = ExtResource("snd_boss_warning")
+phase_sound = ExtResource("snd_phase_break")
+power_sound = ExtResource("snd_powerup")
 title = "Starfall"
 
 [node name="Battlefield" parent="." unique_id=522996716 instance=ExtResource("e2")]

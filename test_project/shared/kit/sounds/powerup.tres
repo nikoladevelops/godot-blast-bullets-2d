@@ -1,11 +1,11 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://ctqd2sx7ceqjh"]
 
-[ext_resource type="AudioStream" uid="uid://b1nysfd7pkijv" path="res://shared/sound/game/powerup.wav" id="1_boddl"]
+[ext_resource type="AudioStream" uid="uid://cntkj2s12hqy0" path="res://shared/sound/pickups/power.wav" id="1"]
 
 [resource]
 trigger = 1
-streams = [ExtResource("1_boddl")]
-volume_db = -6.0
+streams = [ExtResource("1")]
+volume_db = -5.0
 random_volume_offset_db = 1.0
 positional = false
 min_interval_sec = 0.0

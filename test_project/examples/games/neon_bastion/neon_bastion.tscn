@@ -1,5 +1,14 @@
 [gd_scene format=3 uid="uid://c4dq1rbwurt5p"]
 
+[ext_resource type="BulletSoundData2D" uid="uid://do7w88ej0wdvu" path="res://shared/kit/sounds/ui_click.tres" id="snd_ui_click"]
+[ext_resource type="BulletSoundData2D" uid="uid://b76sfvf4kkvbr" path="res://shared/kit/sounds/victory.tres" id="snd_victory"]
+[ext_resource type="BulletSoundData2D" uid="uid://d07gkdbti1yfb" path="res://shared/kit/sounds/defeat.tres" id="snd_defeat"]
+[ext_resource type="BulletSoundData2D" uid="uid://t400jg5nccly" path="res://shared/kit/sounds/build.tres" id="snd_build"]
+[ext_resource type="BulletSoundData2D" uid="uid://puqd0o7ntf27" path="res://shared/kit/sounds/upgrade.tres" id="snd_upgrade"]
+[ext_resource type="BulletSoundData2D" uid="uid://dobk26ar2scjg" path="res://shared/kit/sounds/sell.tres" id="snd_sell"]
+[ext_resource type="BulletSoundData2D" uid="uid://dh1iht2wu44hk" path="res://shared/kit/sounds/ui_error.tres" id="snd_ui_error"]
+[ext_resource type="BulletSoundData2D" uid="uid://jsvd6kradeck" path="res://shared/kit/sounds/wave_start.tres" id="snd_wave_start"]
+[ext_resource type="BulletSoundData2D" uid="uid://b52x6olckwicg" path="res://shared/kit/sounds/boss_warning.tres" id="snd_boss_warning"]
 [ext_resource type="PackedScene" uid="uid://c46p3k0yeoer8" path="res://examples/common/ui/card.tscn" id="card_scene"]
 [ext_resource type="PackedScene" path="res://examples/games/neon_bastion/creeps/brute.tscn" id="creep_brute"]
 [ext_resource type="PackedScene" path="res://examples/games/neon_bastion/creeps/guard.tscn" id="creep_guard"]
@@ -40,6 +49,15 @@ script = ExtResource("e1")
 tower_scenes = Array[PackedScene]([ExtResource("tower_gatling"), ExtResource("tower_missile"), ExtResource("tower_tesla"), ExtResource("tower_mortar"), ExtResource("tower_halo")])
 save_name = "neon_bastion"
 controls = "Click a pad  build      Click a tower  upgrade / sell      Space  next wave now      P  pause"
+begin_sound = ExtResource("snd_ui_click")
+victory_sound = ExtResource("snd_victory")
+defeat_sound = ExtResource("snd_defeat")
+build_sound = ExtResource("snd_build")
+upgrade_sound = ExtResource("snd_upgrade")
+sell_sound = ExtResource("snd_sell")
+error_sound = ExtResource("snd_ui_error")
+wave_sound = ExtResource("snd_wave_start")
+boss_sound = ExtResource("snd_boss_warning")
 title = "Neon Bastion"
 
 [node name="Battlefield" parent="." unique_id=1077711865 instance=ExtResource("e3")]

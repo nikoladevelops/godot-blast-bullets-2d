@@ -1,11 +1,11 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://b76sfvf4kkvbr"]
 
-[ext_resource type="AudioStream" uid="uid://bxj2n3o35o8sm" path="res://shared/sound/game/victory.wav" id="1_0eekq"]
+[ext_resource type="AudioStream" uid="uid://itfwygo03x4g" path="res://shared/sound/calls/victory.wav" id="1"]
 
 [resource]
 trigger = 1
-streams = [ExtResource("1_0eekq")]
-volume_db = -6.0
+streams = [ExtResource("1")]
+volume_db = -2.0
 random_volume_offset_db = 1.0
 positional = false
 min_interval_sec = 0.0

@@ -31,7 +31,7 @@ func on_enemy_died(enemy: Node2D) -> void:
 ## One level up: see _apply_power for what each level adds.
 func power_up() -> void:
 	add_score(500)
-	factory.play_sound(SND_POWER, player.global_position)
+	factory.play_sound(power_sound, player.global_position)
 	if power >= MAX_POWER:
 		bombs += 1 # nothing left to upgrade: a bomb instead
 		_show_stats()

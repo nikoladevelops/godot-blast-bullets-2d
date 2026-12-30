@@ -10,14 +10,14 @@ extends "res://examples/common/example.gd"
 
 signal started
 
-const UI_CLICK := preload("res://shared/kit/sounds/ui_click.tres")
-const VICTORY := preload("res://shared/kit/sounds/victory.tres")
-const DEFEAT := preload("res://shared/kit/sounds/defeat.tres")
-
 ## Where the best score is kept (user://<save_name>.cfg). Empty = not saved.
 @export var save_name := ""
 ## The keys shown top right (empty: the examples' default).
 @export var controls := ""
+@export_group("Sounds")
+@export var begin_sound: BulletSoundData2D
+@export var victory_sound: BulletSoundData2D
+@export var defeat_sound: BulletSoundData2D
 
 var playing := false
 var over := false
@@ -69,7 +69,7 @@ func begin() -> void:
 	music.play()
 	if player != null:
 		player.can_fire = true
-	factory.play_sound(UI_CLICK, Vector2.ZERO)
+	factory.play_sound(begin_sound, Vector2.ZERO)
 	start_game()
 	started.emit()
 
@@ -85,11 +85,11 @@ func add_score(points: int) -> void:
 
 
 func win(subtitle: String) -> void:
-	_finish("VICTORY", subtitle, Color(0.4, 1.0, 0.7), VICTORY)
+	_finish("VICTORY", subtitle, Color(0.4, 1.0, 0.7), victory_sound)
 
 
 func lose(subtitle: String) -> void:
-	_finish("GAME OVER", subtitle, Color(1.0, 0.35, 0.4), DEFEAT)
+	_finish("GAME OVER", subtitle, Color(1.0, 0.35, 0.4), defeat_sound)
 
 
 func _finish(head: String, subtitle: String, color: Color, sound: BulletSoundData2D) -> void:

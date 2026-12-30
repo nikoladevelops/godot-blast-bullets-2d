@@ -7,34 +7,28 @@ extends Node2D
 ## The bullets behind the menu are a plain BulletSpawner2D (Backdrop/Spawner)
 ## that hits nothing: a rose pattern, colored from a gradient.
 
-const CLICK := preload("res://shared/sound/game/ui_click.wav")
-const HOVER := preload("res://shared/sound/game/ui_hover.wav")
 const WAY_BACK := preload("res://launcher/way_back.gd")
 
 @onready var cards: Array[Node] = find_children("*", "Button", true, false)
-@onready var _sound: AudioStreamPlayer = $UISound
+@onready var _click: AudioStreamPlayer = $ClickSound
+@onready var _hover: AudioStreamPlayer = $HoverSound
 
 
 func _ready() -> void:
 	get_tree().physics_interpolation = true # the backdrop bullets stay smooth above 60 Hz
 	for card in cards:
 		card.chosen.connect(open)
-		card.mouse_entered.connect(_play.bind(HOVER))
-		card.focus_entered.connect(_play.bind(HOVER))
+		card.button_down.connect(_click.play) # when pressed: a released card opens its scene and ends the sound
+		card.mouse_entered.connect(_hover.play)
+		card.focus_entered.connect(_hover.play)
 	if not cards.is_empty():
 		cards[0].grab_focus.call_deferred()
 
 
 ## Opens a scene of the list (the cards call it).
 func open(scene: String) -> void:
-	_play(CLICK)
 	if not get_tree().root.has_node(^"WayBack"):
 		var way_back := WAY_BACK.new()
 		way_back.name = "WayBack"
 		get_tree().root.add_child(way_back)
 	get_tree().change_scene_to_file(scene)
-
-
-func _play(stream: AudioStream) -> void:
-	_sound.stream = stream
-	_sound.play()

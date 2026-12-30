@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://b1fu11mnceq1m"]
 
+[ext_resource type="AudioStream" uid="uid://dgrnmh2ookdiq" path="res://shared/sound/ui/click.wav" id="snd_click"]
+[ext_resource type="AudioStream" uid="uid://bshxg3ymk5tms" path="res://shared/sound/ui/hover.wav" id="snd_hover"]
 [ext_resource type="Theme" path="res://shared/kit/ui/neon_theme.tres" id="6_4c57u"]
 [ext_resource type="PackedScene" path="res://launcher/launcher_card.tscn" id="7_efxa6"]
 [ext_resource type="PackedScene" uid="uid://cffise82nlg1j" path="res://shared/background/battlefield.tscn" id="bg"]
@@ -53,7 +55,12 @@ bullet_color_mode = 1
 bullet_color_gradient = SubResource("colors")
 bullet_color_shift_per_shot = 0.08
 
-[node name="UISound" type="AudioStreamPlayer" parent="." unique_id=1406546306]
+[node name="ClickSound" type="AudioStreamPlayer" parent="." unique_id=1406546306]
+stream = ExtResource("snd_click")
+volume_db = -7.0
+
+[node name="HoverSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_hover")
 volume_db = -12.0
 
 [node name="Menu" type="CanvasLayer" parent="." unique_id=127597440]

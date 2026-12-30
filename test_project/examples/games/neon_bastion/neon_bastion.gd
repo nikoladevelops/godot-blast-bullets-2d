@@ -10,13 +10,6 @@ extends "res://examples/games/common/game.gd"
 ## Click a pad to build, click a tower to upgrade or sell. Space sends the
 ## next wave early.
 
-const SND_BUILD := preload("res://shared/kit/sounds/build.tres")
-const SND_UPGRADE := preload("res://shared/kit/sounds/upgrade.tres")
-const SND_SELL := preload("res://shared/kit/sounds/sell.tres")
-const SND_ERROR := preload("res://shared/kit/sounds/ui_error.tres")
-const SND_WAVE := preload("res://shared/kit/sounds/wave_start.tres")
-const SND_BOSS := preload("res://shared/kit/sounds/boss_warning.tres")
-
 ## The towers a pad can get, in the build menu's order.
 @export var tower_scenes: Array[PackedScene] = []
 @export var gold := 260
@@ -28,6 +21,13 @@ const SND_BOSS := preload("res://shared/kit/sounds/boss_warning.tres")
 @export var health_per_wave := 0.2
 ## The reach the range ring shows on an empty pad.
 @export var default_range_px := 190.0
+@export_group("Sounds")
+@export var build_sound: BulletSoundData2D
+@export var upgrade_sound: BulletSoundData2D
+@export var sell_sound: BulletSoundData2D
+@export var error_sound: BulletSoundData2D
+@export var wave_sound: BulletSoundData2D
+@export var boss_sound: BulletSoundData2D
 
 var wave := 0 # the wave being fought (1-based), 0 before the first
 var wave_running := false
@@ -104,7 +104,7 @@ func start_wave() -> void:
 	hud.remove_counter("next")
 	var current: Node = waves[wave - 1]
 	hud.announce("FINAL WAVE" if current.final else "WAVE %d" % wave, Color(0.9, 0.26, 0.26) if current.final else Color(0.83, 0.81, 0.66))
-	factory.play_sound(SND_BOSS if current.final else SND_WAVE, Vector2.ZERO)
+	factory.play_sound(boss_sound if current.final else wave_sound, Vector2.ZERO)
 	for group: Node in current.get_children():
 		for i in group.count:
 			_to_spawn.append([group.creep, group.interval_sec if not _to_spawn.is_empty() or i > 0 else 0.0])
@@ -165,14 +165,14 @@ func tower_on(pad: int) -> Node2D:
 func build(pad: int, kind: String) -> bool:
 	var entry := _entry(kind)
 	if pad < 0 or pad >= pads.size() or tower_on(pad) != null or entry.is_empty() or gold < entry.cost or over:
-		factory.play_sound(SND_ERROR, Vector2.ZERO)
+		factory.play_sound(error_sound, Vector2.ZERO)
 		return false
 	var tower: Node2D = entry.scene.instantiate()
 	gold -= tower.cost
 	tower.position = pads[pad].position
 	$Towers.add_child(tower)
 	pads[pad].tower = tower
-	factory.play_sound(SND_BUILD, tower.position)
+	factory.play_sound(build_sound, tower.position)
 	factory.spawn_layer_effect(FX.SHOCKWAVE, Transform2D(0.0, tower.position))
 	_show_stats()
 	select(pad)
@@ -182,11 +182,11 @@ func build(pad: int, kind: String) -> bool:
 func upgrade(pad: int) -> bool:
 	var tower := tower_on(pad)
 	if tower == null or tower.tier >= 3 or gold < tower.upgrade_cost():
-		factory.play_sound(SND_ERROR, Vector2.ZERO)
+		factory.play_sound(error_sound, Vector2.ZERO)
 		return false
 	gold -= tower.upgrade_cost()
 	tower.upgrade()
-	factory.play_sound(SND_UPGRADE, tower.position)
+	factory.play_sound(upgrade_sound, tower.position)
 	_show_stats()
 	select(pad)
 	return true
@@ -197,7 +197,7 @@ func sell(pad: int) -> bool:
 	if tower == null:
 		return false
 	gold += tower.sell_value()
-	factory.play_sound(SND_SELL, tower.position)
+	factory.play_sound(sell_sound, tower.position)
 	pads[pad].tower = null
 	tower.queue_free() # its bullets and beams go with it (orphan policies of the weapon)
 	_show_stats()

@@ -1,11 +1,11 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://b52x6olckwicg"]
 
-[ext_resource type="AudioStream" uid="uid://p70uygd8ix3n" path="res://shared/sound/game/boss_warning.wav" id="1_2aaam"]
+[ext_resource type="AudioStream" uid="uid://ddtb7mfhw5lbq" path="res://shared/sound/calls/boss_warning.wav" id="1"]
 
 [resource]
 trigger = 1
-streams = [ExtResource("1_2aaam")]
-volume_db = -6.0
+streams = [ExtResource("1")]
+volume_db = -4.0
 random_volume_offset_db = 1.0
 positional = false
 min_interval_sec = 0.0

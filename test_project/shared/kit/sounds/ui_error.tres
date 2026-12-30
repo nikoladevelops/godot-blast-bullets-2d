@@ -1,11 +1,11 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://dh1iht2wu44hk"]
 
-[ext_resource type="AudioStream" uid="uid://dwybk2tnpuxc8" path="res://shared/sound/game/ui_error.wav" id="1_dyy1e"]
+[ext_resource type="AudioStream" uid="uid://blx0i8d34t7of" path="res://shared/sound/ui/error.wav" id="1"]
 
 [resource]
 trigger = 1
-streams = [ExtResource("1_dyy1e")]
-volume_db = -12.0
+streams = [ExtResource("1")]
+volume_db = -4.0
 random_volume_offset_db = 1.0
 positional = false
 min_interval_sec = 0.0
