@@ -558,3 +558,17 @@ func test_a_factory_that_is_paused_or_frozen_keeps_its_chain() -> void:
 	step_factory(3, DT)
 	assert_eq(l.get_beam_points(0), line, "time stands still")
 	assert_eq(_names(log_entries), ["a", "b"], "no second hit")
+
+
+func test_freeing_the_first_target_keeps_the_next_hit_order_until_rescan() -> void:
+	var first := _target("first", Vector2(100, 0))
+	var next := _target("next", Vector2(140, 0))
+	await idle(2)
+	var beam := _fire(_chain(1))
+	step_factory(1, DT)
+	assert_eq(beam.get_pierced_targets(0), [first, next])
+	first.free()
+	assert_eq(beam.get_pierced_targets(0), [next])
+	assert_eq(beam.get_hit_order(0, next), 1, "the freed target keeps its place")
+	step_factory(1, DT)
+	assert_eq(beam.get_hit_order(0, next), 0, "the next scan closes the gap")

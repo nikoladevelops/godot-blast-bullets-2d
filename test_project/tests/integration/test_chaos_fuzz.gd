@@ -81,6 +81,10 @@ var turret_rng := RandomNumberGenerator.new() # the same
 var escort_rng := RandomNumberGenerator.new() # the same
 var sort_rng := RandomNumberGenerator.new() # the same
 var weapon_rng := RandomNumberGenerator.new() # the same
+var combat_rng := RandomNumberGenerator.new()
+var boxes: Array = []
+var combat_busy := false
+var pushes: Array[WeakRef] = []
 var debug_rng := RandomNumberGenerator.new() # the same
 var sorted_world: Node2D
 var escort_settings: Array = []
@@ -757,8 +761,11 @@ func _operate_storm() -> void:
 				if (l as LaserVolley2D).get_beam_count() > 0:
 					var hits: Array = (l as LaserVolley2D).get_pierced_targets(0)
 					stats["chained"] = maxi(stats["chained"], hits.size())
-					for k in hits.size():
-						assert_eq((l as LaserVolley2D).get_hit_order(0, hits[k]), k, "seed %d: the order of the hits" % storm_rng.seed)
+					var previous := -1 # Freed targets leave gaps until the next hit pass.
+					for hit in hits:
+						var order := (l as LaserVolley2D).get_hit_order(0, hit)
+						assert_gt(order, previous, "seed %d: the order of the hits" % storm_rng.seed)
+						previous = order
 
 
 func _strike() -> void:
@@ -957,7 +964,77 @@ func _escort_event(v: BulletVolley2D, target: Node2D) -> void:
 		_operate_escort(true)
 
 
+# A private stream keeps the other operations replayable. Sweep handlers
+# may queue a box for deletion. Only free it immediately outside the sweep.
+func _operate_combat(inside := false) -> void:
+	if not is_instance_valid(factory) or combat_busy:
+		return
+	combat_busy = true
+	boxes = boxes.filter(func(b): return is_instance_valid(b) and not b.is_queued_for_deletion())
+	var r := combat_rng
+	var at := Vector2(r.randf_range(-120, 120), r.randf_range(-120, 120))
+	var op := r.randi_range(0, 12)
+	var status := BulletStatus2D.new()
+	status.status_name = [&"ice", &"tar", &"burn"][r.randi() % 3]
+	status.duration_sec = r.randf_range(0.02, 0.35)
+	status.speed_scale = [0.0, 0.5, 2.0][r.randi() % 3]
+	status.fire_rate_scale = status.speed_scale
+	status.surface = BulletStatus2D.SURFACE_TINT
+	if boxes.is_empty() or op == 0:
+		var box := BulletHurtbox2D.new()
+		box.position = at
+		box.max_health = 8.0
+		box.collision_layer = 4
+		box.on_death = BulletHurtbox2D.DEATH_NOTHING
+		world.add_child(box)
+		boxes.append(box)
+	elif op <= 4:
+		var box: BulletHurtbox2D = boxes[r.randi() % boxes.size()]
+		match op:
+			1: box.kill()
+			2: box.revive()
+			3: factory.give_status(box, status)
+			4:
+				if inside:
+					box.queue_free()
+				else:
+					box.free()
+	elif op <= 6:
+		var nodes := targets.filter(func(x): return is_instance_valid(x) and x.is_inside_tree() and not x.is_queued_for_deletion())
+		if not nodes.is_empty():
+			var node: Node2D = nodes[r.randi() % nodes.size()]
+			if op == 5:
+				factory.give_status(node, status)
+			else:
+				factory.clear_status(node)
+	elif op <= 8:
+		var blast := BulletExplosion2D.new()
+		blast.radius = 160.0
+		blast.damage = 4.0
+		blast.statuses = [status]
+		blast.bullet_response = r.randi_range(0, 3) as BulletExplosion2D.BulletResponse
+		blast.fragments = H.make_volley_data(1, 150.0, 0.4)
+		blast.fragment_count = 3
+		if blast.bullet_response == BulletExplosion2D.BULLETS_PUSH_AWAY:
+			pushes.append(weakref(blast))
+		factory.explode(blast, at)
+	elif op == 9:
+		factory.give_status_in_circle(at, 120.0, status)
+	else:
+		var live := volleys.filter(func(v): return is_instance_valid(v) and not v.is_queued_for_deletion() and v.debug_get_life_state() == "active")
+		if not live.is_empty():
+			var v: BulletVolley2D = live[r.randi() % live.size()]
+			var i := r.randi() % v.get_amount_bullets()
+			if op == 10:
+				v.bullet_clear_status(i)
+			else:
+				v.bullet_add_status(i, status)
+	combat_busy = false
+
+
 func _handler(v: Object, i: int) -> void:
+	if not passive_handlers and combat_rng.randf() < 0.02:
+		_operate_combat(true)
 	if not is_instance_valid(v):
 		return
 	volleys.append(v)
@@ -1674,9 +1751,16 @@ func _step_errors() -> Array:
 			continue
 		err.handled = true
 		var text := str(err.code)
+		# A blast pushes through bullet_set_velocity. A shared speed curve
+		# owns that write (test_spawner_live_volleys).
+		if not pushes.is_empty() and err.is_push_warning() and text.begins_with("You are trying to set bullet velocity directly while having a movement speed curve assigned to the shared curves data."):
+			continue
 		if err.is_push_warning() and WARNING_OK.any(func(w): return text.to_lower().contains(w)):
 			continue
 		out.append(text)
+	# A paused factory can keep the blast until wind-down. Forget it
+	# after checking the step that released the queue's last reference.
+	pushes = pushes.filter(func(w): return w.get_ref() != null)
 	return out
 
 
@@ -1725,6 +1809,9 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 	sort_rng.seed = chaos_seed
 	weapon_rng.seed = chaos_seed
 	debug_rng.seed = chaos_seed
+	combat_rng.seed = chaos_seed
+	boxes.clear()
+	pushes.clear()
 	seed(chaos_seed)
 	factory.debug_seed_cosmetic_rng(chaos_seed)
 	ledger = MixLedger.new()
@@ -1765,6 +1852,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_weapon()
 		if step % 4 == 1:
 			_operate_debugger()
+		if step % 3 == 1:
+			_operate_combat()
 		if rng.randf() < 0.5:
 			await physics(rng.randi_range(1, 3)) # real physics: collisions, bounces
 			await idle(1)
