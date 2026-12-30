@@ -193,6 +193,14 @@ bool BulletCharacter2D::run_character(double delta, double slowed) {
 	}
 	return true;
 }
+double BulletCharacter2D::get_reach() const {
+	double reach = hurtbox.hit_radius;
+	if (!art.empty()) {
+		const Vector2 half = frame_draw_size2d(art.frames[0], Vector2(1, 1)) * look.sprite_scale * (real_t)0.5;
+		reach = std::max(reach, (double)std::abs(half.y));
+	}
+	return reach;
+}
 void BulletCharacter2D::draw_frame(const SpriteAnim2D &anim, int i, float alpha) {
 	const Ref<Texture2D> texture = anim.frames[i];
 	const Vector2 size = frame_draw_size2d(texture, Vector2(1, 1));

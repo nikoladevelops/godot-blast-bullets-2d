@@ -41,6 +41,8 @@ protected:
 	bool run_character(double delta, double slowed) override;
 
 public:
+	// How far its body or its picture reaches up from its middle.
+	double get_reach() const;
 	bool has_clip(const StringName &name) const { return name.is_empty() || clip(name); }
 	virtual bool holds_gun(uint64_t state_id) const = 0;
 	virtual Variant gun_target() const = 0;

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="BulletHealthBar" inherits="Control" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A health bar for a [BulletHurtbox2D], in the HUD or over a character.
+	</brief_description>
+	<description>
+		Shows the health of a [BulletHurtbox2D], and a [BulletActor2D] and a [BulletPlayer2D] are one.
+		[b]Over a character:[/b] add the bar below it. It finds the character by itself and stays upright in its place however the character turns. Left at position (0, 0) it stands centered above the body.
+		[b]In a HUD:[/b] put it anywhere like every [Control] and choose the character in [member hurtbox_path]. The character may come later (a boss in a [BulletWave2D]) and may come again: the bar takes the node that has that path.
+		When the character is freed the bar is empty. Before it ever had one, nothing is drawn. It draws again only when something changed, and a mouse click goes through it.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="debug_get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				What the bar shows, for tests: [code]drawn[/code], [code]health[/code] and [code]trail[/code] (0 to 1), [code]marks[/code], [code]draws[/code] (how often it was drawn), [code]running[/code] (whether it works every frame now), [code]place[/code] (where the drawing stands in this Control).
+			</description>
+		</method>
+		<method name="get_hurtbox" qualifiers="const">
+			<return type="BulletHurtbox2D" />
+			<description>
+				Whose health it shows now, or null.
+			</description>
+		</method>
+		<method name="get_setup_warnings" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The configuration warnings the editor shows.
+			</description>
+		</method>
+		<method name="watch">
+			<return type="void" />
+			<param index="0" name="node" type="Variant" />
+			<description>
+				Shows the health of [param node] from now on: a [BulletHurtbox2D] or a node with one right below it. [code]null[/code] shows nobody. It goes before [member hurtbox_path] until that is set again.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="back_color" type="Color" setter="set_back_color" getter="get_back_color" default="Color(0, 0, 0, 0.55)">
+			The empty part.
+		</member>
+		<member name="border_color" type="Color" setter="set_border_color" getter="get_border_color" default="Color(0, 0, 0, 0.85)">
+			The border.
+		</member>
+		<member name="border_width" type="float" setter="set_border_width" getter="get_border_width" default="1.0">
+			Thickness of the border, inside of the bar. 0 = no border.
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(0.45, 0.9, 0.4, 1)">
+			The health that is left.
+		</member>
+		<member name="custom_minimum_size" type="Vector2" setter="set_custom_minimum_size" getter="get_custom_minimum_size" overrides="Control" default="Vector2(48, 6)" />
+		<member name="hide_when_full" type="bool" setter="set_hide_when_full" getter="get_hide_when_full" default="false">
+			Draws nothing while the health is full.
+		</member>
+		<member name="hurtbox_path" type="NodePath" setter="set_hurtbox_path" getter="get_hurtbox_path" default="NodePath(&quot;&quot;)">
+			Whose health it shows: a [BulletHurtbox2D] or a node with one right below it. Empty: the nearest hurtbox above this node, or else one beside it.
+		</member>
+		<member name="mark_color" type="Color" setter="set_mark_color" getter="get_mark_color" default="Color(0, 0, 0, 0.7)">
+			The phase marks.
+		</member>
+		<member name="mouse_filter" type="int" setter="set_mouse_filter" getter="get_mouse_filter" overrides="Control" enum="Control.MouseFilter" default="2" />
+		<member name="phase_marks" type="bool" setter="set_phase_marks" getter="get_phase_marks" default="true">
+			Marks where the phases of a [BulletActor2D] begin: the [member ActorState2D.begins_at_once_below_health] of its states.
+		</member>
+		<member name="stays_upright" type="bool" setter="set_stays_upright" getter="get_stays_upright" default="true">
+			Below a [Node2D]: does not turn with it. Off: it turns along.
+		</member>
+		<member name="trail_color" type="Color" setter="set_trail_color" getter="get_trail_color" default="Color(1, 0.95, 0.75, 1)">
+			The part that was just lost.
+		</member>
+		<member name="trail_sec" type="float" setter="set_trail_sec" getter="get_trail_sec" default="0.6">
+			What a hit took stays visible in [member trail_color] and is gone this long after the last hit: it stands for half of the time, then it shrinks. 0 = off.
+		</member>
+	</members>
+</class>

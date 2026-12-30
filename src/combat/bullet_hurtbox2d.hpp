@@ -22,6 +22,18 @@ using namespace godot;
 
 class BulletFactory2D;
 
+// Something that shows a hurtbox (a health bar): told at once, in the middle
+// of whatever happens to it, so it only takes note and runs no user code.
+// Whoever goes first takes itself out of the other.
+struct HurtboxWatcher2D {
+	virtual void hurtbox_changed() = 0;
+	virtual void hurtbox_left_tree() = 0;
+	virtual void hurtbox_gone() = 0;
+
+protected:
+	~HurtboxWatcher2D() = default;
+};
+
 // Something that can be hurt: health, statuses, a flash when it is hit, a death.
 // Bullets, lasers, explosions and other hurtboxes that touch it deal their
 // damage and give their statuses without a line of script; signals say what
@@ -130,6 +142,8 @@ public:
 	// Statuses first (a frozen target may take more), then the damage. User
 	// code: it may be gone afterwards.
 	void take_hit(double damage, const TypedArray<BulletStatus2D> &statuses, double strength, uint64_t source_id);
+	void add_watcher(HurtboxWatcher2D *watcher) { watchers.push_back(watcher); }
+	void remove_watcher(HurtboxWatcher2D *watcher);
 	// A character: its own body, drawn by itself.
 	virtual bool draws_itself() const { return false; }
 
@@ -182,8 +196,10 @@ private:
 		double wait_sec = 0.0;
 	};
 	std::vector<Touched> touched;
+	std::vector<HurtboxWatcher2D *> watchers;
 	NodePreview2D preview{ Color(0.4f, 0.9f, 1.0f, 0.7f) };
 
+	void tell_watchers() const;
 	void run_frame(double delta);
 	bool run_statuses(double delta);
 	bool run_touch(double delta);

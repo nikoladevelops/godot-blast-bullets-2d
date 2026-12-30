@@ -40,6 +40,21 @@ BulletHurtbox2D::~BulletHurtbox2D() {
 void BulletHurtbox2D::teardown() {
 	preview.item.free_item();
 	drop_bar();
+	const std::vector<HurtboxWatcher2D *> told = std::move(watchers);
+	watchers.clear();
+	for (HurtboxWatcher2D *one : told) {
+		one->hurtbox_gone();
+	}
+}
+
+void BulletHurtbox2D::remove_watcher(HurtboxWatcher2D *watcher) {
+	watchers.erase(std::remove(watchers.begin(), watchers.end(), watcher), watchers.end());
+}
+
+void BulletHurtbox2D::tell_watchers() const {
+	for (HurtboxWatcher2D *one : watchers) {
+		one->hurtbox_changed();
+	}
 }
 
 void BulletHurtbox2D::_notification(int p_what) {
@@ -92,6 +107,10 @@ void BulletHurtbox2D::_notification(int p_what) {
 
 void BulletHurtbox2D::leave_tree() {
 	touched.clear();
+	const std::vector<HurtboxWatcher2D *> told = watchers; // they may leave it
+	for (HurtboxWatcher2D *one : told) {
+		one->hurtbox_left_tree();
+	}
 	Node *body = get_body();
 	guarded_user_call2d(this, emit_guard, [&]() { carrier.take_off(); });
 	if (body != nullptr) {
@@ -109,6 +128,7 @@ void BulletHurtbox2D::on_setting_changed(bool gates) {
 		max_health_seen = hurtbox.max_health;
 		health = was_full && !dead ? hurtbox.max_health : std::min(health, hurtbox.max_health);
 	}
+	tell_watchers();
 	refresh_shape();
 	refresh_preview();
 	update_configuration_warnings();
@@ -282,6 +302,7 @@ void BulletHurtbox2D::change_health(double to) {
 	to = std::clamp(to, 0.0, hurtbox.max_health);
 	if (to != health) {
 		health = to;
+		tell_watchers();
 		emit_guarded2d(this, emit_guard, "health_changed", health, hurtbox.max_health);
 	}
 }
@@ -372,6 +393,7 @@ void BulletHurtbox2D::kill(const Variant &source) {
 void BulletHurtbox2D::die(uint64_t source_id) {
 	dead = true;
 	health = 0.0;
+	tell_watchers();
 	std::vector<Ref<BulletExplosion2D>> explosions;
 	if (hurtbox.death_explosion.is_valid()) {
 		explosions.push_back(hurtbox.death_explosion);

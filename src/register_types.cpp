@@ -9,6 +9,7 @@
 
 // Shared
 #include "actor/bullet_actor2d.hpp"
+#include "actor/bullet_health_bar.hpp"
 #include "actor/bullet_player2d.hpp"
 #include "actor/bullet_wave2d.hpp"
 #include "attachments/bullet_attachment2d.hpp"
@@ -184,6 +185,7 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(BulletActor2D)
 	GDREGISTER_CLASS(BulletPlayer2D)
 	GDREGISTER_CLASS(BulletWave2D)
+	GDREGISTER_CLASS(BulletHealthBar)
 	GDREGISTER_CLASS(BulletFormation2D)
 	GDREGISTER_CLASS(BulletZone2D)
 	GDREGISTER_CLASS(BulletTurret2D)
