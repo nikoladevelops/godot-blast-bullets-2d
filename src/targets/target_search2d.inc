@@ -1,3 +1,4 @@
+#include "core/periodic_wait2d.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -46,10 +47,13 @@ Node2D *TARGET_CLASS::get_target() const {
 }
 
 bool TARGET_CLASS::track_target(double delta) {
+	// Zero marks an unarmed clock (entry or a settings change).
+	const bool first = search_left == 0.0;
 	search_left -= delta;
 	const bool still_there = target.found && find(target) && in_range(target.at);
-	if (settings.target_source == SOURCE_MOUSE || search_left <= 0.0 || (target.found && !still_there)) {
-		search_left = settings.search_interval_sec;
+	const bool restart = first || settings.target_source == SOURCE_MOUSE || (target.found && !still_there);
+	if (restart || search_left <= PERIODIC_EPSILON2D) {
+		search_left = restart ? settings.search_interval_sec : next_periodic_wait2d(search_left, settings.search_interval_sec);
 		if (!still_there) {
 			drop();
 		}

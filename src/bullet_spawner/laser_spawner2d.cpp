@@ -5,6 +5,7 @@
 // base's (PatternSpawner2D).
 
 #include "bullet_spawner/laser_spawner2d.hpp"
+#include "core/periodic_wait2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
@@ -749,8 +750,8 @@ bool LaserSpawner2D::process_owned(double delta) {
 	}
 	if (laser_retarget_interval_sec > 0.0) {
 		retarget_time_left -= delta;
-		if (retarget_time_left <= 0.0) {
-			retarget_time_left = laser_retarget_interval_sec;
+		if (retarget_time_left <= PERIODIC_EPSILON2D) {
+			retarget_time_left = next_periodic_wait2d(retarget_time_left, laser_retarget_interval_sec);
 			retarget_live_lasers();
 		}
 	}

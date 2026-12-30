@@ -449,3 +449,34 @@ func test_sixty_chasers_come_to_rest_around_a_stationary_target(hz = use_paramet
 	Engine.physics_ticks_per_second = original
 	assert_lt(drift, 0.001)
 	assert_gte(_least_gap(actors), 21.0)
+
+
+func test_navigation_repaths_keep_their_staggered_phase() -> void:
+	var region := NavigationRegion2D.new()
+	NavigationServer2D.region_set_use_async_iterations(region.get_rid(), false)
+	var poly := NavigationPolygon.new()
+	poly.vertices = PackedVector2Array([Vector2(-200,-20), Vector2(200,-20), Vector2(200,20), Vector2(-200,20)])
+	poly.add_polygon(PackedInt32Array([0,1,2,3]))
+	region.navigation_polygon = poly
+	add(region)
+	var map := region.get_world_2d().navigation_map
+	var deadline := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline:
+		await idle(1)
+		if NavigationServer2D.map_get_iteration_id(map) > 0 and not NavigationServer2D.map_get_path(map, Vector2.ZERO, Vector2(100, 0), true).is_empty():
+			break
+	var prey := _prey(Vector2(100, 0))
+	var actor := _moving(ActorState2D.MOVE_NAVIGATE)
+	actor.get_child(0).repath_sec = 0.11
+	var turns := []
+	for i in 60:
+		var x := actor.position.x
+		await idle(1)
+		if (actor.position.x - x) * prey.position.x > 0:
+			turns.append(i)
+			prey.position.x *= -1
+			if turns.size() == 6:
+				break
+	assert_eq(turns.size(), 6)
+	if turns.size() == 6:
+		assert_eq(turns[5] - turns[0], 33, "five 0.11 s waits at 60 Hz")

@@ -4,6 +4,7 @@
 // graze_detector2d.hpp.
 
 #include "factory/graze_detector2d.hpp"
+#include "core/periodic_wait2d.hpp"
 
 #include "factory/bullet_factory2d.hpp"
 
@@ -253,9 +254,11 @@ void GrazeDetector2D::update(GrazeTargetList2D &list, BulletFactory2D &factory) 
 	const Ref<World2D> world = factory.get_world_2d();
 	const double now = factory.get_graze_clock();
 	// Points are read every sweep (the cursor moves, an array edit is live).
-	if (uses_points() || list.scan_due || list.fresh_factory_id != factory_id || now >= list.next_scan_time) {
+	const bool restart = uses_points() || list.scan_due || list.fresh_factory_id != factory_id;
+	const double left = list.next_scan_time - now;
+	if (restart || left <= PERIODIC_EPSILON2D) {
 		list.scan_due = false;
-		list.next_scan_time = now + config.update_interval;
+		list.next_scan_time = now + (restart ? config.update_interval : next_periodic_wait2d(left, config.update_interval));
 		scan(list.group, factory.get_tree(), world.ptr(), &factory, live);
 		list.members.resize(live.size());
 		for (size_t k = 0; k < live.size(); ++k) {

@@ -1,4 +1,5 @@
 #include "actor/bullet_actor2d.hpp"
+#include "core/periodic_wait2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include <algorithm>
 #include <cmath>
@@ -222,8 +223,8 @@ bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
 				route_target = target.id;
 			}
 			repath_left -= delta;
-			if (repath_left <= 0) {
-				repath_left = c.repath_sec;
+			if (repath_left <= PERIODIC_EPSILON2D) {
+				repath_left = next_periodic_wait2d(repath_left, c.repath_sec);
 				route.clear();
 				point = 0;
 				auto *server = NavigationServer2D::get_singleton();

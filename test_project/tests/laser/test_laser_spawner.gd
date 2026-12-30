@@ -1217,3 +1217,22 @@ func test_a_bolt_stream_stays_evenly_spaced_across_a_time_scale_change() -> void
 	assert_gte(gaps.size(), 10, "a stream")
 	assert_true(gaps.all(func(g): return absf(g - 3.0) < 0.05), "every gap 3 px: %s" % [gaps])
 	factory.clear_active_lasers()
+
+
+func test_lock_on_retarget_keeps_fractional_ticks() -> void:
+	var data := _laser()
+	data.aim = LaserData2D.LASER_AIM_LOCK_ON
+	var sp := _spawner(data, 1)
+	sp.laser_target_source = LaserSpawner2D.LASER_TARGET_GLOBAL_POSITION
+	sp.laser_target_position = Vector2(100, 0)
+	sp.laser_retarget_interval_sec = 0.11
+	var beam := _fire(sp)
+	sp.laser_target_position = Vector2(0, 90)
+	await idle(7) # first deadline at 6.6 ticks
+	assert_true(beam.get_beam_end(0).is_equal_approx(Vector2(0, 90)))
+	sp.laser_target_position = Vector2(100, 0)
+	await idle(12)
+	assert_true(beam.get_beam_end(0).is_equal_approx(Vector2(100, 0)))
+	sp.laser_target_position = Vector2(0, 70)
+	await idle(1) # third deadline at 19.8 ticks
+	assert_true(beam.get_beam_end(0).is_equal_approx(Vector2(0, 70)))

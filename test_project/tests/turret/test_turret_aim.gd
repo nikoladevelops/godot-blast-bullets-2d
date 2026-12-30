@@ -383,3 +383,87 @@ func test_a_target_that_outruns_the_bullets_is_aimed_at_where_it_is() -> void:
 		await idle()
 	assert_almost_eq(turret.rotation, 0.0, 0.001)
 	assert_true(turret.get_aim_position().is_finite())
+
+
+## A standalone turret follows the tree's interpolation setting. Use physics
+## for all three and sample at physics_frame, before the next step starts.
+func test_shared_search_deadlines(hz: int = use_parameters([30, 60, 120, 240])) -> void:
+	var tree := get_tree()
+	var interpolation := tree.physics_interpolation
+	var original := Engine.physics_ticks_per_second
+	tree.physics_interpolation = true
+	Engine.physics_ticks_per_second = hz
+	await idle(2)
+	await physics()
+	var actor := BulletActor2D.new()
+	actor.add_child(ActorState2D.new())
+	var player := BulletPlayer2D.new()
+	player.aim = BulletPlayer2D.AIM_NEAREST_TARGET
+	player.stays_on_screen = false
+	var seekers := [actor, player, BulletTurret2D.new()]
+	for seeker in seekers:
+		seeker.target_group = &"foes"
+		seeker.keep_target = false
+		seeker.search_interval_sec = 0.1
+		add_child(seeker)
+	await physics() # first search, empty
+	var far := make_foe(Vector2(100, 0))
+	await physics(int(hz / 10.0) - 1)
+	for seeker in seekers:
+		assert_null(seeker.get_target(), seeker.get_class())
+	await physics()
+	for seeker in seekers:
+		assert_eq(seeker.get_target(), far, seeker.get_class() + " at 0.1 s")
+		seeker.search_interval_sec = 0.11
+	await physics() # setting change starts a fresh search
+	var near := make_foe(Vector2(20, 0))
+	var elapsed := 0
+	for n in range(1, 6):
+		var due := ceili(n * 0.11 * hz - 1e-8)
+		var want := near if n % 2 else far
+		var previous := far if n % 2 else near
+		await physics(due - elapsed - 1)
+		for seeker in seekers:
+			assert_eq(seeker.get_target(), previous, "%s before tick %d" % [seeker.get_class(), due])
+		await physics()
+		for seeker in seekers:
+			assert_eq(seeker.get_target(), want, "%s at tick %d" % [seeker.get_class(), due])
+		elapsed = due
+		near.position.x = 200 if n % 2 else 20
+	near.remove_from_group(&"foes")
+	await physics()
+	near.position.x = 20
+	near.add_to_group(&"foes")
+	await physics(ceili(0.11 * hz) - 1)
+	for seeker in seekers:
+		assert_eq(seeker.get_target(), far, "forced loss restarts the full wait")
+	await physics()
+	for seeker in seekers:
+		assert_eq(seeker.get_target(), near)
+		seeker.free()
+	Engine.physics_ticks_per_second = original
+	tree.physics_interpolation = interpolation
+
+
+class CountSearches extends Node2D:
+	var reads := 0
+	var score: int:
+		get:
+			reads += 1
+			return 1
+
+
+func test_zero_and_sub_tick_search_read_each_candidate_once_per_tick() -> void:
+	var foe := CountSearches.new()
+	foe.position.x = 50
+	foe.add_to_group(&"foes")
+	add(foe)
+	var turret := make_turret()
+	turret.keep_target = false
+	turret.pick = BulletTurret2D.PICK_HIGHEST_VALUE
+	turret.pick_property = "score"
+	for interval in [0.0, 0.001]:
+		turret.search_interval_sec = interval
+		foe.reads = 0
+		await idle(6)
+		assert_eq(foe.reads, 6, "interval %s" % interval)

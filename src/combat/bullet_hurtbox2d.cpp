@@ -1,4 +1,5 @@
 #include "combat/bullet_hurtbox2d.hpp"
+#include "core/periodic_wait2d.hpp"
 
 #include "combat/painted_pictures2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
@@ -853,7 +854,7 @@ bool BulletHurtbox2D::run_touch(double delta) {
 	touched.erase(std::remove_if(touched.begin(), touched.end(), [&](const Touched &one) { return one.wait_sec <= 0.0 && !std::binary_search(now.begin(), now.end(), one.id); }), touched.end());
 	for (const uint64_t id : now) {
 		auto known = std::find_if(touched.begin(), touched.end(), [&](const Touched &one) { return one.id == id; });
-		if (known != touched.end() && known->wait_sec > 1e-9) {
+		if (known != touched.end() && known->wait_sec > PERIODIC_EPSILON2D) {
 			continue;
 		}
 		BulletHurtbox2D *other = Object::cast_to<BulletHurtbox2D>(ObjectDB::get_instance(ObjectID(id)));
@@ -863,7 +864,7 @@ bool BulletHurtbox2D::run_touch(double delta) {
 		if (known == touched.end()) {
 			touched.push_back({ id, hurtbox.touch_interval_sec });
 		} else {
-			known->wait_sec += hurtbox.touch_interval_sec;
+			known->wait_sec = next_periodic_wait2d(known->wait_sec, hurtbox.touch_interval_sec);
 		}
 		emit_guarded2d(this, emit_guard, "touched", Variant(other));
 		other = Object::cast_to<BulletHurtbox2D>(ObjectDB::get_instance(ObjectID(id)));

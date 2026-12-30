@@ -416,3 +416,25 @@ func test_revive_during_hide_releases_the_guns_and_restores_visibility() -> void
 	assert_true(body.visible)
 	assert_false(box.is_dead())
 	assert_eq(gun.get_process_time_scale(), 1.0)
+
+
+func test_touch_never_repays_missed_hits_after_a_long_tick() -> void:
+	var foe := _hurtbox()
+	foe.collision_layer = 0
+	foe.collision_mask = 1
+	foe.touch_damage = 1.0
+	foe.touch_interval_sec = 0.1
+	var hero := _hurtbox(Vector2(20, 0))
+	for i in 10:
+		await idle(1)
+		if hero.health < 10:
+			break
+	assert_eq(hero.health, 9.0)
+	foe.time_scale = 15.0 # 0.25 s crosses two deadlines
+	await idle(1)
+	foe.time_scale = 1.0
+	assert_eq(hero.health, 8.0)
+	await idle(2)
+	assert_eq(hero.health, 8.0, "no queued hit")
+	await idle(1)
+	assert_eq(hero.health, 7.0, "next due at 0.3 s")

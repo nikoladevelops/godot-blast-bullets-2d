@@ -9,6 +9,7 @@
 #include "bullet_spawner/spawner_live_helpers2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/periodic_wait2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/spawn_report2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -571,9 +572,9 @@ bool BulletSpawner2D::process_owned(double delta) {
 		if (homing_retarget_time_left <= 0.0 && homing_turn == 0 && homing_retarget_phase <= 0.0) {
 			arm_retarget_countdown(); // it was here before its factory
 		}
-		if (homing_retarget_time_left <= 0.0) {
+		if (homing_retarget_time_left <= PERIODIC_EPSILON2D) {
 			const int retargeted = retarget_live_volleys();
-			homing_retarget_time_left = homing_retarget_interval_sec;
+			homing_retarget_time_left = next_periodic_wait2d(homing_retarget_time_left, homing_retarget_interval_sec);
 			if (retargeted > 0) {
 				emit_on2d(this, "retarget_applied", retargeted);
 				if (shot_owner_dying()) {

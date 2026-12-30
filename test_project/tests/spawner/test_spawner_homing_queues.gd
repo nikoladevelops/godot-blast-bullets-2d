@@ -387,3 +387,19 @@ func test_retarget_keeps_same_targets_survives_churn(p = use_parameters([
 	for v in sp.get_live_volleys():
 		assert_true(_finite(v), "finite poses")
 	expect_no_errors()
+
+
+func test_interval_retarget_keeps_fractional_ticks() -> void:
+	var sp := _spawner()
+	sp.homing_target_source = BulletSpawner2D.HOMING_SOURCE_GLOBAL_POSITION
+	sp.homing_global_position = Vector2(400, 0)
+	assert_true(sp.shoot_once())
+	sp.homing_retarget_interval_sec = 0.11
+	sp.homing_retarget_phase = 0.1
+	sp.homing_retarget_mode = BulletSpawner2D.HOMING_RETARGET_ON_INTERVAL
+	var ticks := []
+	for i in range(1, 34):
+		await idle(1)
+		if get_signal_emit_count(sp, "retarget_applied") > ticks.size():
+			ticks.append(i)
+	assert_eq(ticks, [6, 13, 20, 26, 33], "0.1 s then 0.11 s apart")

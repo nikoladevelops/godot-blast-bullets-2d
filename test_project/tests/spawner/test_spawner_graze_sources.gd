@@ -958,3 +958,15 @@ func test_homing_refresh_is_retarget_live_volleys() -> void:
 	var enemy := make_graze_target(Vector2(100, 0), &"late_homing")
 	assert_eq(sp.retarget_live_volleys(), 1, "one volley refreshed")
 	assert_eq(v.shared_homing_deque_get_current_homing_target(), enemy, "it chases the enemy spawned after the shot")
+
+
+func test_group_scan_deadlines_keep_the_fraction_after_a_late_tick() -> void:
+	var sp := _spawner(GROUP)
+	sp.graze_update_interval = 0.11
+	_shoot(sp)
+	step_factory()
+	var scans: int = sp.debug_get_graze_detector_stats()["scans"]
+	step_factory(19)
+	assert_eq(sp.debug_get_graze_detector_stats()["scans"], scans + 2)
+	step_factory()
+	assert_eq(sp.debug_get_graze_detector_stats()["scans"], scans + 3, "third repeat at 19.8 ticks")
