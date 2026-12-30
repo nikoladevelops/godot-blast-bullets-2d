@@ -59,7 +59,9 @@
   `config_manager.py` + `config.json` (machine state), `paths.py`.
 - Plugin: `renaming.py`, `update_icons.py` (copies `icons/*.svg`, named exactly like the class,
   into the addon and writes the `[icons]` block of the .gdextension; it clears only those icons'
-  import cache: re-import the project afterwards), `export_plugin.py`,
+  import cache: re-import the project afterwards), `update_shaders.py` (writes
+  `shaders/status_surface.gdshaderinc` from the built plugin; every build copies `shaders/` into
+  the addon, every package ships it), `export_plugin.py`,
   `check_release_package.py` (the release workflow runs it on `addons/<name>` before zipping:
   every manifest path present, `reloadable = false`, no `template_debug`, no build leftovers, and
   every binary READ: architecture = its name, 64-bit Android 16 KB pages, macOS universal, Apple

@@ -51,6 +51,12 @@
 				For tests and tools: the health bar ([code]drawn[/code], and how [code]full[/code] it is, 0 to 1).
 			</description>
 		</method>
+		<method name="debug_get_paint" qualifiers="const">
+			<return type="Array" />
+			<description>
+				The pictures its statuses and hit flash are seen on right now, for tests: a Dictionary each with [code]picture[/code] and [code]way[/code] ([code]"material"[/code], [code]"shader"[/code] or [code]"overlay"[/code]: see [BulletStatus2D]), an overlay also with [code]drawn[/code], [code]to[/code] and [code]from[/code] (the rectangles it draws).
+			</description>
+		</method>
 		<method name="debug_get_painted_count" qualifiers="const">
 			<return type="int" />
 			<description>
@@ -187,7 +193,7 @@
 			Goes off where it dies. Without a [member BulletExplosion2D.collision_mask] of its own it hurts whom this hurtbox touches (its [member CollisionObject2D.collision_mask]).
 		</member>
 		<member name="flash_color" type="Color" setter="set_flash_color" getter="get_flash_color" default="Color(1, 1, 1, 0.85)">
-			The color its body flashes in when it is hit. Its alpha is how strong.
+			The color its body flashes in when it is hit. Its alpha is how strong. Sprites with a shader of their own flash too: see [BulletStatus2D].
 		</member>
 		<member name="flash_sec" type="float" setter="set_flash_sec" getter="get_flash_sec" default="0.1">
 			How long the flash takes. 0: none.

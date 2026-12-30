@@ -140,6 +140,8 @@ public:
 	Dictionary debug_get_preview() const;
 	Dictionary debug_get_health_bar() const;
 	int debug_get_painted_count() const { return carrier.worn_count(); }
+	// {picture, way: "material", "shader" or "overlay", ...} of what it is seen on.
+	Array debug_get_paint() const;
 
 	// Asked before a hit counts: (amount, source) -> how much of it gets
 	// through; 0 = blocked (a hit without damage: below 0). Never saved.

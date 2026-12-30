@@ -472,6 +472,11 @@ jobs:
             cp -R "icons" "$STAGING_DIR/icons"
           fi
 
+          # Shader includes for the users' own shaders
+          if [ -d "shaders" ]; then
+            cp -R "shaders" "$STAGING_DIR/shaders"
+          fi
+
           # Release-only manifest: editor (.debug) entries point at the release builds,
           # and a shipped plugin never hot-reloads (a hot reload at an editor's first
           # launch corrupted the heap). sync=False: a runner has no target project.

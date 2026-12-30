@@ -3,7 +3,7 @@ import sys
 
 from config_manager import config
 from gdextension_file_helper import set_reloadable
-from paths import ICONS_SOURCE_DIR, PROJECT_ROOT, get_gdextension_file_path
+from paths import ICONS_SOURCE_DIR, PROJECT_ROOT, SHADERS_SOURCE_DIR, get_gdextension_file_path
 from scons_helpers import clear_screen
 
 
@@ -44,6 +44,11 @@ def package_plugin_release() -> None:
     if ICONS_SOURCE_DIR.exists() and ICONS_SOURCE_DIR.is_dir():
         print("Copying icons/ directory...")
         shutil.copytree(ICONS_SOURCE_DIR, plugin_target_dir / "icons")
+
+    # Copy shaders/ (includes for the users' own shaders)
+    if SHADERS_SOURCE_DIR.is_dir():
+        print("Copying shaders/ directory...")
+        shutil.copytree(SHADERS_SOURCE_DIR, plugin_target_dir / "shaders")
 
     # Copy the master .gdextension file from the project root into the plugin directory
     root_gdextension_path = get_gdextension_file_path()

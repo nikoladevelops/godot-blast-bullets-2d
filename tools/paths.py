@@ -18,6 +18,9 @@ GDEXTENSION_APIS_PATH = SUBMODULE_PATH / "gdextension"
 # This is where you put icons for your nodes and they automatically get transferred to your godot project
 ICONS_SOURCE_DIR = PROJECT_ROOT / "icons"
 
+# Shader includes for the users' own shaders, shipped with the plugin (update_shaders.py)
+SHADERS_SOURCE_DIR = PROJECT_ROOT / "shaders"
+
 # This is where the build profiles are stored
 BUILD_PROFILES_DIR = PROJECT_ROOT / "build_profiles"
 

@@ -2,6 +2,7 @@
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "combat/bullet_hurtbox2d.hpp"
+#include "combat/painted_pictures2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
 #include <godot_cpp/classes/animated_sprite2d.hpp>
@@ -46,10 +47,10 @@ void each_below(Node &body, const F &visit) {
 	}
 }
 
-void collect_pictures(Node &body, std::vector<CanvasItem *> &r_found) {
+void collect_pictures(Node &body, bool borrowers, std::vector<CanvasItem *> &r_found) {
 	const auto take = [&](Node &node) {
 		CanvasItem *item = Object::cast_to<CanvasItem>(&node);
-		if (item != nullptr && draws(*item) && !item->get_use_parent_material()) {
+		if (item != nullptr && draws(*item) && (borrowers || !item->get_use_parent_material())) {
 			r_found.push_back(item);
 		}
 	};
@@ -95,37 +96,20 @@ std::unordered_map<uint64_t, GunRates> &slowed_by() {
 	return all;
 }
 
-// Who paints a picture: the last one is seen.
-std::unordered_map<uint64_t, std::vector<StatusCarrier2D *>> &painted_by() {
-	static std::unordered_map<uint64_t, std::vector<StatusCarrier2D *>> all;
-	return all;
-}
-
-void forget_painter(uint64_t id, const StatusCarrier2D *who) {
-	const auto found = painted_by().find(id);
-	if (found != painted_by().end()) {
-		auto &list = found->second;
-		list.erase(std::remove(list.begin(), list.end(), who), list.end());
-		if (list.empty()) {
-			painted_by().erase(found);
-		}
-	}
-}
-
 } // namespace
 
 StatusCarrier2D::~StatusCarrier2D() {
 	release_guns();
 	for (const uint64_t id : worn) {
-		forget_painter(id, this);
+		PaintedPictures2D::forget(id, painter);
 	}
 }
 
-std::vector<CanvasItem *> StatusCarrier2D::pictures_of(Node &body) {
+std::vector<CanvasItem *> StatusCarrier2D::pictures_of(Node &body, bool borrowers) {
 	std::vector<CanvasItem *> found;
-	collect_pictures(body, found);
+	collect_pictures(body, borrowers, found);
 	if (found.empty() && Object::cast_to<CollisionObject2D>(&body) != nullptr && body.get_parent() != nullptr) {
-		collect_pictures(*body.get_parent(), found); // the hurtbox of an enemy: the enemy
+		collect_pictures(*body.get_parent(), borrowers, found); // the hurtbox of an enemy: the enemy
 	}
 	return found;
 }
@@ -148,41 +132,23 @@ StatusSpot2D StatusCarrier2D::spot_of(Node &body) {
 	return spot;
 }
 
-void StatusCarrier2D::dress(CanvasItem &picture, const Ref<ShaderMaterial> &material) {
-	const uint64_t id = (uint64_t)picture.get_instance_id();
-	const Ref<Material> has = picture.get_material();
-	if (has == material) {
-		return;
-	}
-	if (has.is_valid()) {
-		const auto found = painted_by().find(id);
-		const bool of_a_status = found != painted_by().end() && std::any_of(found->second.begin(), found->second.end(), [&](const StatusCarrier2D *one) { return one->painter.is_ours(has); });
-		if (!of_a_status) {
-			worn.erase(std::remove(worn.begin(), worn.end(), id), worn.end());
-			forget_painter(id, this);
-			if (!refusal_said) {
-				refusal_said = true;
-				UtilityFunctions::push_warning("BulletStatus2D: ", String(picture.get_name()), " has a material of its own, so the surface of a status can't be painted over it (everything else about the status works).");
-			}
-			return;
-		}
-	}
-	std::vector<StatusCarrier2D *> &painters = painted_by()[id];
-	if (std::find(painters.begin(), painters.end(), this) == painters.end()) {
-		painters.push_back(this);
-		worn.push_back(id);
-	}
-	if (painters.back() == this) {
-		picture.set_material(material); // (user code: nothing of ours is touched after it)
-	}
+void StatusCarrier2D::look_again() {
+	pictures_known = false;
+	PaintedPictures2D::look_again();
 }
 
-void StatusCarrier2D::undress(uint64_t id) {
-	forget_painter(id, this);
-	CanvasItem *picture = Object::cast_to<CanvasItem>(ObjectDB::get_instance(ObjectID(id)));
-	if (picture != nullptr && painter.is_ours(picture->get_material())) {
-		const auto found = painted_by().find(id);
-		picture->set_material(found != painted_by().end() ? found->second.back()->painter.get_material() : Ref<ShaderMaterial>());
+void StatusCarrier2D::dress(CanvasItem &picture) {
+	const uint64_t id = (uint64_t)picture.get_instance_id();
+	if (std::find(worn.begin(), worn.end(), id) == worn.end()) {
+		worn.push_back(id);
+	}
+	if (PaintedPictures2D::show(picture, painter)) {
+		return; // (user code: nothing of ours is touched after it)
+	}
+	worn.erase(std::remove(worn.begin(), worn.end(), id), worn.end());
+	if (!refusal_said) {
+		refusal_said = true;
+		UtilityFunctions::push_warning("BulletStatus2D: ", String(picture.get_name()), " has a material of its own, so the surface of a status can't be painted over it (everything else about the status works). Its shader can paint it: include shaders/status_surface.gdshaderinc of the plugin and end fragment() with COLOR = bb_status(COLOR, UV).");
 	}
 }
 
@@ -195,14 +161,14 @@ void StatusCarrier2D::paint(Node &body, const Color &flash) {
 	if (!pictures_known) {
 		pictures_known = true;
 		pictures.clear();
-		for (CanvasItem *picture : pictures_of(body)) {
+		for (CanvasItem *picture : pictures_of(body, true)) {
 			pictures.push_back((uint64_t)picture->get_instance_id());
 		}
 	}
 	const std::vector<uint64_t> all = pictures; // a node's signal may ask for others
 	for (const uint64_t id : all) {
 		if (CanvasItem *picture = Object::cast_to<CanvasItem>(ObjectDB::get_instance(ObjectID(id)))) {
-			dress(*picture, material);
+			dress(*picture);
 		}
 	}
 }
@@ -216,7 +182,7 @@ void StatusCarrier2D::take_off() {
 	worn.clear();
 	pictures_known = false;
 	for (const uint64_t id : all) {
-		undress(id);
+		PaintedPictures2D::leave(id, painter);
 	}
 }
 

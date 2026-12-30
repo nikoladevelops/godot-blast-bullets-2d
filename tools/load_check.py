@@ -232,6 +232,8 @@ def addon_from_build(bin_dir: Path, scratch: Path) -> Path:
     shutil.copytree(bin_dir, dest / "bin")
     if (ROOT / "icons").is_dir():
         shutil.copytree(ROOT / "icons", dest / "icons")
+    if (ROOT / "shaders").is_dir():
+        shutil.copytree(ROOT / "shaders", dest / "shaders")
     shutil.copy2(manifest, dest / manifest.name)
     if not any("template_debug" in p.name for p in bin_dir.rglob("*")):
         force_editor_target_to_release(dest / manifest.name)

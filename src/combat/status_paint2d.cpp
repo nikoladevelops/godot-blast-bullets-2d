@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace godot;
 
@@ -129,6 +130,9 @@ Ref<ShaderMaterial> StatusPaint2D::material_for(const StatusStack2D &stack, cons
 			material->set_shader_parameter("bb_noise", library.noise());
 		}
 		material->set_shader(shader);
+		if (overlay_material.is_valid()) {
+			overlay_material->set_shader(shader);
+		}
 	}
 	write(stack, flash);
 	return material;
@@ -158,12 +162,50 @@ void StatusPaint2D::write(const StatusStack2D &stack, const Color &flash) {
 		second.set((int64_t)k, Vector4(s.surface_second_color.r, s.surface_second_color.g, s.surface_second_color.b, (real_t)s.surface_glow));
 		state.set((int64_t)k, Vector4((real_t)(one.grown * s.surface_cover), (real_t)s.surface_size, one.clock, one.seed));
 	}
-	material->set_shader_parameter("bb_count", (int64_t)seen.size());
-	material->set_shader_parameter("bb_what", what);
-	material->set_shader_parameter("bb_first", first);
-	material->set_shader_parameter("bb_second", second);
-	material->set_shader_parameter("bb_state", state);
-	material->set_shader_parameter("bb_flash", Vector4(flash.r, flash.g, flash.b, flash.a));
+	for (const Ref<ShaderMaterial> &one : { material, overlay_material }) {
+		if (one.is_valid()) {
+			one->set_shader_parameter("bb_count", (int64_t)seen.size());
+			one->set_shader_parameter("bb_what", what);
+			one->set_shader_parameter("bb_first", first);
+			one->set_shader_parameter("bb_second", second);
+			one->set_shader_parameter("bb_state", state);
+			one->set_shader_parameter("bb_flash", Vector4(flash.r, flash.g, flash.b, flash.a));
+		}
+	}
+	pack(seen, flash);
+}
+
+const Ref<ShaderMaterial> &StatusPaint2D::get_overlay_material() {
+	if (overlay_material.is_null()) {
+		overlay_material.instantiate();
+		overlay_material->set_shader(material->get_shader());
+		for (const char *name : { "bb_noise", "bb_count", "bb_what", "bb_first", "bb_second", "bb_state", "bb_flash" }) {
+			overlay_material->set_shader_parameter(name, material->get_shader_parameter(name));
+		}
+		overlay_material->set_shader_parameter("bb_over", true);
+	}
+	return overlay_material;
+}
+
+void StatusPaint2D::pack(const std::vector<const ActiveStatus2D *> &seen, const Color &flash) {
+	const auto step = [](double value) { return std::floor(std::clamp(value, 0.0, 15.996) * 256.0); }; // 12 bits
+	const auto pair = [&](double a, double b) { return (real_t)(step(a) * 4096.0 + step(b)); };
+	numbers.fill(Vector4());
+	const size_t count = std::min(seen.size(), (size_t)STATUS_INSTANCE_LAYERS2D);
+	if (count == 0 && !(flash.a > 0.0f)) {
+		return;
+	}
+	numbers[0] = Vector4(pair(flash.r, flash.g), pair(flash.b, flash.a), (real_t)((double)count + 0.5), 0.0);
+	for (size_t k = 0; k < count; ++k) {
+		const ActiveStatus2D &one = *seen[seen.size() - count + k];
+		const BulletStatus2D::Settings &s = one.status->read();
+		// A shader of the user's own holds no code but ours.
+		const int surface = s.surface == BulletStatus2D::SURFACE_OWN_SHADER ? (int)BulletStatus2D::SURFACE_TINT : s.surface;
+		const Color &a = s.surface_color;
+		const Color &b = s.surface_second_color;
+		numbers[1 + 2 * k] = Vector4(pair(a.r, a.g), pair(a.b, s.surface_strength * a.a), pair(b.r, b.g), pair(b.b, s.surface_glow));
+		numbers[2 + 2 * k] = Vector4((real_t)(surface * 2 + std::clamp(one.grown * s.surface_cover, 0.0, 1.0)), (real_t)s.surface_size, one.clock, one.seed);
+	}
 }
 
 } // namespace BlastBullets2D

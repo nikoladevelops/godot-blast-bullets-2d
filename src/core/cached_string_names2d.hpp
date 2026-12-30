@@ -55,6 +55,9 @@ struct CachedStringNames2D {
 	// node_scan2d.hpp PREVIEW_META_KEY: checked per target candidate.
 	const StringName preview_meta = StringName("blastbullets_pattern_preview");
 
+	// What a user's shader reads per canvas item (combat/status_shader2d.cpp).
+	const StringName status_instance[9] = { "bb_status_head", "bb_status_a0", "bb_status_b0", "bb_status_a1", "bb_status_b1", "bb_status_a2", "bb_status_b2", "bb_status_a3", "bb_status_b3" };
+
 	// Every signal of the two pooled node classes, Godot's own included, read
 	// from ClassDB on first use (node_baseline2d.hpp drop_signal_listeners2d).
 	mutable std::vector<StringName> volley_signals;

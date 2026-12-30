@@ -1,10 +1,12 @@
 #pragma once
 
+#include "combat/status_shader2d.hpp"
 #include "combat/status_stack2d.hpp"
 
 #include <godot_cpp/classes/canvas_item.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -23,6 +25,11 @@ public:
 	Ref<ShaderMaterial> material_for(const StatusStack2D &stack, const Color &flash);
 	bool is_ours(const Ref<Material> &other) const { return material.is_valid() && other == material; }
 	Ref<ShaderMaterial> get_material() const { return material; }
+	// The same for a second picture on top of one with a material of its own:
+	// it shows only the paint.
+	const Ref<ShaderMaterial> &get_overlay_material();
+	// The same for a shader of the user's own, packed (status_include_code2d).
+	const std::array<Vector4, STATUS_INSTANCE_VECTORS2D> &get_numbers() const { return numbers; }
 
 	// Fills `r_own` with the code of the statuses' own surfaces and gives back
 	// the shader; statuses whose surface can't be painted draw a tint.
@@ -32,11 +39,14 @@ public:
 
 private:
 	Ref<ShaderMaterial> material;
+	Ref<ShaderMaterial> overlay_material; // only once somebody needs it
+	std::array<Vector4, STATUS_INSTANCE_VECTORS2D> numbers{};
 	std::vector<Ref<ShaderInclude>> own; // as numbered in the shader
 	uint64_t own_key = 0;
 
 	static uint64_t key_of(const StatusStack2D &stack);
 	void write(const StatusStack2D &stack, const Color &flash);
+	void pack(const std::vector<const ActiveStatus2D *> &seen, const Color &flash);
 };
 
 } // namespace BlastBullets2D

@@ -38,17 +38,19 @@ public:
 
 	// The pictures of `body`: itself, or everything under it that draws (without
 	// the parts that have a life of their own). None: its parent's.
-	static std::vector<CanvasItem *> pictures_of(Node &body);
+	// `borrowers`: also those that use their parent's material.
+	static std::vector<CanvasItem *> pictures_of(Node &body, bool borrowers = false);
 	static StatusSpot2D spot_of(Node &body);
 
 	// All of these run user code (resources' and nodes' signals): the owner
 	// guards them.
-	void look_again() { pictures_known = false; } // the body has other pictures now
+	void look_again(); // the body has other pictures now, or other shaders
 	void paint(Node &body, const Color &flash);
 	// False: that ended the factory.
 	static bool throw_bursts(BulletFactory2D &factory, const std::vector<Ref<LookBurst2D>> &bursts, const StatusSpot2D &spot);
 	void take_off();
 	int worn_count() const { return (int)worn.size(); }
+	const StatusPaint2D &get_painter() const { return painter; }
 
 	// The guns under `body` (as it is now) shoot this much slower; 1 gives them
 	// their speed back. No user code.
@@ -58,14 +60,13 @@ private:
 	StatusPaint2D painter;
 	bool pictures_known = false;
 	std::vector<uint64_t> pictures;
-	std::vector<uint64_t> worn; // the nodes that have our material, or get it back from a newer one
+	std::vector<uint64_t> worn; // the nodes that show our paint, or will again after a newer one's
 	bool refusal_said = false;
 	double guns_rate = 1.0;
 	std::vector<uint64_t> slowed_guns;
 	std::vector<uint64_t> guns_now; // scratch
 
-	void dress(CanvasItem &picture, const Ref<ShaderMaterial> &material);
-	void undress(uint64_t id);
+	void dress(CanvasItem &picture);
 	void release_guns();
 };
 

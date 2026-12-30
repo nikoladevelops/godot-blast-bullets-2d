@@ -192,7 +192,7 @@ func test_a_picture_with_a_material_of_its_own_keeps_it() -> void:
 	factory.give_status(sprite, BulletStatus2D.create_preset(BulletStatus2D.PRESET_BURNING))
 	await idle(5)
 	assert_same(sprite.material, own, "untouched")
-	expect_warning("Painted", "", "material")
+	expect_warning_sequence([], "painted on top of it (test_own_materials)")
 
 
 func test_a_status_stands_still_with_the_world() -> void:

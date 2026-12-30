@@ -9,7 +9,7 @@ bullets (`src/combat/volley_statuses2d.hpp`, `src/bullet_volley/bullet_volley2d_
 | Whom | `combat/bullet_hurtbox2d.*`, `hurtbox_properties2d.inc` | `BulletHurtbox2D` (an Area2D): health, flash, touching, death, health bar (canvas items). Every way to lose health ends in `hurt`. Its circle is a shape owner without a node; CollisionShape2D children replace it. `draws_itself`, `run_character`, `on_hurt` / `on_died` / `on_revived` are there for characters built on it |
 | Statuses | `combat/bullet_status2d.*`, `status_properties2d.inc`, `status_presets2d.*`, `status_surfaces2d.inc` | the resource, 18 presets; a new surface = a row in `status_surfaces2d.inc` + `bb_surface_<id>` in `status_shader2d.cpp` |
 | Who has which | `combat/status_stack2d.*` | `StatusStack2D`: plain data and time, no user code: `add`, `advance` (gives back damage, bursts, ended ones), products of the scales |
-| How it looks | `combat/status_paint2d.*`, `status_shader2d.*`, `status_carrier2d.*` | one `ShaderMaterial` per carrier, up to 8 surfaces, put on the pictures below the body. A picture with a material of its own is left alone (one warning). `slow_guns` sets `PatternSpawner2D::status_fire_rate` |
+| How it looks | `combat/status_paint2d.*`, `status_shader2d.*`, `status_carrier2d.*`, `painted_pictures2d.*` | one `ShaderMaterial` per carrier, up to 8 surfaces, put on the pictures below the body by `painted_pictures2d.*` (three ways, below). `slow_guns` sets `PatternSpawner2D::status_fire_rate` |
 | Explosions | `combat/bullet_explosion2d.*`, `explosion_properties2d.inc`, `explosion_presets2d.*`, `look/look_presets_explosions2d.cpp` | the resource, 20 presets made of `LookBurst2D`s (`delay_sec`, `offset`, `scatter` in explosion sizes) |
 | Pass | `factory/bullet_factory2d_combat.cpp`, `combat/combat_queue2d.hpp` | `set_off` throws the picture at once (no physics, no hits), everything else waits in `CombatQueue2D` for `flush_combat` (after the clash pass, before splits). What goes off in it waits for the next sweep: no endless chain. `find_targets_in_circle`: exact distances through `ShapeFootprint2D`, nearest first, then the older id |
 | Any node | `BulletFactory2D.give_status` | `WornStatuses2D` per node; its damage is only told (`status_damage`) |
@@ -66,6 +66,24 @@ Rules and facts:
 - A dead hurtbox carries `_blast_was_monitorable` as meta, so that a copy of it
   (duplicate, PackedScene) can be hit again.
 
+- `PaintedPictures2D`: one entry per picture, whoever paints it; the last
+  painter is seen. WAY_MATERIAL: no material of its own, it wears ours.
+  WAY_SHADER: its shader has the uniform `bb_mid` (it includes
+  `shaders/status_surface.gdshaderinc`): 9 `instance uniform`s per canvas item,
+  set through the RenderingServer (the material may be shared by every enemy,
+  so nothing is written into it; Godot allows 16 per shader, so 4 surfaces,
+  packed in pairs of 12 bits). WAY_OVERLAY: a canvas item below the sprite's
+  children draws the same rectangle again with `bb_over` on; `follow` keeps it
+  on the frame that is drawn (`frame_pre_draw`, only while one exists). It
+  solves for the color that gives the same result over the texture's own colors.
+- The include is written from `status_shader2d.cpp`: after a change there build,
+  then `tools/update_shaders.py` (a test compares). Traps: a uniform group named
+  like a macro makes Godot drop the whole include ("Unknown character #");
+  `get_shader_uniform_list` leaves out samplers that have a default texture.
+- `tools/showcase/status_own_materials.gd` (window, both renderers) measures
+  every preset against the plain sprite: include within 0.2 of 255 (Glitch 9:
+  it cannot read the picture beside the spot), on top within 1.2 (Ghost, Acid
+  and Glitch more: nothing on top makes what is below transparent).
 - Flying shells (`combat/status_shells2d.*`): the factory connects to
   `frame_pre_draw` while armed. Shared FXShard2D batches use status id and
   serial, canvas settings and visible stack depth (opposite orders can coexist).

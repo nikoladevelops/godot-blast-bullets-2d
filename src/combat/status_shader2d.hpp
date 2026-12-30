@@ -17,4 +17,12 @@ inline constexpr int STATUS_LAYERS2D = 8;
 // (`vec4 status_surface(vec4 color, vec2 spot, float time, float amount)`).
 godot::String status_shader_code2d(bool shell, const std::vector<godot::String> &own);
 
+// The include file for shaders of the user's own: `bb_status(COLOR, UV)`. The
+// shipped shaders/status_surface.gdshaderinc is exactly this text.
+godot::String status_include_code2d();
+// What it reads per canvas item (CachedStringNames2D::status_instance): a head, then two
+// vectors for each of the newest STATUS_INSTANCE_LAYERS2D statuses.
+inline constexpr int STATUS_INSTANCE_LAYERS2D = 4;
+inline constexpr int STATUS_INSTANCE_VECTORS2D = 1 + 2 * STATUS_INSTANCE_LAYERS2D;
+
 } // namespace BlastBullets2D

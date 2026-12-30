@@ -2,6 +2,7 @@
 
 #include "combat/bullet_explosion2d.hpp"
 #include "combat/status_presets2d.hpp"
+#include "combat/status_shader2d.hpp"
 #include "core/fingerprint2d.hpp"
 #include "core/property_table2d.hpp"
 #include "data/bullet_split_data2d.hpp"
@@ -173,6 +174,7 @@ void BulletStatus2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("apply_preset", "preset"), &BulletStatus2D::apply_preset);
 	ClassDB::bind_method(D_METHOD("get_matching_preset"), &BulletStatus2D::get_matching_preset);
 	ClassDB::bind_static_method("BulletStatus2D", D_METHOD("create_preset", "preset"), &BulletStatus2D::create_preset);
+	ClassDB::bind_static_method("BulletStatus2D", D_METHOD("debug_get_shader_include"), &status_include_code2d);
 	ClassDB::bind_static_method("BulletStatus2D", D_METHOD("get_preset_names"), &BulletStatus2D::get_preset_names);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "preset", PROPERTY_HINT_ENUM, StatusPresets2D::menu_hint(), PROPERTY_USAGE_EDITOR), "apply_preset", "get_matching_preset");
 #include "core/property_table_binds2d.inc"

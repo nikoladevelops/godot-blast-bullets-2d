@@ -1,5 +1,6 @@
 #include "combat/bullet_hurtbox2d.hpp"
 
+#include "combat/painted_pictures2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/node_scan2d.hpp"
@@ -945,6 +946,10 @@ Dictionary BulletHurtbox2D::debug_get_preview() const {
 	return info;
 }
 
+Array BulletHurtbox2D::debug_get_paint() const {
+	return PaintedPictures2D::describe(carrier.get_painter());
+}
+
 Dictionary BulletHurtbox2D::debug_get_health_bar() const {
 	Dictionary info;
 	info["drawn"] = bar.is_valid();
@@ -989,6 +994,7 @@ void BulletHurtbox2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("debug_get_preview"), &BulletHurtbox2D::debug_get_preview);
 	ClassDB::bind_method(D_METHOD("debug_get_health_bar"), &BulletHurtbox2D::debug_get_health_bar);
 	ClassDB::bind_method(D_METHOD("debug_get_painted_count"), &BulletHurtbox2D::debug_get_painted_count);
+	ClassDB::bind_method(D_METHOD("debug_get_paint"), &BulletHurtbox2D::debug_get_paint);
 
 	const PropertyInfo source(Variant::OBJECT, "source", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT, "Object");
 	const PropertyInfo status(Variant::OBJECT, "status", PROPERTY_HINT_RESOURCE_TYPE, "BulletStatus2D");

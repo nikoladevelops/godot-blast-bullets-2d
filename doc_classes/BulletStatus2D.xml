@@ -15,7 +15,18 @@
 		burning.duration_sec = 6.0
 		$BulletSpawner2D.spawn_data.hit_statuses = [burning]
 		[/codeblock]
-		Statuses run on the time of the bullet world: they slow down and stop with [member BulletFactory2D.time_scale]. Sprites with a material of their own keep it: the surface isn't painted there (one warning), everything else works. Up to 8 surfaces show at once.
+		Statuses run on the time of the bullet world: they slow down and stop with [member BulletFactory2D.time_scale]. Up to 8 surfaces show at once.
+		[b]Sprites with a material of their own[/b] keep it. A [Sprite2D], an [AnimatedSprite2D] or a [MeshInstance2D] gets the surface (and the flash of a hit) as a second picture on top. It follows frames, flips and offsets, but not what the shader does to the shape, and it can't make the sprite transparent (Ghost, Acid, Dissolve). Anything else is left unpainted, with one warning. For all of it, let the shader paint: two lines, for every [CanvasItem], and enemies may go on sharing the material.
+		[codeblock lang=text]
+		shader_type canvas_item;
+		#include "res://addons/blastbullets2d/shaders/status_surface.gdshaderinc"
+
+		void fragment() {
+		    // ... your own effects ...
+		    COLOR = bb_status(COLOR, UV); // last
+		}
+		[/codeblock]
+		It costs one comparison while there is nothing to paint. It shows the 4 newest surfaces, an [constant SURFACE_OWN_SHADER] as a tint, and takes 9 of the 16 [code]instance uniform[/code]s Godot allows in a shader.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -25,6 +36,12 @@
 			<param index="0" name="preset" type="int" enum="BulletStatus2D.Preset" />
 			<description>
 				Makes a new status that is already set up as [param preset]. [code]null[/code] and an error for [constant PRESET_CUSTOM] or an unknown number.
+			</description>
+		</method>
+		<method name="debug_get_shader_include" qualifiers="static">
+			<return type="String" />
+			<description>
+				The text of [code]shaders/status_surface.gdshaderinc[/code] as this build of the plugin writes it, for tests and tools.
 			</description>
 		</method>
 		<method name="get_preset_names" qualifiers="static">

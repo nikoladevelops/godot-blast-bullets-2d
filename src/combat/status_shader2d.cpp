@@ -21,7 +21,7 @@ namespace BlastBullets2D {
 
 namespace {
 
-const char *const HEAD = R"glsl(
+const char *const UNIFORMS = R"glsl(
 #ifdef BB_SHELL
 uniform int bb_kind;
 uniform vec4 bb_color;
@@ -36,6 +36,11 @@ uniform vec4 bb_state[BB_LAYERS];     // how far it has spread 0..1, size in px,
 #endif
 uniform sampler2D bb_noise : filter_linear_mipmap, repeat_enable;
 uniform vec4 bb_flash = vec4(0.0);     // of a hit: laid over everything
+uniform bool bb_over = false;          // a second picture on top of the real one: only the paint
+)glsl";
+
+// Between sRGB and what the viewport wants.
+const char *const TRANSFER = R"glsl(
 // Surfaces, including their literal colors and custom functions, are authored
 // in sRGB. Godot converts source_color to linear only for linear viewports.
 // A mid-grey reference follows that choice even across live HDR changes.
@@ -57,6 +62,9 @@ vec3 bb_output(vec3 c, float alpha) {
 	return linear / coverage + max(c - 1.0, vec3(0.0));
 }
 
+)glsl";
+
+const char *const PASSED_ON = R"glsl(
 varying vec2 bb_px;
 #ifdef BB_SHELL
 varying flat float bb_opacity;
@@ -75,6 +83,9 @@ vec2 look_turned(vec2 v, float angle) {
 	return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
 }
 
+)glsl";
+
+const char *const SURFACES = R"glsl(
 struct BbSpot {
 	vec2 p;       // px / size
 	vec2 px;
@@ -365,27 +376,29 @@ float bb_spread(vec2 p, float seed, float spread) {
 	return smoothstep(0.0, 0.12, spread * 1.3 - clamp((patch - 0.5) * 1.7 + 0.5, 0.0, 1.0) - 0.02);
 }
 
-BbSpot bb_spot_of(int k, vec2 px, vec2 uv, float edge, vec3 color, float spread, float clock, float seed) {
+// `state`: how far it has spread, its size in px, its clock, its number.
+BbSpot bb_spot_of(vec4 first, vec4 second, vec4 state, vec2 px, vec2 uv, float edge, vec3 color) {
 	BbSpot at;
 	at.px = px;
-	#ifdef BB_SHELL
-	at.p = px / bb_size;
-	at.glow = bb_other.a;
-	at.a = bb_color.rgb;
-	at.b = bb_other.rgb;
-#else
-	at.p = px / bb_state[k].y;
-	at.glow = bb_second[k].a;
-	at.a = bb_first[k].rgb;
-	at.b = bb_second[k].rgb;
-#endif
+	at.p = px / state.y;
+	at.glow = second.a;
+	at.a = first.rgb;
+	at.b = second.rgb;
 	at.uv = uv;
-	at.time = clock;
-	at.seed = seed;
+	at.time = state.z;
+	at.seed = state.w;
 	at.edge = edge;
 	at.light = clamp(dot(color, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
-	at.spread = spread;
+	at.spread = state.x;
 	return at;
+}
+
+// How much of a surface is seen at this spot.
+float bb_weight(int what, BbSpot at, float strength) {
+	// These spread in a way of their own.
+	bool whole = what == 17 || what == 14 || what == 15 || what == 13;
+	float there = whole ? (what == 17 ? 1.0 : at.spread) : bb_spread(at.p, at.seed, at.spread);
+	return there * strength;
 }
 )glsl";
 
@@ -400,6 +413,7 @@ void fragment() {
 	vec2 uv = (UV - region.xy) / span;
 	vec4 unpainted = vec4(bb_display(COLOR.rgb), COLOR.a);
 	vec4 color = unpainted;
+	vec4 over = vec4(0.0); // the paint alone, premultiplied
 	float keep = 1.0;
 	float solid = texture(TEXTURE, UV).a;
 	// The outline: how much of a small ring around this spot is empty.
@@ -413,8 +427,7 @@ void fragment() {
 	float edge = smoothstep(0.05, 0.6, empty / 8.0) * solid;
 	for (int k = 0; k < bb_count; k++) {
 		int what = bb_what[k];
-		float spread = bb_state[k].x;
-		BbSpot at = bb_spot_of(k, bb_px, uv, edge, color.rgb, spread, bb_state[k].z, bb_state[k].w);
+		BbSpot at = bb_spot_of(bb_first[k], bb_second[k], bb_state[k], bb_px, uv, edge, color.rgb);
 		vec4 painted;
 		if (what == 15) {
 			vec2 push = bb_glitch_push(at);
@@ -430,20 +443,42 @@ void fragment() {
 		} else {
 			painted = bb_surface(what, color, at);
 		}
-		// These spread in a way of their own.
-		bool whole = what == 17 || what == 14 || what == 15 || what == 13;
-		float there = whole ? (what == 17 ? 1.0 : spread) : bb_spread(at.p, at.seed, spread);
-		float weight = there * bb_first[k].a;
+		float weight = bb_weight(what, at, bb_first[k].a);
 		keep *= 1.0 - weight;
 		color = mix(color, painted, weight);
+		over = mix(over, vec4(painted.rgb * painted.a, painted.a), weight);
 	}
-	color.rgb = mix(color.rgb, bb_flash.rgb, bb_flash.a);
-	keep *= 1.0 - bb_flash.a;
-	// Only the painted share should pay the transfer's adjustment for
-	// coverage and HDR highlights. Leave untouched pixels bit exact.
-	if (keep < 1.0) {
-		vec3 correction = COLOR.rgb - bb_output(unpainted.rgb, unpainted.a);
-		COLOR = vec4(bb_output(color.rgb, color.a) + keep * correction, color.a);
+	if (bb_over) {
+		over = mix(over, vec4(bb_flash.rgb * color.a, color.a), bb_flash.a);
+		// What has to be blended over the picture below (taken for the texture's
+		// own colors) so that the result is what the paint itself would give:
+		// also in linear light, and where it glows brighter than the screen.
+		float solid_here = max(COLOR.a, 0.001);
+		float share = min(over.a / solid_here, 1.0);
+		vec3 want = unpainted.rgb * (1.0 - share) + over.rgb / solid_here;
+		vec3 paint = vec3(0.0);
+		if (share > 0.002) {
+			if (bb_mid.r > 0.4) {
+				want = min(want, vec3(1.0));
+				vec3 needed = (want - unpainted.rgb) / max(vec3(1.0) - unpainted.rgb, vec3(0.001));
+				share = clamp(max(share, max(needed.r, max(needed.g, needed.b))), 0.0, 1.0);
+				paint = (want - unpainted.rgb * (1.0 - share)) / share;
+			} else {
+				paint = (bb_output(want, 1.0) - COLOR.rgb * (1.0 - share)) / share;
+			}
+			COLOR = vec4(max(paint, vec3(0.0)), share * COLOR.a);
+		} else {
+			COLOR = vec4(0.0);
+		}
+	} else {
+		color.rgb = mix(color.rgb, bb_flash.rgb, bb_flash.a);
+		keep *= 1.0 - bb_flash.a;
+		// Only the painted share should pay the transfer's adjustment for
+		// coverage and HDR highlights. Leave untouched pixels bit exact.
+		if (keep < 1.0) {
+			vec3 correction = COLOR.rgb - bb_output(unpainted.rgb, unpainted.a);
+			COLOR = vec4(bb_output(color.rgb, color.a) + keep * correction, color.a);
+		}
 	}
 }
 )glsl";
@@ -498,7 +533,7 @@ void fragment() {
 	vec3 a = bb_color.rgb;
 	vec3 b = bb_other.rgb;
 	vec4 base = vec4(mix(b, a, 0.55 - way.y * 0.21), 1.0);
-	BbSpot at = bb_spot_of(0, bb_px, way * 0.5 + 0.5, edge, base.rgb, spread, clock, seed);
+	BbSpot at = bb_spot_of(bb_color, bb_other, vec4(spread, bb_size, clock, seed), bb_px, way * 0.5 + 0.5, edge, base.rgb);
 	vec4 painted = bb_surface(bb_kind, base, at);
 	float veil = bb_kind == 7 || bb_kind == 6 || bb_kind == 18 ? 0.82 : (bb_kind == 5 || bb_kind == 11 || bb_kind == 19 ? 0.09 : 0.36);
 	float shine = clamp(max(painted.r, max(painted.g, painted.b)) - max(a.r, max(a.g, a.b)), 0.0, 1.0);
@@ -523,7 +558,99 @@ void fragment() {
 }
 )glsl";
 
+// For shaders of the user's own. Everything of the status comes per canvas item
+// (enemies share their material), so it is packed: Godot allows 16 such vectors
+// in a shader. TEXTURE can't be handed to a function, so a macro reads it. (A
+// uniform group must not be named like a macro: Godot then drops the include.)
+const char *const INCLUDE_HEAD = R"glsl(// Statuses and hit flashes of BlastBullets2D (BulletHurtbox2D, BulletFactory2D.give_status)
+// for a canvas_item shader of your own: include this file at the top,
+//     #include "res://addons/blastbullets2d/shaders/status_surface.gdshaderinc"
+// and end fragment() with
+//     COLOR = bb_status(COLOR, UV);
+// Written by tools/update_shaders.py from src/combat/status_shader2d.cpp: do not edit.
+#ifndef BB_STATUS_SURFACE
+#define BB_STATUS_SURFACE
+#define BB_OWN 0
+group_uniforms status_surface;
+instance uniform vec4 bb_status_head = vec4(0.0); // the flash in pairs, how many there are
+instance uniform vec4 bb_status_a0 = vec4(0.0); // both colors, strength and glow in pairs
+instance uniform vec4 bb_status_b0 = vec4(0.0); // surface * 2 + spread, size in px, clock, number
+instance uniform vec4 bb_status_a1 = vec4(0.0);
+instance uniform vec4 bb_status_b1 = vec4(0.0);
+instance uniform vec4 bb_status_a2 = vec4(0.0);
+instance uniform vec4 bb_status_b2 = vec4(0.0);
+instance uniform vec4 bb_status_a3 = vec4(0.0);
+instance uniform vec4 bb_status_b3 = vec4(0.0);
+uniform sampler2D bb_noise : filter_linear_mipmap, repeat_enable;
+uniform vec4 bb_mid : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+group_uniforms;
+)glsl";
+
+const char *const INCLUDE_PAINT = R"glsl(
+// Two numbers of 12 bits each (0 to 16) in every float.
+vec4 bb_pairs(vec2 packed) {
+	vec2 high = floor(packed / 4096.0);
+	vec2 low = packed - high * 4096.0;
+	return vec4(high.x, low.x, high.y, low.y) / 256.0;
+}
+
+vec4 bb_status_paint(vec4 given, vec2 uv, vec4 region, vec2 pixel, vec4 ring_a, vec4 ring_b) {
+	vec2 span = max(abs(region.zw), vec2(0.000001));
+	vec2 spot = (uv - region.xy) / span;
+	vec2 px = (spot - 0.5) * span / max(pixel, vec2(0.000001));
+	vec4 unpainted = vec4(bb_display(given.rgb), given.a);
+	vec4 color = unpainted;
+	float keep = 1.0;
+	float empty = 0.0;
+	for (int k = 0; k < 8; k++) {
+		float turn = 0.7853982 * float(k);
+		vec2 near = spot + vec2(cos(turn), sin(turn)) * 0.035;
+		vec2 inside = step(vec2(0.0), near) * step(near, vec2(1.0));
+		empty += 1.0 - (k < 4 ? ring_a[k] : ring_b[k - 4]) * inside.x * inside.y;
+	}
+	float edge = smoothstep(0.05, 0.6, empty / 8.0) * clamp(given.a, 0.0, 1.0);
+	int count = int(bb_status_head.z);
+	for (int k = 0; k < count; k++) {
+		vec4 a = k == 0 ? bb_status_a0 : (k == 1 ? bb_status_a1 : (k == 2 ? bb_status_a2 : bb_status_a3));
+		vec4 b = k == 0 ? bb_status_b0 : (k == 1 ? bb_status_b1 : (k == 2 ? bb_status_b2 : bb_status_b3));
+		vec4 first = bb_pairs(a.xy);
+		vec4 second = bb_pairs(a.zw);
+		int what = int(floor(b.x * 0.5));
+		b.x -= 2.0 * float(what);
+		BbSpot at = bb_spot_of(first, second, b, px, spot, edge, color.rgb);
+		vec4 painted = what == 15 ? bb_glitch(at, color, color, color) : bb_surface(what, color, at);
+		float weight = bb_weight(what, at, first.a);
+		keep *= 1.0 - weight;
+		color = mix(color, painted, weight);
+	}
+	vec4 flash = bb_pairs(bb_status_head.xy);
+	color.rgb = mix(color.rgb, flash.rgb, flash.a);
+	keep *= 1.0 - flash.a;
+	vec3 correction = given.rgb - bb_output(unpainted.rgb, unpainted.a);
+	return keep < 1.0 ? vec4(bb_output(color.rgb, color.a) + keep * correction, color.a) : given;
+}
+
+#define BB_SPAN max(abs(REGION_RECT.zw), vec2(0.000001))
+#define BB_NEAR(uv, x, y) texture(TEXTURE, REGION_RECT.xy + clamp((uv - REGION_RECT.xy) / BB_SPAN + vec2(x, y), vec2(0.0), vec2(1.0)) * BB_SPAN).a
+#define BB_RING_A(uv) vec4(BB_NEAR(uv, 0.035, 0.0), BB_NEAR(uv, 0.02475, 0.02475), BB_NEAR(uv, 0.0, 0.035), BB_NEAR(uv, -0.02475, 0.02475))
+#define BB_RING_B(uv) vec4(BB_NEAR(uv, -0.035, 0.0), BB_NEAR(uv, -0.02475, -0.02475), BB_NEAR(uv, 0.0, -0.035), BB_NEAR(uv, 0.02475, -0.02475))
+#define bb_status(color, uv) (bb_status_head.z > 0.0 ? bb_status_paint(color, uv, REGION_RECT, TEXTURE_PIXEL_SIZE, BB_RING_A(uv), BB_RING_B(uv)) : (color))
+#endif
+)glsl";
+
 } // namespace
+
+String status_include_code2d() {
+	String transfer = TRANSFER;
+	const int64_t from = transfer.find("uniform vec4 bb_mid"); // (up in the group)
+	transfer = transfer.substr(0, from) + transfer.substr(transfer.find("\n", from) + 1);
+	String code = INCLUDE_HEAD;
+	code += transfer;
+	for (const char *part : { SURFACES, GLITCH, CHOOSE, INCLUDE_PAINT }) {
+		code += part;
+	}
+	return code;
+}
 
 String status_shader_code2d(bool shell, const std::vector<String> &own) {
 	String code = "shader_type canvas_item;\nrender_mode unshaded;\n";
@@ -534,7 +661,10 @@ String status_shader_code2d(bool shell, const std::vector<String> &own) {
 		code = code.replace("render_mode unshaded;\n", ""); // lights fall on what has a status like on everything else
 	}
 	String rest = String(CHOOSE) + (shell ? AS_SHELL : ON_PICTURE);
-	const String head = String(HEAD) + (shell ? "" : GLITCH);
+	String head = UNIFORMS;
+	for (const char *part : { TRANSFER, PASSED_ON, SURFACES, shell ? "" : GLITCH }) {
+		head += part;
+	}
 	if (!own.empty()) {
 		const String users = status_own_code_text2d(own, rest);
 		return code + head + users + rest;
