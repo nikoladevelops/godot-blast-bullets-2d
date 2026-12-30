@@ -6,28 +6,42 @@ signal build_pressed(kind: String)
 signal upgrade_pressed
 signal sell_pressed
 
+const BUILD_BUTTON := preload("res://examples/games/neon_bastion/ui/build_button.tscn")
+
+var _upgrade_cost := 0
 @onready var _text: Label = $Lines/Text
-@onready var _buttons: HBoxContainer = $Lines/Buttons
+@onready var _towers: HBoxContainer = $Lines/Towers
+@onready var _actions: HBoxContainer = $Lines/Actions
+@onready var _upgrade: Button = $Lines/Actions/Upgrade
+@onready var _sell: Button = $Lines/Actions/Sell
 
 
 ## The towers a free pad can get: entries {kind, name, cost, about, icon}.
 func show_build_choices(catalog: Array[Dictionary], gold: int) -> void:
-	_clear()
-	_text.text = "Build a tower"
+	for button in buttons():
+		_towers.remove_child(button)
+		button.queue_free()
 	for entry in catalog:
-		var icon: Texture2D = entry.get("icon", null)
-		var button := _add_button("%s   %d" % [entry.name, entry.cost], entry.cost, build_pressed.emit.bind(entry.kind), icon)
-		button.tooltip_text = entry.about
+		var button := BUILD_BUTTON.instantiate()
+		_towers.add_child(button)
+		button.setup(entry)
+		button.pressed.connect(build_pressed.emit.bind(entry.kind))
+	_text.text = "Build a tower"
+	_towers.show()
+	_actions.hide()
 	update_gold(gold)
 	show()
 
 
 func show_tower(tower: Node2D, gold: int) -> void:
-	_clear()
 	_text.text = "%s  tier %d      damage %d   every %.2f s   range %d" % [tower.display_name, tower.tier, tower.damage[tower.tier - 1], tower.interval[tower.tier - 1], tower.range_px]
-	if tower.tier < 3:
-		_add_button("Upgrade   %d" % tower.upgrade_cost(), tower.upgrade_cost(), upgrade_pressed.emit)
-	_add_button("Sell   +%d" % tower.sell_value(), 0, sell_pressed.emit)
+	_upgrade.visible = tower.tier < 3
+	if _upgrade.visible:
+		_upgrade_cost = tower.upgrade_cost()
+		_upgrade.text = "Upgrade   %d" % _upgrade_cost
+	_sell.text = "Sell   +%d" % tower.sell_value()
+	_towers.hide()
+	_actions.show()
 	update_gold(gold)
 	show()
 
@@ -35,30 +49,19 @@ func show_tower(tower: Node2D, gold: int) -> void:
 ## Prices may have become affordable: the buttons change in place
 ## (rebuilding them would swallow a click that is half way through).
 func update_gold(gold: int) -> void:
-	for button: Button in _buttons.get_children():
-		button.disabled = gold < int(button.get_meta(&"cost"))
+	for button in buttons():
+		button.update_gold(gold)
+	_upgrade.disabled = gold < _upgrade_cost
 
 
+## The buttons of the towers one can build.
 func buttons() -> Array[Node]:
-	return _buttons.get_children()
+	return _towers.get_children()
 
 
-func _clear() -> void:
-	for button in _buttons.get_children():
-		_buttons.remove_child(button)
-		button.queue_free()
+func _on_upgrade_pressed() -> void:
+	upgrade_pressed.emit()
 
 
-func _add_button(text: String, cost: int, action: Callable, icon: Texture2D = null) -> Button:
-	var button := Button.new()
-	button.text = text
-	if icon != null:
-		button.icon = icon
-		button.add_theme_constant_override(&"icon_max_width", 30)
-		button.add_theme_constant_override(&"h_separation", 8)
-		button.custom_minimum_size = Vector2(0, 42)
-	button.focus_mode = Control.FOCUS_NONE
-	button.set_meta(&"cost", cost)
-	button.pressed.connect(action)
-	_buttons.add_child(button)
-	return button
+func _on_sell_pressed() -> void:
+	sell_pressed.emit()

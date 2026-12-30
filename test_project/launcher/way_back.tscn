@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bci6l73hkbl6"]
+
+[ext_resource type="Script" uid="uid://dil0b8w1xkp5" path="res://launcher/way_back.gd" id="1"]
+
+[node name="WayBack" type="Node"]
+script = ExtResource("1")

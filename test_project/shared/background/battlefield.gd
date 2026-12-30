@@ -1,10 +1,7 @@
 extends CanvasLayer
 ## The battlefield floor behind everything: tracks the active Camera2D,
 ## supports stationary boards (Neon Bastion) or slow scrolling with subtle outer-margin
-## props (Void Runner, Starfall).
-
-const PROP_CRATER := preload("res://shared/art/background/prop_crater.png")
-const PROP_SANDBAGS := preload("res://shared/art/background/prop_sandbags.png")
+## props (Void Runner, Starfall): the sprites below EdgeProps.
 
 ## Scroll velocity in px/sec. Zero for stationary boards; negative Y scrolls downward.
 @export var drift := Vector2.ZERO
@@ -12,74 +9,30 @@ const PROP_SANDBAGS := preload("res://shared/art/background/prop_sandbags.png")
 @export var floor_scale := 1.0
 ## Which piece of the ground this scene shows.
 @export var floor_offset := Vector2.ZERO
-## When true, places low-contrast craters and sandbags strictly in the outer left/right margins.
+## When true, low-contrast craters and sandbags lie in the outer left/right margins.
 @export var show_edge_props := false
 ## Opacity of the outer-margin props so they never compete with gameplay.
 @export_range(0.0, 1.0) var prop_opacity := 0.42
 
 var _scroll := Vector2.ZERO
-var _props: Array[Dictionary] = []
-@onready var _rect: ColorRect = $Backdrop
+@onready var _floor: ShaderMaterial = $Backdrop.material
 @onready var _edge_props: Node2D = $EdgeProps
 
 
 func _ready() -> void:
-	var mat := _rect.material as ShaderMaterial
-	mat.set_shader_parameter(&"floor_scale", floor_scale)
-	if show_edge_props:
-		_build_edge_props()
+	_floor.set_shader_parameter(&"floor_scale", floor_scale)
+	_edge_props.visible = show_edge_props
+	_edge_props.modulate.a = prop_opacity
+	_edge_props.spread(get_viewport().get_visible_rect().size)
 
 
 func _process(delta: float) -> void:
 	_scroll += drift * delta
-	var view := get_viewport()
-	var canvas := view.get_canvas_transform()
-	var size := view.get_visible_rect().size
-	var zoom := canvas.get_scale().x
-	var mat := _rect.material as ShaderMaterial
-	mat.set_shader_parameter(&"rect_size", size)
-	mat.set_shader_parameter(&"camera_zoom", zoom)
-	mat.set_shader_parameter(&"camera_center", canvas.affine_inverse() * (size * 0.5))
-	mat.set_shader_parameter(&"scroll_offset", _scroll + floor_offset)
-	if not _props.is_empty():
-		_update_edge_props(delta, size)
-
-
-func _build_edge_props() -> void:
-	# Props sit strictly at the extreme left/right margins (partially off-edge)
-	# so the center fighting arena stays completely clean.
-	var specs: Array[Dictionary] = [
-		{tex = PROP_CRATER, side = -1, x_inset = -14.0, y_frac = 0.22, rot = -0.14, scale = 0.42},
-		{tex = PROP_CRATER, side = 1, x_inset = -18.0, y_frac = 0.34, rot = 0.25, scale = 0.46},
-		{tex = PROP_SANDBAGS, side = -1, x_inset = 22.0, y_frac = 0.78, rot = 1.54, scale = 0.44},
-		{tex = PROP_CRATER, side = -1, x_inset = -26.0, y_frac = 1.18, rot = -0.4, scale = 0.36},
-		{tex = PROP_CRATER, side = 1, x_inset = -18.0, y_frac = 0.92, rot = 0.18, scale = 0.38},
-	]
+	var canvas := get_viewport().get_canvas_transform()
 	var size := get_viewport().get_visible_rect().size
-	var span_y := maxf(size.y, 648.0) + 320.0
-	for spec in specs:
-		var sprite := Sprite2D.new()
-		sprite.texture = spec.tex as Texture2D
-		sprite.rotation = float(spec.rot)
-		sprite.scale = Vector2.ONE * float(spec.scale)
-		sprite.modulate = Color(0.82, 0.84, 0.88, prop_opacity)
-		var x := float(spec.x_inset) if int(spec.side) < 0 else size.x - float(spec.x_inset)
-		var y := fposmod(float(spec.y_frac) * span_y, span_y) - 160.0
-		sprite.position = Vector2(x, y)
-		_edge_props.add_child(sprite)
-		_props.append({node = sprite, side = int(spec.side), x_inset = float(spec.x_inset)})
-
-
-func _update_edge_props(delta: float, size: Vector2) -> void:
-	var pad := 180.0
-	var span_y := size.y + pad * 2.0
-	var step_y := -drift.y * delta
-	for entry in _props:
-		var sprite: Sprite2D = entry.node
-		var x := float(entry.x_inset) if int(entry.side) < 0 else size.x - float(entry.x_inset)
-		var y := sprite.position.y + step_y
-		if step_y > 0.0 and y > size.y + pad:
-			y -= span_y
-		elif step_y < 0.0 and y < -pad:
-			y += span_y
-		sprite.position = Vector2(x, y)
+	_floor.set_shader_parameter(&"rect_size", size)
+	_floor.set_shader_parameter(&"camera_zoom", canvas.get_scale().x)
+	_floor.set_shader_parameter(&"camera_center", canvas.affine_inverse() * (size * 0.5))
+	_floor.set_shader_parameter(&"scroll_offset", _scroll + floor_offset)
+	if show_edge_props:
+		_edge_props.scroll(-drift.y * delta, size)

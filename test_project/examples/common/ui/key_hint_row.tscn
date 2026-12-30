@@ -1,0 +1,5 @@
+[gd_scene format=3 uid="uid://bhwstg1vbuuy"]
+
+[node name="KeyHintRow" type="HBoxContainer"]
+theme_override_constants/separation = 14
+alignment = 2

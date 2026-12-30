@@ -24,7 +24,26 @@ layout_mode = 2
 text = "Build a tower"
 horizontal_alignment = 1
 
-[node name="Buttons" type="HBoxContainer" parent="Lines" unique_id=1888445558]
+[node name="Towers" type="HBoxContainer" parent="Lines"]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
+
+[node name="Actions" type="HBoxContainer" parent="Lines"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Upgrade" type="Button" parent="Lines/Actions"]
+layout_mode = 2
+focus_mode = 0
+text = "Upgrade   50"
+
+[node name="Sell" type="Button" parent="Lines/Actions"]
+layout_mode = 2
+focus_mode = 0
+text = "Sell   +50"
+
+[connection signal="pressed" from="Lines/Actions/Upgrade" to="." method="_on_upgrade_pressed"]
+[connection signal="pressed" from="Lines/Actions/Sell" to="." method="_on_sell_pressed"]

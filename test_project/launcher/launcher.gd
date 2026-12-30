@@ -7,7 +7,7 @@ extends Node2D
 ## The bullets behind the menu are a plain BulletSpawner2D (Backdrop/Spawner)
 ## that hits nothing: a rose pattern, colored from a gradient.
 
-const WAY_BACK := preload("res://launcher/way_back.gd")
+const WAY_BACK := preload("res://launcher/way_back.tscn")
 
 @onready var cards: Array[Node] = find_children("*", "Button", true, false)
 @onready var _click: AudioStreamPlayer = $ClickSound
@@ -28,7 +28,5 @@ func _ready() -> void:
 ## Opens a scene of the list (the cards call it).
 func open(scene: String) -> void:
 	if not get_tree().root.has_node(^"WayBack"):
-		var way_back := WAY_BACK.new()
-		way_back.name = "WayBack"
-		get_tree().root.add_child(way_back)
+		get_tree().root.add_child(WAY_BACK.instantiate())
 	get_tree().change_scene_to_file(scene)

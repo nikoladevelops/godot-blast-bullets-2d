@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://b6iihyrcs7lk"]
+
+[ext_resource type="Script" uid="uid://bhcclbpeed05" path="res://examples/games/neon_bastion/ui/build_button.gd" id="1"]
+
+[node name="BuildButton" type="Button"]
+custom_minimum_size = Vector2(0, 42)
+focus_mode = 0
+theme_override_constants/h_separation = 8
+theme_override_constants/icon_max_width = 30
+text = "Tower   50"
+script = ExtResource("1")

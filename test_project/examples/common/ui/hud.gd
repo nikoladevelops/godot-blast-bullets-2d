@@ -9,10 +9,11 @@ extends CanvasLayer
 const COUNTER := preload("res://examples/common/ui/hud_counter.tscn")
 const BAR := preload("res://examples/common/ui/hud_bar.tscn")
 const BANNER := preload("res://examples/common/ui/banner.tscn")
+const KEY_HINT := preload("res://examples/common/ui/key_hint.tscn")
+const KEY_HINT_ROW := preload("res://examples/common/ui/key_hint_row.tscn")
 const WEAPON_SLOT := preload("res://examples/common/ui/weapon_slot.tscn")
 
-## The keys in the hint bar, and the two bars.
-const KEY_COLOR := Color(0.55, 0.8, 0.93)
+## The two bars.
 const PLAYER_COLOR := Color(0.3, 0.53, 0.68)
 const ENEMY_COLOR := Color(0.77, 0.23, 0.18)
 
@@ -52,27 +53,14 @@ func set_hint(text: String) -> void:
 		_hints.remove_child(old)
 		old.queue_free()
 	for line in text.split("\n", false):
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_END
-		row.add_theme_constant_override(&"separation", 14)
-		for control in line.split("   ", false):
-			row.add_child(_hint_pair(control.strip_edges().split("  ", false, 1)))
+		var row := KEY_HINT_ROW.instantiate()
 		_hints.add_child(row)
+		for control in line.split("   ", false):
+			var words := control.strip_edges().split("  ", false, 1)
+			var hint := KEY_HINT.instantiate()
+			row.add_child(hint)
+			hint.setup(words[0].strip_edges() if words.size() > 1 else "", words[-1].strip_edges() if not words.is_empty() else "")
 	_hint_panel.visible = text != ""
-
-
-func _hint_pair(words: PackedStringArray) -> HBoxContainer:
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override(&"separation", 6)
-	for i in words.size():
-		var label := Label.new()
-		label.text = words[i].strip_edges()
-		label.theme_type_variation = &"HUDLabel"
-		label.add_theme_font_size_override(&"font_size", 16)
-		if i == 0 and words.size() > 1:
-			label.modulate = KEY_COLOR
-		pair.add_child(label)
-	return pair
 
 
 ## One slot per weapon (key 1 = names[0]).
