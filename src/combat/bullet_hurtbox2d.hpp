@@ -196,6 +196,7 @@ protected:
 	StatusSpot2D status_spot() const;
 	// Plays an explosion where it is. `mask`: whom one without a mask hits.
 	void set_off(const Ref<BulletExplosion2D> &explosion, uint32_t mask, uint64_t source_id);
+	void tell_watchers() const;
 
 private:
 	static std::vector<BulletHurtbox2D *> living;
@@ -225,7 +226,6 @@ private:
 	std::vector<HurtboxWatcher2D *> watchers;
 	NodePreview2D preview{ Color(0.4f, 0.9f, 1.0f, 0.7f) };
 
-	void tell_watchers() const;
 	void run_frame(double delta);
 	bool run_statuses(double delta);
 	bool run_touch(double delta);

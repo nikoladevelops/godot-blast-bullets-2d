@@ -357,3 +357,63 @@ func test_resetting_same_hurtbox_path_overrides_watch() -> void:
 	assert_same(bar.get_hurtbox(), b)
 	bar.hurtbox_path = NodePath("../A")
 	assert_same(bar.get_hurtbox(), a, "setting hurtbox_path again overrides watch() even when path is unchanged")
+
+
+func test_auto_placed_bar_follows_picture_and_sprite_scale() -> void:
+	var foe := _foe()
+	foe.position = Vector2(200, 200)
+	foe.body_radius = 20.0
+	var bar := BulletHealthBar.new()
+	bar.size = Vector2(48, 6)
+	foe.add_child(bar)
+	add(foe)
+	await idle(2)
+	var bar_top := func() -> float:
+		return (bar.get_global_transform() * bar.debug_get_state()["place"] * Vector2.ZERO).y
+	assert_almost_eq(bar_top.call(), 200.0 - 34.0, 0.01, "starts above body_radius")
+	var frames := SpriteFrames.new()
+	frames.add_frame(&"default", ImageTexture.create_from_image(Image.create(40, 100, false, Image.FORMAT_RGBA8)))
+	frames.add_animation(&"tall")
+	frames.add_frame(&"tall", ImageTexture.create_from_image(Image.create(40, 200, false, Image.FORMAT_RGBA8)))
+	foe.sprite_frames = frames
+	await idle(2)
+	assert_almost_eq(bar_top.call(), 200.0 - 64.0, 0.01, "moves up when sprite_frames is assigned")
+	foe.sprite_scale = Vector2(0.8, 0.8)
+	await idle(2)
+	assert_almost_eq(bar_top.call(), 200.0 - 54.0, 0.01, "follows sprite_scale without node transform change")
+	foe.animation = &"tall"
+	await idle(2)
+	assert_almost_eq(bar_top.call(), 200.0 - 94.0, 0.01, "follows animation change")
+	foe.sprite_frames = null
+	await idle(2)
+	assert_almost_eq(bar_top.call(), 200.0 - 34.0, 0.01, "returns to body_radius when sprite_frames is cleared")
+
+
+func test_phase_marks_redraw_on_state_threshold_and_list_changes() -> void:
+	var boss := _foe()
+	var s1 := ActorState2D.new()
+	s1.begins_at_once_below_health = 0.5
+	boss.add_child(s1)
+	var bar := BulletHealthBar.new()
+	boss.add_child(bar)
+	add(boss)
+	await idle(2)
+	assert_eq(bar.debug_get_state()["marks"], PackedFloat32Array([0.5]))
+	s1.begins_at_once_below_health = 0.3
+	await idle(2)
+	assert_eq(bar.debug_get_state()["marks"], PackedFloat32Array([0.3]), "threshold edit redraws marks")
+	var s2 := ActorState2D.new()
+	s2.begins_at_once_below_health = 0.7
+	boss.add_child(s2)
+	await idle(2)
+	assert_eq(bar.debug_get_state()["marks"], PackedFloat32Array([0.3, 0.7]), "added state redraws marks")
+	boss.move_child(s2, 0)
+	await idle(2)
+	assert_eq(bar.debug_get_state()["marks"], PackedFloat32Array([0.7, 0.3]), "reordered states redraw marks")
+	boss.remove_child(s2)
+	s2.free()
+	await idle(2)
+	assert_eq(bar.debug_get_state()["marks"], PackedFloat32Array([0.3]), "removed state redraws marks")
+	s1.queue_free()
+	await idle(2)
+	assert_eq(bar.debug_get_state()["marks"], PackedFloat32Array(), "freed state redraws marks")

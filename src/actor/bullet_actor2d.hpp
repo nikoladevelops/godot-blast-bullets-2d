@@ -44,6 +44,7 @@ class BulletActor2D : public BulletCharacter2D {
 	double rest = 0; // of the tick in which a state ended by its duration
 	double dash_from = 0; // state time when a dash got its target: its windup counts from there
 	uint64_t curve_id = 0;
+	uint64_t phase_marks_hash = 14695981039346656037ULL;
 	ActorState2D *state_at(int i) const;
 	ActorState2D *current() const;
 	ActorState2D *named(const StringName &name) const;
@@ -116,6 +117,7 @@ public:
 			++shots;
 		}
 	}
+	void note_state_marks_changed();
 };
 } // namespace BlastBullets2D
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletActor2D::Facing);

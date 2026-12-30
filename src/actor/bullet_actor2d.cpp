@@ -7,6 +7,7 @@
 #include "turret/turret_math2d.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/physics_direct_space_state2d.hpp>
 #include <godot_cpp/classes/physics_server2d.hpp>
@@ -101,6 +102,28 @@ void BulletActor2D::_notification(int what) {
 		}
 		drop();
 		++revision;
+	} else if (what == NOTIFICATION_CHILD_ORDER_CHANGED) {
+		note_state_marks_changed();
+	}
+}
+
+void BulletActor2D::note_state_marks_changed() {
+	if (destroying) {
+		return;
+	}
+	uint64_t hash = 14695981039346656037ULL;
+	for (int i = 0, n = get_child_count(); i < n; ++i) {
+		const ActorState2D *s = state_at(i);
+		const double at = s ? s->get_begins_at_once_below_health() : 0.0;
+		if (at > 0.0 && at < 1.0) {
+			uint64_t bits = 0;
+			std::memcpy(&bits, &at, sizeof(bits));
+			hash = (hash ^ bits) * 1099511628211ULL;
+		}
+	}
+	if (hash != phase_marks_hash) {
+		phase_marks_hash = hash;
+		tell_watchers();
 	}
 }
 

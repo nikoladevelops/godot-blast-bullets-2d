@@ -335,7 +335,7 @@ void BulletHealthBar::repaint() {
 	BulletActor2D *actor = settings.phase_marks ? Object::cast_to<BulletActor2D>(hurtbox) : nullptr;
 	for (int i = 0; actor != nullptr && i < actor->get_child_count(); ++i) {
 		const ActorState2D *state = Object::cast_to<ActorState2D>(actor->get_child(i));
-		const double at = state != nullptr ? state->get_begins_at_once_below_health() : 0.0;
+		const double at = state != nullptr && !state->is_queued_for_deletion() ? state->get_begins_at_once_below_health() : 0.0;
 		if (at > 0.0 && at < 1.0) {
 			marks.push_back((float)at);
 			const real_t x = std::floor(inner.x * (real_t)at);

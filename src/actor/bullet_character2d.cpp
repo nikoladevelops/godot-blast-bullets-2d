@@ -33,6 +33,7 @@ void BulletCharacter2D::set_sprite_scale(const Vector2 &v) {
 		reject_property2d<BulletCharacter2D>("sprite_scale", "must be finite");
 	} else if (assign_if_changed2d(look.sprite_scale, v)) {
 		queue_redraw();
+		tell_watchers();
 	}
 }
 
@@ -118,6 +119,7 @@ void BulletCharacter2D::bake() {
 	std::swap(art, next);
 	clips.swap(baked);
 	play_state();
+	tell_watchers();
 	update_configuration_warnings();
 }
 const SpriteAnim2D *BulletCharacter2D::clip(const StringName &name) const {
