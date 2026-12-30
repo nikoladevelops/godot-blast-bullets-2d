@@ -258,7 +258,7 @@ func test_the_player_gun_example_plays() -> void:
 			break
 	_fire(false)
 	assert_gt(gun.get_volleys_fired(), 0, "holding fire shoots")
-	assert_lt(boss.health, boss.max_health - 10, "the factory handler applied the shots' custom-data damage")
+	assert_lt(boss.health, boss.max_health - 10, "the shots hurt the boss")
 	assert_ne(boss.global_position, boss_start, "the boss strafes along its path")
 	# The bomb clears the boss's bullets (they can hit the player) and nothing else.
 	for i in 120:
@@ -669,6 +669,54 @@ func test_the_pattern_gallery_shows_every_pattern_cleanly() -> void:
 	expect_no_errors()
 	scene.queue_free()
 	await idle(2)
+
+
+## Runs the node at `ticks` physics ticks per second for `seconds`, driven by hand.
+func _drive(node: Node, ticks: int, seconds: float) -> void:
+	node.set_physics_process(false)
+	for i in roundi(ticks * seconds):
+		node._physics_process(1.0 / ticks)
+
+
+func test_the_pattern_gallery_fires_the_same_at_every_tick_rate() -> void:
+	var fired := []
+	for ticks: int in [30, 60, 120, 144]:
+		var scene := await _play("res://examples/13_pattern_gallery.tscn")
+		scene.set_physics_process(false)
+		var before: Array = scene.patterns.map(func(gun: BulletSpawner2D) -> int: return gun.get_volleys_fired())
+		scene.show_pattern(0)
+		_drive(scene, ticks, scene.TOUR_SEC * 3.0 + 0.1)
+		assert_eq(scene.index, 3, "three patterns have passed at %d ticks" % ticks)
+		var shots := []
+		for i in 3:
+			shots.append(scene.patterns[i].get_volleys_fired() - before[i])
+		fired.append(shots)
+		scene.queue_free()
+		await idle(2)
+	assert_eq(fired, [[6, 6, 6], [6, 6, 6], [6, 6, 6], [6, 6, 6]], "two at once, one every 0.65 s, also at the end")
+
+
+func test_a_boss_phase_keeps_time_at_every_tick_rate() -> void:
+	for ticks: int in [30, 60, 120, 144]:
+		var phase: Node2D = load("res://examples/games/common/shooter/boss_phase.gd").new()
+		for i in 3:
+			phase.add_child(Node2D.new())
+		add_child_autofree(phase)
+		phase.attack_sec = 0.52
+		phase.start()
+		_drive(phase, ticks, 0.5)
+		assert_eq(phase.attack, 0, "the first attack has its whole time at %d ticks" % ticks)
+		_drive(phase, ticks, 52.0)
+		assert_eq(phase.attack, 100, "a hundred attacks later nothing is lost at %d ticks" % ticks)
+
+
+func test_a_moving_target_turns_at_the_same_place_at_every_tick_rate() -> void:
+	for ticks: int in [30, 60, 120, 144]:
+		var target: Node2D = load("res://test_lab/moving_target.tscn").instantiate()
+		add_child_autofree(target)
+		_drive(target, ticks, 20.0)
+		# 200 px/s for 20 s = 4000 px: 33 rounds of 120 px, then 30 right and 10 back.
+		assert_almost_eq(target.global_position.x, 20.0, 0.05, "at %d ticks" % ticks)
 
 
 func test_slow_motion_and_the_bomb() -> void:

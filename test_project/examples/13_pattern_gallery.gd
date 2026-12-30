@@ -11,6 +11,7 @@ const TOUR_SEC := 2.6
 var index := 0
 var touring := true
 var _next_in := TOUR_SEC
+var _next_shot := 0.0
 @onready var patterns: Array[Node] = $Patterns.get_children()
 
 
@@ -24,11 +25,21 @@ func guns() -> Array:
 	return patterns
 
 
-func _process(delta: float) -> void:
+## One clock for the shots and the tour. Both keep what a tick went too far, so
+## every pattern fires the same number of shots at every physics tick rate.
+func _physics_process(delta: float) -> void:
+	var spawner: BulletSpawner2D = patterns[index]
+	_next_shot -= delta
+	if _next_shot <= 0.00001: # a hair early, so rounding never costs a whole tick
+		_next_shot += spawner.shoot_interval_sec
+		spawner.shoot_once()
 	if touring:
 		_next_in -= delta
-		if _next_in <= 0.0:
+		if _next_in <= 0.00001:
+			var late := _next_in
 			show_pattern(index + 1)
+			_next_in += late
+			_next_shot += late
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -44,14 +55,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			touring = not touring
 
 
-## Shows one spawner (and its preview) and lets only that one fire.
+## Shows one spawner (and its preview). Only that one fires.
 func show_pattern(new_index: int) -> void:
 	index = posmod(new_index, patterns.size())
 	_next_in = TOUR_SEC
 	for i in patterns.size():
 		patterns[i].visible = i == index
-		patterns[i].shooting_enabled = i == index
 	var spawner: BulletSpawner2D = patterns[index]
 	hud.fire_rate.show_gun(spawner)
-	spawner.shoot_once() # show it at once, then the spawner's own interval repeats it
+	for i in 2: # at once, and twice: the first shape stands out
+		spawner.shoot_once()
+	_next_shot = spawner.shoot_interval_sec
 	hud.set_counter("pattern", "%d / %d" % [index + 1, patterns.size()], spawner.name.capitalize())

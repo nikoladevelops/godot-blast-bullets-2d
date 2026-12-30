@@ -28,7 +28,9 @@ func _ready() -> void:
 	factory.bullets_cleared.connect(_on_bullets_cleared)
 
 
-func _process(_delta: float) -> void:
+## In the physics step, before the tank (a child) moves: it never moves with the
+## time scale of the frame before.
+func _physics_process(_delta: float) -> void:
 	var wanted := SLOW if Input.is_physical_key_pressed(KEY_Q) else 1.0
 	if not is_equal_approx(factory.time_scale, wanted) and not factory.is_hit_stopping(): # a hit-stop owns the scale while it runs
 		factory.time_scale = wanted

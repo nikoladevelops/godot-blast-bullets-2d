@@ -37,8 +37,10 @@ func stop() -> void:
 
 func _physics_process(delta: float) -> void:
 	_next_in -= delta
-	if _next_in <= 0.0:
+	if _next_in <= 0.00001: # a hair early, so rounding never costs a whole tick
+		var late := _next_in
 		play_attack(attack + 1)
+		_next_in += late # what this tick went too far counts for the next attack
 
 
 ## Switches to one attack (the child at `index`, wrapping around).

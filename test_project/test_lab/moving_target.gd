@@ -17,8 +17,17 @@ func _ready()->void:
 
 func _physics_process(delta: float) -> void:
 	global_position.x += direction * speed * delta
-	
-	# When reaching max range or min range, turn around and start moving in opposite direction
-	if switch_direction_when_reaching_range_x && (global_position.x >= max_x_range || global_position.x <= min_x_range):
-		direction = direction * -1
-	
+	if not switch_direction_when_reaching_range_x or range_x <= 0:
+		return
+	# Past the end of its range it comes back by as much as it went too far, so
+	# its path is the same at every physics tick rate.
+	var x := global_position.x
+	if x >= max_x_range or x <= min_x_range:
+		var cycle := fposmod(x - min_x_range, 4.0 * range_x)
+		if cycle == 0.0:
+			direction = 1
+		elif cycle == 2.0 * range_x:
+			direction = -1
+		elif cycle > 2.0 * range_x:
+			direction = -direction
+		global_position.x = min_x_range + pingpong(x - min_x_range, 2.0 * range_x)
