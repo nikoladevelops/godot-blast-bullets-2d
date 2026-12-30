@@ -563,6 +563,9 @@ bool BulletWave2D::lives(const Sent &one) {
 	if (node == nullptr || !node->is_inside_tree() || node->is_queued_for_deletion()) {
 		return false;
 	}
+	if (const BulletWave2D *wave = Object::cast_to<BulletWave2D>(node)) {
+		return wave->stage != Stage::FINISHED;
+	}
 	const Object *life = one.life == one.id ? static_cast<const Object *>(node) : (one.life != 0 ? ObjectDB::get_instance(ObjectID(one.life)) : nullptr);
 	return life == nullptr || !static_cast<const BulletHurtbox2D *>(life)->is_dead();
 }

@@ -783,3 +783,63 @@ func test_a_hardly_measurable_delay_is_one_round_a_tick() -> void:
 	wave.max_per_frame = 0
 	await idle(5)
 	assert_between(wave.get_alive_count(), 3, 6, "as with a delay of 0")
+
+
+func test_nested_wave_counts_as_gone_when_finished() -> void:
+	var inner := BulletWave2D.new()
+	inner.add_child(_foe())
+	inner.add_child(_foe())
+	var outer := BulletWave2D.new()
+	outer.add_child(inner)
+	var after := BulletWave2D.new()
+	after.add_child(_foe())
+	var events: Array = []
+	outer.wave_cleared.connect(func(n: int) -> void: events.append("outer_clear %d" % n))
+	outer.finished.connect(func() -> void: events.append("outer_finished"))
+	after.wave_started.connect(func(n: int) -> void: events.append("after_start %d" % n))
+	add(outer)
+	add(after)
+	await idle(4)
+	assert_eq(outer.get_alive_count(), 1, "outer counts running inner wave as alive")
+	assert_eq(inner.get_alive_count(), 2, "inner spawned both foes")
+	assert_eq(after.get_alive_count(), 0, "after waits for outer")
+
+	(inner.get_child(0) as BulletHurtbox2D).kill()
+	await idle(3)
+	assert_eq(outer.get_alive_count(), 1, "outer still waits while one inner foe lives")
+	assert_eq(after.get_alive_count(), 0)
+
+	(inner.get_child(0) as BulletHurtbox2D).kill()
+	await idle(5)
+	assert_true(is_instance_valid(inner) and inner.is_inside_tree(), "finished inner wave may stay in tree")
+	assert_eq(outer.get_alive_count(), 0, "outer counts finished inner wave as gone")
+	assert_eq(events, ["outer_clear 1", "outer_finished", "after_start 1"])
+	assert_eq(after.get_alive_count(), 1, "next sibling wave goes on")
+
+	# Repeated outer wave sends a fresh copy of the nested wave in round 2.
+	var rep_inner := BulletWave2D.new()
+	rep_inner.add_child(_foe())
+	var rep_outer := BulletWave2D.new()
+	rep_outer.starts = BulletWave2D.STARTS_AT_ONCE
+	rep_outer.repeat = 2
+	rep_outer.repeat_delay_sec = 0.0
+	rep_outer.add_child(rep_inner)
+	var rep_events: Array = []
+	rep_outer.wave_cleared.connect(func(n: int) -> void: rep_events.append("clear %d" % n))
+	rep_outer.finished.connect(func() -> void: rep_events.append("finished"))
+	add(rep_outer)
+	await idle(4)
+	assert_eq(rep_outer.get_child_count(), 1)
+	assert_eq(rep_inner.get_alive_count(), 1)
+	(rep_inner.get_child(0) as BulletHurtbox2D).kill()
+	await idle(6)
+	assert_eq(rep_outer.get_child_count(), 2, "round 2 spawns a fresh copy while round 1 inner stays")
+	var inner_2 := rep_outer.get_child(1) as BulletWave2D
+	assert_eq(inner_2.get_alive_count(), 1, "round 2 inner wave spawns its own foe")
+	(inner_2.get_child(0) as BulletHurtbox2D).kill()
+	await idle(5)
+	assert_eq(rep_events, ["clear 1", "clear 2", "finished"])
+	rep_outer.restart()
+	await idle(2)
+	assert_false(is_instance_valid(rep_inner), "restart frees old nested waves")
+	assert_false(is_instance_valid(inner_2), "restart frees copied nested waves")
