@@ -902,7 +902,7 @@
 			<description>
 				The first one of [method get_hurtboxes_in_circle], or [code]null[/code] when there is nobody within [param max_distance] (without one: anywhere). [param except] is left out: a hurtbox, or a node that has it below, so an enemy can pass itself. Cheap enough for every enemy in every frame.
 				[codeblock]
-				var next := $BulletFactory2D.get_nearest_hurtbox(global_position, 1, 300.0, self)
+				var next: BulletHurtbox2D = $BulletFactory2D.get_nearest_hurtbox(global_position, 1, 300.0, self)
 				[/codeblock]
 			</description>
 		</method>
