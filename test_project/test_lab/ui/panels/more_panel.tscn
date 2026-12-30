@@ -1,0 +1,236 @@
+[gd_scene format=3 uid="uid://b2f8q8cv57nk"]
+
+[ext_resource type="Theme" uid="uid://bg167ik3tslr" path="res://test_lab/ui/lab_theme.tres" id="lab_theme"]
+[ext_resource type="Script" uid="uid://bmpwneyh25gj" path="res://test_lab/ui/panels/more_panel.gd" id="more_panel_script"]
+[ext_resource type="PackedScene" uid="uid://blanbrbxv53p" path="res://test_lab/ui/section.tscn" id="section"]
+[ext_resource type="PackedScene" uid="uid://b2ry86kqxc1s" path="res://test_lab/ui/choice_button.tscn" id="choice_button"]
+
+[node name="MorePanel" type="VBoxContainer"]
+theme = ExtResource("lab_theme")
+script = ExtResource("more_panel_script")
+
+[node name="PhysicsTicks" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="PhysicsTicks/Lines"]
+text = "Physics Ticks per Second"
+
+[node name="60" parent="PhysicsTicks/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "60"
+value = 60
+
+[node name="40" parent="PhysicsTicks/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "40"
+value = 40
+
+[node name="25" parent="PhysicsTicks/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "25"
+value = 25
+
+[node name="15" parent="PhysicsTicks/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "15"
+value = 15
+
+[node name="120" parent="PhysicsTicks/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "120"
+value = 120
+
+[node name="PhysicsInterpolationCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Enable Physics Interpolation"
+
+[node name="VSyncCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Enable VSync"
+
+[node name="LimitFps" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="LimitFps/Lines"]
+text = "Limit FPS"
+
+[node name="NoLimit" parent="LimitFps/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "No Limit"
+value = 0
+
+[node name="60" parent="LimitFps/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "60"
+value = 60
+
+[node name="40" parent="LimitFps/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "40"
+value = 40
+
+[node name="25" parent="LimitFps/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "25"
+value = 25
+
+[node name="15" parent="LimitFps/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "15"
+value = 15
+
+[node name="120" parent="LimitFps/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "120"
+value = 120
+
+[node name="GridTitle" type="Label" parent="."]
+layout_mode = 2
+theme_type_variation = &"SectionHeader"
+text = "Bullet Grid Options"
+uppercase = true
+
+[node name="RowsPerColumn" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="RowsPerColumn/Lines"]
+text = "Rows per Column"
+
+[node name="10rows" parent="RowsPerColumn/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "10"
+value = 10
+
+[node name="15rows" parent="RowsPerColumn/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "15"
+value = 15
+
+[node name="25rows" parent="RowsPerColumn/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "25"
+value = 25
+
+[node name="5rows" parent="RowsPerColumn/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "5"
+value = 5
+
+[node name="50rows" parent="RowsPerColumn/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "50"
+value = 50
+
+[node name="Alignment" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="Alignment/Lines"]
+text = "Alignment"
+
+[node name="CenterLeftAlignmentBtn" parent="Alignment/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "CenterLeft"
+value = 3
+
+[node name="TopLeftAlignmentBtn" parent="Alignment/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "TopLeft"
+value = 0
+
+[node name="BottomLeftAlignmentBtn" parent="Alignment/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "BottomLeft"
+value = 6
+
+[node name="ColumnOffset" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="ColumnOffset/Lines"]
+text = "Column Offset"
+
+[node name="150col-offset" parent="ColumnOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "150"
+value = 150.0
+
+[node name="250col-offset" parent="ColumnOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "250"
+value = 250.0
+
+[node name="350col-offset" parent="ColumnOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "350"
+value = 350.0
+
+[node name="500col-offset" parent="ColumnOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "500"
+value = 500.0
+
+[node name="50col-offset" parent="ColumnOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "50"
+value = 50.0
+
+[node name="RowOffset" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="RowOffset/Lines"]
+text = "Row Offset"
+
+[node name="150row-offset" parent="RowOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "150"
+value = 150.0
+
+[node name="250row-offset" parent="RowOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "250"
+value = 250.0
+
+[node name="350row-offset" parent="RowOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "350"
+value = 350.0
+
+[node name="500row-offset" parent="RowOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "500"
+value = 500.0
+
+[node name="50row-offset" parent="RowOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "50"
+value = 50.0
+
+[node name="RotateGridWithMarkerCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+button_pressed = true
+text = "Rotate Grid With Marker"
+
+[node name="RandomLocalRotationCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Random Local Rotation"
+
+[connection signal="chosen" from="PhysicsTicks/Lines/Options" to="." method="_on_physics_ticks_chosen"]
+[connection signal="toggled" from="PhysicsInterpolationCheckBox" to="." method="_on_physics_interpolation_toggled"]
+[connection signal="toggled" from="VSyncCheckBox" to="." method="_on_v_sync_toggled"]
+[connection signal="chosen" from="LimitFps/Lines/Options" to="." method="_on_fps_limit_chosen"]
+[connection signal="chosen" from="RowsPerColumn/Lines/Options" to="." method="_on_rows_per_column_chosen"]
+[connection signal="chosen" from="Alignment/Lines/Options" to="." method="_on_alignment_chosen"]
+[connection signal="chosen" from="ColumnOffset/Lines/Options" to="." method="_on_column_offset_chosen"]
+[connection signal="chosen" from="RowOffset/Lines/Options" to="." method="_on_row_offset_chosen"]
+[connection signal="toggled" from="RotateGridWithMarkerCheckBox" to="." method="_on_rotate_grid_toggled"]
+[connection signal="toggled" from="RandomLocalRotationCheckBox" to="." method="_on_random_rotation_toggled"]
+
+[editable path="PhysicsTicks"]
+[editable path="LimitFps"]
+[editable path="RowsPerColumn"]
+[editable path="Alignment"]
+[editable path="ColumnOffset"]
+[editable path="RowOffset"]

@@ -18,57 +18,18 @@
 [ext_resource type="Texture2D" uid="uid://dijxtnwhk3v5f" path="res://shared/art/player_ship/moving_06.png" id="art_moving_06"]
 [ext_resource type="Texture2D" uid="uid://dqu0jsau4p2qa" path="res://shared/art/player_ship/moving_07.png" id="art_moving_07"]
 [ext_resource type="Texture2D" uid="uid://ce128r55d6nys" path="res://shared/art/player_ship/moving_08.png" id="art_moving_08"]
-[ext_resource type="Texture2D" uid="uid://cuo772os36rlc" path="res://shared/art/player_bullets/rocket_01.png" id="art_rocket_01"]
-[ext_resource type="Texture2D" uid="uid://cnusmf5mpibyh" path="res://shared/art/player_bullets/rocket_02.png" id="art_rocket_02"]
-[ext_resource type="Texture2D" uid="uid://qgofvqody0n7" path="res://shared/art/player_bullets/rocket_03.png" id="art_rocket_03"]
-[ext_resource type="Texture2D" uid="uid://dcpqm0day804a" path="res://shared/art/player_bullets/rocket_04.png" id="art_rocket_04"]
-[ext_resource type="Texture2D" uid="uid://cpiqymkghww63" path="res://shared/art/player_bullets/rocket_05.png" id="art_rocket_05"]
-[ext_resource type="Texture2D" uid="uid://brwievcdojeoe" path="res://shared/art/player_bullets/rocket_06.png" id="art_rocket_06"]
-[ext_resource type="Texture2D" uid="uid://cadju32juijsc" path="res://shared/art/player_bullets/rocket_07.png" id="art_rocket_07"]
-[ext_resource type="Texture2D" uid="uid://dg0c7m6y01olu" path="res://shared/art/player_bullets/rocket_08.png" id="art_rocket_08"]
-[ext_resource type="Texture2D" uid="uid://k8p2wk82o4cy" path="res://shared/art/player_bullets/rocket_09.png" id="art_rocket_09"]
-[ext_resource type="Texture2D" uid="uid://bjvu32axcidkc" path="res://shared/art/player_bullets/rocket_10.png" id="art_rocket_10"]
 [ext_resource type="PackedScene" uid="uid://se7rk6o70d42" path="res://test_lab/attachments/attached_particles.tscn" id="att_1"]
 [ext_resource type="PackedScene" uid="uid://dgd3n4d8mqijn" path="res://test_lab/attachments/attached_particles2.tscn" id="att_2"]
 [ext_resource type="PackedScene" uid="uid://331neay58a3r" path="res://test_lab/attachments/light_attachment.tscn" id="att_3"]
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_qt42x"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": ExtResource("art_rocket_01")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_02")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_03")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_04")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_05")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_06")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_07")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_08")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_09")
-}, {
-"duration": 1.0,
-"texture": ExtResource("art_rocket_10")
-}],
-"loop": 1,
-"name": &"rockets",
-"speed": 16.0
-}]
+[ext_resource type="BulletVolleyData2D" uid="uid://by15ovfbagh2" path="res://test_lab/data/player_bullets.tres" id="player_bullets"]
+[ext_resource type="PackedScene" uid="uid://c6uqang4rbwas" path="res://test_lab/area_2d_bullet.tscn" id="area2d_bullet"]
+[ext_resource type="SpriteFrames" uid="uid://by00aks1325h" path="res://test_lab/data/rocket_frames.tres" id="rocket_frames"]
+[ext_resource type="SpriteFrames" uid="uid://bm24meanunm5" path="res://test_lab/data/icon_frames.tres" id="icon_frames"]
+[ext_resource type="Shader" uid="uid://b1irmjjbjgpyg" path="res://test_lab/shaders/colorful_fragment_shader.gdshader" id="colorful_shader"]
+[ext_resource type="Shader" uid="uid://bn4fp8op55w0c" path="res://test_lab/shaders/glitch_fragment_shader.gdshader" id="glitch_shader"]
+[ext_resource type="Shader" uid="uid://dhtuwgdegwoya" path="res://test_lab/shaders/scale_vertex_shader.gdshader" id="scale_shader"]
+[ext_resource type="Script" uid="uid://b5oqmyn2ijaq" path="res://test_lab/data/speed_range.gd" id="speed_range"]
+[ext_resource type="Script" uid="uid://ba6wtmihb4vj" path="res://test_lab/data/rotation_range.gd" id="rotation_range"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_8qahb"]
 radius = 43.382
@@ -134,6 +95,54 @@ animations = [{
 "speed": 14.0
 }]
 
+[sub_resource type="CanvasItemMaterial" id="material_add"]
+blend_mode = 1
+
+[sub_resource type="ShaderMaterial" id="material_colorful"]
+shader = ExtResource("colorful_shader")
+
+[sub_resource type="ShaderMaterial" id="material_glitch"]
+shader = ExtResource("glitch_shader")
+
+[sub_resource type="ShaderMaterial" id="material_scale"]
+shader = ExtResource("scale_shader")
+
+[sub_resource type="Resource" id="speed_1"]
+script = ExtResource("speed_range")
+speed = Vector2(50, 350)
+max_speed = Vector2(900, 900)
+acceleration = Vector2(300, 300)
+
+[sub_resource type="Resource" id="speed_2"]
+script = ExtResource("speed_range")
+speed = Vector2(500, 700)
+max_speed = Vector2(700, 1300)
+acceleration = Vector2(500, 700)
+
+[sub_resource type="Resource" id="speed_3"]
+script = ExtResource("speed_range")
+speed = Vector2(1800, 2500)
+max_speed = Vector2(3000, 3500)
+acceleration = Vector2(1000, 1100)
+
+[sub_resource type="Resource" id="rotation_1"]
+script = ExtResource("rotation_range")
+rotation_speed = Vector2(2.5, 8.5)
+max_rotation_speed = Vector2(13, 23)
+rotation_acceleration = Vector2(8, 12)
+
+[sub_resource type="Resource" id="rotation_2"]
+script = ExtResource("rotation_range")
+rotation_speed = Vector2(5.5, 10)
+max_rotation_speed = Vector2(12, 15)
+rotation_acceleration = Vector2(1, 2.5)
+
+[sub_resource type="Resource" id="rotation_3"]
+script = ExtResource("rotation_range")
+rotation_speed = Vector2(-1, 2)
+max_rotation_speed = Vector2(-10, 14)
+rotation_acceleration = Vector2(-10, 12)
+
 [node name="Player" type="CharacterBody2D" unique_id=423782505 groups=["player"]]
 z_index = 1
 collision_mask = 4
@@ -141,12 +150,13 @@ script = ExtResource("1_kd16u")
 
 [node name="PlayerDataNode" type="Node" parent="." unique_id=1286344902]
 script = ExtResource("2_314d0")
+bullets = ExtResource("player_bullets")
+area2d_bullet_scene = ExtResource("area2d_bullet")
+looks = Array[SpriteFrames]([ExtResource("rocket_frames"), ExtResource("icon_frames")])
+materials = Array[Material]([null, SubResource("material_add"), SubResource("material_colorful"), SubResource("material_glitch"), SubResource("material_scale")])
 attachment_scenes = Array[PackedScene]([null, ExtResource("att_1"), ExtResource("att_2"), ExtResource("att_3")])
-
-[node name="BulletsAnimatedSprite" type="AnimatedSprite2D" parent="PlayerDataNode" unique_id=1742962089]
-visible = false
-sprite_frames = SubResource("SpriteFrames_qt42x")
-animation = &"rockets"
+speeds = Array[ExtResource("speed_range")]([SubResource("speed_1"), SubResource("speed_2"), SubResource("speed_3")])
+rotations = Array[ExtResource("rotation_range")]([null, SubResource("rotation_1"), SubResource("rotation_2"), SubResource("rotation_3")])
 
 [node name="MarkerContainer" type="Node2D" parent="." unique_id=470424005]
 

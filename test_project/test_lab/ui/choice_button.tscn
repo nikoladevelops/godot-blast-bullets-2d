@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://b2ry86kqxc1s"]
+
+[ext_resource type="Script" uid="uid://b4480ovvn4ci" path="res://test_lab/ui/choice_button.gd" id="choice_button_script"]
+
+[node name="ChoiceButton" type="Button"]
+custom_minimum_size = Vector2(0, 22)
+focus_mode = 0
+script = ExtResource("choice_button_script")

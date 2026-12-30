@@ -1,0 +1,197 @@
+[gd_scene format=3 uid="uid://bnliw3a0xtrc"]
+
+[ext_resource type="Theme" uid="uid://bg167ik3tslr" path="res://test_lab/ui/lab_theme.tres" id="lab_theme"]
+[ext_resource type="Script" uid="uid://b00arfcl0pqw" path="res://test_lab/ui/panels/pool_panel.gd" id="pool_panel_script"]
+[ext_resource type="PackedScene" uid="uid://blanbrbxv53p" path="res://test_lab/ui/section.tscn" id="section"]
+[ext_resource type="PackedScene" uid="uid://bji15fs7xdyc" path="res://test_lab/ui/action_button.tscn" id="action_button"]
+[ext_resource type="PackedScene" uid="uid://b2ry86kqxc1s" path="res://test_lab/ui/choice_button.tscn" id="choice_button"]
+[ext_resource type="PackedScene" uid="uid://bmmgv82lf5hy2" path="res://test_lab/ui/custom_label.tscn" id="custom_label"]
+[ext_resource type="PackedScene" uid="uid://ogdi5pxcfi3x" path="res://test_lab/ui/switch_button.tscn" id="switch_button"]
+
+[node name="PoolPanel" type="VBoxContainer"]
+theme = ExtResource("lab_theme")
+script = ExtResource("pool_panel_script")
+
+[node name="FreeBulletPool" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="FreeBulletPool/Lines"]
+text = "Free specific bullets object pool
+that has N amount bullets"
+
+[node name="FreeVolleyPoolBtn" parent="FreeBulletPool/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Free Volley Pool
+(only those with N amount bullets)"
+
+[node name="FreeAllBulletPoolsBtn" parent="FreeBulletPool/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Free All Bullet Pools
+(no matter N amount bullets)
+"
+
+[node name="PopulateBulletPool" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="PopulateBulletPool/Lines"]
+text = "Populate X amount
+MultiMeshInstances
+with N amount bullets"
+
+[node name="PopulateVolleyPoolBtn" parent="PopulateBulletPool/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Populate Volley Pool
+( X amount MultiMeshes with N amount bullets)"
+
+[node name="VolleyAmount" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="VolleyAmount/Lines"]
+text = "Amount MultiMeshInstances (X)"
+
+[node name="1" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "1"
+value = 1
+
+[node name="5" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "5"
+value = 5
+
+[node name="15" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "15"
+value = 15
+
+[node name="30" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "30"
+value = 30
+
+[node name="60" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "60"
+value = 60
+
+[node name="100" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "100"
+value = 100
+
+[node name="200" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "200"
+value = 200
+
+[node name="500" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "500"
+value = 500
+
+[node name="1000" parent="VolleyAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "1000
+"
+value = 1000
+
+[node name="ActiveVolleys" parent="." instance=ExtResource("custom_label")]
+layout_mode = 2
+default_text = "Active Volleys:"
+
+[node name="ActiveBulletAttachments" parent="." instance=ExtResource("custom_label")]
+layout_mode = 2
+default_text = "Active Bullet Attachments:"
+
+[node name="PooledVolleys" parent="." instance=ExtResource("custom_label")]
+layout_mode = 2
+default_text = "Pooled Volleys:"
+
+[node name="PooledBulletAttachments" parent="." instance=ExtResource("custom_label")]
+layout_mode = 2
+default_text = "Pooled Bullet Attachments:"
+
+[node name="VolleyPoolInfo" parent="." instance=ExtResource("custom_label")]
+layout_mode = 2
+default_text = "Volley Pool Info:"
+
+[node name="AttachmentsPoolInfo" parent="." instance=ExtResource("custom_label")]
+layout_mode = 2
+default_text = "Attachments Pool Info:"
+
+[node name="AttachmentId" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="AttachmentId/Lines"]
+text = "Selected Attachment Id"
+
+[node name="SwitchBulletAttachmentIdBtn" parent="AttachmentId/Lines/Options" instance=ExtResource("switch_button")]
+layout_mode = 2
+text_options = Array[String](["Attachment Id: 1", "Attachment Id: 2", "Attachment Id: 3"])
+size_flags_vertical = 1
+
+[node name="AttachmentAmount" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="AttachmentAmount/Lines"]
+text = "Amount Attachments (Y)"
+
+[node name="1" parent="AttachmentAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "1"
+value = 1
+
+[node name="5" parent="AttachmentAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "5"
+value = 5
+
+[node name="15" parent="AttachmentAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "15"
+value = 15
+
+[node name="30" parent="AttachmentAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "30"
+value = 30
+
+[node name="60" parent="AttachmentAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "60"
+value = 60
+
+[node name="100" parent="AttachmentAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "100"
+value = 100
+
+[node name="PopulateAttachmentsPoolBtn" parent="AttachmentAmount/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Populate Attachment Pool
+(with Y amount )"
+
+[node name="FreeSpecificAttachmentPoolBtn" parent="AttachmentAmount/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Free Specific 
+Attachment Pool
+(based on selected attachment_id)"
+
+[node name="FreeAllAttachmentPoolsBtn" parent="AttachmentAmount/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Free All 
+Attachment Pools
+(no matter the attachment_id)"
+
+[connection signal="pressed" from="FreeBulletPool/Lines/Options/FreeVolleyPoolBtn" to="." method="_on_free_volley_pool_pressed"]
+[connection signal="pressed" from="FreeBulletPool/Lines/Options/FreeAllBulletPoolsBtn" to="." method="_on_free_all_bullet_pools_pressed"]
+[connection signal="pressed" from="PopulateBulletPool/Lines/Options/PopulateVolleyPoolBtn" to="." method="_on_populate_volley_pool_pressed"]
+[connection signal="pressed" from="AttachmentAmount/Lines/Options/PopulateAttachmentsPoolBtn" to="." method="_on_populate_attachments_pool_pressed"]
+[connection signal="pressed" from="AttachmentAmount/Lines/Options/FreeSpecificAttachmentPoolBtn" to="." method="_on_free_attachment_pool_pressed"]
+[connection signal="pressed" from="AttachmentAmount/Lines/Options/FreeAllAttachmentPoolsBtn" to="." method="_on_free_all_attachment_pools_pressed"]
+
+[editable path="FreeBulletPool"]
+[editable path="PopulateBulletPool"]
+[editable path="VolleyAmount"]
+[editable path="AttachmentId"]
+[editable path="AttachmentAmount"]

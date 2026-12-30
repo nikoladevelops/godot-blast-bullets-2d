@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://blanbrbxv53p"]
+
+[ext_resource type="Script" uid="uid://b30ekaw60elv" path="res://test_lab/ui/choices.gd" id="choices_script"]
+
+[node name="Section" type="PanelContainer"]
+theme_type_variation = &"SectionPanel"
+
+[node name="Lines" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Lines"]
+layout_mode = 2
+theme_type_variation = &"SectionHeader"
+uppercase = true
+
+[node name="Options" type="HFlowContainer" parent="Lines"]
+layout_mode = 2
+script = ExtResource("choices_script")

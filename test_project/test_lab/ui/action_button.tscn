@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://bji15fs7xdyc"]
+
+[ext_resource type="Theme" uid="uid://b5tn6xadwlx2r" path="res://test_lab/ui/btn_generation_theme.tres" id="btn_generation_theme"]
+
+[node name="ActionButton" type="Button"]
+custom_minimum_size = Vector2(0, 22)
+size_flags_vertical = 8
+focus_mode = 0
+theme = ExtResource("btn_generation_theme")

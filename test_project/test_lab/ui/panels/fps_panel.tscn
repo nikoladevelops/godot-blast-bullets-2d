@@ -1,0 +1,36 @@
+[gd_scene format=3 uid="uid://bj2bjbb3a331"]
+
+[ext_resource type="Theme" uid="uid://bg167ik3tslr" path="res://test_lab/ui/lab_theme.tres" id="lab_theme"]
+[ext_resource type="Script" uid="uid://b5favpwew2ly" path="res://test_lab/ui/panels/fps_panel.gd" id="fps_panel_script"]
+[ext_resource type="Theme" uid="uid://c11kq7wvjyhxw" path="res://test_lab/ui/btn_disabled_theme.tres" id="btn_disabled_theme"]
+
+[node name="FpsPanel" type="PanelContainer"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -190.0
+offset_top = 8.0
+offset_right = -8.0
+grow_horizontal = 0
+theme = ExtResource("lab_theme")
+theme_type_variation = &"StatsPanel"
+script = ExtResource("fps_panel_script")
+
+[node name="Lines" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="CurrentFPS" type="Label" parent="Lines"]
+layout_mode = 2
+text = "FPS:"
+
+[node name="LowFPS" type="Label" parent="Lines"]
+layout_mode = 2
+text = "Low:"
+
+[node name="TrackFPSBtn" type="Button" parent="Lines"]
+layout_mode = 2
+focus_mode = 0
+theme = ExtResource("btn_disabled_theme")
+text = "Not Tracking FPS"
+
+[connection signal="pressed" from="Lines/TrackFPSBtn" to="." method="_on_track_fps_pressed"]

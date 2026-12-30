@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://bxig4ffhxn84"]
+
+[ext_resource type="Theme" uid="uid://bg167ik3tslr" path="res://test_lab/ui/lab_theme.tres" id="lab_theme"]
+[ext_resource type="Script" uid="uid://bphnm5a6v1cb" path="res://test_lab/ui/panels/debugger_color.gd" id="debugger_color_script"]
+
+[node name="DebuggerColor" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("debugger_color_script")
+
+[node name="DebuggerColorPicker" type="ColorPicker" parent="."]
+z_index = 5
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -95.0
+offset_top = -187.0
+offset_right = 203.0
+offset_bottom = 389.0
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(0.7, 0.7)
+size_flags_horizontal = 4
+mouse_filter = 0
+theme = ExtResource("lab_theme")
+
+[node name="CloseCurrentColorPickerBtn" type="Button" parent="."]
+z_index = 5
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 118.0
+offset_top = -12.0
+offset_right = 265.0
+offset_bottom = 19.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+theme = ExtResource("lab_theme")
+text = "Close Color Picker"
+
+[connection signal="color_changed" from="DebuggerColorPicker" to="." method="_on_picker_color_changed"]
+[connection signal="pressed" from="CloseCurrentColorPickerBtn" to="." method="close"]

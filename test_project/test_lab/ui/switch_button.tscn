@@ -4,8 +4,9 @@
 [ext_resource type="Script" uid="uid://b7wucn8wglgth" path="res://test_lab/ui/switch_button.gd" id="2_dsem5"]
 
 [node name="SwitchButton" type="Button" unique_id=1340475397]
-offset_right = 8.0
-offset_bottom = 8.0
+custom_minimum_size = Vector2(0, 22)
+size_flags_vertical = 8
+focus_mode = 0
 theme = ExtResource("1_vmbpy")
 text = "Text Goes Here"
 script = ExtResource("2_dsem5")

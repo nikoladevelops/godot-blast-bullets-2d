@@ -1,0 +1,176 @@
+[gd_scene format=3 uid="uid://b5mau64lsb45"]
+
+[ext_resource type="Theme" uid="uid://bg167ik3tslr" path="res://test_lab/ui/lab_theme.tres" id="lab_theme"]
+[ext_resource type="Script" uid="uid://bn5t1yv1muoc" path="res://test_lab/ui/panels/shooting_panel.gd" id="shooting_panel_script"]
+[ext_resource type="PackedScene" uid="uid://d17ruamw4uuqo" path="res://test_lab/components/health_bar_component/health_bar_component.tscn" id="health_bar_component"]
+[ext_resource type="PackedScene" uid="uid://blanbrbxv53p" path="res://test_lab/ui/section.tscn" id="section"]
+[ext_resource type="PackedScene" uid="uid://b2ry86kqxc1s" path="res://test_lab/ui/choice_button.tscn" id="choice_button"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ujani"]
+bg_color = Color(0.102, 0.11, 0.0931, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.347, 0.37, 0.269, 0.72)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1ettl"]
+bg_color = Color(0.319, 0.492, 0.58, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="ShootingPanel" type="VBoxContainer"]
+theme = ExtResource("lab_theme")
+script = ExtResource("shooting_panel_script")
+
+[node name="HealthRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="HealthBar" parent="HealthRow" instance=ExtResource("health_bar_component")]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/background = SubResource("StyleBoxFlat_ujani")
+theme_override_styles/fill = SubResource("StyleBoxFlat_1ettl")
+
+[node name="FillUpPlayerHealthBtn" type="Button" parent="HealthRow"]
+layout_mode = 2
+focus_mode = 0
+text = "Heal"
+
+[node name="FireTime" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="FireTime/Lines"]
+text = "Fire Timer Cooldown Time"
+
+[node name="0_02" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.02
+"
+value = 0.02
+
+[node name="0_05" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.05
+"
+value = 0.05
+
+[node name="0_10" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.10
+"
+value = 0.1
+
+[node name="0_15" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.15
+"
+value = 0.15
+
+[node name="0_20" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.20
+"
+value = 0.2
+
+[node name="0_50" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.50
+"
+value = 0.5
+
+[node name="1_00" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "1.00
+"
+value = 1.0
+
+[node name="2_00" parent="FireTime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "2.00
+"
+value = 2.0
+
+[node name="BulletAmount" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="BulletAmount/Lines"]
+text = "Amount Bullets (N)"
+
+[node name="1" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "1"
+value = 1
+
+[node name="5" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "5"
+value = 5
+
+[node name="15" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "15"
+value = 15
+
+[node name="30" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "30"
+value = 30
+
+[node name="60" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "60"
+value = 60
+
+[node name="100" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "100"
+value = 100
+
+[node name="200" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "200"
+value = 200
+
+[node name="500" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "500"
+value = 500
+
+[node name="1000" parent="BulletAmount/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "1000
+"
+value = 1000
+
+[node name="BulletType" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="BulletType/Lines"]
+text = "Bullet Type"
+
+[node name="VolleyBtn" parent="BulletType/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "BulletVolley2D"
+value = 0
+
+[node name="GodotArea2DBulletsBtn" parent="BulletType/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "Godot Area2D Bullets"
+value = 1
+
+[connection signal="pressed" from="HealthRow/FillUpPlayerHealthBtn" to="." method="_on_heal_pressed"]
+[connection signal="chosen" from="FireTime/Lines/Options" to="." method="_on_fire_time_chosen"]
+[connection signal="chosen" from="BulletAmount/Lines/Options" to="." method="_on_bullet_amount_chosen"]
+[connection signal="chosen" from="BulletType/Lines/Options" to="." method="_on_bullet_type_chosen"]
+
+[editable path="FireTime"]
+[editable path="BulletAmount"]
+[editable path="BulletType"]

@@ -1,0 +1,408 @@
+[gd_scene format=3 uid="uid://bcbqaayuqu71"]
+
+[ext_resource type="Theme" uid="uid://bg167ik3tslr" path="res://test_lab/ui/lab_theme.tres" id="lab_theme"]
+[ext_resource type="Script" uid="uid://b5hf7py0luxn" path="res://test_lab/ui/panels/bullet_panel.gd" id="bullet_panel_script"]
+[ext_resource type="PackedScene" uid="uid://blanbrbxv53p" path="res://test_lab/ui/section.tscn" id="section"]
+[ext_resource type="PackedScene" uid="uid://b2ry86kqxc1s" path="res://test_lab/ui/choice_button.tscn" id="choice_button"]
+[ext_resource type="PackedScene" uid="uid://ogdi5pxcfi3x" path="res://test_lab/ui/switch_button.tscn" id="switch_button"]
+[ext_resource type="PackedScene" uid="uid://bji15fs7xdyc" path="res://test_lab/ui/action_button.tscn" id="action_button"]
+[ext_resource type="Script" uid="uid://bg6y0m7ubif1" path="res://test_lab/data/collision_choice.gd" id="collision_choice_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5up31"]
+resource_local_to_scene = true
+
+
+[sub_resource type="Resource" id="DontCollideBtn"]
+script = ExtResource("collision_choice_script")
+player_bullet_mask = Array[int]([3])
+player_bullets_monitorable = false
+enemy_bullet_mask = Array[int]([1, 3])
+
+[sub_resource type="Resource" id="DestroyPlayerBulletsBtn"]
+script = ExtResource("collision_choice_script")
+player_bullet_mask = Array[int]([3, 4])
+player_bullets_monitorable = false
+enemy_bullet_mask = Array[int]([1, 3])
+
+[sub_resource type="Resource" id="DestroyEnemyBulletsBtn"]
+script = ExtResource("collision_choice_script")
+player_bullet_mask = Array[int]([3])
+player_bullets_monitorable = true
+enemy_bullet_mask = Array[int]([1, 2, 3])
+
+[sub_resource type="Resource" id="DestroyBothBtn"]
+script = ExtResource("collision_choice_script")
+player_bullet_mask = Array[int]([3, 4])
+player_bullets_monitorable = true
+enemy_bullet_mask = Array[int]([1, 2, 3])
+
+[node name="BulletPanel" type="VBoxContainer"]
+theme = ExtResource("lab_theme")
+script = ExtResource("bullet_panel_script")
+
+[node name="ZIndex" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="ZIndex/Lines"]
+text = "Z Index"
+
+[node name="Z_INDEX_0" parent="ZIndex/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0"
+value = 0
+
+[node name="Z_INDEX_1" parent="ZIndex/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "1"
+value = 1
+
+[node name="Z_INDEX_2" parent="ZIndex/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "2"
+value = 2
+
+[node name="Z_INDEX_3" parent="ZIndex/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "3"
+value = 3
+
+[node name="Z_INDEX_MINUS_5" parent="ZIndex/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "-5"
+value = -5
+
+[node name="DebuggerColor" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="DebuggerColor/Lines"]
+text = "Collision
+Debugger"
+
+[node name="ShowDebuggerColorPickerBtn" type="Button" parent="DebuggerColor/Lines/Options"]
+custom_minimum_size = Vector2(56, 20)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_5up31")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_5up31")
+
+[node name="EnableDebuggerCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Enable Debugger"
+
+[node name="RotatePhysicsShapesCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Rotate Physics Shapes"
+
+[node name="AdjustDirectionBasedOnRotationCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Adjust Direction Based On Rotation"
+
+[node name="StopRotationWhenMaxReachedCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Stop Rotation When Max Reached"
+
+[node name="Switches" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="Switches/Lines"]
+visible = false
+
+[node name="SwitchMaterialBtn" parent="Switches/Lines/Options" instance=ExtResource("switch_button")]
+layout_mode = 2
+text_options = Array[String](["No Material", "CanvasItem Material", "Colorful Fragment Shader", "Glitch Fragment Shader", "Scale Vertex Shader"])
+
+[node name="SwitchBulletTextureBtn" parent="Switches/Lines/Options" instance=ExtResource("switch_button")]
+layout_mode = 2
+text_options = Array[String](["Animated Rocket Texture", "Single Godot Texture"])
+
+[node name="SwitchAttachmentBtn" parent="Switches/Lines/Options" instance=ExtResource("switch_button")]
+layout_mode = 2
+text_options = Array[String](["No Bullet Attachment", "CPU Particles", "GPU Particles", "Light Sprite Attachment"])
+
+[node name="GenerateSpeedBtn" parent="Switches/Lines/Options" instance=ExtResource("switch_button")]
+layout_mode = 2
+text_options = Array[String](["Random Speed Data 1", "Random Speed Data 2", "Random Speed Data 3"])
+
+[node name="GenerateRotationBtn" parent="Switches/Lines/Options" instance=ExtResource("switch_button")]
+layout_mode = 2
+text_options = Array[String](["Disabled Rotation", "Random Rotation Data 1", "Random Rotation Data 2", "Random Rotation Data 3"])
+size_flags_vertical = 1
+
+[node name="DisableOrEnableFactoryBtn" parent="Switches/Lines/Options" instance=ExtResource("switch_button")]
+layout_mode = 2
+text_options = Array[String](["Disable BulletFactory2D", "Enable BulletFactory2D"])
+
+[node name="ResetFactoryBtn" parent="Switches/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Reset BulletFactory2D"
+
+[node name="FreeActiveBulletsBtn" parent="Switches/Lines/Options" instance=ExtResource("action_button")]
+layout_mode = 2
+text = "Free Active Bullets"
+
+[node name="EnableMonitorableCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Enable Monitorable"
+
+[node name="IsTextureRotationPermanentCheckBox" type="CheckBox" parent="."]
+layout_mode = 2
+focus_mode = 0
+text = "Is Texture Rotation
+ Permanent"
+
+[node name="BulletCollision" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="BulletCollision/Lines"]
+text = "Bullet On Bullet Collision"
+
+[node name="DontCollideBtn" parent="BulletCollision/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "Don't Collide"
+value = SubResource("DontCollideBtn")
+
+[node name="DestroyPlayerBulletsBtn" parent="BulletCollision/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "Destroy Player Bullets"
+value = SubResource("DestroyPlayerBulletsBtn")
+
+[node name="DestroyEnemyBulletsBtn" parent="BulletCollision/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "Destroy Enemy Bullets"
+value = SubResource("DestroyEnemyBulletsBtn")
+
+[node name="DestroyBothBtn" parent="BulletCollision/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "DestroyBoth"
+value = SubResource("DestroyBothBtn")
+
+[node name="Damage" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="Damage/Lines"]
+text = "Bullet Damage"
+
+[node name="5" parent="Damage/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "5"
+value = 5
+
+[node name="10" parent="Damage/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "10"
+value = 10
+
+[node name="30" parent="Damage/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "30"
+value = 30
+
+[node name="60" parent="Damage/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "60"
+value = 60
+
+[node name="ShapeSize" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="ShapeSize/Lines"]
+text = "Collision Shape Size"
+
+[node name="32" parent="ShapeSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "32;32"
+value = Vector2(32, 32)
+
+[node name="64" parent="ShapeSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "64;64"
+value = Vector2(64, 64)
+
+[node name="128" parent="ShapeSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "128;128"
+value = Vector2(128, 128)
+
+[node name="256" parent="ShapeSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "256;256"
+value = Vector2(256, 256)
+
+[node name="ShapeOffset" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="ShapeOffset/Lines"]
+text = "Collision Shape Offset"
+
+[node name="0" parent="ShapeOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0;0"
+value = Vector2(0, 0)
+
+[node name="25_0" parent="ShapeOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "25;0"
+value = Vector2(25, 0)
+
+[node name="0_25" parent="ShapeOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0;25"
+value = Vector2(0, 25)
+
+[node name="25_25" parent="ShapeOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "25;25"
+value = Vector2(25, 25)
+
+[node name="AttachmentOffset" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="AttachmentOffset/Lines"]
+text = "Bullet Attachment Offset"
+
+[node name="-60_0" parent="AttachmentOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "-60;0"
+value = Vector2(-60, 0)
+
+[node name="0_0" parent="AttachmentOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0;0"
+value = Vector2(0, 0)
+
+[node name="0_-60" parent="AttachmentOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0;-60"
+value = Vector2(0, -60)
+
+[node name="-60_-60" parent="AttachmentOffset/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "-60;-60"
+value = Vector2(-60, -60)
+
+[node name="TextureRotation" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="TextureRotation/Lines"]
+text = "Texture Rotation"
+
+[node name="0" parent="TextureRotation/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0"
+value = 0.0
+
+[node name="90" parent="TextureRotation/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "90"
+value = 90.0
+
+[node name="180" parent="TextureRotation/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "180"
+value = 180.0
+
+[node name="-90" parent="TextureRotation/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "-90"
+value = -90.0
+
+[node name="Lifetime" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="Lifetime/Lines"]
+text = "Bullet Lifetime"
+
+[node name="2" parent="Lifetime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "2"
+value = 2.0
+
+[node name="0_5" parent="Lifetime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.5"
+value = 0.5
+
+[node name="0_2" parent="Lifetime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "0.2"
+value = 0.2
+
+[node name="5" parent="Lifetime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "5"
+value = 5.0
+
+[node name="Infinite" parent="Lifetime/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "Infinite"
+value = 0.0
+
+[node name="TextureSize" parent="." instance=ExtResource("section")]
+layout_mode = 2
+
+[node name="Title" parent="TextureSize/Lines"]
+text = "Texture Size"
+
+[node name="140_140" parent="TextureSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "140;140"
+value = Vector2(140, 140)
+
+[node name="200_200" parent="TextureSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "200;200"
+value = Vector2(200, 200)
+
+[node name="320_320" parent="TextureSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "320;320"
+value = Vector2(320, 320)
+
+[node name="64_64" parent="TextureSize/Lines/Options" instance=ExtResource("choice_button")]
+layout_mode = 2
+text = "64;64"
+value = Vector2(64, 64)
+
+[connection signal="chosen" from="ZIndex/Lines/Options" to="." method="_on_z_index_chosen"]
+[connection signal="pressed" from="DebuggerColor/Lines/Options/ShowDebuggerColorPickerBtn" to="." method="_on_debugger_color_pressed"]
+[connection signal="toggled" from="EnableDebuggerCheckBox" to="." method="_on_debugger_toggled"]
+[connection signal="toggled" from="RotatePhysicsShapesCheckBox" to="." method="_on_rotate_shapes_toggled"]
+[connection signal="toggled" from="AdjustDirectionBasedOnRotationCheckBox" to="." method="_on_adjust_direction_toggled"]
+[connection signal="toggled" from="StopRotationWhenMaxReachedCheckBox" to="." method="_on_stop_rotation_toggled"]
+[connection signal="switch_btn_pressed" from="Switches/Lines/Options/SwitchMaterialBtn" to="." method="_on_material_switched"]
+[connection signal="switch_btn_pressed" from="Switches/Lines/Options/SwitchBulletTextureBtn" to="." method="_on_texture_switched"]
+[connection signal="switch_btn_pressed" from="Switches/Lines/Options/SwitchAttachmentBtn" to="." method="_on_attachment_switched"]
+[connection signal="switch_btn_pressed" from="Switches/Lines/Options/GenerateSpeedBtn" to="." method="_on_speed_switched"]
+[connection signal="switch_btn_pressed" from="Switches/Lines/Options/GenerateRotationBtn" to="." method="_on_rotation_switched"]
+[connection signal="switch_btn_pressed" from="Switches/Lines/Options/DisableOrEnableFactoryBtn" to="." method="_on_factory_switched"]
+[connection signal="pressed" from="Switches/Lines/Options/ResetFactoryBtn" to="." method="_on_reset_factory_pressed"]
+[connection signal="pressed" from="Switches/Lines/Options/FreeActiveBulletsBtn" to="." method="_on_free_active_bullets_pressed"]
+[connection signal="toggled" from="EnableMonitorableCheckBox" to="." method="_on_monitorable_toggled"]
+[connection signal="toggled" from="IsTextureRotationPermanentCheckBox" to="." method="_on_permanent_rotation_toggled"]
+[connection signal="chosen" from="BulletCollision/Lines/Options" to="." method="_on_bullet_collision_chosen"]
+[connection signal="chosen" from="Damage/Lines/Options" to="." method="_on_damage_chosen"]
+[connection signal="chosen" from="ShapeSize/Lines/Options" to="." method="_on_shape_size_chosen"]
+[connection signal="chosen" from="ShapeOffset/Lines/Options" to="." method="_on_shape_offset_chosen"]
+[connection signal="chosen" from="AttachmentOffset/Lines/Options" to="." method="_on_attachment_offset_chosen"]
+[connection signal="chosen" from="TextureRotation/Lines/Options" to="." method="_on_texture_rotation_chosen"]
+[connection signal="chosen" from="Lifetime/Lines/Options" to="." method="_on_lifetime_chosen"]
+[connection signal="chosen" from="TextureSize/Lines/Options" to="." method="_on_texture_size_chosen"]
+
+[editable path="ZIndex"]
+[editable path="DebuggerColor"]
+[editable path="Switches"]
+[editable path="BulletCollision"]
+[editable path="Damage"]
+[editable path="ShapeSize"]
+[editable path="ShapeOffset"]
+[editable path="AttachmentOffset"]
+[editable path="TextureRotation"]
+[editable path="Lifetime"]
+[editable path="TextureSize"]
