@@ -22,7 +22,7 @@ class BulletCharacter2D : public BulletHurtbox2D {
 
 	bool one_shot = false;
 	const SpriteAnim2D *clip(const StringName &name) const;
-	void draw_frame(const SpriteAnim2D &anim, int i, float alpha);
+	void draw_frame(const SpriteAnim2D &anim, int i, float alpha, const RID &overlay);
 
 	SpriteAnim2D art;
 	double elapsed = 0;

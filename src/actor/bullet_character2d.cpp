@@ -1,6 +1,8 @@
 #include "actor/bullet_character2d.hpp"
+#include "combat/painted_pictures2d.hpp"
 #include "core/property_table2d.hpp"
 #include "core/warn_once2d.hpp"
+#include <godot_cpp/classes/rendering_server.hpp>
 
 namespace BlastBullets2D {
 #define PROPERTY_CLASS BulletCharacter2D
@@ -201,23 +203,36 @@ double BulletCharacter2D::get_reach() const {
 	}
 	return reach;
 }
-void BulletCharacter2D::draw_frame(const SpriteAnim2D &anim, int i, float alpha) {
+void BulletCharacter2D::draw_frame(const SpriteAnim2D &anim, int i, float alpha, const RID &overlay) {
 	const Ref<Texture2D> texture = anim.frames[i];
 	const Vector2 size = frame_draw_size2d(texture, Vector2(1, 1));
 	if (!is_queued_for_deletion()) {
-		draw_texture_rect(texture, Rect2(-size * 0.5f, size), false, Color(1, 1, 1, alpha));
+		const Rect2 rect(-size * 0.5f, size);
+		const Color tint(1, 1, 1, alpha);
+		draw_texture_rect(texture, rect, false, tint);
+		// A scripted texture can remove the status while drawing.
+		if (overlay.is_valid() && PaintedPictures2D::owns_overlay(get_instance_id(), overlay)) {
+			texture->draw_rect(overlay, rect, false, tint);
+		}
 	}
 }
 void BulletCharacter2D::_notification(int what) {
 	if (what == NOTIFICATION_TRANSFORM_CHANGED && !look.sprite_turns) {
 		queue_redraw();
 	}
-	if (what != NOTIFICATION_DRAW || blink_hidden) {
+	if (what != NOTIFICATION_DRAW) {
+		return;
+	}
+	const RID overlay = PaintedPictures2D::begin_character_draw(get_instance_id(), !blink_hidden && ((playing && !playing->empty()) || hurtbox.hit_radius > 0));
+	if (blink_hidden) {
 		return;
 	}
 	if (!playing || playing->empty()) {
 		if (hurtbox.hit_radius > 0) {
 			draw_circle(Vector2(), hurtbox.hit_radius, look.color);
+			if (overlay.is_valid()) {
+				RenderingServer::get_singleton()->canvas_item_add_circle(overlay, Vector2(), hurtbox.hit_radius, look.color);
+			}
 		}
 		return;
 	}
@@ -227,13 +242,17 @@ void BulletCharacter2D::_notification(int what) {
 	if (!look.sprite_turns && Math::cos(angle) < 0) {
 		scale.x = -scale.x;
 	}
-	draw_set_transform(look.sprite_offset.rotated(-angle), (real_t)Math::deg_to_rad(look.sprite_rotation_degrees) - angle, scale);
+	const Transform2D transform((real_t)Math::deg_to_rad(look.sprite_rotation_degrees) - angle, scale, 0, look.sprite_offset.rotated(-angle));
+	draw_set_transform_matrix(transform);
+	if (overlay.is_valid()) {
+		RenderingServer::get_singleton()->canvas_item_add_set_transform(overlay, transform);
+	}
 	const float mix = remaining > 0 ? (float)(remaining / blend) : 0;
 	if (mix > 0 && previous && !previous->empty()) {
-		draw_frame(*previous, old_frame, mix);
+		draw_frame(*previous, old_frame, mix, overlay);
 	}
 	if (!is_queued_for_deletion() && playing && !playing->empty()) {
-		draw_frame(*playing, frame, 1 - mix);
+		draw_frame(*playing, frame, 1 - mix, overlay);
 	}
 }
 } // namespace BlastBullets2D

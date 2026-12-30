@@ -1,5 +1,6 @@
 #include "combat/painted_pictures2d.hpp"
 
+#include "actor/bullet_character2d.hpp"
 #include "combat/status_shader2d.hpp"
 #include "core/cached_string_names2d.hpp"
 #include "core/user_code_scope2d.hpp"
@@ -141,7 +142,7 @@ bool PaintedPictures2D::show(CanvasItem &picture, StatusPaint2D &painter) {
 		}
 		return true;
 	}
-	if (Object::cast_to<Sprite2D>(&picture) != nullptr || Object::cast_to<AnimatedSprite2D>(&picture) != nullptr || Object::cast_to<MeshInstance2D>(&picture) != nullptr) {
+	if (Object::cast_to<BulletCharacter2D>(&picture) || Object::cast_to<Sprite2D>(&picture) != nullptr || Object::cast_to<AnimatedSprite2D>(&picture) != nullptr || Object::cast_to<MeshInstance2D>(&picture) != nullptr) {
 		Picture *entry = find(id);
 		if (entry->way != WAY_OVERLAY) {
 			take_away(*entry);
@@ -164,6 +165,7 @@ void PaintedPictures2D::take_away(Picture &entry) {
 	if (entry.overlay.is_valid()) {
 		RenderingServer::get_singleton()->free_rid(entry.overlay);
 		entry.overlay = RID();
+		entry.character_drawn = false;
 		entry.overlay_material = RID();
 		count_overlays(-1);
 	}
@@ -261,11 +263,27 @@ bool PaintedPictures2D::read(CanvasItem &picture, Drawn &r_drawn) {
 	return r_drawn.to.is_finite() && r_drawn.from.is_finite();
 }
 
+bool PaintedPictures2D::owns_overlay(uint64_t id, const RID &overlay) {
+	const Picture *entry = find(id);
+	return entry && entry->overlay == overlay;
+}
+
+RID PaintedPictures2D::begin_character_draw(uint64_t id, bool visible) {
+	Picture *entry = find(id);
+	if (!entry || !entry->overlay.is_valid()) {
+		return {};
+	}
+	RenderingServer::get_singleton()->canvas_item_clear(entry->overlay);
+	entry->character_drawn = visible;
+	return entry->overlay;
+}
+
 // (A texture of a script answers with user code: the entry is looked up after.)
 bool PaintedPictures2D::draw_over(uint64_t id, const RID &material) {
 	CanvasItem *picture = picture_with(id);
 	Drawn now;
-	const bool seen = picture != nullptr && picture->is_visible_in_tree() && read(*picture, now);
+	const bool character = picture && Object::cast_to<BulletCharacter2D>(picture);
+	const bool seen = picture != nullptr && (character || (picture->is_visible_in_tree() && read(*picture, now)));
 	picture = picture_with(id);
 	Picture *entry = find(id);
 	if (entry == nullptr || entry->way != WAY_OVERLAY) {
@@ -305,6 +323,12 @@ bool PaintedPictures2D::draw_over(uint64_t id, const RID &material) {
 	if (entry->light_mask != picture->get_light_mask()) {
 		entry->light_mask = picture->get_light_mask();
 		server->canvas_item_set_light_mask(entry->overlay, (int32_t)entry->light_mask);
+	}
+	if (character) {
+		if (is_new) {
+			picture->queue_redraw();
+		}
+		return true;
 	}
 	if (now == entry->drawn) {
 		return true;
@@ -365,7 +389,7 @@ Array PaintedPictures2D::describe(const StatusPaint2D &painter) {
 		if (one.way == WAY_OVERLAY) {
 			info["to"] = one.drawn.to;
 			info["from"] = one.drawn.from;
-			info["drawn"] = one.drawn.texture_id + one.drawn.mesh_id != 0;
+			info["drawn"] = (one.character_drawn && picture_with(id) && picture_with(id)->is_visible_in_tree()) || one.drawn.texture_id + one.drawn.mesh_id != 0;
 		}
 		found.push_back(info);
 	}

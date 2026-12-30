@@ -346,3 +346,45 @@ func test_statuses_given_to_any_node() -> void:
 	factory.clear_status(body)
 	await idle(2)
 	assert_eq(_count(body), 0)
+
+
+func test_characters_wear_status_and_flash_on_their_own_picture() -> void:
+	for character: BulletCharacter2D in [BulletActor2D.new(), BulletPlayer2D.new()]:
+		var parent := _sprite()
+		var frames := SpriteFrames.new()
+		frames.add_frame(&"default", H.make_texture(32))
+		character.sprite_frames = frames
+		character.max_health = 100
+		character.flash_sec = 1.0
+		character.add_child(BulletHealthBar.new())
+		var gun := BulletSpawner2D.new()
+		gun.spawn_data = H.make_volley_data(1)
+		gun.position = Vector2(500, 500)
+		character.add_child(gun)
+		parent.add_child(character)
+		character.add_status(_status())
+		await idle(1)
+		assert_eq(_ways(character), ["material"])
+		assert_null(parent.material)
+		assert_not_null(character.material)
+		character.clear_statuses()
+		await idle(1)
+		assert_null(character.material)
+		var custom := _material(_deaf)
+		character.material = custom
+		character.take_damage(1)
+		await idle(1)
+		assert_eq(_ways(character), ["overlay"])
+		assert_same(character.material, custom)
+		character.material = _material(_calling)
+		character.add_status(_status())
+		await idle(1)
+		assert_eq(_count(character), 1)
+		var second := _box(character)
+		second.add_status(_status(BulletStatus2D.SURFACE_ICE))
+		await idle(1)
+		assert_eq([_ways(character), _ways(second)], [[], ["shader"]])
+		second.clear_statuses()
+		await idle(1)
+		assert_eq(_ways(character), ["shader"])
+		assert_null(parent.material)

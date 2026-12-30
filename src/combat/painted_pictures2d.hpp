@@ -38,6 +38,10 @@ public:
 	// {picture, way, ...} of each that `painter` is seen on.
 	static Array describe(const StatusPaint2D &painter);
 
+	// A character mirrors its own draw commands, including both frames of a blend.
+	static bool owns_overlay(uint64_t id, const RID &overlay);
+	static RID begin_character_draw(uint64_t id, bool visible);
+
 private:
 	enum Way {
 		WAY_NONE,
@@ -67,6 +71,7 @@ private:
 		std::array<Vector4, STATUS_INSTANCE_VECTORS2D> written{}; // WAY_SHADER
 		RID overlay; // WAY_OVERLAY
 		RID overlay_material;
+		bool character_drawn = false;
 		Drawn drawn;
 		Color tint;
 		int64_t light_mask = -1;

@@ -4,7 +4,7 @@
 		A moving hurtbox that draws its own body.
 	</brief_description>
 	<description>
-		Base class of [BulletActor2D]. Damage, statuses, flashes and death apply to the character itself. Even with [member BulletHurtbox2D.body_path] set, freeing the body leaves its parent alone.
+		Base class of [BulletActor2D] and [BulletPlayer2D]. Damage, statuses, flashes and death apply to the character itself. A custom shader can call [code]bb_status[/code] as described in [BulletStatus2D]. Otherwise the character draws the paint over its own material, following animation blends and blinking. Even with [member BulletHurtbox2D.body_path] set, freeing the body leaves its parent alone.
 	</description>
 	<tutorials>
 	</tutorials>

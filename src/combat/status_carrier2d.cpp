@@ -27,7 +27,8 @@ namespace BlastBullets2D {
 namespace {
 
 bool draws(CanvasItem &item) {
-	return Object::cast_to<Sprite2D>(&item) != nullptr || Object::cast_to<AnimatedSprite2D>(&item) != nullptr || Object::cast_to<Polygon2D>(&item) != nullptr || Object::cast_to<MeshInstance2D>(&item) != nullptr || Object::cast_to<TextureRect>(&item) != nullptr || item.has_method("_draw");
+	const auto *box = Object::cast_to<BulletHurtbox2D>(&item);
+	return (box && box->draws_itself()) || Object::cast_to<Sprite2D>(&item) != nullptr || Object::cast_to<AnimatedSprite2D>(&item) != nullptr || Object::cast_to<Polygon2D>(&item) != nullptr || Object::cast_to<MeshInstance2D>(&item) != nullptr || Object::cast_to<TextureRect>(&item) != nullptr || item.has_method("_draw");
 }
 
 // A part that has statuses of its own, or bullets.
