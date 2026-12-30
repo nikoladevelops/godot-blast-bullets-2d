@@ -87,25 +87,55 @@ bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
 			if (c.points.is_empty()) {
 				return false;
 			}
-			point %= c.points.size();
-			const Vector2 goal = start + c.points[point];
-			to = here.move_toward(goal, (real_t)step);
-			if (to == goal) {
-				point = (point + 1) % c.points.size();
+			const int64_t count = c.points.size();
+			point %= count;
+			double left = step, round = 0;
+			for (int64_t corners = 1; left > 0; ++corners) {
+				const Vector2 goal = start + c.points[point];
+				const double way = to.distance_to(goal);
+				if (way > left) {
+					to = to.move_toward(goal, (real_t)left);
+					break;
+				}
+				to = goal; // the rest of the step goes on around the corner
+				left -= way;
+				point = (point + 1) % count;
+				round += corners > 1 ? way : 0; // (the first way leads onto the route)
+				if (corners == count + 1) { // whole rounds end where they began
+					if (!(round > 0)) {
+						break;
+					}
+					left = std::fmod(left, round);
+				} else if (corners > 2 * count + 1) {
+					break;
+				}
 			}
 			break;
 		}
 		case S::MOVE_WANDER: {
-			if (wait > 0) {
-				wait -= delta;
-				return false;
-			}
-			if (!has_destination) {
-				destination = start + Vector2::from_angle((real_t)(target_random() * Math::TAU)) * (real_t)(c.radius * std::sqrt(target_random()));
-				has_destination = true;
-			}
-			to = here.move_toward(destination, (real_t)step);
-			if (to == destination) {
+			const double pace = settings.speed * c.speed_scale;
+			double left = delta;
+			// More places than this in one tick: the spot is tiny, one is as good as another.
+			for (int places = 0; left > 0 && places < 16; ++places) {
+				if (wait > 0) {
+					const double pause = std::min(wait, left);
+					wait -= pause;
+					left -= pause;
+					if (wait > 0 || !(left > 1e-9)) {
+						break;
+					}
+				}
+				if (!has_destination) {
+					destination = start + Vector2::from_angle((real_t)(target_random() * Math::TAU)) * (real_t)(c.radius * std::sqrt(target_random()));
+					has_destination = true;
+				}
+				const double way = to.distance_to(destination);
+				if (way > pace * left) {
+					to = to.move_toward(destination, (real_t)(pace * left));
+					break;
+				}
+				to = destination;
+				left -= pace > 0 ? way / pace : 0;
 				wait = c.pause_sec;
 				has_destination = false;
 			}

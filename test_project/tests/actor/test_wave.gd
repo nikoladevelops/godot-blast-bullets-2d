@@ -524,3 +524,29 @@ func test_preview_of_the_place() -> void:
 	assert_true(wave.debug_get_preview()["visible"])
 	wave.spawn_place = BulletWave2D.PLACE_OUTSIDE_THE_SCREEN
 	assert_false(wave.debug_get_preview()["visible"])
+
+
+func test_the_rest_of_a_tick_is_never_lost() -> void:
+	var before := Engine.physics_ticks_per_second
+	var sent := {}
+	for hz: int in [30, 60, 240]:
+		Engine.physics_ticks_per_second = hz
+		var by_time := _wave(1)
+		by_time.starts = BulletWave2D.STARTS_AT_ONCE
+		by_time.repeat = 0
+		by_time.next_repeat = BulletWave2D.NEXT_BY_TIME
+		by_time.repeat_delay_sec = 0.11
+		var one_by_one := _wave(60)
+		one_by_one.starts = BulletWave2D.STARTS_AT_ONCE
+		one_by_one.delay_sec = 0.11
+		one_by_one.stagger_sec = 0.11
+		one_by_one.spawn_warning_sec = 0.11
+		for i in int(hz * 4.4):
+			await get_tree().physics_frame
+		sent[hz] = [by_time.get_alive_count(), one_by_one.get_alive_count()]
+		by_time.free()
+		one_by_one.free()
+	Engine.physics_ticks_per_second = before
+	for hz in sent:
+		assert_between(sent[hz][0], 40, 41, "rounds by time at %d ticks" % hz)
+		assert_between(sent[hz][1], 38, 39, "delay, stagger and warning at %d ticks" % hz)

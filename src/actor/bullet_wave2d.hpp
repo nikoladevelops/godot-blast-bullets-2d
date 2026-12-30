@@ -183,7 +183,7 @@ private:
 	static bool lives(const Sent &one);
 	void reap();
 	bool announce_cleared(uint64_t token);
-	bool begin_round(uint64_t token);
+	bool begin_round(double late, uint64_t token);
 	Round &round_of(int64_t round) { return rounds[(size_t)(round - first_round)]; }
 	int64_t get_out() const { return alive + (int64_t)coming.size(); }
 	bool arrive(size_t what, int64_t round, const Vector2 *place, uint64_t token);

@@ -12,6 +12,7 @@
 #include <godot_cpp/classes/physics_server2d.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <limits>
+#include <utility>
 
 #define TARGET_CLASS BulletActor2D
 #include "targets/target_search2d.inc"
@@ -258,11 +259,12 @@ ActorState2D *BulletActor2D::interrupt(ActorState2D *from) {
 bool BulletActor2D::enter(ActorState2D *state) {
 	const uint64_t id = get_instance_id();
 	const uint64_t token = ++revision;
+	const double late = std::exchange(rest, 0.0);
 	auto *old = current();
 	const StringName previous = old ? old->get_name() : label;
 	const uint64_t next_id = state ? state->get_instance_id() : 0;
 	if (old) {
-		old->ready_at = clock + old->cfg.cooldown_sec;
+		old->ready_at = clock - late + old->cfg.cooldown_sec;
 	}
 	if (active) {
 		active = 0;
@@ -297,7 +299,8 @@ bool BulletActor2D::enter(ActorState2D *state) {
 		if (limit > 0 && c.duration_random > 0) {
 			limit += target_random() * c.duration_random;
 		}
-		time = wait = offset = 0;
+		wait = offset = 0;
+		time = late;
 		shots = curve_id = 0;
 		if (!route.is_empty()) {
 			route.clear();
@@ -419,10 +422,14 @@ bool BulletActor2D::run_character(double delta, double slowed) {
 		return false;
 	}
 	s = current();
-	if (!s || arrived || done || lost || (limit > 0 && time + 1e-10 >= limit)) {
+	const bool over = limit > 0 && time + 1e-10 >= limit;
+	if (!s || arrived || done || lost || over) {
+		// The next one began when this one ended, not a part of a tick later.
+		const double late = over && !arrived && !done && !lost ? std::min(time - limit, slowed) : 0;
+		rest = late > 1e-9 ? late : 0;
 		// Arm the cooldown before choosing, including a named self-loop.
 		if (s) {
-			s->ready_at = clock + s->cfg.cooldown_sec;
+			s->ready_at = clock - rest + s->cfg.cooldown_sec;
 		}
 		return enter(choose(s));
 	}

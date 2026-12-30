@@ -539,12 +539,15 @@ Vector2 BulletWave2D::choose_place(size_t what) {
 
 // ---- Every physics frame -----------------------------------------------------------
 
-bool BulletWave2D::begin_round(uint64_t token) {
+// `late`: how much of this tick was left when it was due.
+bool BulletWave2D::begin_round(double late, uint64_t token) {
 	started = true;
 	++number;
 	rounds.push_back(Round());
 	next = 0;
-	gap = since_start = since_cleared = 0.0;
+	gap = -late;
+	since_start = late;
+	since_cleared = 0.0;
 	held = false;
 	ring_angle = settings.spawn_place == PLACE_RING_AROUND_TARGET ? rng->randf() * Math::TAU : 0.0;
 	stage = Stage::SENDING;
@@ -649,15 +652,20 @@ void BulletWave2D::run(double real_delta) {
 		stage = Stage::DELAYED;
 	}
 	bool due = false;
+	double late = 0.0;
 	if (stage == Stage::DELAYED) {
 		left -= delta;
 		due = left <= TIME_EPSILON;
+		late = -left;
 	} else if (stage == Stage::RESTING) {
 		since_cleared += rounds.empty() ? delta : 0.0;
 		const bool by_time = settings.next_repeat == NEXT_BY_TIME;
-		due = (by_time || rounds.empty()) && (by_time ? since_start : since_cleared) + TIME_EPSILON >= settings.repeat_delay_sec;
+		late = (by_time ? since_start : since_cleared) - settings.repeat_delay_sec;
+		due = (by_time || rounds.empty()) && late >= -TIME_EPSILON;
 	}
-	if (due && !begin_round(token)) {
+	// Due for a whole tick or longer: it had no time to begin at, it begins now.
+	const bool is_rest = late > TIME_EPSILON && late < delta - TIME_EPSILON;
+	if (due && !begin_round(is_rest ? late : 0.0, token)) {
 		return;
 	}
 	int budget = settings.max_per_frame > 0 ? settings.max_per_frame : INT32_MAX;
@@ -689,7 +697,7 @@ void BulletWave2D::run(double real_delta) {
 		if (!refills || budget <= 0 || get_out() <= before || get_out() >= settings.max_alive) {
 			return;
 		}
-		if (!begin_round(token)) {
+		if (!begin_round(0.0, token)) {
 			return;
 		}
 	}
@@ -705,11 +713,12 @@ bool BulletWave2D::send_round(int &budget, uint64_t token) {
 			break;
 		}
 		const size_t what = next++;
+		const double overdue = std::min(gap, 0.0);
 		gap += settings.stagger_sec;
 		++rounds.back().out;
 		const Vector2 place = choose_place(what);
 		if (settings.spawn_warning_sec > 0.0) {
-			coming.push_back({ what, number, place, settings.spawn_warning_sec });
+			coming.push_back({ what, number, place, settings.spawn_warning_sec + overdue });
 			emit_guarded2d(this, emit_guard, "about_to_spawn", place);
 			if (!goes_on(token)) {
 				return false;

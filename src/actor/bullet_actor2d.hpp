@@ -33,6 +33,7 @@ class BulletActor2D : public BulletCharacter2D {
 	uint64_t route_target = 0;
 	int point = 0;
 	double wait = 0, offset = 0;
+	double rest = 0; // of the tick in which a state ended by its duration
 	double dash_from = 0; // state time when a dash got its target: its windup counts from there
 	uint64_t curve_id = 0;
 	ActorState2D *state_at(int i) const;

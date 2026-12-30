@@ -209,3 +209,48 @@ func test_a_dash_waits_for_its_target() -> void:
 	assert_eq(b.get_state(), &"Short")
 	await idle(6)
 	assert_eq(b.get_state(), &"", "its duration ends it without a target")
+
+
+## Whatever is left of a step at a corner and of a tick at the end of a state
+## or a pause goes on into the next one: the tick rate changes nothing.
+func test_the_rest_of_a_tick_is_never_lost() -> void:
+	var walked := {}
+	var changes := {}
+	var before := Engine.physics_ticks_per_second
+	for hz: int in [30, 60, 240]:
+		Engine.physics_ticks_per_second = hz
+		var walkers := []
+		for move in [ActorState2D.MOVE_PATROL, ActorState2D.MOVE_WANDER]:
+			var a := BulletActor2D.new()
+			a.speed = 100.0
+			a.seed = 5
+			var state := ActorState2D.new()
+			state.move = move
+			state.points = PackedVector2Array([Vector2.ZERO, Vector2(10.5, 0), Vector2(10.5, 10.5), Vector2(0, 10.5)])
+			state.radius = 40.0
+			state.pause_sec = 0.11
+			a.add_child(state)
+			add_child(a)
+			walkers.append(a)
+		var c := BulletActor2D.new()
+		var count := [0]
+		for i in 2:
+			var state := ActorState2D.new()
+			state.duration_sec = 0.11
+			c.add_child(state)
+		add_child(c)
+		c.state_changed.connect(func(_from, _to): count[0] += 1)
+		for i in int(hz * 4.35):
+			await get_tree().physics_frame
+			for k in walkers.size():
+				if is_equal_approx(walkers[k].get_state_time(), 4.0):
+					walked[[hz, k]] = walkers[k].position
+		changes[hz] = count[0]
+		for a in walkers + [c]:
+			a.free()
+	Engine.physics_ticks_per_second = before
+	# After 4 s: 400 px along a square of 42 px, 22 px into its tenth round.
+	for hz in [30, 60, 240]:
+		assert_almost_eq(walked[[hz, 0]], Vector2(9.5, 10.5), Vector2(0.05, 0.05), "patrol at %d ticks" % hz)
+		assert_almost_eq(walked[[hz, 1]], walked[[240, 1]], Vector2(0.05, 0.05), "wander at %d ticks" % hz)
+		assert_eq(changes[hz], 40, "0.11 s states at %d ticks" % hz)
