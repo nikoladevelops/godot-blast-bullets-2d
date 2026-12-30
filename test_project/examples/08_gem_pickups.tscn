@@ -32,7 +32,7 @@ collect_effect = ExtResource("e8")
 
 [sub_resource type="Curve2D" id="Curve2D_2"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 300, 150, 0, 0, 0, 0, 852, 150)
+"points": PackedVector2Array(0, 0, 0, 0, 300, 172, 0, 0, 0, 0, 852, 172)
 }
 point_count = 2
 
@@ -52,9 +52,6 @@ shared_bullet_speed_data = SubResource("BulletSpeedData2D_3")
 collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_4")
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_6"]
-radius = 54.0
 
 [node name="GemPickups" type="Node2D" unique_id=1817750321]
 script = ExtResource("e1")
@@ -78,7 +75,29 @@ position = Vector2(576, 540)
 [node name="StrafePath" type="Path2D" parent="." unique_id=779588200]
 curve = SubResource("Curve2D_2")
 
-[node name="Boss" type="BulletSpawner2D" parent="." unique_id=71696073]
+[node name="Boss" type="BulletActor2D" parent="." groups=["enemy"]]
+editor_description = "It flashes when it is hit but takes no harm worth counting: this scene is about the bomb."
+collision_layer = 4
+position = Vector2(300, 172)
+max_health = 1000000.0
+hit_radius = 54.0
+sprite_frames = ExtResource("e11")
+sprite_scale = Vector2(0.34, 0.34)
+speed = 150.0
+facing = 2
+
+[node name="Shadow" type="Sprite2D" parent="Boss"]
+z_index = -1
+position = Vector2(16, 26)
+scale = Vector2(0.34, 0.34)
+texture = ExtResource("shadow")
+
+[node name="Strafe" type="ActorState2D" parent="Boss"]
+move = 1
+path = NodePath("../../StrafePath")
+path_mode = 1
+
+[node name="Gun" type="BulletSpawner2D" parent="Boss"]
 spawn_data = SubResource("BulletVolleyData2D_5")
 pattern_source = 8
 helper_bullets_amount = 30
@@ -89,31 +108,6 @@ spin_enabled = true
 spin_speed_deg_per_sec = 35.0
 sound_enabled = true
 sound_effects = [ExtResource("e10")]
-movement_enabled = true
-movement_path = NodePath("../StrafePath")
-movement_loop_mode = 2
-movement_timing = 1
-movement_speed = 150.0
-movement_endpoint_pause_sec = 0.4
-position = Vector2(300, 150)
-
-[node name="Shadow" type="Sprite2D" parent="Boss"]
-z_index = -1
-position = Vector2(16, 26)
-scale = Vector2(0.34, 0.34)
-texture = ExtResource("shadow")
-
-[node name="Ship" type="AnimatedSprite2D" parent="Boss" unique_id=1494941620]
-scale = Vector2(0.34, 0.34)
-sprite_frames = ExtResource("e11")
-autoplay = "default"
-
-[node name="Hurtbox" type="Area2D" parent="Boss" unique_id=1893301006]
-collision_layer = 4
-collision_mask = 0
-
-[node name="Shape" type="CollisionShape2D" parent="Boss/Hurtbox" unique_id=61578]
-shape = SubResource("CircleShape2D_6")
 
 [node name="LiveInspector" parent="." unique_id=1183587250 instance=ExtResource("e12")]
 

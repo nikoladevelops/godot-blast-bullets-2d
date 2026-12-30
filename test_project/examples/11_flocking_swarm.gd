@@ -9,7 +9,6 @@ extends "res://examples/common/example.gd"
 
 func _ready() -> void:
 	super()
-	$Hive.add_to_group(&"enemy")
 	hud.set_counter("flock", "Flocking", "ON")
 
 

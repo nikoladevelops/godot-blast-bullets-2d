@@ -13,11 +13,9 @@ var gems := 0
 
 func _ready() -> void:
 	super()
-	$Boss.add_to_group(&"enemy")
 	hud.set_counter("gems", "Gems", 0)
 	hud.set_hint("B  bomb: bullets become gems      " + "WASD  move      Space  fire")
 	factory.pickup_collected.connect(_on_gem_collected)
-	factory.area_entered.connect(_on_bullet_hit)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -41,8 +39,3 @@ func bomb() -> int:
 func _on_gem_collected(_target: Node2D, _at: Vector2, _volley: BulletVolley2D, _bullet_index: int, value: Variant) -> void:
 	gems += int(value)
 	hud.set_counter("gems", "Gems", gems)
-
-
-func _on_bullet_hit(target: Object, _volley: BulletVolley2D, _bullet_index: int) -> void:
-	if target == $Boss/Hurtbox:
-		Juice.flash($Boss/Ship)

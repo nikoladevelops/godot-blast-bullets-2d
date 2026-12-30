@@ -53,7 +53,7 @@ floor_offset = Vector2(286, 624)
 [node name="Player" parent="." unique_id=2110079927 instance=ExtResource("e5")]
 position = Vector2(576, 540)
 
-[node name="Hive" type="Node2D" parent="." unique_id=1777273668]
+[node name="Hive" type="Node2D" parent="." unique_id=1777273668 groups=["enemy"]]
 position = Vector2(576, 130)
 
 [node name="Shadow" type="Sprite2D" parent="Hive"]
