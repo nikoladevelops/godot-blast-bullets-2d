@@ -16,9 +16,9 @@ func _ready() -> void:
 	hud.set_hint("WASD  walk      Mouse  aim      1-3  weapon      Tab  sorting on / off")
 	show_sorting()
 	# Bullets and beams, whoever fired them.
-	factory.area_entered.connect(func(target: Object, volley: BulletVolley2D, bullet: int) -> void:
+	factory.area_entered.connect(func(target: Object, volley: BulletVolley2D, _bullet: int) -> void:
 		if target is HurtboxComponent:
-			target.hit(damage_of(volley, bullet)))
+			target.hit(int(volley.get_damage())))
 	factory.laser_hit.connect(func(target: Object, _laser: LaserVolley2D, _beam: int, _at: Vector2) -> void:
 		if target is HurtboxComponent:
 			target.hit(1))

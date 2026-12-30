@@ -17,9 +17,9 @@ func _ready() -> void:
 	super()
 	hud.set_hint("WASD  move      Mouse  aim      1-4  weapon      C  another color")
 	# No spawner has a handler of its own, so the factory reports every hit.
-	factory.area_entered.connect(func(target: Object, volley: BulletVolley2D, bullet: int) -> void:
+	factory.area_entered.connect(func(target: Object, volley: BulletVolley2D, _bullet: int) -> void:
 		if target is HurtboxComponent:
-			target.hit(damage_of(volley, bullet)))
+			target.hit(int(volley.get_damage())))
 	for tank: HurtboxComponent in $Tanks.get_children():
 		tank.health.died.connect(func() -> void:
 			downed += 1

@@ -23,9 +23,9 @@ func _show_hp() -> void:
 
 
 ## Your shots on the boss. Its shots hurt the player by themselves.
-func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -> void:
+func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) -> void:
 	if target == $Boss/Hurtbox and hp > 0:
-		hp = maxi(hp - damage_of(volley, bullet_index), 0)
+		hp = maxi(hp - int(volley.get_damage()), 0)
 		_show_hp()
 		Juice.flash($Boss/Ship)
 		if phase == 1 and hp * 2 <= MAX_HP:

@@ -5,7 +5,6 @@
 [ext_resource type="Script" uid="uid://c3rfj6nvrqbn1" path="res://examples/common/components/health_component.gd" id="3_afa63"]
 [ext_resource type="Script" uid="uid://bqcboeqhh0782" path="res://examples/common/components/hurtbox_component.gd" id="4_hui2j"]
 [ext_resource type="Script" uid="uid://m3wq5t6h6lvf" path="res://examples/games/common/shooter/boss_phase.gd" id="5_j3q4c"]
-[ext_resource type="Script" uid="uid://dwgulvlu37r3r" path="res://examples/common/bullet_damage.gd" id="6_be4io"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_white.tres" id="7_r65jx"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="8_fid3y"]
 
@@ -19,9 +18,6 @@ radius = 6.0
 speed = 175.0
 max_speed = 175.0
 
-[sub_resource type="Resource" id="Resource_2"]
-script = ExtResource("6_be4io")
-
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5"]
 sprite_frames = ExtResource("7_r65jx")
 texture_size = Vector2(58, 58)
@@ -31,7 +27,6 @@ shared_bullet_speed_data = SubResource("BulletSpeedData2D_3")
 collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_4")
-shared_bullets_custom_data = SubResource("Resource_2")
 
 [sub_resource type="Gradient" id="Gradient_vrrod"]
 colors = PackedColorArray(0.3, 0.9, 1, 1, 0.55, 0.55, 1, 1)

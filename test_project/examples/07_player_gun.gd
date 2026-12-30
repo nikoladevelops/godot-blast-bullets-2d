@@ -3,7 +3,7 @@ extends "res://examples/common/example.gd"
 ## - the Player is a BulletPlayer2D: its guns are child nodes that fire while
 ##   you hold Space or the left mouse button, its health is its own;
 ## - ONE handler on the factory takes the hits on the boss. The
-##   damage comes from each bullet's custom data (examples/common/bullet_damage.gd);
+##   damage is a property of each gun's bullets (Damage);
 ## - the boss is a BulletSpawner2D that strafes along a Path2D (its Movement
 ##   group); the hurtbox is its child, so it moves with it;
 ## - B is a bomb: it clears only the bullets that can hit you (can_hit_mask).
@@ -37,9 +37,9 @@ func bomb() -> int:
 
 ## Every bullet in the scene reports here: no spawner has a handler of its
 ## own, so their hits fall through to the factory.
-func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -> void:
+func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) -> void:
 	if target == $Boss/Hurtbox and boss_hp > 0:
-		boss_hp = maxi(boss_hp - damage_of(volley, bullet_index), 0)
+		boss_hp = maxi(boss_hp - int(volley.get_damage()), 0)
 		Juice.flash($Boss/Ship)
 		if boss_hp == 0:
 			_boss_defeated()
@@ -61,7 +61,7 @@ func _boss_defeated() -> void:
 	FX.boss_death(factory, at, 70.0)
 	boss.hide()
 	$Boss/Hurtbox.set_deferred(&"monitorable", false)
-	hud.show_end_screen("BOSS DEFEATED", "One hit handler, damage from custom data.", Color(0.4, 1.0, 0.7))
+	hud.show_end_screen("BOSS DEFEATED", "One hit handler, the bullets bring their damage.", Color(0.4, 1.0, 0.7))
 
 
 func _show_health() -> void:

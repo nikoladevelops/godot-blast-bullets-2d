@@ -48,8 +48,7 @@ func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) 
 	Juice.flash(_gun, Color(3.0, 2.0, 1.6))
 	if health <= 0:
 		return
-	var data: Resource = volley.shared_bullets_custom_data
-	health -= data.amount if data != null else 1
+	health -= int(volley.get_damage())
 	if health <= 0:
 		FX.explosion(_factory(), global_position, 1)
 		destroyed.emit()

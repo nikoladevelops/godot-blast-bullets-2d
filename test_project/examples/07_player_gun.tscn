@@ -5,7 +5,6 @@
 [ext_resource type="PackedScene" path="res://examples/common/world_environment.tscn" id="e3"]
 [ext_resource type="PackedScene" path="res://examples/common/shake_camera.tscn" id="e4"]
 [ext_resource type="PackedScene" path="res://examples/common/player.tscn" id="e5"]
-[ext_resource type="Script" uid="uid://dwgulvlu37r3r" path="res://examples/common/bullet_damage.gd" id="e6"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_orb_green.tres" id="e7"]
 [ext_resource type="BulletSoundData2D" path="res://shared/kit/sounds/enemy_shot.tres" id="e8"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/boss_hive.tres" id="e9"]
@@ -26,9 +25,6 @@ radius = 6.0
 speed = 170.0
 max_speed = 170.0
 
-[sub_resource type="Resource" id="Resource_2"]
-script = ExtResource("e6")
-
 [sub_resource type="BulletVolleyData2D" id="BulletVolleyData2D_5"]
 sprite_frames = ExtResource("e7")
 texture_size = Vector2(58, 58)
@@ -38,7 +34,6 @@ shared_bullet_speed_data = SubResource("BulletSpeedData2D_3")
 collision_layer = 0
 collision_mask = 2
 collision_shape = SubResource("CircleShape2D_4")
-shared_bullets_custom_data = SubResource("Resource_2")
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_6"]
 radius = 54.0

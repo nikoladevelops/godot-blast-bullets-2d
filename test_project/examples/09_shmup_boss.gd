@@ -7,7 +7,7 @@ extends "res://examples/common/example.gd"
 ## phase's attacks every few seconds; the last phase is a RAGE.
 ## This script is the fight around it:
 ## - ONE handler on the factory takes the hits on the boss
-##   (damage from each bullet's custom data); the player, a BulletPlayer2D,
+##   (as much as the bullet's Damage); the player, a BulletPlayer2D,
 ##   takes the boss's bullets by itself;
 ## - a phase break clears the screen with an explosion (a moment to breathe);
 ## - the boss's health bar and the end screens.
@@ -39,11 +39,11 @@ func _on_phase_started(phase: Node) -> void:
 
 
 ## Every bullet in the fight reports here (no spawner has a handler of its own).
-func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -> void:
+func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) -> void:
 	if over:
 		return
 	if target is HurtboxComponent:
-		target.hit(damage_of(volley, bullet_index))
+		target.hit(int(volley.get_damage()))
 
 
 func _on_boss_died(_boss: Node2D) -> void:

@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://bdhlumarqe2y"]
 
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_bolt_cyan.tres" id="bolt"]
-[ext_resource type="Script" uid="uid://dwgulvlu37r3r" path="res://examples/common/bullet_damage.gd" id="damage"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_dart_amber.tres" id="dart"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_ring_green.tres" id="ring"]
 [ext_resource type="SpriteFrames" path="res://shared/kit/frames/bullet_shard_cyan.tres" id="shard"]
@@ -20,9 +19,6 @@ radius = 7.0
 speed = 950.0
 max_speed = 950.0
 
-[sub_resource type="Resource" id="damage_1"]
-script = ExtResource("damage")
-
 [sub_resource type="BulletVolleyData2D" id="data_rapid"]
 sprite_frames = ExtResource("bolt")
 texture_size = Vector2(74, 74)
@@ -31,7 +27,6 @@ shared_bullet_speed_data = SubResource("speed_rapid")
 collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("bullet_shape")
-shared_bullets_custom_data = SubResource("damage_1")
 effect_layers = Array[EffectLayerData2D]([ExtResource("spark")])
 
 [sub_resource type="BulletSpeedData2D" id="speed_spread"]
@@ -46,17 +41,12 @@ shared_bullet_speed_data = SubResource("speed_spread")
 collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("bullet_shape")
-shared_bullets_custom_data = SubResource("damage_1")
 effect_layers = Array[EffectLayerData2D]([ExtResource("spark")])
 
 [sub_resource type="BulletSpeedData2D" id="speed_homing"]
 speed = 300.0
 max_speed = 620.0
 acceleration = 700.0
-
-[sub_resource type="Resource" id="damage_2"]
-script = ExtResource("damage")
-amount = 2
 
 [sub_resource type="BulletVolleyData2D" id="data_homing"]
 sprite_frames = ExtResource("dart")
@@ -67,7 +57,7 @@ homing_take_control_of_texture_rotation = true
 collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("bullet_shape")
-shared_bullets_custom_data = SubResource("damage_2")
+damage = 2.0
 effect_layers = Array[EffectLayerData2D]([ExtResource("spark_warm")])
 
 [sub_resource type="BulletSpeedData2D" id="speed_nova"]
@@ -83,7 +73,6 @@ shared_bullet_speed_data = SubResource("speed_nova")
 collision_layer = 0
 collision_mask = 4
 collision_shape = SubResource("bullet_shape")
-shared_bullets_custom_data = SubResource("damage_1")
 effect_layers = Array[EffectLayerData2D]([ExtResource("spark")])
 
 [node name="Weapons" type="Node2D"]

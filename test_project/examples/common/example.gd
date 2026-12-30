@@ -60,12 +60,3 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 	elif event.physical_keycode == KEY_ESCAPE and get_tree().current_scene == self:
 		get_tree().change_scene_to_file(LAUNCHER)
-
-
-## The damage a bullet carries: its own custom data, else the volley's shared
-## custom data (examples/common/bullet_damage.gd), else 1.
-static func damage_of(volley: BulletVolley2D, bullet_index: int) -> int:
-	var data: Resource = volley.bullet_get_custom_data(bullet_index)
-	if data == null:
-		data = volley.shared_bullets_custom_data
-	return data.amount if data != null else 1

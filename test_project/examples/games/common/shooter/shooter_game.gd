@@ -107,11 +107,11 @@ func _on_level_finished() -> void:
 
 # ---------------------------------------------------------------- hits, bombs, graze, gems
 ## Every bullet in the game reports here.
-func _on_bullet_hit(target: Object, volley: BulletVolley2D, bullet_index: int) -> void:
+func _on_bullet_hit(target: Object, volley: BulletVolley2D, _bullet_index: int) -> void:
 	if target == player:
 		player_hit()
 	elif target is HurtboxComponent:
-		target.hit(damage_of(volley, bullet_index))
+		target.hit(int(volley.get_damage()))
 
 
 func _on_laser_hit(target: Object, _laser: LaserVolley2D, _beam_index: int, _at: Vector2) -> void:
