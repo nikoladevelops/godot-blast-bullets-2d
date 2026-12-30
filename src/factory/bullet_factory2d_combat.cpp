@@ -545,6 +545,8 @@ bool BulletFactory2D::tick_worn_statuses(double delta, const bool &alive) {
 		worn->carrier->stack.advance(delta, tick);
 		worn->carrier->slow_guns(*node, worn->carrier->stack.fire_rate_scale());
 		const StatusSpot2D spot = tick.thrown.empty() && tick.ended.empty() ? StatusSpot2D() : StatusCarrier2D::spot_of(*node);
+		const CollisionObject2D *physical = Object::cast_to<CollisionObject2D>(node);
+		const uint32_t own_layer = physical != nullptr ? physical->get_collision_layer() : 0;
 		if (!StatusCarrier2D::throw_bursts(*this, tick.thrown, spot) || !sweep_may_continue(alive)) {
 			return false;
 		}
@@ -558,6 +560,7 @@ bool BulletFactory2D::tick_worn_statuses(double delta, const bool &alive) {
 			ExplosionCall2D call;
 			call.explosion = status->read().end_explosion;
 			call.position = spot.at;
+			call.collision_mask = own_layer;
 			call.source_id = id;
 			call.spared_id = id;
 			set_off(call);

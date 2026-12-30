@@ -252,6 +252,26 @@ func test_the_last_portion_counts_as_having_the_status() -> void:
 	assert_eq(went, [], "cleared before it died")
 
 
+func test_the_end_explosion_of_a_crate_hits_its_own_layer() -> void:
+	var s := _status(&"fuse", 0.1)
+	s.end_explosion = BulletExplosion2D.new()
+	s.end_explosion.damage = 3.0
+	s.end_explosion.damage_falloff = 0.0
+	var crate := make_area(Vector2.ZERO, Vector2(20, 20), 4)
+	var hurt := []
+	for layer in [4, 8]:
+		var h := BulletHurtbox2D.new()
+		h.position = Vector2(30, 0)
+		h.collision_layer = layer
+		h.on_death = BulletHurtbox2D.DEATH_NOTHING
+		add(h)
+		hurt.append(h)
+	await physics(2)
+	factory.give_status(crate, s)
+	await idle(15)
+	assert_eq([hurt[0].health, hurt[1].health], [7.0, 10.0], "its own layer, no other")
+
+
 func test_slowed_guns() -> void:
 	var body := Node2D.new()
 	add(body)
