@@ -25,7 +25,7 @@ func _ready() -> void:
 	choose(_names.find("Flamethrower"))
 	for i in towers.size():
 		towers[i].get_node("Gun").take(_names.find(TOWER_WEAPONS[i]))
-	for tank: HurtboxComponent in $Drones.get_children():
+	for tank: HurtboxComponent in $Tanks.get_children():
 		tank.health.died.connect(func() -> void:
 			downed += 1
 			hud.set_counter("downed", "Downed", downed))

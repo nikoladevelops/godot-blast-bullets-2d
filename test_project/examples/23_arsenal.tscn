@@ -8,10 +8,7 @@
 [ext_resource type="PackedScene" path="res://examples/common/ui/hud.tscn" id="e10"]
 [ext_resource type="PackedScene" path="res://examples/actors/any_gun.tscn" id="gun"]
 [ext_resource type="PackedScene" uid="uid://b12fw74v8x6af" path="res://examples/actors/flame_turret.tscn" id="flame_turret"]
-[ext_resource type="Texture2D" uid="uid://cspdmj6tijfvf" path="res://shared/art/player_tank/turret.png" id="hand"]
 [ext_resource type="Texture2D" uid="uid://dxvh1w0h8vtor" path="res://shared/art/player_tank/hull.png" id="hull"]
-[ext_resource type="Texture2D" uid="uid://cc7fgy08phnxx" path="res://shared/art/towers/missile_2.png" id="head"]
-[ext_resource type="Texture2D" uid="uid://2cnmqc0iwwbw" path="res://shared/art/towers/plasma_head.png" id="head_right"]
 [ext_resource type="Texture2D" uid="uid://cpupjj2f6juy" path="res://shared/art/towers/pad.png" id="pad"]
 [ext_resource type="Script" uid="uid://dpjtmcpgx37wk" path="res://examples/23_arsenal.gd" id="script"]
 
@@ -29,27 +26,27 @@ floor_offset = Vector2(10, 1164)
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=1364818585]
 
-[node name="Drones" type="Node2D" parent="." unique_id=1000406244]
+[node name="Tanks" type="Node2D" parent="." unique_id=1000406244]
 
-[node name="Drone1" parent="Drones" unique_id=1745677026 instance=ExtResource("e5")]
+[node name="Tank1" parent="Tanks" unique_id=1745677026 instance=ExtResource("e5")]
 position = Vector2(230, 300)
 
-[node name="Drone2" parent="Drones" unique_id=1204414160 instance=ExtResource("e5")]
+[node name="Tank2" parent="Tanks" unique_id=1204414160 instance=ExtResource("e5")]
 position = Vector2(400, 170)
 
-[node name="Drone3" parent="Drones" unique_id=362932472 instance=ExtResource("e5")]
+[node name="Tank3" parent="Tanks" unique_id=362932472 instance=ExtResource("e5")]
 position = Vector2(560, 250)
 
-[node name="Drone4" parent="Drones" unique_id=1130010947 instance=ExtResource("e5")]
+[node name="Tank4" parent="Tanks" unique_id=1130010947 instance=ExtResource("e5")]
 position = Vector2(700, 140)
 
-[node name="Drone5" parent="Drones" unique_id=695738553 instance=ExtResource("e5")]
+[node name="Tank5" parent="Tanks" unique_id=695738553 instance=ExtResource("e5")]
 position = Vector2(830, 290)
 
-[node name="Drone6" parent="Drones" unique_id=1859053318 instance=ExtResource("e5")]
+[node name="Tank6" parent="Tanks" unique_id=1859053318 instance=ExtResource("e5")]
 position = Vector2(980, 200)
 
-[node name="Drone7" parent="Drones" unique_id=2049530063 instance=ExtResource("e5")]
+[node name="Tank7" parent="Tanks" unique_id=2049530063 instance=ExtResource("e5")]
 position = Vector2(740, 400)
 
 [node name="Towers" type="Node2D" parent="." unique_id=173457895]
@@ -66,13 +63,7 @@ z_index = -1
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("pad")
 
-[node name="Head" type="Sprite2D" parent="Towers/Left" unique_id=182497624]
-z_index = 2
-scale = Vector2(0.45, 0.45)
-texture = ExtResource("head")
-
 [node name="Gun" parent="Towers/Left" unique_id=1464126655 instance=ExtResource("gun")]
-position = Vector2(18, 0)
 automatic = true
 
 [node name="Right" type="BulletTurret2D" parent="Towers" unique_id=690841866]
@@ -87,13 +78,7 @@ z_index = -1
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("pad")
 
-[node name="Head" type="Sprite2D" parent="Towers/Right" unique_id=118625687]
-z_index = 2
-scale = Vector2(0.45, 0.45)
-texture = ExtResource("head_right")
-
 [node name="Gun" parent="Towers/Right" unique_id=359685051 instance=ExtResource("gun")]
-position = Vector2(18, 0)
 automatic = true
 
 [node name="FlameTurret" parent="." instance=ExtResource("flame_turret")]
@@ -109,13 +94,7 @@ texture = ExtResource("hull")
 position = Vector2(625, 560)
 rotation = -1.5707964
 
-[node name="Head" type="Sprite2D" parent="Hand" unique_id=332613363]
-z_index = 2
-scale = Vector2(0.45, 0.45)
-texture = ExtResource("hand")
-
 [node name="Gun" parent="Hand" unique_id=1030444875 instance=ExtResource("gun")]
-position = Vector2(18, 0)
 
 [node name="LiveInspector" parent="." unique_id=821073726 instance=ExtResource("e9")]
 

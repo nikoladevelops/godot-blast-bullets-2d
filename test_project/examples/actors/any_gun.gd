@@ -5,6 +5,18 @@ extends Node2D
 ## the weapons hit (the collision mask of the data in the scene) and whom they
 ## chase (the two target groups) is this scene's own and stays.
 
+## The turret head that fits a weapon (shared/art/towers).
+const HEADS := {
+	"Flamethrower": "flame_head", "Frost Thrower": "frost_head", "Poison Sprayer": "poison_head", "Water Cannon": "water_head",
+	"Sandblaster": "sand_head", "Machine Gun": "gatling_1", "Shotgun": "scatter_head", "Sniper Rifle": "long_head",
+	"Rocket Launcher": "missile_1", "Homing Missiles": "missile_2", "Plasma Rifle": "plasma_head", "Lightning Ball": "plasma_head",
+	"Ice Shards": "frost_head", "Fireball": "flame_head", "Shurikens": "scatter_head", "Bow": "long_head", "Magic Missiles": "missile_3",
+	"Sound Cannon": "horn_head", "Nova": "halo_3", "Flak Cannon": "gatling_3",
+	"Laser Rifle": "lens_head", "Laser Beam": "lens_head", "Flame Jet": "flame_head", "Freeze Ray": "frost_head", "Water Jet": "water_head",
+	"Acid Stream": "poison_head", "Tesla Coil": "tesla_2", "Rail Gun": "railgun_head", "Death Ray": "lens_head",
+	"Plasma Snake": "plasma_head", "Prism": "radar_head",
+}
+
 @export var damage := 1
 ## Shoots without a finger on the trigger (under a BulletTurret2D: while it
 ## points at somebody).
@@ -15,6 +27,7 @@ var trigger := false:
 	set(value):
 		trigger = value
 		_pull()
+@onready var head: Sprite2D = $Head
 @onready var bullets: BulletSpawner2D = $Bullets
 @onready var lasers: LaserSpawner2D = $Lasers
 
@@ -37,6 +50,7 @@ func take(index: int, color := Color.TRANSPARENT) -> void:
 		bullets.apply_weapon_preset(index + 1 as BulletSpawner2D.Weapon, color)
 	else:
 		lasers.apply_weapon_preset(index - with_bullets + 1 as LaserSpawner2D.Weapon, color)
+	head.texture = load("res://shared/art/towers/%s.png" % HEADS[weapon_names()[index]])
 	bullets.visible = index < with_bullets
 	lasers.visible = not bullets.visible
 	_pull()

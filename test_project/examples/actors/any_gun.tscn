@@ -13,16 +13,20 @@ collide_with_bodies = false
 [node name="AnyGun" type="Node2D" unique_id=298153173]
 script = ExtResource("1")
 
+[node name="Head" type="Sprite2D" parent="."]
+z_index = 2
+scale = Vector2(0.45, 0.45)
+
 [node name="Bullets" type="BulletSpawner2D" parent="." unique_id=1734783842]
 spawn_data = SubResource("bullets")
 shooting_enabled = false
 homing_node_group = &"enemy"
 homing_warn_when_no_target = false
-position = Vector2(26, 0)
+position = Vector2(44, 0)
 
 [node name="Lasers" type="LaserSpawner2D" parent="." unique_id=660054790]
 laser_data = SubResource("lasers")
 shooting_enabled = false
 laser_target_source = 1
 laser_target_group = &"enemy"
-position = Vector2(26, 0)
+position = Vector2(44, 0)

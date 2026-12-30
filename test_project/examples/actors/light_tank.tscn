@@ -7,7 +7,7 @@
 [sub_resource type="CircleShape2D" id="shape"]
 radius = 24.0
 
-[node name="StormDrone" type="Area2D" unique_id=260395972 node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
+[node name="LightTank" type="Area2D" unique_id=260395972 node_paths=PackedStringArray("health", "flash_target") groups=["enemy"]]
 collision_layer = 4
 collision_mask = 0
 script = ExtResource("1")

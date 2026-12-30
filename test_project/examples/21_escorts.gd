@@ -1,8 +1,8 @@
 extends "res://examples/common/example.gd"
-## Bullets around bullets: BulletEscort2D. Every child of Wand is a weapon, a
+## Bullets around bullets: BulletEscort2D. Every child of Gun is a weapon, a
 ## BulletSpawner2D with its Escorts group on. That group names another spawner
 ## (its shooting is off) whose pattern flies around each bullet fired:
-##   IceSwarm     five splinters. They shoot needles (Emitter Bullets), break
+##   FrostShells  five splinters. They shoot needles (Emitter Bullets), break
 ##                away to circle the first tank in reach and come back.
 ##   Napalm       four flames that dive at tanks, and scatter when it bursts.
 ##   Atom         six electrons on flattened, tilted rings.
@@ -18,7 +18,7 @@ var chosen := 0
 func _ready() -> void:
 	super()
 	hud.set_hint("Mouse  aim      1-4  weapon      C  another color      Esc  back")
-	for weapon: BulletSpawner2D in $Wand.get_children():
+	for weapon: BulletSpawner2D in $Gun.get_children():
 		spells.append(weapon)
 	hud.set_weapons(spells.map(func(weapon: BulletSpawner2D) -> String: return String(weapon.name).capitalize()))
 	choose(0)
@@ -26,15 +26,15 @@ func _ready() -> void:
 	factory.area_entered.connect(func(target: Object, volley: BulletVolley2D, bullet: int) -> void:
 		if target is HurtboxComponent:
 			target.hit(damage_of(volley, bullet)))
-	for tank: HurtboxComponent in $Drones.get_children():
+	for tank: HurtboxComponent in $Tanks.get_children():
 		tank.health.died.connect(func() -> void:
 			downed += 1
 			hud.set_counter("downed", "Downed", downed))
 
 
 func _physics_process(_delta: float) -> void:
-	$Wand.look_at(get_global_mouse_position())
-	$Barrel.rotation = $Wand.rotation # every child of Wand is a weapon, so the picture is not one
+	$Gun.look_at(get_global_mouse_position())
+	$Barrel.rotation = $Gun.rotation # every child of Gun is a weapon, so the picture is not one
 
 
 func _unhandled_input(event: InputEvent) -> void:

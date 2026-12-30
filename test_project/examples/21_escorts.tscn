@@ -191,24 +191,24 @@ floor_offset = Vector2(312, 818)
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=754378717]
 
-[node name="Drones" type="Node2D" parent="." unique_id=923136124]
+[node name="Tanks" type="Node2D" parent="." unique_id=923136124]
 
-[node name="Drone1" parent="Drones" unique_id=1142653478 instance=ExtResource("e5")]
+[node name="Tank1" parent="Tanks" unique_id=1142653478 instance=ExtResource("e5")]
 position = Vector2(230, 250)
 
-[node name="Drone2" parent="Drones" unique_id=151837035 instance=ExtResource("e5")]
+[node name="Tank2" parent="Tanks" unique_id=151837035 instance=ExtResource("e5")]
 position = Vector2(430, 150)
 
-[node name="Drone3" parent="Drones" unique_id=450819451 instance=ExtResource("e5")]
+[node name="Tank3" parent="Tanks" unique_id=450819451 instance=ExtResource("e5")]
 position = Vector2(600, 270)
 
-[node name="Drone4" parent="Drones" unique_id=1506912392 instance=ExtResource("e5")]
+[node name="Tank4" parent="Tanks" unique_id=1506912392 instance=ExtResource("e5")]
 position = Vector2(780, 160)
 
-[node name="Drone5" parent="Drones" unique_id=880737961 instance=ExtResource("e5")]
+[node name="Tank5" parent="Tanks" unique_id=880737961 instance=ExtResource("e5")]
 position = Vector2(950, 260)
 
-[node name="WandBase" type="Sprite2D" parent="." unique_id=1817356438]
+[node name="GunBase" type="Sprite2D" parent="." unique_id=1817356438]
 position = Vector2(576, 490)
 scale = Vector2(0.4, 0.4)
 texture = ExtResource("e6")
@@ -222,11 +222,11 @@ z_index = 2
 scale = Vector2(0.45, 0.45)
 texture = ExtResource("gun_head")
 
-[node name="Wand" type="Node2D" parent="." unique_id=1072306541]
+[node name="Gun" type="Node2D" parent="." unique_id=1072306541]
 position = Vector2(576, 490)
 rotation = -1.5707964
 
-[node name="IceSwarm" type="BulletSpawner2D" parent="Wand" unique_id=364676136]
+[node name="FrostShells" type="BulletSpawner2D" parent="Gun" unique_id=364676136]
 spawn_data = SubResource("shard")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -238,7 +238,7 @@ escorts_spawner_path = NodePath("Splinters")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Splinters" type="BulletSpawner2D" parent="Wand/IceSwarm" unique_id=232224712]
+[node name="Splinters" type="BulletSpawner2D" parent="Gun/FrostShells" unique_id=232224712]
 spawn_data = SubResource("splinter")
 pattern_source = 3
 helper_bullets_amount = 5
@@ -248,14 +248,14 @@ emitter_enabled = true
 emitter = SubResource("needle_timing")
 emitter_spawner_path = NodePath("../Needles")
 
-[node name="Needles" type="BulletSpawner2D" parent="Wand/IceSwarm" unique_id=1700607657]
+[node name="Needles" type="BulletSpawner2D" parent="Gun/FrostShells" unique_id=1700607657]
 spawn_data = SubResource("needle")
 pattern_source = 7
 helper_bullets_amount = 1
 helper_aimed_target_group = &"enemy"
 shooting_enabled = false
 
-[node name="Napalm" type="BulletSpawner2D" parent="Wand" unique_id=1982567931]
+[node name="Napalm" type="BulletSpawner2D" parent="Gun" unique_id=1982567931]
 spawn_data = SubResource("fireball")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -267,14 +267,14 @@ escorts_spawner_path = NodePath("Flames")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Flames" type="BulletSpawner2D" parent="Wand/Napalm" unique_id=1628177090]
+[node name="Flames" type="BulletSpawner2D" parent="Gun/Napalm" unique_id=1628177090]
 spawn_data = SubResource("flame")
 pattern_source = 3
 helper_bullets_amount = 4
 helper_ring_radius = 42.0
 shooting_enabled = false
 
-[node name="Atom" type="BulletSpawner2D" parent="Wand" unique_id=1275150158]
+[node name="Atom" type="BulletSpawner2D" parent="Gun" unique_id=1275150158]
 spawn_data = SubResource("ball")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -286,14 +286,14 @@ escorts_spawner_path = NodePath("Electrons")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Electrons" type="BulletSpawner2D" parent="Wand/Atom" unique_id=96471830]
+[node name="Electrons" type="BulletSpawner2D" parent="Gun/Atom" unique_id=96471830]
 spawn_data = SubResource("electron")
 pattern_source = 3
 helper_bullets_amount = 6
 helper_ring_radius = 62.0
 shooting_enabled = false
 
-[node name="DoubleOrbit" type="BulletSpawner2D" parent="Wand" unique_id=1934117147]
+[node name="DoubleOrbit" type="BulletSpawner2D" parent="Gun" unique_id=1934117147]
 spawn_data = SubResource("sun")
 pattern_source = 3
 helper_bullets_amount = 1
@@ -306,7 +306,7 @@ escorts_spawner_path = NodePath("Planets")
 sound_enabled = true
 sound_effects = [ExtResource("e9")]
 
-[node name="Planets" type="BulletSpawner2D" parent="Wand/DoubleOrbit" unique_id=313622430]
+[node name="Planets" type="BulletSpawner2D" parent="Gun/DoubleOrbit" unique_id=313622430]
 spawn_data = SubResource("planet")
 pattern_source = 3
 helper_bullets_amount = 3
@@ -316,7 +316,7 @@ escorts_enabled = true
 escorts = SubResource("moon_orbit")
 escorts_spawner_path = NodePath("../Moons")
 
-[node name="Moons" type="BulletSpawner2D" parent="Wand/DoubleOrbit" unique_id=1297542496]
+[node name="Moons" type="BulletSpawner2D" parent="Gun/DoubleOrbit" unique_id=1297542496]
 spawn_data = SubResource("moon")
 pattern_source = 3
 helper_bullets_amount = 2

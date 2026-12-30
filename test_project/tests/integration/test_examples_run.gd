@@ -496,7 +496,7 @@ func test_a_rocket_becomes_a_shape_and_clicks_aim_it() -> void:
 ## Every spell of 21_escorts flies its escorts; the splinters shoot and hunt.
 func test_escorts_circle_shoot_and_hunt() -> void:
 	var scene := await _play("res://examples/21_escorts.tscn")
-	var ice: BulletSpawner2D = scene.get_node("Wand/IceSwarm")
+	var ice: BulletSpawner2D = scene.get_node("Gun/FrostShells")
 	var seen := {}
 	ice.get_node("Splinters").escort_broke_away.connect(func(_volley: BulletVolley2D, _bullet: int, target: Object) -> void:
 		seen["hunted"] = seen.get("hunted", 0) + int(target is HurtboxComponent))
@@ -529,7 +529,7 @@ func test_escorts_circle_shoot_and_hunt() -> void:
 func test_y_sorting_draws_every_spell_in_the_grove() -> void:
 	var scene := await _play("res://examples/22_y_sorting.tscn")
 	var lab: BulletFactory2D = scene.factory
-	var probe := YSortProbe.new(lab, scene.get_node("Grove"))
+	var probe := YSortProbe.new(lab, scene.get_node("Field"))
 	for slot in scene.spells.size():
 		scene.choose(slot)
 		for i in 90:
@@ -540,7 +540,7 @@ func test_y_sorting_draws_every_spell_in_the_grove() -> void:
 				if not problems.is_empty():
 					return
 	var stats: Dictionary = lab.debug_get_y_sort_stats()
-	assert_eq(stats.root, scene.get_node("Grove"))
+	assert_eq(stats.root, scene.get_node("Field"))
 	assert_gt(stats.rows, 10, "in rows all over the grove")
 	assert_gt(scene.downed, 0, "and the shots still hit")
 	var tab := InputEventKey.new()
@@ -568,7 +568,7 @@ func test_lightning_chains_strikes_and_changes_its_look_live() -> void:
 	assert_between(longest, 3, 5, "one arc jumps from drone to drone")
 	for i in 200:
 		await idle(1)
-	var up: Array = scene.get_node("Drones").get_children().filter(func(drone: Node) -> bool: return drone.is_in_group(&"enemy"))
+	var up: Array = scene.get_node("Tanks").get_children().filter(func(drone: Node) -> bool: return drone.is_in_group(&"enemy"))
 	assert_gt(up.size(), 0, "and they come back")
 
 	coil.shooting_enabled = false

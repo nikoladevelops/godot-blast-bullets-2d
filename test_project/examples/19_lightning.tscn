@@ -58,27 +58,27 @@ floor_offset = Vector2(614, 472)
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=55992500]
 
-[node name="Drones" type="Node2D" parent="." unique_id=689348252]
+[node name="Tanks" type="Node2D" parent="." unique_id=689348252]
 
-[node name="Drone1" parent="Drones" unique_id=263653076 instance=ExtResource("e5")]
+[node name="Tank1" parent="Tanks" unique_id=263653076 instance=ExtResource("e5")]
 position = Vector2(230, 300)
 
-[node name="Drone2" parent="Drones" unique_id=1182399887 instance=ExtResource("e5")]
+[node name="Tank2" parent="Tanks" unique_id=1182399887 instance=ExtResource("e5")]
 position = Vector2(400, 170)
 
-[node name="Drone3" parent="Drones" unique_id=1022161875 instance=ExtResource("e5")]
+[node name="Tank3" parent="Tanks" unique_id=1022161875 instance=ExtResource("e5")]
 position = Vector2(560, 250)
 
-[node name="Drone4" parent="Drones" unique_id=1250270005 instance=ExtResource("e5")]
+[node name="Tank4" parent="Tanks" unique_id=1250270005 instance=ExtResource("e5")]
 position = Vector2(700, 140)
 
-[node name="Drone5" parent="Drones" unique_id=1932123854 instance=ExtResource("e5")]
+[node name="Tank5" parent="Tanks" unique_id=1932123854 instance=ExtResource("e5")]
 position = Vector2(830, 290)
 
-[node name="Drone6" parent="Drones" unique_id=1867439218 instance=ExtResource("e5")]
+[node name="Tank6" parent="Tanks" unique_id=1867439218 instance=ExtResource("e5")]
 position = Vector2(980, 200)
 
-[node name="Drone7" parent="Drones" unique_id=1813819025 instance=ExtResource("e5")]
+[node name="Tank7" parent="Tanks" unique_id=1813819025 instance=ExtResource("e5")]
 position = Vector2(740, 400)
 
 [node name="CoilBase" type="Sprite2D" parent="." unique_id=978951406]

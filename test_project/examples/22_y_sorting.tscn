@@ -94,7 +94,7 @@ y_sort_offset = 30.0
 [node name="YSorting" type="Node2D" unique_id=2102915131]
 script = ExtResource("e1")
 title = "22  Y-Sorting"
-tip = "Top-down worlds: every shot passes behind what stands in front of it. The Grove has Y Sort Enabled on, the factory's Y-Sorting group names it. Napalm, darts, their sparks and the arc (cut where it passes a trunk) are sorted by the ground below them (Y Sort Offset). Tab shows it without."
+tip = "Top-down worlds: every shot passes behind what stands in front of it. The Field has Y Sort Enabled on, the factory's Y-Sorting group names it. Napalm, darts, their sparks and the arc (cut where it passes a trunk) are sorted by the ground below them (Y Sort Offset). Tab shows it without."
 
 [node name="Battlefield" parent="." unique_id=1955699128 instance=ExtResource("e2")]
 floor_offset = Vector2(929, 223)
@@ -105,32 +105,32 @@ floor_offset = Vector2(929, 223)
 
 [node name="BulletFactory2D" type="BulletFactory2D" parent="." unique_id=437735198]
 y_sort_bullets = true
-y_sort_root = NodePath("../Grove")
+y_sort_root = NodePath("../Field")
 
 [node name="Ground" type="Polygon2D" parent="." unique_id=1434377323]
 z_index = -2
 color = Color(0.2, 0.21, 0.15, 0.55)
 polygon = PackedVector2Array(-400, 170, 1600, 170, 1600, 900, -400, 900)
 
-[node name="Grove" type="Node2D" parent="." unique_id=2132656326]
+[node name="Field" type="Node2D" parent="." unique_id=2132656326]
 y_sort_enabled = true
 
-[node name="Pine1" parent="Grove" unique_id=1088902198 instance=ExtResource("t1")]
+[node name="Pine1" parent="Field" unique_id=1088902198 instance=ExtResource("t1")]
 position = Vector2(150, 300)
 
-[node name="Ruin1" parent="Grove" unique_id=458579977 instance=ExtResource("v1")]
+[node name="Ruin1" parent="Field" unique_id=458579977 instance=ExtResource("v1")]
 position = Vector2(300, 250)
 
-[node name="Pine2" parent="Grove" unique_id=649719265 instance=ExtResource("t1")]
+[node name="Pine2" parent="Field" unique_id=649719265 instance=ExtResource("t1")]
 position = Vector2(330, 470)
 
-[node name="Ruin2" parent="Grove" unique_id=2003440024 instance=ExtResource("v1")]
+[node name="Ruin2" parent="Field" unique_id=2003440024 instance=ExtResource("v1")]
 position = Vector2(400, 385)
 
-[node name="Lamp1" parent="Grove" unique_id=1285993794 instance=ExtResource("p1")]
+[node name="Lamp1" parent="Field" unique_id=1285993794 instance=ExtResource("p1")]
 position = Vector2(470, 330)
 
-[node name="Sparks" type="BulletSpawner2D" parent="Grove/Lamp1" unique_id=514118037]
+[node name="Sparks" type="BulletSpawner2D" parent="Field/Lamp1" unique_id=514118037]
 spawn_data = SubResource("orb")
 pattern_source = 3
 helper_bullets_amount = 18
@@ -140,87 +140,87 @@ spin_enabled = true
 spin_speed_deg_per_sec = 20.0
 position = Vector2(0, -30)
 
-[node name="Pine3" parent="Grove" unique_id=864899776 instance=ExtResource("t1")]
+[node name="Pine3" parent="Field" unique_id=864899776 instance=ExtResource("t1")]
 position = Vector2(560, 235)
 
-[node name="Ruin3" parent="Grove" unique_id=618182630 instance=ExtResource("v1")]
+[node name="Ruin3" parent="Field" unique_id=618182630 instance=ExtResource("v1")]
 position = Vector2(700, 300)
 
-[node name="Pine4" parent="Grove" unique_id=1870684237 instance=ExtResource("t1")]
+[node name="Pine4" parent="Field" unique_id=1870684237 instance=ExtResource("t1")]
 position = Vector2(860, 240)
 
-[node name="Lamp2" parent="Grove" unique_id=1489496742 instance=ExtResource("p1")]
+[node name="Lamp2" parent="Field" unique_id=1489496742 instance=ExtResource("p1")]
 position = Vector2(760, 470)
 
-[node name="Ruin4" parent="Grove" unique_id=2061637506 instance=ExtResource("v1")]
+[node name="Ruin4" parent="Field" unique_id=2061637506 instance=ExtResource("v1")]
 position = Vector2(930, 400)
 
-[node name="Pine5" parent="Grove" unique_id=270588801 instance=ExtResource("t1")]
+[node name="Pine5" parent="Field" unique_id=270588801 instance=ExtResource("t1")]
 position = Vector2(1030, 540)
 
-[node name="Ruin5" parent="Grove" unique_id=720611625 instance=ExtResource("v1")]
+[node name="Ruin5" parent="Field" unique_id=720611625 instance=ExtResource("v1")]
 position = Vector2(1060, 270)
 
-[node name="Pine6" parent="Grove" unique_id=549258609 instance=ExtResource("t1")]
+[node name="Pine6" parent="Field" unique_id=549258609 instance=ExtResource("t1")]
 position = Vector2(690, 615)
 
-[node name="Ruin6" parent="Grove" unique_id=1188260375 instance=ExtResource("v1")]
+[node name="Ruin6" parent="Field" unique_id=1188260375 instance=ExtResource("v1")]
 position = Vector2(440, 585)
 
-[node name="Pine7" parent="Grove" unique_id=734548440 instance=ExtResource("t1")]
+[node name="Pine7" parent="Field" unique_id=734548440 instance=ExtResource("t1")]
 position = Vector2(880, 610)
 
-[node name="Soldier1" parent="Grove" unique_id=1617183265 instance=ExtResource("e5")]
+[node name="EnemySoldier1" parent="Field" unique_id=1617183265 instance=ExtResource("e5")]
 position = Vector2(230, 360)
 orbit = Vector2(110, 70)
 
-[node name="Soldier2" parent="Grove" unique_id=613062268 instance=ExtResource("e5")]
+[node name="EnemySoldier2" parent="Field" unique_id=613062268 instance=ExtResource("e5")]
 position = Vector2(420, 300)
 orbit = Vector2(120, 60)
 orbit_speed = -0.7
 
-[node name="Soldier3" parent="Grove" unique_id=519372862 instance=ExtResource("e5")]
+[node name="EnemySoldier3" parent="Field" unique_id=519372862 instance=ExtResource("e5")]
 position = Vector2(640, 380)
 orbit = Vector2(130, 90)
 orbit_speed = 0.6
 
-[node name="Soldier4" parent="Grove" unique_id=1819978590 instance=ExtResource("e5")]
+[node name="EnemySoldier4" parent="Field" unique_id=1819978590 instance=ExtResource("e5")]
 position = Vector2(840, 330)
 orbit = Vector2(120, 80)
 orbit_speed = -0.8
 
-[node name="Soldier5" parent="Grove" unique_id=799450496 instance=ExtResource("e5")]
+[node name="EnemySoldier5" parent="Field" unique_id=799450496 instance=ExtResource("e5")]
 position = Vector2(960, 500)
 orbit = Vector2(90, 70)
 orbit_speed = 0.9
 
-[node name="Soldier6" parent="Grove" unique_id=1242540475 instance=ExtResource("e5")]
+[node name="EnemySoldier6" parent="Field" unique_id=1242540475 instance=ExtResource("e5")]
 position = Vector2(300, 560)
 orbit = Vector2(110, 50)
 orbit_speed = 0.7
 
-[node name="Soldier7" parent="Grove" unique_id=918336722 instance=ExtResource("e5")]
+[node name="EnemySoldier7" parent="Field" unique_id=918336722 instance=ExtResource("e5")]
 position = Vector2(740, 570)
 orbit = Vector2(120, 50)
 orbit_speed = -0.7
 
-[node name="Caster" type="Node2D" parent="Grove" unique_id=1151749872]
+[node name="Soldier" type="Node2D" parent="Field" unique_id=1151749872]
 position = Vector2(576, 500)
 
-[node name="Shadow" type="Sprite2D" parent="Grove/Caster" unique_id=1832096230]
+[node name="Shadow" type="Sprite2D" parent="Field/Soldier" unique_id=1832096230]
 z_index = -1
 scale = Vector2(0.26, 0.26)
 texture = ExtResource("e7")
 
-[node name="Body" type="Sprite2D" parent="Grove/Caster" unique_id=915996484]
+[node name="Body" type="Sprite2D" parent="Field/Soldier" unique_id=915996484]
 scale = Vector2(0.38, 0.38)
 texture = ExtResource("e6")
 offset = Vector2(0, -112)
 
-[node name="Hand" type="Node2D" parent="Grove/Caster" unique_id=1970556663]
+[node name="Hand" type="Node2D" parent="Field/Soldier" unique_id=1970556663]
 position = Vector2(0, -30)
 
-[node name="Napalm" type="BulletSpawner2D" parent="Grove/Caster/Hand" unique_id=106197131]
+[node name="Napalm" type="BulletSpawner2D" parent="Field/Soldier/Hand" unique_id=106197131]
 spawn_data = SubResource("fireball")
 pattern_source = 4
 helper_bullets_amount = 1
@@ -229,7 +229,7 @@ shoot_interval_sec = 0.5
 sound_enabled = true
 sound_effects = [ExtResource("s1")]
 
-[node name="Darts" type="BulletSpawner2D" parent="Grove/Caster/Hand" unique_id=486055429]
+[node name="Darts" type="BulletSpawner2D" parent="Field/Soldier/Hand" unique_id=486055429]
 spawn_data = SubResource("dart")
 pattern_source = 4
 helper_bullets_amount = 5
@@ -239,7 +239,7 @@ shoot_interval_sec = 0.25
 sound_enabled = true
 sound_effects = [ExtResource("s2")]
 
-[node name="Arc" type="LaserSpawner2D" parent="Grove/Caster/Hand" unique_id=1817411367]
+[node name="Arc" type="LaserSpawner2D" parent="Field/Soldier/Hand" unique_id=1817411367]
 laser_data = SubResource("beam")
 pattern_source = 4
 helper_bullets_amount = 1

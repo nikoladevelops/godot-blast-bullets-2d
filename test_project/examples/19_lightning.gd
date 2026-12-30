@@ -32,7 +32,7 @@ func _ready() -> void:
 	# The strikes belong to nobody, so the factory reports their hits.
 	factory.laser_hit.connect(_on_laser_hit)
 	$Coil/Spawner.laser_hit.connect(_on_laser_hit)
-	for tank: HurtboxComponent in $Drones.get_children():
+	for tank: HurtboxComponent in $Tanks.get_children():
 		tank.health.died.connect(func() -> void:
 			downed += 1
 			hud.set_counter("downed", "Downed", downed))
@@ -74,7 +74,7 @@ func strike_at(at: Vector2) -> void:
 
 func _tank_near(at: Vector2) -> Node2D:
 	var nearest: Node2D = null
-	for tank: Node2D in $Drones.get_children():
+	for tank: Node2D in $Tanks.get_children():
 		if tank.visible and tank.global_position.distance_to(at) < (SNAP_PX if nearest == null else nearest.global_position.distance_to(at)):
 			nearest = tank
 	return nearest
