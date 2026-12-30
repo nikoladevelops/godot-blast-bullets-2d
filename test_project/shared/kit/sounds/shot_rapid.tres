@@ -1,14 +1,15 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://6upkya6qosr2"]
 
-[ext_resource type="AudioStream" uid="uid://bntxc4c5t7i4f" path="res://shared/sound/game/shot_rapid_01.wav" id="1_hhbfs"]
-[ext_resource type="AudioStream" uid="uid://btvmh3l47el58" path="res://shared/sound/game/shot_rapid_02.wav" id="2_oufxa"]
-[ext_resource type="AudioStream" uid="uid://codpi3f0xap8o" path="res://shared/sound/game/shot_rapid_03.wav" id="3_123ae"]
-[ext_resource type="AudioStream" uid="uid://68tbrxoh88d1" path="res://shared/sound/game/shot_rapid_04.wav" id="4_a0cg2"]
+[ext_resource type="AudioStream" uid="uid://ceug2v1rsux26" path="res://shared/sound/guns/rapid_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://bj7nlsp2wrrxv" path="res://shared/sound/guns/rapid_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://de3uee0e2ah2a" path="res://shared/sound/guns/rapid_3.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://bimuqjbesxgq8" path="res://shared/sound/guns/rapid_4.wav" id="4"]
+[ext_resource type="AudioStream" uid="uid://xrjspn13fnb" path="res://shared/sound/guns/rapid_5.wav" id="5"]
 
 [resource]
-streams = [ExtResource("1_hhbfs"), ExtResource("2_oufxa"), ExtResource("3_123ae"), ExtResource("4_a0cg2")]
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5")]
 stream_mode = 3
-volume_db = -13.0
+volume_db = -7.0
 random_pitch = 1.06
 random_volume_offset_db = 1.0
 min_interval_sec = 0.04

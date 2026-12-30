@@ -1,13 +1,14 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://by02745rea4d8"]
 
-[ext_resource type="AudioStream" uid="uid://brwp7ttgc6mok" path="res://shared/sound/game/shot_spread_01.wav" id="1_sgb3p"]
-[ext_resource type="AudioStream" uid="uid://bn1cl4fb5cx4c" path="res://shared/sound/game/shot_spread_02.wav" id="2_rsbij"]
-[ext_resource type="AudioStream" uid="uid://viyyw4o47o3e" path="res://shared/sound/game/shot_spread_03.wav" id="3_okl56"]
+[ext_resource type="AudioStream" uid="uid://drvicmdti1kvo" path="res://shared/sound/guns/scatter_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://cqgcmet4y6j3i" path="res://shared/sound/guns/scatter_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://cbk4lja1n05tt" path="res://shared/sound/guns/scatter_3.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://c584a5hyg3pwf" path="res://shared/sound/guns/scatter_4.wav" id="4"]
 
 [resource]
-streams = [ExtResource("1_sgb3p"), ExtResource("2_rsbij"), ExtResource("3_okl56")]
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3"), ExtResource("4")]
 stream_mode = 3
-volume_db = -11.0
+volume_db = -4.0
 random_pitch = 1.05
 random_volume_offset_db = 1.0
 min_interval_sec = 0.03

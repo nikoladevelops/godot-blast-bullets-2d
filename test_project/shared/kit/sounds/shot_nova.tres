@@ -1,12 +1,14 @@
 [gd_resource type="BulletSoundData2D" format=3 uid="uid://dgme1gvixwcvg"]
 
-[ext_resource type="AudioStream" uid="uid://o67kosd5ipga" path="res://shared/sound/game/shot_nova_01.wav" id="1_swb7c"]
-[ext_resource type="AudioStream" uid="uid://2far6t0e0i7e" path="res://shared/sound/game/shot_nova_02.wav" id="2_age0f"]
+[ext_resource type="AudioStream" uid="uid://b56wjp2rr0pu7" path="res://shared/sound/guns/cannon_1.wav" id="1"]
+[ext_resource type="AudioStream" uid="uid://bhtidk70q758x" path="res://shared/sound/guns/cannon_2.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://bib1lctwjujvt" path="res://shared/sound/guns/cannon_3.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://bdi2b8ve05vly" path="res://shared/sound/guns/cannon_4.wav" id="4"]
 
 [resource]
-streams = [ExtResource("1_swb7c"), ExtResource("2_age0f")]
+streams = [ExtResource("1"), ExtResource("2"), ExtResource("3"), ExtResource("4")]
 stream_mode = 3
-volume_db = -10.0
+volume_db = -7.0
 random_pitch = 1.05
 random_volume_offset_db = 1.0
 min_interval_sec = 0.03
