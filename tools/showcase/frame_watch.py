@@ -383,7 +383,7 @@ def run(args, mode, hits, extra=()):
                     break
                 judge.frame(json.loads(head), body)
             code = game.wait(60)
-            if code:
+            if code or b"handle_crash" in log_path.read_bytes():  # gamescope hides the exit code
                 hits.add("CRASH", mode, 0, f"exit code {code}, see {log_path}")
         except (TimeoutError, socket.timeout, subprocess.TimeoutExpired):
             hits.add("HANG", mode, 0, f"nothing for {args.hang} s, see {log_path}")
