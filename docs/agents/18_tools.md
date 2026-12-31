@@ -4,6 +4,8 @@
   (+ `editor_tasks.json`: this repo's button list), `api_lookup.py`, `run_godot.py`,
   `link_godot.py`.
 - Reading: `agent_docs.py` (prints single pages or sections of `docs/agents/`, `-g` = contract rows by word, `--check` keeps `AGENTS.md` short), `code.py` (outline or single functions of a source file: never load a whole one).
+- `new_names.py <old tag> [--readme]`: names the new version adds to the classes games extend (their own `damage`
+  is a parse error then); rewrites the folded list in the README's upgrade chapter. Run it after every new property.
 - `setup.py`: interactive menu (Godot paths/versions, project folder,
   rename, icons, docs, builds, profiles, LTO, export zip, tutorials).
 - Godot 4.8 is the minimum for BlastBullets2D 5.0.0. The godot-cpp submodule

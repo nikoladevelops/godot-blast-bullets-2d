@@ -5,7 +5,7 @@
 <h1 align="center">BlastBullets2D: the bullet hell and projectile plugin for Godot 4</h1>
 
 <p align="center">
-  <b>Fire tens of thousands of bullets, lasers and danmaku patterns in Godot 4, about 17 times faster than one node per bullet.</b><br>
+  <b>Fire tens of thousands of bullets, lasers and danmaku patterns in Godot 4, about 60 times faster than one node per bullet.</b><br>
   A C++ GDExtension you drive from the inspector and GDScript (or C#): bullet hells, shmups, twin-stick and top-down shooters, survivors-likes and tower defense.<br>
   Free and open source (MIT), prebuilt for Windows, macOS, Linux, Android, iOS and Web. No C++ knowledge needed.
 </p>
@@ -28,7 +28,7 @@
 
 BlastBullets2D is a projectile system for Godot 4, written in C++ as a GDExtension: a bullet spawner with a live pattern editor, a pattern generator and a pooled bullet engine for 2D games with a lot of projectiles. You never write C++: you add nodes, fill in resources in the inspector, and connect signals in GDScript.
 
-- **Fast.** One volley is one MultiMesh draw and one physics area, not one node per bullet: [about 17 times less frame time and 25 times less memory](#blastbullets2d-vs-one-node-per-bullet) than the usual `Area2D` + `Sprite2D` bullet scene. The plugin's own work for 10,000 flying bullets is about **0.3 ms** per physics tick, and for 8 auto-firing bosses with homing, splitting and graze keeping ~10,000 bullets alive about **0.5 ms** (Ryzen 7 8840HS, the shipped release build). Volleys, lasers and attachments are pooled automatically.
+- **Fast.** One volley is one MultiMesh draw and one physics area, not one node per bullet: [about 60 times less frame time and 35 times less memory](#blastbullets2d-vs-one-node-per-bullet) than the usual `Area2D` + `Sprite2D` bullet scene. The plugin's own work for 10,000 flying bullets is about **0.11 ms** per physics tick, and for 8 auto-firing bosses with homing, splitting and graze keeping ~10,000 bullets alive about **0.27 ms** (Ryzen 7 8840HS, the shipped release build). Volleys, lasers and attachments are pooled automatically.
 - **Patterns without math.** `BulletSpawner2D` has **33 pattern sources** (ring, fan, spiral, flower, rose, star, heart, rain, walls with gaps, Lissajous, any `Path2D`, your own markers...) with a **live preview in the editor**, 20 one-click presets, spin, bursts, telegraphs, fire budgets and boss phase sequences.
 - **Every bullet-hell system, already integrated:** homing and orbiting, bouncing, curves, wobble, gravity, `Path2D` movement patterns, graze (near misses), boids flocking, bullets that split, bullets that fire bullets, lasers (beams, bolts, curvy snakes), bullets that turn into coins, a sound mixer, slow motion, per-bullet colors and lifetimes, animated `SpriteFrames` art, particles that follow bullets.
 - **Safe to use.** Every signal fires while the bullet is still alive (read it, heal it, split it), handlers may free anything, and wrong settings fail loudly with a message that says what to fix. Every feature is covered by an automated test suite (more than 3,000 tests) that also runs on the release build, under memory and undefined-behavior sanitizers, and under seeded fuzzing.
@@ -107,14 +107,16 @@ The usual way to make bullets in Godot is a small scene (an `Area2D` with a `Col
 
 | Bullets on screen | Frame time, one node per bullet | Frame time, BlastBullets2D | Nodes | Memory added |
 |---|---|---|---|---|
-| 1,000 | 0.52 ms | **0.06 ms** (9× less) | 3,002 vs **7** | 9.9 MB vs **0.5 MB** |
-| 5,000 | 4.5 ms | **0.31 ms** (14× less) | 15,002 vs **7** | 50 MB vs **2 MB** |
-| 10,000 | 11.0 ms | **0.66 ms** (17× less) | 30,002 vs **7** | 100 MB vs **4 MB** |
-| 20,000 | 25.6 ms | **1.39 ms** (18× less) | 60,002 vs **7** | 201 MB vs **8.6 MB** |
+| 1,000 | 0.30 ms | **0.017 ms** (18× less) | 3,002 vs **7** | 10 MB vs **0.4 MB** |
+| 5,000 | 2.7 ms | **0.065 ms** (42× less) | 15,002 vs **7** | 51 MB vs **1.4 MB** |
+| 10,000 | 7.9 ms | **0.13 ms** (62× less) | 30,002 vs **7** | 102 MB vs **2.7 MB** |
+| 20,000 | 17.6 ms | **0.24 ms** (73× less) | 60,002 vs **7** | 204 MB vs **5.5 MB** |
 
-Spawning 10,000 bullets at once takes 60 ms as nodes (a visible hitch) and 6.3 ms as one volley. A frame at 60 FPS has 16.7 ms for *everything* (your game logic, physics, drawing): with nodes, 10,000 bullets eat two thirds of it before anything is drawn; with BlastBullets2D they take 4%.
+Spawning 10,000 bullets at once takes 74 ms as nodes (a visible hitch) and 4.8 ms as one volley. A frame at 60 FPS has 16.7 ms for *everything* (your game logic, physics, drawing): with nodes, 10,000 bullets eat almost half of it before anything is drawn; with BlastBullets2D they take under 1%.
 
-<sub>Median of 3 runs, Godot 4.7.2, Ryzen 7 8840HS, the plugin's debug build, headless (so neither side pays for drawing: with a window, the nodes also draw one canvas item per bullet while a volley is one MultiMesh draw call). "Frame time" is the whole frame: physics, the scene tree and the plugin. Reproduce it with [`tools/compare_nodes_vs_plugin.gd`](tools/compare_nodes_vs_plugin.gd).</sub>
+These bullets fly through open space, where the plugin takes their hitboxes out of the physics. In a dense fight, where most bullets touch something, most of the time is Godot's physics finding the hits, and the gain is much smaller: measure your own scene.
+
+<sub>Median of 3 runs, Godot 4.8, Ryzen 7 8840HS, the plugin's debug build, headless (so neither side pays for drawing: with a window, the nodes also draw one canvas item per bullet while a volley is one MultiMesh draw call). "Frame time" is the whole frame: physics, the scene tree and the plugin. Reproduce it with [`tools/compare_nodes_vs_plugin.gd`](tools/compare_nodes_vs_plugin.gd).</sub>
 
 ## How it is so fast
 
@@ -130,7 +132,7 @@ Godot's nodes are built to be flexible, so every node pays for notifications, a 
 - **Smart features, not brute force.** Graze is plain math in the tick (no extra physics areas), and with many targets each bullet only tests those near its path. Flocking finds neighbors through a spatial grid. Bullet-vs-bullet clashes sort bullets into grid cells and test each pair once. Laser hits test groups of beam segments with one box first. The sound mixer plays only the nearest few of thousands of events, within the voice limits you set.
 - **Collision culling.** From 1,000 bullets on, those with nothing to hit nearby leave Godot's physics until something is. With 10,000 bullets it cuts the frame time by 30 to 50% in busy battles and by about two thirds in open space, with the same hits (`collision_culling_enabled` on the factory, on by default).
 - **Smooth without extra work.** Physics interpolation is built in: bullets move at the physics rate and are drawn between two ticks every rendered frame, so a 144 Hz screen gets 144 smooth frames, and a bullet that only moves does a single interpolation per frame.
-- **Measured, not guessed.** Every optimization was measured before and after on 53 benchmark scenarios (a regression gate rejects a slowdown), and soak tests check that memory stays flat over long play sessions.
+- **Measured, not guessed.** Every optimization was measured before and after on 64 benchmark scenarios (a regression gate rejects a slowdown), and soak tests check that memory stays flat over long play sessions.
 
 ## Runs everywhere
 
@@ -1064,13 +1066,13 @@ Add a `BulletFactory2D` to your level, a `BulletSpawner2D` to your boss, give th
 <details>
 <summary><b>Why does my Godot game lag with many bullets?</b></summary>
 
-Each bullet made of nodes (an `Area2D` with a sprite and a shape) costs a few nodes, a physics body, a draw item and script time every frame: at 10,000 bullets that is 30,000 nodes and about 11 ms per frame before anything is drawn ([measured](#blastbullets2d-vs-one-node-per-bullet)). BlastBullets2D moves, draws and checks all bullets of a shot as one object in C++, about 17 times cheaper ([How it is so fast](#how-it-is-so-fast)).
+Each bullet made of nodes (an `Area2D` with a sprite and a shape) costs a few nodes, a physics body, a draw item and script time every frame: at 10,000 bullets that is 30,000 nodes and about 8 ms per frame before anything is drawn ([measured](#blastbullets2d-vs-one-node-per-bullet)). BlastBullets2D moves, draws and checks all bullets of a shot as one object in C++, about 60 times cheaper in open space ([How it is so fast](#how-it-is-so-fast)).
 </details>
 
 <details>
 <summary><b>How many bullets can it handle?</b></summary>
 
-10,000 flying bullets cost under a millisecond per frame on a laptop CPU, and the 16,000-bullet stress scene runs at a steady 60 FPS with a boss fight going. Phones have slower CPUs, so measure your own scenes with the factory's monitors (*Debugger → Monitors → BlastBullets2D*). One volley holds up to 20,000 bullets by default ([Limits](#limits)).
+10,000 flying bullets cost about 0.13 ms per frame on a laptop CPU, and the 16,000-bullet stress scene runs at a steady 60 FPS with a boss fight going. Phones have slower CPUs, so measure your own scenes with the factory's monitors (*Debugger → Monitors → BlastBullets2D*). One volley holds up to 20,000 bullets by default ([Limits](#limits)).
 </details>
 
 <details>
@@ -1186,7 +1188,48 @@ The bullet classes were unified into one volley class. Rename these in your scri
 
 ## Upgrading from 4.x to 5.0
 
-Close the editor, replace the `blastbullets2d` folder and open the project with Godot 4.8 or newer. No class, property or method was taken away, so scenes and scripts load as they are. What looks or plays differently:
+1. Back up the project, or commit it.
+2. Close the editor and search your scripts for [names of your own that 5.0 now uses](#names-that-are-new). Fix those **before** you open the project.
+3. Replace the `blastbullets2d` folder and open the project with Godot 4.8 or newer.
+
+No class, property or method was taken away: scenes load as they are, and so do scripts that use none of the new names.
+
+### Names that are new
+
+A script that extends a plugin class cannot have a variable, function or signal with a name the class now has itself, and a `class_name` cannot be one of the new classes. Godot then reports `Member "damage" redefined` or `hides a native class`, and the script does not load. Do not save scenes or resources that use such a script before it is fixed: Godot would save them without the script and its values.
+
+The likely one is a `damage` of your own in a script that extends `BulletVolleyData2D`:
+
+| Your variable was | What to do |
+|---|---|
+| `int` or `float`, 0 or more | **Delete your line.** The values saved in your scenes and `.tres` files load into the built-in `damage`, and your code reads it as before. It is a `float` now: `str(damage)` says `3.0` |
+| The same, with a default other than 1 | Delete your line, then set the damage again on the resources that had your default: Godot never saved it there, and the built-in default is 1 |
+| Negative numbers (healing) | Rename yours: the built-in one refuses them |
+| A `String`, a `Resource`, an `Array`... | Rename yours, in the script and, with a text editor, in the `.tres` and `.tscn` files that use it. Else the value is lost and the built-in damage is 0 |
+
+The built-in `damage` only hurts a `BulletHurtbox2D`, a new node: without one in your game it is just a number for your scripts. For any other name on the list, rename yours.
+
+<details>
+<summary><b>All new names</b> on the classes that games extend</summary>
+
+<!-- new-names:start (generated: python3 tools/new_names.py 4.0 --readme) -->
+New classes: `ActorState2D`, `BulletActor2D`, `BulletCharacter2D`, `BulletEscort2D`, `BulletExplosion2D`, `BulletFormation2D`, `BulletHealthBar`, `BulletHurtbox2D`, `BulletLook2D`, `BulletModifiers2D`, `BulletPlayer2D`, `BulletStatus2D`, `BulletTurret2D`, `BulletWave2D`, `BulletZone2D`, `LaserBodyLook2D`, `LaserLightning2D`, `LaserModifiers2D`, `LookBody2D`, `LookBurst2D`, `LookLayer2D`, `LookParticles2D`, `LookSatellites2D`, `LookTail2D`.
+
+| You extend | Properties (each with its `set_` and `get_`) | Methods | Signals and constants |
+|---|---|---|---|
+| `BulletVolleyData2D` | `damage`, `explosion`, `explosion_triggers`, `hit_statuses`, `look`, `y_sort_offset` | none | none |
+| `LaserData2D` | `body_look`, `chain_jumps`, `chain_range`, `custom_data`, `damage`, `explosion`, `explosion_triggers`, `hit_statuses`, `lightning`, `y_sort_offset` | none | `PRESET_CHAIN_LIGHTNING` |
+| `BulletPickupData2D` | `drift_velocity`, `keep_upright`, `look`, `magnet_radius`, `merge_group`, `y_sort_offset` | none | none |
+| `BulletSpawner2D` | `escorts`, `escorts_enabled`, `escorts_spawner_path`, `formation_fill_only`, `formation_path`, `helper_aimed_target_group`, `modifiers`, `shape_burst_angle_degrees`, `shape_burst_mode`, `shape_burst_start_scale`, `weapon_preset` | `apply_weapon_preset`, `get_escorts_spawner`, `get_formation`, `get_weapon_preset_names`, `get_weapon_preset_settings`, `resolve_aimed_target`, `shoot_escorts`, `shoot_late`, `turn_live_volleys` | `bullet_status_ended`, `bullet_status_started`, `escort_broke_away`, `escort_leader_lost`, `escort_returned`, `HOMING_SOURCE_TURRET`, `SHAPE_BURST_GROW`, `SHAPE_BURST_OFF`, `SHAPE_BURST_SHRINK`, `WEAPON_BOW`, `WEAPON_FIREBALL`, `WEAPON_FLAK_CANNON`, `WEAPON_FLAMETHROWER`, `WEAPON_FROST_THROWER`, `WEAPON_HOMING_MISSILES`, `WEAPON_ICE_SHARDS`, `WEAPON_LIGHTNING_BALL`, `WEAPON_MACHINE_GUN`, `WEAPON_MAGIC_MISSILES`, `WEAPON_NONE`, `WEAPON_NOVA`, `WEAPON_PLASMA_RIFLE`, `WEAPON_POISON_SPRAYER`, `WEAPON_ROCKET_LAUNCHER`, `WEAPON_SANDBLASTER`, `WEAPON_SHOTGUN`, `WEAPON_SHURIKENS`, `WEAPON_SNIPER_RIFLE`, `WEAPON_SOUND_CANNON`, `WEAPON_WATER_CANNON` |
+| `LaserSpawner2D` | `helper_aimed_target_group`, `keep_burning`, `modifiers`, `weapon_preset` | `apply_weapon_preset`, `get_weapon_preset_names`, `get_weapon_preset_settings`, `resolve_aimed_target`, `shoot_late` | `LASER_TARGET_TURRET`, `WEAPON_ACID_STREAM`, `WEAPON_DEATH_RAY`, `WEAPON_FLAME_JET`, `WEAPON_FREEZE_RAY`, `WEAPON_LASER_BEAM`, `WEAPON_LASER_RIFLE`, `WEAPON_NONE`, `WEAPON_PLASMA_SNAKE`, `WEAPON_PRISM`, `WEAPON_RAIL_GUN`, `WEAPON_TESLA_COIL`, `WEAPON_WATER_JET` |
+| `BulletFactory2D` | `camera_shake_scale`, `clash_max_contacts`, `collision_culling_enabled`, `collision_culling_margin`, `collision_culling_min_bullets`, `debugger_bounce_color`, `debugger_draw_labels`, `debugger_draw_stats`, `debugger_draw_targets`, `debugger_gone_color`, `debugger_hit_color`, `debugger_inactive_color`, `debugger_inspect_at_mouse`, `debugger_mark_sec`, `debugger_motion_sec`, `debugger_target_color`, `debugger_text_size`, `newest_volleys_on_top`, `y_sort_bullets`, `y_sort_root`, `y_sort_step` | `clear_status`, `clear_time_scales_for_masks`, `explode`, `get_default_strike`, `get_explosion_custom_data`, `get_explosion_source`, `get_hurtboxes_in_circle`, `get_lying_pickup_count`, `get_lying_pickups_in_circle`, `get_nearest_hurtbox`, `get_statuses`, `get_time_scale_for_mask`, `give_status`, `give_status_in_circle`, `merge_lying_pickups`, `play_burst`, `set_time_scale_for_mask`, `shake_camera`, `spawn_pickups`, `spawn_pickups_deferred`, `strike_lightning`, `warm_up` | `bullet_status_ended`, `bullet_status_started`, `escort_broke_away`, `escort_leader_lost`, `escort_returned`, `exploded`, `explosion_hit`, `status_damage`, `status_ended` |
+| `BulletAttachment2D` | `y_sort_offset` | none | none |
+
+Methods that begin with `debug_` are left out.
+<!-- new-names:end -->
+</details>
+
+### What looks or plays differently
 
 **Pictures are no longer upside down.** *Before*, bullets, animated bullets, pickups, trail and one-shot effects and textured laser bodies were drawn upside down compared with a `Sprite2D`. *Now*, the same picture, rotation and scale give the same pixels as a `Sprite2D`. What to do:
 
@@ -1209,6 +1252,29 @@ Close the editor, replace the `blastbullets2d` folder and open the project with 
 | Effect layers of a volley in flight | shared with its spawn data | its own copy: assign `effect_layers` to change them |
 | From 1,000 bullets on | every hitbox in the physics | hitboxes with nothing near them sleep (`collision_culling_enabled`), hits are the same |
 | Bullet debugger | dark blue boxes | bright cyan (`debugger_color`), with marks and a card per bullet |
+| Wobble of bullets fired between two ticks, or after slow motion | leaned a few degrees to one side | weaves around the line it was shot along |
+| Bolts and curvy lasers at a reflection | lost a piece of their way | keep their speed |
+| A beam ended by `pierce_limit` | shot on while it faded | stays at its last target |
+| Fast bullets that clash | could pass each other | clash where they meet |
+| Your connections to Godot's own signals of a volley or laser (`visibility_changed`...) | stayed for its next life in the pool | end with this life, like those to the plugin's signals |
+| First retarget of homing spawners | at another moment in every run | at the same moment in every run |
+
+### 4.0 against 5.0
+
+| | 4.0 | 5.0 |
+|---|---|---|
+| 10,000 flying bullets | 0.59 ms | **0.12 ms** |
+| The same with trails | 1.25 ms | **0.25 ms** |
+| 8 spawners, about 10,000 bullets with homing, splits and graze | 1.01 ms | **0.34 ms** |
+| A spawner that fires 5,000 bullets a shot | 13.6 ms | **2.4 ms** |
+| First volley of 10,000 bullets (the spawn alone) | 5.9 ms | **4.1 ms** |
+| 1,400 bullets hitting walls | 0.64 ms | 0.62 ms |
+| 256 laser beams | **0.41 ms** | 0.44 ms |
+| 2,000 very fast bullets with `continuous_collision` | **1.46 ms** | 1.80 ms (they now hit what they missed) |
+| Firing a reused volley of 10,000 from code (the spawn alone) | **1.6 ms** | 1.9 ms (won back in the first frame of flight) |
+| Library, Linux release build | **6.1 MB** | 9.0 MB |
+
+<sub>Whole frame, median of 5 runs in turns, Godot 4.8, Ryzen 7 8840HS, release builds, headless.</sub>
 
 ## C#
 
