@@ -800,11 +800,16 @@ public:
 	// ---- Warm-up (factory/bullet_factory2d_warm_up.cpp) ----
 	DrawWarmUp2D draw_warm_up;
 	std::set<std::pair<uint64_t, uint64_t>> warmed_frames; // SpriteFrames, animation and whiteness
+	std::set<uint64_t> warmed_gifts; // what warm_up_new has seen
 	// Makes ready what the first bullets or beams of `resource` need, so the
 	// game does not stutter at their first shot. The spawners do it themselves.
 	bool warm_up(const Ref<Resource> &resource);
 	// User code inside; false: that ended the factory. `at_once`: see DrawWarmUp2D.
 	bool warm_up_all(const WarmUpList2D &list, bool at_once);
+	// What nodes give or leave behind (statuses, explosions): each resource once
+	// until a reset. User code inside: the asking node may be gone after it.
+	void warm_up_new(const std::vector<Ref<Resource>> &resources);
+	int debug_get_warm_up_asked() const { return (int)warmed_gifts.size(); }
 	// While a level begins its spawners come in all together: one long frame
 	// is better there than many.
 	bool level_begins() const { return sweep_counter < 10; }

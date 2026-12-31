@@ -62,6 +62,7 @@ protected:
 	void _notification(int what);
 	void _validate_property(PropertyInfo &property) const;
 	void on_setting_changed(bool gates) override;
+	void collect_warm_up(std::vector<Ref<Resource>> &r_all) const override; // its states' too
 	bool run_character(double delta, double slowed) override;
 	void on_hurt(double amount) override {
 		++hits;
@@ -118,6 +119,7 @@ public:
 		}
 	}
 	void note_state_marks_changed();
+	void note_state_changed(); // a setting of one of its states
 };
 } // namespace BlastBullets2D
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletActor2D::Facing);

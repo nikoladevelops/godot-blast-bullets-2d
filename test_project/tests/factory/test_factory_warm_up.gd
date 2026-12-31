@@ -283,3 +283,87 @@ func test_status_warms_both_the_carrier_and_shell_once() -> void:
 	assert_eq(factory.debug_get_warm_up_draws(), 2)
 	assert_true(factory.warm_up(status))
 	assert_eq(factory.debug_get_warm_up_draws(), 2)
+
+
+# ---- What others than the shots draw ------------------------------------------------------
+
+
+func _fire_status() -> BulletStatus2D:
+	return BulletStatus2D.create_preset(BulletStatus2D.PRESET_BURNING)
+
+
+func _draws_after(node: Node) -> int:
+	assert_eq(factory.debug_get_warm_up_draws(), 0, "nothing yet")
+	add(node)
+	await idle(1)
+	return factory.debug_get_warm_up_draws()
+
+
+func test_what_a_clash_gives_is_made_ready() -> void:
+	var sp := make_spawner(H.make_volley_data(4, 50.0, 5.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	await idle(1)
+	assert_lt(await _drawn_out(), 600)
+	sp.clash = BulletClash2D.new()
+	sp.clash.gives_statuses = [_fire_status()] as Array[BulletStatus2D]
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 0, "clashing is off")
+	sp.clash_enabled = true
+	await idle(1)
+	assert_gt(factory.debug_get_warm_up_draws(), 0)
+	expect_no_errors()
+
+
+func test_what_a_zone_gives_is_made_ready(what: String = use_parameters(["bullet_status", "reflected_data", "pickup"])) -> void:
+	var zone := BulletZone2D.new()
+	assert_eq(await _draws_after(zone), 0, "an empty one has nothing")
+	match what:
+		"bullet_status": zone.bullet_status = _fire_status()
+		"reflected_data": zone.reflected_data = _dressed(BulletLook2D.PRESET_FLAME)
+		"pickup": zone.pickup = BulletPickupData2D.new()
+	await idle(1)
+	assert_gt(factory.debug_get_warm_up_draws(), 0, "set later")
+	expect_no_errors()
+
+
+func test_what_a_hurtbox_gives_is_made_ready(what: String = use_parameters(["touch_statuses", "start_statuses", "death_explosion"])) -> void:
+	var body := Node2D.new()
+	var box := BulletHurtbox2D.new()
+	body.add_child(box)
+	var explosion := BulletExplosion2D.new()
+	explosion.bursts = [LookBurst2D.new()] as Array[LookBurst2D]
+	explosion.bursts[0].layers = [LookBody2D.new()] as Array[LookLayer2D]
+	var statuses: Array[BulletStatus2D] = [_fire_status()]
+	box.set(what, explosion if what == "death_explosion" else statuses)
+	assert_gt(await _draws_after(body), 0)
+	expect_no_errors()
+
+
+func test_what_a_state_begins_with_is_made_ready() -> void:
+	var actor := BulletActor2D.new()
+	var state := ActorState2D.new()
+	actor.add_child(state)
+	assert_eq(await _draws_after(actor), 0, "a plain one has nothing")
+	state.entry_status = _fire_status()
+	await idle(1)
+	assert_gt(factory.debug_get_warm_up_draws(), 0)
+	expect_no_errors()
+
+
+## Five hundred mobs share their resources: only the first asks for them.
+func test_a_crowd_asks_once() -> void:
+	var status := _fire_status()
+	status.bursts = [LookBurst2D.new()] as Array[LookBurst2D]
+	for i in 20:
+		var box := BulletHurtbox2D.new()
+		box.touch_statuses = [status] as Array[BulletStatus2D]
+		var body := Node2D.new()
+		body.add_child(box)
+		add(body)
+	await idle(1)
+	assert_gt(factory.debug_get_warm_up_draws(), 0)
+	assert_eq(factory.debug_get_warm_up_asked(), 1)
+	factory.reset()
+	assert_eq(factory.debug_get_warm_up_asked(), 0, "after a reset everything is new again")
+	expect_no_errors()
+
+

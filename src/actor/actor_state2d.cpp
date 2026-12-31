@@ -41,7 +41,7 @@ void ActorState2D::_notification(int what) {
 void ActorState2D::on_setting_changed(bool gates) {
 	GuardedScope2D scope(this, guard);
 	if (auto *actor = Object::cast_to<BulletActor2D>(get_parent())) {
-		actor->note_state_marks_changed();
+		actor->note_state_changed();
 	}
 	update_configuration_warnings();
 	if (gates) {

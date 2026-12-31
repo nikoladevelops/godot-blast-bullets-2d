@@ -1,5 +1,6 @@
 #include "actor/bullet_actor2d.hpp"
 #include "bullet_spawner/pattern_spawner2d_internal.hpp"
+#include "combat/bullet_status2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/owned_node2d.hpp"
@@ -160,6 +161,12 @@ void PatternSpawner2D::warm_up_payload() {
 	}
 	WarmUpList2D list;
 	collect_warm_up(list);
+	if (clash_enabled && clash.is_valid()) {
+		const TypedArray<BulletStatus2D> given = clash->get_gives_statuses();
+		for (int64_t i = 0; i < given.size(); ++i) {
+			list.add(given[i]);
+		}
+	}
 	factory->warm_up_all(list, factory->level_begins()); // user code: neither of us may be left
 }
 

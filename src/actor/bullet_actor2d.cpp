@@ -107,6 +107,27 @@ void BulletActor2D::_notification(int what) {
 	}
 }
 
+void BulletActor2D::collect_warm_up(std::vector<Ref<Resource>> &r_all) const {
+	BulletCharacter2D::collect_warm_up(r_all);
+	for (int i = 0, n = get_child_count(); i < n; ++i) {
+		if (const ActorState2D *s = state_at(i)) {
+			if (s->get_entry_status().is_valid()) {
+				r_all.push_back(s->get_entry_status());
+			}
+			if (s->get_entry_explosion().is_valid()) {
+				r_all.push_back(s->get_entry_explosion());
+			}
+		}
+	}
+}
+
+void BulletActor2D::note_state_changed() {
+	note_state_marks_changed();
+	if (!destroying) {
+		queue_warm_up();
+	}
+}
+
 void BulletActor2D::note_state_marks_changed() {
 	if (destroying) {
 		return;

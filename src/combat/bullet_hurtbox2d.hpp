@@ -183,6 +183,11 @@ protected:
 	bool dead = false;
 
 	virtual void on_setting_changed(bool gates);
+	// Everything it may show that no shot brings along (BulletFactory2D::warm_up_new).
+	virtual void collect_warm_up(std::vector<Ref<Resource>> &r_all) const;
+	void queue_warm_up();
+	void warm_up_gifts();
+	bool warm_up_queued = false;
 	// Once per physics frame while it runs, in the time of the bullet world and
 	// under its emit guard; `slowed` = after what its statuses do to it. False:
 	// a handler took it out of the tree.

@@ -62,7 +62,9 @@ Rules and facts:
   so `DrawWarmUp2D` draws every new shader once as nothing, with a material of
   its own, one per frame once the level runs. Spawners queue it when they come
   in or get other data (`queue_warm_up`, `collect_warm_up`), scripts call
-  `BulletFactory2D.warm_up(resource)`. A new way to draw something (a shader, a
+  `BulletFactory2D.warm_up(resource)`. Zones, hurtboxes and actors (their
+  states) ask with `warm_up_new`: each resource once until a reset, a crowd costs
+  one look. A new way to draw something (a shader, a
   resource with frames) = a line in `WarmUpList2D::add`. The shaders themselves
   live in `LookLibrary2D` until the plugin is unloaded: 13 to 24 ms per look
   after every reset or level change otherwise.

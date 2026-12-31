@@ -20,6 +20,7 @@ void PatternSpawner2D::set_clash_enabled(bool value) {
 	}
 	clash_enabled = value;
 	apply_clash_config();
+	queue_warm_up();
 	on_config_changed();
 	notify_property_list_changed();
 }
@@ -43,6 +44,7 @@ void PatternSpawner2D::set_clash(const Ref<BulletClash2D> &value) {
 	if (user_code_freed2d(this, self_id)) {
 		return; // the shared config's own Ref drop freed this spawner
 	}
+	queue_warm_up();
 	on_config_changed();
 }
 

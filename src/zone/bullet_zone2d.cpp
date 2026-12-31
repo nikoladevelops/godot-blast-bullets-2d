@@ -3,6 +3,8 @@
 #include "core/property_table2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
+#include "core/safe_callable2d.hpp"
+
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
@@ -34,6 +36,7 @@ void BulletZone2D::_notification(int p_what) {
 		case NOTIFICATION_ENTER_TREE:
 			zones_in_tree.push_back(this);
 			refresh_preview();
+			queue_warm_up();
 			break;
 		case NOTIFICATION_EXIT_TREE:
 			zones_in_tree.erase(std::remove(zones_in_tree.begin(), zones_in_tree.end(), this), zones_in_tree.end());
@@ -57,6 +60,23 @@ void BulletZone2D::_notification(int p_what) {
 	}
 }
 
+// Later in the frame: a level's factory may come into the tree after its zones.
+void BulletZone2D::queue_warm_up() {
+	if (warm_up_queued || (bullet_status.is_null() && reflected_data.is_null() && pickup.is_null()) || !is_inside_tree() || Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+	warm_up_queued = true;
+	callable_mp_safe(this, &BulletZone2D::warm_up_gifts).call_deferred();
+}
+
+void BulletZone2D::warm_up_gifts() {
+	warm_up_queued = false;
+	BulletFactory2D *factory = is_inside_tree() && !is_queued_for_deletion() ? BulletFactory2D::find_for(*this, warm_up_factory_id) : nullptr;
+	if (factory != nullptr) {
+		factory->warm_up_new({ bullet_status, reflected_data, pickup }); // user code: neither of us may be left
+	}
+}
+
 // ---- Settings ----------------------------------------------------------------------
 
 void BulletZone2D::on_setting_changed(bool gates) {
@@ -65,6 +85,7 @@ void BulletZone2D::on_setting_changed(bool gates) {
 		sights.clear(); // who is in it now meets it anew
 	}
 	refresh_preview();
+	queue_warm_up();
 	update_configuration_warnings();
 	if (gates) {
 		notify_property_list_changed();

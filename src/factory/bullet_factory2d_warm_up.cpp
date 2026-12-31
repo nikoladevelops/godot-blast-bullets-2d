@@ -28,6 +28,26 @@ bool BulletFactory2D::warm_up(const Ref<Resource> &resource) {
 	return warm_up_all(list, true);
 }
 
+// A crowd of mobs brings the same few resources: only new ones are looked at.
+void BulletFactory2D::warm_up_new(const std::vector<Ref<Resource>> &resources) {
+	if (is_tearing_down || !is_inside_tree()) {
+		return;
+	}
+	WarmUpList2D list;
+	bool any = false;
+	for (const Ref<Resource> &one : resources) {
+		if (one.is_valid() && warmed_gifts.insert((uint64_t)one->get_instance_id()).second) {
+			any = list.add(one) || any;
+		}
+	}
+	if (warmed_gifts.size() > FrameTextureCache2D::MAX_ENTRIES) {
+		warmed_gifts.clear();
+	}
+	if (any) {
+		warm_up_all(list, level_begins());
+	}
+}
+
 bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 	const LifeWatch watch = watch_life();
 	// User code inside: handlers of looks edited in place.

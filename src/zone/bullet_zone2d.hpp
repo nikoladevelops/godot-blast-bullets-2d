@@ -174,6 +174,10 @@ private:
 
 	Sight *sight_of(uint64_t factory_id);
 	void on_setting_changed(bool gates);
+	void queue_warm_up(); // what it gives, reflects or drops (BulletFactory2D::warm_up_new)
+	void warm_up_gifts();
+	bool warm_up_queued = false;
+	uint64_t warm_up_factory_id = 0;
 	void refresh_preview();
 	void teardown();
 };

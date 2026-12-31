@@ -96,6 +96,7 @@ void BulletHurtbox2D::_notification(int p_what) {
 			}
 			callbacks.apply(*this, false, !in_editor);
 			refresh_preview();
+			queue_warm_up();
 			break;
 		case NOTIFICATION_READY:
 			if (!ready_once) {
@@ -164,6 +165,7 @@ void BulletHurtbox2D::on_setting_changed(bool gates) {
 	tell_watchers();
 	refresh_shape();
 	refresh_preview();
+	queue_warm_up();
 	update_configuration_warnings();
 	if (gates) {
 		notify_property_list_changed();
@@ -293,6 +295,40 @@ Node *BulletHurtbox2D::get_body() const {
 	}
 	Node *parent = get_parent();
 	return Object::cast_to<CanvasItem>(parent) != nullptr ? parent : static_cast<Node *>(self);
+}
+
+void BulletHurtbox2D::collect_warm_up(std::vector<Ref<Resource>> &r_all) const {
+	for (const TypedArray<BulletStatus2D> *list : { &hurtbox.touch_statuses, &hurtbox.start_statuses }) {
+		for (int64_t i = 0; i < list->size(); ++i) {
+			r_all.push_back((*list)[i]);
+		}
+	}
+	if (hurtbox.death_explosion.is_valid()) {
+		r_all.push_back(hurtbox.death_explosion);
+	}
+}
+
+// Later in the frame: a level's factory may come into the tree after its mobs.
+void BulletHurtbox2D::queue_warm_up() {
+	if (warm_up_queued || !is_inside_tree() || Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+	std::vector<Ref<Resource>> all;
+	collect_warm_up(all);
+	if (!all.empty()) {
+		warm_up_queued = true;
+		callable_mp_safe(this, &BulletHurtbox2D::warm_up_gifts).call_deferred();
+	}
+}
+
+void BulletHurtbox2D::warm_up_gifts() {
+	warm_up_queued = false;
+	BulletFactory2D *factory = is_queued_for_deletion() ? nullptr : get_bullet_factory();
+	if (factory != nullptr) {
+		std::vector<Ref<Resource>> all;
+		collect_warm_up(all);
+		factory->warm_up_new(all); // user code: neither of us may be left
+	}
 }
 
 BulletFactory2D *BulletHurtbox2D::get_bullet_factory() const {
