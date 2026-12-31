@@ -1,7 +1,7 @@
 extends "../tool_tree.gd"
 ## Draws every feature that draws something, a page per group, and saves each page
 ## at a fixed frame. tools/renderer_check.py runs it once per renderer and compares.
-##   godot --fixed-fps 60 --path test_project --script <absolute path of this> -- <out folder> <hdr 0|1> <mode> [page]
+##   godot --fixed-fps 60 --path test_project --script <absolute path of this> -- <out folder> <hdr 0|1> <mode> [page,page]
 ## Modes change the surroundings of every page: see _set_mode().
 ## Cells whose name starts with "godot" hold plain Godot nodes only: what differs there is Godot's.
 
@@ -23,6 +23,10 @@ const EXACT := "float exact(vec2 cell) {
 	return float(((q.x ^ q.y) * 1597334673u) >> 8u) / 16777216.0;
 }
 "
+const UPRIGHT: Array[String] = ["bullet", "animated", "atlas frame", "tinted", "bullet colors", "turned", "mirrored", "stretched",
+	"y-sorted", "y-sorted trail effect", "pickup", "own shader", "look", "look taken off", "attachment", "trail effect",
+	"one-shot effect", "turned one-shot effect", "burst", "laser tiled", "laser tiled hard edges", "laser stretched", "laser atlas frame", "turned laser",
+	"laser point look"]
 const SOLID := Color(0.9, 0.3, 0.5)
 const DICE := "shader_type canvas_item;
 " + EXACT + "void fragment() {
@@ -70,10 +74,10 @@ func _run() -> void:
 		"aged_2047": [_aged.bind(2047.75), 13], "aged_2047_later": [_aged.bind(2047.75), 16],
 		"aged_4095": [_aged.bind(4095.75), 13], "aged_4095_later": [_aged.bind(4095.75), 16],
 		"beams": [_beams, 40], "lasers": [_lasers, 40],
-		"upright": [_upright, 6], "explosions": [_explosions, 12], "misc": [_misc, 40],
+		"upright": [_upright.bind(UPRIGHT.slice(0, 24)), 6], "upright2": [_upright.bind(UPRIGHT.slice(24)), 6], "explosions": [_explosions, 12], "misc": [_misc, 40],
 	}
 	for page: String in pages:
-		if args.size() > 3 and args[3] != page:
+		if args.size() > 3 and page not in args[3].split(","):
 			continue
 		_open()
 		var made: int = pages[page][1]
@@ -605,54 +609,116 @@ func _lasers() -> void:
 	_shoot(chain, from, 0.0)
 
 
-## Which way up a picture is drawn, against a Sprite2D of the same size.
-func _upright() -> void:
-	_sprite(_next("godot sprite"), orb, 60.0)
-	for kind: String in ["bullet", "animated bullet", "look", "attachment", "trail effect", "one-shot effect", "laser point look", "laser body tiled"]:
+## A letter F, red above and blue below: nothing about it is symmetric.
+func _letter() -> Texture2D:
+	var picture := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for part: Rect2i in [Rect2i(16, 8, 10, 48), Rect2i(16, 8, 34, 10), Rect2i(16, 28, 24, 10)]:
+		picture.fill_rect(part, Color.WHITE)
+	for y in 64:
+		for x in 64:
+			if picture.get_pixel(x, y).a > 0.0:
+				picture.set_pixel(x, y, Color(1.0, 0.25, 0.2).lerp(Color(0.2, 0.4, 1.0), y / 63.0))
+	return ImageTexture.create_from_image(picture)
+
+
+## Everything that draws a picture of the user's, each beside a Sprite2D with the same picture and
+## transform ("godot <kind>"): `renderer_check.py check` wants the same pixels.
+func _upright(kinds: Array) -> void:
+	var letter := _letter()
+	var nothing := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
+	var sheet := Image.create_empty(128, 64, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color.GREEN)
+	sheet.blit_rect(letter.get_image(), Rect2i(0, 0, 64, 64), Vector2i(64, 0))
+	var region := AtlasTexture.new()
+	region.atlas = ImageTexture.create_from_image(sheet)
+	region.region = Rect2(64, 0, 64, 64)
+	var sorted := Node2D.new()
+	sorted.y_sort_enabled = true
+	world.add_child(sorted)
+	var sorting := BulletFactory2D.new()
+	world.add_child(sorting)
+	sorting.y_sort_root = sorting.get_path_to(sorted)
+	sorting.y_sort_bullets = true
+	for kind: String in kinds:
 		var at := _next(kind)
-		var layer := EffectLayerData2D.new()
-		layer.sprite_frames = _frames([orb])
-		layer.sprite_frames.set_animation_speed(&"default", 0.5)
-		layer.scale = Vector2.ONE * 60.0 / 64.0
-		var d := _data(at, orb, 60.0)
+		var pose := Transform2D(0.0, at)
+		var tint := Color.WHITE
+		var material: Material = null
 		match kind:
-			"animated bullet": d.sprite_frames = _frames([orb, orb])
-			"look":
+			"tinted", "bullet colors": tint = Color(0.4, 1.0, 0.6)
+			"turned", "turned one-shot effect", "turned laser": pose = Transform2D(0.7, at)
+			"mirrored": pose = Transform2D(0.4, Vector2(-1.0, 1.2), 0.0, at)
+			"stretched": pose = Transform2D(0.0, Vector2(1.4, 0.7), 0.0, at)
+			"own shader": material = _shader("shader_type canvas_item;\nvoid fragment() { COLOR = vec4(UV, 0.0, 1.0); }")
+		var twin := _sprite(_next("godot " + kind), letter, 64.0)
+		twin.transform = Transform2D(pose.x, pose.y, twin.position)
+		twin.self_modulate = tint
+		twin.material = material
+		if kind.contains("laser"):
+			var l := _laser(64.0, 64.0)
+			l.body_frames = _frames([region if kind == "laser atlas frame" else letter])
+			l.body_mode = LaserData2D.BODY_STRETCH if kind == "laser stretched" else LaserData2D.BODY_TILE
+			l.antialiased = kind != "laser tiled hard edges"
+			if kind == "laser point look":
+				l.modulate = Color.WHITE
+				l.body_width_scale = 0.0
+				l.muzzle_look = LaserSpriteLook2D.new()
+				l.muzzle_look.frames = _frames([letter])
+			_shoot(l, at if kind == "laser point look" else pose * Vector2(-32, 0), pose.get_rotation())
+			continue
+		var layer := EffectLayerData2D.new()
+		layer.sprite_frames = _frames([letter])
+		layer.sprite_frames.set_animation_speed(&"default", 0.5)
+		if kind.ends_with("one-shot effect"):
+			factory.spawn_layer_effect(layer, pose, 1.0, Color.WHITE)
+			continue
+		if kind == "burst":
+			var burst := LookBurst2D.new()
+			var flash := LookBody2D.new()
+			flash.picture = LookLayer2D.PICTURE_OWN_TEXTURE
+			flash.texture = letter
+			burst.layers = [flash]
+			burst.flash_sec = 20.0
+			burst.flash_from = 1.0
+			burst.flash_to = 1.0
+			factory.play_burst(burst, at, 0.0, Vector2(64, 64), Vector2.ZERO, Color.WHITE)
+			continue
+		if kind == "pickup":
+			var pickup := BulletPickupData2D.new()
+			pickup.texture = letter
+			factory.spawn_pickups(pickup, [pose] as Array[Transform2D], null)
+			continue
+		var d := _data(at, letter, 64.0)
+		d.transforms = [pose]
+		d.material = material
+		match kind:
+			"animated": d.sprite_frames = _frames([letter, letter])
+			"atlas frame": d.sprite_frames = _frames([region])
+			"tinted": d.self_modulate = tint
+			"bullet colors":
+				d.use_bullet_colors = true
+				d.bullet_colors = PackedColorArray([tint])
+			"look", "look taken off":
 				d.look = BulletLook2D.new()
 				var body := LookBody2D.new()
 				body.picture = LookLayer2D.PICTURE_BULLET_TEXTURE
 				d.look.layers = [body]
-			"attachment", "trail effect":
-				var nothing := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
+			"trail effect", "y-sorted trail effect":
 				d.sprite_frames = _frames([nothing])
-				if kind == "trail effect":
-					d.effect_layers = [layer] as Array[EffectLayerData2D]
-				else:
-					var rider := BulletAttachment2D.new()
-					var picture := Sprite2D.new()
-					picture.texture = orb
-					picture.scale = Vector2.ONE * 60.0 / 64.0
-					rider.add_child(picture)
-					picture.owner = rider
-					d.shared_bullet_attachment = PackedScene.new()
-					d.shared_bullet_attachment.pack(rider)
-					rider.free()
-			"one-shot effect":
-				factory.spawn_layer_effect(layer, Transform2D(0.0, at), 1.0, Color.WHITE)
-				continue
-			"laser point look", "laser body tiled":
-				var l := _laser(60.0, 60.0 if kind == "laser body tiled" else 0.5)
-				if kind == "laser body tiled":
-					l.body_frames = _frames([orb])
-					l.body_mode = LaserData2D.BODY_TILE
-				else:
-					l.modulate = Color(1, 1, 1, 0.004)
-					l.muzzle_look = LaserSpriteLook2D.new()
-					l.muzzle_look.frames = _frames([orb])
-					l.muzzle_look.scale = Vector2.ONE * 60.0 / 64.0
-				_shoot(l, at - Vector2(30 if kind == "laser body tiled" else 0, 0), 0.0)
-				continue
-		factory.spawn_volley(d)
+				d.effect_layers = [layer] as Array[EffectLayerData2D]
+			"attachment":
+				d.sprite_frames = _frames([nothing])
+				var rider := BulletAttachment2D.new()
+				var picture := Sprite2D.new()
+				picture.texture = letter
+				rider.add_child(picture)
+				picture.owner = rider
+				d.shared_bullet_attachment = PackedScene.new()
+				d.shared_bullet_attachment.pack(rider)
+				rider.free()
+		var volley := (sorting if kind.begins_with("y-sorted") else factory).spawn_volley(d)
+		if kind == "look taken off":
+			volley.set_look(null)
 
 
 func _explosions() -> void:

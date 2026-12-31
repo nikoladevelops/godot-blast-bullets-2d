@@ -6,6 +6,7 @@
 #include "core/cosmetic_rng2d.hpp"
 #include "core/emit_guard2d.hpp"
 #include "core/instance_color2d.hpp"
+#include "core/upright_quad2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
@@ -144,10 +145,7 @@ std::unique_ptr<FXShard2D> BulletFactory2D::fx_create_shard(CanvasItem *parent, 
 	if (with_colors) {
 		mm->set_use_colors(true);
 	}
-	Ref<QuadMesh> quad;
-	quad.instantiate();
-	quad->set_size(quad_size);
-	mm->set_mesh(quad);
+	mm->set_mesh(make_upright_quad2d(quad_size));
 	// Same never-cull box as the bullet volleys: effects live all over the level.
 	mm->set_custom_aabb(never_culled_aabb2d());
 	mm->set_instance_count(Math::max(1, instance_count));

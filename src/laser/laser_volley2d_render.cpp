@@ -252,8 +252,8 @@ struct BodyStyle2D {
 	real_t end_fade; // px over which the body fades out toward each end (0 = square ends)
 };
 
-// One beam's strip: a left/right vertex pair per point (v = 0 left, 1
-// right), joined at a miter where the beam turns by at most 90 degrees and
+// One beam's strip: a vertex pair per point (first the side that
+// is below a beam flying right: v = 1, the bottom of the picture; then v = 0), joined at a miter where the beam turns by at most 90 degrees and
 // split where it turns sharper (a reflection). A segment is cut into pieces
 // for the color ramp (8 over the whole length, at least one per segment).
 // Antialiased (feather > 0): four vertices per point instead, an outer one
@@ -299,7 +299,7 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 		if (!soft) {
 			m.points.add_all({ at + offset, at - offset });
 			m.colors.add_same(2, col);
-			m.uvs.add_all({ Vector2(u, 0.0), Vector2(u, 1.0) });
+			m.uvs.add_all({ Vector2(u, 1.0), Vector2(u, 0.0) });
 			if (connect) {
 				m.join<2>();
 			}
@@ -311,7 +311,7 @@ void append_body_strip(LaserMesh2D &m, const std::vector<Vector2> &pts, const Bo
 		const Vector2 in = offset * k_in;
 		m.points.add_all({ at + out, at + in, at - in, at - out });
 		m.colors.add_all({ clear, col, col, clear });
-		m.uvs.add_all({ Vector2(u, 0.0), Vector2(u, v_in), Vector2(u, (real_t)1.0 - v_in), Vector2(u, 1.0) });
+		m.uvs.add_all({ Vector2(u, 1.0), Vector2(u, (real_t)1.0 - v_in), Vector2(u, v_in), Vector2(u, 0.0) });
 		if (connect) { // three quads: fade, body, fade
 			m.join<4>();
 		}

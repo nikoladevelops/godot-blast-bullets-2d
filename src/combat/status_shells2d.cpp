@@ -1,4 +1,5 @@
 #include "combat/status_shells2d.hpp"
+#include "core/upright_quad2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "combat/status_paint2d.hpp"
@@ -8,7 +9,6 @@
 #include "factory/bullet_factory2d.hpp"
 
 #include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/quad_mesh.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -223,13 +223,10 @@ void StatusShells2D::draw(CanvasItem *parent, YSortStage2D *rows) {
 		}
 		Ref<MultiMesh> &multi = shard.multimesh;
 		if (multi.is_null()) {
-			Ref<QuadMesh> quad;
-			quad.instantiate();
-			quad->set_size(Vector2(1, 1));
 			multi.instantiate();
 			multi->set_transform_format(MultiMesh::TRANSFORM_2D);
 			multi->set_use_custom_data(true);
-			multi->set_mesh(quad);
+			multi->set_mesh(make_upright_quad2d(Vector2(1, 1)));
 			multi->set_custom_aabb(never_culled_aabb2d());
 			shard.create(parent);
 			rs->canvas_item_set_z_as_relative_to_parent(shard.item, false);

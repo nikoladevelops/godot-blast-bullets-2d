@@ -87,7 +87,7 @@ void BulletVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &to_ro
 	YSortLook2D drawn;
 	const Ref<Mesh> mesh = multi->get_mesh();
 	const Ref<Material> material = get_material();
-	drawn.mesh = mesh.is_valid() && mesh == owned_quad_mesh ? stage.quad_of(owned_quad_mesh->get_size()) : mesh;
+	drawn.mesh = mesh.is_valid() && mesh == owned_quad_mesh ? stage.quad_of(texture_size) : mesh;
 	drawn.texture = get_texture();
 	drawn.material = material;
 	drawn.settings = TextureSettings2D::of(this);

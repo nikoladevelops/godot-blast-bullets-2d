@@ -1,4 +1,5 @@
 #include "factory/warm_up2d.hpp"
+#include "core/upright_quad2d.hpp"
 
 #include "combat/bullet_explosion2d.hpp"
 #include "combat/status_paint2d.hpp"
@@ -14,7 +15,6 @@
 
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -254,9 +254,7 @@ void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, 
 		case DrawnAs2D::BULLETS: {
 			made.mesh = mesh;
 			if (made.mesh.is_null()) {
-				Ref<QuadMesh> quad;
-				quad.instantiate();
-				made.mesh = quad;
+				made.mesh = make_upright_quad2d(Vector2(1, 1));
 			}
 			made.bullets = one_unseen_bullet(made.mesh);
 			rs->canvas_item_add_multimesh(made.item, made.bullets->get_rid());

@@ -686,11 +686,11 @@ func test_a_frame_with_a_margin_sizes_the_quad_as_drawn() -> void:
 	var d := _volley_data(_sf({"default": [frame]}), &"")
 	d.texture_size = Vector2.ZERO # derive it from the first frame
 	var v: BulletVolley2D = factory.spawn_volley(d)
-	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(7, 7), "the bullet quad")
+	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(7, -7), "the bullet quad")
 	assert_eq(v.get_texture().get_size(), Vector2(7, 7), "the baked box")
 	var built := await _build(MANUAL, _sf({"default": [frame]}), &"")
 	var shard: Dictionary = built.shards[0]
-	assert_eq((shard["multimesh"].mesh as QuadMesh).size, Vector2(7, 7), "an effect shard's quad")
+	assert_eq((shard["multimesh"].mesh as QuadMesh).size, Vector2(7, -7), "an effect shard's quad")
 	var pickup := BulletPickupData2D.new()
 	pickup.sprite_frames = _sf({"default": [frame]})
 	assert_eq(pickup.get_volley_data().texture_size, Vector2(7, 7), "a pickup's size")

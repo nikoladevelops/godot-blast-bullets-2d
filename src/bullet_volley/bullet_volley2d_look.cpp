@@ -4,6 +4,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/cosmetic_rng2d.hpp"
+#include "core/upright_quad2d.hpp"
 
 using namespace godot;
 
@@ -151,7 +152,7 @@ void BulletVolley2D::look_put_on(const Ref<BulletLook2D> &new_look) {
 		if (owned_quad_mesh.is_null()) {
 			owned_quad_mesh.instantiate();
 		}
-		owned_quad_mesh->set_size(texture_size);
+		owned_quad_mesh->set_size(upright_quad_size2d(texture_size));
 		multi->set_mesh(owned_quad_mesh);
 	}
 	look_redraw_all();

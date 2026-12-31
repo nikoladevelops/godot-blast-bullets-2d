@@ -229,7 +229,7 @@ func test_a_straight_body_is_one_quad_of_the_beam_width() -> void:
 	var mesh: Dictionary = l.debug_get_body_mesh(1.0)
 	assert_eq(Array(mesh["points"]), [Vector2(50, 56), Vector2(50, 44), Vector2(250, 56), Vector2(250, 44)], "left/right at the muzzle and the end, half the width (12) off the beam")
 	assert_eq(Array(mesh["indices"]), [0, 1, 2, 1, 3, 2], "two triangles")
-	assert_eq(Array(mesh["uvs"]), [Vector2(0, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1)], "stretched: u along the length, v across")
+	assert_eq(Array(mesh["uvs"]), [Vector2(0, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)], "stretched: u along the length, v = 1 (the bottom of the picture) below")
 	assert_eq(Array(mesh["colors"]), [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE], "the modulate")
 
 
@@ -638,7 +638,7 @@ func test_an_antialiased_body_fades_one_screen_pixel_across_each_edge() -> void:
 	var v: Array = []
 	for uv in (mesh["uvs"] as PackedVector2Array):
 		v.append(snappedf(uv.y, 0.0001))
-	assert_eq(v, [0.0, snappedf(1.0 / 13.0, 0.0001), snappedf(12.0 / 13.0, 0.0001), 1.0, 0.0, snappedf(1.0 / 13.0, 0.0001), snappedf(12.0 / 13.0, 0.0001), 1.0], "v spans the whole 13 px drawn width")
+	assert_eq(v, [1.0, snappedf(12.0 / 13.0, 0.0001), snappedf(1.0 / 13.0, 0.0001), 0.0, 1.0, snappedf(12.0 / 13.0, 0.0001), snappedf(1.0 / 13.0, 0.0001), 0.0], "v spans the whole 13 px drawn width")
 	assert_eq(Array(mesh["indices"]), [0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 3, 7, 6], "three quads: fade, body, fade")
 
 

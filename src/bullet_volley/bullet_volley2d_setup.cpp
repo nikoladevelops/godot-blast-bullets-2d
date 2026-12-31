@@ -3,6 +3,7 @@
 // finalize. Physics area/shape setup lives in bullet_volley2d_collision.cpp.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/upright_quad2d.hpp"
 
 using namespace godot;
 
@@ -158,8 +159,9 @@ void BulletVolley2D::set_up_multimesh(int new_instance_count, const Ref<Mesh> &n
 		if (owned_quad_mesh.is_null()) {
 			owned_quad_mesh.instantiate();
 		}
-		if (owned_quad_mesh->get_size() != new_texture_size) {
-			owned_quad_mesh->set_size(new_texture_size);
+		const Vector2 upright = upright_quad_size2d(new_texture_size);
+		if (owned_quad_mesh->get_size() != upright) {
+			owned_quad_mesh->set_size(upright);
 		}
 		if (multi->get_mesh() != owned_quad_mesh) {
 			multi->set_mesh(owned_quad_mesh);

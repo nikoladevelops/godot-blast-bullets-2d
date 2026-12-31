@@ -307,8 +307,8 @@ void LightningArc2D::add_strip(LaserMesh2D &mesh, const std::vector<Bend> &line,
 		if (mesh.cuts != nullptr) {
 			mesh.grounds.add_same(2, line[k].ground);
 		}
+		mesh.uvs.push_back(Vector2(u, 1.0)); // the bottom of the picture
 		mesh.uvs.push_back(Vector2(u, 0.0));
-		mesh.uvs.push_back(Vector2(u, 1.0));
 		mesh.colors.push_back(c);
 		mesh.colors.push_back(c);
 		if (k > 0) {

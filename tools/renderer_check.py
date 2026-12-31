@@ -7,7 +7,7 @@ the same surrounding, HDR 2D off).
 
     python3 tools/renderer_check.py run <folder> [--only forward mobile gl ...] [--modes plain lit ...]
     python3 tools/renderer_check.py compare <folder>    # writes report.tsv, prints the table
-    python3 tools/renderer_check.py check <folder>      # the rules every renderer keeps (runs of mode plain); exit 1 = broken
+    python3 tools/renderer_check.py check <folder> [--upright]   # the rules every renderer keeps (runs of mode plain); exit 1 = broken
     python3 tools/renderer_check.py speed               # ms per frame with 5000 and 20000 bullets, the first shot of a look
     python3 tools/renderer_check.py sheet <folder> gl-plain-0/beams/"beam Data Stream" ...    # writes sheet.png
 
@@ -42,14 +42,14 @@ CELL = (160, 120)
 COLUMNS = 8
 
 
-def run_one(folder: Path, renderer: str, mode: str, hdr: int) -> str:
+def run_one(folder: Path, renderer: str, mode: str, hdr: int, pages: str = "") -> str:
     out = folder / f"{renderer}-{mode}-{hdr}"
     out.mkdir(parents=True, exist_ok=True)
     args, extra = RENDERERS[renderer]
     env = " ".join(f"{k}={v}" for k, v in extra.items())
     command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "--", "env", *env.split(),
                "godot", "--fixed-fps", "60", "--disable-vsync", "--audio-driver", "Dummy", *args,
-               "--path", str(ROOT / "test_project"), "--script", str(SCRIPT), "--", str(out), str(hdr), mode]
+               "--path", str(ROOT / "test_project"), "--script", str(SCRIPT), "--", str(out), str(hdr), mode, *([pages] if pages else [])]
     start = time.time()
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=170, errors="replace")
@@ -65,7 +65,7 @@ def run_one(folder: Path, renderer: str, mode: str, hdr: int) -> str:
 def run(args: argparse.Namespace) -> int:
     jobs = [(args.folder, r, m, h) for m in args.modes for r in args.only for h in args.hdr]
     with ThreadPoolExecutor(args.jobs) as pool:
-        lines = list(pool.map(lambda job: run_one(*job), jobs))
+        lines = list(pool.map(lambda job: run_one(*job, ",".join(args.pages)), jobs))
     print("\n".join(lines))
     return int(any(line.startswith("BAD") for line in lines))
 
@@ -141,6 +141,16 @@ def check(args: argparse.Namespace) -> int:
     solid = (229, 76, 128)
     for run in sorted(p.name for p in args.folder.iterdir() if "-plain-" in p.name):
         names = json.loads((args.folder / run / "cells.json").read_text())["cells"]
+        # A picture stands as in its file: the pixels of a Sprite2D with the same transform.
+        cells = {(page, title): (a, empty) for page, title, a, empty in cells_of(args.folder, run)}
+        for page, title in cells:
+            if page.startswith("upright") and not title.startswith("godot "):
+                (a, empty), (b, none_b) = cells[page, title], cells[page, "godot " + title]
+                mean = difference(a, b, empty, none_b)[0]
+                if mean > 3.0:
+                    wrong.append(f"{run} {page}/{title}: {mean:.2f} % from a Sprite2D")
+        if args.upright:
+            continue
         # A color looks like the modulate of a sprite, also when HDR 2D is switched in flight.
         for page in ("colors", "colors_switched"):
             picture = Image.open(args.folder / run / f"{page}.png").convert("RGB")
@@ -150,7 +160,6 @@ def check(args: argparse.Namespace) -> int:
                 wanted = seen.get("godot " + title, solid)
                 if not title.startswith(("godot", "status tint")) and max(abs(a - b) for a, b in zip(color, wanted)) > 4:
                     wrong.append(f"{run} {page}/{title}: {color}, not {wanted}")
-        cells = {(page, title): (a, empty) for page, title, a, empty in cells_of(args.folder, run)}
         reference = {(page, title): a for page, title, a, _ in cells_of(args.folder, run.replace(run.split("-")[0], "forward", 1))}
 
         def moved(page: str, title: str) -> tuple[float, float]:
@@ -229,12 +238,14 @@ def main() -> int:
     runs.add_argument("--only", nargs="+", default=["forward", "mobile", "gl"], choices=list(RENDERERS))
     runs.add_argument("--modes", nargs="+", default=["plain"], choices=MODES)
     runs.add_argument("--hdr", nargs="+", type=int, default=[0, 1])
+    runs.add_argument("--pages", nargs="+", default=[], help="only these pages (`empty upright upright2` is enough for check --upright)")
     runs.add_argument("--jobs", type=int, default=6, help="Godots at once")
     commands.add_parser("compare").add_argument("folder", type=Path)
     speeds = commands.add_parser("speed")
     speeds.add_argument("--only", nargs="+", default=["forward", "mobile", "gl"], choices=list(RENDERERS))
     checks = commands.add_parser("check")
     checks.add_argument("folder", type=Path)
+    checks.add_argument("--upright", action="store_true", help="only that a picture stands as in its file")
     checks.add_argument("--lines", type=int, default=60, help="how many faults to print")
     sheets = commands.add_parser("sheet")
     sheets.add_argument("folder", type=Path)

@@ -241,7 +241,7 @@ func test_a_plain_texture_draws_the_bullets() -> void:
 	assert_not_null(shown, "the volley plays a one-frame animation")
 	assert_eq(shown.get_frame_count(&"default"), 1, "one frame")
 	assert_eq(shown.get_frame_texture(&"default", 0), texture, "the texture itself")
-	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(20, 12), "the quad takes the image's size")
+	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(20, -12), "the quad takes the image's size (a negative height: the picture stands upright)")
 	assert_eq(factory.debug_validate_spawn_data(d).get("warning", ""), "", "the validator sees art")
 	# sprite_frames wins.
 	var frames := SpriteFrames.new()
@@ -276,7 +276,7 @@ func test_a_single_zero_texture_size_axis_is_derived_on_its_own() -> void:
 	d.texture_size = Vector2(100, 0)
 	var v: BulletVolley2D = factory.spawn_volley(d)
 	expect_warning_sequence([])
-	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(100, 12), "x as given, y from the image")
+	assert_eq((v.multimesh.mesh as QuadMesh).size, Vector2(100, -12), "x as given, y from the image")
 
 
 ## enable_volley (manual pooling) refuses the poses spawn_volley refuses,

@@ -1,4 +1,5 @@
 #include "ysort/y_sort_stage2d.hpp"
+#include "core/upright_quad2d.hpp"
 
 #include "core/transform_math2d.hpp"
 
@@ -200,8 +201,7 @@ Ref<Mesh> YSortStage2D::quad_of(const Vector2 &size) {
 	}
 	Quad quad;
 	quad.size = size;
-	quad.mesh.instantiate();
-	quad.mesh->set_size(size);
+	quad.mesh = make_upright_quad2d(size);
 	quads.push_back(quad);
 	return quad.mesh;
 }
