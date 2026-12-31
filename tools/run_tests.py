@@ -34,8 +34,8 @@ Usage:
     python3 tools/run_tests.py                 # every test file
     python3 tools/run_tests.py --suite volley  # substring/glob filter (repeatable)
     python3 tools/run_tests.py --list          # discover only
-    python3 tools/run_tests.py --changed-only  # files plausibly affected by uncommitted changes
-    python3 tools/run_tests.py --jobs 4        # parallel processes (default: 3/4 of the CPU threads, as fast as all; $BLAST_JOBS)
+    python3 tools/run_tests.py --changed       # while you work: only what your changes can touch (tools/test_map.py)
+    python3 tools/run_tests.py --jobs 4        # parallel processes (default: 3/4 of the CPU threads, as fast as all; $GODOTPP_JOBS)
     python3 tools/run_tests.py --isolated      # one process per file (the last gate; always so in CI)
     python3 tools/run_tests.py --suite a --suite b --together  # all these files in ONE process, no second try
     python3 tools/run_tests.py --mix 7         # other files meet than usual (finds what a file leaves behind)
@@ -93,20 +93,6 @@ SCRIPT_ERROR_PATTERNS = [
     re.compile(r"godot-cpp/src/core/class_db\.cpp"),
 ]
 
-# C++ stems -> test areas, for --changed-only. Deliberately coarse.
-AREA_BY_STEM = {
-    "bullet_spawner2d": ("spawner", "integration"),
-    "volley_tracker2d": ("spawner",),
-    "bullet_factory2d": ("factory", "pooling", "spawner", "volley", "integration", "fuzz"),
-    "bullet_volley2d": ("volley", "pooling", "factory", "spawner", "integration", "fuzz"),
-    "bullet_volley_data2d": ("volley", "factory", "spawner", "pooling"),
-    "volley_pool2d": ("pooling", "factory"),
-    "volley_pool_key2d": ("pooling",),
-    "bullet_attachment": ("pooling", "volley"),
-    "bullet_volley_debugger2d": ("factory", "integration"),
-}
-
-
 def godot_binary():
     env = os.environ.get("GODOT_BIN")
     if env:
@@ -132,40 +118,26 @@ def discover(root=TESTS_DIR):
     return sorted(found)
 
 
-def changed_files():
-    try:
-        out = subprocess.run(["git", "status", "--porcelain", "--", "src", "test_project/tests"],
-                             cwd=REPO_ROOT, capture_output=True, text=True, timeout=30).stdout
-    except (OSError, subprocess.SubprocessError):
-        return set()
-    files = set()
-    for line in out.splitlines():
-        if len(line) < 4:
-            continue
-        rel = line[3:].strip().strip('"')
-        if " -> " in rel:
-            rel = rel.split(" -> ")[-1]
-        files.add(rel)
-    return files
+def changed_files(since):
+    """Every file that differs from the commit `since`, new ones too; None when git cannot say."""
+    found = set()
+    for command in (["git", "diff", "--name-only", "--no-renames", since, "--"], ["git", "ls-files", "--others", "--exclude-standard"]):
+        run = subprocess.run(command, cwd=REPO_ROOT, capture_output=True, text=True)
+        if run.returncode != 0:
+            return None
+        found.update(line.strip('"') for line in run.stdout.splitlines() if line)
+    return found
 
 
-def filter_changed(tests):
-    changed = changed_files()
-    if not changed:
-        print("note: no uncommitted changes under src/ or tests/; running everything")
+def filter_changed(tests, since):
+    from test_map import choose
+
+    changed = changed_files(since)
+    if changed is None:
+        print(f"note: git knows no commit {since}: running everything")
         return tests
-    areas = set()
-    for rel in changed:
-        if rel.startswith("src/"):
-            stem = os.path.splitext(os.path.basename(rel))[0]
-            hit = [a for s, a in AREA_BY_STEM.items() if stem.startswith(s)]
-            if not hit:
-                return tests  # shared/core code: everything is suspect
-            for group in hit:
-                areas.update(group)
-    picked = [t for t in tests
-              if ("test_project/" + t) in changed or any(f"/{a}/" in t or t.startswith(f"tests/{a}/") for a in areas)]
-    print(f"note: {len(changed)} changed file(s); {len(tests)} test file(s) narrowed to {len(picked)}")
+    picked, why = choose(tests, changed) if changed else ([], "nothing changed")
+    print(f"note: {why} since {since}: {len(picked)} of {len(tests)} test files. Before a commit run them all.")
     return picked
 
 
@@ -271,6 +243,16 @@ def parse_junit(path):
     return found
 
 
+def own_user_folder():
+    """user:// is one folder per project name: two checkouts testing at once would write the same
+    files. Linux lets us move it; elsewhere it stays where it is."""
+    if not sys.platform.startswith("linux"):
+        return {}
+    folder = os.path.join(PROJECT, "test_results", "user_data")
+    os.makedirs(folder, exist_ok=True)
+    return {"XDG_DATA_HOME": folder}
+
+
 def run_godot(godot, tests, timeout, check_leaks, fixed_fps, settings=None):
     """Runs `tests` in one Godot -> (output, exit code or None after a timeout, junit rows or None, seconds)."""
     with tempfile.TemporaryDirectory(prefix="blast_gut_") as tmp:
@@ -290,7 +272,7 @@ def run_godot(godot, tests, timeout, check_leaks, fixed_fps, settings=None):
         start = time.monotonic()
         try:
             proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True,
-                                  errors="replace", timeout=timeout, env={**os.environ, **(settings or {})})
+                                  errors="replace", timeout=timeout, env={**os.environ, **own_user_folder(), **(settings or {})})
             output, code = proc.stdout + proc.stderr, proc.returncode
         except subprocess.TimeoutExpired as exc:
             out = (exc.stdout or b"") + (exc.stderr or b"")
@@ -646,17 +628,20 @@ def self_test(godot, timeout):
 
 
 def default_jobs():
-    """$BLAST_JOBS (a queue shares the computer out), else three quarters of the CPU threads."""
-    given = os.environ.get("BLAST_JOBS", "")
-    return max(1, int(given) if given.isdigit() else (os.cpu_count() or 1) * 3 // 4)
+    """$GODOTPP_JOBS (a queue shares the computer out), else three quarters of the CPU threads."""
+    from fast_build import worker_threads
+
+    threads = worker_threads()
+    return threads if os.environ.get("GODOTPP_JOBS") else max(1, threads * 3 // 4)
 
 
 def main():
     ap = argparse.ArgumentParser(description="Run the BlastBullets2D GUT suites headless with leak checks.")
     ap.add_argument("--suite", action="append", help="only test files whose path contains/matches this (repeatable)")
     ap.add_argument("--list", action="store_true", help="list test files and exit")
-    ap.add_argument("--changed-only", action="store_true", help="only files plausibly affected by uncommitted changes")
-    ap.add_argument("--jobs", type=int, default=default_jobs(), help="parallel Godot processes (default: three quarters of the CPU threads, or $BLAST_JOBS)")
+    ap.add_argument("--changed", metavar="COMMIT", nargs="?", const="HEAD", help="while you work: only the files that a change since COMMIT (default HEAD: what is not committed) can touch, by tools/test_map.py; unknown = all")
+    ap.add_argument("--changed-only", dest="changed", action="store_const", const="HEAD", help=argparse.SUPPRESS)
+    ap.add_argument("--jobs", type=int, default=default_jobs(), help="parallel Godot processes (default: three quarters of the CPU threads, or $GODOTPP_JOBS)")
     ap.add_argument("--timeout", type=int, default=600, help="per-file wall clock seconds")
     ap.add_argument("--isolated", action="store_true", help="every file in its own process (always so in CI): the last gate")
     ap.add_argument("--mix", type=int, default=0, help="other files meet in one process for every number (0: the usual groups): finds leftovers")
@@ -689,8 +674,11 @@ def main():
     tests = discover()
     if args.suite:
         tests = [t for t in tests if any(p in t or fnmatch.fnmatch(t, p) for p in args.suite)]
-    if args.changed_only:
-        tests = filter_changed(tests)
+    if args.changed:
+        tests = filter_changed(tests, args.changed)
+        if not tests:
+            print("nothing to run")
+            return 0
     if args.list:
         print("\n".join(tests))
         return 0

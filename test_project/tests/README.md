@@ -371,7 +371,7 @@ asserts a dangling-free factory plus zero new orphans after every test.
 ```
 python3 tools/run_tests.py                  # every suite, summary table
 python3 tools/run_tests.py --suite volley   # substring filter
-python3 tools/run_tests.py --changed-only   # suites plausibly affected
+python3 tools/run_tests.py --changed        # the suites a change can touch
 python3 tools/run_tests.py --list           # discover without running
 python3 tools/run_tests.py --self-test     # canaries: proves failures + leaks are detected
 python3 tools/run_tests.py --report        # also write test_project/test_results/summary.json

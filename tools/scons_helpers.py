@@ -21,8 +21,11 @@ BuildTarget = Literal["template_debug", "template_release"]
 
 
 def is_noninteractive() -> bool:
-    """True when GODOTPP_NONINTERACTIVE=1 (CI, scripts, AI agents): prompts are
-    skipped, the screen is not cleared, and failures exit with a non-zero code."""
+    """True when GODOTPP_NONINTERACTIVE=1 (CI, scripts, AI agents) or when nobody can
+    type an answer (stdin is no terminal): prompts are skipped, the screen is not
+    cleared, and failures exit with a non-zero code."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return True
     return os.environ.get("GODOTPP_NONINTERACTIVE", "") not in ("", "0", "false", "no")
 
 

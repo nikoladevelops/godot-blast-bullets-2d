@@ -54,6 +54,16 @@ def fast_build_wanted() -> bool:
     return possible
 
 
+def worker_threads() -> int:
+    """How many processes a tool may start at once: $GODOTPP_JOBS (a queue that shares the computer
+    out sets it), else every CPU this process may use."""
+    given = os.environ.get("GODOTPP_JOBS", "")
+    if given.isdigit() and int(given) > 0:
+        return int(given)
+    usable = getattr(os, "sched_getaffinity", None)
+    return max(1, len(usable(0)) if usable else os.cpu_count() or 1)
+
+
 def shared_cache_dir() -> Path | None:
     """The SCons cache of this computer (None: turned off)."""
     if os.environ.get("SCONS_CACHE"):
@@ -218,6 +228,32 @@ def own_includes(path: Path, include_dirs: list[Path], known: dict[Path, set[Pat
             found.add(target)
             todo.append(target)
     return found
+
+
+def source_keys(commands: list[tuple[str, list[str]]]) -> dict[str, str]:
+    """{source: a hash of all that decides its object}: the command, the compiler, every godot-cpp
+    header, the source and every project file it includes. The same in any checkout."""
+    hashes: dict[Path, bytes] = {}
+
+    def content(path: Path) -> bytes:
+        if path not in hashes:
+            hashes[path] = hashlib.sha256(path.read_bytes()).digest()
+        return hashes[path]
+
+    base = hashlib.sha256(subprocess.run([commands[0][1][0], "--version"], capture_output=True, check=True).stdout)
+    for folder in (ROOT / "godot-cpp" / "include", ROOT / "godot-cpp" / "gen" / "include"):
+        for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+            base.update(str(path.relative_to(folder)).encode() + content(path))
+    known: dict[Path, set[Path]] = {}
+    keys = {}
+    for source, command in commands:
+        digest = base.copy()
+        digest.update("\0".join(command).encode())
+        path = Path(os.path.normpath(ROOT / source))
+        for file in sorted({path} | own_includes(path, [ROOT / "src"], known)):
+            digest.update(str(file.relative_to(ROOT)).encode() + content(file))
+        keys[source] = digest.hexdigest()[:40]
+    return keys
 
 
 def _content_key(target: Any, source: Any, env: Any) -> int:
