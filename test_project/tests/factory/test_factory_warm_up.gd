@@ -99,6 +99,29 @@ func test_a_beams_look_and_its_lightning_are_both_drawn() -> void:
 		before = now
 
 
+## Drivers build into a shader whether bullets have a color each: the first colored
+## shot of a look waited again (radeonsi, Compatibility: 13 ms).
+func test_colored_bullets_are_drawn_by_themselves() -> void:
+	for data: BulletVolleyData2D in [_dressed(BulletLook2D.PRESET_FLAME), H.make_volley_data(4, 50.0, 5.0)]:
+		assert_true(factory.warm_up(data))
+		var plain: int = factory.debug_get_warm_up_draws()
+		assert_true(factory.warm_up(data))
+		assert_eq(factory.debug_get_warm_up_draws(), plain, "known")
+		data.use_bullet_colors = true
+		assert_true(factory.warm_up(data))
+		assert_eq(factory.debug_get_warm_up_draws(), plain + 1, "its bullets once more, with colors")
+	expect_no_errors()
+
+
+func test_a_spawner_that_colors_its_bullets_makes_that_ready() -> void:
+	var sp := make_spawner(_dressed(BulletLook2D.PRESET_WATER), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	await idle(1)
+	assert_lt(await _drawn_out(), 600)
+	sp.bullet_color_mode = BulletSpawner2D.COLOR_MODE_RANDOM_FROM_GRADIENT
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 1, "only the bullets themselves")
+
+
 func test_a_spawner_without_a_factory_says_nothing() -> void:
 	var sp := BulletSpawner2D.new()
 	sp.shooting_enabled = false

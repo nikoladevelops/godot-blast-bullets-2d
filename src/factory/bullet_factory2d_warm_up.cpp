@@ -61,16 +61,18 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 		if (!is_inside_tree()) {
 			return;
 		}
-		const auto paint_once = [&](const LookPaint2D &paint) {
+		const auto paint_once = [&](const LookPaint2D &paint, bool colored) {
 			if (paint.quads > 0) {
-				draw_warm_up.draw_once(this, paint.material, DrawnAs2D::BULLETS, at_once, paint.mesh);
+				draw_warm_up.draw_once(this, paint.material, colored ? DrawnAs2D::COLORED_LOOK_BULLETS : DrawnAs2D::LOOK_BULLETS, at_once, paint.mesh);
 			}
 		};
 		for (const WarmUpList2D::Look &wanted : list.looks) {
-			look_renderer().stage_for(wanted.look, wanted.art, bake)->each_paint(paint_once);
+			const auto &stage = look_renderer().stage_for(wanted.look, wanted.art, bake);
+			// Whatever a bullet leaves behind has a color.
+			stage->each_paint([&](const LookPaint2D &paint) { paint_once(paint, wanted.colored || &paint != &stage->flight); });
 		}
 		for (const Ref<LookBurst2D> &burst : list.bursts) {
-			paint_once(look_renderer().burst_for(burst, bake).ghosts.paint);
+			paint_once(look_renderer().burst_for(burst, bake).ghosts.paint, true);
 		}
 		for (const Ref<LaserBodyLook2D> &look : list.beam_looks) {
 			draw_warm_up.draw_once(this, look->material_in_use(), DrawnAs2D::BEAM, at_once);

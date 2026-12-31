@@ -39,7 +39,7 @@ void WarmUpList2D::add_frames(const Ref<SpriteFrames> &of, const StringName &ani
 
 void WarmUpList2D::add_layer(const EffectLayerData2D &layer) {
 	add_frames(layer.sprite_frames, layer.animation, layer.override_frame_color);
-	materials.emplace_back(layer.material, DrawnAs2D::BULLETS);
+	materials.emplace_back(layer.material, DrawnAs2D::COLORED_BULLETS);
 }
 
 void WarmUpList2D::add_hits(const HitPayload2D &hits) {
@@ -49,14 +49,15 @@ void WarmUpList2D::add_hits(const HitPayload2D &hits) {
 	add(hits.explosion);
 }
 
-bool WarmUpList2D::add(const Ref<Resource> &resource) {
+bool WarmUpList2D::add(const Ref<Resource> &resource, bool colored) {
 	Resource *given = resource.ptr();
 	if (const BulletVolleyData2D *data = Object::cast_to<BulletVolleyData2D>(given)) {
 		add_frames(data->shown_frames(), data->animation, false);
+		colored = colored || data->wants_bullet_colors();
 		if (data->look.is_valid()) {
-			looks.push_back({ data->look, data->texture_rotation_radians });
+			looks.push_back({ data->look, data->texture_rotation_radians, colored });
 		} else {
-			materials.emplace_back(data->material, DrawnAs2D::BULLETS);
+			materials.emplace_back(data->material, colored ? DrawnAs2D::COLORED_BULLETS : DrawnAs2D::BULLETS);
 		}
 		for (int64_t i = 0; i < data->effect_layers.size(); ++i) {
 			const Ref<EffectLayerData2D> layer = data->effect_layers[i];
@@ -72,7 +73,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource) {
 		for (int64_t i = 0; i < stages.size(); ++i) {
 			const Ref<BulletSplitStage2D> stage = stages[i];
 			if (stage.is_valid() && stage->get_child_data().is_valid()) {
-				add(stage->get_child_data());
+				add(stage->get_child_data(), colored); // the pieces keep their bullet's color
 			}
 		}
 		return true;
@@ -123,7 +124,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource) {
 			materials.emplace_back(painted, DrawnAs2D::SPRITE);
 			// A shell uses INSTANCE_CUSTOM and its own shader variant, even
 			// when the same surface has already been painted on a sprite.
-			materials.emplace_back(StatusPaint2D::shell_material(Ref<BulletStatus2D>(data)), DrawnAs2D::BULLETS);
+			materials.emplace_back(StatusPaint2D::shell_material(Ref<BulletStatus2D>(data)), DrawnAs2D::LOOK_BULLETS);
 			for (int64_t i = 0; i < s.bursts.size(); ++i) {
 				add(s.bursts[i]);
 			}
@@ -151,7 +152,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource) {
 		return true;
 	}
 	if (BulletLook2D *data = Object::cast_to<BulletLook2D>(given)) {
-		looks.push_back({ Ref<BulletLook2D>(data), 0.0 });
+		looks.push_back({ Ref<BulletLook2D>(data), 0.0, colored });
 		return true;
 	}
 	if (LookBurst2D *data = Object::cast_to<LookBurst2D>(given)) {
@@ -208,20 +209,22 @@ const Vector2 NOWHERE(-1.0e6f, -1.0e6f);
 constexpr float NEARLY_NOTHING = 1.0e-3f;
 const Color UNSEEN(0.0f, 0.0f, 0.0f, 0.0f);
 
-Ref<MultiMesh> one_unseen_bullet(const Ref<Mesh> &mesh) {
+Ref<MultiMesh> one_unseen_bullet(const Ref<Mesh> &mesh, bool colored, bool look) {
 	Ref<MultiMesh> bullets;
 	bullets.instantiate();
 	bullets->set_transform_format(MultiMesh::TRANSFORM_2D);
-	bullets->set_use_colors(true);
-	bullets->set_use_custom_data(true);
+	bullets->set_use_colors(colored);
+	bullets->set_use_custom_data(look);
 	bullets->set_mesh(mesh);
 	bullets->set_instance_count(1);
 	PackedFloat32Array floats;
-	floats.resize(16);
+	floats.resize(8 + (colored ? 4 : 0) + (look ? 4 : 0));
+	floats.fill(0.0f); // its color too
 	float *out = floats.ptrw();
 	write_look_pose2d(out, Vector2(NEARLY_NOTHING, 0.0f), Vector2(0.0f, NEARLY_NOTHING), NOWHERE, Vector2());
-	std::fill(out + 8, out + 12, 0.0f); // its color
-	write_look_custom2d(out + 12, Vector2(), 0.0f, false, 0);
+	if (look) {
+		write_look_custom2d(out + (colored ? 12 : 8), Vector2(), 0.0f, false, 0);
+	}
 	bullets->set_buffer(floats);
 	return bullets;
 }
@@ -251,12 +254,16 @@ void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, 
 		rs->canvas_item_set_material(made.item, made.material->get_rid());
 	}
 	switch (as) {
-		case DrawnAs2D::BULLETS: {
+		case DrawnAs2D::BULLETS:
+		case DrawnAs2D::COLORED_BULLETS:
+		case DrawnAs2D::LOOK_BULLETS:
+		case DrawnAs2D::COLORED_LOOK_BULLETS: {
 			made.mesh = mesh;
 			if (made.mesh.is_null()) {
 				made.mesh = make_upright_quad2d(Vector2(1, 1));
 			}
-			made.bullets = one_unseen_bullet(made.mesh);
+			made.bullets = one_unseen_bullet(made.mesh, as == DrawnAs2D::COLORED_BULLETS || as == DrawnAs2D::COLORED_LOOK_BULLETS,
+					as == DrawnAs2D::LOOK_BULLETS || as == DrawnAs2D::COLORED_LOOK_BULLETS);
 			rs->canvas_item_add_multimesh(made.item, made.bullets->get_rid());
 		} break;
 		case DrawnAs2D::BEAM: {

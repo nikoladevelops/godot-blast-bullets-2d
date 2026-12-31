@@ -16,6 +16,7 @@ void BulletSpawner2D::set_bullet_color_mode(BulletColorMode value) {
 		return;
 	}
 	bullet_color_mode = value;
+	queue_warm_up(); // colored bullets are drawn another way
 	notify_property_list_changed(); // the gradient and the mode knobs gate on it
 }
 

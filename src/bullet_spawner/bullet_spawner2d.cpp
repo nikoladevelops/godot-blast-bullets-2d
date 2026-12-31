@@ -106,9 +106,10 @@ void BulletSpawner2D::set_spawn_data(const Ref<BulletVolleyData2D> &new_data) {
 }
 
 void BulletSpawner2D::collect_warm_up(WarmUpList2D &r_list) const {
-	r_list.add(spawn_data);
+	const bool colored = bullet_color_mode != COLOR_MODE_OFF || (spawn_data.is_valid() && spawn_data->wants_bullet_colors());
+	r_list.add(spawn_data, colored);
 	if (split_enabled) {
-		r_list.add(split_data);
+		r_list.add(split_data, colored);
 	}
 }
 

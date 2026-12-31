@@ -94,5 +94,7 @@ effect in each renderer and driver. What it taught:
   Mobile: `instance_color2d` (`core/instance_color2d.hpp`).
 - Forward+ and Mobile blend in linear light with HDR 2D, Compatibility in sRGB:
   see-through and additive pictures differ there, plain sprites too.
-- Open: the first shot of a look after `warm_up` still takes 17 to 21 ms in
-  Compatibility (3 in the others): `renderer_check.py speed`, Magma.
+- radeonsi builds a shader once more for numbers it branches on, here Godot's
+  batch flags in Compatibility: whether a MultiMesh carries colors and custom
+  data. The stand-in of a warm-up needs the exact format (`DrawnAs2D`), or the
+  first shot waits 13 ms. See it: `AMD_DEBUG=vs,nir`, `opt.inline_uniforms`.

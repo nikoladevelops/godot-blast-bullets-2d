@@ -22,9 +22,14 @@ namespace BlastBullets2D {
 class EffectLayerData2D;
 struct HitPayload2D;
 
-// How something is drawn. A renderer compiles a shader once per way.
+// How something is drawn. A renderer compiles a shader once per way. What the
+// instances of a MultiMesh carry counts: drivers build Godot's flags for it into
+// the shader (radeonsi in Compatibility: 13 ms at the first shot).
 enum class DrawnAs2D : uint8_t {
-	BULLETS, // instances of a MultiMesh
+	BULLETS, // instances of a MultiMesh: a plain volley
+	COLORED_BULLETS, // with a color each: bullet colors, effects
+	LOOK_BULLETS, // with custom data: a look, the shells of a status
+	COLORED_LOOK_BULLETS, // both: a look with bullet colors, its ghosts
 	BEAM, // triangles
 	SPRITE, // a textured rectangle
 };
@@ -40,6 +45,7 @@ struct WarmUpList2D {
 	struct Look {
 		Ref<BulletLook2D> look;
 		double art = 0.0; // radians the bullet's texture is turned
+		bool colored = false; // its bullets have a color each
 	};
 	std::vector<Frames> frames;
 	std::vector<Look> looks;
@@ -49,7 +55,8 @@ struct WarmUpList2D {
 	std::vector<std::pair<Ref<Material>, DrawnAs2D>> materials;
 
 	// Takes in what `resource` draws with. False: it is nothing that draws.
-	bool add(const Ref<Resource> &resource);
+	// `colored`: whoever shoots it gives every bullet a color.
+	bool add(const Ref<Resource> &resource, bool colored = false);
 
 private:
 	void add_frames(const Ref<SpriteFrames> &of, const StringName &animation, bool whiten);
