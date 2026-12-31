@@ -157,7 +157,7 @@ def check(args: argparse.Namespace) -> int:
             (a, empty), (b, _) = cells[page, title], cells[page + "_later", title]
             return difference(a, b, empty, empty)[0], difference(reference[page, title], reference[page + "_later", title], empty, empty)[0]
 
-        for age in ("10", "600", "3600", "4095"):
+        for age in ("10", "600", "3600", "2047", "4095"):
             for title in names[f"aged_{age}"]:
                 here, there = moved(f"aged_{age}", title)
                 if there > 0.5 and here < there * 0.5:
@@ -165,7 +165,7 @@ def check(args: argparse.Namespace) -> int:
         # Where the clock of a status starts over it moves on like at any other time.
         for title in names["aged_4095"]:
             what = title.split(" s ", 1)[1]
-            usual = max(moved(f"aged_{age}", f"{age} s {what}")[0] for age in ("10", "600", "3600"))
+            usual = max(moved(f"aged_{age}", f"{age} s {what}")[0] for age in ("10", "600", "3600", "2047"))  # 2048 s: the same beat
             over = moved("aged_4095", title)[0]
             if over > usual * 1.6 + 0.5:
                 wrong.append(f"{run} {what}: jumps by {over:.2f} % where its clock starts over, {usual:.2f} at other times")

@@ -104,7 +104,11 @@ Rules and facts:
   the same instances go to YSortKind2D::SHELL rows with the volley offsets.
   Stack depth then traversal order decides ties, including after live edits.
   MODEL_MATRIX[2].x carries bullet opacity (modulate, self_modulate, optional
-  instance color alpha). The parent must survive canvas alpha culling.
+  instance color alpha), .y the clock of the picture: never INSTANCE_CUSTOM,
+  half floats in Compatibility (after a minute the picture stood still). The
+  clock starts over at 4096 s; whatever moves in a surface goes through
+  bb_drift / bb_phase / bb_roam / bb_scroll, whose speeds are whole turns in
+  that time, or is a beat with a whole number of them. The parent must survive canvas alpha culling.
   status_alpha.gd checks both paths, including a transparent last wearer.
   The headless debug method collects CPU rows without GPU items.
   Never retain a status or its ShaderInclude in a batch.

@@ -142,7 +142,9 @@ void StatusShells2D::collect(const BulletVolley2D &v, double back, bool sorted) 
 			}
 			// Spare transform column, as in LookGhosts2D. Row transforms
 			// carry this vector to the root and back along with the axes.
-			batch.instances.push_back({ side, 0, alpha, (float)where.x, 0, side, 0, (float)where.y, spread, one.clock, one.seed, side });
+			// The clock rides there, too: Compatibility keeps custom data as
+			// half floats, a picture older than a minute stood still.
+			batch.instances.push_back({ side, 0, alpha, (float)where.x, 0, side, one.clock, (float)where.y, spread, 0, one.seed, side });
 		}
 	}
 }
@@ -272,7 +274,7 @@ Array StatusShells2D::describe() const {
 			sizes.push_back(p[11]);
 			alpha.push_back(p[2]);
 			spread.push_back(p[8]);
-			clocks.push_back(p[9]);
+			clocks.push_back(p[6]);
 		}
 		row["places"] = places;
 		row["sizes"] = sizes;

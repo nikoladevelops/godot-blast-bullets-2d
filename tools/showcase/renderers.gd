@@ -67,6 +67,7 @@ func _run() -> void:
 		"aged_10": [_aged.bind(10.0), 4], "aged_10_later": [_aged.bind(10.0), 7],
 		"aged_600": [_aged.bind(600.0), 4], "aged_600_later": [_aged.bind(600.0), 7],
 		"aged_3600": [_aged.bind(3600.0), 4], "aged_3600_later": [_aged.bind(3600.0), 7],
+		"aged_2047": [_aged.bind(2047.75), 13], "aged_2047_later": [_aged.bind(2047.75), 16],
 		"aged_4095": [_aged.bind(4095.75), 13], "aged_4095_later": [_aged.bind(4095.75), 16],
 		"beams": [_beams, 40], "lasers": [_lasers, 40],
 		"explosions": [_explosions, 12], "misc": [_misc, 40],

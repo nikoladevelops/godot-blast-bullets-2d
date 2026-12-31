@@ -492,3 +492,25 @@ func test_shells_share_rows_at_the_bullet_offset_and_follow_live_edits() -> void
 	factory.y_sort_bullets = false
 	assert_eq(probe.rows(YSortProbe.Kind.SHELL), [])
 	assert_eq(factory.debug_get_status_shells()[0].count, 2)
+
+
+func test_the_clock_of_a_status_never_travels_as_a_half_float() -> void:
+	# Compatibility keeps INSTANCE_CUSTOM as half floats: after a minute the
+	# picture of a status stood still. The clock is the free float of the pose.
+	_sort()
+	var v := _at([Vector2(40, 50)])
+	var ice := BulletStatus2D.new()
+	ice.surface = BulletStatus2D.SURFACE_ICE
+	ice.grow_sec = 0.0
+	ice.duration_sec = 0.0
+	v.bullet_add_status(0, ice)
+	ice.surface_speed = 1000.0
+	step_factory(60)
+	var clock: float = factory.debug_get_status_shells()[0].clocks[0]
+	assert_almost_eq(clock, 1000.0, 1.0, "it has run all the time")
+	var rows := YSortProbe.new(factory, world).rows(YSortProbe.Kind.SHELL)
+	assert_eq(rows.size(), 1, "one shell")
+	var buffer: PackedFloat32Array = rows[0].buffer
+	assert_almost_eq(buffer[6], clock, 0.01, "in full precision")
+	for k in range(8, 12):
+		assert_lt(absf(buffer[k]), 100.0, "custom number %d stays small" % (k - 8))

@@ -64,6 +64,24 @@ float bb_dice(vec2 bb_l_cell) {
 	return fract(sin(dot(bb_l_cell, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// The clock starts over at BB_LOOP seconds (StatusStack2D::advance). Everything
+// that moves goes through these four: their speeds are rounded to whole turns
+// in that time, so nothing jumps there, and what they return stays small.
+const float BB_LOOP = 4096.0;
+float bb_drift(float bb_l_time, float bb_l_speed) { // of a noise picture or a band: 0..1
+	return fract(bb_l_time * (floor(bb_l_speed * BB_LOOP + 0.5) / BB_LOOP));
+}
+float bb_phase(float bb_l_time, float bb_l_speed) { // of a sine: 0..TAU
+	return 6.2831853 * fract(bb_l_time * (floor(bb_l_speed * BB_LOOP / 6.2831853 + 0.5) / BB_LOOP));
+}
+float bb_roam(float bb_l_time, float bb_l_speed) { // of the points of bb_cells, which also take 1.7 times of it
+	return 6.2831853 * 10.0 * fract(bb_l_time * (floor(bb_l_speed * BB_LOOP / 62.831853 + 0.5) / BB_LOOP));
+}
+const float BB_ROWS = 64.0; // so many rows of cells, then the same again
+float bb_scroll(float bb_l_time, float bb_l_speed) { // of cells: 0..BB_ROWS
+	return mod(bb_l_time * (floor(bb_l_speed * 64.0 + 0.5) / 64.0), BB_ROWS);
+}
+
 // Distance to the nearest and second nearest of scattered points, the dice of
 // the nearest.
 vec3 bb_cells(vec2 bb_l_at, float bb_l_moves) {
@@ -73,7 +91,7 @@ vec3 bb_cells(vec2 bb_l_at, float bb_l_moves) {
 	for (int bb_l_y = -1; bb_l_y <= 1; bb_l_y++) {
 		for (int bb_l_x = -1; bb_l_x <= 1; bb_l_x++) {
 			vec2 bb_l_other = vec2(float(bb_l_x), float(bb_l_y));
-			float bb_l_roll = bb_dice(bb_l_cell + bb_l_other);
+			float bb_l_roll = bb_dice(vec2(bb_l_cell.x + bb_l_other.x, mod(bb_l_cell.y + bb_l_other.y, BB_ROWS)));
 			float bb_l_turn = 6.2831853 * bb_l_roll + bb_l_moves;
 			float bb_l_far = length(bb_l_other + 0.5 + 0.38 * vec2(cos(bb_l_turn), sin(bb_l_turn * 1.7 + bb_l_roll)) - bb_l_inside);
 			if (bb_l_far < bb_l_found.x) {
@@ -91,9 +109,9 @@ vec4 bb_surface_1(vec4 bb_l_base, BbSpot bb_l_at) { // tint
 }
 
 vec4 bb_surface_2(vec4 bb_l_base, BbSpot bb_l_at) { // fire
-	vec2 bb_l_sway = (bb_clouds(bb_l_at.bb_l_p * 0.12 + vec2(bb_l_at.bb_l_seed, bb_l_at.bb_l_time * 0.13)) - 0.5) * 0.35;
-	float bb_l_low = bb_clouds(bb_l_at.bb_l_p * vec2(0.26, 0.15) + bb_l_sway + vec2(bb_l_at.bb_l_seed, bb_l_at.bb_l_time * 0.42)).r;
-	float bb_l_quick = bb_clouds(bb_l_at.bb_l_p * vec2(0.42, 0.24) + bb_l_sway + vec2(bb_l_at.bb_l_seed * 3.0, bb_l_at.bb_l_time * 0.71)).g;
+	vec2 bb_l_sway = (bb_clouds(bb_l_at.bb_l_p * 0.12 + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.13))) - 0.5) * 0.35;
+	float bb_l_low = bb_clouds(bb_l_at.bb_l_p * vec2(0.26, 0.15) + bb_l_sway + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.42))).r;
+	float bb_l_quick = bb_clouds(bb_l_at.bb_l_p * vec2(0.42, 0.24) + bb_l_sway + vec2(bb_l_at.bb_l_seed * 3.0, bb_drift(bb_l_at.bb_l_time, 0.71))).g;
 	float bb_l_heat = bb_l_low * 0.62 + bb_l_quick * 0.48 + bb_l_at.bb_l_edge * 0.22 + (bb_l_at.bb_l_uv.y - 0.5) * 0.16;
 	float bb_l_flame = smoothstep(0.5, 0.68, bb_l_heat);
 	vec3 bb_l_burning = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, smoothstep(0.56, 0.74, bb_l_heat)) + vec3(1.0, 0.9, 0.6) * smoothstep(0.74, 0.86, bb_l_heat);
@@ -109,16 +127,16 @@ vec4 bb_surface_3(vec4 bb_l_base, BbSpot bb_l_at) { // ice
 	vec3 bb_l_ice = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, bb_l_tone);
 	bb_l_ice += vec3(0.85, 0.95, 1.0) * (bb_l_crack * 0.42 + bb_l_at.bb_l_edge * 0.55 + smoothstep(0.55, 0.75, bb_l_frost) * 0.22);
 	// A glint wanders over the facets.
-	float bb_l_band = fract((bb_l_at.bb_l_p.x + bb_l_at.bb_l_p.y * 0.6) * 0.16 - bb_l_at.bb_l_time * 0.22 + bb_l_facet.z * 0.12);
+	float bb_l_band = fract((bb_l_at.bb_l_p.x + bb_l_at.bb_l_p.y * 0.6) * 0.16 - bb_drift(bb_l_at.bb_l_time, 0.22) + bb_l_facet.z * 0.12);
 	bb_l_ice += vec3(1.0) * smoothstep(0.93, 0.985, bb_l_band) * (0.35 + bb_l_facet.z * 0.65) * bb_l_at.bb_l_glow;
 	return vec4(bb_l_ice, bb_l_base.a);
 }
 
 vec4 bb_surface_4(vec4 bb_l_base, BbSpot bb_l_at) { // poison: veins under the skin, bubbles that rise
-	vec2 bb_l_n = bb_clouds(bb_l_at.bb_l_p * 0.2 + vec2(bb_l_at.bb_l_seed, bb_l_at.bb_l_time * 0.05));
+	vec2 bb_l_n = bb_clouds(bb_l_at.bb_l_p * 0.2 + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.05)));
 	float bb_l_vein = pow(1.0 - abs(bb_l_n.r * 2.0 - 1.0), 7.0);
-	vec3 bb_l_skin = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, clamp(bb_l_at.bb_l_light * 0.9 + 0.08, 0.0, 1.0)) * (0.82 + 0.18 * sin(bb_l_at.bb_l_time * 3.0 + bb_l_n.g * 6.0));
-	vec3 bb_l_cells = bb_cells(vec2(bb_l_at.bb_l_p.x * 1.5, bb_l_at.bb_l_p.y * 1.5 + bb_l_at.bb_l_time * 0.9) + bb_l_at.bb_l_seed * 9.0, 0.0);
+	vec3 bb_l_skin = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, clamp(bb_l_at.bb_l_light * 0.9 + 0.08, 0.0, 1.0)) * (0.82 + 0.18 * sin(bb_phase(bb_l_at.bb_l_time, 3.0) + bb_l_n.g * 6.0));
+	vec3 bb_l_cells = bb_cells(vec2(bb_l_at.bb_l_p.x * 1.5, bb_l_at.bb_l_p.y * 1.5 + bb_scroll(bb_l_at.bb_l_time, 0.9)) + bb_l_at.bb_l_seed * 9.0, 0.0);
 	float bb_l_size = 0.10 + bb_l_cells.z * 0.22;
 	float bb_l_there = step(0.45, bb_l_cells.z);
 	float bb_l_bubble = bb_l_there * (1.0 - smoothstep(bb_l_size - 0.05, bb_l_size, bb_l_cells.x));
@@ -142,10 +160,10 @@ vec4 bb_surface_5(vec4 bb_l_base, BbSpot bb_l_at) { // lightning
 }
 
 vec4 bb_surface_6(vec4 bb_l_base, BbSpot bb_l_at) { // lava: a crust, and what shows through it
-	vec2 bb_l_flow = (bb_clouds(bb_l_at.bb_l_p * 0.14 + vec2(bb_l_at.bb_l_time * 0.02, bb_l_at.bb_l_seed)) - 0.5) * 0.9;
-	vec3 bb_l_plate = bb_cells(bb_l_at.bb_l_p * 0.95 + bb_l_flow + bb_l_at.bb_l_seed * 13.0, bb_l_at.bb_l_time * 0.35);
+	vec2 bb_l_flow = (bb_clouds(bb_l_at.bb_l_p * 0.14 + vec2(bb_drift(bb_l_at.bb_l_time, 0.02), bb_l_at.bb_l_seed)) - 0.5) * 0.9;
+	vec3 bb_l_plate = bb_cells(bb_l_at.bb_l_p * 0.95 + bb_l_flow + bb_l_at.bb_l_seed * 13.0, bb_roam(bb_l_at.bb_l_time, 0.35));
 	float bb_l_gap = 1.0 - smoothstep(0.02, 0.20, bb_l_plate.y - bb_l_plate.x);
-	float bb_l_glow = bb_l_gap * (0.75 + 0.35 * sin(bb_l_at.bb_l_time * 1.6 + bb_l_plate.z * 6.0)) + smoothstep(0.62, 0.8, bb_clouds(bb_l_at.bb_l_p * 0.3 - vec2(0.0, bb_l_at.bb_l_time * 0.06)).r) * 0.25;
+	float bb_l_glow = bb_l_gap * (0.75 + 0.35 * sin(bb_phase(bb_l_at.bb_l_time, 1.6) + bb_l_plate.z * 6.0)) + smoothstep(0.62, 0.8, bb_clouds(bb_l_at.bb_l_p * 0.3 - vec2(0.0, bb_drift(bb_l_at.bb_l_time, 0.06))).r) * 0.25;
 	vec3 bb_l_crust = bb_l_at.bb_l_b * (0.35 + bb_l_at.bb_l_light * 0.6 + bb_l_plate.z * 0.25);
 	vec3 bb_l_melt = mix(bb_l_at.bb_l_a, vec3(1.0, 0.92, 0.55), smoothstep(0.7, 1.05, bb_l_glow));
 	return vec4(mix(bb_l_crust, bb_l_melt * bb_l_at.bb_l_glow, clamp(bb_l_glow, 0.0, 1.0)) + bb_l_at.bb_l_a * bb_l_at.bb_l_edge * 0.3, bb_l_base.a);
@@ -162,18 +180,18 @@ vec4 bb_surface_7(vec4 bb_l_base, BbSpot bb_l_at) { // stone
 }
 
 vec4 bb_surface_8(vec4 bb_l_base, BbSpot bb_l_at) { // water
-	vec2 bb_l_bend = (bb_clouds(bb_l_at.bb_l_p * 0.16 + vec2(bb_l_at.bb_l_seed, bb_l_at.bb_l_time * 0.11)) - 0.5);
-	vec3 bb_l_net = bb_cells(bb_l_at.bb_l_p * 0.9 + bb_l_bend + vec2(0.0, -bb_l_at.bb_l_time * 0.35), bb_l_at.bb_l_time * 1.1);
+	vec2 bb_l_bend = (bb_clouds(bb_l_at.bb_l_p * 0.16 + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.11))) - 0.5);
+	vec3 bb_l_net = bb_cells(bb_l_at.bb_l_p * 0.9 + bb_l_bend + vec2(0.0, -bb_scroll(bb_l_at.bb_l_time, 0.35)), bb_roam(bb_l_at.bb_l_time, 1.1));
 	float bb_l_caustic = pow(1.0 - clamp(bb_l_net.y - bb_l_net.x, 0.0, 1.0), 9.0);
-	float bb_l_run = bb_clouds(vec2(bb_l_at.bb_l_p.x * 0.5, bb_l_at.bb_l_p.y * 0.1 - bb_l_at.bb_l_time * 0.28) + bb_l_at.bb_l_seed).g;
+	float bb_l_run = bb_clouds(vec2(bb_l_at.bb_l_p.x * 0.5, bb_l_at.bb_l_p.y * 0.1 - bb_drift(bb_l_at.bb_l_time, 0.28)) + bb_l_at.bb_l_seed).g;
 	vec3 bb_l_wet = mix(bb_l_base.rgb, mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, bb_l_at.bb_l_light), 0.62);
 	bb_l_wet += bb_l_at.bb_l_a * (bb_l_caustic * 0.6 + smoothstep(0.62, 0.74, bb_l_run) * 0.45 + bb_l_at.bb_l_edge * 0.4) * bb_l_at.bb_l_glow;
 	return vec4(bb_l_wet, bb_l_base.a);
 }
 
 vec4 bb_surface_9(vec4 bb_l_base, BbSpot bb_l_at) { // acid: it eats holes
-	float bb_l_eaten = bb_clouds(bb_l_at.bb_l_p * 0.24 + bb_l_at.bb_l_seed).r * 0.7 + bb_clouds(bb_l_at.bb_l_p * 0.6 + vec2(bb_l_at.bb_l_seed, bb_l_at.bb_l_time * 0.03)).g * 0.3;
-	float bb_l_hole = 0.5 + 0.15 * bb_l_at.bb_l_spread + 0.012 * sin(bb_l_at.bb_l_time * 5.0 + bb_l_at.bb_l_p.x * 4.0);
+	float bb_l_eaten = bb_clouds(bb_l_at.bb_l_p * 0.24 + bb_l_at.bb_l_seed).r * 0.7 + bb_clouds(bb_l_at.bb_l_p * 0.6 + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.03))).g * 0.3;
+	float bb_l_hole = 0.5 + 0.15 * bb_l_at.bb_l_spread + 0.012 * sin(bb_phase(bb_l_at.bb_l_time, 5.0) + bb_l_at.bb_l_p.x * 4.0);
 	float bb_l_rim = 1.0 - smoothstep(0.0, 0.075, abs(bb_l_eaten - bb_l_hole));
 	float bb_l_gone = smoothstep(bb_l_hole, bb_l_hole + 0.02, bb_l_eaten);
 	float bb_l_fizz = step(0.8, bb_dice(floor(bb_l_at.bb_l_p * 7.0) + floor(bb_l_at.bb_l_time * 9.0)));
@@ -183,22 +201,22 @@ vec4 bb_surface_9(vec4 bb_l_base, BbSpot bb_l_at) { // acid: it eats holes
 }
 
 vec4 bb_surface_10(vec4 bb_l_base, BbSpot bb_l_at) { // dark
-	vec2 bb_l_swirl = (bb_clouds(bb_l_at.bb_l_p * 0.1 + vec2(bb_l_at.bb_l_time * 0.05, bb_l_at.bb_l_seed)) - 0.5) * 0.7;
-	float bb_l_smoke = bb_clouds(bb_l_at.bb_l_p * 0.2 + bb_l_swirl + vec2(bb_l_at.bb_l_seed, bb_l_at.bb_l_time * 0.12)).r;
+	vec2 bb_l_swirl = (bb_clouds(bb_l_at.bb_l_p * 0.1 + vec2(bb_drift(bb_l_at.bb_l_time, 0.05), bb_l_at.bb_l_seed)) - 0.5) * 0.7;
+	float bb_l_smoke = bb_clouds(bb_l_at.bb_l_p * 0.2 + bb_l_swirl + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.12))).r;
 	vec3 bb_l_shade = bb_l_at.bb_l_b * (0.25 + bb_l_at.bb_l_light * 0.7);
 	float bb_l_wisp = smoothstep(0.5, 0.74, bb_l_smoke);
-	float bb_l_pulse = 0.75 + 0.25 * sin(bb_l_at.bb_l_time * 2.6);
+	float bb_l_pulse = 0.75 + 0.25 * sin(bb_phase(bb_l_at.bb_l_time, 2.6));
 	return vec4(bb_l_shade + bb_l_at.bb_l_a * (bb_l_wisp * 0.55 + bb_l_at.bb_l_edge * 1.1 * bb_l_pulse) * bb_l_at.bb_l_glow, bb_l_base.a);
 }
 
 vec4 bb_surface_11(vec4 bb_l_base, BbSpot bb_l_at) { // holy
-	float bb_l_band = fract((bb_l_at.bb_l_uv.x + bb_l_at.bb_l_uv.y * 0.7) * 0.55 - bb_l_at.bb_l_time * 0.35);
+	float bb_l_band = fract((bb_l_at.bb_l_uv.x + bb_l_at.bb_l_uv.y * 0.7) * 0.55 - bb_drift(bb_l_at.bb_l_time, 0.35));
 	float bb_l_ray = smoothstep(0.78, 0.9, bb_l_band) * (1.0 - smoothstep(0.9, 1.0, bb_l_band));
 	vec2 bb_l_cell = floor(bb_l_at.bb_l_p * 2.2);
 	float bb_l_roll = bb_dice(bb_l_cell + bb_l_at.bb_l_seed * 31.0);
 	vec2 bb_l_off = abs(fract(bb_l_at.bb_l_p * 2.2) - 0.5);
 	float bb_l_star = max(0.0, 1.0 - (bb_l_off.x * bb_l_off.y * 90.0 + max(bb_l_off.x, bb_l_off.y) * 2.2));
-	float bb_l_twinkle = step(0.75, bb_l_roll) * bb_l_star * max(0.0, sin(bb_l_at.bb_l_time * 4.0 + bb_l_roll * 40.0));
+	float bb_l_twinkle = step(0.75, bb_l_roll) * bb_l_star * max(0.0, sin(bb_phase(bb_l_at.bb_l_time, 4.0) + bb_l_roll * 40.0));
 	vec3 bb_l_lit = mix(bb_l_base.rgb, bb_l_base.rgb * bb_l_at.bb_l_a * 1.25 + bb_l_at.bb_l_b * 0.22, 0.7);
 	return vec4(bb_l_lit + bb_l_at.bb_l_a * (bb_l_ray * 0.8 + bb_l_twinkle * 1.4 + bb_l_at.bb_l_edge * 0.9) * bb_l_at.bb_l_glow, bb_l_base.a);
 }
@@ -210,7 +228,7 @@ vec4 bb_surface_12(vec4 bb_l_base, BbSpot bb_l_at) { // blood: it runs down
 	float bb_l_run = 1.0 - smoothstep(bb_l_reach - 0.03, bb_l_reach + 0.02, bb_l_at.bb_l_uv.y);
 	float bb_l_splash = smoothstep(0.58, 0.63, bb_clouds(bb_l_at.bb_l_p * 0.3 + bb_l_at.bb_l_seed * 5.0).r);
 	float bb_l_there = max(bb_l_run, bb_l_splash);
-	float bb_l_shine = smoothstep(0.66, 0.8, bb_clouds(bb_l_at.bb_l_p * vec2(0.7, 0.25) + vec2(0.0, -bb_l_at.bb_l_time * 0.04)).g);
+	float bb_l_shine = smoothstep(0.66, 0.8, bb_clouds(bb_l_at.bb_l_p * vec2(0.7, 0.25) + vec2(0.0, -bb_drift(bb_l_at.bb_l_time, 0.04))).g);
 	vec3 bb_l_red = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, clamp(bb_l_at.bb_l_light * 0.8 + 0.15, 0.0, 1.0)) + vec3(1.0, 0.7, 0.7) * bb_l_shine * 0.4 * bb_l_at.bb_l_glow;
 	return vec4(mix(bb_l_base.rgb * vec3(1.0, 0.82, 0.82), bb_l_red, bb_l_there * 0.92), bb_l_base.a);
 }
@@ -219,22 +237,22 @@ vec4 bb_surface_13(vec4 bb_l_base, BbSpot bb_l_at) { // rage
 	float bb_l_beat = fract(bb_l_at.bb_l_time * 1.5);
 	float bb_l_pulse = exp(-bb_l_beat * 5.0) + 0.6 * exp(-fract(bb_l_beat + 0.78) * 6.0);
 	vec3 bb_l_hot = mix(vec3(bb_l_at.bb_l_light), bb_l_base.rgb, 0.45) * mix(vec3(1.0), bb_l_at.bb_l_a * 1.5, 0.65);
-	float bb_l_steam = smoothstep(0.58, 0.76, bb_clouds(bb_l_at.bb_l_p * vec2(0.3, 0.18) + vec2(bb_l_at.bb_l_seed, bb_l_at.bb_l_time * 0.6)).r);
+	float bb_l_steam = smoothstep(0.58, 0.76, bb_clouds(bb_l_at.bb_l_p * vec2(0.3, 0.18) + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.6))).r);
 	return vec4(bb_l_hot + bb_l_at.bb_l_a * (bb_l_at.bb_l_edge * (0.55 + 1.5 * bb_l_pulse) + bb_l_pulse * 0.12) * bb_l_at.bb_l_glow + bb_l_at.bb_l_b * bb_l_steam * 0.4, bb_l_base.a);
 }
 
 vec4 bb_surface_14(vec4 bb_l_base, BbSpot bb_l_at) { // ghost
-	float bb_l_wave = 0.5 + 0.5 * sin(bb_l_at.bb_l_p.y * 2.2 + bb_l_at.bb_l_time * 2.4 + sin(bb_l_at.bb_l_p.x * 0.9 + bb_l_at.bb_l_time) * 1.3);
+	float bb_l_wave = 0.5 + 0.5 * sin(bb_l_at.bb_l_p.y * 2.2 + bb_phase(bb_l_at.bb_l_time, 2.4) + sin(bb_l_at.bb_l_p.x * 0.9 + bb_phase(bb_l_at.bb_l_time, 1.0)) * 1.3);
 	vec3 bb_l_pale = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, bb_l_at.bb_l_light) + bb_l_at.bb_l_a * bb_l_at.bb_l_edge * 0.8 * bb_l_at.bb_l_glow;
 	return vec4(bb_l_pale, bb_l_base.a * clamp(0.18 + bb_l_at.bb_l_light * 0.25 + bb_l_wave * 0.18 + bb_l_at.bb_l_edge * 0.55, 0.0, 1.0));
 }
 
 vec4 bb_surface_16(vec4 bb_l_base, BbSpot bb_l_at) { // slime: it runs down from above
 	float bb_l_column = bb_clouds(vec2(bb_l_at.bb_l_p.x * 0.22 + bb_l_at.bb_l_seed, 0.13)).r;
-	float bb_l_reach = (bb_l_column * 1.5 - 0.1) * (0.35 + bb_l_at.bb_l_spread) + 0.04 * sin(bb_l_at.bb_l_time * 1.4 + bb_l_at.bb_l_p.x);
+	float bb_l_reach = (bb_l_column * 1.5 - 0.1) * (0.35 + bb_l_at.bb_l_spread) + 0.04 * sin(bb_phase(bb_l_at.bb_l_time, 1.4) + bb_l_at.bb_l_p.x);
 	float bb_l_there = 1.0 - smoothstep(bb_l_reach - 0.02, bb_l_reach + 0.03, bb_l_at.bb_l_uv.y);
 	float bb_l_lip = bb_l_there * smoothstep(bb_l_reach - 0.16, bb_l_reach, bb_l_at.bb_l_uv.y);
-	vec2 bb_l_n = bb_clouds(bb_l_at.bb_l_p * 0.2 + vec2(bb_l_at.bb_l_seed, -bb_l_at.bb_l_time * 0.03));
+	vec2 bb_l_n = bb_clouds(bb_l_at.bb_l_p * 0.2 + vec2(bb_l_at.bb_l_seed, -bb_drift(bb_l_at.bb_l_time, 0.03)));
 	float bb_l_shine = smoothstep(0.6, 0.66, bb_l_n.g) * 0.6 + smoothstep(0.7, 0.72, bb_l_n.r) * 0.6;
 	vec3 bb_l_goo = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, clamp(0.25 + bb_l_at.bb_l_light * 0.45 + bb_l_lip * 0.35, 0.0, 1.0)) + vec3(0.9, 1.0, 0.9) * bb_l_shine * bb_l_at.bb_l_glow * 0.6;
 	return vec4(mix(bb_l_base.rgb * mix(vec3(1.0), bb_l_at.bb_l_a, 0.4), mix(bb_l_base.rgb, bb_l_goo, 0.82), bb_l_there), bb_l_base.a);
@@ -253,8 +271,8 @@ vec4 bb_surface_18(vec4 bb_l_base, BbSpot bb_l_at) { // sand: grains that pile u
 	float bb_l_level = 1.0 - (0.25 + bb_l_heap * 0.75) * (0.35 + bb_l_at.bb_l_spread * 0.75);
 	float bb_l_dust = bb_clouds(bb_l_at.bb_l_p * 0.3 + bb_l_at.bb_l_seed).r;
 	float bb_l_there = max(smoothstep(bb_l_level - 0.05, bb_l_level + 0.05, bb_l_at.bb_l_uv.y), smoothstep(0.52, 0.6, bb_l_dust));
-	vec2 bb_l_cell = floor(bb_l_at.bb_l_px * 0.55 + vec2(0.0, floor(bb_l_at.bb_l_time * 8.0) * step(0.5, bb_l_dust)));
-	float bb_l_grain = bb_dice(bb_l_cell);
+	vec2 bb_l_cell = floor(bb_l_at.bb_l_px * 0.55 + vec2(0.0, mod(floor(bb_l_at.bb_l_time * 8.0), 1024.0) * step(0.5, bb_l_dust)));
+	float bb_l_grain = bb_dice(vec2(bb_l_cell.x, mod(bb_l_cell.y, 1024.0)));
 	vec3 bb_l_sand = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, clamp(bb_l_at.bb_l_light * 0.35 + bb_l_grain * 0.6 + 0.1, 0.0, 1.0)) + vec3(1.0, 0.95, 0.8) * step(0.965, bb_l_grain) * 0.5 * bb_l_at.bb_l_glow;
 	return vec4(mix(bb_l_base.rgb * mix(vec3(1.0), bb_l_at.bb_l_a, 0.45), bb_l_sand, bb_l_there), bb_l_base.a);
 }
@@ -269,7 +287,7 @@ vec4 bb_surface_19(vec4 bb_l_base, BbSpot bb_l_at) { // shield: a net of hexagon
 	vec2 bb_l_cell = bb_l_q - bb_l_inside;
 	vec2 bb_l_far = abs(bb_l_inside);
 	float bb_l_border = smoothstep(0.40, 0.49, max(dot(bb_l_far, vec2(0.5, 0.8660254)), bb_l_far.x));
-	float bb_l_wave = smoothstep(0.75, 1.0, sin(bb_l_at.bb_l_time * 2.4 - length(bb_l_cell) * 0.55 + bb_dice(bb_l_cell) * 0.9));
+	float bb_l_wave = smoothstep(0.75, 1.0, sin(bb_phase(bb_l_at.bb_l_time, 2.4) - length(bb_l_cell) * 0.55 + bb_dice(bb_l_cell) * 0.9));
 	vec3 bb_l_field = bb_l_at.bb_l_a * (bb_l_border * (0.35 + 0.8 * bb_l_wave) + bb_l_wave * 0.16 + bb_l_at.bb_l_edge * 1.1) * bb_l_at.bb_l_glow;
 	return vec4(mix(bb_l_base.rgb, bb_l_base.rgb * bb_l_at.bb_l_b * 1.4, 0.35) + bb_l_field, bb_l_base.a);
 }
