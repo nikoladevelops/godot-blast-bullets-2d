@@ -22,7 +22,7 @@
   <img src="showcase/clips/hero.webp" alt="Godot 4 bullet hell: spiral bullet waves from a boss in the Arcane Barrage demo, made with BlastBullets2D" width="720"/>
 </p>
 
-**Contents:** [Why](#why-blastbullets2d) · [Made for](#made-for) · [See it in action](#see-it-in-action) · [Features](#every-feature-at-a-glance) · [vs. one node per bullet](#blastbullets2d-vs-one-node-per-bullet) · [How it is so fast](#how-it-is-so-fast) · [Runs everywhere](#runs-everywhere) · [Examples](#learn-from-the-examples) · [Install](#install) · [Your first boss in 5 minutes](#your-first-boss-in-5-minutes-no-code) · [Set up your game](#set-up-your-game) · [Handle hits](#handle-hits) · [Recipes](#recipes) · [Spawning from code](#spawning-from-code) · [Performance](#performance) · [Limits](#limits) · [Multiplayer status](#multiplayer-status) · [Rules worth knowing](#rules-worth-knowing) · [FAQ](#faq) · [Reference](#reference) · [Building and testing](#building-from-source-and-running-the-tests)
+**Contents:** [Why](#why-blastbullets2d) · [Made for](#made-for) · [See it in action](#see-it-in-action) · [Features](#every-feature-at-a-glance) · [vs. one node per bullet](#blastbullets2d-vs-one-node-per-bullet) · [How it is so fast](#how-it-is-so-fast) · [Runs everywhere](#runs-everywhere) · [Examples](#learn-from-the-examples) · [Install](#install) · [Your first boss in 5 minutes](#your-first-boss-in-5-minutes-no-code) · [Set up your game](#set-up-your-game) · [Handle hits](#handle-hits) · [Recipes](#recipes) · [Spawning from code](#spawning-from-code) · [Performance](#performance) · [Limits](#limits) · [Multiplayer status](#multiplayer-status) · [Rules worth knowing](#rules-worth-knowing) · [FAQ](#faq) · [Reference](#reference) · [Upgrading to 5.0](#upgrading-from-4x-to-50) · [Building and testing](#building-from-source-and-running-the-tests)
 
 ## Why BlastBullets2D
 
@@ -217,7 +217,7 @@ The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a 
 
 ## Install
 
-Requires **Godot 4.8 or newer** for BlastBullets2D 5.0.0. Godot 4.5 to 4.7: use version 4.0.
+Requires **Godot 4.8 or newer** for BlastBullets2D 5.0.0. Godot 4.5 to 4.7: use version 4.0. Coming from 4.x: [what changed](#upgrading-from-4x-to-50).
 
 1. Download `blastbullets2d.zip` from the [latest release](https://github.com/nikoladevelops/godot-blast-bullets-2d/releases) (also on the [Godot Asset Library](https://godotengine.org/asset-library/asset/2632) and [itch.io](https://realnikich.itch.io/blastbullets2d)).
 2. Extract it and copy the `blastbullets2d` folder anywhere into your project (for example `res://addons/blastbullets2d`).
@@ -1171,6 +1171,32 @@ The bullet classes were unified into one volley class. Rename these in your scri
 | `bullet_homing_target_reached` argument `multimesh_instance` | `volley` |
 | a spawner needed `bullet_factory_path` | optional: an empty path uses the factory in the spawner's scene |
 </details>
+
+## Upgrading from 4.x to 5.0
+
+Close the editor, replace the `blastbullets2d` folder and open the project with Godot 4.8 or newer. No class, property or method was taken away, so scenes and scripts load as they are. What looks or plays differently:
+
+**Pictures are no longer upside down.** *Before*, bullets, animated bullets, pickups, trail and one-shot effects and textured laser bodies were drawn upside down compared with a `Sprite2D`. *Now*, the same picture, rotation and scale give the same pixels as a `Sprite2D`. What to do:
+
+- Round bullets and pictures that are the same above and below: nothing.
+- You turned a picture over in its file to make up for it: turn it back.
+- You made up for it with a negative scale or half a turn: take that out.
+- Your own `ShaderMaterial` on a bullet, trail or laser body: `UV.y` is now 0 at the top of the picture, like on a `Sprite2D`. A shader with `1.0 - UV.y` against the old way no longer needs it. In a laser beam, 0 is the upper side when it flies right.
+- Your own `mesh` is drawn as you made it, as before. (A Godot `QuadMesh` is made for 3D and shows its picture upside down in 2D: give it a negative height.)
+- Hitboxes, muzzles, offsets and flight are the same. A script that reads the size of the built-in quad (`volley.multimesh.mesh.size`) finds its height negative.
+
+| Also changed | Before | Now |
+|---|---|---|
+| Godot version | 4.5 or newer | 4.8 or newer |
+| Bullet, effect and trail colors with HDR 2D (Forward+, Mobile) | too pale | like the `modulate` of a sprite: take out colors you made stronger for it |
+| Fast bullets and lasers | could miss what they started on or passed between two ticks | hit it (bullets: with `continuous_collision`; a bullet that starts on a target always) |
+| Speed factors on bullets with a speed curve | did nothing | multiply the curve |
+| `homing_smoothing` on bullets that spin or follow a movement pattern | ignored, they snapped to the target | works |
+| Additive direction curves | added once per tick, so the tick rate changed the path | add 60 times a second at any rate: the same at 60 ticks, retune at another rate |
+| Order in which bullets of a reused volley act and are heard | the order their nodes were made in | the order they were fired in |
+| Effect layers of a volley in flight | shared with its spawn data | its own copy: assign `effect_layers` to change them |
+| From 1,000 bullets on | every hitbox in the physics | hitboxes with nothing near them sleep (`collision_culling_enabled`), hits are the same |
+| Bullet debugger | dark blue boxes | bright cyan (`debugger_color`), with marks and a card per bullet |
 
 ## C#
 

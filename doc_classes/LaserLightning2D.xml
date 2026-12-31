@@ -68,7 +68,7 @@
 			The width of the hot core, as a multiple of the laser's width. 0 = no core.
 		</member>
 		<member name="custom_texture" type="Texture2D" setter="set_custom_texture" getter="get_custom_texture">
-			Your own texture along the arc instead of a [member texture_style]: x runs along the arc and repeats every [member texture_length] px, y runs across it. Make it white, with soft edges in the alpha, and seamless along x. An [AtlasTexture] draws its region.
+			Your own texture along the arc instead of a [member texture_style]: x runs along the arc and repeats every [member texture_length] px, y runs across it (the top of the picture is above when the arc flies right). Make it white, with soft edges in the alpha, and seamless along x. An [AtlasTexture] draws its region.
 		</member>
 		<member name="flare_scale" type="float" setter="set_flare_scale" getter="get_flare_scale" default="6.0">
 			The size of the round flares at the muzzle, at the end and at what the laser strikes, as a multiple of the laser's width. 0 = none.

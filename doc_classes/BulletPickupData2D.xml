@@ -173,7 +173,7 @@
 			The pickup's image and animation: a [SpriteFrames] resource (the animation named by [member animation] plays, its speed and looping come from the resource). Wins over [member texture]. Set this for animated coins and gems. Plain textures or [AtlasTexture] regions of a sprite sheet (drawn as their region, sized as drawn: region plus margin).
 		</member>
 		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
-			Shortcut for a single static image, used only when [member sprite_frames] is empty. With neither, a small white disc is used so a pickup is never invisible.
+			Shortcut for a single static image, used only when [member sprite_frames] is empty. It stands as in its file, like on a [Sprite2D]. With neither, a small white disc is used so a pickup is never invisible.
 		</member>
 		<member name="texture_size" type="Vector2" setter="set_texture_size" getter="get_texture_size" default="Vector2(0, 0)">
 			Drawn size in pixels. (0, 0) uses the size of the texture or of the animation's first frame; an axis of 0 alone takes that axis from it. Both components must be finite, 0 or more and at most 1000000 px.

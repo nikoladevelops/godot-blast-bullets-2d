@@ -269,13 +269,13 @@
 			Lets the graphics card draw the bullets from layers: a fireball, an ice shard with shards around it, lightning, smoke. Start from [member BulletLook2D.preset]. It replaces the plain picture ([member mesh] and [member material] are not used); the texture stays available to its layers.
 		</member>
 		<member name="material" type="Material" setter="set_material" getter="get_material">
-			Bullet material. Pick a [ShaderMaterial] (use [member instance_shader_parameters] for per-volley instance uniforms) or a [CanvasItemMaterial]. Null uses the default canvas material. The inspector filters to these two types.
+			Bullet material. In a shader [code]UV.y[/code] is 0 at the top of the picture, like on a [Sprite2D]. Pick a [ShaderMaterial] (use [member instance_shader_parameters] for per-volley instance uniforms) or a [CanvasItemMaterial]. Null uses the default canvas material. The inspector filters to these two types.
 		</member>
 		<member name="max_life_time" type="float" setter="set_max_life_time" getter="get_max_life_time" default="2.0">
 			The max time before the bullets get disabled and go in the object pool.
 		</member>
 		<member name="mesh" type="Mesh" setter="set_mesh" getter="get_mesh">
-			Custom bullet mesh. If null (default) a [QuadMesh] is auto-built from [member texture_size] (or the first animation frame size). Provide your own [Mesh] only when you handle scaling in the shader. The inspector filters to [Mesh] resources.
+			Custom bullet mesh. If null (default) a [QuadMesh] is auto-built from [member texture_size] (or the first animation frame size), with a negative height so the picture stands upright. A mesh of your own is drawn as it is: a [QuadMesh] with a positive height shows its picture upside down in 2D. Provide your own [Mesh] only when you handle scaling in the shader. The inspector filters to [Mesh] resources.
 		</member>
 		<member name="modulate_ramp" type="Gradient" setter="set_modulate_ramp" getter="get_modulate_ramp">
 			Tint-over-life gradient, sampled by lifetime fraction (0 at spawn, 1 at expiry) and multiplied with the base tint and [member fade_in_sec]/[member fade_out_sec]. Null (default) disables it. Infinite lifetimes ignore it (no fraction exists).
@@ -341,13 +341,13 @@
 			Fallback repeat flag for bullets without their own entry in [member all_bullet_movement_pattern_repeats]. Whether those bullets loop the pattern instead of stopping at the end of the curve.
 		</member>
 		<member name="sprite_frames" type="SpriteFrames" setter="set_sprite_frames" getter="get_sprite_frames">
-			SpriteFrames holding all animations. Each frame is a Texture2D: a plain texture, or an [AtlasTexture] region of a sprite sheet. An atlas frame draws exactly as a [Sprite2D] would show it (its region, inside its margin box): it is baked once into a texture of its own, shared by every volley of the factory (the first bake reads the sheet back from the GPU once; [method BulletFactory2D.populate_bullets_pool] does that before the first shot). A region that runs past its sheet is clipped exactly as Godot draws it (fully outside draws transparent); only a region that cannot be read at all (non-finite, an undecodable image) draws the frame as it is with one warning. The batch shares one frame; per-frame duration and loop come from the animation. Null draws [member mesh] untextured, silently (the spawn warns once when nothing would draw).
+			SpriteFrames holding all animations. Each frame is a Texture2D: a plain texture, or an [AtlasTexture] region of a sprite sheet. Every frame stands as in its file, and an atlas frame draws exactly as a [Sprite2D] would show it (its region, inside its margin box): it is baked once into a texture of its own, shared by every volley of the factory (the first bake reads the sheet back from the GPU once; [method BulletFactory2D.populate_bullets_pool] does that before the first shot). A region that runs past its sheet is clipped exactly as Godot draws it (fully outside draws transparent); only a region that cannot be read at all (non-finite, an undecodable image) draws the frame as it is with one warning. The batch shares one frame; per-frame duration and loop come from the animation. Null draws [member mesh] untextured, silently (the spawn warns once when nothing would draw).
 		</member>
 		<member name="stop_rotation_when_max_reached" type="bool" setter="set_stop_rotation_when_max_reached" getter="get_stop_rotation_when_max_reached" default="false">
 			Set this to true if you want for the bullets to stop rotating when they reach the maximum rotation speed.
 		</member>
 		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
-			One image for bullets that are not animated: the volley shows it as a one-frame animation, sized like the image unless [member texture_size] says otherwise, with the art facing [code]Vector2.RIGHT[/code]. [member sprite_frames] wins when both are set. A new texture shows from the next spawn (volleys in flight keep theirs; switch a live one with [method BulletVolley2D.play_sprite_animation]).
+			One image for bullets that are not animated: the volley shows it as a one-frame animation, sized like the image unless [member texture_size] says otherwise, with the art facing [code]Vector2.RIGHT[/code]. The picture stands as in its file: the same picture, rotation and scale look like a [Sprite2D] (before 5.0 it was upside down). [member sprite_frames] wins when both are set. A new texture shows from the next spawn (volleys in flight keep theirs; switch a live one with [method BulletVolley2D.play_sprite_animation]).
 		</member>
 		<member name="texture_rotation_radians" type="float" setter="set_texture_rotation_radians" getter="get_texture_rotation_radians" default="0.0">
 			If your texture is not rotated properly, you can use this property to rotate it more.
