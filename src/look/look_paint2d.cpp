@@ -169,6 +169,7 @@ Ref<Shader> settle_shader(std::vector<LookLayerPlan2D> &r_plans, const LookColor
 			}
 		}
 	};
+	Ref<Shader> shader; // MSVC leaks one that is declared in the loop (check_portability.py, 6)
 	while (true) {
 		collect_own_code(r_plans, whole, library, own, codes);
 		String together; // of several pieces
@@ -194,7 +195,7 @@ Ref<Shader> settle_shader(std::vector<LookLayerPlan2D> &r_plans, const LookColor
 				r_features.pictures |= 1ull << plan.picture;
 			}
 		}
-		const Ref<Shader> shader = library.shader(r_features, own);
+		shader = library.shader(r_features, own);
 		if (own.is_empty() || LookLibrary2D::is_working(shader)) {
 			return shader;
 		}

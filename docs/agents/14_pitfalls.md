@@ -58,6 +58,9 @@
   A default-constructed (empty) Dictionary leaks too: a struct holding one is filled in place, never assigned
   (`PatternStateSnapshot2D`: one leak per `shoot_once_with` shot, pinned by
   `integration/test_steady_state_memory`).
+- Never return an object that is declared in a loop from an `if` in that loop: MSVC builds it in the
+  place of the return value and skips its destructor in every pass that goes on (one `Shader` leaked per
+  look with broken shader code, on Windows only, `look/test_look_shaders`). Declare it before the loop.
 - Never `callable_mp(this, ...)`: use `callable_mp_safe` (`core/safe_callable2d.hpp`) for every
   connection, `call_deferred`, monitor and physics callback. godot-cpp's callable_mp reads the
   instance id through its raw pointer in `is_valid()`, and a signal emission snapshots its slots

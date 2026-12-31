@@ -22,6 +22,9 @@ Five checks over src/ (needs compile_commands.json: run a debug build first):
    symbol, the library is never unloaded and every StringName of ours leaks at exit.
    Clang, the daily build, does not, so no test shows it. Write
    std::shared_ptr<T>(new T(...)).
+6. An object declared in a loop and returned from an `if` in it: MSVC builds it in the
+   place of the return value (NRVO) and forgets its destructor in every pass that does
+   not return, so a Ref or String leaks per pass. Declare it before the loop.
 
 godot-cpp's own macros (GDVIRTUAL_*) are skipped: godot-cpp supports MSVC.
 """
@@ -230,6 +233,51 @@ def check_unique_symbols(findings):
                     findings.append(f"{os.path.relpath(path, REPO_ROOT)}:{i}: std::make_shared is a GNU unique symbol with GCC (leaks at exit): std::shared_ptr<T>(new T(...))")
 
 
+PLAIN_TYPES = {"return", "auto", "bool", "int", "float", "double", "size_t", "int32_t", "uint32_t", "int64_t", "uint64_t"}
+
+
+def indent(line):
+    return len(line) - len(line.lstrip("\t"))
+
+
+def returned_from_loops(lines):
+    """[(line number, name)] of objects declared in a loop and returned from a block deeper than their own."""
+    found = []
+    for i, line in enumerate(lines):
+        back = re.match(r"(\t+)return (\w+);", line)
+        if not back:
+            continue
+        declared = re.compile(r"\t+(?:const )?(?P<type>[\w:]+(?:<.*>)?) " + back[2] + r"\b\s*[=;({]")
+        depth, inside = indent(line), None
+        # Outwards through the enclosing blocks, up to the first line of the function.
+        for above in range(i - 1, -1, -1):
+            text = lines[above]
+            if not text.strip() or text.startswith("#"):
+                continue
+            if indent(text) == 0:
+                break
+            if indent(text) > depth:
+                continue
+            match = declared.match(text) if inside is None else None
+            if match and match["type"] not in PLAIN_TYPES:
+                if indent(text) == indent(line):
+                    break  # it returns whenever it gets this far: no pass goes on
+                inside = above
+            if indent(text) < depth:
+                depth = indent(text)
+                if inside is not None and re.match(r"\t+(?:for|while|do)\b", text):
+                    found.append((inside + 1, back[2]))
+                    break
+    return found
+
+
+def check_returned_from_loops(findings):
+    for path in source_files():
+        with open(path, errors="replace") as f:
+            for number, name in returned_from_loops(f.read().split("\n")):
+                findings.append(f"{os.path.relpath(path, REPO_ROOT)}:{number}: MSVC leaks `{name}` in every pass that does not return it: declare it before the loop")
+
+
 def clean_before(commands):
     """(folder, {source: name}) of the notes on sources that compiled without one message, by content
     (fast_build.source_keys): any checkout uses them. None = no shared cache."""
@@ -284,6 +332,7 @@ def main():
     check_literals(findings)
     check_lambda_constants(findings)
     check_unique_symbols(findings)
+    check_returned_from_loops(findings)
     check_compiler(findings)
     for f in findings:
         print(f)

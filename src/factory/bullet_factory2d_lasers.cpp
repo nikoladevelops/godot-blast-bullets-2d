@@ -582,11 +582,12 @@ void BulletFactory2D::detach_lasers_for_teardown() {
 }
 
 String BulletFactory2D::debug_check_lasers() const {
+	String err;
 	for (LaserVolley2D *laser : all_lasers) {
 		if (laser == nullptr) {
 			return "a tracked laser is null";
 		}
-		const String err = laser->debug_check_invariants();
+		err = laser->debug_check_invariants();
 		if (!err.is_empty()) {
 			return err;
 		}
