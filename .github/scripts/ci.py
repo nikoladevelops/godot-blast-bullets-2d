@@ -53,6 +53,9 @@ def targets(scope, listed=None):
                 os_name = {"linux": "ubuntu-22.04-arm", "windows": "windows-11-arm"}.get(platform, runner)
             variants = {"web": ["single", "threads"], "ios": ["device", "simulator"]}.get(platform, [""])
             for variant in variants:
+                if variant == "simulator":
+                    # Godot's template has x86_64 objects only for the Simulator: an Intel Mac runs them.
+                    arch, os_name = "x86_64", "macos-26-intel"
                 for mode in ["debug", "release"] if native else ["both"]:
                     key = "-".join(filter(None, [platform, arch, variant]))
                     row = dict(

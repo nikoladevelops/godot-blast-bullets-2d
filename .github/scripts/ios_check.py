@@ -1,4 +1,4 @@
-"""Build the exported device app or run the arm64 Simulator export on a Mac."""
+"""Build the exported device app or run the Simulator export on a Mac."""
 
 import json
 import subprocess
@@ -9,7 +9,7 @@ from tools.load_check import DONE, FAIL, FLAG, problems, report
 
 
 def simctl(*args, **kwargs):
-    return subprocess.run(["xcrun", "simctl", *args], check=True, text=True, timeout=180, **kwargs)
+    return subprocess.run(["xcrun", "simctl", *args], check=True, text=True, timeout=600, **kwargs)
 
 
 def pick_phone(listing: str) -> str:
@@ -48,7 +48,7 @@ def simulate(app: Path) -> bool:
     return report("iOS Simulator", text, problems(text, None, require_draw=True))
 
 
-def xcode_build(project: Path, plugin: str, mode: str, simulator: bool) -> bool:
+def xcode_build(project: Path, plugin: str, mode: str, arch: str, simulator: bool) -> bool:
     out = project / "out" / "ios"
     sdk, destination = ("iphonesimulator", "iOS Simulator") if simulator else ("iphoneos", "iOS")
     cmd = [
@@ -63,7 +63,7 @@ def xcode_build(project: Path, plugin: str, mode: str, simulator: bool) -> bool:
         sdk,
         "-destination",
         f"generic/platform={destination}",
-        "ARCHS=arm64",
+        f"ARCHS={arch}",
         "CODE_SIGNING_ALLOWED=NO",
         "CODE_SIGNING_REQUIRED=NO",
         "-derivedDataPath",

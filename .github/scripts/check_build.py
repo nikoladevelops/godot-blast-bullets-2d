@@ -65,7 +65,7 @@ def run(row, version, editor, args, mode):
     ok = proc.returncode == 0
     if ok and row["platform"] == "ios":
         with contextlib.redirect_stdout(io.StringIO()) as log:
-            ok = xcode_build(work / "project", config.getPluginName(), mode, row["simulator"])
+            ok = xcode_build(work / "project", config.getPluginName(), mode, row["arch"], row["simulator"])
         text += log.getvalue()
     print(text, flush=True)
     (work / "runtime.log").write_text(text, encoding="utf-8")

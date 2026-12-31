@@ -44,7 +44,7 @@ class MatrixTest(unittest.TestCase):
         listed = ci.listed_libraries()
         self.assertEqual(len(listed), 30, "a platform left the .gdextension: CI no longer builds it")
         left = {r["key"] for r in ci.targets("all", {k for k in listed if not k.startswith("ios.")})}
-        self.assertEqual({r["key"] for r in ci.targets("all")} - left, {"ios-arm64-device", "ios-arm64-simulator"})
+        self.assertEqual({r["key"] for r in ci.targets("all")} - left, {"ios-arm64-device", "ios-x86_64-simulator"})
         with self.assertRaisesRegex(ValueError, "only one of debug and release"):
             ci.targets("all", listed - {"web.debug.wasm32"})
         with self.assertRaises(ValueError):
