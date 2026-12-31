@@ -16,7 +16,7 @@ const EXTERNAL_SHAPES := ["From Children", "Path2D", "Aimed", "Custom", "Corrido
 # Knobs shared across shapes (gated by their own rules below).
 const SHARED_KNOBS := ["helper_bullets_amount", "helper_skip_indices", "helper_aimed_target", "helper_aimed_target_group"]
 # Shape knobs with a sub-rule: hidden at some default setting of their shape.
-const SUB_RULED := ["helper_flower_petals", "helper_flower_petal_spread", "helper_flower_petal_sharpness", "helper_flower_inner_radius_scale", "helper_flower_spiro_roller", "helper_flower_spiro_pen", "helper_flower_super_lobes", "helper_flower_super_fullness", "helper_ellipse_gap_count", "helper_ellipse_gap_width", "helper_triangle_size_b", "helper_path2d_spacing", "helper_path2d_overflow", "helper_path2d_anchor"]
+const SUB_RULED := ["helper_ellipse_arc", "helper_flower_petals", "helper_flower_petal_spread", "helper_flower_petal_sharpness", "helper_flower_inner_radius_scale", "helper_flower_spiro_roller", "helper_flower_spiro_pen", "helper_flower_super_lobes", "helper_flower_super_fullness", "helper_ellipse_gap_count", "helper_ellipse_gap_width", "helper_triangle_size_b", "helper_path2d_spacing", "helper_path2d_overflow", "helper_path2d_anchor"]
 
 var sp: BulletSpawner2D
 var shapes: Array = []
@@ -155,6 +155,8 @@ func test_ellipse_triangle_and_path2d_sub_rules() -> void:
 		var wall: bool = mode == BulletPatterns2D.ELLIPSE_WALL
 		assert_eq(is_editor_visible(sp, &"helper_ellipse_gap_count"), wall, "gap count only in WALL (mode %d)" % mode)
 		assert_eq(is_editor_visible(sp, &"helper_ellipse_gap_width"), wall, "gap width only in WALL (mode %d)" % mode)
+		assert_eq(is_editor_visible(sp, &"helper_ellipse_arc"), mode != BulletPatterns2D.ELLIPSE_FULL, "FULL ignores the arc (mode %d)" % mode)
+		assert_true(is_editor_visible(sp, &"helper_ellipse_start_angle"), "the first slot always (mode %d)" % mode)
 		assert_true(is_editor_visible(sp, &"helper_ellipse_radius_x"), "radius always (mode %d)" % mode)
 	sp.pattern_source = BulletSpawner2D.PATTERN_FROM_HELPER_TRIANGLE
 	sp.helper_triangle_type = BulletPatterns2D.TRIANGLE_EQUILATERAL

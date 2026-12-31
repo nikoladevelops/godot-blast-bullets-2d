@@ -98,6 +98,10 @@ bool PatternKnobs2D::is_knob_relevant(int source, const String &property_name) c
 			if (property_name == "helper_ellipse_gap_count" || property_name == "helper_ellipse_gap_width") {
 				return helper_ellipse_mode == (int)BulletPatterns2D::ELLIPSE_WALL;
 			}
+			// FULL is a whole turn, whatever the arc says.
+			if (property_name == "helper_ellipse_arc") {
+				return helper_ellipse_mode != (int)BulletPatterns2D::ELLIPSE_FULL;
+			}
 			return true;
 		case PATTERN_SHAPE_TRIANGLE:
 			// size_b is unused by the equilateral kind.
