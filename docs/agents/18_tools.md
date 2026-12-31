@@ -64,6 +64,11 @@
   ASan 6 jobs take ~6 GB: pass `--jobs 6`, and run nothing big next to it.
 - Showcase (`tools/showcase/`): `run.sh <out> <frame> <keys> <scenes...>` runs scenes in a real window and builds a contact sheet (`shot.gd`: screenshots at physics frames, held keys, an optional driver script with `step(tree, scene, frame)`; drivers in `drivers/`, `abuse.gd` restarts and changes scenes mid-fight); `check.sh [scenes]` verifies every property name written in a `.tscn` (`check_scenes.gd`: an unknown property in a hand-written scene is silent in Godot); A `--script` path is resolved against the PROJECT: pass an absolute path.
 - `tools/renderer_check.py run|compare|check|sheet <folder>` (and `speed`): every feature that draws something, once per renderer, HDR 2D setting and surrounding (`--only`, `--modes`; off-screen with gamescope), compared cell by cell with Forward+. Runs repeat byte for byte. Cells called "godot ..." are plain nodes: a difference they have too is Godot's. `check` says which rules are broken (colors like `modulate`, statuses that keep moving, no jump where their clock starts over, the same picture on every driver, every picture upright like its `Sprite2D` twin: that alone with `run --pages empty upright upright2` and `check --upright`, seconds). A new thing that is drawn needs a cell in `tools/showcase/renderers.gd`.
+- `tools/device_check.py pictures|speed <folder> --on web web_threads android android_mobile windows windows_forward`:
+  the same pages, or 2000 bullets, the first shot and a finger on the screen, in an EXPORTED game with the libraries of
+  `bin/` (headless Chromium, `--gpu` for the real card; an emulator; Wine). The game posts its files to the tool. Then
+  `renderer_check.py compare <folder>`. Screen sizes of an emulator: `adb shell wm size 480x800`, `wm density 240`; it
+  needs `-gpu host` and an X display (`gamescope --backend headless -- emulator ...`). The pages an hour later take minutes.
 - Extra projects: `sync_project_folders.py` copies the built addon into every
   `extraProjectFolders` entry of `config.json` after each successful build
   (missing or non-Godot folders are skipped with one line); `manage_extra_folders.py`

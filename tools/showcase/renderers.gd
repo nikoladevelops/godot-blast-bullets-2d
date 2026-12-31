@@ -48,9 +48,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args := arguments()
 	mode = args[2]
-	root.mode = Window.MODE_WINDOWED
+	if not OS.has_feature("mobile"): # a window would leave room for the bars of the system
+		root.mode = Window.MODE_WINDOWED
 	root.size = SIZE
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	RenderingServer.set_default_clear_color(Color("202738"))
@@ -93,19 +94,17 @@ func _run() -> void:
 		if root.use_hdr_2d and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 			image.linear_to_srgb()
 		image.convert(Image.FORMAT_RGBA8)
-		image.save_png(args[0].path_join(page + ".png"))
+		await save(args[0].path_join(page + ".png"), image.save_png_to_buffer())
 		if paused:
 			paused = false
 			root.use_hdr_2d = args[1] == "1"
 		world.queue_free()
 		await process_frame
 		await process_frame
-	var file := FileAccess.open(args[0].path_join("cells.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({
+	await save(args[0].path_join("cells.json"), JSON.stringify({
 		"cells": cells, "method": RenderingServer.get_current_rendering_method(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"device": RenderingServer.get_video_adapter_name(), "format": root.get_texture().get_image().get_format(), "hdr": root.use_hdr_2d,
-	}))
-	file.close()
+	}).to_utf8_buffer())
 	print("RENDERERS: saved ", cells.size(), " pages, ", root.size)
 	quit()
 
