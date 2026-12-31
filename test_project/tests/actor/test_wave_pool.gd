@@ -657,3 +657,82 @@ func test_reuse_warms_new_gifts_and_recognizes_a_factory_reset() -> void:
 	wave.restart()
 	await idle(3)
 	assert_eq(factory.debug_get_warm_up_asked(), 1)
+
+
+# Area2D tracks overlapping areas and bodies through their tree signals.
+# It releases those connections itself when physics reports the exit.
+func test_area_over_a_returning_foe(kind = use_parameters(["area death", "area removal", "body death", "body removal"])) -> void:
+	var trigger := Area2D.new()
+	var shape := CollisionShape2D.new()
+	shape.shape = CircleShape2D.new()
+	shape.shape.radius = 200
+	trigger.add_child(shape)
+	trigger.collision_mask = 4
+	var seen := {"in": 0, "out": 0}
+	add(trigger)
+	var wave := _wave()
+	wave.repeat_delay_sec = 0.1
+	var foe: BulletActor2D = wave.get_child(0)
+	var contact: CollisionObject2D = foe
+	if kind.begins_with("body"):
+		contact = CharacterBody2D.new()
+		foe.add_child(contact)
+		trigger.body_entered.connect(func(_n): seen["in"] += 1)
+		trigger.body_exited.connect(func(_n): seen["out"] += 1)
+	else:
+		trigger.area_entered.connect(func(_n): seen["in"] += 1)
+		trigger.area_exited.connect(func(_n): seen["out"] += 1)
+	contact.collision_layer = 4
+	var hit := CollisionShape2D.new()
+	hit.shape = CircleShape2D.new()
+	contact.add_child(hit)
+	var spawned := []
+	wave.enemy_spawned.connect(func(c): spawned.append(c.get_instance_id()))
+	add(wave)
+	for i in 300:
+		await get_tree().physics_frame
+		if i % 20 == 19:
+			if kind.ends_with("death"):
+				foe.kill()
+			else:
+				wave.remove_child(foe)
+	assert_eq(spawned.size(), 15)
+	assert_eq(spawned.count(foe.get_instance_id()), 15)
+	assert_almost_eq(seen["in"], spawned.size(), 1)
+	assert_almost_eq(seen["out"], spawned.size(), 1)
+	await idle(3)
+	wave.free()
+
+
+func test_zone_and_aiming_spawner_keep_target_but_drop_script_tree_listeners() -> void:
+	var zone := make_zone(Vector2.ZERO, 200, BulletZone2D.RESPONSE_LET_THROUGH)
+	var gun := make_spawner(null, BulletSpawner2D.PATTERN_FROM_HELPER_AIMED, 1)
+	var wave := _wave()
+	var actor: BulletActor2D = wave.get_child(0)
+	var script := GDScript.new()
+	script.source_code = """extends Area2D
+func listener(): return func(): hide()
+func named(): hide()
+"""
+	script.reload()
+	var receiver := Area2D.new()
+	receiver.set_script(script)
+	add(receiver)
+	var from_script: Callable = receiver.call("listener")
+	var named := Callable(receiver, "named")
+	var bound := zone.set_visible.bind(false)
+	var plain := gun.hide
+	add(wave)
+	await idle(2)
+	gun.set_helper_aimed_target(actor)
+	for i in 4:
+		assert_same(gun.resolve_aimed_target(), actor)
+		assert_eq(gun.collect_spawn_transforms().size(), 1)
+		for cb in [from_script, named, bound, plain]:
+			assert_false(actor.tree_entered.is_connected(cb))
+			actor.tree_entered.connect(cb)
+		actor.kill()
+		await idle(3)
+		assert_true(receiver.visible)
+		assert_true(zone.visible)
+		assert_true(gun.visible)

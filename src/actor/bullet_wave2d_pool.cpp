@@ -18,6 +18,24 @@ BulletCharacter2D *detached(uint64_t id) {
 	return c && !c->is_queued_for_deletion() && !c->get_parent() ? c : nullptr;
 }
 
+// Area2D, for example, disconnects its own tree hooks when physics reports
+// the end of an overlap, which can be a step after remove_child(). Native
+// method pointers are Class::method in debug and anonymous in an export.
+// A bound script method or lambda still has a method name. Managed delegates
+// can have an empty method but retain their printable description.
+bool native_tree_listener(const StringName &signal, const Callable &listener) {
+	if (!listener.is_custom() || (signal != StringName("tree_entered") && signal != StringName("tree_exiting") && signal != StringName("tree_exited"))) {
+		return false;
+	}
+	const String method = listener.get_method();
+	if (method.is_empty()) {
+		return Variant(listener).stringify().is_empty();
+	}
+	const int64_t separator = method.find("::");
+	Object *target = listener.get_object();
+	return separator > 0 && target && target->is_class(method.left(separator));
+}
+
 // A resource remains shared, just as on instantiation. The containers
 // themselves must not let one life edit the starting values of the next.
 BulletHurtbox2D::HurtboxSettings2D copy_health(const BulletHurtbox2D::HurtboxSettings2D &from) {
@@ -216,7 +234,7 @@ struct WaveLife2D {
 				for (int i = 0; i < connections.size(); ++i) {
 					const Callable listener = Dictionary(connections[i])["callable"];
 					Node *target = Object::cast_to<Node>(listener.get_object());
-					if (!target || (target != &root && !root.is_ancestor_of(target))) {
+					if ((!target || (target != &root && !root.is_ancestor_of(target))) && !native_tree_listener(name, listener)) {
 						visit(node->get_instance_id(), name, listener);
 					}
 				}
