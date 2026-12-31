@@ -92,7 +92,8 @@ def main() -> int:
         return data + b"\n// check_stale_builds\n"
 
     def symbol(data: bytes) -> bytes:
-        return data + b'\nextern "C" __attribute__((used)) int check_stale_builds_symbol() { return 42; }\n'
+        # Export the probe so --gc-sections keeps it in the linked library.
+        return data + b'\nextern "C" int GDE_EXPORT check_stale_builds_symbol() { return 42; }\n'
 
     for header in (ranked[0], ranked[len(ranked) // 2], ranked[-1]):
         case(f"a comment in {header.as_posix()}", users(header), {header: comment}, same_library=True)
