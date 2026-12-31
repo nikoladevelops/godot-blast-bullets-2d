@@ -79,6 +79,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource, bool colored) {
 		return true;
 	}
 	if (BulletPickupData2D *data = Object::cast_to<BulletPickupData2D>(given)) {
+		add(data->get_collect_effect());
 		return add(data->volley_data());
 	}
 	if (const LaserData2D *data = Object::cast_to<LaserData2D>(given)) {

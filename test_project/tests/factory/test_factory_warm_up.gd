@@ -150,6 +150,19 @@ func test_everything_that_draws_can_be_made_ready_by_hand() -> void:
 	expect_no_errors()
 
 
+## What a pickup shows when it is collected is drawn by a material of its own.
+func test_the_collect_effect_of_a_pickup_is_made_ready() -> void:
+	var pickup := BulletPickupData2D.new()
+	assert_true(factory.warm_up(pickup))
+	var plain: int = factory.debug_get_warm_up_draws()
+	pickup.collect_effect = H.make_effect_layer(EffectLayerData2D.EFFECT_ON_HIT)
+	pickup.collect_effect.material = CanvasItemMaterial.new()
+	(pickup.collect_effect.material as CanvasItemMaterial).blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	assert_true(factory.warm_up(pickup))
+	assert_eq(factory.debug_get_warm_up_draws(), plain + 1)
+	expect_no_errors()
+
+
 func test_what_draws_nothing_is_refused() -> void:
 	assert_false(factory.warm_up(null))
 	expect_error_sequence(["BulletFactory2D.warm_up: resource is null."])
