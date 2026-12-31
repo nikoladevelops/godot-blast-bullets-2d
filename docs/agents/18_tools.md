@@ -61,6 +61,7 @@
   grep __asan`); copy `test_results/sanitizers/<name>/original.so` back. Under
   ASan 6 jobs take ~6 GB: pass `--jobs 6`, and run nothing big next to it.
 - Showcase (`tools/showcase/`): `run.sh <out> <frame> <keys> <scenes...>` runs scenes in a real window and builds a contact sheet (`shot.gd`: screenshots at physics frames, held keys, an optional driver script with `step(tree, scene, frame)`; drivers in `drivers/`, `abuse.gd` restarts and changes scenes mid-fight); `check.sh [scenes]` verifies every property name written in a `.tscn` (`check_scenes.gd`: an unknown property in a hand-written scene is silent in Godot); A `--script` path is resolved against the PROJECT: pass an absolute path.
+- `tools/renderer_check.py run|compare|sheet <folder>`: every feature that draws something, once per renderer, HDR 2D setting and surrounding (`--only`, `--modes`; off-screen with gamescope), compared cell by cell with Forward+. Runs repeat byte for byte. Cells called "godot ..." are plain nodes: a difference they have too is Godot's. A new thing that is drawn needs a cell in `tools/showcase/renderers.gd`.
 - Extra projects: `sync_project_folders.py` copies the built addon into every
   `extraProjectFolders` entry of `config.json` after each successful build
   (missing or non-Godot folders are skipped with one line); `manage_extra_folders.py`
