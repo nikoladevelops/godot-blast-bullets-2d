@@ -147,6 +147,10 @@ def build_inputs(command: list[str], env: dict[str, str]) -> str:
     tools = [Path(p).resolve() for p in map(shutil.which, ("clang++", "g++", "cl", "ld.lld", "ld", "scons")) if p]
     generated = (ROOT / "godot-cpp" / "gen", ROOT / "godot-cpp" / "bin")
     settings = {k: v for k, v in env.items() if k in ("PATH", "CI") or k.startswith(("SCONS", "GODOTPP", "CC", "CXX", "CPATH", "CPLUS", "LIBRARY", "LINUX_"))}
+    # How many threads a build may use changes nothing it makes (a queue sets these per job).
+    for name in ("GODOTPP_JOBS", "GODOTPP_NONINTERACTIVE", "GODOTPP_CACHE_GB"):
+        settings.pop(name, None)
+    settings["SCONSFLAGS"] = re.sub(r"(^|\s)(-j\s*|--jobs=)\d+", "", settings.get("SCONSFLAGS", "")).strip()
     manifests = sorted(ROOT.glob("*.gdextension"))
     state = _state([ROOT / name for name in INPUTS] + manifests + tools, generated)
     return hashlib.sha256(json.dumps([command, settings, state], sort_keys=True).encode()).hexdigest()
