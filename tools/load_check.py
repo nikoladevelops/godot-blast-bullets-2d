@@ -99,6 +99,9 @@ BENIGN = [
         r"GPU stall due to ReadPixels",
         r"AudioContext was not allowed to start",
         r"\.ipa can only be built on macOS",  # an iOS export elsewhere: the Xcode project is the result
+        # Web without threads: WorkerThreadPool.wait_for_group_task_completion is empty there, so
+        # the groups of Godot's own 2D physics are never freed (seen with one body and one area).
+        r"Pages in use exist at exit in PagedAllocator: N16WorkerThreadPool5GroupE",
         # The summary line of an export that warned: the warnings themselves are checked one by one.
         r"Project export for preset .* completed with warnings",
     )
