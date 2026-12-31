@@ -1058,3 +1058,19 @@ func test_every_scene_is_interpolated_however_it_is_started() -> void:
 		scene.queue_free()
 		await idle(2)
 		assert_false(get_tree().physics_interpolation, "%s puts it back" % path)
+
+
+## The README's table, the launcher and the folder tell of the same examples.
+func test_the_readme_and_the_launcher_know_every_example() -> void:
+	var readme := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../README.md"))
+	var menu := FileAccess.get_file_as_string("res://main.tscn")
+	var rows := []
+	for found in RegEx.create_from_string("(?m)^\\| `(\\d\\d_\\w+)` \\|").search_all(readme):
+		rows.append(found.get_string(1))
+	var names := ["00_first_game"]
+	for path: String in _example_scenes():
+		names.append(path.get_file().get_basename())
+	assert_eq(rows, names, "one row each, in order")
+	for example: String in names:
+		assert_string_contains(menu, "/%s.tscn\"" % example)
+	assert_eq(menu.count("scene = \"res://examples/"), names.size() + 3, "a card for each, and three games")

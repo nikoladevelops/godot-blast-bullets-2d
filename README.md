@@ -182,7 +182,7 @@ A finger moves a player that follows the mouse exactly there, at every screen si
 
 ## Learn from the examples
 
-Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, twenty-two feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
+Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, one example per feature, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
 
 The showcase uses 120 physics ticks per second for finer aiming and shorter bullet steps, which cost about twice as much main-thread CPU for 10,000 bullets in flight and 1.6 times as much in the default stress scene on the test machine.
 
@@ -195,7 +195,7 @@ The showcase uses 120 physics ticks per second for finer aiming and shorter bull
 
 The games are built the way a Godot game usually is: every enemy, boss, creep, tower, level and piece of UI is a scene of its own, set up in the inspector. A boss scene holds its phases as nodes and each attack as a spawner node; a level is a tree of stages, waves and spawn points; health and hurtboxes are small reusable components. One hit handler on the factory serves every bullet, hit-stop goes through `BulletFactory2D.hit_stop`, and pausing the tree pauses the bullet world with it.
 
-### Twenty-three examples ([`test_project/examples/`](test_project/examples))
+### The examples ([`test_project/examples/`](test_project/examples))
 
 Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move, <kbd>Shift</kbd> focuses (slow, shows the hitbox), hold <kbd>Space</kbd> or the left mouse button to fire, the mouse wheel changes the rate of fire, <kbd>M</kbd> mutes, <kbd>,</kbd> and <kbd>.</kbd> change the volume, <kbd>1</kbd>-<kbd>4</kbd> switch weapons: Rapid, Spread, Homing and Nova are four `BulletSpawner2D` nodes under the player.
 
@@ -214,7 +214,7 @@ Each is a few nodes and one short script. <kbd>WASD</kbd> or the arrow keys move
 | `10_emitter_bullets` | bullets that shoot: carriers firing another spawner's pattern on a timer |
 | `11_flocking_swarm` | a homing swarm that behaves like a flock (F switches flocking off and on) |
 | `12_bounce_and_sound` | ricochets off walls, with sparks and mixed sound on every bounce |
-| `13_pattern_gallery` | every shape pattern, one spawner node each, shown one after another with the spawner's own preview |
+| `13_pattern_gallery` | the shape patterns, one spawner node each, shown one after another with the spawner's own preview |
 | `14_curves_and_wobble` | motion from resources alone: a speed curve, wobble, acceleration and spin, per-bullet colors |
 | `15_time_and_bombs` | slow motion (`time_scale`), area clears and their `bullets_cleared` signal, despawn bounds |
 | `16_bullet_clash` | bullets against bullets and beams (`BulletClash2D`): your shots and a sweeping laser cancel enemy orbs |
@@ -1130,7 +1130,7 @@ The plugin gives your game room for them; the rest of the game decides the resul
 
 - **In-editor docs:** every class (<kbd>F1</kbd> → `BulletSpawner2D`, `BulletFactory2D`, `BulletVolley2D`, `LaserSpawner2D`...).
 - **[QUICKSTART.md](QUICKSTART.md):** one page of common bullet-hell recipes.
-- **Examples:** [`test_project/examples/`](test_project/examples), nineteen small scenes and three games (see [Learn from the examples](#learn-from-the-examples)).
+- **Examples:** [`test_project/examples/`](test_project/examples), one small scene per feature and three games (see [Learn from the examples](#learn-from-the-examples)).
 - **Arcane Barrage:** the full game project, for [Ko-fi](https://ko-fi.com/realnikich) and [Patreon](https://patreon.com/realnikich) supporters.
 
 <details>
