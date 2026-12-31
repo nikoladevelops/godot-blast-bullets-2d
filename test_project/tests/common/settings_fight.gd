@@ -89,7 +89,7 @@ const DESERVED := [
 	"produced no transforms, volley skipped", "collect_spawn_transforms:", "no spawn_data assigned", "no laser_data assigned",
 	"resolve_homing_targets:", "after that spawner was freed", "formation_path does not point at", "bullet_factory_path is empty and",
 	"homing_take_control_of_texture_rotation is false", "helper_skip_indices holds an index outside",
-	"laser_target_source is None", "the gaps cover the whole wall", "gap_width eats the whole wall", "helper_corridor_gap_width must be smaller", "degenerate outline",
+	"laser_target_source is None", "the gaps cover the whole wall", "gap_width eats the whole wall", "helper_corridor_gap_width must be smaller", "degenerate outline", "fill_margin too large for the shape",
 	"zero or singular scale", "every transform must be finite and invertible",
 ]
 
