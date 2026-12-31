@@ -36,6 +36,7 @@ mouse_filter = 2
 color = Color(0.08, 0.09, 0.11, 1)
 
 [node name="EdgeProps" type="Node2D" parent="."]
+physics_interpolation_mode = 2
 visible = false
 modulate = Color(0.82, 0.84, 0.88, 0.42)
 script = ExtResource("edge_props")

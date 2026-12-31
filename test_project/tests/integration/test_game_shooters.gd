@@ -340,3 +340,16 @@ func test_games_run_interpolated_and_restore_the_switch(path: String = use_param
 	assert_true((game.get_node("BulletFactory2D") as BulletFactory2D).is_physics_interpolation_active(), "the factory follows it (Follow Project)")
 	await _end(game)
 	assert_false(get_tree().physics_interpolation, "restored on the way out")
+
+
+## The ground scrolls with every drawn frame, and so do the craters and sandbags on it.
+## Smoothed between physics ticks as well they lagged behind it, and the one that came
+## back at the other end of the screen raced across the fight (two to five frames above 60 Hz).
+func test_the_props_at_the_edge_move_with_the_ground(path: String = use_parameters([STARFALL, RUNNER])) -> void:
+	var game := await _play(path)
+	var props: Node = game.get_node("Battlefield/EdgeProps")
+	assert_true(props.visible, "this game shows them")
+	assert_gt(props.get_child_count(), 0, "craters and sandbags")
+	for prop: Node in props.get_children():
+		assert_false(prop.is_physics_interpolated(), "%s is moved in _process" % prop.name)
+	await _end(game)
