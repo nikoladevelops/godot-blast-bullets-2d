@@ -27,6 +27,7 @@ func step(tree: SceneTree, scene: Node, tick: int) -> void:
 	if _mouse.distance_to(_aim) > 1.0:
 		var before := _mouse
 		_mouse = _mouse.move_toward(_aim, 900.0 / tps)
+		Input.warp_mouse(_mouse) # get_global_mouse_position() asks the window, not the event
 		var move := InputEventMouseMotion.new()
 		move.position = _mouse
 		move.global_position = _mouse

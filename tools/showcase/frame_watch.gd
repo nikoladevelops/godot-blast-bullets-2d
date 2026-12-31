@@ -155,10 +155,10 @@ func _send(head: Dictionary, bytes := PackedByteArray()) -> void:
 
 func _send_picture(head: Dictionary) -> void:
 	var picture := root.get_texture().get_image()
+	picture.resize(int(_o.width) / 2, int(_o.height) / 2, Image.INTERPOLATE_BILINEAR) # first: a quarter of the work
 	if picture.get_format() >= Image.FORMAT_RF and picture.get_format() <= Image.FORMAT_RGBE9995:
 		picture.linear_to_srgb() # HDR 2D
 	picture.convert(Image.FORMAT_RGB8)
-	picture.resize(int(_o.width) / 2, int(_o.height) / 2, Image.INTERPOLATE_BILINEAR)
 	var ids := PackedInt64Array()
 	var places := PackedFloat32Array() # x, y, half size, seen (0 to 1)
 	var names := {}
