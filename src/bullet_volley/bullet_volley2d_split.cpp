@@ -269,18 +269,14 @@ Ref<BulletVolleyData2D> BulletVolley2D::build_status_split_fallback_data() const
 	data->fade_in_sec = fade_in_sec;
 	data->fade_out_sec = fade_out_sec;
 	data->modulate_ramp = fade_modulate_ramp;
-	if (!look_enabled) {
-		if (multi.is_valid()) {
-			data->mesh = multi->get_mesh();
+	data->mesh = get_plain_mesh();
+	data->material = get_plain_material();
+	if (!applied_instance_shader_keys.empty()) {
+		Dictionary params;
+		for (const String &key : applied_instance_shader_keys) {
+			params[key] = get_instance_shader_parameter(StringName(key));
 		}
-		data->material = get_material();
-		if (!applied_instance_shader_keys.empty()) {
-			Dictionary params;
-			for (const String &key : applied_instance_shader_keys) {
-				params[key] = get_instance_shader_parameter(StringName(key));
-			}
-			data->instance_shader_parameters = params;
-		}
+		data->instance_shader_parameters = params;
 	}
 	// Lifetime
 	data->is_life_time_infinite = is_life_time_infinite;

@@ -1417,3 +1417,22 @@ func test_emitter_holds_an_immediately_due_shot_until_thaw() -> void:
 	assert_eq(shots[0], 1, "released on the first tick")
 	await idle(8)
 	assert_eq(shots[0], 1, "no extra shot")
+
+
+# The volley's own quad is resized with its next life: children that fly on must not draw it.
+func test_children_without_spawn_data_have_a_quad_of_their_own() -> void:
+	var fallback := func(change: Callable) -> BulletVolleyData2D:
+		var d := H.make_still_data(1)
+		change.call(d)
+		var v := factory.spawn_volley(d)
+		d = null
+		return v.debug_get_status_split_fallback_data()
+	assert_null(fallback.call(func(_d): pass).mesh, "built from the texture size")
+	var quad := QuadMesh.new()
+	var material := CanvasItemMaterial.new()
+	var dressed: BulletVolleyData2D = fallback.call(func(d):
+		d.mesh = quad
+		d.material = material
+		d.look = BulletLook2D.create_preset(BulletLook2D.PRESET_ORB))
+	assert_same(dressed.mesh, quad, "under the look: it can be taken off")
+	assert_same(dressed.material, material)
