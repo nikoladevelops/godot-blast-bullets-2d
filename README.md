@@ -173,8 +173,10 @@ The same pages and a run with 2,000 bullets, in exported games with the release 
 | Web, headless Chromium on the Radeon, with and without threads | Compatibility | like Compatibility on the desktop (compared without threads) | 60 / 60 frames per second |
 | Android 15 emulator, x86_64, screens of 800x480, 1280x720 and 2400x1080 at 240 to 420 dpi | Compatibility | like Compatibility on the desktop | 60 / 60 |
 | The same emulator, 1280x720 | Mobile (Vulkan) | like Mobile on the desktop (drawn with the emulator's software driver) | 60 / 60 |
+| Windows x86_64 game, run by Wine on Linux with the Radeon | Compatibility | like Compatibility on the desktop | 0.3 / 0.8 ms per frame |
+| The same game | Forward+ (Vulkan) | like Forward+ on the desktop, pixel by pixel | 1 / 1 ms per frame |
 
-A finger moves a player that follows the mouse exactly there, at every screen size. The emulator uses the computer's processor and graphics card: a real phone is slower, so measure on yours. Windows, iPhones, real phones and graphics cards of other makers are not part of this comparison yet.
+A finger moves a player that follows the mouse exactly there, at every screen size. The emulator uses the computer's processor and graphics card: a real phone is slower, so measure on yours. Wine shows that the Windows game draws the same, not what the Windows drivers do. Windows itself, iPhones, real phones and graphics cards of other makers are not part of this comparison yet.
 
 ## Learn from the examples
 

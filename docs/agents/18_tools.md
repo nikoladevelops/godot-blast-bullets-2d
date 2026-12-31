@@ -77,7 +77,9 @@
   needs `-gpu host` and an X display (`gamescope --backend headless -- emulator ...`). The pages an hour later take minutes.
   Traps: Vulkan of the emulator on the real card hung it twice (`-gpu host` for `android` only, `-gpu swiftshader` for
   `android_mobile`). A MinGW library needs `-Wl,--no-gc-sections` (godot-cpp's flag drops the registration of the engine
-  classes: "Cannot find instance binding callbacks") and still loses polygons in the pages under Wine: cause open.
+  classes: "Cannot find instance binding callbacks") and no `lib` in front of the
+  file name (the manifest has none: the export then only warns "No library found"). Under Wine every page is right in both
+  renderers. A run with missing polygons, plain Godot nodes too, was a graphics chip in trouble after a hang: restart first.
 - Extra projects: `sync_project_folders.py` copies the built addon into every
   `extraProjectFolders` entry of `config.json` after each successful build
   (missing or non-Godot folders are skipped with one line); `manage_extra_folders.py`
