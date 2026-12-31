@@ -27,6 +27,7 @@ var extra_weapons: Array[int] = []:
 		_arm()
 ## On: the number keys do not switch weapons (a game that hands them out itself).
 var weapon_keys_locked := false
+@onready var _dot: Sprite2D = $HitboxDot
 
 
 func _ready() -> void:
@@ -35,6 +36,12 @@ func _ready() -> void:
 	select_weapon(0)
 	damaged.connect(func(_amount: float, _source: Object) -> void: FX.player_hurt(get_bullet_factory(), global_position))
 	died.connect(func(_source: Object) -> void: FX.explosion(get_bullet_factory(), global_position, 1))
+
+
+## Focusing (the node's own keys: Shift, or its focus action) shows where it can be hit.
+func _process(delta: float) -> void:
+	var focus := Input.is_physical_key_pressed(KEY_SHIFT) or (InputMap.has_action(action_focus) and Input.is_action_pressed(action_focus))
+	_dot.modulate.a = move_toward(_dot.modulate.a, 1.0 if focus else 0.0, delta * 8.0)
 
 
 func _input(event: InputEvent) -> void:

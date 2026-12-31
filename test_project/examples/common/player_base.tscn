@@ -30,6 +30,7 @@ screen_margin = 20.0
 script = ExtResource("script")
 
 [node name="HitboxDot" type="Sprite2D" parent="."]
+modulate = Color(1, 1, 1, 0)
 z_index = 30
 scale = Vector2(0.3, 0.3)
 texture = ExtResource("dot")

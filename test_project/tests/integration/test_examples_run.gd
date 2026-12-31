@@ -1074,3 +1074,19 @@ func test_the_readme_and_the_launcher_know_every_example() -> void:
 	for example: String in names:
 		assert_string_contains(menu, "/%s.tscn\"" % example)
 	assert_eq(menu.count("scene = \"res://examples/"), names.size() + 3, "a card for each, and three games")
+
+
+## The hint and the README: Shift is slow and shows the hitbox. Without it no dot lies on the tank.
+func test_focusing_shows_the_hitbox() -> void:
+	var scene := await _play("res://examples/01_ring_turret.tscn")
+	var dot: Sprite2D = scene.player.get_node("HitboxDot")
+	await idle(30)
+	assert_eq(dot.modulate.a, 0.0, "hidden")
+	_key(KEY_SHIFT, true)
+	await idle(30)
+	assert_eq(dot.modulate.a, 1.0, "shown while focusing")
+	_key(KEY_SHIFT, false)
+	await idle(30)
+	assert_eq(dot.modulate.a, 0.0, "hidden again")
+	scene.queue_free()
+	await idle(2)
