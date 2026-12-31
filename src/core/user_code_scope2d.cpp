@@ -2,6 +2,9 @@
 
 namespace BlastBullets2D {
 
-int user_code_depth_value2d = 0;
+int &user_code_depth_of_thread2d() {
+	static thread_local int depth = 0;
+	return depth;
+}
 
 } // namespace BlastBullets2D

@@ -235,6 +235,35 @@ func test_overlapping_bakes_keep_the_same_cut() -> void:
 	assert_same(_wearing(frames).debug_get_frame(), first.debug_get_frame())
 
 
+func test_a_worker_loading_an_actor_does_not_block_the_main_thread_factory() -> void:
+	var sheet := SheetWithHook.new()
+	var frames := _sheet_frames(sheet, 1)
+	var entered := Semaphore.new()
+	var resume := Semaphore.new()
+	sheet.hook = func():
+		entered.post()
+		resume.wait()
+	var worker := Thread.new()
+	var load_actor := func() -> BulletActor2D:
+		var actor := BulletActor2D.new()
+		actor.sprite_frames = frames
+		return actor
+	quick_volley()
+	var started := worker.start(load_actor)
+	assert_eq(started, OK)
+	if started != OK:
+		return
+	while worker.is_alive() and not entered.try_wait():
+		await idle(1)
+	assert_true(worker.is_alive(), "the worker is reading the sheet")
+	factory.reset()
+	resume.post()
+	var actor: BulletActor2D = worker.wait_to_finish()
+	assert_eq(factory.get_active_bullet_count(), 0, "the main thread was outside every callback")
+	assert_not_null(actor.debug_get_frame())
+	actor.free()
+
+
 func test_many_workers_that_load_the_same_frames_share_one_cut() -> void:
 	var sheet := H.make_texture(512)
 	for round in 3:
@@ -263,3 +292,7 @@ func test_many_workers_that_load_the_same_frames_share_one_cut() -> void:
 			cuts[actor.debug_get_frame()] = true
 			actor.free()
 		assert_eq(cuts.size(), 1, "round %d" % round)
+	# Nothing the workers did is left open: the main thread may still do everything.
+	quick_volley()
+	factory.reset()
+	assert_eq(factory.get_active_bullet_count(), 0)

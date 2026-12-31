@@ -12,22 +12,24 @@ namespace BlastBullets2D {
 // - a free() of any plugin object is refused in its PREDELETE and finished
 //   with queue_free() at the end of the frame (R2);
 // - structural factory calls are refused with one error (R3).
-// Process-global (a handler of one factory may free a spawner firing into
-// another), main thread only (the plugin never runs on another thread).
+// Not per factory (a handler of one may free a spawner firing into another),
+// but per thread: scenes load on worker threads, and what a setter runs there
+// says nothing about the main thread (one shared count also loses steps when
+// two threads count at once, and then never gets back to zero).
 //
-// The depth is a plain global defined in user_code_scope2d.cpp: a function
-// local static of an inline function would be a GNU unique symbol, which pins
-// the library (AGENTS.md §14, Orphan StringName leaks).
-extern int user_code_depth_value2d;
+// The depth lives in user_code_scope2d.cpp: a static in an inline function
+// would be a GNU unique symbol, which pins the library (AGENTS.md §14, Orphan
+// StringName leaks), and an extern thread_local goes through a wrapper.
+int &user_code_depth_of_thread2d();
 
 inline int user_code_depth2d() {
-	return user_code_depth_value2d;
+	return user_code_depth_of_thread2d();
 }
 
 class UserCodeScope2D {
 public:
-	UserCodeScope2D() { ++user_code_depth_value2d; }
-	~UserCodeScope2D() { --user_code_depth_value2d; }
+	UserCodeScope2D() { ++user_code_depth_of_thread2d(); }
+	~UserCodeScope2D() { --user_code_depth_of_thread2d(); }
 	UserCodeScope2D(const UserCodeScope2D &) = delete;
 	UserCodeScope2D &operator=(const UserCodeScope2D &) = delete;
 };

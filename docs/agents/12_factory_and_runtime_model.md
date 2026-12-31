@@ -119,7 +119,10 @@ src/
 ### 12.3 The runtime model: user code, frees, structural calls, threading
 
 - Everything runs on the main thread (physics callbacks included); no locks.
-  Do not add threads.
+  Do not add threads. The one exception is Godot's own: a scene may be loaded
+  on a worker thread, so constructors and setters run there. The user-code
+  depth is per thread, frames cut for characters are shared under a lock
+  (`sprite/shared_frames2d.*`), epochs that setters bump are atomic.
 - R1, ONE user-code scope (`core/user_code_scope2d.hpp`): every place the
   plugin hands control to user code runs inside it: every emit
   (`emit_on2d` / `guarded_user_call2d` / `GuardedScope2D`), attachment
