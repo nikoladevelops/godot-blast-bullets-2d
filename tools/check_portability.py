@@ -29,6 +29,10 @@ import re
 import shlex
 import subprocess
 import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fast_build import shared_cache_dir, source_keys, worker_threads  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO_ROOT, "src")
@@ -90,19 +94,26 @@ def resolve(name, cur_dir):
     return None
 
 
+INCLUDED = {}  # file -> (standard headers it names, project files it names)
+
+
+def named_headers(path):
+    if path not in INCLUDED:
+        with open(path, errors="replace") as f:
+            names = INCLUDE.findall(f.read())
+        found = [(n, resolve(n, os.path.dirname(path))) for n in names]
+        INCLUDED[path] = ({n for n, p in found if p is None}, [p for _, p in found if p is not None])
+    return INCLUDED[path]
+
+
 def std_headers(path, seen):
     if path in seen:
         return set()
     seen.add(path)
-    out = set()
-    with open(path, errors="replace") as f:
-        text = f.read()
-    for name in INCLUDE.findall(text):
-        found = resolve(name, os.path.dirname(path))
-        if found is None:
-            out.add(name)  # a standard / system header: never followed
-        else:
-            out |= std_headers(found, seen)
+    standard, project = named_headers(path)  # a standard / system header is never followed
+    out = set(standard)
+    for found in project:
+        out |= std_headers(found, seen)
     return out
 
 
@@ -207,15 +218,38 @@ def compile_commands():
         yield e["file"], cmd + ["-fsyntax-only", "-Wpedantic", "-Wnarrowing"]
 
 
+def clean_before(commands):
+    """(folder, {source: name}) of the notes on sources that compiled without one message, by content
+    (fast_build.source_keys): any checkout uses them. None = no shared cache."""
+    shared = shared_cache_dir()
+    if shared is None:
+        return None, {}
+    folder = os.path.join(shared.parent, shared.name + "-portability")
+    os.makedirs(folder, exist_ok=True)
+    return folder, source_keys(commands)
+
+
 def check_compiler(findings):
     cache = {}
+    commands = list(compile_commands())
+    folder, names = clean_before(commands)
+    if folder:
+        for old in os.scandir(folder):
+            if old.stat().st_mtime < time.time() - 14 * 86400:
+                os.unlink(old.path)
+        commands = [(s, c) for s, c in commands if not os.path.exists(os.path.join(folder, names[s]))]
+    print(f"compiler pass: {len(commands)} of {len(names) or len(commands)} sources changed or are new")
 
     def run(item):
-        _, cmd = item
-        return subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True).stderr
+        source, cmd = item
+        done = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+        if folder and done.returncode == 0 and not done.stderr:
+            with open(os.path.join(folder, names[source]), "w"):
+                pass
+        return done.stderr
 
-    with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
-        for err in pool.map(run, list(compile_commands())):
+    with concurrent.futures.ThreadPoolExecutor(worker_threads()) as pool:
+        for err in pool.map(run, commands):
             for line in err.splitlines():
                 m = re.match(r"^(src/[^:]+):(\d+):\d+: (warning|error): (.*)$", line)
                 if not m:

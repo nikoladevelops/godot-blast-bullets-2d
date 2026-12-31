@@ -27,6 +27,10 @@
 - `edit_build_profile.py --check / --update`: the selected profile lists the classes `src/` and godot-cpp include, their
   bases, and the classes in the signature of every method the code calls (godot-cpp drops a method when one is missing:
   `Font.draw_string` needs `TextServer`). "No member named ..." after a new call: `--update`.
+- `gate.py`: the finish line in one command, steps side by side, logs in `test_project/test_results/gate/`. Proven by content, not
+  skipped: portability compiles the sources whose text, includes, command or compiler changed; the self-test runs when the
+  runner, the shared test scripts, GUT or Godot are not those it was green with. `GODOTPP_CACHE=off`: all of it.
+- `$GODOTPP_JOBS`: how many processes each tool may start (a queue that shares the computer out sets it).
 - Shared cache: every checkout of a computer uses one SCons cache (`~/.cache/godotpp-scons`, 6 GB, the longest unused go
   first; `GODOTPP_CACHE=off`, `GODOTPP_CACHE_GB`). Objects are found by content, never by time or folder: another
   branch, target, profile or checkout seen before is retrieved. Nothing changed at all = no SCons start (0.1 s,
@@ -52,13 +56,11 @@
   editor + @tool probes in `test_project/tests/editor_smoke/`, run on a
   throwaway COPY of the project; probes act only with `--blast-editor-smoke`),
   `run_sanitizer_tests.py` (ASan / UBSan objects from compile_commands.json
-  under `test_project/test_results/sanitizers/`, swapped in for the installed
-  library and always restored; ASan is preloaded with a shim that drops
+  under `test_project/test_results/sanitizers/`, run in a view of the checkout made of links, so the installed library
+  is never touched and both run at once when 7 GB are free; objects are reused by content; ASan is preloaded with a shim that drops
   Godot's RTLD_DEEPBIND; leak gate off: a sanitizer runtime makes every file
   report Orphan StringNames; wall-clock budgets scale through
-  `BLAST_TIME_BUDGET_SCALE` / `BlastTest.time_budget_ms`). Killed midway it
-  cannot restore: the installed library stays instrumented (`nm -D -u <lib> |
-  grep __asan`); copy `test_results/sanitizers/<name>/original.so` back. Under
+  `BLAST_TIME_BUDGET_SCALE` / `BlastTest.time_budget_ms`). Under
   ASan 6 jobs take ~6 GB: pass `--jobs 6`, and run nothing big next to it.
 - Showcase (`tools/showcase/`): `run.sh <out> <frame> <keys> <scenes...>` runs scenes in a real window and builds a contact sheet (`shot.gd`: screenshots at physics frames, held keys, an optional driver script with `step(tree, scene, frame)`; drivers in `drivers/`, `abuse.gd` restarts and changes scenes mid-fight); `check.sh [scenes]` verifies every property name written in a `.tscn` (`check_scenes.gd`: an unknown property in a hand-written scene is silent in Godot); A `--script` path is resolved against the PROJECT: pass an absolute path.
 - `tools/renderer_check.py run|compare|check|sheet <folder>` (and `speed`): every feature that draws something, once per renderer, HDR 2D setting and surrounding (`--only`, `--modes`; off-screen with gamescope), compared cell by cell with Forward+. Runs repeat byte for byte. Cells called "godot ..." are plain nodes: a difference they have too is Godot's. `check` says which rules are broken (colors like `modulate`, statuses that keep moving, no jump where their clock starts over, the same picture on every driver, every picture upright like its `Sprite2D` twin: that alone with `run --pages empty upright upright2` and `check --upright`, seconds). A new thing that is drawn needs a cell in `tools/showcase/renderers.gd`.

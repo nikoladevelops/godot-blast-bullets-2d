@@ -6,6 +6,8 @@ GODOTPP_COMPILER=gcc GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.
 python3 tools/edit_build_profile.py --check | --update           # the build profile = the classes the code needs (after a new godot_cpp include)
 python3 tools/check_stale_builds.py                              # after a change of the build itself: no object may stay stale (~1 min)
 python3 tools/run_tests.py                                       # every suite, ~25 s alone, leak-checked (--isolated: one process per file, ~50 s)
+python3 tools/gate.py                                            # before a commit: all of build, import, suite, self-test, portability, format, docs, profile; at most 10 lines (~30 s)
+python3 tools/run_tests.py --changed                             # while you work: only the test files your changes can touch (unknown = all)
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)
@@ -13,7 +15,7 @@ python3 tools/run_tests.py --suite <substring> --full            # one area, eve
 python3 tools/run_tests.py --self-test                           # proves the harness still catches failures/leaks
 python3 tools/probe.py -c 'probe("x", AtlasTexture.new().get_size())'  # ask the engine / the built plugin (§2.2); hangs still show progress
 python3 tools/run_editor_smoke.py                                # headless EDITOR run of tests/editor_smoke/ (editor-only paths)
-python3 tools/run_sanitizer_tests.py [--sanitizer address|undefined] [--suite <x>]  # suites under ASan + UBSan (~12 min both; Linux/GCC)
+python3 tools/run_sanitizer_tests.py [--sanitizer address|undefined] [--suite <x>]  # suites under ASan + UBSan (both side by side, ~2.5 min; Linux/GCC)
 python3 tools/api_snapshot.py save <label>                       # behavior snapshot (~10 s, §7.4)
 python3 tools/api_snapshot.py diff <label_a> <label_b>           # must print IDENTICAL for a refactor
 python3 tools/format_code.py [--check] [files or dirs]           # clang-format (repo .clang-format)

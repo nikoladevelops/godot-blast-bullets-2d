@@ -11,10 +11,14 @@ Binary: $CLANG_FORMAT, else `clang-format` on PATH.
 """
 
 import argparse
+import concurrent.futures
 import os
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fast_build import worker_threads  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO_ROOT, "src")
@@ -46,10 +50,15 @@ def main():
         return 2
     files = sources(args.paths)
     dirty = []
-    for path in files:
+
+    def formatted(path):
         with open(path, encoding="utf-8") as handle:
             before = handle.read()
-        proc = subprocess.run([binary, "--style=file", path], cwd=REPO_ROOT, capture_output=True, text=True)
+        return path, before, subprocess.run([binary, "--style=file", path], cwd=REPO_ROOT, capture_output=True, text=True)
+
+    with concurrent.futures.ThreadPoolExecutor(worker_threads()) as pool:
+        results = list(pool.map(formatted, files))
+    for path, before, proc in results:
         if proc.returncode != 0:
             print(f"clang-format failed on {path}:\n{proc.stderr}")
             return 2
