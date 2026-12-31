@@ -10,7 +10,7 @@ checked by an oracle instead of hand-picked expectations.
 | Catalog | `tests/common/feature_mix.gd` | 63 features (`FEATURES`), each = setup in `_configure`, timeline actions in `_act` (teleports 9-27, freeze 12/22, clear 24, pickups 36, orphan 50, park wake 100), proof in `_evidence` (`emitter`: the bullets fire a template whose bullets fire short lasers through a LaserSpawner2D). A run checks the ledger, books, finiteness and what is drawn every frame, then winds down (every bullet out, every volley pooled / parked / freed, every laser finished and pooled, no emitter shot queued); `run_twice` repeats it on the warm pool (no new volleys, the same deaths) |
 | Suites | `integration/test_feature_mix_solo.gd`, `test_feature_mix_cover_{a,b,c}.gd`, `test_mix_{teleport,interpolation,animation,speed_curves,trigger_ledger}.gd` | Solo: each feature alone + evidence. Cover: a seeded greedy covering array (every pair, 8 features a mix) + the kitchen sink, sliced over 3 files. The `test_mix_*` suites pin the exact contracts of the named crosses |
 
-Knobs: `MIX_SEEDS=<n>` soaks n cover seeds (~10 s per seed per file),
+Knobs: `MIX_SEEDS=<n>` (with `MIX_FROM=<n>`: only from there on) soaks n cover seeds (~10 s per seed per file),
 `MIX_ONLY=<seed>:<index>` reruns one mix, `MIX_SKIP=<f,g>` bisects. To find
 where two runs part ways set `record_trace = true` on both and diff the
 traces (a divergence is usually something keyed by instance id; mixes also

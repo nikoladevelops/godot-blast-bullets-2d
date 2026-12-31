@@ -593,6 +593,9 @@ func _configure() -> void:
 		puff.every_sec = 0.2
 		puff.layers = [LookParticles2D.new()]
 		data.look.bursts = data.look.bursts + [puff]
+		if seed_value % 2: # what the volley shows without it
+			data.mesh = QuadMesh.new()
+			data.material = CanvasItemMaterial.new()
 	if has("debugger"):
 		factory.debugger_draw_labels = true
 		factory.debugger_draw_targets = true
@@ -895,6 +898,12 @@ func _act(frame: int) -> void:
 	if has("look") and frame in [18, 33]:
 		# Into another look and back into the one it was fired in.
 		for v in _live():
+			v.set_look(null)
+			var plain := [v.multimesh.mesh, v.material]
+			v.set_look(BulletLook2D.create_preset(BulletLook2D.PRESET_ORB))
+			v.set_look(null)
+			if [v.multimesh.mesh, v.material] != plain:
+				_problem("a look taken off did not give the volley's own picture back")
 			v.set_look(BulletLook2D.create_preset(BulletLook2D.PRESET_ORB) if frame == 18 else data.look)
 	if has("teleport") and frame in [9, 15, 21, 27]:
 		_stat("teleports")
@@ -941,13 +950,21 @@ func _act(frame: int) -> void:
 	if has("area_clear") and frame == 24:
 		factory.clear_bullets_in_circle(Vector2.ZERO, 100.0)
 	if has("pickups") and frame == 36:
-		factory.convert_all_bullets_to_pickups(pickup, t1)
+		var dropped: BulletPickupData2D = pickup.duplicate()
+		factory.convert_all_bullets_to_pickups(dropped, t1)
 		var count := factory.get_lying_pickup_count(&"mix")
 		if count > 2:
 			var combine := func(a: int, b: int) -> int: return a + b
 			var one := factory.merge_lying_pickups(&"mix", count - 1, pickup, t1, 0, combine if seed_value % 2 else Callable())
 			if one == null or one.get_pickup_data().value != 2 or factory.get_lying_pickup_count(&"mix") != count - 1:
 				_problem("merging the farthest pair changed the pickup total")
+			count -= 1
+		# For the next drop only: what lies here keeps its group and still flies.
+		dropped.merge_group = &"next"
+		dropped.magnet_delay_sec = 60.0
+		dropped.magnet_acceleration = 0.0
+		if factory.get_lying_pickup_count(&"mix") != count:
+			_problem("an edit of the pickup reached the ones that lie")
 	if has("park") and frame == 100: # the first parked volley expired at ~72
 		for v in parked:
 			if is_instance_valid(v) and v.is_parked():
@@ -1482,7 +1499,7 @@ static func _with_needs(combo: Array) -> Array:
 	return out
 
 
-## The cover seeds of this run: MIX_SEEDS=<n> (seeds 1..n) or 1.
+## The cover seeds of this run: MIX_SEEDS=<n> (seeds 1..n, from MIX_FROM on) or 1.
 static func seeds() -> Array:
 	var only := OS.get_environment("MIX_ONLY")
 	if only != "":
@@ -1491,7 +1508,7 @@ static func seeds() -> Array:
 	if env == "":
 		return [1]
 	var out: Array = []
-	for s in range(1, int(env) + 1):
+	for s in range(maxi(int(OS.get_environment("MIX_FROM")), 1), int(env) + 1):
 		out.append(s)
 	return out
 
@@ -1504,7 +1521,7 @@ static var _slices := {}
 ## Parameters for slice `k` of `of`: [cover seed, combo index, features].
 ## MIX_ONLY=<seed>:<index> runs one combo; MIX_SKIP=<f,g> leaves features out.
 static func slice(k: int, of: int) -> Array:
-	var key := [k, of, OS.get_environment("MIX_SEEDS"), OS.get_environment("MIX_ONLY"), OS.get_environment("MIX_SKIP")]
+	var key := [k, of, OS.get_environment("MIX_SEEDS"), OS.get_environment("MIX_FROM"), OS.get_environment("MIX_ONLY"), OS.get_environment("MIX_SKIP")]
 	if _slices.has(key):
 		return _slices[key]
 	var skip := Array(OS.get_environment("MIX_SKIP").split(",", false))
