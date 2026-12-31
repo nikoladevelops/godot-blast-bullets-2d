@@ -31,6 +31,7 @@
 		    elif event.is_action_pressed(&amp;"ui_cancel"):
 		        ring.recall()
 		[/codeblock]
+		While its [member Node.process_mode] keeps it from processing (Disabled, also on a parent, or a paused tree) its slots stand still and it launches, fetches back and takes in nobody by itself. The bullets in it stay seated and those it launched fly on; [method launch], [method recall] and [method join] still work.
 	</description>
 	<tutorials>
 	</tutorials>

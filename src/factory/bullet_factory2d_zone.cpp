@@ -249,7 +249,7 @@ bool BulletFactory2D::answer_zone(BulletZone2D &zone, const ZoneLook2D &look, co
 	const uint64_t zone_id = (uint64_t)zone.get_instance_id();
 	const uint64_t self_id = (uint64_t)get_instance_id();
 	const LifeWatch watch = watch_life();
-	const bool remembers = zone.get_settings().enabled && (zone.get_settings().response == BulletZone2D::RESPONSE_REFLECT || zone.get_settings().response == BulletZone2D::RESPONSE_LET_THROUGH);
+	const bool remembers = zone.is_on() && (zone.get_settings().response == BulletZone2D::RESPONSE_REFLECT || zone.get_settings().response == BulletZone2D::RESPONSE_LET_THROUGH);
 	// ---- Who met it, who left it (no user code).
 	std::vector<ZoneCatch2D> catches;
 	for (const ZoneVolley2D &entry : seen) {

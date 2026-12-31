@@ -124,9 +124,10 @@ public:
 	static std::vector<BulletZone2D *> zones_in_tree;
 	EmitGuardState2D emit_guard;
 	const ZoneSettings2D &get_settings() const { return settings; }
-	// In the tree, not dying, with room left; `on` = also enabled.
+	// In the tree, not dying, with room left; `on` = also enabled and allowed to
+	// process (Disabled or a paused tree: a zone like that answers nobody).
 	bool is_usable() const;
-	bool is_on() const { return settings.enabled && is_usable(); }
+	bool is_on() const { return settings.enabled && is_usable() && can_process(); }
 	// Something would come of a bullet that touches it.
 	bool has_answer();
 	bool has_field() const { return settings.speed_scale != 1.0 || settings.pull != 0.0 || settings.swirl != 0.0 || settings.wind != Vector2(); }

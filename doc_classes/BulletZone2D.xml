@@ -27,6 +27,7 @@
 		        shield.refill())
 		[/codeblock]
 		To send bullets back as the player's own (so that they hit enemies) set [member reflected_data].
+		While its [member Node.process_mode] keeps it from processing (Disabled, also on a parent, or a paused tree) a zone answers nobody; on again, the bullets inside meet it anew. Bullets it reflected fly on.
 	</description>
 	<tutorials>
 	</tutorials>

@@ -94,10 +94,13 @@ void BulletFactory2D::run_formation_pass(double delta) {
 		state->seat_waiting(*this);
 		FormationState2D::Pose pose;
 		const BulletFormation2D *node = node_of(*state);
+		// Off (process_mode): its slots stand still where the node is, nobody is
+		// launched or fetched back, and it goes on from here when it may again.
+		state->running = node == nullptr || node->is_running();
 		const bool placed = node != nullptr && node->read_pose(pose);
-		const double step = capped_volley_delta(delta, state->time_factor >= 0.0 ? state->time_factor : time_scale);
+		const double step = !state->running ? 0.0 : capped_volley_delta(delta, state->time_factor >= 0.0 ? state->time_factor : time_scale);
 		state->advance(placed ? &pose : nullptr, step);
-		if (state->is_started()) {
+		if (state->running && state->is_started()) {
 			state->run_launches(*this, step);
 		}
 		state->note_fill();

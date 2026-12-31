@@ -37,7 +37,7 @@ BulletFormation2D *BulletSpawner2D::get_formation() const {
 
 int BulletSpawner2D::formation_room() const {
 	const BulletFormation2D *formation = formation_fill_only ? get_formation() : nullptr;
-	return formation != nullptr ? formation->get_room() : INT32_MAX;
+	return formation != nullptr && formation->is_running() ? formation->get_room() : INT32_MAX;
 }
 
 void BulletSpawner2D::apply_volley_formation(BulletVolley2D *volley) {
@@ -48,6 +48,8 @@ void BulletSpawner2D::apply_volley_formation(BulletVolley2D *volley) {
 	const char *problem = nullptr;
 	if (formation == nullptr) {
 		problem = "formation_path does not point at a BulletFormation2D: the bullets fly on their own.";
+	} else if (!formation->is_running()) {
+		return; // off: it takes nobody in, the bullets fly on their own
 	} else if (formation->join_volley(*volley, 0, volley->get_amount_bullets() - 1) < 0) {
 		problem = "the formation at formation_path still holds bullets of another BulletFactory2D: the bullets fly on their own.";
 	}

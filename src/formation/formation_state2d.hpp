@@ -122,6 +122,7 @@ public:
 	// tree and the formation stays where it is).
 	void advance(const Pose *pose, double delta);
 	// The node jumped (reset_physics_interpolation): the next step has no way between.
+	bool running = true; // the node may process (as of the last pass)
 	bool jump_noted = false;
 	bool jumped = false; // this step: seated bullets are put into their slots
 	bool is_started() const { return started; }

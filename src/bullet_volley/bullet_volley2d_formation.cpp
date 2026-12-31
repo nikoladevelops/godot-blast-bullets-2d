@@ -155,7 +155,7 @@ void BulletVolley2D::formation_on_hit(int bullet_index) {
 	}
 	const FormationSettings2D &settings = formation->settings;
 	FormationSeat2D &seat = formation_seats[(size_t)bullet_index];
-	if (settings.return_on_hit && seat.phase == FORMATION_PHASE_LAUNCHED && (settings.max_returns == 0 || seat.returns < settings.max_returns)) {
+	if (settings.return_on_hit && formation->running && seat.phase == FORMATION_PHASE_LAUNCHED && (settings.max_returns == 0 || seat.returns < settings.max_returns)) {
 		formation_hold_bullet(bullet_index, true, settings.hold_life_time);
 	}
 }

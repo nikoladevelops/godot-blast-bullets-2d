@@ -915,7 +915,7 @@ _NO_INLINE_ void BulletVolley2D::step_launched(const MoveTick2D &t, const Bullet
 	seat.time += (float)t.delta;
 	seat.traveled += (float)std::hypot((double)b.velocity_delta.x, (double)b.velocity_delta.y);
 	const bool due = (settings.return_after_sec > 0.0 && (double)seat.time + FORMATION_TIMER_SLACK >= settings.return_after_sec) || (settings.return_after_distance > 0.0 && (double)seat.traveled >= settings.return_after_distance);
-	if (due && (settings.max_returns == 0 || seat.returns < settings.max_returns)) {
+	if (due && t.formation->running && (settings.max_returns == 0 || seat.returns < settings.max_returns)) {
 		formation_hold_bullet(b.i, true, settings.hold_life_time);
 	}
 }

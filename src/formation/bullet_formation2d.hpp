@@ -121,6 +121,9 @@ public:
 	// {volley, bullet_index, phase} of a slot's owner, empty for a free slot.
 	Dictionary get_slot_bullet(int slot) const;
 
+	// Whether it may process (Disabled, a paused tree): if not, its slots stand
+	// still, and nobody is taken in or launched but by a script's own call.
+	bool is_running() const { return !is_inside_tree() || can_process(); }
 	PackedStringArray _get_configuration_warnings() const override;
 	PackedStringArray get_setup_warnings() const { return _get_configuration_warnings(); }
 	// {alive, visible, slots, draws}.
