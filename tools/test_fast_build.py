@@ -87,6 +87,13 @@ class SourceKeysTest(InTemporaryProject):
             self.write("src/b.cpp", "#include WHO_KNOWS\n")
             keys = [fast_build.source_keys(commands)["src/b.cpp"] for _ in range(2)]
             self.assertNotEqual(keys[0], keys[1], "an include by macro is never reused")
+            self.write("src/rows.inc", "int row;")
+            self.write("src/table.inc", "#include TABLE\n")
+            self.write("src/b.cpp", '#define TABLE "rows.inc"\n#include "table.inc"\n#undef TABLE\n')
+            keys = [fast_build.source_keys(commands)["src/b.cpp"] for _ in range(2)]
+            self.assertEqual(keys[0], keys[1], "the define names the file")
+            self.write("src/rows.inc", "long row;")
+            self.assertNotEqual(keys[0], fast_build.source_keys(commands)["src/b.cpp"], "a change of that file")
 
 
 class NothingToBuildTest(InTemporaryProject):

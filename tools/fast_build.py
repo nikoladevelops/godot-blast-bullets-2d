@@ -38,7 +38,11 @@ PCH_MIN_SOURCES = 6  # with fewer files the header costs more than it saves
 COMPILERS = ("auto", "clang", "gcc")
 CPP = (".cpp", ".cc", ".cxx")
 INCLUDE = re.compile(r'^\s*#\s*include\s*(?:"([^"]+)"|<([^>]+)>)')
-MACRO_INCLUDE = re.compile(r"^\s*#\s*include\s+[A-Za-z_]", re.M)
+# `#define TABLE "rows.inc"` + `#include TABLE`: the define names the file.
+NAMED_FILE = r'define\s+\w+\s+"[^"]+\.(?:inc|inl|ipp|tpp|def|h|hh|hpp|hxx)"'
+DEFINED_FILE = re.compile(rf'^\s*#\s*(?={NAMED_FILE})define\s+(\w+)\s+"([^"]+)"', re.M)
+MACRO_INCLUDE = re.compile(r"^\s*#\s*include\s+([A-Za-z_]\w*)", re.M)
+INCLUDED_SUFFIXES = (".inc", ".inl", ".ipp", ".tpp", ".def")  # SCons looks into headers and sources only
 OFF = ("off", "no", "0", "false")
 # Standard headers that are the same on every platform and read no macro of the including file.
 STANDARD = set(
@@ -400,6 +404,18 @@ def plain_compile_commands(path: Path) -> None:
 # ---- What SConstruct asks -----------------------------------------------------------------------
 
 
+def follow_files_named_by_macros() -> None:
+    """SCons finds `#include "file"` only. With `#define TABLE "rows.inc"` + `#include TABLE` a change
+    of rows.inc rebuilt nothing: every object that defines such a name depends on the file, too."""
+    import SCons.Tool
+
+    SCons.Tool.CScanner.cre = re.compile(
+        rf"""^[ \t]*#[ \t]*(?:include|import|(?={NAMED_FILE})define\s+\w+)[ \t]*(<|")([^>"]+)(>|")""", re.M
+    )
+    for suffix in INCLUDED_SUFFIXES:
+        SCons.Tool.SourceFileScanner.add_scanner(suffix, SCons.Tool.CScanner)
+
+
 def _strip_block_comments(text: str) -> str:
     return re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
 
@@ -419,6 +435,8 @@ def _includes(path: Path) -> tuple[list[str], set[str]]:
             names.append(found[1] or found[2])
             if depth == 0:
                 always.add(names[-1])
+        elif defined := DEFINED_FILE.match(line):
+            names.append(defined[2])
         elif re.match(r"#\s*if", stripped):
             if code_lines == 1 and re.match(r"#\s*ifndef\b", stripped):
                 guard = True
@@ -486,10 +504,15 @@ def source_keys(commands: list[tuple[str, list[str]]]) -> dict[str, str]:
         digest.update("\0".join(command).encode())
         path = Path(os.path.normpath(ROOT / source))
         folders = own_include_dirs(command)
+        wanted: set[str] = set()
+        named: set[str] = set()
         for file in sorted({path} | own_includes(path, folders, known.setdefault(repr(folders), {}))):
             digest.update(os.path.relpath(file, ROOT).encode() + content(file))
-            if MACRO_INCLUDE.search(file.read_text(encoding="utf-8", errors="replace")):
-                digest.update(os.urandom(16))  # `#include NAME`: what it reads is unknown, never reuse
+            text = file.read_text(encoding="utf-8", errors="replace")
+            wanted.update(MACRO_INCLUDE.findall(text))
+            named.update(name for name, _ in DEFINED_FILE.findall(text))
+        if wanted - named:
+            digest.update(os.urandom(16))  # `#include NAME`: what it reads is unknown, never reuse
         keys[source] = digest.hexdigest()[:40]
     return keys
 

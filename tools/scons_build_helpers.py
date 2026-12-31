@@ -21,6 +21,7 @@ from tools.git_helpers import (
     check_godot_cpp_submodule_initialized,
     initialize_current_submodule_version,
 )
+from tools.fast_build import follow_files_named_by_macros
 from tools.paths import BUILD_PROFILES_DIR, get_plugin_dir
 
 
@@ -98,6 +99,7 @@ def verify_godot_cpp_submodule() -> None:
 def setup_build_environment(env: Any, opts: Any) -> bool:
     """Configures build profiles and updates environment options. Returns True for the fast
     debug build (fast_build=yes, passed by tools/compile_debug_build.py: tools/fast_build.py)."""
+    follow_files_named_by_macros()
     selected_profile = config.getSelectedBuildProfile()
     if selected_profile != "none":
         # Guard traversal + missing file: fail fast with clear message instead of

@@ -38,6 +38,9 @@
   first; `GODOTPP_CACHE=off`, `GODOTPP_CACHE_GB`). Objects are found by content, never by time or folder: another
   branch, target, profile or checkout seen before is retrieved. Nothing changed at all = no SCons start (0.1 s,
   `gen/.last_build.json`). `check_stale_builds.py` proves it. Sanitizer libraries: the same by content, 6 of each.
+- `#define PROPERTY_TABLE "x.inc"` + `#include PROPERTY_TABLE`: SCons does not follow such an include by itself, a change
+  of only the `.inc` rebuilt nothing (12-26 to 12-31). `follow_files_named_by_macros()` (`fast_build.py`) teaches it for
+  every build: the define must name the file in quotes with a header-like suffix.
 - The compilers must agree: two random rolls (or any two calls with effects) in ONE expression run in an order each
   compiler picks (a seeded wandering actor went elsewhere on macOS / Android / web until 2026-12-31): two statements.
 - Verification: `run_tests.py`, `run_release_tests.py` (builds template_release, swaps it in for the

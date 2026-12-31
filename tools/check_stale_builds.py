@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 os.chdir(ROOT)
 
 from config_manager import config  # noqa: E402
-from fast_build import own_includes  # noqa: E402
+from fast_build import DEFINED_FILE, own_includes  # noqa: E402
 from paths import get_plugin_dir  # noqa: E402
 
 DONE = re.compile(r"^(?:Compiling (?:shared )?(\S+?) \.\.\.|Retrieved `(\S+?)' from cache)", re.M)
@@ -97,6 +97,9 @@ def main() -> int:
 
     for header in (ranked[0], ranked[len(ranked) // 2], ranked[-1]):
         case(f"a comment in {header.as_posix()}", users(header), {header: comment}, same_library=True)
+    tables = sorted({t for f in Path("src").rglob("*.[ch]pp") for _, name in DEFINED_FILE.findall(f.read_text(encoding="utf-8")) if (t := Path("src") / name).is_file()})
+    for table in tables[:1]:  # `#define TABLE "x.inc"` + `#include TABLE`: SCons finds it only with our help
+        case(f"a comment in {table.as_posix()}, named by a macro", users(table), {table: comment}, same_library=True)
     source = Path("src/register_types.cpp")
     case("new code in one source", {source.as_posix()}, {source: symbol})
     case("new code in a source that keeps its old file time", {source.as_posix()}, {source: symbol}, keep_time=True)
