@@ -34,7 +34,7 @@ Api = dict[str, Any]
 
 
 def api_file(version: str, root: Path = ROOT) -> Path:
-    """The file godot-cpp builds against for `version` (api_version=4.7 -> extension_api-4-7.json)."""
+    """The file godot-cpp builds against for `version` (api_version=4.8 -> extension_api-4-8.json)."""
     folder = root / "godot-cpp" / "gdextension"
     exact = folder / f"extension_api-{version.replace('.', '-')}.json"
     return exact if exact.is_file() else folder / "extension_api.json"

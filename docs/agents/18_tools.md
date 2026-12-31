@@ -6,18 +6,16 @@
 - Reading: `agent_docs.py` (prints single pages or sections of `docs/agents/`, `-g` = contract rows by word, `--check` keeps `AGENTS.md` short), `code.py` (outline or single functions of a source file: never load a whole one).
 - `setup.py`: interactive menu (Godot paths/versions, project folder,
   rename, icons, docs, builds, profiles, LTO, export zip, tutorials).
-- Versions: `godot_versions.py` (THE table, shared with the template: per Godot minor version the
-  Emscripten of the official web templates (build-containers `Dockerfile.web`: 4.5 4.0.10, 4.6/4.7
-  4.0.20, 4.8 6.0.12; NOT godot's `web_builds.yml` EM_VERSION, which is its CI), the Android NDK /
-  SDK / build-tools and JDK of Godot's Android templates (`config.gradle`: 4.5 r28b, 4.6+ r29), the
-  macOS / iOS minimums and the GUT release; sources in its docstring). `build-plugin.yml` reads it
-  (`--github-output`), `apple_helpers.py`, `emscripten_versions.py` (emsdk lookup) and
-  `change_godot_target_version.py` (prints the new target's row) too. A new Godot = one row
-  (in both repos) + `python3 setup.py versions --readme`.
-- Web: `compile_web_build.py` (refuses a mismatched emcc, `emscripten_versions.py`). The
-  build uses the row of `config.json`'s Godot (4.5: the minimum): measured 2026-12-07, the
-  4.0.10 release `.wasm` (threads on and off) loads and fires in headless Firefox under the
-  official 4.7.2 (Emscripten 4.0.20) and 4.8-rc2 (6.0.12) web templates.
+- Godot 4.8 is the minimum for BlastBullets2D 5.0.0. The godot-cpp submodule
+  pins 7d69bf21 (4.8-stable). When changing the target, update the API file and
+  version in `tools/config.json`, the manifest minimum, the setup menu floor,
+  the CI version selector and `tools/godot_versions.py`. Regenerate the build
+  profile against the selected API. Keep `TextServer` in the profile even
+  when the scanner omits it. Its enums are needed for `Font.draw_string`
+  and `Font.get_string_size`. Run `python3 setup.py versions --readme`.
+- `godot_versions.py` supplies Web Emscripten, Android NDK, SDK, build-tools,
+  JDK, Apple minimums and GUT versions. `compile_web_build.py` requires the
+  exact Emscripten used by the official templates (6.0.12 for 4.8).
 - Build: `compile_debug_build.py` / `compile_release_build.py` (both write
   the build stamp on success) / `clean_build.py` / `select_build_profile.py`
   / `edit_build_profile.py` / `change_lto_mode.py` / `toggle_editor_target.py`
@@ -87,21 +85,16 @@
   missing project: `tools/config.json` holds a developer's machine path, which a CI runner lacks), `apple_helpers.py`,
   `git_helpers.py`, `scons_helpers.py` + `scons_build_helpers.py`,
   `tutorials.py`.
-- Shared with the Godot++ template, byte for byte (fix both): `SConstruct`,
-  `scons_build_helpers.py`, `apple_helpers.py`, `check_release_package.py`, `ci_build.py` (CI
-  builds: a summary instead of every compile line, the error lines and the full log artifact on
-  failure, the SCons cache pruned to the files the build used, one cache per target and branch;
-  `godot_versions.py`, `load_check.py` + `runtime_check/` + `export_templates.py` (the load check:
-  `PluginLoadCheck_blastbullets2d` in `register_types.cpp` prints "Plugin successfully loaded on
-  <OS>, <arch>, Godot <version>: blastbullets2d" in CI or with `-- --godotpp-load-check`; internal,
-  no doc page), `.github/scripts/install_godot.py` + `godot_matrix.py` + `check_build.py`, and
-  `.github/workflows/build-plugin.yml` (the runtime check runs in EVERY build job, never
-  optional: the library the job built is exported for exactly its platform and architecture in a
-  fresh project and run, on each Godot version `godot_matrix.py` picks: Linux x86_64 (+ xvfb
-  window) / x86_32 / arm64 / arm32 (qemu-user), Windows x86_64 / x86_32 / arm64 (built natively on
-  `windows-11-arm`), macOS arm64 + x86_64 (Rosetta), web in headless Chromium, each Android ABI in
-  an emulator (arm32 and x86 on API 30: the x86_64 images of API 31+ have no 32-bit ABIs), iOS
-  through xcodebuild; merge and release need every build job);
+- CI starts in `.github/workflows/tests.yml`. `godot_matrix.py` picks the latest
+  stable editor. `ci.py` lists targets and records build and cache evidence.
+  `check_build.py` exports each built library with `tools/load_check.py`.
+  `runtime_check/checks.txt` lists required gameplay results. The generic
+  bootstrap calls the plugin before loading its scene, so a missing library
+  still gives a diagnostic. The exported game must reach GODOTPP_CHECK_DONE.
+  Web runs in Chromium, Android boots one emulator per ABI for both modes,
+  macOS checks both slices, and iOS builds a device app and runs a separate
+  Simulator export. The summary distinguishes link-only and headless checks.
+  `build-plugin.yml` verifies the tested release files by SHA-256 before packaging.
   `.github/workflows/retry-unstarted-jobs.yml` re-runs a run whose every failed job GitHub never
   started ("not acquired by Runner", no free macOS runner), twice at most, never a real failure),
   `export_test_project.py` (the test project zip: git-tracked files minus

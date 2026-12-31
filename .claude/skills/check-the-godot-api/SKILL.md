@@ -1,6 +1,6 @@
 ---
 name: check-the-godot-api
-description: Look up the exact Godot / godot-cpp API (class, method, property, signal, enum, include, C++ types) for the 4.5 API BlastBullets2D builds against. Use before writing or reviewing C++ that calls Godot, or whenever unsure whether a Godot method exists or what it is called.
+description: Look up the exact Godot / godot-cpp API (class, method, property, signal, enum, include, C++ types) for the 4.8 API BlastBullets2D builds against. Use before writing or reviewing C++ that calls Godot, or whenever unsure whether a Godot method exists or what it is called.
 ---
 
 # Check the Godot API instead of guessing
@@ -12,7 +12,7 @@ python3 tools/api_lookup.py Vector2 --filter angle     # built-in types
 python3 tools/api_lookup.py --search intersect         # every class, member and utility function by name
 ```
 
-- The answer is the API of `tools/config.json` `godotVersion` (4.5: the plugin's minimum, so
+- The answer is the API of `tools/config.json` `godotVersion` (4.8: the plugin's minimum, so
   every later Godot loads it). A method that only exists in a newer Godot is not there: do
   not use it (AGENTS.md §7.5).
 - Types are godot-cpp's: float -> double, int -> int64_t, RefCounted -> Ref<T>, other

@@ -77,7 +77,6 @@ OTHER_PLATFORM_ONLY = [
     r"Error loading extension",
     r"GDExtension dynamic library not found",
     r"Can't open dynamic library, file not found",
-    r'Condition "!FileAccess::exists\(path\)" is true\. Returning: ERR_FILE_NOT_FOUND',  # Godot 4.5's wording
 ]
 
 ANDROID_ABIS = {"arm32": "armeabi-v7a", "arm64": "arm64-v8a", "x86_32": "x86", "x86_64": "x86_64"}
@@ -99,8 +98,6 @@ BENIGN = [
         r"\[\.WebGL-",
         r"GPU stall due to ReadPixels",
         r"AudioContext was not allowed to start",
-        # Godot's own iOS export, also for a project without any plugin (4.7.2, probed):
-        r"Property not found: application/boot_splash/fullsize",
         r"\.ipa can only be built on macOS",  # an iOS export elsewhere: the Xcode project is the result
         # The summary line of an export that warned: the warnings themselves are checked one by one.
         r"Project export for preset .* completed with warnings",
@@ -263,7 +260,7 @@ def addon_from_build(bin_dir: Path, scratch: Path) -> Path:
 def drop_missing_libraries(manifest: Path) -> list[str]:
     """Removes the [libraries] entries whose file this plugin folder does not hold (a CI build
     job has one platform's library): the editor then finds no library for its own OS and says so,
-    instead of opening a missing one (Godot 4.5 on macOS aborts on a missing .framework).
+    instead of opening a missing one.
     Returns the removed keys."""
     lines = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
     kept: list[str] = []

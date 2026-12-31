@@ -5,6 +5,7 @@ config_version=5
 [application]
 
 config/name="Plugin Load Check"
+config/features=PackedStringArray("4.8", "GL Compatibility")
 run/main_scene="res://bootstrap.tscn"
 config/icon="res://icon.svg"
 

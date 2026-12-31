@@ -145,20 +145,10 @@ Unseeded randomness is detected (each call runs twice) and recorded by size
 only. `save` refuses a stale build. `diff a b` exits 1 on any difference and
 prints the first entries per section (`--limit N`).
 
-### 7.5 Other Godot versions (the 4.5+ matrix)
+### 7.5 Supported Godot versions
 
-The plugin targets the 4.5 API (`compatibility_minimum = "4.5"`): one build
-runs on every later version. To run the suites on another official build, use
-a throwaway git worktree (an older or newer editor rewrites `project.godot`,
-`.import` and `.uid` files on import): `git worktree add --detach <dir> HEAD`,
-copy `test_project/addons/blastbullets2d/` (minus untracked junk) into it,
-swap `test_project/addons/gut/` for the GUT release of that Godot (§31.2:
-9.6.1 for 4.6, 9.5.0 for 4.5 with an `is_push_warning()` shim), drop
-`.godot/`, `--import` once, then `GODOT_BIN=<binary> python3 tools/run_tests.py`
-(+ `--self-test`, `run_editor_smoke.py`, `run_release_tests.py --no-build`).
-Official binaries: `gh release download <tag> -R godotengine/godot-builds`.
-Last run (2026-12-29): 4.6.3, 4.7.2, 4.8 all green (317 files / 3833 tests,
-also with `BLAST_COLLISION_CULLING=1`, self-test, editor smoke, release library); 4.5.2 green except the two
-files GUT 9.5 itself fails (§31.2). Version-dependent engine facts are tested
-against the running engine's own answer (`AtlasTexture.get_size()`,
-`Engine.get_version_info().hex`), never a hard-coded rule of one version.
+BlastBullets2D 5.0.0 targets Godot 4.8. Use the vendored GUT 9.7.1.
+To test another supported editor, set `GODOT_BIN` to its absolute path for
+`python3 tools/run_tests.py`, its `--self-test` and the editor smoke test.
+Use a separate checkout if the editor rewrites project or import metadata.
+The weekly workflow runs a newer preview when available.

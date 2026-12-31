@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/nikoladevelops/godot-blast-bullets-2d/actions/workflows/tests.yml"><img src="https://github.com/nikoladevelops/godot-blast-bullets-2d/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <a href="https://github.com/nikoladevelops/godot-blast-bullets-2d/releases"><img src="https://img.shields.io/github/v/release/nikoladevelops/godot-blast-bullets-2d" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/Godot-4.5%2B-478cbf" alt="Godot 4.5+">
+  <img src="https://img.shields.io/badge/Godot-4.8%2B-478cbf" alt="Godot 4.8+">
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS%20%7C%20Web-blue" alt="Windows, macOS, Linux, Android, iOS, Web">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
 </p>
@@ -34,7 +34,7 @@ BlastBullets2D is a projectile system for Godot 4, written in C++ as a GDExtensi
 - **Safe to use.** Every signal fires while the bullet is still alive (read it, heal it, split it), handlers may free anything, and wrong settings fail loudly with a message that says what to fix. Every feature is covered by an automated test suite (more than 3,000 tests) that also runs on the release build, under memory and undefined-behavior sanitizers, and under seeded fuzzing.
 - **Documented in the editor.** Every class, property, method and signal has in-editor help (<kbd>F1</kbd> or Ctrl+click), and the inspector warns about missing setup.
 - **Smooth on every screen.** Built-in physics interpolation draws bullets, their attachments, trails and lasers between physics ticks, so 120 Hz and 144 Hz monitors get smooth motion.
-- **Every platform:** Windows, macOS, Linux, Android, iOS and Web, prebuilt (x86 and ARM). One download works on Godot 4.5 to 4.8 ([Runs everywhere](#runs-everywhere)).
+- **Every platform:** Windows, macOS, Linux, Android, iOS and Web, prebuilt (x86 and ARM). Version 5.0.0 runs on Godot 4.8 and newer ([Runs everywhere](#runs-everywhere)).
 
 ## Made for
 
@@ -141,11 +141,11 @@ The release download contains prebuilt libraries for every platform Godot export
 | Windows | x86_64, x86_32, ARM64 |
 | macOS | Universal (Apple Silicon and Intel) |
 | Linux | x86_64, x86_32, ARM64, ARM32 |
-| Android | ARM64, ARM32, x86_64 |
+| Android | ARM64, ARM32, x86_64, x86_32 |
 | iOS | ARM64 |
 | Web | WebAssembly, with or without threads |
 
-It is built against the Godot 4.5 API, so one download runs on Godot 4.5, 4.6, 4.7 and 4.8 (the full test suite was run on each, see [Install](#install)). Every change is built with GCC and MSVC and checked for what only Clang or MSVC would reject, and the suites run on the debug and the release build. Every library of the download is also **run before it ships**: each build job puts the library it just built into a fresh, empty Godot project, exports a game for exactly that platform and architecture and runs it, on the oldest and the newest Godot the plugin supports (Linux x86_64, x86_32, ARM64 and ARM32 under qemu, Windows x86_64, x86_32 and ARM64, macOS on Apple Silicon and on Intel through Rosetta, the web builds in headless Chromium, every Android architecture in an emulator, the iOS app built with Xcode). A library that does not load stops the release. The plugin is plain portable C++: no platform-specific code paths.
+BlastBullets2D 5.0.0 targets the Godot 4.8 API. The [Tests workflow](.github/workflows/tests.yml) builds debug and release libraries and runs exported games on Linux, Windows, macOS, Web, Android emulators and the iOS Simulator. Xcode also links the iOS device app. The runtime check verifies hits, damage, firing patterns, signals, pool reuse and resource loading. With a renderer it samples the bullet and a neighboring pixel. Headless runs report the drawing check as skipped.
 
 ## Learn from the examples
 
@@ -198,7 +198,7 @@ The test lab (`test_lab/test_lab.tscn`, also on the launcher) is a scene with a 
 
 ## Install
 
-Requires **Godot 4.5 or newer**. Verified with the full test suite (over 3,700 tests, leak-checked, plus the editor run and the release library) on Godot 4.5.2, 4.6.3, 4.7.2 and 4.8. One engine difference: on Godot 4.5 and 4.6 a texture handed to a volley as an instance shader parameter stays referenced until the pooled volley is freed (those versions never release instance shader values; 4.7 fixed it).
+Requires **Godot 4.8 or newer** for BlastBullets2D 5.0.0. Godot 4.5 to 4.7: use version 4.0.
 
 1. Download `blastbullets2d.zip` from the [latest release](https://github.com/nikoladevelops/godot-blast-bullets-2d/releases) (also on the [Godot Asset Library](https://godotengine.org/asset-library/asset/2632) and [itch.io](https://realnikich.itch.io/blastbullets2d)).
 2. Extract it and copy the `blastbullets2d` folder anywhere into your project (for example `res://addons/blastbullets2d`).
@@ -208,7 +208,6 @@ There is no plugin to enable: it is a GDExtension and loads by itself.
 
 To try it first, download `blastbullets2d_test_project.zip` from the same release, extract it and open `test_project/project.godot` in Godot: the plugin is already inside, with the examples, games and test lab.
 
-**Exporting from a script or CI?** With Godot 4.7, the very first `godot --headless --import` of a project that has never loaded the extension can end with an abort (exit code 134) *after* the import has finished. This is a Godot bug that every GDExtension triggers (Godot generates the extension's class docs from a deferred call that runs after its documentation data was freed at shutdown). The import is complete, so run it a second time: from then on it exits with 0.
 
 ## Your first boss in 5 minutes (no code)
 
@@ -1060,7 +1059,7 @@ Yes. BlastBullets2D is MIT licensed: use it in free and commercial games and mod
 <details>
 <summary><b>Which Godot versions are supported? What about Godot 3?</b></summary>
 
-Godot 4.5 and newer (tested on 4.5, 4.6, 4.7 and 4.8). Godot 3 and Godot 4.0 to 4.4 are not supported by this version.
+BlastBullets2D 5.0.0 requires Godot 4.8 or newer. For Godot 4.5 through 4.7, use BlastBullets2D 4.0.
 </details>
 
 <details>
@@ -1167,8 +1166,8 @@ Wrapping the calls you use in small typed C# classes gives you IntelliSense.
 
 You only need this to change the C++ code.
 
-- **Easiest:** fork the repository and run the **Build GDExtension Cross Platform Plugin** workflow in the GitHub Actions tab: it builds every platform and packages the zip ([godot-plus-plus template](https://github.com/nikoladevelops/godot-plus-plus)). The run's Summary page then offers `finished_unzip_me` (`blastbullets2d.zip`) and `test_project_unzip_me` (the test project with every binary) for seven days; every library was exported in a game and run before they were zipped. Its options, the build cache and the logs are explained in [the template's README](https://github.com/nikoladevelops/godot-plus-plus#the-build-workflow-in-detail).
-- **Locally:** Python 3.10+, SCons, a C++ compiler and a Godot 4.5 or newer editor (`godot` on PATH, `$GODOT_BIN`, or picked in the menu). Then:
+- **On GitHub** open the Actions tab of your fork, run **Tests** and choose **all** to build both zip archives.
+- **Locally:** Python 3.10+, SCons, a C++ compiler and a Godot 4.8 or newer editor (`godot` on PATH, `$GODOT_BIN`, or picked in the menu). Then:
   ```sh
   git clone --recursive https://github.com/nikoladevelops/godot-blast-bullets-2d.git && cd godot-blast-bullets-2d
   python3 setup.py build-debug    # about a minute on 16 cores; the library lands in test_project/addons/
@@ -1177,20 +1176,16 @@ You only need this to change the C++ code.
   ```
   `python3 setup.py --help` lists every command (none of them waits for input); `python3 setup.py` alone opens a menu for the Godot path, build settings, icons and docs.
 - **Editor buttons:** VS Code (Ctrl+Shift+B, F5), Zed (Alt+Shift+T, F4) and Rider (run configurations) build in debug, debug with debug symbols or release, run the tests, and start Godot under the debugger (`python3 tools/link_godot.py` once). Not sure a Godot method exists? `python3 tools/api_lookup.py <Class>` shows the API the plugin builds against.
-- **Tests:** `python3 tools/run_tests.py` runs every suite headless (about a minute); `python3 tools/run_release_tests.py` runs them against the release build. Every push runs both, plus format, portability and editor checks, in the [Tests workflow](.github/workflows/tests.yml). [AGENTS.md](AGENTS.md) and [docs/agents](docs/agents) describe how the code base is organized and how changes are proven.
+- **Tests** run with `python3 tools/run_tests.py`. The [Tests workflow](.github/workflows/tests.yml) runs the full debug suite on Linux, Windows and macOS and the release suite on Linux. Weekly jobs add sanitizers, longer soaks and a nonblocking check of the next Godot preview. See [AGENTS.md](AGENTS.md) for the developer guide.
 - **Tool versions:** the plugin is built with the tools Godot's own official builds use for each Godot version (Emscripten of the web templates, the Android NDK, SDK and JDK of the Android templates, the macOS and iOS minimums). They live in ONE table, `tools/godot_versions.py`; every build tool and both workflows read it. `python3 setup.py versions` prints it with the targeted Godot marked; a new Godot version is one row there (then `python3 setup.py versions --readme` rewrites this table, CI checks it is current):
 
 <!-- godot-versions:start (generated: python setup.py versions --readme) -->
 | Godot | Emscripten (web) | Android NDK | Android SDK (target / min) | Build-tools | JDK | macOS min | iOS min | GUT (tests) |
 |---|---|---|---|---|---|---|---|---|
-| 4.5 | 4.0.10 | r28b (28.1.13356709) | 35 / 24 | 35.0.1 | 17 | 10.13 | 12.0 | 9.5.0 |
-| 4.6 | 4.0.20 | r29 (29.0.14206865) | 36 / 24 | 36.1.0 | 17 | 10.13 | 14.0 | 9.6.1 |
-| 4.7 | 4.0.20 | r29 (29.0.14206865) | 36 / 24 | 36.1.0 | 17 | 10.13 | 14.0 | 9.7.1 |
 | 4.8 | 6.0.12 | r29 (29.0.14206865) | 36 / 24 | 36.1.0 | 17 | 11.0 | 15.0 | 9.7.1 |
 <!-- godot-versions:end -->
 
-- **Check a build loads:** `python3 setup.py load-check` loads the built plugin in a fresh, empty project (editor and a game); `--export Linux` (or Windows, macOS, Web, Android...) also exports and runs a game, `python3 setup.py install-templates linux web` fetches only the export templates you need.
-- **The test project imports on one thread** (`editor/import/use_multiple_threads = false` in `test_project/project.godot`): Godot 4.7's threaded first import of a freshly cloned project sometimes crashes the editor (a race inside Godot that also happens without this plugin; reopening works). Your own projects keep Godot's default.
+- **Runtime checks** run with `python3 setup.py load-check`. Add `--export Linux --windowed` to test the release export and its pixels. Add `--debug` for the debug export. Install matching templates with `python3 setup.py install-templates linux`.
 
 ## Support
 

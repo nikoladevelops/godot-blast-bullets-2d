@@ -780,31 +780,24 @@ func test_frozen_bullets_are_hit_by_what_walks_into_them() -> void:
 	assert_gt(hits[plain].size(), 0, "it walked into some")
 
 
-## Godot 4.5 and 4.6 forget a position written to a RigidBody2D (plain nodes too).
-func _put(t: CollisionObject2D, at: Vector2) -> void:
-	t.position = at
-	if t is RigidBody2D:
-		PhysicsServer2D.body_set_state(t.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, Transform2D(0.0, at))
-
-
 ## How a target gets onto bullets that sleep, in one step.
 var arrivals := {
-	"jumps": func(t: CollisionObject2D) -> void: _put(t, Vector2(100, -600)),
+	"jumps": func(t: CollisionObject2D) -> void: t.position = Vector2(100, -600),
 	"appears": func(t: CollisionObject2D) -> void:
-		_put(t, Vector2(100, -600))
+		t.position = Vector2(100, -600)
 		add_child(t),
 	"is switched on": func(t: CollisionObject2D) -> void: (t.get_child(0) as CollisionShape2D).disabled = false,
 	"changes its layer": func(t: CollisionObject2D) -> void:
-		_put(t, Vector2(100, -601))
+		t.position = Vector2(100, -601)
 		t.collision_layer = 4,
 }
 ## And how it gets off them again.
 var departures := {
-	"jumps": func(t: CollisionObject2D) -> void: _put(t, Vector2(100, 5000)),
+	"jumps": func(t: CollisionObject2D) -> void: t.position = Vector2(100, 5000),
 	"appears": func(t: CollisionObject2D) -> void: t.get_parent().remove_child(t),
 	"is switched on": func(t: CollisionObject2D) -> void: (t.get_child(0) as CollisionShape2D).disabled = true,
 	"changes its layer": func(t: CollisionObject2D) -> void:
-		_put(t, Vector2(100, -5000))
+		t.position = Vector2(100, -5000)
 		t.collision_layer = 1 << 9,
 }
 

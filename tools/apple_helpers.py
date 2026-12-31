@@ -75,11 +75,11 @@ def generate_info_plist(
     if platform == "macos":
         supported_platform = "MacOSX"
         min_key = "LSMinimumSystemVersion"
-        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT["4.5"][0])
+        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT["4.8"][0])
     else:  # ios: an iOS framework states MinimumOSVersion (App Store validation)
         supported_platform = "iPhoneOS"
         min_key = "MinimumOSVersion"
-        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT["4.5"][1])
+        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT["4.8"][1])
 
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -96,13 +96,13 @@ def generate_info_plist(
     <key>CFBundlePackageType</key>
     <string>FMWK</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>5.0.0</string>
     <key>CFBundleSupportedPlatforms</key>
     <array>
         <string>{supported_platform}</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>1.0.0</string>
+    <string>5.0.0</string>
     <key>{min_key}</key>
     <string>{min_version}</string>
 </dict>

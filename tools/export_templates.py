@@ -105,7 +105,7 @@ class RangeFile(io.RawIOBase):
 
 
 def templates_dir(version_folder: str) -> Path:
-    """Where the Godot editor looks for export templates of one version (e.g. 4.7.2.stable)."""
+    """Where the Godot editor looks for export templates of one version (e.g. 4.8.stable)."""
     system = platform.system()
     if system == "Windows":
         base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "Godot"
@@ -119,7 +119,7 @@ def templates_dir(version_folder: str) -> Path:
 def release_tag(version_line: str) -> str:
     """Godot's version string to its godot-builds release tag.
 
-    4.7.2.stable.official.ed1daf0bf -> 4.7.2-stable, 4.8.rc3.official -> 4.8-rc3."""
+    4.8.stable.official.6b1d9928d -> 4.8-stable, 4.8.rc3.official -> 4.8-rc3."""
     m = re.match(r"(\d+\.\d+(?:\.\d+)?)\.([a-z]+\d*)", version_line.strip())
     if not m:
         raise SystemExit(f"cannot read a Godot version from {version_line!r}")
@@ -164,7 +164,7 @@ def editor_version(godot: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("platforms", nargs="*", help=", ".join(PLATFORM_FILES))
-    ap.add_argument("--godot", help="a release tag (4.7.2-stable) or a Godot binary (default: your configured Godot)")
+    ap.add_argument("--godot", help="a release tag (4.8-stable) or a Godot binary (default: your configured Godot)")
     ap.add_argument("--list", action="store_true", help="show what each platform takes")
     args = ap.parse_args(argv)
     if args.list or not args.platforms:

@@ -2,7 +2,7 @@
 
 import unittest
 
-from tools.load_check import problems
+from tools.load_check import OTHER_PLATFORM_ONLY, problems
 
 CHECKS = ["HIT", "MISS", "PATTERN", "LASER", "STATUS", "POOL", "SIGNAL", "RESOURCE", "DRAW"]
 LOG = ["[log] GODOTPP_CHECK_OK Plugin successfully loaded on Linux"]
@@ -11,6 +11,15 @@ LOG += ["[log] GODOTPP_CHECK_DONE"]
 
 
 class RuntimeLogTest(unittest.TestCase):
+    def test_cross_export_rejects_missing_files_and_settings(self):
+        for error in (
+            'ERROR: Condition "!FileAccess::exists(path)" is true. Returning: ERR_FILE_NOT_FOUND',
+            "ERROR: Property not found: application/boot_splash/fullsize",
+        ):
+            with self.subTest(error=error):
+                output = "\n".join([LOG[0], error])
+                self.assertTrue(problems(output, need_game=False, allow=OTHER_PLATFORM_ONLY))
+
     def test_complete(self):
         self.assertEqual(problems("\n".join(LOG), None), [])
         self.assertEqual(problems(LOG[0], need_game=False), [])

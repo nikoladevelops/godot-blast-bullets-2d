@@ -17,14 +17,14 @@ class _PluginConfig:
 
         self.data = {
             "pluginName": "plugin_name",
-            "godotVersion": "4.7",
+            "godotVersion": "4.8",
             "godotActivePath": "",
             "savedGodotPaths": [],
             "godotProjectFolder": "",
             "extraProjectFolders": [],
             "ltoMode": "none",
             "selectedBuildProfile": "build_profile.json",
-            "extensionApiPath": "godot-cpp/gdextension/extension_api.json",
+            "extensionApiPath": "godot-cpp/gdextension/extension_api-4-8.json",
             "reloadable": False,
             "editorTargetMode": "debug",
             "debugSymbols": "no"
@@ -72,7 +72,7 @@ class _PluginConfig:
 
     def getGodotVersion(self) -> str:
         self.reload()
-        return self.data.get("godotVersion", "4.7")
+        return self.data.get("godotVersion", "4.8")
 
     def setGodotVersion(self, new_version: str) -> None:
         self.data["godotVersion"] = new_version

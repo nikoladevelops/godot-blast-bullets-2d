@@ -1,7 +1,7 @@
 """CI helper: quiet builds with readable failures, and an SCons cache that stays small.
 
     python tools/ci_build.py build --platform linux --arch x86_64 [--target template_release]
-                                   [--lto auto] [--threads yes] [--emscripten 4.0.10] [--ndk 29.0.14206865]
+                                   [--lto auto] [--threads yes] [--emscripten 6.0.12] [--ndk 29.0.14206865]
                                    [--log build.log]
     python tools/ci_build.py run [--log build.log] -- <command...>
     python tools/ci_build.py prune-cache

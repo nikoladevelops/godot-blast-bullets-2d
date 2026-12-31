@@ -47,8 +47,7 @@ func _at(points: Array) -> Array[Transform2D]:
 
 
 ## An attachment that calls `act` every time from one of its callbacks
-## ("spawn", "enable", "disable"). A script file, never one built here: Godot
-## 4.5 to 4.7 abort at exit when such a script still holds a static lambda.
+## ("spawn", "enable", "disable").
 func _acting_scene(callback: String, act: Callable) -> PackedScene:
 	AttachmentHookProbe2D.hook = act
 	AttachmentHookProbe2D.hook_on = [callback]

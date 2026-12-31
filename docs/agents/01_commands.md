@@ -19,7 +19,7 @@ python3 tools/format_code.py [--check] [files or dirs]           # clang-format 
 python3 tools/check_portability.py                               # what only MSVC / Clang reject (pedantic, narrowing, std includes, non-ASCII literals)
 python3 tools/run_benchmarks.py [--scenario <name>] [--gate]     # performance (§15)
 GODOTPP_NONINTERACTIVE=1 python3 tools/generate_xml_docs.py      # regenerate doc_classes (§17)
-python3 tools/api_lookup.py Area2D --filter monitor               # the real Godot API (4.5 target), godot-cpp types + #include
+python3 tools/api_lookup.py Area2D --filter monitor               # the real Godot API (4.8 target), godot-cpp types + #include
 python3 tools/editor_configs.py [--check]                          # rewrite the VS Code / Zed / Rider buttons from tools/editor_tasks.json
 python3 setup.py versions [--godot 4.8] [--readme]                 # THE tool versions per Godot (Emscripten, NDK, JDK, Apple minimums, GUT); --readme rewrites the README table (CI checks it)
 python3 tools/load_check.py [--export Linux] [--from-build bin]     # Godot loads the plugin in a fresh, empty project (editor + game, exports)

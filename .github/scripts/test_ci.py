@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import ci
 import godot_matrix
+import install_godot
 from check_build import plan
 
 
@@ -14,6 +15,13 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(godot_matrix.pick(tags[:2]), ("4.8-stable", ""))
         with self.assertRaises(ValueError):
             godot_matrix.pick(tags[:1])
+
+    def test_installer_rejects_unsupported_versions_before_download(self):
+        with patch("install_godot.urllib.request.urlretrieve") as download:
+            for tag in ("4.7.2-stable", "4.6", "3.6-stable"):
+                with self.subTest(tag=tag), self.assertRaisesRegex(SystemExit, "4.8"):
+                    install_godot.install(tag)
+            download.assert_not_called()
 
     def test_coverage(self):
         rows = ci.targets("all")

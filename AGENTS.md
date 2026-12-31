@@ -1,6 +1,6 @@
 # AGENTS.md: BlastBullets2D
 
-Godot 4.5+ GDExtension (C++ through godot-cpp) with headless GUT suites. Stability and speed come first.
+Godot 4.8+ GDExtension (C++ through godot-cpp) with headless GUT suites. Stability and speed come first.
 This page is all you load by default. Everything else is in `docs/agents/`, one page per topic; "§36" or
 "section 36" anywhere in the repo means the page `36_*`. Read a page only when your task touches it.
 

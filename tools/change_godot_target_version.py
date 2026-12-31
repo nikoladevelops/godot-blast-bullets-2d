@@ -36,7 +36,7 @@ def discover_extension_apis():
                 major = data.get("version_major")
                 minor = data.get("version_minor")
 
-            if major is not None and minor is not None:
+            if major is not None and minor is not None and (major, minor) >= (4, 8):
                 version_str = f"{major}.{minor}"
 
                 # Compute path relative to PROJECT_ROOT
