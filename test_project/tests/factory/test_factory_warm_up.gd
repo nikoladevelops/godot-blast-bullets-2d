@@ -389,3 +389,64 @@ func test_tinted_bullets_in_y_sorted_rows_are_made_ready(dressed: bool = use_par
 	expect_no_errors()
 
 
+# ---- Whoever shoots, wherever, whenever -----------------------------------------------------
+
+
+func test_a_turret_makes_the_shots_of_its_gun_ready() -> void:
+	var turret := BulletTurret2D.new()
+	turret.target_source = BulletTurret2D.SOURCE_MOUSE
+	var gun := make_spawner(_dressed(BulletLook2D.PRESET_FLAME), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	gun.get_parent().remove_child(gun)
+	turret.add_child(gun)
+	assert_gt(await _draws_after(turret), 0)
+	assert_lt(await _drawn_out(), 600)
+	factory.spawn_volley(gun.spawn_data) # without a target the turret holds its fire
+	await idle(2)
+	assert_eq(factory.debug_get_warm_up_draws(), 0, "nothing new to compile")
+	assert_eq(_stages(), 1)
+	expect_no_errors()
+
+
+## Escort bullets fly with their own volley's look: nothing more to make ready.
+func test_escorts_draw_nothing_new() -> void:
+	var sp := make_spawner(_dressed(BulletLook2D.PRESET_FLAME), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 4)
+	sp.escorts = BulletEscort2D.new()
+	await idle(1)
+	assert_lt(await _drawn_out(), 600)
+	var looks: Dictionary = factory.debug_get_look_stats()
+	assert_true(sp.shoot_once())
+	await idle(3)
+	assert_eq(factory.debug_get_look_stats().shaders, looks.shaders)
+	assert_eq(_stages(), 1)
+	assert_eq(factory.debug_get_warm_up_draws(), 0)
+	expect_no_errors()
+
+
+## Each factory draws with materials of its own; the shaders are the same.
+func test_a_second_factory_makes_it_ready_for_itself() -> void:
+	var data := _dressed(BulletLook2D.PRESET_FLAME)
+	assert_true(factory.warm_up(data))
+	var draws: int = factory.debug_get_warm_up_draws()
+	var shaders: int = factory.debug_get_look_stats().shaders
+	var other := BulletFactory2D.new()
+	add(other)
+	assert_eq(other.debug_get_warm_up_draws(), 0)
+	assert_true(other.warm_up(data))
+	assert_eq(other.debug_get_warm_up_draws(), draws)
+	assert_eq(other.debug_get_look_stats().shaders, shaders, "nothing compiled twice")
+	assert_eq(factory.debug_get_warm_up_draws(), draws, "the first one is not touched")
+	other.free()
+	assert_lt(await _drawn_out(), 600)
+	expect_no_errors()
+
+
+## A loading screen pauses the game: what is made ready is drawn all the same, and put away after it.
+func test_it_works_while_the_game_is_paused() -> void:
+	get_tree().paused = true
+	assert_true(factory.warm_up(_dressed(BulletLook2D.PRESET_FLAME)))
+	var draws: int = factory.debug_get_warm_up_draws()
+	assert_gt(draws, 0)
+	await idle(10)
+	get_tree().paused = false
+	assert_lt(await _drawn_out(), 20, "put away once it goes on")
+	expect_no_errors()
