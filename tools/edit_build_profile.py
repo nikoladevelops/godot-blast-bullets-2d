@@ -96,68 +96,77 @@ def classify_api(api_path: Path) -> tuple[dict[str, set[str]], int]:
     return buckets, total_classes
 
 
+def class_header(class_name: str) -> str:
+    """The header godot-cpp generates for a class, as its binding generator names it."""
+    name = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", class_name)
+    name = re.sub("([a-z0-9])([A-Z])", r"\1_\2", name)
+    return name.replace("2_D", "2D").replace("3_D", "3D").lower()
+
+
 def find_used_classes(api_path: Path) -> set[str]:
-    used = set()
-
-    # Scan project C++ source files and godot-cpp headers
-    dirs_to_scan = [
-        PROJECT_ROOT / "src",
-        PROJECT_ROOT / "godot-cpp" / "gdextension",
-        PROJECT_ROOT / "godot-cpp" / "include",
-        PROJECT_ROOT / "godot-cpp" / "src",
-    ]
-
-    api_content = read_file(api_path)
-    api = json.loads(api_content)
-    valid_classes = {cls.get("name") for cls in api.get("classes", [])}
-
-    filename_to_class: dict[str, str] = {}
-
-    def pascal_to_snake(name: str) -> str:
-        s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
-        s2 = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s1)
-        snake = s2.lower().replace('2_d', '2d').replace('3_d', '3d')
-        return snake
-
-    for cls in api.get("classes", []):
-        name = cls.get("name")
-        snake = pascal_to_snake(name)
-        filename_to_class[snake] = name
-        filename_to_class[name.lower()] = name
-        if name in ['OS', 'ClassDB', 'Engine', 'ProjectSettings', 'Input', 'String', 'Variant']:
-            filename_to_class[name.lower()] = name
-
-    # Pre-compile regex matchers for performance
-    include_regex = re.compile(r'#include\s+["<](godot_cpp/(classes|core|variant)/([^/]+)\.h(pp)?)[">]')
-
-    for dir_path in dirs_to_scan:
-        if not dir_path.exists():
-            continue
-        for root, _, files in os.walk(dir_path):
-            for file in files:
-                if not file.endswith(('.cpp', '.h', '.hpp')):
-                    continue
-                path = Path(root) / file
-                content = read_file(path)
-
-                # Fast check for include directives
-                for line in content.splitlines():
-                    if line.strip().startswith('#include'):
-                        match = include_regex.search(line)
-                        if match:
-                            filename = match.group(3)
-                            class_name = filename_to_class.get(filename)
-                            if class_name and class_name in valid_classes:
-                                used.add(class_name)
-
-                # Scan content for explicit class references
-                for class_name in valid_classes:
-                    if class_name in content:
-                        used.add(class_name)
-
-    critical_classes = {'OS', 'ClassDB', 'Engine', 'ProjectSettings', 'Input', 'String', 'Variant'}
-    used.update(critical_classes & valid_classes)
+    """The classes the plugin and godot-cpp itself #include. A name in a string or a comment
+    needs no binding, and code that uses a class without its header does not compile."""
+    api = json.loads(read_file(api_path))
+    class_of = {class_header(cls["name"]): cls["name"] for cls in api.get("classes", [])}
+    include = re.compile(r'^\s*#\s*include\s+["<]godot_cpp/classes/([a-z0-9_]+)\.hpp[">]', re.M)
+    used = {"Object", "RefCounted"}
+    for folder in (PROJECT_ROOT / "src", PROJECT_ROOT / "godot-cpp" / "include", PROJECT_ROOT / "godot-cpp" / "src"):
+        for path in folder.rglob("*"):
+            if path.suffix in (".cpp", ".hpp", ".h", ".inc") and path.is_file():
+                used |= {class_of[name] for name in include.findall(read_file(path)) if name in class_of}
     return used
+
+
+def needed_classes(api_path: Path) -> list[str]:
+    """find_used_classes(), every class they inherit from, and the classes in the signature of each
+    method the plugin calls or overrides: godot-cpp leaves a method out when a class of its
+    arguments is disabled (Font.draw_string takes an enum of TextServer)."""
+    api = json.loads(read_file(api_path))
+    classes = {cls["name"]: cls for cls in api.get("classes", [])}
+    class_map = _build_inheritance_map(api)
+    called: set[str] = set()
+    for path in (PROJECT_ROOT / "src").rglob("*"):
+        if path.suffix in (".cpp", ".hpp", ".h", ".inc") and path.is_file():
+            called |= set(re.findall(r"\b([a-z_][a-z0-9_]*)\s*\(", read_file(path)))
+    used: set[str] = set()
+    todo = find_used_classes(api_path) & set(classes)
+    while todo:
+        name = todo.pop()
+        used.add(name)
+        todo |= get_all_ancestors(name, class_map) - used
+        for method in classes[name].get("methods", []):
+            if method["name"] in called:
+                types = [method.get("return_value", {}).get("type", "")] + [a["type"] for a in method.get("arguments", [])]
+                words = {word for text in types for word in re.findall(r"\w+", text)}
+                todo |= (words & set(classes)) - used
+    return sorted(used)
+
+
+def check_profile(profile_path: Path, api_path: Path) -> int:
+    """Compares a profile that lists enabled classes with what the code includes."""
+    listed = set(json.loads(read_file(profile_path)).get("enabled_classes", []))
+    if not listed:
+        print(f"{profile_path.name}: no enabled_classes list, nothing to compare")
+        return 0
+    needed = set(needed_classes(api_path))
+    for text, names in (("needed but not enabled", needed - listed), ("enabled for nothing (slower builds)", listed - needed)):
+        if names:
+            print(f"{profile_path.name}: {text}: {', '.join(sorted(names))}")
+    if listed == needed:
+        print(f"{profile_path.name}: {len(listed)} classes, exactly what the code needs")
+        return 0
+    print("Update it: python3 tools/edit_build_profile.py --update (a class kept on purpose: include its header where it is used)")
+    return 1
+
+
+def write_detected_profile(profile_path: Path, api_path: Path) -> int:
+    names = needed_classes(api_path)
+    write_file(profile_path, json.dumps({
+        "_": "Auto-generated custom build profile based on detected classes from code usage.",
+        "type": "feature_profile",
+        "enabled_classes": names,
+    }, indent=4))
+    return len(names)
 
 
 def prompt_extra_disables() -> dict[str, bool]:
@@ -178,43 +187,17 @@ def edit_custom_profile(profile_path: Path, api_path: Path):
 
     if auto_detect:
         print(f"\nScanning C++ source files and headers for '{profile_path.name}'... please wait...")
-        api_content = read_file(api_path)
-        api = json.loads(api_content)
-        class_map = _build_inheritance_map(api)
-
-        used_classes = find_used_classes(api_path)
-        all_needed = used_classes.copy()
-
-        for cls in list(used_classes):
-            if cls in class_map:
-                all_needed |= get_all_ancestors(cls, class_map)
-
-        all_classes = set(class_map.keys())
-        all_needed = sorted(all_needed & all_classes)
-
-        if not all_needed:
-            print(f"\nWarning: No Godot classes detected. Creating '{profile_path.name}' with minimal enabled classes.")
-            profile = {
-                "_": "Default build profile with minimal enabled classes.",
-                "type": "feature_profile",
-                "enabled_classes": ["Object", "RefCounted"],
-            }
-        else:
-            profile = {
-                "_": "Auto-generated custom build profile based on detected classes from code usage.",
-                "type": "feature_profile",
-                "enabled_classes": all_needed,
-            }
-            print(f"\nCustom Profile generated: {len(all_needed)} classes enabled (including inheritance dependencies).")
-    else:
-        profile = {
-            "_": "Default custom build profile with minimal base classes. Edit this file to manually specify 'enabled_classes' or 'disabled_classes'.",
-            "type": "feature_profile",
-            "enabled_classes": ["Object", "RefCounted"],
-        }
-        print(f"\nCreated default custom '{profile_path.name}'.")
-        print("Note: The build profile is currently minimal (only Object and RefCounted are enabled).")
-        print("You should now open the file in your text editor and populate either 'enabled_classes' (whitelist) or 'disabled_classes' (blacklist) according to your project needs.")
+        count = write_detected_profile(profile_path, api_path)
+        print(f"\nCustom Profile generated: {count} classes enabled (including inheritance dependencies).")
+        return
+    profile = {
+        "_": "Default custom build profile with minimal base classes. Edit this file to manually specify 'enabled_classes' or 'disabled_classes'.",
+        "type": "feature_profile",
+        "enabled_classes": ["Object", "RefCounted"],
+    }
+    print(f"\nCreated default custom '{profile_path.name}'.")
+    print("Note: The build profile is currently minimal (only Object and RefCounted are enabled).")
+    print("You should now open the file in your text editor and populate either 'enabled_classes' (whitelist) or 'disabled_classes' (blacklist) according to your project needs.")
 
     write_file(profile_path, json.dumps(profile, indent=4))
 
@@ -358,6 +341,18 @@ def edit_build_profile():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] in (["--check"], ["--update"]):
+        # The selected profile, without questions: --check compares it with the code (exit 1: differs)
+        from config_manager import config
+
+        chosen = config.getSelectedBuildProfile()
+        if chosen in ("", "none"):
+            print("no build profile selected")
+            sys.exit(0)
+        selected, extension_api = BUILD_PROFILES_DIR / chosen, get_selected_extension_api_path()
+        if sys.argv[1] == "--update":
+            write_detected_profile(selected, extension_api)
+        sys.exit(check_profile(selected, extension_api))
     try:
         edit_build_profile()
     except KeyboardInterrupt:
