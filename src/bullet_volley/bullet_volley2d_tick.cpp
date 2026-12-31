@@ -90,6 +90,10 @@ void BulletVolley2D::tick(double delta) {
 	} else if (bullet_factory == nullptr || !bullet_factory->use_physics_interpolation) {
 		batch_flush_instance_transforms();
 	}
+	// Interpolated or not: a tree paused before the next frame shows them here.
+	if (trails_changed) {
+		upload_trails();
+	}
 	// 2b. Flight sounds: one offer per live bullet at its current pose, only
 	// when armed (one mask bit, otherwise zero per-bullet cost).
 	sound_refresh_mask();
@@ -211,7 +215,7 @@ struct BulletVolley2D::MoveTick2D {
 	// Nothing steers, spins, holds or pushes a bullet of this volley: it flies
 	// on. The loop then leaves all of those stages out.
 	bool flies_straight = false;
-	bool carries = false; // attachments or trail layers move along
+	bool carries = false; // attachments move along (the trails follow in one pass after the loop)
 	// Locked orbits before this tick moved anything (orbiting only), so the
 	// pattern gate and the orbit section agree even when a deque empties.
 	const std::vector<uint8_t> *orbit_locked = nullptr;
@@ -523,7 +527,7 @@ void BulletVolley2D::move_bullets(double delta) {
 			t.flock_basis_owns_heading = adjust_direction_based_on_rotation && !rotate_only_textures;
 			t.flock_homing_basis = !t.shared_pattern && !is_rotation_data_active && homing_take_control_of_texture_rotation; // only homing that steers through the rotation re-derives the heading from it
 		}
-		t.carries = given_attachments || !fx_trail_bakes.empty();
+		t.carries = given_attachments;
 		const bool turns = is_rotation_data_active || (adjust_direction_based_on_rotation && !rotate_only_textures) || is_wobble_feature_enabled || given_curves || t.shared_curves != nullptr;
 		const bool is_led = t.shared_homing || t.per_bullet_homing || t.orbiting || t.may_be_held || t.flock_steer != nullptr;
 		const bool is_pushed = given_patterns || t.shared_pattern || t.zone_field != nullptr || t.status_pace != nullptr || (gravity_active && t.gravity_window) || t.bounce || t.bounce_frames != nullptr;
@@ -536,8 +540,6 @@ void BulletVolley2D::move_bullets(double delta) {
 	// copy that keeps it independent of what it moves.
 	std::vector<int> &active = tick_active_scratch;
 	active.assign(all_bullets_enabled_set.get_active_indexes().begin(), all_bullets_enabled_set.get_active_indexes().end());
-	// One node inverse for the whole loop (trail writes convert per bullet).
-	NodeInverseScope tick_inverse_scope(this);
 	// Compiled twice. A bullet that only flies on is the most common one, and
 	// asking every stage whether it has something to do took three quarters of
 	// its instructions.
@@ -651,6 +653,7 @@ void BulletVolley2D::move_bullets(double delta) {
 			wobble_clock = curves_elapsed_time;
 		}
 	}
+	write_trails(active);
 }
 
 // A HELD BULLET (BulletFormation2D). Its formation moves it instead of the
@@ -1566,7 +1569,6 @@ _ALWAYS_INLINE_ void BulletVolley2D::step_place(const MoveTick2D &t, BulletStep2
 	}
 	if (t.carries) {
 		move_bullet_attachment(b.velocity_delta, i);
-		write_trail_instances(i);
 	}
 
 	// 7b. REACHED: the whole move of this tick (pre-move origin -> origin) is

@@ -11,6 +11,7 @@ bullet_volley2d_internal.hpp   inline helpers shared by several volley TUs
 bullet_volley2d.cpp            lifecycle: spawn, enable_volley (pool reuse), begin/release life, enable/disable/clear bullet
 bullet_volley2d_tick.cpp       tick() + move_bullets (THE per-bullet loop) and its stages (hot path)
 bullet_volley2d_render.cpp     physics interpolation pass
+bullet_volley2d_trails.cpp     trail layers drawn: one pass after the move loop, one float buffer per shard, one upload
 bullet_volley2d_setup.cpp      MultiMesh/buffer setup (one set_buffer per spawn)
 bullet_volley2d_collision.cpp  area + ONE shared shape, intake, dedup, paused-overlap park/replay, drain
 bullet_volley2d_{bounce,homing,orbit,motion,curves,wobble,gravity,lifetime,timers,attachments,
@@ -45,7 +46,7 @@ bullet, in order:
 `step_direction_curves` → `step_wobble` → `step_rotation` (+ adjust
 direction, bounce visual) → velocity refresh → `step_pattern_and_forces`
 (pattern, wind, gravity) → `step_orbit` → `step_place` (transform, shape,
-attachment, trail, reached test) → `step_graze` (only while a zone has a
+attachment, reached test) → `step_graze` (only while a zone has a
 live target; §20) → `step_speed` (next tick's speed).
 A bullet a formation holds (§35) skips every steering stage: `step_held` ->
 `step_place` -> `step_graze`; `step_launched` counts a launched one's way back.
@@ -54,6 +55,11 @@ holds or pushes (`MoveTick2D::flies_straight`) runs only place, graze and speed.
 A new stage must be part of that test, or it never runs for a plain volley.
 `given_curves` / `given_patterns` / `given_attachments` say whether any bullet of
 this life ever got one (`debug_check_invariants` finds a write that forgot them).
+After the loop `write_trails` writes every trail (`bullet_volley2d_trails.cpp`):
+what a layer says is read once per pass (`TrailLook2D`), frame, spin and tint
+once per volley unless `random_start_frame` gives each bullet its own phase
+(`own_phases`). A trail changed between two ticks goes through `write_trail_instances`
+/ `hide_trail_instances`, which queue one upload (`queue_trail_upload`).
 All stages are `_ALWAYS_INLINE_` in this TU: keep per-bullet code in ONE
 translation unit; a `_ALWAYS_INLINE_` helper called from another file links
 but fails at extension LOAD time (CRASH) — move its definition to

@@ -596,7 +596,7 @@ public:
 	// sampling needs it); instances start white so untinted layers render
 	// untouched.
 	static Vector2 fx_quad_size_for_texture(const Ref<Texture2D> &tex);
-	static std::unique_ptr<FXShard2D> fx_create_shard(CanvasItem *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors);
+	static std::unique_ptr<FXShard2D> fx_create_shard(CanvasItem *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors, bool fill = true); // fill = false: the caller gives the whole buffer before it shows the shard
 
 	void fx_ensure_effects_container();
 	// Frees one bake's shard nodes (zeroed first so this frame never renders

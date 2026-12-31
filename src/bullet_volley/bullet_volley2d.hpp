@@ -66,6 +66,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <godot_cpp/classes/atlas_texture.hpp>
 #include <godot_cpp/classes/circle_shape2d.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -82,6 +83,7 @@
 #include <godot_cpp/classes/sprite_frames.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <iterator>
+#include <limits>
 #include <vector>
 
 namespace BlastBullets2D {
@@ -292,6 +294,7 @@ public:
 	void draw_bullet(int bullet_index);
 	void hide_bullet(int bullet_index);
 	void queue_upload(); // at the end of the running sweep, else of this step
+	void queue_drawing();
 	void upload_queued_drawing();
 	void upload_drawing();
 	// ---- Look (bullet_volley2d_look.cpp) ----
@@ -948,6 +951,20 @@ public:
 	// rebuilt on spawn/enable reseed and freed on reset/teardown, never per
 	// frame. One-shot layers bake at the factory instead (they outlive the
 	// volley); this volley only keeps the layer list for trigger routing.
+	// The buffer of one trail shard (2D transform + color per bullet).
+	struct TrailFloats2D {
+		static constexpr int STRIDE = 12;
+		PackedFloat32Array array;
+		float *write = nullptr; // into `array` (asking for it is an engine call): from the first write after an upload until the next one
+		bool changed = false; // holds more than Godot was given
+		_ALWAYS_INLINE_ float *at(int bullet_index) {
+			if (write == nullptr) {
+				write = array.ptrw();
+			}
+			changed = true;
+			return write + (size_t)bullet_index * STRIDE;
+		}
+	};
 	struct FXTrailBake {
 		// Move-only (it owns its shards' canvas items).
 		FXTrailBake() = default;
@@ -965,18 +982,17 @@ public:
 		SpriteAnim2D anim;
 		// The shards: owned here (destroying one frees its canvas item).
 		std::vector<std::unique_ptr<FXShard2D>> shards;
-		// Parallel to shards: each shard's MultiMesh, cached so the per-bullet
-		// trail writes skip a get_multimesh() extension call (and Ref churn).
-		std::vector<Ref<MultiMesh>> shard_multimeshes;
+		// Parallel to shards: what each one draws.
+		std::vector<TrailFloats2D> floats;
 		std::vector<uint8_t> shard_visible;
 		// Live bullets per shard. hide_trail_instances() used to rescan every
 		// slot to decide whether a shard could hide (O(N) per disabled bullet,
 		// O(N^2) for a full-volley expiry); the count makes it O(1) with
-		// identical hide semantics. Maintained at the two assignment sites
-		// (frame transition in write_trail_from_global, release in
-		// hide_trail_instances) and reset wherever bullet_shard is.
+		// identical hide semantics. Maintained in write_trail and
+		// leave_trail_shard and reset wherever bullet_shard is.
 		std::vector<int> shard_refcount;
 		std::vector<double> phase;
+		bool own_phases = false; // random_start_frame: else every phase is 0
 		std::vector<uint8_t> bullet_on;
 		std::vector<int> bullet_shard;
 		// Last local transform written per bullet (MultiMesh instance
@@ -989,21 +1005,23 @@ public:
 		// edit) or the volley starts a new life, whiten_trail_tints() puts
 		// every shard back to white once.
 		bool tinted = false;
-
-		// Cached shard MultiMesh (falls back to the shard when the cache is
-		// short). Raw pointer on purpose: returning a Ref by value costs a
-		// reference()/unreference() engine call pair per bullet per tick on
-		// the trail write path. The shard keeps its MultiMesh, so the
-		// pointer stays valid.
-		_ALWAYS_INLINE_ MultiMesh *shard_multimesh(int shard_index) const {
-			if (shard_index >= 0 && shard_index < (int)shard_multimeshes.size() && shard_multimeshes[shard_index].is_valid()) {
-				return shard_multimeshes[shard_index].ptr();
-			}
-			const FXShard2D *shard = shards[shard_index].get();
-			return shard != nullptr ? shard->multimesh.ptr() : nullptr;
-		}
 	};
 	std::vector<FXTrailBake> fx_trail_bakes;
+	bool trails_changed = false; // some TrailFloats2D holds more than Godot was given
+	// The way a bullet faced when its trail was written last, compared bit by
+	// bit: a new one starts at NaN, which is what a NaN facing gives as well.
+	struct TrailFacing2D {
+		Vector2 axis = Vector2(std::numeric_limits<real_t>::quiet_NaN(), 0);
+		real_t cosine = std::numeric_limits<real_t>::quiet_NaN();
+		real_t sine = std::numeric_limits<real_t>::quiet_NaN();
+		_ALWAYS_INLINE_ bool is_of(const Vector2 &other) const { return std::memcmp(&axis, &other, sizeof(Vector2)) == 0; }
+		_ALWAYS_INLINE_ void set(const Vector2 &p_axis, real_t angle) {
+			axis = p_axis;
+			cosine = Math::cos(angle);
+			sine = Math::sin(angle);
+		}
+	};
+	std::vector<TrailFacing2D> trail_facings; // sized by the first trail write
 
 	// Layer list retained from the last reseed (spawn/enable/live set), used
 	// to route trigger events to the factory one-shot bakes.
@@ -1039,23 +1057,29 @@ public:
 	void fx_soft_reset_trail_layers();
 	_NO_INLINE_ void whiten_trail_tints(FXTrailBake &bake);
 
-	// Hot trail write for one bullet: picks the frame from the volley clock
-	// plus the bullet's random phase, composes the follow transform, moves
-	// shards when the frame changes. Called from both move_bullets loops
-	// after the instance transform is final, and from enable_bullet wakes.
-	// Runs no user code (shards are canvas items).
-	_ALWAYS_INLINE_ void write_trail_instances(int bullet_index);
-
-	// Core trail write from an explicit global pose (physics cache above,
-	// lerped pose from the interpolation pass below). Frame, shard routing
-	// and per-instance ramp sampling live here so both paths stay identical.
-	_ALWAYS_INLINE_ void write_trail_from_global(int bullet_index, const Transform2D &bullet_transf);
-
-	// Hides one bullet across every trail shard (disable path). Retires a
-	// shard's visibility when nothing tracks it anymore, so a fully
-	// hidden trail costs zero draw calls (empty shards must not stay
-	// visible). The next write re-shows it.
-	_ALWAYS_INLINE_ void hide_trail_instances(int bullet_index);
+	// ---- Trail drawing (bullet_volley2d_trails.cpp) ----
+	// Runs no user code (shards are canvas items). Every trail is written into
+	// its shard's TrailFloats2D and uploaded once for everything that changed,
+	// like the bullets themselves: never one instance at a time.
+	struct TrailLook2D;
+	struct TrailMoment2D;
+	TrailLook2D trail_look_of(const FXTrailBake &bake) const;
+	TrailMoment2D trail_moment_of(const FXTrailBake &bake, const TrailLook2D &look, double phase) const;
+	void write_trail(FXTrailBake &bake, const TrailLook2D &look, const TrailMoment2D &moment, int bullet_index, const Transform2D &pose);
+	// The trails of all these bullets: at their poses of this tick, or
+	// (fraction >= 0) between the last tick and this one. The caller uploads.
+	void write_trails(const std::vector<int> &bullets, double fraction = -1.0);
+	// One bullet moved, woken or toggled between two passes.
+	void write_trail_instances(int bullet_index);
+	// Hides one bullet across every trail shard (disable path).
+	void hide_trail_instances(int bullet_index);
+	void leave_trail_shard(FXTrailBake &bake, int bullet_index);
+	void ready_trail_facings();
+	void recolor_trails(bool linear);
+	void queue_trail_upload(); // see queue_upload
+	void upload_trails();
+	// One hidden shard per frame of bake.anim, all places empty and white.
+	void build_trail_shards(FXTrailBake &bake);
 
 	// Rebuilds trail shards from a layer list (spawn/enable/live set).
 	// One-shot layers in the same list register at the factory instead.

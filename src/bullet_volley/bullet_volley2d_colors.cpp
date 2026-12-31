@@ -11,13 +11,6 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
-static void write_color2d(float *at, const Color &c) {
-	at[0] = c.r;
-	at[1] = c.g;
-	at[2] = c.b;
-	at[3] = c.a;
-}
-
 // `w`: the start of the batch buffer.
 void BulletVolley2D::write_bullet_color(float *w, int bullet_index, const Color &color) {
 	if (colors_are_linear) {
@@ -42,14 +35,7 @@ void BulletVolley2D::follow_color_space() {
 			upload_drawing(); // now: the frame is about to be drawn
 		}
 	}
-	for (FXTrailBake &bake : fx_trail_bakes) {
-		for (size_t i = 0; bake.tinted && i < bake.bullet_shard.size() && i < bake.bullet_trail_tint.size(); ++i) {
-			const int shard = bake.bullet_shard[i];
-			if (shard >= 0 && shard < (int)bake.shards.size() && bake.shards[(size_t)shard] != nullptr) {
-				bake.shard_multimesh(shard)->set_instance_color((int)i, instance_color2d(bake.bullet_trail_tint[i], linear));
-			}
-		}
-	}
+	recolor_trails(linear);
 }
 
 void BulletVolley2D::set_up_instance_format(bool use_colors, bool use_look) {

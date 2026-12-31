@@ -137,6 +137,37 @@ _ALWAYS_INLINE_ Transform2D BulletVolley2D::to_local_for_multimesh(const Transfo
 	return converted_pose_safe2d(local) ? local : global_transf;
 }
 
+_ALWAYS_INLINE_ Transform2D BulletVolley2D::get_interpolated_transform(const Transform2D &curr_transf, const Transform2D &prev_transf, double fraction) {
+	// Fast path: an unchanged basis (no spin/steer this tick - most
+	// bullets) only needs the origin lerped. Exact, and skips 2 atan2,
+	// ~6 sqrt and a sincos per bullet per rendered frame.
+	if (curr_transf.columns[0] == prev_transf.columns[0] && curr_transf.columns[1] == prev_transf.columns[1]) {
+		Transform2D out = curr_transf;
+		out.columns[2] = prev_transf.columns[2].lerp(curr_transf.columns[2], fraction);
+		return out;
+	}
+	Transform2D turned;
+	if (blend_small_turn2d(prev_transf, curr_transf, (real_t)fraction, turned)) {
+		return turned; // a spinning or steering bullet: seven times cheaper than below
+	}
+	// Interpolate position
+	Vector2 prev_pos = prev_transf.get_origin();
+	Vector2 curr_pos = curr_transf.get_origin();
+	Vector2 interpolated_pos = prev_pos.lerp(curr_pos, fraction);
+
+	// Interpolate rotation
+	double prev_rot = prev_transf.get_rotation();
+	double curr_rot = curr_transf.get_rotation();
+	double interpolated_rot = godot::Math::lerp_angle(prev_rot, curr_rot, fraction);
+
+	// Preserve scale (lerped): the old Transform2D(rot, pos) form reset
+	// scaled bullets to scale 1 every interpolated frame (flicker).
+	Vector2 interpolated_scale = prev_transf.get_scale().lerp(curr_transf.get_scale(), fraction);
+	Transform2D out(interpolated_rot, interpolated_pos);
+	out.set_scale(interpolated_scale);
+	return out;
+}
+
 _ALWAYS_INLINE_ void BulletVolley2D::update_bullet_previous_transform_for_interpolation(int bullet_index) {
 	if (!bullet_factory || !bullet_factory->use_physics_interpolation) {
 		return;
@@ -250,181 +281,6 @@ _ALWAYS_INLINE_ void BulletVolley2D::mark_collision_queued(int bullet_index, int
 			return;
 		}
 		idx = (idx + 1) & collision_dedup_slot_mask;
-	}
-}
-
-_ALWAYS_INLINE_ void BulletVolley2D::write_trail_instances(int bullet_index) {
-	if (fx_trail_bakes.empty()) {
-		return;
-	}
-	if (bullet_index < 0 || bullet_index >= amount_bullets) {
-		return;
-	}
-	if (bullet_index >= (int)all_cached_instance_transforms.size()) {
-		return;
-	}
-	if (!all_bullets_enabled_set.contains(bullet_index)) {
-		return;
-	}
-	write_trail_from_global(bullet_index, all_cached_instance_transforms[bullet_index]);
-}
-
-_ALWAYS_INLINE_ void BulletVolley2D::write_trail_from_global(int bullet_index, const Transform2D &bullet_transf) {
-	if (bullet_index < 0 || bullet_index >= amount_bullets) {
-		return;
-	}
-	if (!bullet_transf.get_origin().is_finite() || !Math::is_finite(bullet_transf.get_rotation())) {
-		return;
-	}
-	// Shards are canvas items: showing and hiding them runs no user code.
-	for (auto &bake : fx_trail_bakes) {
-		if (bake.layer.is_null() || bake.anim.empty() || bake.shards.empty()) {
-			continue;
-		}
-		if (bullet_index >= (int)bake.bullet_on.size() || bullet_index >= (int)bake.phase.size() || bullet_index >= (int)bake.bullet_shard.size()) {
-			continue;
-		}
-		if (!bake.bullet_on[bullet_index]) {
-			continue;
-		}
-		if (!Math::is_finite(curves_elapsed_time)) {
-			continue;
-		}
-		// The loop phase (0 for a held animation: its first frame shows).
-		double age = 0.0;
-		int frame = 0;
-		const double total = bake.anim.total;
-		if (total > 0.0) {
-			age = curves_elapsed_time + bake.phase[bullet_index];
-			age = age - Math::floor(age / total) * total;
-			// First frame whose end boundary passes age (O(log F)).
-			frame = bake.anim.frame_for_local(age);
-		} else if (!bake.anim.held) {
-			continue;
-		}
-		if (frame < 0 || frame >= (int)bake.shards.size()) {
-			continue;
-		}
-		Transform2D trail_transf(bullet_transf.get_rotation(), bullet_transf.get_origin() + bake.layer->offset.rotated(bullet_transf.get_rotation()));
-		if (bake.layer->scale != Vector2(1, 1) && bake.layer->scale.is_finite()) {
-			trail_transf = trail_transf.scaled_local(bake.layer->scale);
-		}
-		// Static rotation offset plus continuous spin. Spin reads the
-		// unwrapped clock (rotation is periodic, so fposmod keeps it
-		// precise over long sessions); pooled reuse restarts the clock,
-		// hence the spin, with it.
-		double extra_rot = 0.0;
-		if (Math::is_finite(bake.layer->rotation_degrees)) {
-			extra_rot += bake.layer->rotation_degrees * Math::PI / 180.0;
-		}
-		const double raw_age = curves_elapsed_time + bake.phase[bullet_index];
-		if (bake.layer->spin_degrees_per_sec != 0.0 && Math::is_finite(bake.layer->spin_degrees_per_sec) && Math::is_finite(raw_age)) {
-			extra_rot += bake.layer->spin_degrees_per_sec * Math::PI / 180.0 * raw_age;
-		}
-		if (extra_rot != 0.0 && Math::is_finite(extra_rot)) {
-			trail_transf = trail_transf.rotated_local(Math::fposmod(extra_rot, Math::TAU));
-		}
-		const Transform2D local = to_local_for_multimesh(trail_transf);
-		if (!local.get_origin().is_finite()) {
-			continue;
-		}
-		if (bake.bullet_shard[bullet_index] != frame) {
-			const int prev = bake.bullet_shard[bullet_index];
-			if (prev >= 0 && prev < (int)bake.shards.size() && bake.shards[prev] != nullptr) {
-				bake.shard_multimesh(prev)->set_instance_transform_2d(bullet_index, zero_transform);
-				// Leaving shard: hide it now when nobody else rides it
-				// (previously it stayed flagged visible until an
-				// unrelated hide scan happened to notice).
-				if (prev < (int)bake.shard_refcount.size() && bake.shard_refcount[prev] > 0) {
-					if (--bake.shard_refcount[prev] == 0 && prev < (int)bake.shard_visible.size()) {
-						bake.shard_visible[prev] = 0;
-						bake.shards[prev]->set_visible(false);
-					}
-				}
-			}
-			bake.bullet_shard[bullet_index] = frame;
-			if (frame >= 0 && frame < (int)bake.shard_refcount.size()) {
-				++bake.shard_refcount[frame];
-			}
-		}
-		if (bake.shards[frame] == nullptr) {
-			continue;
-		}
-		bake.shard_multimesh(frame)->set_instance_transform_2d(bullet_index, local);
-		if (bullet_index < (int)bake.bullet_trail_transf.size()) {
-			bake.bullet_trail_transf[bullet_index] = local;
-		}
-		// Trail tint: ramp sample when set, plus the layer fade envelope
-		// when configured. Trails key the envelope off volley age and
-		// remaining lifetime (per-bullet birth is untracked by design):
-		// fade-in covers spawn, fade-out the volley end. Infinite
-		// lifetimes skip fade-out like the volley tick does. Costs one
-		// color write per bullet per tick, so it runs only when a fade
-		// is actually configured.
-		const bool trail_has_fade = (bake.layer->fade_in_sec > 0.0 || bake.layer->fade_out_sec > 0.0) && Math::is_finite(curves_elapsed_time);
-		if (bake.layer->color_ramp.is_valid() || trail_has_fade) {
-			Color tint(1, 1, 1, 1);
-			if (bake.layer->color_ramp.is_valid()) {
-				const Color sampled = bake.layer->color_ramp->sample(total > 0.0 ? (float)(age / total) : 0.0f);
-				// A NaN/Inf ramp point would land in the instance color (and
-				// the renderer): the white base stands instead.
-				if (color_is_finite2d(sampled)) {
-					tint = sampled;
-				}
-			}
-			if (trail_has_fade) {
-				double alpha = 1.0;
-				if (bake.layer->fade_in_sec > 0.0 && curves_elapsed_time < bake.layer->fade_in_sec) {
-					alpha = curves_elapsed_time / bake.layer->fade_in_sec;
-				}
-				if (!is_life_time_infinite && bake.layer->fade_out_sec > 0.0 && Math::is_finite(current_life_time) && current_life_time < bake.layer->fade_out_sec) {
-					const double out_alpha = current_life_time / bake.layer->fade_out_sec;
-					if (out_alpha < alpha) {
-						alpha = out_alpha;
-					}
-				}
-				tint.a *= (float)Math::clamp(alpha, 0.0, 1.0);
-			}
-			bake.shard_multimesh(frame)->set_instance_color(bullet_index, instance_color2d(tint, bullet_factory != nullptr && bullet_factory->linear_colors));
-			if (bullet_index < (int)bake.bullet_trail_tint.size()) {
-				bake.bullet_trail_tint[bullet_index] = tint;
-			}
-			bake.tinted = true;
-		} else if (bake.tinted) {
-			whiten_trail_tints(bake); // the ramp and fade were switched off: plain instances again
-		}
-		if (frame >= (int)bake.shard_visible.size() || !bake.shard_visible[frame]) {
-			if (frame < (int)bake.shard_visible.size()) {
-				bake.shard_visible[frame] = 1;
-			}
-			bake.shards[frame]->set_visible(true);
-		}
-	}
-}
-
-_ALWAYS_INLINE_ void BulletVolley2D::hide_trail_instances(int bullet_index) {
-	if (fx_trail_bakes.empty() || bullet_index < 0 || bullet_index >= amount_bullets) {
-		return;
-	}
-	for (auto &bake : fx_trail_bakes) {
-		if (bullet_index < 0 || bullet_index >= (int)bake.bullet_shard.size()) {
-			continue;
-		}
-		const int prev = bake.bullet_shard[bullet_index];
-		if (prev >= 0 && prev < (int)bake.shards.size() && bake.shards[prev] != nullptr) {
-			bake.shard_multimesh(prev)->set_instance_transform_2d(bullet_index, zero_transform);
-		}
-		bake.bullet_shard[bullet_index] = -1;
-		// O(1) hide decision via the live-bullet count (same semantics as
-		// the old full-slot scan: hide exactly when nobody rides it).
-		if (prev >= 0 && prev < (int)bake.shard_refcount.size() && bake.shard_refcount[prev] > 0) {
-			if (--bake.shard_refcount[prev] == 0 && prev < (int)bake.shard_visible.size()) {
-				bake.shard_visible[prev] = 0;
-				if (prev < (int)bake.shards.size() && bake.shards[prev] != nullptr) {
-					bake.shards[prev]->set_visible(false);
-				}
-			}
-		}
 	}
 }
 

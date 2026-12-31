@@ -31,8 +31,8 @@ BulletVolley2D::FXLayerSnapshot BulletVolley2D::fx_snapshot_layer(const Ref<Effe
 
 // Bakes one trail layer's frames and builds one shard per frame (canvas
 // items under the volley's item: pooling hides them, relative z tracks the
-// volley, building and showing them runs no user code). Shard textures never change, so per-tick
-// work is a single instance write into the current frame's shard.
+// volley, building and showing them runs no user code). Shard textures never
+// change: a trail moves to the shard of its current frame.
 void BulletVolley2D::fx_rebuild_trail_layers(const TypedArray<EffectLayerData2D> &layers) {
 	// Dropping the previous trail bakes drops their layer Refs: the last one
 	// destroys a script layer whose NOTIFICATION_PREDELETE is user code that
@@ -60,17 +60,10 @@ void BulletVolley2D::fx_rebuild_trail_layers(const TypedArray<EffectLayerData2D>
 		}
 		bake.layer = layer;
 		bake.layer_index = li;
-		// Shards are canvas items: building them runs no user code.
-		for (size_t f = 0; f < bake.anim.frames.size(); ++f) {
-			const Ref<Texture2D> &frame = bake.anim.frames[f];
-			std::unique_ptr<FXShard2D> shard = BulletFactory2D::fx_create_shard(this, frame, BulletFactory2D::fx_quad_size_for_texture(frame), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, amount_bullets, true);
-			bake.shard_multimeshes.push_back(shard->get_multimesh());
-			bake.shards.push_back(std::move(shard));
-		}
-		bake.shard_visible.assign(bake.shards.size(), 0);
-		bake.shard_refcount.assign(bake.shards.size(), 0);
+		build_trail_shards(bake);
 		bake.phase.assign(amount_bullets, 0.0);
-		if (layer->random_start_frame && bake.anim.total > 0.0) {
+		bake.own_phases = layer->random_start_frame && bake.anim.total > 0.0;
+		if (bake.own_phases) {
 			for (int i = 0; i < amount_bullets; ++i) {
 				bake.phase[i] = (double)CosmeticRng2D::randf_range(0.0f, (float)bake.anim.total);
 			}
@@ -130,20 +123,23 @@ bool BulletVolley2D::fx_layers_match_seeded(const TypedArray<EffectLayerData2D> 
 	return true;
 }
 
-void BulletVolley2D::whiten_trail_tints(FXTrailBake &bake) {
-	const Color white(1, 1, 1, 1);
-	for (size_t s = 0; s < bake.shards.size(); ++s) {
-		MultiMesh *mm = bake.shards[s] != nullptr ? bake.shard_multimesh((int)s) : nullptr;
-		if (mm == nullptr) {
-			continue;
-		}
-		const int count = mm->get_instance_count();
-		for (int i = 0; i < count; ++i) {
-			mm->set_instance_color(i, white);
-		}
+void BulletVolley2D::build_trail_shards(FXTrailBake &bake) {
+	// Shards are canvas items: building them runs no user code.
+	const EffectLayerData2D &layer = *bake.layer.ptr();
+	PackedFloat32Array empty;
+	empty.resize((int64_t)amount_bullets * TrailFloats2D::STRIDE); // zeros
+	float *w = empty.ptrw();
+	for (int i = 0; i < amount_bullets; ++i) {
+		write_color2d(w + i * TrailFloats2D::STRIDE + 8, Color(1, 1, 1, 1));
 	}
-	bake.bullet_trail_tint.assign(bake.bullet_trail_tint.size(), white);
-	bake.tinted = false;
+	for (const Ref<Texture2D> &frame : bake.anim.frames) {
+		bake.shards.push_back(BulletFactory2D::fx_create_shard(this, frame, BulletFactory2D::fx_quad_size_for_texture(frame), layer.material, layer.self_modulate, layer.z_index, layer.z_as_relative, layer.visibility_layer, layer.light_mask, amount_bullets, true, false));
+		TrailFloats2D floats;
+		floats.array = empty;
+		bake.floats.push_back(std::move(floats));
+	}
+	bake.shard_visible.assign(bake.shards.size(), 0);
+	bake.shard_refcount.assign(bake.shards.size(), 0);
 }
 
 void BulletVolley2D::fx_soft_reset_trail_layers() {
@@ -153,25 +149,15 @@ void BulletVolley2D::fx_soft_reset_trail_layers() {
 			whiten_trail_tints(bake); // a new life starts from plain instances (the shards are reused)
 		}
 		for (int i = 0; i < (int)bake.bullet_shard.size(); ++i) {
-			const int shard_index = bake.bullet_shard[i];
-			if (shard_index >= 0 && shard_index < (int)bake.shards.size() && bake.shards[shard_index] != nullptr) {
-				bake.shard_multimesh(shard_index)->set_instance_transform_2d(i, zero_transform);
-			}
+			leave_trail_shard(bake, i); // the last one hides the shard
 		}
-		for (size_t s = 0; s < bake.shards.size(); ++s) {
-			FXShard2D *shard = bake.shards[s].get();
-			if (shard != nullptr && s < bake.shard_visible.size() && bake.shard_visible[s]) {
-				shard->set_visible(false);
-			}
-		}
-		bake.shard_visible.assign(bake.shards.size(), 0);
-		bake.shard_refcount.assign(bake.shards.size(), 0);
-		bake.bullet_shard.assign(amount_bullets, -1);
+		trails_changed = true;
 		bake.bullet_on.assign(amount_bullets, 1);
 		bake.bullet_trail_transf.assign(amount_bullets, Transform2D());
 		bake.bullet_trail_tint.assign(amount_bullets, Color(1, 1, 1, 1));
 		bake.phase.assign(amount_bullets, 0.0);
-		if (bake.layer->random_start_frame && bake.anim.total > 0.0) {
+		bake.own_phases = bake.layer->random_start_frame && bake.anim.total > 0.0;
+		if (bake.own_phases) {
 			for (int i = 0; i < amount_bullets; ++i) {
 				bake.phase[i] = (double)CosmeticRng2D::randf_range(0.0f, (float)bake.anim.total);
 			}
@@ -369,7 +355,7 @@ bool BulletVolley2D::play_effect_animation(int layer_index, const StringName &an
 			// the new animation and bookkeeping in place.
 			FXTrailBake &bake = fx_trail_bakes[b];
 			bake.shards.clear();
-			bake.shard_multimeshes.clear();
+			bake.floats.clear();
 			bake.shard_visible.clear();
 			bake.shard_refcount.clear();
 			bake.anim = std::move(baked);
@@ -384,17 +370,7 @@ bool BulletVolley2D::play_effect_animation(int layer_index, const StringName &an
 				bake.bullet_on.assign(amount_bullets, 1);
 			}
 		}
-		// Shards are canvas items: building them runs no user code.
-		FXTrailBake &live = fx_trail_bakes[b];
-		const Ref<EffectLayerData2D> &layer = live.layer;
-		for (size_t f = 0; f < live.anim.frames.size(); ++f) {
-			const Ref<Texture2D> &frame = live.anim.frames[f];
-			std::unique_ptr<FXShard2D> shard = BulletFactory2D::fx_create_shard(this, frame, BulletFactory2D::fx_quad_size_for_texture(frame), layer->material, layer->self_modulate, layer->z_index, layer->z_as_relative, layer->visibility_layer, layer->light_mask, amount_bullets, true);
-			live.shard_multimeshes.push_back(shard->get_multimesh());
-			live.shards.push_back(std::move(shard));
-		}
-		live.shard_visible.assign(live.shards.size(), 0);
-		live.shard_refcount.assign(live.shards.size(), 0);
+		build_trail_shards(fx_trail_bakes[b]);
 		return true;
 	}
 	return false;

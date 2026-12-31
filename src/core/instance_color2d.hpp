@@ -24,4 +24,11 @@ inline godot::Color instance_color2d(const godot::Color &color, bool linear) {
 	return linear ? color.srgb_to_linear() : color;
 }
 
+inline void write_color2d(float *at, const godot::Color &c) {
+	at[0] = c.r;
+	at[1] = c.g;
+	at[2] = c.b;
+	at[3] = c.a;
+}
+
 } // namespace BlastBullets2D

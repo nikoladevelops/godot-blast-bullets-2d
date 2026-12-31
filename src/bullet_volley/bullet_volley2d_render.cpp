@@ -45,6 +45,10 @@ void BulletVolley2D::hide_bullet(int bullet_index) {
 
 void BulletVolley2D::queue_upload() {
 	drawing_changed = true;
+	queue_drawing();
+}
+
+void BulletVolley2D::queue_drawing() {
 	if (upload_queued) {
 		return;
 	}
@@ -60,6 +64,9 @@ void BulletVolley2D::upload_queued_drawing() {
 	// A hidden volley (drained, pooled) waits for its wake or its next life.
 	if (drawing_changed && is_active && multi.is_valid() && multi->get_instance_count() == amount_bullets) {
 		upload_drawing();
+	}
+	if (trails_changed && is_active) {
+		upload_trails();
 	}
 }
 
@@ -146,15 +153,9 @@ void BulletVolley2D::interpolate_bullet_visuals(double fraction_override) {
 	// physics tick, so trails never lag the rendered bullets by a step).
 	// Frame routing still keys off the physics clock (discrete, no lerp
 	// needed); one-shot shards are static and need nothing here.
-	if (!fx_trail_bakes.empty() && (int)all_cached_instance_transforms.size() == amount_bullets && (int)all_previous_instance_transf.size() == amount_bullets) {
-		NodeInverseScope trail_inverse_scope(this);
-		for (int i : active) {
-			if (i < 0 || i >= amount_bullets || !all_bullets_enabled_set.contains(i)) {
-				continue;
-			}
-			const Transform2D lerped_global = get_interpolated_transform(all_cached_instance_transforms[i], all_previous_instance_transf[i], fraction);
-			write_trail_from_global(i, lerped_global);
-		}
+	write_trails(active, fraction);
+	if (trails_changed) {
+		upload_trails();
 	}
 }
 
@@ -195,37 +196,6 @@ void BulletVolley2D::update_all_previous_transforms_for_interpolation() {
 	if (given_attachments) { // attaching one notes its own first pose
 		std::copy_n(attachment_transforms.begin(), amount_bullets, all_previous_attachment_transf.begin());
 	}
-}
-
-_ALWAYS_INLINE_ Transform2D BulletVolley2D::get_interpolated_transform(const Transform2D &curr_transf, const Transform2D &prev_transf, double fraction) {
-	// Fast path: an unchanged basis (no spin/steer this tick - most
-	// bullets) only needs the origin lerped. Exact, and skips 2 atan2,
-	// ~6 sqrt and a sincos per bullet per rendered frame.
-	if (curr_transf.columns[0] == prev_transf.columns[0] && curr_transf.columns[1] == prev_transf.columns[1]) {
-		Transform2D out = curr_transf;
-		out.columns[2] = prev_transf.columns[2].lerp(curr_transf.columns[2], fraction);
-		return out;
-	}
-	Transform2D turned;
-	if (blend_small_turn2d(prev_transf, curr_transf, (real_t)fraction, turned)) {
-		return turned; // a spinning or steering bullet: seven times cheaper than below
-	}
-	// Interpolate position
-	Vector2 prev_pos = prev_transf.get_origin();
-	Vector2 curr_pos = curr_transf.get_origin();
-	Vector2 interpolated_pos = prev_pos.lerp(curr_pos, fraction);
-
-	// Interpolate rotation
-	double prev_rot = prev_transf.get_rotation();
-	double curr_rot = curr_transf.get_rotation();
-	double interpolated_rot = godot::Math::lerp_angle(prev_rot, curr_rot, fraction);
-
-	// Preserve scale (lerped): the old Transform2D(rot, pos) form reset
-	// scaled bullets to scale 1 every interpolated frame (flicker).
-	Vector2 interpolated_scale = prev_transf.get_scale().lerp(curr_transf.get_scale(), fraction);
-	Transform2D out(interpolated_rot, interpolated_pos);
-	out.set_scale(interpolated_scale);
-	return out;
 }
 
 // The same blend the render pass draws with, whatever the order of the nodes

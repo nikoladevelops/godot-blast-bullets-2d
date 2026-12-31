@@ -138,7 +138,7 @@ Vector2 BulletFactory2D::fx_quad_size_for_texture(const Ref<Texture2D> &tex) {
 	return frame_draw_size2d(tex, Vector2(32, 32));
 }
 
-std::unique_ptr<FXShard2D> BulletFactory2D::fx_create_shard(CanvasItem *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors) {
+std::unique_ptr<FXShard2D> BulletFactory2D::fx_create_shard(CanvasItem *parent, const Ref<Texture2D> &tex, const Vector2 &quad_size, const Ref<Material> &mat, const Color &col, int z, bool z_rel, int vis, int light, int instance_count, bool with_colors, bool fill) {
 	Ref<MultiMesh> mm;
 	mm.instantiate();
 	mm->set_transform_format(MultiMesh::TRANSFORM_2D);
@@ -149,7 +149,7 @@ std::unique_ptr<FXShard2D> BulletFactory2D::fx_create_shard(CanvasItem *parent, 
 	// Same never-cull box as the bullet volleys: effects live all over the level.
 	mm->set_custom_aabb(never_culled_aabb2d());
 	mm->set_instance_count(Math::max(1, instance_count));
-	for (int i = 0; i < mm->get_instance_count(); ++i) {
+	for (int i = 0; fill && i < mm->get_instance_count(); ++i) {
 		mm->set_instance_transform_2d(i, FX_HIDDEN_TRANSF);
 		if (with_colors) {
 			mm->set_instance_color(i, Color(1, 1, 1, 1));
