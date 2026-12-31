@@ -138,9 +138,9 @@ src/
   site goes through
   `run_user_code2d` (or the guards); `integration/test_user_code_scope.gd`
   and `test_release_free_matrix` prove every channel
-  (`BulletFactory2D.debug_in_user_code_scope()`). The depth is a plain
-  global in a .cpp (an inline function's static would be a GNU unique
-  symbol).
+  (`BulletFactory2D.debug_in_user_code_scope()`). The depth counts
+  per thread, in a .cpp (an inline function's static would be a GNU unique
+  symbol; macOS uses a pthread key, §14).
 - R2, free() inside the scope acts like queue_free(): every plugin class's
   PREDELETE (factory, volley, laser, both spawners, attachment) refuses a
   free while the depth is > 0 and queues it (Godot detaches the node). The

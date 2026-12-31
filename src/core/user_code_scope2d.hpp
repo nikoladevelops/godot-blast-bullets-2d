@@ -20,16 +20,13 @@ namespace BlastBullets2D {
 // The depth lives in user_code_scope2d.cpp: a static in an inline function
 // would be a GNU unique symbol, which pins the library (AGENTS.md §14, Orphan
 // StringName leaks), and an extern thread_local goes through a wrapper.
-int &user_code_depth_of_thread2d();
-
-inline int user_code_depth2d() {
-	return user_code_depth_of_thread2d();
-}
+int user_code_depth2d();
+void change_user_code_depth2d(int by);
 
 class UserCodeScope2D {
 public:
-	UserCodeScope2D() { ++user_code_depth_of_thread2d(); }
-	~UserCodeScope2D() { --user_code_depth_of_thread2d(); }
+	UserCodeScope2D() { change_user_code_depth2d(1); }
+	~UserCodeScope2D() { change_user_code_depth2d(-1); }
 	UserCodeScope2D(const UserCodeScope2D &) = delete;
 	UserCodeScope2D &operator=(const UserCodeScope2D &) = delete;
 };

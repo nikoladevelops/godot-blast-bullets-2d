@@ -121,6 +121,7 @@ def setup_build_environment(env: Any, opts: Any) -> bool:
     _use_linux_arm32_cross_compiler(env)
     fast = _use_fast_linker(env)
     _hide_static_libstdcpp_symbols(env)
+    _let_macos_unload_the_library(env)
     return fast
 
 
@@ -186,6 +187,18 @@ def _hide_static_libstdcpp_symbols(env: Any) -> None:
         # Decided per command: godot-cpp picks the compiler (use_llvm) after this.
         gcc_only = "${'' if 'clang' in str(CXX) else '-fno-gnu-unique'}"
         env.Append(CXXFLAGS=[gcc_only], LINKFLAGS=["-Wl,--exclude-libs,ALL", gcc_only])
+
+
+def _let_macos_unload_the_library(env: Any) -> None:
+    """macOS: dlclose keeps a library that has a thread_local for ever, so its statics outlive
+    Godot's StringName table and every exit reports Orphan StringName leaks. godot-cpp has one
+    unless it is built for hot reload (wrapped.hpp), which on macOS changes nothing else for a
+    library with reloadable = false. Our own code: no thread_local on macOS (portability check)."""
+    from SCons.Script import ARGUMENTS
+
+    platform = ARGUMENTS.get("platform", ARGUMENTS.get("p", ""))
+    if platform == "macos" or (platform == "" and sys.platform == "darwin"):
+        env["use_hot_reload"] = True
 
 
 def get_library_filename(env: Any, libname: str, precision: str) -> str:

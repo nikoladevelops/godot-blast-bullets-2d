@@ -25,6 +25,8 @@ Five checks over src/ (needs compile_commands.json: run a debug build first):
 6. An object declared in a loop and returned from an `if` in it: MSVC builds it in the
    place of the return value (NRVO) and forgets its destructor in every pass that does
    not return, so a Ref or String leaks per pass. Declare it before the loop.
+7. thread_local outside of core/user_code_scope2d.cpp: macOS never unloads a library that
+   has one (every StringName of ours leaks at exit). That file shows what to write instead.
 
 godot-cpp's own macros (GDVIRTUAL_*) are skipped: godot-cpp supports MSVC.
 """
@@ -236,6 +238,15 @@ def check_unique_symbols(findings):
 PLAIN_TYPES = {"return", "auto", "bool", "int", "float", "double", "size_t", "int32_t", "uint32_t", "int64_t", "uint64_t"}
 
 
+def check_thread_locals(findings):
+    for path in source_files():
+        name = os.path.relpath(path, REPO_ROOT)
+        with open(path, errors="replace") as f:
+            for i, line in enumerate(f, 1):
+                if re.search(r"\bthread_local\b", line.split("//")[0]) and not name.endswith("user_code_scope2d.cpp"):
+                    findings.append(f"{name}:{i}: macOS never unloads a library with a thread_local (leaks at exit): see core/user_code_scope2d.cpp")
+
+
 def indent(line):
     return len(line) - len(line.lstrip("\t"))
 
@@ -333,6 +344,7 @@ def main():
     check_lambda_constants(findings)
     check_unique_symbols(findings)
     check_returned_from_loops(findings)
+    check_thread_locals(findings)
     check_compiler(findings)
     for f in findings:
         print(f)
