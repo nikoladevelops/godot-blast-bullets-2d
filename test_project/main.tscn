@@ -232,7 +232,7 @@ scene = "res://examples/12_bounce_and_sound.tscn"
 [node name="PatternGallery" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=207542868 instance=ExtResource("7_efxa6")]
 layout_mode = 2
 title = "13  Pattern gallery"
-about = "Every pattern source, one after another."
+about = "Every shape pattern, one after another."
 scene = "res://examples/13_pattern_gallery.tscn"
 
 [node name="CurvesAndWobble" parent="Menu/Margin/Column/Scroll/Sections/Examples" unique_id=965073917 instance=ExtResource("7_efxa6")]

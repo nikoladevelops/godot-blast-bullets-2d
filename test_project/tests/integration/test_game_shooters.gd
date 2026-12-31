@@ -353,3 +353,13 @@ func test_the_props_at_the_edge_move_with_the_ground(path: String = use_paramete
 	for prop: Node in props.get_children():
 		assert_false(prop.is_physics_interpolated(), "%s is moved in _process" % prop.name)
 	await _end(game)
+
+
+func test_the_title_card_names_the_bosses_that_come() -> void:
+	var game := await _play(RUNNER)
+	var card := _texts(game.get_node("HUD/TitleCard")).to_lower()
+	for boss: String in RUNNER_BOSSES:
+		assert_string_contains(card, boss)
+	for boss: String in STARFALL_BOSSES:
+		assert_false(card.contains(boss), "%s belongs to the other game" % boss)
+	await _end(game)

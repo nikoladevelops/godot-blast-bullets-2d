@@ -59,7 +59,7 @@ enemy_parent = NodePath("../Enemies")
 [node name="TitleCard" parent="HUD" unique_id=1502339277 instance=ExtResource("card_scene")]
 title = "VOID RUNNER"
 body = "Formations sweep in along their paths. Shoot the amber carriers:
-they drop power-ups that upgrade your guns. A warden waits halfway, a sovereign at the end."
+they drop power-ups that upgrade your guns. A gatekeeper waits halfway, a dreadnought at the end."
 
 [node name="PauseMenu" parent="." unique_id=1609456349 node_paths=PackedStringArray("game") instance=ExtResource("pause_scene")]
 game = NodePath("..")
