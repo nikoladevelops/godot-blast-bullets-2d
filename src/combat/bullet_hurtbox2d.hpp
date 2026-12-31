@@ -118,6 +118,7 @@ public:
 	void set_health(double value); // no signal of a hit; 0 kills
 	bool is_dead() const { return dead; }
 	bool is_invulnerable() const { return invulnerable_left > 0.0; }
+	double get_invulnerable_left() const { return invulnerable_left; } // seconds
 	// Nothing hits it for that long (statuses go on).
 	void make_invulnerable(double duration_sec);
 	// What it really took. `source`: whoever did it, or null.

@@ -236,7 +236,8 @@ bool BulletPlayer2D::run_character(double delta, double slowed) {
 	}
 	BulletCharacter2D::run_character(delta, slowed);
 	blink_time = is_invulnerable() ? blink_time + delta : 0;
-	const bool hide = settings.blink && std::fmod(blink_time, 0.16) >= 0.08;
+	// No last blink that the end would cut short: gone for a single frame looks like a fault.
+	const bool hide = settings.blink && std::fmod(blink_time, 0.16) >= 0.08 && (blink_hidden || get_invulnerable_left() >= 0.08);
 	if (hide != blink_hidden) {
 		blink_hidden = hide;
 		queue_redraw();
