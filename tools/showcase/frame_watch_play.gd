@@ -49,6 +49,11 @@ func step(tree: SceneTree, scene: Node, tick: int) -> void:
 	elif not _events.is_empty():
 		for i in (_dice.randi_range(1, 5) if rude else 1):
 			_send(_events[_dice.randi() % _events.size()], true)
+	if rude and _dice.randf() < 0.1:
+		var touch := InputEventScreenTouch.new()
+		touch.index = _dice.randi() % 3
+		touch.position = Vector2(_dice.randf(), _dice.randf()) * root_size(tree)
+		_send(touch, true)
 	if rude and _dice.randf() < 0.06:
 		_abuse(tree, scene, tick)
 

@@ -302,6 +302,7 @@ class Clock:
     def __init__(self, hits):
         self.hits, self.ms, self.samples, self.scene = hits, [], [], ""
         self.starts = 0
+        self.long = {}
 
     def frame(self, head, _body):
         if head["new_scene"]:
@@ -316,8 +317,10 @@ class Clock:
             made = ", ".join(f"{v} {k}" for k, v in sorted(long.pop("new").items(), key=lambda x: -x[1])[:5]) or "no node"
             grown = ", ".join(f"{k} {v:.0f}" for k, v in long.items() if k[0] == "+" and v and k not in ("+memory", "+video"))
             when = "start of " if head["frame"] - self.starts < 10 else ""
-            self.hits.add("long frame", when + self.scene, head["frame"],
-                          f"{head['ms']:.0f} ms (process {long['process']:.0f}, physics {long['physics']:.0f}); made {made}; {grown}")
+            who, text = when + self.scene, f"{head['ms']:.0f} ms at tick {head['tick']} (process {long['process']:.0f}, physics {long['physics']:.0f}); made {made}; {grown}"
+            self.hits.add("long frame", who, head["frame"], "")
+            self.long[who] = sorted([*self.long.get(who, []), (head["ms"], text)], reverse=True)[:4]  # the longest first
+            self.hits.groups["long frame", who]["text"] = " | ".join(x[1] for x in self.long[who])
 
     def finish(self):
         s = self.samples
@@ -420,7 +423,7 @@ def report(args):
         if g["strip"] is not None and len(strips) < 24:
             strips.append((g["strip"], f"{kind}: {who}"))
             mark = f" [{len(strips)}]"
-        out.append(f"{kind:10} {g['count']:4} x {who[:110]}{mark}: {g['text'][:230]} (frame {', '.join(map(str, g['frames'][:4]))})")
+        out.append(f"{kind:10} {g['count']:4} x {who[:110]}{mark}: {g['text'][:420]} (frame {', '.join(map(str, g['frames'][:4]))})")
     if len(out) == 1:
         out.append("nothing found")
     (args.out / "report.txt").write_text("\n".join(out) + "\n")

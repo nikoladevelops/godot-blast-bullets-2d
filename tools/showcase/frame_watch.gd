@@ -244,7 +244,7 @@ func _cut_texts() -> Array:
 			var width := 0.0
 			for line: String in tr(c.get(&"text")).split("\n"):
 				width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size(&"font_size")).x)
-			if width > c.size.x + 2.0:
+			if width > c.size.x + 2.0 and c.get(&"text_overrun_behavior") == TextServer.OVERRUN_NO_TRIMMING: # "..." says it
 				why = "wider than its box"
 		if why == "" and box.intersects(view) and not view.grow(1.0).encloses(box) and not _scrolls(c):
 			why = "over the edge of the screen"
