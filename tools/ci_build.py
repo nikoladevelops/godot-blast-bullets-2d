@@ -28,6 +28,7 @@ import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+OBJECT = re.compile(r"^CacheRetrieve\(((?:godot-cpp|src)/.*?\.(?:os|o|obj))\):\s+(retrieving from .+|.+ not in cache)$")
 CACHE_LINE = re.compile(r"^Cache(?:Retrieve|Push)\(.*?\):\s+(?:retrieving from|pushing to)\s+(\S+)\s*$")
 CACHE_EXISTS = re.compile(r"^CachePush\(.*?\):\s+(\S+) already exists in cache\s*$")
 CACHE_NOISE = re.compile(r"^(?:CacheRetrieve\(.*not in cache|requests: \d+, hits: \d+)")
@@ -61,10 +62,16 @@ class Summary:
         self.tail: list[str] = []
         self.used: set[str] = set()
         self.cache_lines = 0
+        self.objects = {"plugin": [0, 0], "godot-cpp": [0, 0]}
 
     def feed(self, raw: str) -> str | None:
         """Takes one output line; returns what to print now (None: summarized)."""
         line = raw.rstrip("\r\n")
+        request = OBJECT.match(line.replace("\\", "/"))
+        if request:
+            counts = self.objects["plugin" if request[1].startswith("src/") else "godot-cpp"]
+            counts[0] += int(request[2].startswith("retrieving from "))
+            counts[1] += 1
         m = CACHE_LINE.match(line) or CACHE_EXISTS.match(line)
         if m:
             self.used.add(os.path.basename(m.group(1)))
@@ -99,6 +106,8 @@ class Summary:
 
     def report(self, code: int, seconds: float, log: Path) -> list[str]:
         out = [f"{self.files} build steps, {self.retrieved} from the SCons cache, {seconds:.0f} s"]
+        if self.cache_lines:
+            out.append("Object cache hits: " + ", ".join(f"{k} {h}/{n}" for k, (h, n) in self.objects.items()))
         if self.info_hidden:
             out.append(f"({self.info_hidden} more output lines are in {log})")
         if self.warnings:
@@ -238,7 +247,13 @@ def scons_command(a: argparse.Namespace) -> list[str]:
     cmd.append("precision=single")
     if a.platform == "web" and a.threads:
         cmd.append(f"threads={a.threads}")
-    if a.lto and a.lto != "none":
+    if a.platform == "linux" and a.arch == "x86_64" and a.target == "template_debug":
+        cmd.append("compiledb=yes")
+    if a.simulator:
+        if a.platform != "ios":
+            raise ValueError("--simulator requires --platform ios")
+        cmd.append("ios_simulator=yes")
+    if a.lto:
         cmd.append(f"lto={a.lto}")
     if a.platform == "android" and a.ndk:
         cmd.append(f"ndk_version={a.ndk}")
@@ -337,6 +352,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     b.add_argument("--target", default="template_release")
     b.add_argument("--lto", default="none")
     b.add_argument("--threads", default="")
+    b.add_argument("--simulator", action="store_true", help="ios: build the Simulator slice")
     b.add_argument("--emscripten", default="", help="web: fail unless emcc is this version")
     b.add_argument("--ndk", default="", help="android: build with this NDK ($ANDROID_HOME/ndk/<version>)")
     b.add_argument("--log", default="build.log")
