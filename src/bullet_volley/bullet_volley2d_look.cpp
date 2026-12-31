@@ -110,7 +110,9 @@ void BulletVolley2D::look_note_jump(int bullet_index) {
 
 // Reads the look (user code: its script, its signals, its textures) and puts it
 // on: at the end of begin_life or in flight.
-void BulletVolley2D::look_put_on(const Ref<BulletLook2D> &new_look) {
+void BulletVolley2D::look_put_on(const Ref<BulletLook2D> &new_look, const Ref<Mesh> &plain_mesh, const Ref<Material> &plain_material) {
+	const Ref<Mesh> mesh = plain_mesh; // the caller's may be the fields written here
+	const Ref<Material> material = plain_material;
 	std::shared_ptr<LookStage2D> stage;
 	if (new_look.is_valid() && bullet_factory != nullptr && factory_alive()) {
 		stage = bullet_factory->look_stage_for(new_look, cache_texture_rotation_radians);
@@ -146,9 +148,17 @@ void BulletVolley2D::look_put_on(const Ref<BulletLook2D> &new_look) {
 				look_begin_path(look->bullets[(size_t)i]);
 			}
 		}
+		look->plain_mesh = mesh;
+		look->plain_material = material;
 		multi->set_mesh(worn->flight.mesh);
 	} else {
 		look->bullets.clear();
+		look->plain_mesh.unref();
+		look->plain_material.unref();
+	}
+	if (worn == nullptr && mesh.is_valid()) {
+		multi->set_mesh(mesh);
+	} else if (worn == nullptr) {
 		if (owned_quad_mesh.is_null()) {
 			owned_quad_mesh.instantiate();
 		}
@@ -156,14 +166,27 @@ void BulletVolley2D::look_put_on(const Ref<BulletLook2D> &new_look) {
 		multi->set_mesh(owned_quad_mesh);
 	}
 	look_redraw_all();
-	const Ref<Material> drawn_with = worn != nullptr ? Ref<Material>(worn->flight.material) : Ref<Material>();
+	const Ref<Material> drawn_with = worn != nullptr ? Ref<Material>(worn->flight.material) : material;
 	run_user_code2d([&]() { set_material(drawn_with); }); // Godot's property_list_changed
+}
+
+Ref<Mesh> BulletVolley2D::get_plain_mesh() const {
+	const Ref<Mesh> mesh = worn != nullptr ? look->plain_mesh : (multi.is_valid() ? multi->get_mesh() : Ref<Mesh>());
+	return mesh == owned_quad_mesh ? Ref<Mesh>() : mesh;
+}
+
+Ref<Material> BulletVolley2D::get_plain_material() const {
+	return worn != nullptr ? look->plain_material : get_material();
 }
 
 void BulletVolley2D::look_forget() {
 	worn = nullptr;
+	Ref<Mesh> mesh; // drop last: a script's farewell is user code
+	Ref<Material> material;
 	if (look != nullptr) {
 		look->end_paths();
+		std::swap(mesh, look->plain_mesh);
+		std::swap(material, look->plain_material);
 		const std::shared_ptr<LookStage2D> old = std::move(look->stage);
 		look->stage.reset();
 	}
@@ -395,7 +418,7 @@ void BulletVolley2D::set_look(const Ref<BulletLook2D> &new_look) {
 		return; // a `changed` handler of the look ended this life
 	}
 	if (held != get_look()) {
-		look_put_on(held);
+		look_put_on(held, get_plain_mesh(), get_plain_material());
 	}
 }
 

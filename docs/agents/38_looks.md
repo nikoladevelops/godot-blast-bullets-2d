@@ -73,6 +73,10 @@ Rules and facts:
 - A dressed volley's `mesh` and `material` are the look's; the bullet's texture
   is there as `PICTURE_BULLET_TEXTURE`. Without art and size a bullet is as big
   as its hitbox.
+- `set_look(null)` gives the volley's own mesh, material and shader parameters
+  back: `VolleyLook2D::plain_mesh` / `plain_material`, read with
+  `get_plain_mesh()` (null = its own quad, which nobody else may hold: the next
+  life resizes it). Children of a split take them along.
 - Look at it: `tools/showcase/looks.sh` draws every preset in a window and saves the sheets;
   `laser_looks.gd` and `weapons.gd` next to it do it for beams and weapons.
 

@@ -303,7 +303,11 @@ public:
 	Vector2 debug_get_look_path_place(int bullet_index, double sec_ago) const; // as the shader reads it
 	std::unique_ptr<VolleyLook2D> look; // made with the first look
 	LookStage2D *worn = nullptr; // look->stage; null: this life wears none
-	void look_put_on(const Ref<BulletLook2D> &new_look); // dresses the volley (the look was listened to before)
+	// Dresses the volley (the look was listened to before). The mesh and the
+	// material are what it shows without one.
+	void look_put_on(const Ref<BulletLook2D> &new_look, const Ref<Mesh> &plain_mesh, const Ref<Material> &plain_material);
+	Ref<Mesh> get_plain_mesh() const; // null: the volley's own quad, whose size changes with every life
+	Ref<Material> get_plain_material() const;
 	void look_forget(); // pool time
 	void look_redraw_all();
 	void look_begin_bullet(int bullet_index); // fired or woken: its clock starts

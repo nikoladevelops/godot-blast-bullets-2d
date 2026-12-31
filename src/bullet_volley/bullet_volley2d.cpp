@@ -473,7 +473,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	update_all_previous_transforms_for_interpolation();
 	finalize_set_up(
 			data.shared_bullets_custom_data,
-			dressed ? Ref<Material>() : data.material,
+			data.material, // a look replaces it below, its shader parameters stay for set_look(null)
 			data.z_index,
 			data.light_mask,
 			data.visibility_layer,
@@ -496,7 +496,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	seed_motion_features(data);
 	life_released = false;
 	if (dressed) {
-		look_put_on(data.look);
+		look_put_on(data.look, data.mesh, data.material);
 		for (int i = 0; worn != nullptr && i < amount_bullets; ++i) {
 			fire_event(EFFECT_ON_SPAWN, i, all_cached_instance_transforms[(size_t)i]);
 		}

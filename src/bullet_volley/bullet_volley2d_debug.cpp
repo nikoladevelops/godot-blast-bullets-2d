@@ -663,7 +663,7 @@ String BulletVolley2D::debug_check_invariants() const {
 		if (!applied_instance_shader_keys.empty()) {
 			return "pooled volley still holds shader parameter values";
 		}
-		if (worn != nullptr || (look != nullptr && look->stage != nullptr)) {
+		if (worn != nullptr || (look != nullptr && (look->stage != nullptr || look->plain_mesh.is_valid() || look->plain_material.is_valid()))) {
 			return "pooled volley still wears a look";
 		}
 		if (!custom_timers.empty()) {

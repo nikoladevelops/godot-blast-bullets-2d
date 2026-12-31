@@ -2,6 +2,9 @@
 
 #include "look/look_renderer2d.hpp"
 
+#include <godot_cpp/classes/material.hpp>
+#include <godot_cpp/classes/mesh.hpp>
+
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -23,6 +26,9 @@ struct VolleyLook2D {
 	};
 	std::shared_ptr<LookStage2D> stage; // null: this life wears no look
 	std::vector<Bullet> bullets;
+	// What the volley shows without a look. Null: its own quad, no material.
+	Ref<Mesh> plain_mesh;
+	Ref<Material> plain_material;
 	uint32_t path_epoch = 0; // whose paths these are
 	bool turned = false; // a bullet's axes changed in the last tick
 

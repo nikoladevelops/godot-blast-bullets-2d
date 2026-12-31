@@ -494,3 +494,55 @@ func test_absurd_speeds_never_spoil_the_picture(fired_so_fast: bool = use_parame
 		var info := v.debug_get_bullet_look_info(0)
 		assert_almost_eq((info["wake"] as Vector2).length(), 100.0, 5.0, "slow again after %s px/s: its wake is that of its speed" % speed)
 		assert_true(v.debug_get_look_path_place(0, 0.5).is_finite(), "and so is the way it left")
+
+
+## A volley data with a mesh and a shader of its own.
+func _own_picture(look: BulletLook2D) -> BulletVolleyData2D:
+	var d := H.make_volley_data(4, 300.0, 30.0)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3, 5)
+	d.mesh = quad
+	var shader := Shader.new()
+	shader.code = "shader_type canvas_item;\ninstance uniform float glow = 0.0;\nvoid fragment() { COLOR.r += glow; }"
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	d.material = material
+	d.instance_shader_parameters = {"glow": 0.75}
+	d.look = look
+	return d
+
+
+func test_a_look_taken_off_gives_the_own_mesh_and_material_back(fired_in_it = use_parameters([false, true])) -> void:
+	var d := _own_picture(_look() if fired_in_it else null)
+	var v := factory.spawn_volley(d)
+	if not fired_in_it:
+		v.set_look(_look())
+	assert_ne(v.material, d.material, "the look draws")
+	v.set_look(_bodies()) # from one look into another
+	step_factory(2)
+	v.set_look(null)
+	assert_same(v.multimesh.mesh, d.mesh)
+	assert_same(v.material, d.material)
+	assert_eq(v.get_instance_shader_parameter(&"glow"), 0.75)
+	# Again: what comes back is still its own.
+	v.set_look(_look())
+	v.set_look(null)
+	assert_same(v.multimesh.mesh, d.mesh)
+	assert_same(v.material, d.material)
+	expect_no_errors()
+
+
+func test_the_next_life_does_not_get_the_own_picture_of_the_last() -> void:
+	var d := _own_picture(_look())
+	var kept: WeakRef = weakref(d.material)
+	var v := factory.spawn_volley(d)
+	factory.clear_active_bullets()
+	step_factory(2)
+	d = null
+	assert_null(kept.get_ref(), "the pool holds nothing of it")
+	var again := factory.spawn_volley(_data())
+	assert_same(again, v)
+	again.set_look(null)
+	assert_null(again.material)
+	assert_almost_eq((again.multimesh.mesh as QuadMesh).size.abs(), Vector2(32, 20), Vector2(0.01, 0.01))
+	expect_no_errors()

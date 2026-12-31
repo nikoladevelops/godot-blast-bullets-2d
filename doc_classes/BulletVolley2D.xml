@@ -2823,7 +2823,7 @@
 			<return type="void" />
 			<param index="0" name="look" type="BulletLook2D" />
 			<description>
-				Dresses the whole volley in [param look] while it flies: an arrow that catches fire, an orb that freezes. [code]null[/code] shows the bullets' plain picture again.
+				Dresses the whole volley in [param look] while it flies: an arrow that catches fire, an orb that freezes. [code]null[/code] shows the bullets' plain picture again, drawn with the mesh and the material the volley had without a look.
 			</description>
 		</method>
 		<method name="set_monitorable">
