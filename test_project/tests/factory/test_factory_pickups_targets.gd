@@ -351,3 +351,14 @@ func test_the_spawner_opt_out_is_honored_by_following_pickups() -> void:
 	sp.convert_live_bullets_to_pickups(coin, Vector2(500, 0))
 	var frames := await _wait(1, 900)
 	assert_lt(frames, 120, "time_scale_affects_volleys off keeps the pickups at the factory scale (%d frames)" % frames)
+
+
+func test_an_edit_in_the_signal_changes_only_the_next_collection_value() -> void:
+	var coin := P.coin(1)
+	var values := []
+	coin.collect_callback = func(_target, _pos, _volley, _index, value): values.append(value)
+	factory.pickup_collected.connect(func(_t, _p, _v, _i, _value): coin.value = 42)
+	factory.spawn_pickups(coin, [Transform2D(), Transform2D()] as Array[Transform2D], Vector2.ZERO)
+	await _wait(2)
+	assert_eq(collected.map(func(c): return c.value), [1, 42])
+	assert_eq(values, [1, 42], "same value as the signal for each pickup")

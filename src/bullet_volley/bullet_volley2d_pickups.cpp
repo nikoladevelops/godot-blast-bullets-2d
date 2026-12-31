@@ -115,9 +115,11 @@ void BulletVolley2D::pull_near_pickups() {
 
 // False: user code freed this volley.
 bool BulletVolley2D::collect_pickup_bullet(int bullet_index, Node2D *collector) {
+	const uint64_t self_id = get_instance_id();
+	const UserCodeScope2D scope; // dropping the collected value can run user code too
 	const int outer = pickup_collecting;
 	pickup_collecting = bullet_index;
-	if (!run_pickup_collection(bullet_index, collector)) {
+	if (!run_pickup_collection(bullet_index, collector) || !survived_user_code(self_id)) {
 		return false;
 	}
 	pickup_collecting = outer;
@@ -135,7 +137,9 @@ bool BulletVolley2D::run_pickup_collection(int bullet_index, Node2D *collector) 
 	// The bullet is alive in the handler (contract of every bullet signal).
 	bullet_factory->note_user_code();
 	const Variant collector_variant = collector != nullptr ? Variant(collector) : Variant();
-	emit_on2d(bullet_factory, "pickup_collected", collector_variant, position, this, bullet_index, pickup->value);
+	// One value per collection. A signal handler can edit the next one.
+	const Variant value = pickup->value;
+	emit_on2d(bullet_factory, "pickup_collected", collector_variant, position, this, bullet_index, value);
 	if (!survived_user_code(self_id)) {
 		return false;
 	}
@@ -153,7 +157,7 @@ bool BulletVolley2D::run_pickup_collection(int bullet_index, Node2D *collector) 
 		args.push_back(position);
 		args.push_back(this);
 		args.push_back(bullet_index);
-		args.push_back(pickup->value);
+		args.push_back(value);
 		run_user_code2d([&]() { pickup->collect_callback.callv(args); });
 		if (!survived_user_code(self_id)) {
 			return false;
