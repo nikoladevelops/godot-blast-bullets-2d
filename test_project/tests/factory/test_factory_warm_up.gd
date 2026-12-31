@@ -167,7 +167,7 @@ func test_what_draws_nothing_is_refused() -> void:
 	assert_false(factory.warm_up(null))
 	expect_error_sequence(["BulletFactory2D.warm_up: resource is null."])
 	assert_false(factory.warm_up(BulletSpeedData2D.new()))
-	expect_error_sequence(["BulletFactory2D.warm_up: nothing is drawn with a BulletSpeedData2D. Pass a BulletVolleyData2D, LaserData2D, BulletPickupData2D, BulletSplitData2D, BulletLook2D, LookBurst2D, LaserBodyLook2D, LaserLightning2D, EffectLayerData2D or LaserEffectData2D."])
+	expect_error_sequence(["BulletFactory2D.warm_up: nothing is drawn with a BulletSpeedData2D. Pass a BulletVolleyData2D, LaserData2D, BulletPickupData2D, BulletSplitData2D, BulletLook2D, LookBurst2D, LaserBodyLook2D, LaserLightning2D, EffectLayerData2D, LaserEffectData2D, BulletStatus2D or BulletExplosion2D."])
 	var outside: BulletFactory2D = BulletFactory2D.new()
 	assert_false(outside.warm_up(LookBurst2D.new()))
 	expect_error_sequence(["BulletFactory2D.warm_up: the factory is not in the scene tree. Add it first."])

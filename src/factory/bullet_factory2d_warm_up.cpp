@@ -22,7 +22,7 @@ bool BulletFactory2D::warm_up(const Ref<Resource> &resource) {
 	}
 	WarmUpList2D list;
 	if (!list.add(resource)) {
-		UtilityFunctions::push_error("BulletFactory2D.warm_up: nothing is drawn with a " + resource->get_class() + ". Pass a BulletVolleyData2D, LaserData2D, BulletPickupData2D, BulletSplitData2D, BulletLook2D, LookBurst2D, LaserBodyLook2D, LaserLightning2D, EffectLayerData2D or LaserEffectData2D.");
+		UtilityFunctions::push_error("BulletFactory2D.warm_up: nothing is drawn with a " + resource->get_class() + ". Pass a BulletVolleyData2D, LaserData2D, BulletPickupData2D, BulletSplitData2D, BulletLook2D, LookBurst2D, LaserBodyLook2D, LaserLightning2D, EffectLayerData2D, LaserEffectData2D, BulletStatus2D or BulletExplosion2D.");
 		return false;
 	}
 	return warm_up_all(list, true);
