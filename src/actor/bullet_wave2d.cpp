@@ -131,6 +131,25 @@ void BulletWave2D::set_spawn_rect(const Rect2 &value) {
 	}
 }
 
+void BulletWave2D::set_weights(const Dictionary &value) {
+	TypedDictionary<StringName, double> checked;
+	const Array names = value.keys();
+	for (int64_t i = 0; i < names.size(); ++i) {
+		const Variant weight = value[names[i]];
+		const bool is_name = names[i].get_type() == Variant::STRING_NAME || names[i].get_type() == Variant::STRING;
+		const bool is_number = weight.get_type() == Variant::INT || weight.get_type() == Variant::FLOAT;
+		if (!is_name || !is_number || !std::isfinite((double)weight) || (double)weight < 0.0) {
+			reject_property2d<BulletWave2D>("weights", "must give names of children finite numbers >= 0");
+			return;
+		}
+		checked[StringName(String(names[i]))] = (double)weight;
+	}
+	if (checked != settings.weights) {
+		settings.weights = checked;
+		on_setting_changed(false);
+	}
+}
+
 void BulletWave2D::set_target_group(const StringName &value) {
 	if (assign_if_changed2d(settings.target_group, value)) {
 		on_setting_changed(false);
@@ -165,7 +184,9 @@ void BulletWave2D::_validate_property(PropertyInfo &property) const {
 	} else if (name == "screen_margin") {
 		show = place == PLACE_OUTSIDE_THE_SCREEN;
 	} else if (name == "seed") {
-		show = place != PLACE_WHERE_THEY_ARE;
+		show = place != PLACE_WHERE_THEY_ARE || settings.sends == SENDS_AT_RANDOM;
+	} else if (name == "weights") {
+		show = settings.sends == SENDS_AT_RANDOM;
 	}
 	if (!show) {
 		property.usage &= ~PROPERTY_USAGE_EDITOR; // hidden, still saved
@@ -179,6 +200,14 @@ PackedStringArray BulletWave2D::_get_configuration_warnings() const {
 	}
 	if (settings.repeat == 0 && settings.next_repeat == NEXT_BY_TIME && settings.repeat_delay_sec <= 0.0 && settings.max_alive == 0) {
 		warnings.push_back("This wave repeats every frame without an end: set repeat_delay_sec or max_alive.");
+	}
+	if (settings.sends == SENDS_AT_RANDOM && templates.empty()) {
+		const Array names = settings.weights.keys();
+		for (int64_t i = 0; i < names.size(); ++i) {
+			if (get_node_or_null(NodePath(String(names[i]))) == nullptr) {
+				warnings.push_back(String("weights names \"") + String(names[i]) + "\", but no child is called that.");
+			}
+		}
 	}
 	const BulletWave2D *before = previous();
 	if (settings.starts == STARTS_AFTER_PREVIOUS_CLEARED && before != nullptr && before->settings.repeat == 0) {
@@ -216,6 +245,7 @@ void BulletWave2D::take_children() {
 void BulletWave2D::take_child(Node *child) {
 	Template one;
 	one.original = child->get_instance_id();
+	one.name = child->get_name();
 	Node *outer = child->get_owner();
 	one.owner = outer != nullptr ? (uint64_t)outer->get_instance_id() : 0;
 	one.file = child->get_scene_file_path();
@@ -670,6 +700,33 @@ Vector2 BulletWave2D::choose_place(size_t what) {
 
 // ---- Every physics frame -----------------------------------------------------------
 
+// False: every weight is 0, nobody may come now.
+bool BulletWave2D::choose_by_weight(size_t &r_what) {
+	auto weight_of = [this](size_t what) {
+		const double weight = settings.weights.get(templates[what].name, 1.0);
+		return std::isfinite(weight) && weight > 0.0 ? weight : 0.0;
+	};
+	double sum = 0.0;
+	for (size_t i = 0; i < templates.size(); ++i) {
+		sum += weight_of(i);
+	}
+	if (!(sum > 0.0)) {
+		return false;
+	}
+	double roll = (double)rng->randf() * sum;
+	for (size_t i = 0; i < templates.size(); ++i) {
+		const double weight = weight_of(i);
+		if (weight > 0.0) {
+			r_what = i; // the last one takes what rounding leaves
+			if (roll < weight) {
+				break;
+			}
+			roll -= weight;
+		}
+	}
+	return true;
+}
+
 // `late`: how much of this tick was left when it was due.
 bool BulletWave2D::begin_round(double late, uint64_t token) {
 	started = true;
@@ -898,7 +955,13 @@ bool BulletWave2D::send_round(int &budget, uint64_t token) {
 			held = true;
 			break;
 		}
-		const size_t what = next++;
+		size_t what = next;
+		if (settings.sends == SENDS_AT_RANDOM && !choose_by_weight(what)) {
+			gap = 0.0;
+			held = true;
+			break;
+		}
+		++next;
 		const double overdue = std::min(gap, 0.0);
 		gap += settings.stagger_sec;
 		++rounds.back().out;
@@ -997,6 +1060,8 @@ void BulletWave2D::_bind_methods() {
 	BIND_ENUM_CONSTANT(STARTS_AFTER_PREVIOUS_CLEARED);
 	BIND_ENUM_CONSTANT(STARTS_AFTER_PREVIOUS_STARTED);
 	BIND_ENUM_CONSTANT(STARTS_BY_START);
+	BIND_ENUM_CONSTANT(SENDS_EVERY_CHILD);
+	BIND_ENUM_CONSTANT(SENDS_AT_RANDOM);
 	BIND_ENUM_CONSTANT(PLACE_WHERE_THEY_ARE);
 	BIND_ENUM_CONSTANT(PLACE_RANDOM_IN_RECT);
 	BIND_ENUM_CONSTANT(PLACE_RING_AROUND_TARGET);

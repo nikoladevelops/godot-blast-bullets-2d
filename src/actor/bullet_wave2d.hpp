@@ -11,6 +11,7 @@
 #include <godot_cpp/variant/callable.hpp>
 #include <godot_cpp/variant/node_path.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/typed_dictionary.hpp>
 
 #include <cstdint>
 #include <deque>
@@ -35,6 +36,10 @@ public:
 		STARTS_AFTER_PREVIOUS_STARTED = 2,
 		STARTS_BY_START = 3,
 	};
+	enum Sends : int {
+		SENDS_EVERY_CHILD = 0,
+		SENDS_AT_RANDOM = 1,
+	};
 	enum SpawnPlace : int {
 		PLACE_WHERE_THEY_ARE = 0,
 		PLACE_RANDOM_IN_RECT = 1,
@@ -49,6 +54,8 @@ public:
 	struct WaveSettings2D {
 		int starts = STARTS_AFTER_PREVIOUS_CLEARED;
 		double delay_sec = 0.0;
+		int sends = SENDS_EVERY_CHILD;
+		TypedDictionary<StringName, double> weights; // read at each roll; a name that is missing: 1
 		double stagger_sec = 0.0;
 		int max_alive = 0;
 		int max_per_frame = 20;
@@ -76,6 +83,10 @@ public:
 #undef PROPERTY_FIELD
 	Rect2 get_spawn_rect() const { return settings.spawn_rect; }
 	void set_spawn_rect(const Rect2 &value);
+	// The wave's own one, so that `weights["Bat"] = 2` works: choose_by_weight()
+	// checks what a script writes into it.
+	TypedDictionary<StringName, double> get_weights() const { return settings.weights; }
+	void set_weights(const Dictionary &value);
 	StringName get_target_group() const { return settings.target_group; }
 	void set_target_group(const StringName &value);
 	NodePath get_target_path() const { return settings.target_path; }
@@ -151,6 +162,7 @@ private:
 	// scene, which costs a hundredth of what duplicate() takes.
 	struct Template {
 		uint64_t original = 0; // 0 once it is out
+		StringName name;
 		uint64_t owner = 0;
 		Ref<PackedScene> scene;
 		String file;
@@ -222,6 +234,7 @@ private:
 	bool send_round(int &budget, uint64_t token);
 	Vector2 ring_center() const;
 	Vector2 choose_place(size_t what);
+	bool choose_by_weight(size_t &r_what);
 	void run(double delta);
 	void forget_rounds();
 	void refresh_preview();
@@ -231,5 +244,6 @@ private:
 } // namespace BlastBullets2D
 
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletWave2D::Starts);
+BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletWave2D::Sends);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletWave2D::SpawnPlace);
 BLAST_VARIANT_ENUM_CAST(BlastBullets2D::BulletWave2D::NextRepeat);

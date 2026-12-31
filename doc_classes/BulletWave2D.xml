@@ -96,6 +96,9 @@
 		<member name="seed" type="int" setter="set_seed" getter="get_seed" default="0">
 			Same seed, same random places. 0 = different ones every time.
 		</member>
+		<member name="sends" type="int" setter="set_sends" getter="get_sends" enum="BulletWave2D.Sends" default="0">
+			Whom a round sends: every child once, or as many as there are children, each one rolled by [member weights]. For a horde that always refills: [constant SENDS_AT_RANDOM], [member repeat] 0, [member next_repeat] By Time, [member repeat_delay_sec] 0 and [member max_alive] as its size.
+		</member>
 		<member name="spawn_place" type="int" setter="set_spawn_place" getter="get_spawn_place" enum="BulletWave2D.SpawnPlace" default="0">
 			Where the children appear.
 		</member>
@@ -116,6 +119,10 @@
 		</member>
 		<member name="target_path" type="NodePath" setter="set_target_path" getter="get_target_path" default="NodePath(&quot;&quot;)">
 			Ring Around Target: this node is the middle. It goes before [member target_group].
+		</member>
+		<member name="weights" type="Dictionary[StringName, float]" setter="set_weights" getter="get_weights" default="{}">
+			How often each child comes next to the others with [constant SENDS_AT_RANDOM], by its name: [code]{"Slime": 3, "Bat": 1}[/code] sends three slimes for every bat. A child that is not named here has 1, and 0 never comes. While all are 0 the wave waits. You can change it while the wave runs, for the ones that come from then on.
+			One of them alone: [code]wave.weights["Bat"] = 2.0[/code].
 		</member>
 	</members>
 	<signals>
@@ -161,6 +168,12 @@
 		</constant>
 		<constant name="STARTS_BY_START" value="3" enum="Starts">
 			Waits for [method start].
+		</constant>
+		<constant name="SENDS_EVERY_CHILD" value="0" enum="Sends">
+			Every child once per round, in their order.
+		</constant>
+		<constant name="SENDS_AT_RANDOM" value="1" enum="Sends">
+			As many per round as there are children, each one rolled by [member weights]. [member seed] makes the series repeatable.
 		</constant>
 		<constant name="PLACE_WHERE_THEY_ARE" value="0" enum="SpawnPlace">
 			Where they stand in the editor.
