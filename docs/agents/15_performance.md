@@ -3,7 +3,7 @@
 ### 15.1 Running
 
 ```sh
-python3 tools/run_benchmarks.py                     # 53 headless scenarios x5 (median)
+python3 tools/run_benchmarks.py                     # 61 headless scenarios x5 (median)
 python3 tools/run_benchmarks.py --scenario spawner_ # substring filter (repeatable)
 python3 tools/run_benchmarks.py --gate              # exit 1 on regression vs log/baseline.json
 python3 tools/run_benchmarks.py --update-baseline   # ONLY for an accepted change; say so in the commit
@@ -154,6 +154,13 @@ project's `.so`). For quick numeric comparisons load two
   child volleys) ticks ~1.7 ms, about 1 us per volley per tick on top of the
   per-bullet cost; a few big volleys (`volley_10k_flight`) are far cheaper
   per bullet. `colors_10k_flight` (stride 12) ticks like `volley_10k_flight`.
+- Animated bullets (`volley_10k_animated`: 100 volleys x 100, 8 frames @ 12 fps,
+  20 volleys flipping per tick): tick p50 ~0.126 ms vs 0.123 ms for an identical
+  100x100 static control (+0.003 ms, ~2.4% of tick) and 0.101 ms for
+  `volley_10k_flight` (10x1000). Bullet sprite animation already runs once per
+  volley per tick (`advance_sprite_animation` -> `show_animation_frame`, zero
+  per-bullet work); only `EFFECT_TRAIL_FOLLOW` trails (`write_trail_from_global`)
+  still evaluate animation frame/spin/ramp/fade and write transforms per bullet.
 
 - Where the frame really goes: at 50k bullets in flight `move_bullets` is ~21%
   and Godot's 2D broadphase ~60% (it re-sorts every enabled shape every step).
