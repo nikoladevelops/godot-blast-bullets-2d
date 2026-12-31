@@ -1,6 +1,7 @@
 // warm_up: what the first shot of something would make the game wait for
 // (frames cut out of their sheet, looks painted, shaders compiled) happens now.
 
+#include "combat/status_paint2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
 
@@ -46,6 +47,20 @@ void BulletFactory2D::warm_up_new(const std::vector<Ref<Resource>> &resources) {
 	if (any) {
 		warm_up_all(list, level_begins());
 	}
+}
+
+// The first hit of a level paints a body white: with the shader of the statuses,
+// also where nothing gives one.
+void BulletFactory2D::warm_up_flash(DrawnAs2D body, const Ref<Mesh> &mesh) {
+	if (warmed_flash[(size_t)body] || is_tearing_down || !is_inside_tree()) {
+		return;
+	}
+	warmed_flash[(size_t)body] = true;
+	std::vector<Ref<ShaderInclude>> own;
+	Ref<ShaderMaterial> painted;
+	painted.instantiate();
+	painted->set_shader(StatusPaint2D::settle(*LookLibrary2D::get(), false, {}, own));
+	draw_warm_up.draw_once(this, painted, body, level_begins(), mesh);
 }
 
 bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {

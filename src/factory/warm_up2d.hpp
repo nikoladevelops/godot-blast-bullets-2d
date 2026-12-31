@@ -32,6 +32,11 @@ enum class DrawnAs2D : uint8_t {
 	COLORED_LOOK_BULLETS, // both: a look with bullet colors, its ghosts
 	BEAM, // triangles
 	SPRITE, // a textured rectangle
+	CIRCLE, // a character without a picture
+	POLYGON, // a Polygon2D: Godot makes a flat mesh of it
+	TEXTURED_POLYGON, // that mesh has UVs
+	MESH, // a MeshInstance2D
+	KINDS,
 };
 
 // Everything the first bullets or beams of a resource would have to wait for,

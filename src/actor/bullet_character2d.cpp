@@ -2,6 +2,7 @@
 #include "combat/painted_pictures2d.hpp"
 #include "core/property_table2d.hpp"
 #include "core/warn_once2d.hpp"
+#include "factory/warm_up2d.hpp"
 #include <godot_cpp/classes/rendering_server.hpp>
 
 namespace BlastBullets2D {
@@ -57,6 +58,10 @@ void BulletCharacter2D::on_setting_changed(bool gates) {
 	// Area2D already listens for transforms to keep its physics shape in sync.
 	queue_redraw();
 	BulletHurtbox2D::on_setting_changed(gates);
+}
+
+DrawnAs2D BulletCharacter2D::body_drawn_as() const {
+	return look.sprite_frames.is_null() ? DrawnAs2D::CIRCLE : DrawnAs2D::SPRITE;
 }
 
 void BulletCharacter2D::set_sprite_frames(const Ref<SpriteFrames> &value) {

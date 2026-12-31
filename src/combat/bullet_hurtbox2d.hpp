@@ -20,6 +20,7 @@
 #include <vector>
 
 namespace BlastBullets2D {
+enum class DrawnAs2D : uint8_t;
 using namespace godot;
 
 class BulletFactory2D;
@@ -192,6 +193,8 @@ protected:
 	// Everything it may show that no shot brings along (BulletFactory2D::warm_up_new).
 	virtual void collect_warm_up(std::vector<Ref<Resource>> &r_all) const;
 	void queue_warm_up();
+	virtual DrawnAs2D body_drawn_as() const;
+	bool shows_flash() const { return hurtbox.flash_sec > 0.0 && hurtbox.flash_color.a > 0.0f; }
 	void warm_up_gifts();
 	bool warm_up_queued = false;
 	// Once per physics frame while it runs, in the time of the bullet world and

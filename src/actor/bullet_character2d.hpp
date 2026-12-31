@@ -45,6 +45,7 @@ protected:
 	bool playing_once() const { return one_shot; }
 	static void _bind_methods();
 	void _notification(int what);
+	DrawnAs2D body_drawn_as() const override;
 	void _validate_property(PropertyInfo &property) const;
 	void on_setting_changed(bool gates) override;
 	bool run_character(double delta, double slowed) override;

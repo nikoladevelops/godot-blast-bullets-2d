@@ -13,6 +13,7 @@
 #include "look/look_instance2d.hpp"
 #include "look/look_library2d.hpp"
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -233,6 +234,21 @@ Ref<MultiMesh> one_unseen_bullet(const Ref<Mesh> &mesh, bool colored, bool look)
 	bullets->set_buffer(floats);
 	return bullets;
 }
+
+Ref<Mesh> flat_triangle(bool textured) {
+	Array arrays;
+	arrays.resize(Mesh::ARRAY_MAX);
+	arrays[Mesh::ARRAY_VERTEX] = PackedVector2Array({ Vector2(), Vector2(1, 0), Vector2(0, 1) });
+	arrays[Mesh::ARRAY_COLOR] = PackedColorArray({ UNSEEN, UNSEEN, UNSEEN });
+	arrays[Mesh::ARRAY_INDEX] = PackedInt32Array({ 0, 1, 2 });
+	if (textured) {
+		arrays[Mesh::ARRAY_TEX_UV] = PackedVector2Array({ Vector2(), Vector2(), Vector2() });
+	}
+	Ref<ArrayMesh> mesh;
+	mesh.instantiate();
+	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, Array(), Dictionary(), Mesh::ARRAY_FLAG_USE_2D_VERTICES);
+	return mesh;
+}
 } // namespace
 
 void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh) {
@@ -278,6 +294,23 @@ void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, 
 		} break;
 		case DrawnAs2D::SPRITE:
 			rs->canvas_item_add_rect(made.item, Rect2(NOWHERE, Vector2(NEARLY_NOTHING, NEARLY_NOTHING)), UNSEEN);
+			break;
+		case DrawnAs2D::CIRCLE:
+			rs->canvas_item_add_circle(made.item, NOWHERE, NEARLY_NOTHING, UNSEEN);
+			break;
+		case DrawnAs2D::POLYGON:
+		case DrawnAs2D::TEXTURED_POLYGON:
+			made.mesh = flat_triangle(as == DrawnAs2D::TEXTURED_POLYGON);
+			rs->canvas_item_add_mesh(made.item, made.mesh->get_rid(), Transform2D(0.0f, Vector2(NEARLY_NOTHING, NEARLY_NOTHING), 0.0f, NOWHERE), UNSEEN);
+			break;
+		case DrawnAs2D::MESH:
+			made.mesh = mesh;
+			if (made.mesh.is_null()) {
+				made.mesh = make_upright_quad2d(Vector2(1, 1));
+			}
+			rs->canvas_item_add_mesh(made.item, made.mesh->get_rid(), Transform2D(0.0f, Vector2(NEARLY_NOTHING, NEARLY_NOTHING), 0.0f, NOWHERE), UNSEEN);
+			break;
+		case DrawnAs2D::KINDS:
 			break;
 	}
 	items.push_back(std::move(made));

@@ -37,6 +37,7 @@
         "ImageTexture",
         "Input",
         "InputMap",
+        "Line2D",
         "MainLoop",
         "Material",
         "Mesh",

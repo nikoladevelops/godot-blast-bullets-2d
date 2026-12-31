@@ -342,7 +342,11 @@ func test_what_a_state_begins_with_is_made_ready() -> void:
 	var actor := BulletActor2D.new()
 	var state := ActorState2D.new()
 	actor.add_child(state)
-	assert_eq(await _draws_after(actor), 0, "a plain one has nothing")
+	assert_eq(await _draws_after(actor), 1, "a plain one has its flash")
+	assert_lt(await _drawn_out(), 600)
+	var dark := BulletActor2D.new()
+	dark.flash_sec = 0.0
+	assert_eq(await _draws_after(dark), 0, "one that never flashes has nothing")
 	state.entry_status = _fire_status()
 	await idle(1)
 	assert_gt(factory.debug_get_warm_up_draws(), 0)
@@ -449,4 +453,57 @@ func test_it_works_while_the_game_is_paused() -> void:
 	await idle(10)
 	get_tree().paused = false
 	assert_lt(await _drawn_out(), 20, "put away once it goes on")
+	expect_no_errors()
+
+
+## The first hit of a level showed its flash with a shader nobody had compiled: 90 ms in
+## the middle of the fight, in every game that was started for the first time.
+func test_the_flash_of_a_hurtbox_is_made_ready() -> void:
+	var first := BulletHurtbox2D.new()
+	add(first)
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 1, "the shader that paints a body")
+	assert_lt(await _drawn_out(), 600)
+	add(BulletHurtbox2D.new())
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 0, "one for all of them")
+	for i in 3:
+		add(BulletActor2D.new())
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 1, "a character without a picture is a circle")
+	expect_no_errors()
+
+
+## A shader is compiled once per way of drawing: 65 ms more at the first hit of each.
+func test_the_flash_is_made_ready_for_every_kind_of_body() -> void:
+	var textured := Polygon2D.new()
+	textured.texture = PlaceholderTexture2D.new()
+	var mesh := MeshInstance2D.new()
+	mesh.mesh = QuadMesh.new()
+	for body: Node2D in [Sprite2D.new(), Polygon2D.new(), textured, mesh, Line2D.new()]:
+		body.add_child(BulletHurtbox2D.new())
+		add(body)
+		await idle(1)
+		assert_eq(factory.debug_get_warm_up_draws(), 1, "%s: a way of its own" % body.get_class())
+		assert_lt(await _drawn_out(), 600)
+	var animated := AnimatedSprite2D.new()
+	animated.add_child(BulletHurtbox2D.new())
+	add(animated)
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 0, "drawn like a Sprite2D")
+	expect_no_errors()
+
+
+func test_a_hurtbox_that_never_flashes_asks_for_nothing() -> void:
+	var dark := BulletHurtbox2D.new()
+	dark.flash_sec = 0.0
+	add(dark)
+	var clear := BulletHurtbox2D.new()
+	clear.flash_color = Color(1, 1, 1, 0)
+	add(clear)
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 0)
+	dark.flash_sec = 0.1
+	await idle(1)
+	assert_eq(factory.debug_get_warm_up_draws(), 1, "it does from now on")
 	expect_no_errors()

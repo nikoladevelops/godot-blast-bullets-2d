@@ -13,7 +13,10 @@
 #include <godot_cpp/classes/collision_polygon2d.hpp>
 #include <godot_cpp/classes/collision_shape2d.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/line2d.hpp>
+#include <godot_cpp/classes/mesh_instance2d.hpp>
 #include <godot_cpp/classes/physics_server2d.hpp>
+#include <godot_cpp/classes/polygon2d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/world2d.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
@@ -313,6 +316,17 @@ void BulletHurtbox2D::collect_warm_up(std::vector<Ref<Resource>> &r_all) const {
 	}
 }
 
+DrawnAs2D BulletHurtbox2D::body_drawn_as() const {
+	const Node *body = get_body();
+	if (const Polygon2D *polygon = Object::cast_to<Polygon2D>(body)) {
+		return polygon->get_texture().is_valid() ? DrawnAs2D::TEXTURED_POLYGON : DrawnAs2D::POLYGON;
+	}
+	if (Object::cast_to<Line2D>(body) != nullptr) {
+		return DrawnAs2D::BEAM;
+	}
+	return Object::cast_to<MeshInstance2D>(body) != nullptr ? DrawnAs2D::MESH : DrawnAs2D::SPRITE;
+}
+
 // Later in the frame: a level's factory may come into the tree after its mobs.
 void BulletHurtbox2D::queue_warm_up() {
 	if (warm_up_queued || !is_inside_tree() || Engine::get_singleton()->is_editor_hint()) {
@@ -320,12 +334,13 @@ void BulletHurtbox2D::queue_warm_up() {
 	}
 	std::vector<Ref<Resource>> all;
 	collect_warm_up(all);
-	if (!all.empty()) {
+	const bool flash = shows_flash();
+	if (!all.empty() || flash) {
 		// Re-entry into the same wave usually brings nothing new. Consult the
 		// current factory: a reset or a different world needs the gifts again.
-		if (incarnation != 0) {
+		if (incarnation != 0 || all.empty()) {
 			const BulletFactory2D *factory = get_bullet_factory();
-			if (factory && std::all_of(all.begin(), all.end(), [factory](const Ref<Resource> &gift) {
+			if (factory && (!flash || factory->warmed_flash[(size_t)body_drawn_as()]) && std::all_of(all.begin(), all.end(), [factory](const Ref<Resource> &gift) {
 					return gift.is_null() || factory->warmed_gifts.count(gift->get_instance_id()) != 0;
 				})) {
 				return;
@@ -342,7 +357,15 @@ void BulletHurtbox2D::warm_up_gifts() {
 	if (factory != nullptr) {
 		std::vector<Ref<Resource>> all;
 		collect_warm_up(all);
-		factory->warm_up_new(all); // user code: neither of us may be left
+		const uint64_t id = (uint64_t)factory->get_instance_id();
+		if (shows_flash()) {
+			const MeshInstance2D *body = Object::cast_to<MeshInstance2D>(get_body());
+			factory->warm_up_flash(body_drawn_as(), body != nullptr ? body->get_mesh() : Ref<Mesh>());
+		}
+		factory = Object::cast_to<BulletFactory2D>(ObjectDB::get_instance(ObjectID(id)));
+		if (factory != nullptr) {
+			factory->warm_up_new(all); // user code: neither of us may be left
+		}
 	}
 }
 

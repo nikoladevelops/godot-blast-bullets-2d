@@ -157,6 +157,7 @@ void BulletFactory2D::look_sweep_ends() {
 void BulletFactory2D::drop_looks() {
 	warmed_frames.clear();
 	warmed_gifts.clear();
+	warmed_flash.fill(false);
 	if (looks != nullptr || !draw_warm_up.is_empty()) {
 		guarded_user_call2d(this, emit_guard, [&]() {
 			const std::unique_ptr<LookRenderer2D> gone = std::move(looks);
