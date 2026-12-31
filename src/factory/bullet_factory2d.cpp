@@ -309,7 +309,8 @@ void BulletFactory2D::flush_physics_sync() {
 
 void BulletFactory2D::on_scene_physics_frame() {
 	PhysicsFlush2D::note_scene_physics_frame();
-	if (is_queued_for_deletion()) {
+	// Out of the tree: a handler before this one changed the scene, Godot finishes the emission.
+	if (is_queued_for_deletion() || !is_inside_tree()) {
 		return;
 	}
 	collision_cull.look_after_step(*this); // (two steps without a process frame between them)
@@ -318,6 +319,9 @@ void BulletFactory2D::on_scene_physics_frame() {
 }
 
 void BulletFactory2D::on_scene_process_frame() {
+	if (!is_inside_tree()) {
+		return;
+	}
 	follow_color_space();
 	advance_camera_shake();
 	collision_cull.look_after_step(*this);

@@ -200,3 +200,42 @@ func test_a_factory_freed_in_its_split_source_changed() -> void:
 	data.changed.disconnect(_free_victim)
 	assert_eq(fired, 1, "the game handler ran")
 	assert_false(is_instance_valid(f), "the factory is gone")
+
+
+## change_scene_to_file() takes the level out of the tree at once and frees it later. Called
+## from a handler that was connected before the factory's, Godot still calls the factory's
+## for the emission that runs: out of the tree, but alive.
+func test_a_level_taken_out_in_a_frame_signal(source: String = use_parameters(["physics_frame", "process_frame", "frame_pre_draw"])) -> void:
+	var emitter: Object = RenderingServer if source == "frame_pre_draw" else get_tree()
+	for sorted: bool in [false, true]:
+		var level := Node2D.new()
+		level.y_sort_enabled = true
+		var f := BulletFactory2D.new()
+		level.add_child(f)
+		var ran := [0]
+		var take_out := func() -> void:
+			if ran[0] == 1 and level.is_inside_tree():
+				remove_child(level)
+			ran[0] += 1
+		emitter.connect(source, take_out) # before the factory is in the tree and connects
+		add_child(level)
+		if sorted:
+			f.y_sort_root = f.get_path_to(level)
+			f.y_sort_bullets = true
+		var v := f.spawn_volley(H.make_volley_data(4, 100.0, 5.0))
+		var ice := BulletStatus2D.new()
+		ice.surface = BulletStatus2D.SURFACE_ICE
+		v.bullet_add_status(0, ice)
+		for i in 4:
+			await idle(1)
+			if emitter == RenderingServer:
+				RenderingServer.frame_pre_draw.emit() # nothing draws without a window
+		emitter.disconnect(source, take_out)
+		assert_gt(ran[0], 1, "the game handler ran")
+		assert_true(is_instance_valid(f) and not f.is_inside_tree(), "out of the tree, not freed")
+		add_child(level)
+		var from := v.get_bullet_transform(1).origin
+		await idle(5)
+		assert_gt(v.get_bullet_transform(1).origin.distance_to(from), 1.0, "back in the tree its bullets fly on")
+		f.y_sort_bullets = false # a freed world is no missing one
+		level.free()
