@@ -1,4 +1,4 @@
-"""Run one matrix entry using its own binaries. Both Android modes share one emulator."""
+"""Run one matrix entry using its own binaries, on every Godot version of the run. Android boots one emulator for all."""
 
 import contextlib
 import io
@@ -39,7 +39,7 @@ def plan(platform: str, arch: str, threads: str) -> tuple[bool, list[str]]:
 
 def run(row, version, editor, args, mode):
     key = f"{row['key']}-{mode}"
-    work = ROOT / "load_check" / key
+    work = ROOT / "load_check" / f"{key}-{version}"
     work.mkdir(parents=True, exist_ok=True)
     cmd = [
         sys.executable,
@@ -70,7 +70,8 @@ def run(row, version, editor, args, mode):
     print(text, flush=True)
     (work / "runtime.log").write_text(text, encoding="utf-8")
     path = Path(key + ".json")
-    result = json.loads(path.read_text())
+    record = json.loads(path.read_text())
+    result = {}
     # Never credit a failed export with the source project's earlier success.
     if row["platform"] == "ios" and not row["simulator"]:
         result.update(renderer="device link only", loads="—", hits="—", draw="—")
@@ -83,19 +84,20 @@ def run(row, version, editor, args, mode):
             loads="yes" if "GODOTPP_CHECK_OK " in game else "no",
             hits="yes" if "GODOTPP_CHECK_HIT ok " in game else "no",
         )
-    result["seconds"] += round(time.monotonic() - start)
-    result["ok"] = ok
-    path.write_text(json.dumps(result))
+    record["seconds"] += round(time.monotonic() - start)
+    record["runs"][version] = result | {"ok": ok}
+    path.write_text(json.dumps(record))
     return ok
 
 
 def main():
     row = json.loads(os.environ["TARGET"])
-    version = os.environ["GODOT_VERSION"]
     want32, args = plan(row["platform"], row["arch"], row["threads"])
-    editor = install(version, want32)
-    subprocess.run([sys.executable, "tools/export_templates.py", row["platform"], "--godot", version], check=True)
-    results = [run(row, version, editor, args, mode) for mode in modes(row)]
+    results = []
+    for version in json.loads(os.environ["GODOT_VERSIONS"]):
+        editor = install(version, want32)
+        subprocess.run([sys.executable, "tools/export_templates.py", row["platform"], "--godot", version], check=True)
+        results += [run(row, version, editor, args, mode) for mode in modes(row)]
     return 0 if all(results) else 1
 
 

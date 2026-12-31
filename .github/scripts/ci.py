@@ -15,7 +15,28 @@ from tools.config_manager import config
 from tools.scons_build_helpers import check_manifest_matches_godot_version
 
 
-def targets(scope):
+def library_keys(manifest):
+    """The names in [libraries] of a .gdextension file."""
+    section = re.split(r"^\[", manifest.partition("[libraries]")[2], maxsplit=1, flags=re.M)[0]
+    return set(re.findall(r'^\s*([\w.]+)\s*=\s*"', section, flags=re.M))
+
+
+def library_key(row, mode):
+    arch = "" if row["platform"] in ("ios", "macos") else "." + row["arch"]
+    threads = ".threads" if row["threads"] == "yes" else ""
+    return f"{row['platform']}.{mode}{threads}{arch}"
+
+
+def listed_libraries():
+    return library_keys(Path(config.getPluginName() + ".gdextension").read_text())
+
+
+def targets(scope, listed=None):
+    """The jobs of a scope, for the libraries the .gdextension lists. Debug and release of one target share a job,
+    its machine and its cache. Only the targets with the test suites are split: they are the slowest jobs of a run."""
+    if scope not in ("all", "native", "weekly", "linux", "windows", "macos", "android", "ios", "web"):
+        raise ValueError(f"Unknown scope {scope}")
+    listed = listed_libraries() if listed is None else listed
     rows = []
     for platform, arches, runner in [
         ("linux", "x86_64 x86_32 arm64 arm32", "ubuntu-22.04"),
@@ -27,36 +48,34 @@ def targets(scope):
     ]:
         for arch in arches.split():
             native = platform in ("linux", "windows", "macos") and arch in ("x86_64", "universal")
-            if scope == "native" and not native:
-                continue
-            if scope == "weekly" and (platform, arch) != ("linux", "x86_64"):
-                continue
-            if scope not in ("all", "native", "weekly", platform):
-                continue
             os_name = runner
             if arch == "arm64":
                 os_name = {"linux": "ubuntu-22.04-arm", "windows": "windows-11-arm"}.get(platform, runner)
             variants = {"web": ["single", "threads"], "ios": ["device", "simulator"]}.get(platform, [""])
             for variant in variants:
-                for mode in ["both"] if platform == "android" else ["debug", "release"]:
+                for mode in ["debug", "release"] if native else ["both"]:
                     key = "-".join(filter(None, [platform, arch, variant]))
-                    rows.append(
-                        dict(
-                            id=f"{key}-{mode}",
-                            key=key,
-                            platform=platform,
-                            os=os_name,
-                            arch=arch,
-                            mode=mode,
-                            threads={"single": "no", "threads": "yes"}.get(variant, ""),
-                            simulator=variant == "simulator",
-                            emulator_api=34 if arch.endswith("64") else 30,
-                            ship=mode != "debug" and variant != "simulator",
-                            suite=native and (mode == "debug" or platform == "linux"),
-                        )
+                    row = dict(
+                        id=f"{key}-{mode}",
+                        key=key,
+                        platform=platform,
+                        os=os_name,
+                        arch=arch,
+                        mode=mode,
+                        threads={"single": "no", "threads": "yes"}.get(variant, ""),
+                        simulator=variant == "simulator",
+                        emulator_api=34 if arch.endswith("64") else 30,
+                        ship=mode != "debug" and variant != "simulator",
+                        suite=native and (mode == "debug" or platform == "linux"),
                     )
+                    found = [library_key(row, m) in listed for m in ("debug", "release")]
+                    if any(found) and not all(found):
+                        raise ValueError(f"The .gdextension lists only one of debug and release for {key}")
+                    wanted = {"all": True, "native": row["suite"], "weekly": row["id"] == "linux-x86_64-debug"}
+                    if all(found) and wanted.get(scope, scope == platform):
+                        rows.append(row)
     if not rows:
-        raise ValueError(f"Unknown scope {scope}")
+        raise ValueError(f"The .gdextension lists no library for {scope}")
     return rows
 
 
@@ -65,7 +84,8 @@ def modes(row):
 
 
 def expected(rows):
-    return [f"{r['key']}-{mode}" for r in rows for mode in modes(r)]
+    """{library: whether its tested file goes into the zip}"""
+    return {f"{r['key']}-{mode}": r["ship"] and mode == "release" for r in rows for mode in modes(r)}
 
 
 def output(key, value):
@@ -81,15 +101,10 @@ def prepare(scope):
         raise ValueError("Invalid plugin name")
     check_manifest_matches_godot_version(config.getGodotVersion())
     manifest = Path(plugin + ".gdextension").read_text()
-    for row in targets("all"):
-        if row["simulator"]:
-            continue
-        for mode in modes(row):
-            arch = "" if row["platform"] in ("ios", "macos") else "." + row["arch"]
-            threads = ".threads" if row["threads"] == "yes" else ""
-            entry = f"{row['platform']}.{mode}{threads}{arch}"
-            if not re.search(rf"^{re.escape(entry)}\s*=.*template_{mode}\.", manifest, re.M):
-                raise ValueError(f"Missing library mapping {entry}")
+    for entry in library_keys(manifest):
+        mode = "debug" if ".debug" in entry else "release"
+        if not re.search(rf"^{re.escape(entry)}\s*=.*template_{mode}\.", manifest, re.M):
+            raise ValueError(f"{entry} does not name a template_{mode} library")
     output("plugin", plugin)
     output("matrix", json.dumps(targets(scope), separators=(",", ":")))
 
@@ -173,9 +188,9 @@ def build_command(row, mode, versions):
         cmd += ["--threads", row["threads"], "--emscripten", versions["emscripten"]]
     if row["platform"] == "android":
         cmd += ["--ndk", versions["android_ndk"]]
-        # Do not discard restored release objects when pruning the first build.
-        if mode == "debug":
-            cmd.append("--defer-prune")
+    # Do not discard restored release objects when pruning the first of two builds.
+    if mode == "debug" and row["mode"] == "both":
+        cmd.append("--defer-prune")
     if row["simulator"]:
         cmd.append("--simulator")
     return cmd
@@ -193,7 +208,7 @@ def build(row):
             raise RuntimeError("No SCons plugin object requests in --cache-debug output")
         data = {
             "built": True,
-            "ok": False,
+            "runs": {},
             "mode": mode,
             "seconds": round(time.monotonic() - start),
             "cache": " + ".join(f"{h}/{n}" for h, n in stats.objects.values()),
@@ -210,6 +225,8 @@ def build(row):
             dest.write_bytes(path.read_bytes())
         checksums = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.as_posix()}" for p in sorted(files)]
         Path("ship", row["key"] + ".sha256").write_text("\n".join(checksums) + "\n", newline="\n")
+        report = Path(f"{row['key']}-release.json")
+        report.write_text(json.dumps(json.loads(report.read_text()) | {"ship": True}))
 
 
 def rendering(text):
@@ -219,21 +236,26 @@ def rendering(text):
     return (match[2], "yes" if match[1] == "ok" else "no") if match else ("—", "—")
 
 
-def summary(keys, records):
+def summary(rows, versions, records):
+    """One line per library and Godot version. What never reported, or was never handed on for the zip, failed."""
     print(
-        "| Platform / architecture / mode | Built | Loads | Hits | Renderer | Draws | Cache (plugin + bindings) | Build + run |"
+        "| Platform / architecture / mode | Godot | Built | In the zip | Loads | Hits | Renderer | Draws |"
+        " Cache (plugin + bindings) | Build + run |"
     )
-    print("|---|---|---|---|---|---|---|---|")
-    success = True
-    for key in keys:
-        row = records.get(key, {})
-        ok = row.get("built") and row.get("ok")
-        success = success and bool(ok)
-        print(
-            f"| {key} {'✓' if ok else '**FAILED**'} | {'yes' if row.get('built') else 'no'} |"
-            f" {row.get('loads', '—')} | {row.get('hits', '—')} | {row.get('renderer', '—')} |"
-            f" {row.get('draw', '—')} | {row.get('cache', '—')} | {row.get('seconds', 0)}s |"
-        )
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    success = bool(rows and versions)
+    for key, ship in expected(rows).items():
+        record = records.get(key, {})
+        for version in versions:
+            run = record.get("runs", {}).get(version, {})
+            ok = bool(record.get("built") and run.get("ok") and (record.get("ship") or not ship))
+            success = success and ok
+            zipped = ("yes" if record.get("ship") else "**missing**") if ship else "—"
+            print(
+                f"| {key} {'✓' if ok else '**FAILED**'} | {version} | {'yes' if record.get('built') else 'no'} | {zipped} |"
+                f" {run.get('loads', '—')} | {run.get('hits', '—')} | {run.get('renderer', '—')} |"
+                f" {run.get('draw', '—')} | {record.get('cache', '—')} | {record.get('seconds', 0)}s |"
+            )
     return success
 
 
@@ -245,6 +267,7 @@ if __name__ == "__main__":
         prune_archives(json.loads(os.environ["MATRIX"]))
     elif action == "summary":
         records = {p.stem: json.loads(p.read_text()) for p in Path("reports").glob("*.json")}
-        sys.exit(0 if summary(expected(json.loads(os.environ["MATRIX"])), records) else 1)
+        rows, versions = json.loads(os.environ["MATRIX"]), json.loads(os.environ["GODOT_VERSIONS"])
+        sys.exit(0 if summary(rows, versions, records) else 1)
     else:
         {"build": build, "cache": cache_key}[action](json.loads(os.environ["TARGET"]))

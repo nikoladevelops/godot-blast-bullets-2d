@@ -1,9 +1,11 @@
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import ci
 import godot_matrix
+import ios_check
 import install_godot
 from check_build import plan
 
@@ -11,8 +13,9 @@ from check_build import plan
 class MatrixTest(unittest.TestCase):
     def test_versions(self):
         tags = ["4.7.2-stable", "4.8-stable", "4.8.1-stable", "4.8.1-rc1", "4.9-dev1", "4.9-beta1"]
-        self.assertEqual(godot_matrix.pick(tags), ("4.8.1-stable", "4.9-beta1"))
-        self.assertEqual(godot_matrix.pick(tags[:2]), ("4.8-stable", ""))
+        self.assertEqual(godot_matrix.pick(tags), (["4.8.1-stable"], "4.9-beta1"))
+        self.assertEqual(godot_matrix.pick(tags[:2]), (["4.8-stable"], ""))
+        self.assertEqual(godot_matrix.pick([*tags, "4.9-stable"]), (["4.8.1-stable", "4.9-stable"], ""))
         with self.assertRaises(ValueError):
             godot_matrix.pick(tags[:1])
 
@@ -26,22 +29,68 @@ class MatrixTest(unittest.TestCase):
     def test_coverage(self):
         rows = ci.targets("all")
         self.assertEqual(len(rows), len({r["id"] for r in rows}))
-        self.assertEqual(sum(r["mode"] == "both" for r in rows), 4)
+        self.assertEqual(len(rows), 19)
+        self.assertEqual({r["key"] for r in rows if r["mode"] != "both"}, {"linux-x86_64", "windows-x86_64", "macos-universal"})
         self.assertEqual(sum(r["ship"] for r in rows), 15)
-        self.assertEqual(len(ci.targets("native")), 6)
+        self.assertTrue(all(r["suite"] for r in ci.targets("native")))
+        self.assertEqual(len(ci.targets("native")), 4)
+        self.assertEqual([r["id"] for r in ci.targets("weekly")], ["linux-x86_64-debug"])
         for row in rows:
             _, args = plan(row["platform"], row["arch"], row["threads"])
             self.assertIn(args[args.index("--export") + 1], Path("tools/runtime_check/export_presets.cfg").read_text())
-        self.assertEqual(len(ci.expected(rows)), 32)
+        self.assertEqual(len(ci.expected(rows)), 32, "every platform and architecture, debug and release")
+
+    def test_platforms_come_from_the_gdextension(self):
+        listed = ci.listed_libraries()
+        self.assertEqual(len(listed), 30, "a platform left the .gdextension: CI no longer builds it")
+        left = {r["key"] for r in ci.targets("all", {k for k in listed if not k.startswith("ios.")})}
+        self.assertEqual({r["key"] for r in ci.targets("all")} - left, {"ios-arm64-device", "ios-arm64-simulator"})
+        with self.assertRaisesRegex(ValueError, "only one of debug and release"):
+            ci.targets("all", listed - {"web.debug.wasm32"})
+        with self.assertRaises(ValueError):
+            ci.targets("web", {"linux.debug.x86_64", "linux.release.x86_64"})
+        text = '[libraries]\na.debug = "x"\n; b.debug = "x"\n[icons]\nItem = "i.svg"\n'
+        self.assertEqual(ci.library_keys(text), {"a.debug"})
+
+    def test_the_newest_iphone_is_picked(self):
+        def phone(udid, name="iPhone"):
+            return {"name": name, "udid": udid}
+
+        runtime = "com.apple.CoreSimulator.SimRuntime."
+        devices = {
+            runtime + "iOS-26-1": [phone("new")],
+            runtime + "iOS-9-3": [phone("old")],
+            runtime + "watchOS-26-1": [phone("w", "Apple Watch")],
+        }
+        self.assertEqual(ios_check.pick_phone(json.dumps({"devices": devices})), "new")
+        with self.assertRaises(RuntimeError):
+            ios_check.pick_phone('{"devices": {}}')
 
     def test_missing_and_failed_rows_block_packaging(self):
-        keys = ci.expected(ci.targets("linux"))
+        rows, versions = ci.targets("linux"), ["4.8.1-stable", "4.9-stable"]
+
+        def good():
+            return {
+                key: {"built": True, "ship": ship, "runs": {v: {"ok": True} for v in versions}}
+                for key, ship in ci.expected(rows).items()
+            }
+
+        def broken(change):
+            records = good()
+            change(records)
+            return ci.summary(rows, versions, records)
+
         with patch("builtins.print"):
-            self.assertFalse(ci.summary(keys, {}))
-            rows = {key: {"built": True, "ok": True, "mode": "debug"} for key in keys}
-            self.assertTrue(ci.summary(keys, rows))
-            rows[keys[0]]["ok"] = False
-            self.assertFalse(ci.summary(keys, rows))
+            self.assertTrue(ci.summary(rows, versions, good()))
+            self.assertFalse(ci.summary(rows, versions, {}))
+            self.assertFalse(ci.summary([], versions, {}))
+            self.assertFalse(ci.summary(rows, [], good()))
+            self.assertFalse(broken(lambda r: r.pop("linux-arm32-debug")), "a job never reported")
+            self.assertFalse(broken(lambda r: r["linux-arm64-release"].pop("ship")), "nothing for the zip")
+            self.assertTrue(broken(lambda r: r["linux-arm64-debug"].pop("ship")), "debug is never in the zip")
+            for version in versions:
+                self.assertFalse(broken(lambda r, v=version: r["linux-x86_64-debug"]["runs"][v].update(ok=False)))
+                self.assertFalse(broken(lambda r, v=version: r["linux-x86_64-debug"]["runs"].pop(v)))
 
     def test_draw_claim_needs_pixels(self):
         line = "GODOTPP_CHECK_DRAW skipped (headless)"
@@ -72,11 +121,10 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(sum("--simulator" in cmd for cmd in commands), 2)
         self.assertEqual(sum("--ndk" in cmd for cmd in commands), 8)
         deferred = [cmd for cmd in commands if "--defer-prune" in cmd]
-        self.assertEqual(len(deferred), 4)
-        self.assertTrue(all("android" in cmd and "template_debug" in cmd for cmd in deferred))
+        self.assertEqual(len(deferred), 13, "the first of two builds keeps the objects of the second")
+        self.assertTrue(all("template_debug" in cmd for cmd in deferred))
 
     def test_release_staging_and_cache_evidence(self):
-        import json
         import os
         import tempfile
         from hashlib import sha256
@@ -95,7 +143,8 @@ class MatrixTest(unittest.TestCase):
                     self.assertEqual(run.call_count, 2)
                 for key in ci.expected([row]):
                     record = json.loads(Path(key + ".json").read_text())
-                    self.assertFalse(record["ok"])
+                    self.assertEqual(record["runs"], {}, "built is not proven")
+                    self.assertEqual(record.get("ship", False), key.endswith("release"))
                     self.assertEqual(record["cache"], "1/1 + 0/0")
                 self.assertEqual([p.name for p in Path("ship").rglob("*.so")], ["fixture.template_release.so"])
                 checksum = Path("ship", row["key"] + ".sha256").read_text()

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Targets (all includes both release zips)
+        description: Targets (all has every platform, debug and release, and both zips. native is what a push builds)
         type: choice
         options: [all, native, linux, windows, macos, web, android, ios]
         default: all
@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
       godot:
-        description: Optional stable Godot tag (for example 4.8-stable)
+        description: Optional stable Godot tags (for example 4.8-stable,4.9-stable)
         type: string
 
 concurrency:
@@ -45,7 +45,8 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       plugin: ${{ steps.plan.outputs.plugin }}
-      godot: ${{ steps.godot.outputs.stable }}
+      godot: ${{ steps.godot.outputs.versions }}
+      stable: ${{ steps.godot.outputs.stable }}
       preview: ${{ steps.godot.outputs.preview }}
       versions: ${{ steps.versions.outputs.json }}
     steps:
@@ -56,7 +57,7 @@ jobs:
       - name: Validate targets and manifest
         id: plan
         env:
-          SCOPE: ${{ github.event_name == 'schedule' && 'weekly' || inputs.scope || 'all' }}
+          SCOPE: ${{ github.event_name == 'schedule' && 'weekly' || inputs.scope || (github.ref_type == 'tag' && 'all' || 'native') }}
           TAG: ${{ inputs.release_tag }}
         run: |
           if [[ -n "$TAG" && ( "$SCOPE" != all || ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ) ]]; then
@@ -109,7 +110,7 @@ jobs:
       KEY: ${{ matrix.target.key }}
       MODE: ${{ matrix.target.mode }}
       VERSIONS: ${{ needs.prepare.outputs.versions }}
-      GODOT_VERSION: ${{ needs.prepare.outputs.godot }}
+      GODOT_VERSIONS: ${{ needs.prepare.outputs.godot }}
       SCONS_CACHE: ${{ github.workspace }}/.scons-cache
     steps:
       - uses: actions/checkout@v7
@@ -270,10 +271,6 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: python .github/scripts/check_build.py
-      - name: Install native editor for GUT
-        if: matrix.target.suite
-        shell: bash
-        run: python .github/scripts/install_godot.py "$GODOT_VERSION"
       - name: Native suites
         if: matrix.target.suite
         shell: bash
@@ -323,6 +320,7 @@ jobs:
       - name: Verify every expected row
         env:
           MATRIX: ${{ needs.prepare.outputs.matrix }}
+          GODOT_VERSIONS: ${{ needs.prepare.outputs.godot }}
         run: python3 .github/scripts/ci.py summary | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
 
@@ -336,7 +334,7 @@ jobs:
 
   package:
     needs: [prepare, target, summary]
-    if: github.event_name != 'schedule' && (inputs.scope == '' || inputs.scope == 'all')
+    if: inputs.scope == 'all' || (github.event_name == 'push' && github.ref_type == 'tag')
     permissions:
       contents: write
     uses: ./.github/workflows/build-plugin.yml
@@ -368,7 +366,7 @@ jobs:
         run: bash .github/scripts/install_plugin.sh
       - name: Install the editor
         env:
-          VERSION: ${{ matrix.run == 'preview' && needs.prepare.outputs.preview || needs.prepare.outputs.godot }}
+          VERSION: ${{ matrix.run == 'preview' && needs.prepare.outputs.preview || needs.prepare.outputs.stable }}
         run: python .github/scripts/install_godot.py "$VERSION"
       - name: Upcoming Godot
         if: matrix.run == 'preview' && needs.prepare.outputs.preview != ''

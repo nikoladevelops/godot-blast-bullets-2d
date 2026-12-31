@@ -103,12 +103,17 @@
   missing project: `tools/config.json` holds a developer's machine path, which a CI runner lacks), `apple_helpers.py`,
   `git_helpers.py`, `scons_helpers.py` + `scons_build_helpers.py`,
   `tutorials.py`.
-- CI starts in `.github/workflows/tests.yml`. `godot_matrix.py` picks the latest
-  stable editor. `ci.py` lists targets and records build and cache evidence.
+- CI starts in `.github/workflows/tests.yml`. `godot_matrix.py` picks the newest
+  release of the target's Godot and the newest stable one (today both are 4.8). `ci.py` lists the jobs for what the
+  `.gdextension` lists: a push or pull request builds the 4 libraries with suites (scope `native`), a tag or `all` every
+  platform with debug and release: 32 libraries in 19 jobs. Both modes share one job, except where the suites run: measured
+  12-31, the slowest job is Linux debug (11 min), two builds in one job stay at about 9. The table fails for a library
+  that never reported, failed on one Godot version or was not handed on for the zip.
   `check_build.py` exports each built library with `tools/load_check.py`.
   `runtime_check/checks.txt` lists required gameplay results. The generic
   bootstrap calls the plugin before loading its scene, so a missing library
   still gives a diagnostic. The exported game must reach GODOTPP_CHECK_DONE.
+  A pixel check reads ONE picture: a loop until it is right also passes on a chip that draws wrong now and then.
   Web runs in Chromium, Android boots one emulator per ABI for both modes,
   macOS checks both slices, and iOS builds a device app and runs a separate
   Simulator export. The summary distinguishes link-only and headless checks.

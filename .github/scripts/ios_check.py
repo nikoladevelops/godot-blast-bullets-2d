@@ -12,18 +12,20 @@ def simctl(*args, **kwargs):
     return subprocess.run(["xcrun", "simctl", *args], check=True, text=True, timeout=180, **kwargs)
 
 
-def simulate(app: Path) -> bool:
-    devices = json.loads(simctl("list", "devices", "available", "-j", capture_output=True).stdout)["devices"]
-    phones = [
-        d
-        for runtime, entries in devices.items()
-        if ".iOS-" in runtime
-        for d in entries
-        if d["name"].startswith("iPhone")
-    ]
+def pick_phone(listing: str) -> str:
+    """The id of an iPhone of the newest iOS in `simctl list devices available -j` (its order says nothing)."""
+    phones = []
+    for runtime, devices in json.loads(listing)["devices"].items():
+        if ".iOS-" in runtime:
+            version = [int(n) for n in runtime.rpartition(".iOS-")[2].split("-") if n.isdigit()]
+            phones += [(version, d["udid"]) for d in devices if d["name"].startswith("iPhone")]
     if not phones:
         raise RuntimeError("No available iPhone Simulator")
-    phone = phones[-1]["udid"]
+    return max(phones)[1]
+
+
+def simulate(app: Path) -> bool:
+    phone = pick_phone(simctl("list", "devices", "available", "-j", capture_output=True).stdout)
     simctl("bootstatus", phone, "-b")
     simctl("install", phone, str(app))
     bundle = "org.godotpp.loadcheck"
