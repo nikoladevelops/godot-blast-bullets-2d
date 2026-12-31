@@ -3,6 +3,7 @@ import os
 
 from tools.apple_helpers import apple_min_versions, build_apple_framework
 from tools.config_manager import config
+from tools.fast_build import precompiled_objects
 from tools.gdextension_file_helper import (
     sync_gdextension_to_target_project,
 )
@@ -60,7 +61,7 @@ opts.Add('bundle_id_prefix', 'Bundle identifier prefix', 'com.gdextension')
 # 'yes' matches the godot-cpp threads default. Pass threads=no only for non-threaded Web (CI does).
 opts.Add(EnumVariable('threads', 'Enable threading support (use threads=no for Web non-threaded)', 'yes', allowed_values=('yes', 'no', 'true', 'false')))
 
-setup_build_environment(env, opts)
+fast_build = setup_build_environment(env, opts)
 Help(opts.GenerateHelpText(env))
 
 # Verify and Auto-Initialize godot-cpp Submodule
@@ -89,6 +90,10 @@ if env.get('platform') == 'ios' and not env.get('arch'):
 env.Append(CPPPATH=include_dirs)
 sources = find_sources(source_dirs, source_exts)
 
+# The debug build of a developer's computer: Clang, lld, precompiled headers (tools/fast_build.py)
+if fast_build:
+    sources = precompiled_objects(env, sources, include_dirs)
+
 # Bind Documentation Generation (in both template_debug and template_release builds)
 try:
     doc_output_file = os.path.join(doc_output_dir, 'doc_data.gen.cpp')
@@ -114,6 +119,8 @@ if env['platform'] in ['macos', 'ios']:
 else:
     library = env.SharedLibrary(f"bin/{env['platform']}/{lib_filename}", source=sources)
     install_source = library
+    if fast_build:
+        NoCache(library)  # lld links faster than the cache copies
 
 # Final Target Installation (Skipped on CI runners since we package from root bin/)
 target_project = None if is_being_ran_in_ci_github_actions_workflow else install_target_project()

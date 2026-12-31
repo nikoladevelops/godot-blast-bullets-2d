@@ -22,6 +22,18 @@
   the build stamp on success) / `clean_build.py` / `select_build_profile.py`
   / `edit_build_profile.py` / `change_lto_mode.py` / `toggle_editor_target.py`
   / `toggle_debug_symbols.py` / `toggle_reloadable.py`.
+- Fast build (`fast_build.py`, used by `compile_debug_build.py`): on Linux with `clang++` and `ld.lld` the DEBUG
+  build is made by Clang with precompiled headers (`tools/pch/*.hpp`; a source gets one only when it includes
+  the header's own project files anyway, so nothing rebuilds for a header it does not include). CI, release, sanitizers
+  and `GODOTPP_COMPILER=gcc` use the platform's compiler; nothing installed = as before. `.build_stamp` names the
+  compiler; `run_benchmarks.py --gate / --update-baseline` refuse a Clang library (it is 10 to 25 % faster).
+  `compile_commands.json` always lists the plain GCC commands.
+- Shared cache: every checkout of a computer uses one SCons cache (`~/.cache/godotpp-scons`, 6 GB, the longest unused go
+  first; `GODOTPP_CACHE=off`, `GODOTPP_CACHE_GB`). Objects are found by content, never by time or folder: another
+  branch, target, profile or checkout seen before is retrieved. Nothing changed at all = no SCons start (0.1 s,
+  `gen/.last_build.json`). `check_stale_builds.py` proves it. Sanitizer libraries: the same by content, 6 of each.
+- The compilers must agree: two random rolls (or any two calls with effects) in ONE expression run in an order each
+  compiler picks (a seeded wandering actor went elsewhere on macOS / Android / web until 2026-12-31): two statements.
 - Verification: `run_tests.py`, `run_release_tests.py` (builds template_release, swaps it in for the
   installed debug library, runs the suites, always restores it; restores compile_commands.json),
   `lint_tests.py`, `api_snapshot.py` (§7.4),

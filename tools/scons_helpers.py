@@ -4,7 +4,18 @@ import sys
 from typing import Literal
 
 from config_manager import config
-from paths import PROJECT_ROOT, TOOLS_DIR
+from fast_build import (
+    build_inputs,
+    cache_limit_bytes,
+    fast_build_wanted,
+    forget_last_build,
+    nothing_to_build,
+    plain_compile_commands,
+    prune_shared_cache,
+    remember_build,
+    shared_cache_dir,
+)
+from paths import PROJECT_ROOT, TOOLS_DIR, get_plugin_dir
 
 BuildTarget = Literal["template_debug", "template_release"]
 
@@ -45,10 +56,22 @@ def clear_screen() -> None:
 BUILD_STAMP = os.path.join(str(PROJECT_ROOT), "test_project", "addons", "blastbullets2d", "bin", ".build_stamp")
 
 
-def write_build_stamp(target: str) -> None:
+def compiled_anything(lines: list) -> bool:
+    return any(line.startswith("Compiling") for line in lines)
+
+
+def write_build_stamp(target: str, compiler: str = "default") -> None:
     os.makedirs(os.path.dirname(BUILD_STAMP), exist_ok=True)
     with open(BUILD_STAMP, "w", encoding="utf-8") as handle:
-        handle.write(target + "\n")
+        handle.write(f"{target}\ncompiler {compiler}\n")
+
+
+def after_build() -> None:
+    from update_shaders import sync_shaders
+    sync_shaders()
+    # Keep every extra project (a game, a demo) on this build too.
+    from sync_project_folders import sync_extra_project_folders
+    sync_extra_project_folders()
 
 
 def run_scons_build(target: BuildTarget) -> None:
@@ -82,8 +105,23 @@ def run_scons_build(target: BuildTarget) -> None:
         "compiledb=yes",
         f"api_version={godot_version}",
         f"lto={lto_mode}",
-        f"debug_symbols={debug_symbols}"
+        f"debug_symbols={debug_symbols}",
+        # Always compare contents: SCons trusts the time of a file older than two days, and a
+        # copy that keeps times (rsync -a, cp -p, an unpacked archive) then builds a stale library.
+        "--max-drift=-1",
     ]
+    # Clang, lld and precompiled headers where they are installed (GODOTPP_COMPILER=gcc: never)
+    fast = target == "template_debug" and fast_build_wanted()
+    if fast:
+        scons_args += ["fast_build=yes", "use_llvm=yes"]
+    env = dict(os.environ)
+    # godot-cpp writes Python's hash() of the class reference into the library: without a fixed
+    # seed the same sources give another library every time.
+    env.setdefault("PYTHONHASHSEED", "0")
+    cache = shared_cache_dir()
+    if cache is not None:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        env["SCONS_CACHE"] = str(cache)
 
     mode_label = "Debug" if target == "template_debug" else "Release"
 
@@ -94,7 +132,18 @@ def run_scons_build(target: BuildTarget) -> None:
     else:
         print(f"LTO Optimization Mode: {lto_mode}")
 
+    print(f"Compiler: {'Clang with precompiled headers (GODOTPP_COMPILER=gcc for the shipped one)' if fast else 'the default of the platform'}")
+    print(f"Shared cache: {cache or 'off'}")
     print(f"Executing: {' '.join(scons_args)}\n" + "-" * 50 + "\n")
+
+    inputs = build_inputs(scons_args, env)
+    if nothing_to_build(inputs, get_plugin_dir()):
+        print(f"Nothing changed since the last build ({mode_label} Build): it is up to date.")
+        write_build_stamp(target, "clang" if fast else "default")
+        after_build()
+        pause()
+        return
+    forget_last_build()
 
     succeeded = False
     try:
@@ -107,7 +156,8 @@ def run_scons_build(target: BuildTarget) -> None:
             # error then looked like a silent hang).
             stderr=subprocess.STDOUT,
             text=True,
-            cwd=str(PROJECT_ROOT)
+            cwd=str(PROJECT_ROOT),
+            env=env,
         )
 
         stdout_lines = []
@@ -131,17 +181,17 @@ def run_scons_build(target: BuildTarget) -> None:
 
         if process.returncode == 0:
             succeeded = True
-            write_build_stamp(target)
+            write_build_stamp(target, "clang" if fast else "default")
+            plain_compile_commands(PROJECT_ROOT / "compile_commands.json")
+            if cache is not None and compiled_anything(stdout_lines):
+                prune_shared_cache(cache, cache_limit_bytes())
             print("\n" + "=" * 50)
             print(f"Compilation finished successfully ({mode_label} Build).")
             print(f"Target API: Godot {godot_version} | LTO: {lto_mode} | Debug Symbols: {debug_symbols}")
             print(f"A {mode_label.lower()} build was added to the bin/ folder.")
             print("The compile_commands.json file was also updated for IDE IntelliSense support.")
-            from update_shaders import sync_shaders
-            sync_shaders()
-            # Keep every extra project (a game, a demo) on this build too.
-            from sync_project_folders import sync_extra_project_folders
-            sync_extra_project_folders()
+            after_build()
+            remember_build(inputs, get_plugin_dir())
         else:
             print("\n" + "=" * 50)
             print(f"Compilation FAILED ({mode_label} Build):")

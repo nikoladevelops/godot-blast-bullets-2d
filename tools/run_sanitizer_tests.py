@@ -11,7 +11,8 @@ against it and ALWAYS puts the original library back.
              ASan runtime refuses).
 
 The instrumented objects come from compile_commands.json (written by every
-debug build), so build first. Nothing in SConstruct changes: everything
+debug build), so build first; always GCC, also when the debug build uses Clang. A library built from
+the same contents before, in any checkout, is reused (GODOTPP_CACHE=off: never). Nothing in SConstruct changes: everything
 lives under test_project/test_results/sanitizers/ (gitignored).
 
 Green when the suites pass and no process wrote a sanitizer report. The
@@ -30,6 +31,7 @@ import argparse
 import concurrent.futures
 import filecmp
 import glob
+import hashlib
 import json
 import os
 import re
@@ -40,6 +42,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fast_build import shared_cache_dir  # noqa: E402
 from run_tests import ADDON_BIN_DIR, PROJECT, REPO_ROOT, stale_binary_reason  # noqa: E402
 
 WORK_ROOT = os.path.join(PROJECT, "test_results", "sanitizers")
@@ -61,6 +64,7 @@ SANITIZERS = {
         "time_scale": "6",
     },
 }
+KEEP_LIBRARIES = 6  # of each sanitizer, in the user's cache folder
 COMMON_CFLAGS = ["-fno-omit-frame-pointer", "-g1"]
 NODEEPBIND_C = r"""
 #define _GNU_SOURCE
@@ -92,7 +96,50 @@ def godot_cpp_library():
     return found[0]
 
 
+def library_key(name):
+    """A hash of everything an instrumented library is made from: every source and header by
+    content, the commands, the compiler."""
+    digest = hashlib.sha256()
+    for entry in plugin_compile_commands():
+        digest.update((entry["file"] + "\0" + entry["command"] + "\n").encode())
+    digest.update(repr((SANITIZERS[name]["cflags"], SANITIZERS[name]["lflags"], COMMON_CFLAGS)).encode())
+    digest.update(subprocess.run(["g++", "--version"], capture_output=True, check=True).stdout)
+    roots = [os.path.join(REPO_ROOT, *r.split("/")) for r in ("src", "gen", "godot-cpp/include", "godot-cpp/gen/include")]
+    paths = [godot_cpp_library()]
+    for root in roots:
+        for folder, _, files in os.walk(root):
+            paths += [os.path.join(folder, f) for f in files if f.endswith((".cpp", ".hpp", ".h", ".inc"))]
+    for path in sorted(paths):
+        with open(path, "rb") as handle:
+            digest.update(os.path.relpath(path, REPO_ROOT).encode() + b"\0" + hashlib.sha256(handle.read()).digest())
+    return digest.hexdigest()[:32]
+
+
 def build_instrumented(name, work_dir):
+    """The instrumented library: the one any checkout built from the same contents, or a new one."""
+    shared = shared_cache_dir()
+    if shared is None:
+        return compile_instrumented(name, work_dir)
+    store = os.path.join(os.path.dirname(str(shared)), shared.name + "-sanitizers")
+    cached = os.path.join(store, "%s-%s.so" % (name, library_key(name)))
+    library = os.path.join(work_dir, "libblastbullets2d_%s.so" % name)
+    os.makedirs(work_dir, exist_ok=True)
+    if os.path.exists(cached):
+        shutil.copyfile(cached, library)
+        os.utime(cached)
+        print("%s build: the same sources were built before, taken from %s" % (name, cached), flush=True)
+        return library
+    library = compile_instrumented(name, work_dir)
+    os.makedirs(store, exist_ok=True)
+    for old in sorted(glob.glob(os.path.join(store, name + "-*.so")), key=os.path.getmtime)[:-(KEEP_LIBRARIES - 1)]:
+        os.remove(old)
+    partial = "%s.%d.tmp" % (cached, os.getpid())
+    shutil.copyfile(library, partial)
+    os.replace(partial, cached)
+    return library
+
+
+def compile_instrumented(name, work_dir):
     cfg = SANITIZERS[name]
     obj_dir = os.path.join(work_dir, "obj")
     os.makedirs(obj_dir, exist_ok=True)

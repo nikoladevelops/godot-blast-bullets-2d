@@ -44,7 +44,7 @@ import tempfile
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
-from run_tests import godot_binary, refresh_class_cache, stale_binary_reason  # noqa: E402
+from run_tests import BUILD_STAMP, godot_binary, refresh_class_cache, stale_binary_reason  # noqa: E402
 
 PROJECT = os.path.join(REPO_ROOT, "test_project")
 BENCH_DIR = os.path.join(PROJECT, "benchmarks")
@@ -70,6 +70,14 @@ def git_info():
     sha = run("rev-parse", "--short", "HEAD") or "nogit"
     dirty = bool(run("status", "--porcelain", "--", "src"))
     return sha, dirty
+
+
+def built_by_clang():
+    try:
+        with open(BUILD_STAMP, encoding="utf-8") as handle:
+            return "compiler clang" in handle.read().splitlines()
+    except OSError:
+        return False
 
 
 def machine_info():
@@ -216,6 +224,12 @@ def main():
         return 0
     godot = godot_binary()
     stale = stale_binary_reason()
+    if built_by_clang():
+        if args.gate or args.update_baseline:
+            print("refusing: the installed library is the fast debug build (Clang), the baseline is the shipped compiler's. "
+                  "Build it first: GODOTPP_COMPILER=gcc GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py")
+            return 2
+        print("note: measuring the fast debug build (Clang), not what ships (GODOTPP_COMPILER=gcc builds that)")
     if stale and not args.allow_stale:
         print(f"refusing to run: {stale}")
         return 2

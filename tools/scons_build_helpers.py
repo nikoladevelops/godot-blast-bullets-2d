@@ -84,7 +84,8 @@ def find_sources(dirs: list[str], exts: list[str]) -> list[str]:
             for file in files:
                 if file.lower().endswith(lowered_exts):
                     sources.append(str(root_path / file))
-    return sources
+    # Sorted: the disk's own order differs per checkout, and with it the library's bytes.
+    return sorted(sources)
 
 
 def verify_godot_cpp_submodule() -> None:
@@ -94,8 +95,9 @@ def verify_godot_cpp_submodule() -> None:
         initialize_current_submodule_version()
 
 
-def setup_build_environment(env: Any, opts: Any) -> None:
-    """Configures build profiles and updates environment options."""
+def setup_build_environment(env: Any, opts: Any) -> bool:
+    """Configures build profiles and updates environment options. Returns True for the fast
+    debug build (fast_build=yes, passed by tools/compile_debug_build.py: tools/fast_build.py)."""
     selected_profile = config.getSelectedBuildProfile()
     if selected_profile != "none":
         # Guard traversal + missing file: fail fast with clear message instead of
@@ -115,7 +117,19 @@ def setup_build_environment(env: Any, opts: Any) -> None:
 
     opts.Update(env)
     _use_linux_arm32_cross_compiler(env)
+    fast = _use_fast_linker(env)
     _hide_static_libstdcpp_symbols(env)
+    return fast
+
+
+def _use_fast_linker(env: Any) -> bool:
+    """fast_build=yes: our own argument, taken out before godot-cpp warns about it."""
+    from SCons.Script import ARGUMENTS
+
+    if str(ARGUMENTS.pop("fast_build", "no")).lower() not in ("yes", "true", "1"):
+        return False
+    env.Append(LINKFLAGS=["-fuse-ld=lld"])
+    return True
 
 
 def _use_linux_arm32_cross_compiler(env: Any) -> None:
@@ -148,7 +162,7 @@ def _use_linux_arm32_cross_compiler(env: Any) -> None:
 
 
 def _hide_static_libstdcpp_symbols(env: Any) -> None:
-    """Linux GCC: never export the statically linked libstdc++.
+    """Linux: never export the statically linked libstdc++.
 
     godot-cpp links libstdc++ into the library (use_static_cpp). Exported, its
     GNU unique symbols (`std::string::_Rep::_S_empty_rep_storage`, shown by
@@ -162,8 +176,7 @@ def _hide_static_libstdcpp_symbols(env: Any) -> None:
     from SCons.Script import ARGUMENTS
 
     platform = ARGUMENTS.get("platform", ARGUMENTS.get("p", ""))
-    use_llvm = str(ARGUMENTS.get("use_llvm", "no")).lower() in ("yes", "true", "1")
-    if sys.platform.startswith("linux") and platform in ("", "linux") and not use_llvm:
+    if sys.platform.startswith("linux") and platform in ("", "linux"):
         env.Append(LINKFLAGS=["-Wl,--exclude-libs,ALL"])
 
 
