@@ -43,6 +43,7 @@ value = 120
 [node name="PhysicsInterpolationCheckBox" type="CheckBox" parent="."]
 layout_mode = 2
 focus_mode = 0
+button_pressed = true
 text = "Enable Physics Interpolation"
 
 [node name="VSyncCheckBox" type="CheckBox" parent="."]

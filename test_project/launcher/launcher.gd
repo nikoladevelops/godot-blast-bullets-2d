@@ -15,7 +15,6 @@ const WAY_BACK := preload("res://launcher/way_back.tscn")
 
 
 func _ready() -> void:
-	get_tree().physics_interpolation = true # the backdrop bullets stay smooth above 60 Hz
 	for card in cards:
 		card.chosen.connect(open)
 		card.button_down.connect(_click.play) # when pressed: a released card opens its scene and ends the sound

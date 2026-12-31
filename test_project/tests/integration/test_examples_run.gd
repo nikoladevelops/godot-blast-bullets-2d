@@ -1039,3 +1039,22 @@ func test_the_sound_keys_mute_and_change_the_volume() -> void:
 	assert_almost_eq(AudioServer.get_bus_volume_db(0), 0.0, 0.001, "never above full")
 	AudioServer.set_bus_volume_db(0, db_before)
 	AudioServer.set_bus_mute(0, mute_before)
+
+
+## Started alone (F6) or from the launcher: smooth above 60 pictures per second, and the
+## project's own setting comes back.
+func test_every_scene_is_interpolated_however_it_is_started() -> void:
+	var scenes := _example_scenes()
+	for file: String in ["00_first_game/00_first_game", "games/neon_bastion/neon_bastion", "games/starfall/starfall", "games/void_runner/void_runner"]:
+		scenes.append(EXAMPLES_DIR.path_join(file + ".tscn"))
+	scenes.append_array(["res://main.tscn", "res://stress/stress_test.tscn", "res://test_lab/test_lab.tscn"])
+	for path: String in scenes:
+		assert_false(get_tree().physics_interpolation, "off before %s" % path)
+		var scene := await _play(path)
+		await idle(2)
+		assert_true(get_tree().physics_interpolation, "%s: the nodes" % path)
+		for f: BulletFactory2D in scene.find_children("*", "BulletFactory2D", true, false):
+			assert_true(f.is_physics_interpolation_active(), "%s: the bullets" % path)
+		scene.queue_free()
+		await idle(2)
+		assert_false(get_tree().physics_interpolation, "%s puts it back" % path)

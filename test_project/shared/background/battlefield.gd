@@ -15,8 +15,28 @@ extends CanvasLayer
 @export_range(0.0, 1.0) var prop_opacity := 0.42
 
 var _scroll := Vector2.ZERO
+## Two scenes may overlap for a moment: the first one in remembers, the last one out puts back.
+static var _grounds := 0
+static var _interpolation_before := false
 @onready var _floor: ShaderMaterial = $Backdrop.material
 @onready var _edge_props: Node2D = $EdgeProps
+
+
+## Every scene of this project stands on this ground, so it is the one place that makes them
+## smooth on every monitor: Godot interpolates the nodes between physics ticks, and the
+## factory (physics_interpolation = Follow Project, its default) the bullets and lasers. A
+## game turns this on once in Project Settings (Physics > Common > Physics Interpolation).
+func _enter_tree() -> void:
+	if _grounds == 0:
+		_interpolation_before = get_tree().physics_interpolation
+	_grounds += 1
+	get_tree().physics_interpolation = true
+
+
+func _exit_tree() -> void:
+	_grounds -= 1
+	if _grounds == 0:
+		get_tree().physics_interpolation = _interpolation_before
 
 
 func _ready() -> void:
