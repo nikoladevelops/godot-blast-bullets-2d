@@ -9,6 +9,12 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 run/main_scene="res://bootstrap.tscn"
 config/icon="res://icon.svg"
 
+[accessibility]
+
+; The Simulator export has no AccessKit to call (.github/scripts/ios_check.py).
+general/accessibility_support.ios=2
+general/accessibility_driver.ios="dummy"
+
 [display]
 
 window/size/viewport_width=640

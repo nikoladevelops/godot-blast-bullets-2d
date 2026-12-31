@@ -59,6 +59,12 @@ class MatrixTest(unittest.TestCase):
             self.assertEqual(ci.unique_symbols(line), [line.strip()])
         self.assertEqual(ci.unique_symbols(f"{head}GLOBAL DEFAULT   16 a_unique_name"), [])
 
+    def test_accesskit_stand_ins(self):
+        listed = "a.o:\n                 U _accesskit_node_new\n                 U _malloc\nb.o:\n                 U _accesskit_node_new\n"
+        code = ios_check.stand_ins(listed)
+        self.assertEqual(code.count("void accesskit_node_new(void)"), 1)
+        self.assertNotIn("malloc", code)
+
     def test_the_newest_iphone_is_picked(self):
         def phone(udid, name="iPhone"):
             return {"name": name, "udid": udid}

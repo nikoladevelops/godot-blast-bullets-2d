@@ -120,7 +120,8 @@
   A pixel check reads ONE picture: a loop until it is right also passes on a chip that draws wrong now and then.
   Web runs in Chromium, Android boots one emulator per ABI for both modes,
   macOS checks both slices, and iOS builds a device app and runs a separate
-  Simulator export (x86_64 on an Intel Mac: Godot's `libgodot.a` has no arm64 Simulator objects). The summary distinguishes link-only and headless checks.
+  Simulator export (x86_64 on an Intel Mac: Godot's `libgodot.a` has no arm64 Simulator objects, and its AccessKit no x86_64 ones,
+  godotengine/godot#126450: `ios_check.py` links stand-ins and the check game has accessibility off). The summary distinguishes link-only and headless checks.
   `build-plugin.yml` verifies the tested release files by SHA-256 before packaging.
   `.github/workflows/retry-unstarted-jobs.yml` re-runs a run whose every failed job GitHub never
   started ("not acquired by Runner", no free macOS runner), twice at most, never a real failure),
