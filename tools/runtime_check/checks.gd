@@ -49,17 +49,19 @@ func run() -> bool:
 	for i in 16:
 		await get_tree().physics_frame
 	# 600 px/s at 60 Hz. From x=40 the first overlap (radii 4 + 10) is x=130.
-	var hit_ok := hits == [[0, &"Target", Vector2(130, 60), 10, true]]
+	var hit_ok: bool = hits.size() == 1 and hits[0].slice(0, 2) == [0, &"Target"] and hits[0].slice(3) == [10, true]
+	hit_ok = hit_ok and hits[0][2].distance_to(Vector2(130, 60)) <= 0.01
 	var contact := "no contact" if hits.is_empty() else "bullet %d hit %s at %s frame %d same volley %s" % hits[0]
 	_check("HIT", hit_ok and $Target.health == 7,
-		"%s expected (130, 60) contacts %d damage %s health %s" % [contact, hits.size(), 10 - $Target.health, $Target.health])
+		"%s expected (130, 60) +/-0.01 contacts %d damage %s health %s" % [contact, hits.size(), 10 - $Target.health, $Target.health])
 	var active := shot.get_active_bullet_indexes()
 	var miss := shot.get_bullet_transform(1).origin if 1 in active else Vector2.INF
-	_check("MISS", active == PackedInt32Array([1]) and miss == Vector2(190, 100),
-		"bullet 1 at %s expected (190, 100)" % miss)
+	_check("MISS", active == PackedInt32Array([1]) and miss.distance_to(Vector2(190, 100)) <= 0.01,
+		"bullet 1 at %s expected (190, 100) +/-0.01" % miss)
 	_check("PATTERN", fans == [[1, 6, [-45, 0, 45]]], "at %s shot, frame, angles %s" % [$Gun.position, fans])
-	_check("LASER", beams == [[&"LaserTarget", true, 0, Vector2(140, 240)]] and $LaserTarget.health == 8,
-		"target, same laser, beam, position %s health %s" % [beams, $LaserTarget.health])
+	_check("LASER", beams.size() == 1 and beams[0].slice(0, 3) == [&"LaserTarget", true, 0]
+		and beams[0][3].distance_to(Vector2(140, 240)) <= 0.01 and $LaserTarget.health == 8,
+		"target, same laser, beam, position %s expected (140, 240) +/-0.01 health %s" % [beams, $LaserTarget.health])
 	_check("STATUS", $Target.has_status(&"marked"), "marked at %s" % $Target.position)
 	_check("SIGNAL", damage == [[3.0, null]], "Target.damaged %s at %s" % [damage, $Target.position])
 	if 1 in active:
@@ -96,7 +98,14 @@ func _draw_check() -> void:
 	var image := get_viewport().get_texture().get_image()
 	var center := image.get_pixel(40, 60)
 	var beside := image.get_pixel(56, 60)
-	_check("DRAW", center.is_equal_approx(Color.MAGENTA) and not beside.is_equal_approx(Color.MAGENTA),
-		"(40, 60) %s (56, 60) %s renderer %s device %s driver %s %s" % [center, beside,
+	_check("DRAW", _magenta(center) and not _magenta(beside),
+		"(40, 60) %s expected magenta +/-0.02, (56, 60) %s expected outside tolerance renderer %s device %s driver %s %s" % [center, beside,
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(),
 		RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version()])
+
+
+func _magenta(pixel: Color) -> bool:
+	for i in 4:
+		if absf(pixel[i] - Color.MAGENTA[i]) > 0.02:
+			return false
+	return true

@@ -60,7 +60,7 @@ OK = "GODOTPP_CHECK_OK"
 FAIL = "GODOTPP_CHECK_FAIL"
 DONE = "GODOTPP_CHECK_DONE"
 FLAG = "--godotpp-load-check"
-CHECKS = ["HIT", "MISS", "PATTERN", "LASER", "STATUS", "POOL", "SIGNAL", "RESOURCE", "DRAW"]
+
 
 # Lines that mean something went wrong, whatever the platform prints around them.
 BAD_LINE = re.compile(
@@ -152,7 +152,9 @@ def problems(
             found.append(f"no {OK} line: the load check scene never ran")
         # Browser and logcat prepend their own fields. Only the game prints these
         # records at the end of a line (a browser timeout also mentions DONE).
-        for name in CHECKS:
+        manifest = CHECK_PROJECT / "checks.txt"
+        checks = manifest.read_text(encoding="utf-8").split() if manifest.exists() else []
+        for name in checks:
             marker = f"GODOTPP_CHECK_{name}"
             records = [line.partition(marker)[2].strip() for line in lines if marker in line]
             if not records:

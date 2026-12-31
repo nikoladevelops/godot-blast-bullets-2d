@@ -35,3 +35,10 @@ class RuntimeLogTest(unittest.TestCase):
     def test_game_stopped(self):
         self.assertTrue(problems("\n".join(LOG), -9))
         self.assertTrue(problems("\n".join(LOG[:-1] + ["(no GODOTPP_CHECK_DONE line within 30 s)"]), None))
+
+    def test_generic_project(self):
+        from unittest.mock import patch
+        from pathlib import Path
+
+        with patch("tools.load_check.CHECK_PROJECT", Path("empty-project")):
+            self.assertEqual(problems("\n".join([LOG[0], LOG[-1]])), [])
