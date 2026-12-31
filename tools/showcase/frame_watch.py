@@ -33,7 +33,7 @@ import subprocess
 import sys
 import tempfile
 from collections import deque
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -109,6 +109,13 @@ class Look:
         now["core"], now["ring"] = self.colors(picture, places)
         now["light"] = float(picture.mean())
         now["flat"] = float(picture[::4, ::4].reshape(-1, 3).std(axis=0).max())
+        now["step"], now["born"] = {}, set()
+        if self.ring:
+            last = self.ring[-1]
+            _, a, b = np.intersect1d(last["ids"], ids, return_indices=True)
+            far = np.hypot(*(places[b, :2] - last["places"][a, :2]).T)
+            now["step"] = dict(zip(ids[b].tolist(), far.tolist()))
+            now["born"] = now["at"].keys() - last["at"].keys()
         self.frames += 1
         self.ring.append(now)
         self.areas(now)
@@ -202,30 +209,32 @@ class Look:
 
     def motion(self, f, m, three):
         now = f[m]
-        paths, steps = {}, {}
-        for key, k in now["at"].items():
-            path = [x["places"][x["at"][key]][:2] if key in x["at"] else None for x in f]
-            if path[m - 1] is None:
-                continue
-            paths[key] = path
-            steps[key] = [None if a is None or b is None else float(np.hypot(*(b - a))) for a, b in zip(path, path[1:])]
-        moving = {key for key, s in steps.items() if s[m - 1] > 0.8}
+        each = [x["step"] for x in f[1:]]  # each[i]: from frame i to frame i + 1
+        steps = {key: [x.get(key) for x in each] for key in f[m]["step"]}
+        moving = {key for key, far in f[m]["step"].items() if far > 0.8}
         jumped, stopped, uneven = [], [], []
+        slowed = flowing = 0  # all at once: a hit-stop, or the game stood still
         for key, s in steps.items():
             here = s[m - 1]
-            others = [x for i, x in enumerate(s) if x is not None and i != m - 1]
-            if len(others) >= 3:
-                usual = float(np.percentile(others, 75))
-                if here > max(40.0, 5.0 * usual):
+            if here > 40.0:
+                others = sorted(x for i, x in enumerate(s) if x is not None and i != m - 1)
+                usual = others[int(0.75 * (len(others) - 1))] if len(others) >= 3 else here
+                ends = [x["places"][x["at"][key]][:2] for x in (f[m - 1], now)]
+                h, w = now["picture"].shape[:2]
+                seen = any(-20 < x < w * 2 + 20 and -20 < y < h * 2 + 20 for x, y in ends)
+                if here > 5.0 * usual and seen:
                     jumped.append((key, here, usual))
-            if m < len(s) and s[m] is not None and s[m - 2] is not None:
+            if m < len(s) and s[m] is not None and s[m - 2] is not None and min(s[m - 2], s[m]) > 1.5:
+                slowed += here < 0.5 * s[m - 2]
+                flowing += here >= 0.5 * s[m - 2]
+            if here < 0.2 and m < len(s) and s[m] is not None and s[m - 2] is not None:
                 low = min(s[m], s[m - 2])
-                if low > 1.5 and here < 0.15 * low:
+                ends = [x["places"][x["at"][key]][:2] for x in (f[m - 2], f[m + 1])]
+                onward = np.hypot(*(ends[1] - ends[0])) > 0.7 * (s[m] + s[m - 2])  # not: it turned around
+                if low > 1.5 and here < 0.15 * low and onward:
                     stopped.append((key, low))
-            known = [x for x in s if x is not None]
-            if len(known) == len(s) and sum(x < 0.05 for x in known) >= 4 and sum(x > 1.5 for x in known) >= 3:
-                turns = sum((a < 0.05) != (b < 0.05) for a, b in zip(known, known[1:]))
-                if turns >= 6:
+                if None not in s and sum(x < 0.05 for x in s) >= 4 and sum(x > 1.5 for x in s) >= 3 \
+                        and sum((a < 0.05) != (b < 0.05) for a, b in zip(s, s[1:])) >= 6:
                     uneven.append(key)
         many = len(steps)
         if len(jumped) >= 8 and len(jumped) > 0.5 * many:
@@ -234,12 +243,12 @@ class Look:
             for key, here, usual in jumped:
                 self.hits.add("jump", self.who(key), now["n"], f"{here:.0f} px in one frame, usual {usual:.1f}",
                               lambda: self.strip(three, now["places"][now["at"][key]][:2]))
-        if stopped and len(moving) <= 0.1 * len(stopped):
+        if stopped and slowed > flowing:
             if len(stopped) > 2:
                 self.hits.add("stutter", "(everything that moves)", now["n"], f"{len(stopped)} things stood still for a frame", lambda: self.strip(three, None))
         else:
             for key, low in stopped:
-                self.hits.add("stutter", self.who(key), now["n"], f"0 px between two steps of {low:.1f}",
+                self.hits.add("stutter", self.who(key), now["n"], f"0 px between two steps of {low:.1f} at {now['places'][now['at'][key]][:2].astype(int)}, others {sum(x > 0.8 for x in now['step'].values())} of {len(now['step'])} moved",
                               lambda: self.strip(three, now["places"][now["at"][key]][:2]))
         for key in uneven:
             self.hits.add("judder", self.who(key), now["n"], "stop and go: " + " ".join(f"{x:.0f}" for x in steps[key]),
@@ -276,7 +285,9 @@ class Look:
             self.hits.add("flicker", "(most of the picture)", three[1]["n"], f"{mask.mean():.0%} of the picture", lambda: self.strip(three, None))
             return
         for x in around[1:4]:  # what flies through a place is there for one frame only
-            for key in moving & x["at"].keys():
+            for key in x["at"].keys() if x["born"] else moving & x["at"].keys():
+                if key not in moving and key not in x["born"]:
+                    continue
                 a, b, r, _ = x["places"][x["at"][key]]
                 r = max(r / 4, 5) + 2
                 mask[max(int(b / 4 - r), 0):max(int(b / 4 + r), 0), max(int(a / 4 - r), 0):max(int(a / 4 + r), 0)] = False
@@ -392,7 +403,13 @@ def run(args, mode, hits, extra=()):
     return f"time: {judge.line()}"
 
 
-def report(args, hits, done):
+def look(args):
+    args.done.append(run(args, "look", args.hits))
+    return args
+
+
+def report(args):
+    hits, done = args.hits, args.done
     order = ["CRASH", "HANG", "error", "grows", "long frame", "empty", "flash", "magenta", "black", "white", "gone", "not drawn", "one frame",
              "flicker", "jump", "stutter", "judder", "text"]
     groups = sorted(hits.groups.items(), key=lambda x: (order.index(x[0][0]), -x[1]["count"]))
@@ -415,7 +432,25 @@ def report(args, hits, done):
             sheet.paste(strip, (0, 200 * i + 20))
         sheet.save(args.out / "sheet.png")
     print("\n".join(out[:args.lines + 1]) + (f"\n... {len(out) - 1 - args.lines} more" if len(out) - 1 > args.lines else ""))
-    print(f"-> {args.out}/report.txt" + (", sheet.png" if strips else ""))
+    print(f"-> {args.out}/report.txt" + (", sheet.png" if strips else ""), flush=True)
+
+
+def self_test_case(given):
+    args, want, mode, rate, physics, clean = given
+    also = ("flash", "flicker", "grows")  # the same planted faults, seen in a second way
+    a = copy.copy(args)
+    a.scene, a.play, a.driver = str(HERE / "frame_watch_faults.gd"), None, None
+    a.rate, a.physics, a.seconds = rate, physics, 1.4 + 130 / rate if mode == "look" else 14
+    a.out = args.out / f"{mode}_{rate}{'_clean' if clean else ''}"
+    a.out.mkdir(parents=True, exist_ok=True)
+    hits = Hits()
+    run(a, mode, hits, ["clean"] if clean else [])
+    found = [k for k in hits.groups if not (k[0] == "long frame" and k[1].startswith("start of"))]
+    missed = [] if clean else [w for w in want if not any(k == w[0] and w[1] in who for k, who in found)]
+    wrong = [k for k in found if clean or not (k[0] in also or any(k[0] == w[0] and w[1] in k[1] for w in want))]
+    print(f"{'BAD' if missed or wrong else 'ok '} {mode} {rate}/{physics} {'clean' if clean else 'planted'}"
+          + (f", missed {missed}" if missed else "") + (f", wrong {wrong}" if wrong else ""), flush=True)
+    return bool(missed or wrong)
 
 
 def self_test(args):
@@ -423,28 +458,12 @@ def self_test(args):
     want = {"look": [("gone", "GoneOneFrame"), ("not drawn", "OnceUnseen"), ("jump", "Jumper"), ("stutter", "Stutterer"), ("empty", ""),
                      ("black", ""), ("magenta", ""), ("text", "CutText")],
             "time": [("long frame", ""), ("grows", "orphans")]}
-    also = ("flash", "flicker", "grows")  # the same planted faults, seen in a second way
-
-    def case(mode, rate, physics, clean):
-        a = copy.copy(args)
-        a.scene, a.play, a.driver = str(HERE / "frame_watch_faults.gd"), None, None
-        a.rate, a.physics, a.seconds = rate, physics, 1.4 + 130 / rate if mode == "look" else 14
-        a.out = args.out / f"{mode}_{rate}{'_clean' if clean else ''}"
-        a.out.mkdir(parents=True, exist_ok=True)
-        hits = Hits()
-        run(a, mode, hits, ["clean"] if clean else [])
-        found = [k for k in hits.groups if not (k[0] == "long frame" and k[1].startswith("start of"))]
-        missed = [] if clean else [w for w in want[mode] if not any(k == w[0] and w[1] in who for k, who in found)]
-        wrong = [k for k in found if clean or not (k[0] in also or any(k[0] == w[0] and w[1] in k[1] for w in want[mode]))]
-        print(f"{'BAD' if missed or wrong else 'ok '} {mode} {rate}/{physics} {'clean' if clean else 'planted'}"
-              + (f", missed {missed}" if missed else "") + (f", wrong {wrong}" if wrong else ""), flush=True)
-        return bool(missed or wrong)
     bad = 0
     for mode, rates, workers in (("look", ((60, 60), (144, 60), (165, 120)), 3), ("time", ((60, 60),), 2)):
         if args.mode not in ("both", mode):
             continue
-        with ThreadPoolExecutor(workers) as pool:
-            bad += sum(pool.map(lambda c: case(mode, *c[0], c[1]), [(r, clean) for r in rates for clean in (False, True)]))
+        with ProcessPoolExecutor(workers) as pool:
+            bad += sum(pool.map(self_test_case, [(args, want[mode], mode, *r, clean) for r in rates for clean in (False, True)]))
     return int(bool(bad))
 
 
@@ -484,14 +503,18 @@ def main():
             a.out = args.out / Path(scene).stem
             a.out.mkdir(parents=True, exist_ok=True)
         runs.append(a)
-    if args.mode != "time":
-        with ThreadPoolExecutor(args.jobs) as pool:
-            for a, line in zip(runs, pool.map(lambda a: run(a, "look", a.hits), runs)):
-                a.done.append(line)
-    for a in runs:
-        if args.mode != "look":
+    if args.mode != "time":  # a process each: comparing pictures is as much work as drawing them
+        with ProcessPoolExecutor(args.jobs) as pool:
+            waiting = {pool.submit(look, a): i for i, a in enumerate(runs)}
+            for one in as_completed(waiting):
+                i = waiting[one]
+                runs[i] = one.result()
+                if args.mode == "look":
+                    report(runs[i])
+    if args.mode != "look":
+        for a in runs:
             a.done.append(run(a, "time", a.hits))
-        report(a, a.hits, a.done)
+            report(a)
     return int(any(k in ("CRASH", "HANG") for a in runs for k, _ in a.hits.groups))
 
 

@@ -81,7 +81,10 @@ func _on_tick() -> void:
 		_driver.step(self, current_scene, _tick)
 	if physics_interpolation and _o.mode == "look":
 		for id in _drawn:
-			_tick_place[id] = _place(_drawn[id])
+			if _drawn[id].is_visible_in_tree():
+				_tick_place[id] = _place(_drawn[id])
+			else:
+				_tick_place.erase(id) # what was hidden appears where it is
 
 
 func _place(item: CanvasItem) -> Vector2:
@@ -188,7 +191,7 @@ func _send_picture(head: Dictionary) -> void:
 		var canvas := to_screen * (factory as CanvasItem).get_canvas_transform()
 		for volley: Object in factory.get_active_volleys():
 			var life: int = volley.debug_get_volley_info().get("generation", 0)
-			var base := -((volley.get_instance_id() & 0xffffffff) * 1000003 + life) * 4096
+			var base := -(((volley.get_instance_id() ^ (life * 2654435761)) & 0x3ffffffffff) * 1048576) - 1
 			for i: int in volley.get_active_bullet_indexes():
 				if left <= 0:
 					break
@@ -228,7 +231,12 @@ func _cut_texts() -> Array:
 		if not c.is_visible_in_tree() or not (c is Label or c is Button) or c.get_viewport() != root or c.get(&"text") == "":
 			continue
 		var why := ""
-		var box := c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)
+		var inner := Rect2(Vector2.ZERO, c.size)
+		if c is Label and (c as Label).autowrap_mode == TextServer.AUTOWRAP_OFF: # the letters, not the empty box around them
+			var free := c.size.x - c.get_combined_minimum_size().x
+			inner.position.x = free * [0.0, 0.5, 1.0, 0.0][(c as Label).horizontal_alignment]
+			inner.size.x -= free
+		var box := c.get_global_transform_with_canvas() * inner
 		if c is Label and (c as Label).get_visible_line_count() < (c as Label).get_line_count():
 			why = "lines cut"
 		elif not (c is Label and (c as Label).autowrap_mode != TextServer.AUTOWRAP_OFF):
