@@ -486,7 +486,8 @@ func test_small_corner_seats() -> void:
 	var sq2v: Array = BulletPatterns2D.helper_generate_transforms_rectangle(2, marker, Vector2(200, 200), true, 0.0, 0, 0, false, 0, 32.0, false, 0.0, 1, STEP, 0, 0, 0, 0, PackedFloat32Array(), 0, 0, 1, 1, 1, 0, 0.0, 0)
 	var g0: float = (sq2v[0] as Transform2D).get_rotation()
 	var g1: float = (sq2v[1] as Transform2D).get_rotation()
-	assert_true(_approx(g0, PI, 0.03) and _approx(g1, 0.0, 0.03), "square pair vertical owns sides (%.3f, %.3f)" % [g0, g1])
+	# PI and -PI are the same direction: which one get_rotation() says is rounding (arm64: -PI).
+	assert_true(_approx(angle_difference(g0, PI), 0.0, 0.03) and _approx(g1, 0.0, 0.03), "square pair vertical owns sides (%.3f, %.3f)" % [g0, g1])
 	# 5 bullets on a 5-point star = the 5 outer tips (no valley stacking).
 	var star5: Array = BulletPatterns2D.helper_generate_transforms_star(5, marker, 5, 150.0, 65.0, 0.0, true, 0.0, 0, 0, false, 0, 32.0, false, 0.0, 1, STEP, 0, 0, 0, 0, PackedFloat32Array(), 0, 0)
 	var tips := 0

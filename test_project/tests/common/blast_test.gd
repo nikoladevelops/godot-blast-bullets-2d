@@ -489,6 +489,13 @@ func origins(v: BulletVolley2D) -> Array:
 	return out
 
 
+## The same pose for a player: the axes as is_equal_approx sees them, the place within 0.001 px.
+## is_equal_approx alone allows that much at x = 100, but only 0.00001 px near 0, less than the
+## float rounding of a way through another node's transform (it differs per processor: arm64).
+func same_pose(a: Transform2D, b: Transform2D) -> bool:
+	return a.x.is_equal_approx(b.x) and a.y.is_equal_approx(b.y) and a.origin.distance_to(b.origin) <= 0.001
+
+
 ## Where a spawner's preview layer `index` (0 dots, 1 arrows) draws: its
 ## generator's global transform times its pose (the layers are canvas items,
 ## read through debug_get_preview_layers). Identity without a preview.

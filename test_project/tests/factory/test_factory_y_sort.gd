@@ -138,7 +138,8 @@ func test_where_the_sorted_node_and_the_volley_stand_does_not_matter() -> void:
 	var poses := _drawn().map(func(one: Array) -> Transform2D: return one[0])
 	for i in 4:
 		var pose := v.get_bullet_transform(i)
-		assert_true(poses.any(func(t: Transform2D) -> bool: return t.is_equal_approx(pose)), "bullet %d is turned and sized as ever: %s in %s" % [i, pose, poses])
+		# Drawn through the inverse of the node and back: 0.00003 px of rounding on arm64.
+		assert_true(poses.any(func(t: Transform2D) -> bool: return same_pose(t, pose)), "bullet %d is turned and sized as ever: %s in %s" % [i, pose, poses])
 	world.position += Vector2(0, 500)
 	await idle(3)
 	assert_eq(_problems([v]), [], "it moved on, the bullets did not")
