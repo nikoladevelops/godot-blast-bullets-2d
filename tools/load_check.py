@@ -532,6 +532,18 @@ def adb_devices(adb: str, wait: float = 0) -> list[str]:
         time.sleep(3)
 
 
+def print_stuck_app(adb: str) -> None:
+    """Where a game that never finished stands: its threads and what the whole system logged."""
+    run([adb, "root"], 60, False)  # an emulator without the Play Store allows it, and debuggerd needs it
+    run([adb, "wait-for-device"], 60, False)
+    pid = run([adb, "shell", "pidof", ANDROID_PACKAGE], 60, False)[1].strip()
+    print(f"--- the game did not finish: process {pid or 'is gone'}")
+    if pid.isdigit():
+        print(run([adb, "shell", "debuggerd", "-b", pid], 120, False)[1])
+    print("--- the last lines of the whole log")
+    print(run([adb, "logcat", "-d", "-v", "time", "-t", "250"], 60, False)[1])
+
+
 def android_output(adb: str, apk: Path, timeout: float, verbose: bool, abi: str | None = None) -> tuple[str, list[str]]:
     """Installs the APK on the connected device or emulator (as `abi` when given: an x86_64
     emulator runs x86 natively and ARM through its translation), starts it and returns its log."""
@@ -565,6 +577,8 @@ def android_output(adb: str, apk: Path, timeout: float, verbose: bool, abi: str 
                 time.sleep(2)
                 _, text = run(logcat, 60, False)
                 break
+        else:
+            print_stuck_app(adb)
         run([adb, "shell", "am", "force-stop", ANDROID_PACKAGE], 60, False)
         if not (never_started and attempt == 1):
             break
