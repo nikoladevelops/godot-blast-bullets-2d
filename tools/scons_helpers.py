@@ -5,6 +5,7 @@ from typing import Literal
 
 from config_manager import config
 from fast_build import (
+    build_cache_dir,
     build_inputs,
     cache_limit_bytes,
     fast_build_wanted,
@@ -121,7 +122,8 @@ def run_scons_build(target: BuildTarget) -> None:
     # godot-cpp writes Python's hash() of the class reference into the library: without a fixed
     # seed the same sources give another library every time.
     env.setdefault("PYTHONHASHSEED", "0")
-    cache = shared_cache_dir()
+    host = "windows" if sys.platform.startswith("win") else "macos" if sys.platform == "darwin" else "linux"
+    cache = build_cache_dir(host, debug_symbols == "yes")
     if cache is not None:
         cache.parent.mkdir(parents=True, exist_ok=True)
         env["SCONS_CACHE"] = str(cache)
@@ -186,8 +188,9 @@ def run_scons_build(target: BuildTarget) -> None:
             succeeded = True
             write_build_stamp(target, "clang" if fast else "default")
             plain_compile_commands(PROJECT_ROOT / "compile_commands.json")
-            if cache is not None and compiled_anything(stdout_lines):
-                prune_shared_cache(cache, cache_limit_bytes())
+            shared = shared_cache_dir()
+            if cache and shared and not os.environ.get("SCONS_CACHE") and compiled_anything(stdout_lines):
+                prune_shared_cache(shared, cache_limit_bytes())
             print("\n" + "=" * 50)
             print(f"Compilation finished successfully ({mode_label} Build).")
             print(f"Target API: Godot {godot_version} | LTO: {lto_mode} | Debug Symbols: {debug_symbols}")

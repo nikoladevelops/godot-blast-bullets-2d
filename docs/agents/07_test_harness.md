@@ -30,7 +30,7 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
 - `--changed` picks by `tools/test_map.py`: which test files EXECUTED which source file (recorded with Clang's coverage
   counters, `python3 tools/test_map.py`, 2 to 3 min, kept for all checkouts). A `.cpp` picks the tests that ran its
   code, a header those of every unit that includes it, a new or edited test always itself, a change that can bind also the
-  suites that read ClassDB. No map, a new source, a scene outside `tests/`, the build: everything. `--why <file>` lists.
+  suites that read ClassDB and name a class it can change (or no class at all). No map, a new source, a scene outside `tests/`, the build: everything. `--why <file>` lists.
 - `user://` lies in `test_results/user_data` (Linux): two checkouts can test at once.
 - A long file with a list of seeds runs in parts: `## run parts: 3 CHAOS_SEEDS DEFAULT_SEEDS`
   gives three processes a third of the constant each through that environment variable (not with

@@ -19,11 +19,14 @@
   / `edit_build_profile.py` / `change_lto_mode.py` / `toggle_editor_target.py`
   / `toggle_debug_symbols.py` / `toggle_reloadable.py`.
 - Fast build (`fast_build.py`, used by `compile_debug_build.py`): on Linux with `clang++` and `ld.lld` the DEBUG
-  build is made by Clang with precompiled headers (`tools/pch/*.hpp`; a source gets one only when it includes
-  the header's own project files anyway, so nothing rebuilds for a header it does not include). CI, release, sanitizers
+  build is made by Clang with precompiled headers: `gen/pch/common.hpp`, written from what the sources include, and
+  `tools/pch/volley.hpp` (a change of `bullet_volley2d.hpp`: 115 instead of 282 CPU seconds). A source gets one only when it
+  includes the header's own project files anyway, so nothing rebuilds for a header it does not include). CI, release, sanitizers
   and `GODOTPP_COMPILER=gcc` use the platform's compiler; nothing installed = as before. `.build_stamp` names the
   compiler; `run_benchmarks.py --gate / --update-baseline` refuse a Clang library (it is 10 to 25 % faster).
-  `compile_commands.json` always lists the plain GCC commands.
+  `compile_commands.json` always lists the plain GCC commands. `GODOTPP_ALWAYS_BUILD=yes`: no "nothing changed".
+- `fast_build.py`, `test_map.py` and their tests are the same files in the template Godot++: change both. What differs
+  stands in the marked block of `test_map.py`.
 - `edit_build_profile.py --check / --update`: the selected profile lists the classes `src/` and godot-cpp include, their
   bases, and the classes in the signature of every method the code calls (godot-cpp drops a method when one is missing:
   `Font.draw_string` needs `TextServer`). "No member named ..." after a new call: `--update`.
