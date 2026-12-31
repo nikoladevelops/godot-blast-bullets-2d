@@ -5,6 +5,7 @@
 namespace BlastBullets2D {
 class BulletCharacter2D : public BulletHurtbox2D {
 	GDCLASS(BulletCharacter2D, BulletHurtbox2D)
+	friend struct WaveLife2D;
 	uint32_t gun_layers = 2;
 	struct Look {
 		Vector2 sprite_scale = Vector2(1, 1), sprite_offset;

@@ -10,6 +10,7 @@ namespace BlastBullets2D {
 using namespace godot;
 class ActorState2D : public Node2D {
 	GDCLASS(ActorState2D, Node2D)
+	friend struct WaveLife2D;
 	friend class BulletActor2D;
 	struct Settings {
 		double guns_time_scale = 1, blend_sec = 0, animation_speed_scale = 1;

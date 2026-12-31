@@ -6,7 +6,7 @@
 	<description>
 		Put enemies (a [BulletActor2D], any scene, anything) below this node. In the editor they are ordinary children. In the game they wait out of the tree until the wave begins, so nobody can hit, aim at or hear them, and their [method Node._ready] runs only when they come.
 		Waves next to each other run one after the other by themselves: [member starts] is After Previous Cleared by default, and the first one begins at once.
-		A child counts as dead when its [BulletHurtbox2D] died (the child itself or the one below it whose body it is), and as gone when it left the tree. A nested [BulletWave2D] below a wave counts as gone once it emits [signal finished], even while its node stays in the tree. Once an enemy has been counted dead by the wave, reviving it does not make the wave count it alive again. An enemy reparented away from the wave while staying in the tree keeps counting as alive until it dies or leaves the tree. The first round sends the children themselves, every later one fresh copies with the same scripts, groups, signal connections and references to nodes of the level.
+		A child counts as dead when its [BulletHurtbox2D] died (the child itself or the one below it whose body it is), and as gone when it left the tree. A nested [BulletWave2D] below a wave counts as gone once it emits [signal finished], even while its node stays in the tree. Once an enemy has been counted dead by the wave, reviving it does not make the wave count it alive again. An enemy reparented away from the wave while staying in the tree keeps counting as alive until it dies or leaves the tree. The first round sends the children themselves. Later rounds make fresh copies with the same scripts, groups, signal connections and references to nodes of the level, or use a returning character if [member reuse_characters] is on.
 		[b]Note:[/b] Children added by code belong to the wave until its first round begins. Later ones (a dropped gem) are left alone. Duplicate a wave before it enters the tree (or instantiate its scene), because children already taken out on tree entry are not copied by [method Node.duplicate]. Copies of an enemy that is kept after its death ([member BulletHurtbox2D.on_death] is not Free Body) stay in the tree until [method restart], so let enemies of an endless wave free themselves.
 		The wave runs on the time of the bullet world: it stands still while the [BulletFactory2D] is paused and follows [member BulletFactory2D.time_scale]. Mask and hurtbox time scales affect the actors independently and leave wave timing unchanged.
 	</description>
@@ -34,7 +34,7 @@
 		<method name="restart">
 			<return type="void" />
 			<description>
-				Frees everything this wave sent and puts it back to where it was when the scene began: it waits for its start condition again (with By start() it begins after [member delay_sec]). Call it on every wave, first to last, to play a level again.
+				Recalls the characters it can reuse, frees the others and puts the wave back to where it was when the scene began: it waits for its start condition again (with By start() it begins after [member delay_sec]). Call it on every wave, first to last, to play a level again.
 			</description>
 		</method>
 		<method name="start">
@@ -63,6 +63,9 @@
 		<member name="max_per_frame" type="int" setter="set_max_per_frame" getter="get_max_per_frame" default="20">
 			At most this many enter the tree in one physics frame, the others follow in the next ones. It keeps a large wave from causing a stutter. 0 = no limit.
 		</member>
+		<member name="max_pooled_characters" type="int" setter="set_max_pooled_characters" getter="get_max_pooled_characters" default="0">
+			How many characters can wait outside the tree across all children of this wave. 0 means no limit. Lowering the limit frees the excess. Use [member max_alive] to limit those in play.
+		</member>
 		<member name="next_repeat" type="int" setter="set_next_repeat" getter="get_next_repeat" enum="BulletWave2D.NextRepeat" default="0">
 			When the next round begins.
 		</member>
@@ -86,6 +89,10 @@
 		</member>
 		<member name="repeat_delay_sec" type="float" setter="set_repeat_delay_sec" getter="get_repeat_delay_sec" default="2.0">
 			When Cleared: the pause after a round was cleared. By Time: the time from the start of one round to the start of the next, but never before everybody of the round is out or announced. 0 with [member max_alive] fills up at once whenever somebody dies: the endless horde.
+		</member>
+		<member name="reuse_characters" type="bool" setter="set_reuse_characters" getter="get_reuse_characters" default="false">
+			Keep each direct [BulletCharacter2D] child for another turn as the same enemy. With [constant BulletHurtbox2D.DEATH_FREE_BODY], the wave takes it out of the tree after its death animation. Hide Body and Nothing still leave the body in the scene. The wave can also take back a character you remove with [method Node.remove_child] or recall with [method restart]. Freeing it, calling [method Node.queue_free] or moving it under another parent gives up reuse.
+			The wave restores the starting settings, health, movement, animation, states, groups and guns before [signal character_reused]. Resources remain shared as with ordinary scene copies. Turning this off frees the waiting characters.
 		</member>
 		<member name="ring_radius" type="float" setter="set_ring_radius" getter="get_ring_radius" default="300.0">
 			Ring Around Target: distance from the middle. The children of a round stand evenly around it, turned by a random angle.
@@ -130,6 +137,12 @@
 			<param index="0" name="place" type="Vector2" />
 			<description>
 				Somebody appears at [param place] (global) in [member spawn_warning_sec].
+			</description>
+		</signal>
+		<signal name="character_reused">
+			<param index="0" name="character" type="BulletCharacter2D" />
+			<description>
+				Emitted only for a returning character, after the new position and health scale are set and before the character enters the tree. Reset your own script variables here. [method Node._ready] normally runs only once. [signal enemy_spawned] follows after entry, for both new and returning characters.
 			</description>
 		</signal>
 		<signal name="enemy_spawned">

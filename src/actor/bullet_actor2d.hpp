@@ -8,6 +8,7 @@
 namespace BlastBullets2D {
 class BulletActor2D : public BulletCharacter2D {
 	GDCLASS(BulletActor2D, BulletCharacter2D)
+	friend struct WaveLife2D;
 	friend class BulletFactory2D;
 	size_t crowd_slot = SIZE_MAX;
 	Ref<PhysicsShapeQueryParameters2D> wall_query;

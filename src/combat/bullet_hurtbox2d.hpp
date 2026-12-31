@@ -44,6 +44,11 @@ protected:
 // flashes, burns and dies).
 class BulletHurtbox2D : public Area2D {
 	GDCLASS(BulletHurtbox2D, Area2D)
+	friend struct WaveLife2D;
+	friend class BulletWave2D;
+	// Only a direct character sent by an opted-in wave has a return address.
+	uint64_t wave_id = 0;
+	bool death_finished = false;
 
 public:
 	// Serialized: never renumber.
@@ -226,9 +231,11 @@ private:
 	Ref<CircleShape2D> circle;
 	mutable uint64_t factory_id = 0;
 	RID bar;
+	uint64_t incarnation = 0; // a wave may send the same id again
 	struct Touched {
 		uint64_t id = 0;
 		double wait_sec = 0.0;
+		uint64_t incarnation = 0;
 	};
 	std::vector<Touched> touched;
 	std::vector<HurtboxWatcher2D *> watchers;

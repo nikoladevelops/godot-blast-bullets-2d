@@ -424,6 +424,7 @@ deferred free inside collision handlers).
 - `actor/test_player.gd` — movement, aiming, camera bounds, held guns, grazing and lives.
 - `actor/test_health_bar.gd` — whose health, the lost part, redraws, upright in place, phase marks.
 - `actor/test_wave.gd` — what a wave sends, when, where, how many, whole copies, handlers.
+- `actor/test_wave_pool.gd` — optional character reuse, neutral lives, limits and ownership during callbacks.
 - `actor/test_wave_random.gd` — `BulletWave2D.sends` = At Random: the weights decide who comes, a missing one is 1, 0 never comes (all 0: nobody, until one is raised), weights and `max_alive` change while it runs, as many per round as children, the same seed sends the same, announced ones too, bad weights refused, a warning for a name nobody has, Every Child rolls nothing.
 - `actor/test_actor_state.gd` — movement, arrival, target loss, paths, seeded choices and configuration.
 - `volley/test_periodic_timers_rates.gd` — the volley homing update timer, the bullet homing_follow re-pick and the laser track re-pick keep their phase at 30, 60, 120 and 240 Hz.

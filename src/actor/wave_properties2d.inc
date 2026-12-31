@@ -7,6 +7,8 @@ ROW_OWN(PropertyInfo(Variant::DICTIONARY, "weights", PROPERTY_HINT_DICTIONARY_TY
 ROW_REAL(stagger_sec, "0,5,0.01,or_greater,suffix:s", v >= 0.0, "must be a finite number >= 0")
 ROW_INT(max_alive, "0,500,1,or_greater", v >= 0, "must be an integer >= 0 (0 = no limit)")
 ROW_INT(max_per_frame, "0,100,1,or_greater", v >= 0, "must be an integer >= 0 (0 = no limit)")
+ROW_BOOL(reuse_characters, true)
+ROW_INT(max_pooled_characters, "0,500,1,or_greater", v >= 0, "must be an integer >= 0 (0 = no limit)")
 ROW_GROUP("Place")
 ROW_ENUM(spawn_place, SpawnPlace, PLACE_OUTSIDE_THE_SCREEN, "Where They Are,Random In Rect,Ring Around Target,Outside The Screen", true)
 ROW_OWN(PropertyInfo(Variant::RECT2, "spawn_rect", PROPERTY_HINT_NONE, "suffix:px"), spawn_rect)

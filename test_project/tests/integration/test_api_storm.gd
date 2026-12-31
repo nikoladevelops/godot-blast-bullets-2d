@@ -332,6 +332,8 @@ func _restock() -> void:
 				child.name = "Actor%d" % i
 				node.add_child(child)
 			node.sends = BulletWave2D.SENDS_AT_RANDOM
+			node.reuse_characters = true
+			node.max_pooled_characters = 2
 			node.seed = rng.seed
 			node.weights = { "Actor0": 2, "Actor1": 1 }
 		_listen(node)

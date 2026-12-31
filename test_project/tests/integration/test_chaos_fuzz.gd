@@ -1071,7 +1071,7 @@ func _chaos_actor(r: RandomNumberGenerator) -> BulletActor2D:
 
 
 func _join_cast(node: Node) -> void:
-	for sig in ["state_changed", "died", "respawned", "life_lost", "wave_started", "about_to_spawn", "enemy_spawned", "wave_cleared", "finished"]:
+	for sig in ["state_changed", "died", "respawned", "life_lost", "wave_started", "about_to_spawn", "enemy_spawned", "character_reused", "wave_cleared", "finished"]:
 		if node.has_signal(sig):
 			var args := 0
 			for s in node.get_signal_list():
@@ -1127,6 +1127,8 @@ func _operate_actors(inside := false) -> void:
 				wave.stagger_sec = [0.0, 0.05][r.randi() % 2]
 				wave.spawn_warning_sec = [0.0, 0.03][r.randi() % 2]
 				wave.seed = 1 + r.randi() % 1000
+				wave.reuse_characters = wave.seed % 3 != 0
+				wave.max_pooled_characters = wave.seed % 4
 				if wave.seed % 2:
 					wave.sends = BulletWave2D.SENDS_AT_RANDOM
 					wave.weights = { "Foe0": 0.0, "Foe1": 2.0 }

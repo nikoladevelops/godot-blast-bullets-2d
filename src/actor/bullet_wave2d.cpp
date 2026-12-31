@@ -1,6 +1,6 @@
 #include "actor/bullet_wave2d.hpp"
 
-#include "combat/bullet_hurtbox2d.hpp"
+#include "actor/bullet_character2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/property_table2d.hpp"
 #include "factory/bullet_factory2d.hpp"
@@ -58,9 +58,21 @@ void BulletWave2D::teardown() {
 }
 
 void BulletWave2D::free_unsent() {
+	// A script can remove a character and free the wave before reap().
+	std::vector<Sent> out;
+	out.swap(sent);
+	for (const Sent &one : out) {
+		if (one.what != SIZE_MAX) {
+			auto *c = Object::cast_to<BulletCharacter2D>(node_of(one.id));
+			if (c && c->wave_id == get_instance_id() && !c->get_parent() && !c->is_queued_for_deletion()) {
+				memdelete(c);
+			}
+		}
+	}
 	std::vector<Template> all;
 	all.swap(templates);
-	for (const Template &one : all) {
+	for (Template &one : all) {
+		free_pool(one);
 		Node *node = node_of(one.original);
 		if (node != nullptr && node->get_parent() == nullptr && !node->is_queued_for_deletion()) {
 			memdelete(node);
@@ -115,6 +127,9 @@ void BulletWave2D::_notification(int p_what) {
 #undef PROPERTY_FIELD
 
 void BulletWave2D::on_setting_changed(bool gates) {
+	if (pooled) {
+		trim_pool();
+	}
 	GuardedScope2D scope(this, emit_guard);
 	refresh_preview();
 	update_configuration_warnings();
@@ -177,7 +192,9 @@ void BulletWave2D::_validate_property(PropertyInfo &property) const {
 	const String name = property.name;
 	const int place = settings.spawn_place;
 	bool show = true;
-	if (name == "spawn_rect") {
+	if (name == "max_pooled_characters") {
+		show = settings.reuse_characters;
+	} else if (name == "spawn_rect") {
 		show = place == PLACE_RANDOM_IN_RECT;
 	} else if (name == "target_group" || name == "target_path" || name == "ring_radius") {
 		show = place == PLACE_RING_AROUND_TARGET;
@@ -333,7 +350,7 @@ void BulletWave2D::take_child(Node *child) {
 				Object *listener = callable.get_object();
 				if (Object::cast_to<Node>(listener) == nullptr || is_outer(listener)) {
 					one.wires.push_back({ at, name, callable, flags });
-				} else if (is_inner(listener) && (flags & CONNECT_PERSIST) == 0) {
+				} else if (is_inner(listener) && ((flags & CONNECT_PERSIST) == 0 || settings.reuse_characters)) {
 					const StringName method = callable.get_method();
 					if (!method.is_empty() && listener->has_method(method)) {
 						bool bound_has_node = false;
@@ -387,7 +404,7 @@ void BulletWave2D::take_child(Node *child) {
 	}
 }
 
-Node *BulletWave2D::make(size_t what, bool &r_is_original) {
+Node *BulletWave2D::make(size_t what, bool &r_is_original, bool &r_reused, uint64_t token) {
 	r_is_original = false;
 	const uint64_t original = std::exchange(templates[what].original, 0);
 	if (Node *node = node_of(original)) {
@@ -396,8 +413,18 @@ Node *BulletWave2D::make(size_t what, bool &r_is_original) {
 			return node;
 		}
 	}
+	Node *node = pooled ? reuse(what, token) : nullptr;
+	r_reused = node != nullptr;
+	if (r_reused && templates[what].groups.empty() && templates[what].wires.empty() && templates[what].inner_wires.empty()) {
+		return node;
+	}
+	if (!r_reused && !goes_on(token)) {
+		return nullptr;
+	}
 	const Template one = templates[what]; // scripts run below
-	Node *node = one.scene.is_valid() ? one.scene->instantiate() : nullptr;
+	if (!r_reused && one.scene.is_valid()) {
+		node = one.scene->instantiate();
+	}
 	if (node == nullptr) {
 		return nullptr;
 	}
@@ -491,6 +518,9 @@ Node *BulletWave2D::make(size_t what, bool &r_is_original) {
 			at->connect(wire.signal, callable, wire.flags);
 		}
 	}
+	if (r_reused) {
+		return node; // script state belongs to the character_reused handler
+	}
 	for (const PropRef &ref : one.refs) {
 		Node *at = node->get_node_or_null(ref.at);
 		if (at == nullptr) {
@@ -578,7 +608,13 @@ void BulletWave2D::restart() {
 	alive = 0;
 	for (const Sent &one : all) {
 		if (Node *node = node_of(one.id)) {
-			node->queue_free();
+			if (one.what != SIZE_MAX && settings.reuse_characters) {
+				// restart() itself can be called from died, _ready or a gun.
+				// Collect only on the next wave tick, outside their stacks.
+				sent.push_back({ one.id, one.life, one.round, true, true, one.what });
+			} else {
+				node->queue_free();
+			}
 		}
 	}
 }
@@ -616,7 +652,17 @@ void BulletWave2D::reap() {
 			--round_of(one.round).out;
 			one.dead = true;
 		}
-		const Node *node = node_of(one.id);
+		Node *node = node_of(one.id);
+		if (one.what != SIZE_MAX && node != nullptr && !node->is_queued_for_deletion()) {
+			auto *character = static_cast<BulletCharacter2D *>(node);
+			if (one.recalled || character->death_finished || !node->get_parent()) {
+				const Sent retiring = one;
+				sent[i] = sent.back();
+				sent.pop_back();
+				collect(retiring, node); // tree_exited can restart the wave
+				continue;
+			}
+		}
 		if (node != nullptr && node->is_inside_tree() && !node->is_queued_for_deletion()) {
 			++i; // a corpse
 			continue;
@@ -765,13 +811,14 @@ bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint
 			--round_of(round).out;
 		}
 	};
-	bool is_original = false;
-	Node *node = make(what, is_original);
+	bool is_original = false, reused = false;
+	Node *node = make(what, is_original, reused, token);
 	if (node == nullptr) {
 		drop_out();
 		return goes_on(token);
 	}
 	const uint64_t id = node->get_instance_id();
+	const bool recycle = reused || (settings.reuse_characters && prepare(what, node));
 	const double scale = round > 1 ? std::pow(settings.health_scale_per_repeat, (double)(round - 1)) : 1.0;
 	if (scale != 1.0) {
 		each_node_below(node, [scale](Node *below) {
@@ -788,10 +835,20 @@ bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint
 	if (place != nullptr && placed != nullptr && here.determinant() != (real_t)0.0) {
 		placed->set_position(here.affine_inverse().xform(*place));
 	}
-	if (!goes_on(token) || !object_id_alive2d(id)) {
-		if (object_id_alive2d(id)) {
-			node->queue_free();
+	auto cancelled = [&]() {
+		if (!object_id_alive2d(id) || node->is_queued_for_deletion() || node->get_parent()) {
+			return true;
 		}
+		if (!goes_on(token)) {
+			node->queue_free();
+			return true;
+		}
+		return false;
+	};
+	if (reused && !cancelled()) {
+		emit_guarded2d(this, emit_guard, "character_reused", node);
+	}
+	if (cancelled()) {
 		drop_out();
 		return goes_on(token);
 	}
@@ -805,18 +862,21 @@ bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint
 			}
 		}
 	}
-	if (!goes_on(token) || !object_id_alive2d(id)) {
-		if (object_id_alive2d(id)) {
-			node->queue_free();
-		}
+	if (cancelled()) {
 		drop_out();
 		return goes_on(token);
 	}
 	// Known before it enters: its _ready may call restart().
-	sent.push_back({ id, 0, round });
+	if (recycle) {
+		static_cast<BulletCharacter2D *>(node)->wave_id = get_instance_id();
+	}
+	sent.push_back({ id, recycle ? id : 0, round, false, false, recycle ? what : SIZE_MAX });
 	++alive;
 	add_child(node);
 	if (object_id_alive2d(id) && node->get_parent() == this) {
+		if (reused) {
+			node->reset_physics_interpolation();
+		}
 		Node *owner = is_original ? node_of(templates[what].owner) : nullptr;
 		if (owner != nullptr && owner->is_ancestor_of(node)) {
 			node->set_owner(owner);
@@ -828,19 +888,25 @@ bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint
 	if (!object_id_alive2d(id)) {
 		return true;
 	}
-	uint64_t life = 0;
-	each_node_below(node, [&life, node](Node *below) {
-		BulletHurtbox2D *hurtbox = life == 0 ? Object::cast_to<BulletHurtbox2D>(below) : nullptr;
-		if (hurtbox != nullptr && (hurtbox == node || hurtbox->get_body() == node)) {
-			life = hurtbox->get_instance_id();
-		}
-	});
-	sent.back().life = life;
+	// Direct characters are their own life, known even if _ready called stop().
+	if (!recycle) {
+		uint64_t life = 0;
+		each_node_below(node, [&life, node](Node *below) {
+			BulletHurtbox2D *hurtbox = life == 0 ? Object::cast_to<BulletHurtbox2D>(below) : nullptr;
+			if (hurtbox != nullptr && (hurtbox == node || hurtbox->get_body() == node)) {
+				life = hurtbox->get_instance_id();
+			}
+		});
+		sent.back().life = life;
+	}
 	emit_guarded2d(this, emit_guard, "enemy_spawned", node);
 	return goes_on(token);
 }
 
 void BulletWave2D::run(double real_delta) {
+	if (settings.reuse_characters && user_code_depth2d() > 0) {
+		return; // a nested notification inside died, tree_exited or a gun
+	}
 	BulletFactory2D *factory = BulletFactory2D::find_for(*this, factory_id);
 	double delta = std::min(real_delta, 0.5);
 	if (factory != nullptr) {
@@ -852,7 +918,7 @@ void BulletWave2D::run(double real_delta) {
 	GuardedScope2D scope(this, emit_guard);
 	const uint64_t token = revision;
 	reap();
-	if (!announce_cleared(token)) {
+	if (!goes_on(token) || !announce_cleared(token)) {
 		return;
 	}
 	since_start += delta;
@@ -1065,6 +1131,7 @@ void BulletWave2D::_bind_methods() {
 
 	ADD_SIGNAL(MethodInfo("wave_started", PropertyInfo(Variant::INT, "number")));
 	ADD_SIGNAL(MethodInfo("about_to_spawn", PropertyInfo(Variant::VECTOR2, "place")));
+	ADD_SIGNAL(MethodInfo("character_reused", PropertyInfo(Variant::OBJECT, "character", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT, "BulletCharacter2D")));
 	ADD_SIGNAL(MethodInfo("enemy_spawned", PropertyInfo(Variant::OBJECT, "node", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT, "Node")));
 	ADD_SIGNAL(MethodInfo("wave_cleared", PropertyInfo(Variant::INT, "number")));
 	ADD_SIGNAL(MethodInfo("finished"));

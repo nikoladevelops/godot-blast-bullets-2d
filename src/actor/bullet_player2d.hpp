@@ -5,6 +5,7 @@
 namespace BlastBullets2D {
 class BulletPlayer2D : public BulletCharacter2D {
 	GDCLASS(BulletPlayer2D, BulletCharacter2D)
+	friend struct WaveLife2D;
 	struct PlayerSettings : TargetSettings2D {
 		double speed = 300, focus_speed = 125, acceleration = 0, screen_margin = 16, respawn_sec = 1;
 		int move_mode = 0, aim = 1, fire_mode = 0, lives = 3, respawn_place = 1;

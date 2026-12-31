@@ -15,12 +15,15 @@
 
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <vector>
 
 namespace BlastBullets2D {
 using namespace godot;
 
 class BulletFactory2D;
+class BulletCharacter2D;
+struct WaveLife2D;
 
 // Sends its children: enemies wait out of the tree until their wave begins,
 // then they come one after the other, at a place of the wave's choice, again
@@ -59,6 +62,8 @@ public:
 		double stagger_sec = 0.0;
 		int max_alive = 0;
 		int max_per_frame = 20;
+		bool reuse_characters = false;
+		int max_pooled_characters = 0;
 		int spawn_place = PLACE_WHERE_THEY_ARE;
 		Rect2 spawn_rect = Rect2(-200, -100, 400, 200);
 		StringName target_group;
@@ -171,12 +176,15 @@ private:
 		std::vector<OuterTie> wires, groups;
 		std::vector<InnerWire> inner_wires;
 		std::vector<PropRef> refs;
+		std::shared_ptr<WaveLife2D> pool;
 	};
 	struct Sent {
 		uint64_t id = 0;
 		uint64_t life = 0; // the hurtbox that is its life
 		int64_t round = 0;
 		bool dead = false; // still in the tree: a corpse that restart() clears
+		bool recalled = false;
+		size_t what = SIZE_MAX; // index of a reusable character's template
 	};
 	struct Round {
 		int out = 0; // alive or announced
@@ -220,7 +228,13 @@ private:
 	void take_children();
 	void take_child(Node *child);
 	void free_unsent();
-	Node *make(size_t what, bool &r_is_original);
+	Node *make(size_t what, bool &r_is_original, bool &r_reused, uint64_t token);
+	size_t pooled = 0;
+	void trim_pool();
+	void free_pool(Template &one);
+	bool prepare(size_t what, Node *node);
+	void collect(const Sent &one, Node *node);
+	BulletCharacter2D *reuse(size_t what, uint64_t token);
 	const BulletWave2D *previous() const;
 	bool may_start() const;
 	static bool lives(const Sent &one);

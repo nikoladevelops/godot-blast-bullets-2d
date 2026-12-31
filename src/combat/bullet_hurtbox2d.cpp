@@ -88,6 +88,11 @@ void BulletHurtbox2D::tell_watchers() const {
 void BulletHurtbox2D::_notification(int p_what) {
 	const bool in_editor = Engine::get_singleton()->is_editor_hint();
 	switch (p_what) {
+		case NOTIFICATION_PARENTED:
+			if (wave_id && get_parent()->get_instance_id() != wave_id) {
+				wave_id = 0; // taken away, even if handed back later
+			}
+			break;
 		case NOTIFICATION_ENTER_TREE:
 			join_living();
 			refresh_shape();
@@ -621,7 +626,13 @@ void BulletHurtbox2D::finish_death() {
 	hid_body = mode == DEATH_HIDE_BODY;
 	switch (mode) {
 		case DEATH_FREE_BODY:
-			body->queue_free();
+			if (wave_id && body == this && get_parent() && get_parent()->get_instance_id() == wave_id) {
+				// The wave polls on its next tick, outside this death (including
+				// the last frame of a death clip). A script can still queue_free.
+				death_finished = true;
+			} else {
+				body->queue_free();
+			}
 			break;
 		case DEATH_HIDE_BODY: {
 			const uint64_t id = get_instance_id();
@@ -671,6 +682,7 @@ void BulletHurtbox2D::revive(double p_health) {
 	}
 	GuardedScope2D scope(this, emit_guard);
 	const bool was_dead = dead;
+	death_finished = false;
 	dead = false;
 	const bool was_hidden = hid_body;
 	if (was_hidden) {
@@ -921,15 +933,16 @@ bool BulletHurtbox2D::run_touch(double delta) {
 	touched.erase(std::remove_if(touched.begin(), touched.end(), [&](const Touched &one) { return one.wait_sec <= 0.0 && !std::binary_search(now.begin(), now.end(), one.id); }), touched.end());
 	for (const uint64_t id : now) {
 		auto known = std::find_if(touched.begin(), touched.end(), [&](const Touched &one) { return one.id == id; });
-		if (known != touched.end() && known->wait_sec > PERIODIC_EPSILON2D) {
-			continue;
-		}
 		BulletHurtbox2D *other = Object::cast_to<BulletHurtbox2D>(ObjectDB::get_instance(ObjectID(id)));
 		if (hit_target_gone2d(other)) {
 			continue;
 		}
 		if (known == touched.end()) {
-			touched.push_back({ id, hurtbox.touch_interval_sec });
+			touched.push_back({ id, hurtbox.touch_interval_sec, other->incarnation });
+		} else if (known->incarnation != other->incarnation) {
+			*known = { id, hurtbox.touch_interval_sec, other->incarnation };
+		} else if (known->wait_sec > PERIODIC_EPSILON2D) {
+			continue;
 		} else {
 			known->wait_sec = next_periodic_wait2d(known->wait_sec, hurtbox.touch_interval_sec);
 		}

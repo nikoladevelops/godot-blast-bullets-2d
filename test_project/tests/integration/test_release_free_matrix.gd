@@ -517,6 +517,10 @@ func test_freeing_a_player_from_its_own_signal(sig: String = use_parameters(_sig
 func test_freeing_a_wave_from_its_own_signal(sig: String = use_parameters(_signal_names("BulletWave2D"))) -> void:
 	var wave := BulletWave2D.new()
 	wave.spawn_warning_sec = 0.02
+	if sig == "character_reused":
+		wave.reuse_characters = true
+		wave.repeat = 2
+		wave.repeat_delay_sec = 0
 	for i in 2:
 		wave.add_child(BulletActor2D.new())
 	await _freeing_from_its_signal(wave, sig)
