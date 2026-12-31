@@ -131,3 +131,16 @@ func test_rows_of_a_freed_object_do_nothing() -> void:
 	_inspector.call("_on_refresh_timeout")
 	assert_eq(_inspector.call("_current"), null, "nothing is open")
 	expect_no_errors()
+
+
+## Some names are longer than the column: they end in "..." and the tooltip says all of it.
+func test_a_name_too_long_for_its_column_says_so() -> void:
+	var long := 0
+	for row in _rows():
+		var title: Label = row.get_node("Name")
+		var width := title.get_theme_font(&"font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size(&"font_size")).x
+		if width > title.custom_minimum_size.x:
+			long += 1
+			assert_eq(title.text_overrun_behavior, TextServer.OVERRUN_TRIM_ELLIPSIS, title.text)
+			assert_string_contains(title.tooltip_text, row.property.name)
+	assert_gt(long, 0, "a spawner has such names")

@@ -11,3 +11,4 @@ layout_mode = 2
 mouse_filter = 1
 theme_override_font_sizes/font_size = 15
 clip_text = true
+text_overrun_behavior = 3
