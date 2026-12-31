@@ -55,6 +55,17 @@ func test_the_weights_decide_who_comes() -> void:
 	_free_waves()
 
 
+func test_equal_weights_roll_the_same_series_at_extreme_scales() -> void:
+	var normal := _horde(64, { "Slime": 1.0, "Bat": 1.0 })
+	var huge := _horde(64, { "Slime": 1e308, "Bat": 1e308 }) # their sum overflows
+	var smallest := pow(2.0, -1074) # the least positive double
+	var tiny := _horde(64, { "Slime": smallest, "Bat": smallest })
+	await idle(3)
+	assert_eq(_kinds(huge), _kinds(normal), "huge")
+	assert_eq(_kinds(tiny), _kinds(normal), "tiny")
+	_free_waves()
+
+
 func test_every_child_is_the_default_and_rolls_nothing() -> void:
 	assert_eq(ClassDB.class_get_property_default_value(&"BulletWave2D", &"sends"), BulletWave2D.SENDS_EVERY_CHILD)
 	var wave := _horde(10, { "Slime": 0 })

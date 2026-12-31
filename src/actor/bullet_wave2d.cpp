@@ -713,9 +713,22 @@ bool BulletWave2D::choose_by_weight(size_t &r_what) {
 	if (!(sum > 0.0)) {
 		return false;
 	}
+	// A sum of finite weights can overflow, or be so small that the roll
+	// rounds to a handful of values. Keep ordinary seeded rolls unchanged.
+	double divisor = 1.0;
+	if (!std::isnormal(sum)) {
+		divisor = 0.0;
+		for (size_t i = 0; i < templates.size(); ++i) {
+			divisor = std::max(divisor, weight_of(i));
+		}
+		sum = 0.0;
+		for (size_t i = 0; i < templates.size(); ++i) {
+			sum += weight_of(i) / divisor;
+		}
+	}
 	double roll = (double)rng->randf() * sum;
 	for (size_t i = 0; i < templates.size(); ++i) {
-		const double weight = weight_of(i);
+		const double weight = weight_of(i) / divisor;
 		if (weight > 0.0) {
 			r_what = i; // the last one takes what rounding leaves
 			if (roll < weight) {
