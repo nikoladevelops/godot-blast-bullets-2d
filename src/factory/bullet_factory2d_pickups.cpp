@@ -9,6 +9,7 @@
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/node_scan2d.hpp"
+#include "core/point_distance2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
@@ -272,7 +273,7 @@ size_t BulletFactory2D::spawn_pickup_batch(const Ref<BulletPickupData2D> &pickup
 						Node2D *best = nullptr;
 						double best_distance = 0.0;
 						for (const auto &member : alive) {
-							const double d = (double)at.distance_squared_to(member.second);
+							const double d = squared_distance2d(at, member.second);
 							if (best == nullptr || d < best_distance) {
 								best = member.first;
 								best_distance = d;
@@ -681,12 +682,12 @@ BulletVolley2D *BulletFactory2D::merge_lying_pickups(const StringName &merge_gro
 			one.index = i;
 			one.order = lying.size();
 			if (resolved.kind == PickupTarget::GROUP) {
-				one.distance = (double)at.distance_squared_to(resolved.members.front().position);
+				one.distance = squared_distance2d(at, resolved.members.front().position);
 				for (const PickupTarget::Member &member : resolved.members) {
-					one.distance = Math::min(one.distance, (double)at.distance_squared_to(member.position));
+					one.distance = Math::min(one.distance, squared_distance2d(at, member.position));
 				}
 			} else {
-				one.distance = (double)at.distance_squared_to(middle);
+				one.distance = squared_distance2d(at, middle);
 			}
 			lying.push_back(one);
 		}

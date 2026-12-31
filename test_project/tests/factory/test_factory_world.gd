@@ -840,3 +840,11 @@ func test_a_factory_whose_viewport_gets_a_new_world_follows_it() -> void:
 	handle_events(fac)
 	fac.queue_free()
 	await idle(2)
+
+
+func test_circle_queries_keep_extreme_finite_distances_distinct() -> void:
+	var v := _volley_at([Vector2(2e-25, 0), Vector2(1e-25, 0)])
+	assert_eq(Array(v.get_bullet_indexes_in_circle(Vector2.ZERO, 0.0)), [])
+	assert_eq(factory.get_nearest_bullet(Vector2.ZERO, 1.0).index, 1)
+	assert_eq(factory.clear_bullets_in_circle(Vector2(3e20, 0), 2e20), 0)
+	assert_eq(factory.count_bullets_in_circle(Vector2(1e20, 0), 2e20), 2)

@@ -287,3 +287,35 @@ func test_no_value_is_lost_in_a_long_fight() -> void:
 		volley.homing_lose_range_px = 0.0 # come all
 	await _until(func() -> bool: return factory.get_active_volleys().is_empty(), 600)
 	assert_eq(collected.reduce(func(sum: int, value: int) -> int: return sum + value, 0), dropped)
+
+
+func test_circle_and_merge_distances_keep_distinct_finite_points_apart() -> void:
+	# The coordinates fit a Vector2, their squares do not fit a float.
+	var points := [2e-25, 1e-25, 3e-25]
+	for grouped in [false, true]:
+		var target: Variant = Vector2.ZERO
+		if grouped:
+			var player := Node2D.new()
+			player.add_to_group(&"players")
+			add(player)
+			target = &"players"
+		var gems := _drop(_gem(), points)
+		assert_eq(factory.get_lying_pickups_in_circle(Vector2.ZERO, 0.0), [], "none at the origin")
+		assert_eq(factory.get_lying_pickups_in_circle(Vector2(3e20, 0), 2e20), [], "all outside")
+		var one := factory.merge_lying_pickups(&"gems", 2, _gem(), target)
+		assert_true(gems.is_bullet_status_enabled(1), "the nearest stays")
+		assert_false(gems.is_bullet_status_enabled(2), "the farthest goes")
+		assert_eq(one.get_bullet_transform(0).origin, Vector2(points[0], 0))
+		factory.clear_active_bullets()
+
+
+func test_a_dropped_pickup_chooses_the_nearer_of_two_close_targets() -> void:
+	var players := []
+	for x in [2e-25, 1e-25]:
+		var player := Node2D.new()
+		player.position.x = x
+		player.add_to_group(&"players")
+		add(player)
+		players.append(player)
+	var gems := _drop(_gem(), [0], &"players")
+	assert_same(gems.bullet_get_current_homing_target(0), players[1])

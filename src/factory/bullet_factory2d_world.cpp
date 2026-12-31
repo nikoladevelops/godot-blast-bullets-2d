@@ -2,6 +2,7 @@
 
 #include "core/emit_on2d.hpp"
 #include "core/node_scan2d.hpp"
+#include "core/point_distance2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
@@ -562,7 +563,7 @@ Dictionary BulletFactory2D::get_nearest_bullet(const Vector2 &position, real_t m
 	BulletVolley2D *best_volley = nullptr;
 	int best_index = -1;
 	Vector2 best_position;
-	real_t best_d2 = 0.0;
+	double best_d2 = 0.0;
 	for (BulletVolley2D *volley : living_volleys.in_order()) {
 		if (!volley->is_active || volley->is_queued_for_deletion() || !can_hit(can_hit_mask, volley->get_collision_mask())) {
 			continue;
@@ -571,9 +572,7 @@ Dictionary BulletFactory2D::get_nearest_bullet(const Vector2 &position, real_t m
 		volley->collect_indexes_in_circle(position, max_distance, found);
 		for (const int i : found) {
 			const Vector2 p = volley->get_bullet_transform(i).columns[2];
-			const real_t dx = p.x - position.x;
-			const real_t dy = p.y - position.y;
-			const real_t d2 = dx * dx + dy * dy;
+			const double d2 = squared_distance2d(p, position);
 			if (best_volley == nullptr || d2 < best_d2) {
 				best_volley = volley;
 				best_index = i;

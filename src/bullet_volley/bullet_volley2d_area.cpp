@@ -4,6 +4,7 @@
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 #include "core/emit_on2d.hpp"
+#include "core/point_distance2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
 using namespace godot;
@@ -29,16 +30,14 @@ static bool area_rect_valid(const char *function_name, const Rect2 &rect, Rect2 
 }
 
 void BulletVolley2D::collect_indexes_in_circle(const Vector2 &center, real_t radius, std::vector<int> &out) const {
-	const real_t radius_sq = radius * radius;
+	const double radius_sq = (double)radius * (double)radius;
 	const int known = (int)all_cached_instance_transforms.size();
 	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
 		if (i < 0 || i >= known) {
 			continue;
 		}
 		const Vector2 &o = all_cached_instance_transforms[i].columns[2];
-		const real_t dx = o.x - center.x;
-		const real_t dy = o.y - center.y;
-		if (dx * dx + dy * dy <= radius_sq) {
+		if (squared_distance2d(o, center) <= radius_sq) {
 			out.push_back(i);
 		}
 	}

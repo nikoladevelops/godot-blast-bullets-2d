@@ -231,3 +231,11 @@ func test_phases_pooling_and_reuse_keep_the_books_clean() -> void:
 	assert_eq(reused.get_life_id(), life + 1, "one generation later")
 	assert_eq([reused.get_phase(), reused.debug_check_invariants()], [LaserVolley2D.PHASE_CHARGING, ""], "the new life starts clean in the charge")
 	expect_no_errors()
+
+
+func test_huge_circle_reaches_a_short_beam() -> void:
+	var l := _fire(H.make_laser())
+	step_factory(1, DT)
+	assert_true(l.touches_circle(Vector2(0, 1e20), 2e20))
+	assert_eq(Array(factory.get_lasers_in_circle(Vector2(0, 1e20), 2e20)), [l])
+	assert_false(l.touches_circle(Vector2(0, 3e20), 2e20))

@@ -48,7 +48,7 @@ inline real_t distance_to_polyline2d(const Vector2 &p, const std::vector<Vector2
 		real_t t = len2 > (real_t)0.0 ? ((p - a).x * ab.x + (p - a).y * ab.y) / len2 : (real_t)0.0;
 		t = Math::clamp(t, (real_t)0.0, (real_t)1.0);
 		const Vector2 q = a + ab * t;
-		best = Math::min(best, p.distance_to(q));
+		best = Math::min(best, segment_length2d(p, q));
 	}
 	return best;
 }
