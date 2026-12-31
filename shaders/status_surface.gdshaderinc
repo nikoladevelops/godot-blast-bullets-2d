@@ -61,7 +61,7 @@ vec2 bb_clouds(vec2 bb_l_at) {
 }
 
 // The same numbers on every graphics card: whole numbers are exact everywhere,
-// the last bits of the usual fract(sin()) are each driver's own.
+// the last bits of a sine are each driver's own.
 float bb_dice(vec2 bb_l_cell) {
 	uvec2 bb_l_q = uvec2(ivec2(floor(bb_l_cell * 256.0 + 0.5)));
 	uint bb_l_h = bb_l_q.x * 1597334673u ^ bb_l_q.y * 3812015801u;

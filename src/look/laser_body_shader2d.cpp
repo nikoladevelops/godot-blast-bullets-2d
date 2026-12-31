@@ -38,7 +38,7 @@ void vertex() {
 }
 
 // The same numbers on every graphics card: whole numbers are exact everywhere,
-// the last bits of the usual fract(sin()) are each driver's own.
+// the last bits of a sine are each driver's own.
 float bb_dice(vec2 cell) {
 	cell.x = mod(cell.x, 64.0);
 	uvec2 q = uvec2(ivec2(floor(cell * 256.0 + 0.5)));
