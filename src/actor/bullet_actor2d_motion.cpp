@@ -164,7 +164,9 @@ bool BulletActor2D::move_actor(const ActorState2D::Settings &c, double delta) {
 					}
 				}
 				if (!has_destination) {
-					destination = start + Vector2::from_angle((real_t)(target_random() * Math::TAU)) * (real_t)(c.radius * std::sqrt(target_random()));
+					// Two statements: in one, every compiler rolls in an order of its own.
+					const real_t reach = (real_t)(c.radius * std::sqrt(target_random()));
+					destination = start + Vector2::from_angle((real_t)(target_random() * Math::TAU)) * reach;
 					has_destination = true;
 				}
 				const double way = to.distance_to(destination);

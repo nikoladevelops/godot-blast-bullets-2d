@@ -106,6 +106,20 @@ func test_seeded_wander_repeats() -> void:
 	assert_ne(a.position, Vector2.ZERO)
 
 
+## The same seed walks the same way on every platform. C++ leaves the order of two rolls in one
+## expression to the compiler: Clang (macOS, Android, web) went somewhere else than GCC (Linux).
+func test_a_seeded_wander_rolls_the_distance_before_the_direction() -> void:
+	var a := _moving(ActorState2D.MOVE_WANDER)
+	a.seed = 567
+	var start := a.position
+	await physics(4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 567
+	rng.randf() # how far
+	var way := Vector2.from_angle(rng.randf() * TAU)
+	assert_almost_eq((a.position - start).normalized(), way, Vector2(0.001, 0.001), "the second roll is the direction")
+
+
 func test_configuration_and_refusals() -> void:
 	var a := _moving(ActorState2D.MOVE_PATH)
 	var s := a.get_child(0) as ActorState2D

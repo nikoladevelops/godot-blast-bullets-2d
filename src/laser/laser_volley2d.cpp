@@ -230,7 +230,9 @@ void LaserVolley2D::configure_lightning() {
 	}
 	configure_canvas_item(layer.item, layer.material);
 	if (layer.seed == 0) {
-		layer.seed = ((uint64_t)CosmeticRng2D::next_u32() << 32) | CosmeticRng2D::next_u32() | 1u;
+		// Two statements: in one, every compiler rolls in an order of its own.
+		const uint64_t high = CosmeticRng2D::next_u32();
+		layer.seed = (high << 32) | CosmeticRng2D::next_u32() | 1u;
 	}
 }
 
