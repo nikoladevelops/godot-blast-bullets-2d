@@ -199,9 +199,6 @@ jobs:
           key: ${{ steps.identity.outputs.prefix }}${{ github.sha }}
           # The default branch's cache is visible on the first run of a new branch.
           restore-keys: ${{ steps.identity.outputs.prefix }}
-      - name: Start the iOS Simulator (it gets ready during the build)
-        if: matrix.target.simulator
-        run: PYTHONPATH=. python .github/scripts/ios_check.py
       - name: Build once and hash the release binaries
         run: python .github/scripts/ci.py build
       - uses: actions/cache/save@v6

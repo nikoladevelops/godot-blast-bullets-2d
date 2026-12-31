@@ -25,10 +25,6 @@ def pick_phone(listing: str) -> str:
     return max(phones)[1]
 
 
-def newest_phone() -> str:
-    return pick_phone(simctl("list", "devices", "available", "-j", capture_output=True).stdout)
-
-
 def game_output(stream: str) -> str:
     """What the game printed, from `log stream --style ndjson`: on iOS Godot writes to the system log only, with the
     kind of an error as its category (drivers/apple/os_log_logger.cpp)."""
@@ -46,7 +42,7 @@ def game_output(stream: str) -> str:
 
 def simulate(app: Path) -> bool:
     start = time.monotonic()
-    phone = newest_phone()
+    phone = pick_phone(simctl("list", "devices", "available", "-j", capture_output=True).stdout)
     simctl("bootstatus", phone, "-b")
     simctl("install", phone, str(app))
     print(f"Simulator ready after {time.monotonic() - start:.0f} s")
@@ -152,7 +148,3 @@ def xcode_build(project: Path, plugin: str, mode: str, arch: str, simulator: boo
         print("::error::Xcode warned about the plugin:\n" + "\n".join(warnings))
         return False
     return simulate(app) if simulator else True
-
-
-if __name__ == "__main__":  # the first start of a Simulator takes minutes: it goes on during the build
-    simctl("boot", newest_phone())
