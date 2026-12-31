@@ -367,3 +367,25 @@ func test_a_crowd_asks_once() -> void:
 	expect_no_errors()
 
 
+## A row of Y-Sorting gives tinted bullets a color each: another format than theirs.
+func test_tinted_bullets_in_y_sorted_rows_are_made_ready(dressed: bool = use_parameters([false, true])) -> void:
+	var world := Node2D.new()
+	world.y_sort_enabled = true
+	add(world)
+	factory.y_sort_root = factory.get_path_to(world)
+	factory.y_sort_bullets = true
+	await idle(2)
+	var data := _dressed(BulletLook2D.PRESET_FLAME) if dressed else H.make_volley_data(4, 50.0, 5.0)
+	assert_true(factory.warm_up(data))
+	var plain: int = factory.debug_get_warm_up_draws()
+	data.self_modulate = Color(1, 0.5, 0.5)
+	assert_true(factory.warm_up(data))
+	assert_eq(factory.debug_get_warm_up_draws(), plain + 1)
+	data.self_modulate = Color.WHITE
+	data.fade_in_sec = 0.5
+	assert_true(factory.warm_up(data))
+	assert_eq(factory.debug_get_warm_up_draws(), plain + 1, "a fade tints them the same way")
+	factory.y_sort_bullets = false # a freed world is no missing one
+	expect_no_errors()
+
+

@@ -46,6 +46,7 @@ struct WarmUpList2D {
 		Ref<BulletLook2D> look;
 		double art = 0.0; // radians the bullet's texture is turned
 		bool colored = false; // its bullets have a color each
+		bool tinted = false; // all of them together: a row of Y-Sorting gives each its color
 	};
 	std::vector<Frames> frames;
 	std::vector<Look> looks;
@@ -53,6 +54,7 @@ struct WarmUpList2D {
 	std::vector<Ref<LaserBodyLook2D>> beam_looks;
 	std::vector<Ref<LaserLightning2D>> arcs;
 	std::vector<std::pair<Ref<Material>, DrawnAs2D>> materials;
+	std::vector<Ref<Material>> tinted; // of plain bullets, see Look::tinted
 
 	// Takes in what `resource` draws with. False: it is nothing that draws.
 	// `colored`: whoever shoots it gives every bullet a color.

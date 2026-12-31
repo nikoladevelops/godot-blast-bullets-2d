@@ -90,6 +90,9 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 			const auto &stage = look_renderer().stage_for(wanted.look, wanted.art, bake);
 			// Whatever a bullet leaves behind has a color.
 			stage->each_paint([&](const LookPaint2D &paint) { paint_once(paint, wanted.colored || &paint != &stage->flight); });
+			if (wanted.tinted && is_y_sorting) {
+				paint_once(stage->flight, true);
+			}
 		}
 		for (const Ref<LookBurst2D> &burst : list.bursts) {
 			paint_once(look_renderer().burst_for(burst, bake).ghosts.paint, true);
@@ -103,6 +106,11 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 		}
 		for (const auto &[material, as] : list.materials) {
 			draw_warm_up.draw_once(this, material, as, at_once);
+		}
+		if (is_y_sorting) {
+			for (const Ref<Material> &material : list.tinted) {
+				draw_warm_up.draw_once(this, material, DrawnAs2D::COLORED_BULLETS, at_once);
+			}
 		}
 	});
 	return !watch.died() && !is_queued_for_deletion();

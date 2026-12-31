@@ -54,9 +54,13 @@ bool WarmUpList2D::add(const Ref<Resource> &resource, bool colored) {
 	if (const BulletVolleyData2D *data = Object::cast_to<BulletVolleyData2D>(given)) {
 		add_frames(data->shown_frames(), data->animation, false);
 		colored = colored || data->wants_bullet_colors();
+		const bool is_tinted = data->self_modulate != Color(1, 1, 1, 1) || data->modulate_ramp.is_valid() || data->fade_in_sec > 0.0 || data->fade_out_sec > 0.0;
 		if (data->look.is_valid()) {
-			looks.push_back({ data->look, data->texture_rotation_radians, colored });
+			looks.push_back({ data->look, data->texture_rotation_radians, colored, is_tinted });
 		} else {
+			if (is_tinted) {
+				tinted.push_back(data->material);
+			}
 			materials.emplace_back(data->material, colored ? DrawnAs2D::COLORED_BULLETS : DrawnAs2D::BULLETS);
 		}
 		for (int64_t i = 0; i < data->effect_layers.size(); ++i) {
@@ -153,7 +157,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource, bool colored) {
 		return true;
 	}
 	if (BulletLook2D *data = Object::cast_to<BulletLook2D>(given)) {
-		looks.push_back({ Ref<BulletLook2D>(data), 0.0, colored });
+		looks.push_back({ Ref<BulletLook2D>(data), 0.0, colored, false });
 		return true;
 	}
 	if (LookBurst2D *data = Object::cast_to<LookBurst2D>(given)) {
