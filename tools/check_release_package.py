@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tools.apple_helpers import apple_min_versions, framework_plist_path
+from tools.readme_links import relative_links
 
 ELF_MACHINES = {3: "x86_32", 62: "x86_64", 40: "arm32", 183: "arm64", 243: "rv64"}
 PE_MACHINES = {0x14C: "x86_32", 0x8664: "x86_64", 0xAA64: "arm64"}
@@ -131,6 +132,16 @@ def template_leftovers(folder: Path) -> list[str]:
     return notes
 
 
+def dead_links(folder: Path) -> list[str]:
+    """Links of a packaged README that only lead somewhere inside the repository."""
+    return [
+        f"{path.name}: {link} leads nowhere outside the repository (tools/readme_links.py)"
+        for path in sorted(folder.glob("*"))
+        if path.is_file() and path.name.lower().startswith("readme")
+        for link in relative_links(path.read_text(encoding="utf-8", errors="replace"))
+    ]
+
+
 def print_warnings(notes: list[str], where: str) -> None:
     """One line per note; a GitHub Actions annotation on CI (shown on the run's summary)."""
     import os
@@ -174,6 +185,8 @@ def check(addon_dir: Path) -> list[str]:
 
     m = re.search(r'(?m)^\s*compatibility_minimum\s*=\s*"([^"]+)"', text)
     problems += check_binaries(addon_dir, m.group(1) if m else "")
+
+    problems += dead_links(addon_dir)
 
     # Nothing but shipped files: build leftovers must not end up in the zip.
     for leftover in addon_dir.rglob("*"):

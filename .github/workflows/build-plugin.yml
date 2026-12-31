@@ -25,6 +25,8 @@ jobs:
           merge-multiple: true
           path: artifacts
       - name: Verify the tested libraries and stage only release files
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           (cd artifacts && sha256sum --strict -c ./*.sha256)
           staging="addons/$PLUGIN_NAME"
@@ -33,6 +35,7 @@ jobs:
           for path in icons shaders README.md LICENSE*; do
             if [[ -e "$path" ]]; then cp -R "$path" "$staging/"; fi
           done
+          if [[ -e "$staging/README.md" ]]; then python3 tools/readme_links.py "$staging/README.md" --ref "$TAG"; fi
           python3 -c "from tools.gdextension_file_helper import force_editor_target_to_release, set_reloadable; force_editor_target_to_release(); set_reloadable(False, sync=False)"
           cp "$PLUGIN_NAME.gdextension" "$staging/"
       - name: Check release package

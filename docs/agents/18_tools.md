@@ -45,6 +45,8 @@
   every build: the define must name the file in quotes with a header-like suffix.
 - The compilers must agree: two random rolls (or any two calls with effects) in ONE expression run in an order each
   compiler picks (a seeded wandering actor went elsewhere on macOS / Android / web until 2026-12-31): two statements.
+- `readme_links.py`: the README of a package gets absolute links (blob / raw of the tag, else main); CI and both exporters call it,
+  `check_release_package.py` refuses a relative one.
 - `showcase/frame_watch.py <scene ...> [--rate 165] [--play person|rude | --driver x.gd]`: plays a scene of any project
   in an off-screen window and finds flicker, jumps, stutter, flashes, black / magenta areas, cut text, frames over 25 ms
   and growth by itself (`report.txt`, `sheet.png` with the three frames around a hit). `--self-test` = planted faults.

@@ -30,6 +30,8 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent.parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from tools.readme_links import for_package
+
 ROOT = Path(__file__).resolve().parent.parent
 EXCLUDE_FILE = ROOT / "tools" / "test_project_zip_exclude.txt"
 TEXT_SUFFIXES = {".gd", ".tscn", ".tres", ".godot", ".cfg", ".gdshader", ".gdshaderinc", ".json"}
@@ -166,7 +168,10 @@ def build(addon: Path, out: Path, project: Path, excludes: list[str]) -> list[st
     for name in ("readme", "license"):
         src = repo_file(name)
         if src is not None and src.name not in files:
-            files[src.name] = src.read_bytes()
+            packaged = addon / src.name  # its links are absolute already, to the tag of the release
+            files[src.name] = (packaged if packaged.is_file() else src).read_bytes()
+            if name == "readme":
+                files[src.name] = for_package(files[src.name].decode("utf-8")).encode("utf-8")
 
     shipped = set(files)
     files["project.godot"] = strip_excluded_editor_plugins(files["project.godot"].decode("utf-8"), shipped).encode(

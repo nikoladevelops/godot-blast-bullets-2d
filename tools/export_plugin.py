@@ -4,6 +4,7 @@ import sys
 from config_manager import config
 from gdextension_file_helper import set_reloadable
 from paths import ICONS_SOURCE_DIR, PROJECT_ROOT, SHADERS_SOURCE_DIR, get_gdextension_file_path
+from readme_links import for_package
 from scons_helpers import clear_screen
 
 
@@ -69,7 +70,7 @@ def package_plugin_release() -> None:
         if file_path.is_file() and file_path.name.lower().startswith("readme"):
             dest_path = plugin_target_dir / file_path.name
             print(f"Copying documentation: {file_path.name}")
-            shutil.copy(file_path, dest_path)
+            dest_path.write_text(for_package(file_path.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
             readme_copied = True
             break
     if not readme_copied:
