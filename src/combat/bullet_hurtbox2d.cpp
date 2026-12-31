@@ -321,6 +321,16 @@ void BulletHurtbox2D::queue_warm_up() {
 	std::vector<Ref<Resource>> all;
 	collect_warm_up(all);
 	if (!all.empty()) {
+		// Re-entry into the same wave usually brings nothing new. Consult the
+		// current factory: a reset or a different world needs the gifts again.
+		if (incarnation != 0) {
+			const BulletFactory2D *factory = get_bullet_factory();
+			if (factory && std::all_of(all.begin(), all.end(), [factory](const Ref<Resource> &gift) {
+					return gift.is_null() || factory->warmed_gifts.count(gift->get_instance_id()) != 0;
+				})) {
+				return;
+			}
+		}
 		warm_up_queued = true;
 		callable_mp_safe(this, &BulletHurtbox2D::warm_up_gifts).call_deferred();
 	}

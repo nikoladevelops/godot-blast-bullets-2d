@@ -233,6 +233,7 @@ private:
 	void trim_pool();
 	void free_pool(Template &one);
 	bool prepare(size_t what, Node *node);
+	void remember_connections(size_t what, Node *node);
 	void collect(const Sent &one, Node *node);
 	BulletCharacter2D *reuse(size_t what, uint64_t token);
 	const BulletWave2D *previous() const;

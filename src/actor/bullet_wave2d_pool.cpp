@@ -7,6 +7,7 @@
 #include <godot_cpp/classes/class_db_singleton.hpp>
 #include <godot_cpp/classes/material.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace BlastBullets2D {
@@ -140,6 +141,7 @@ struct WaveLife2D {
 		int z = 0;
 		std::unique_ptr<ActorState2D::Settings> state;
 		std::vector<std::pair<StringName, Variant>> gun;
+		std::vector<StringName> signal_names;
 	};
 	std::vector<Part> parts;
 
@@ -189,6 +191,62 @@ struct WaveLife2D {
 
 	explicit WaveLife2D(BulletCharacter2D &c) {
 		remember(&c, &c);
+	}
+
+	// The declarations belong to the template, the listeners to each instance.
+	// Asking for every signal dictionary on every return costs more than a copy.
+	template <typename Visit>
+	void outside_connections(BulletCharacter2D &root, Visit visit) {
+		for (Part &part : parts) {
+			Node *node = &part == &parts.front() ? &root : root.get_node_or_null(part.path);
+			if (!node || node->is_queued_for_deletion()) {
+				continue;
+			}
+			if (part.signal_names.empty()) {
+				const TypedArray<Dictionary> signals = node->get_signal_list();
+				for (int i = 0; i < signals.size(); ++i) {
+					part.signal_names.push_back(Dictionary(signals[i])["name"]);
+				}
+			}
+			for (const StringName &name : part.signal_names) {
+				if (!node->has_connections(name)) {
+					continue;
+				}
+				const TypedArray<Dictionary> connections = node->get_signal_connection_list(name);
+				for (int i = 0; i < connections.size(); ++i) {
+					const Callable listener = Dictionary(connections[i])["callable"];
+					Node *target = Object::cast_to<Node>(listener.get_object());
+					if (!target || (target != &root && !root.is_ancestor_of(target))) {
+						visit(node->get_instance_id(), name, listener);
+					}
+				}
+			}
+		}
+	}
+
+	void remember_connections(BulletCharacter2D &root) {
+		outside_connections(root, [&](uint64_t id, const StringName &name, const Callable &listener) {
+			root.initial_wires.push_back({ id, name, listener });
+		});
+	}
+
+	void end_connections(BulletCharacter2D &root) {
+		// Hold every callable until the walk and all disconnects are over.
+		// Dropping the last bound Ref may run user code and remove a sibling.
+		using Wire = BulletCharacter2D::WaveWire;
+		std::vector<Wire> drop;
+		outside_connections(root, [&](uint64_t id, const StringName &name, const Callable &listener) {
+			const auto same = [&](const Wire &wire) { return wire.source == id && wire.signal == name && wire.listener == listener; };
+			if (std::none_of(root.initial_wires.begin(), root.initial_wires.end(), same)) {
+				drop.push_back({ id, name, listener });
+			}
+		});
+		for (const Wire &wire : drop) {
+			Object *node = ObjectDB::get_instance(ObjectID(wire.source));
+			while (node && node->is_connected(wire.signal, wire.listener)) {
+				node->disconnect(wire.signal, wire.listener); // CONNECT_REFERENCE_COUNTED may need several
+			}
+		}
 	}
 
 	bool restore(BulletCharacter2D &c) const {
@@ -310,6 +368,10 @@ bool BulletWave2D::prepare(size_t what, Node *node) {
 	return true;
 }
 
+void BulletWave2D::remember_connections(size_t what, Node *node) {
+	templates[what].pool->remember_connections(*static_cast<BulletCharacter2D *>(node));
+}
+
 void BulletWave2D::collect(const Sent &one, Node *node) {
 	auto *c = static_cast<BulletCharacter2D *>(node);
 	if (c->wave_id != get_instance_id() || (c->get_parent() && c->get_parent() != this)) {
@@ -318,6 +380,11 @@ void BulletWave2D::collect(const Sent &one, Node *node) {
 	if (c->get_parent()) {
 		remove_child(c);
 	}
+	c = detached(one.id);
+	if (!c || c->wave_id != get_instance_id()) {
+		return;
+	}
+	templates[one.what].pool->end_connections(*c);
 	c = detached(one.id);
 	if (!c || c->wave_id != get_instance_id()) {
 		return;

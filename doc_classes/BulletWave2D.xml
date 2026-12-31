@@ -92,7 +92,8 @@
 		</member>
 		<member name="reuse_characters" type="bool" setter="set_reuse_characters" getter="get_reuse_characters" default="false">
 			Keep each direct [BulletCharacter2D] child for another turn as the same enemy. With [constant BulletHurtbox2D.DEATH_FREE_BODY], the wave takes it out of the tree after its death animation. Hide Body and Nothing still leave the body in the scene. The wave can also take back a character you remove with [method Node.remove_child] or recall with [method restart]. Freeing it, calling [method Node.queue_free] or moving it under another parent gives up reuse.
-			The wave restores the starting settings, health, movement, animation, states, groups and guns before [signal character_reused]. Resources remain shared as with ordinary scene copies. Turning this off frees the waiting characters.
+			The wave restores the starting settings, health, movement, animation, states, groups and guns before [signal character_reused]. Resources remain shared as with ordinary scene copies. Reset your own script variables, [AnimationPlayer] playback, [Timer] nodes and particles in [signal character_reused].
+			Connections from the character or its children to outside listeners made in [signal enemy_spawned] or [signal character_reused] end when it returns to the wave. Connections within the character and those present after its first [method Node._ready] stay. Signals from outside can still call the parked character while it is out of the tree. Turning this off frees the waiting characters.
 		</member>
 		<member name="ring_radius" type="float" setter="set_ring_radius" getter="get_ring_radius" default="300.0">
 			Ring Around Target: distance from the middle. The children of a round stand evenly around it, turned by a random angle.

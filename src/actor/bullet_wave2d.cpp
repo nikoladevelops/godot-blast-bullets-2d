@@ -876,6 +876,8 @@ bool BulletWave2D::arrive(size_t what, int64_t round, const Vector2 *place, uint
 	if (object_id_alive2d(id) && node->get_parent() == this) {
 		if (reused) {
 			node->reset_physics_interpolation();
+		} else if (recycle && !node->is_queued_for_deletion()) {
+			remember_connections(what, node); // after _ready, before enemy_spawned
 		}
 		Node *owner = is_original ? node_of(templates[what].owner) : nullptr;
 		if (owner != nullptr && owner->is_ancestor_of(node)) {

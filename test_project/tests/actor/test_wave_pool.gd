@@ -532,3 +532,128 @@ func test_changed_child_hurtbox_starts_full_and_scales_only_once() -> void:
 		assert_eq(weak.get_health(), 15.0 * pow(2, i))
 		weak.kill()
 		actor.kill()
+
+
+func test_connecting_in_enemy_spawned_is_like_a_fresh_copy() -> void:
+	var wave := BulletWave2D.new()
+	wave.reuse_characters = true
+	wave.repeat = 0
+	wave.repeat_delay_sec = 0.1
+	var foe := BulletActor2D.new()
+	foe.name = "Foe"
+	foe.max_health = 1.0
+	wave.add_child(foe)
+	var deaths := [0]
+	var spawned := [0]
+	var ids := {}
+	wave.enemy_spawned.connect(func(n: Node) -> void:
+		spawned[0] += 1
+		ids[n.get_instance_id()] = true
+		n.connect("died", func(_a = null, _b = null, _c = null) -> void: deaths[0] += 1))
+	add_child_autofree(wave)
+	for i in 400:
+		await get_tree().physics_frame
+		for c in wave.get_children():
+			if c is BulletActor2D and c.health > 0.0 and i % 20 == 19:
+				c.kill()
+	assert_eq(spawned[0], 20)
+	assert_eq(ids.size(), 1)
+	assert_eq(deaths[0], 20, "each death is heard once")
+	wave.free() # parked nodes are outside the tree until the wave goes
+	assert_false(is_instance_valid(foe))
+
+
+func test_keep_ready_and_internal_connections_and_drop_each_lifes_listeners() -> void:
+	var wave := _wave()
+	var actor: BulletActor2D = wave.get_child(0)
+	var child := Node.new()
+	child.name = "Counter"
+	var script := GDScript.new()
+	script.source_code = """extends Node
+signal check
+var internal := 0
+func heard(_source): internal += 1
+func _ready():
+	check.connect(get_parent().get_parent().get_meta("ready_callback"))
+"""
+	script.reload()
+	child.set_script(script)
+	actor.add_child(child)
+	var ready_calls := []
+	var life_calls := []
+	var named := func(): life_calls.append("child")
+	wave.set_meta("ready_callback", func(): ready_calls.append(1))
+	wave.enemy_spawned.connect(func(c):
+		child.connect("check", named)
+		if ready_calls.is_empty():
+			c.died.connect(child.heard)
+	)
+	wave.character_reused.connect(func(c):
+		c.died.connect(func(_source): life_calls.append("actor"))
+	)
+	add(wave)
+	for i in 4:
+		await idle(2)
+		child.emit_signal("check")
+		actor.kill()
+		assert_eq(child.internal, i + 1)
+	assert_eq(ready_calls.size(), 4)
+	assert_eq(life_calls.count("child"), 4)
+	assert_eq(life_calls.count("actor"), 3)
+	await idle(2)
+	assert_true(actor.died.is_connected(child.heard))
+
+
+func test_per_life_connections_end_at_collection_but_incoming_signals_stay() -> void:
+	var wave := _wave()
+	wave.repeat = 1
+	var actor: BulletActor2D = wave.get_child(0)
+	var heard := []
+	var listen := func(_source): heard.append(1)
+	wave.enemy_spawned.connect(func(c): c.died.connect(listen))
+	wave.finished.connect(actor.hide)
+	add(wave)
+	await idle(2)
+	actor.kill()
+	await idle(2)
+	assert_false(actor.is_inside_tree())
+	assert_false(actor.died.is_connected(listen))
+	assert_eq(heard, [1])
+	assert_false(actor.visible)
+	wave.free()
+	assert_false(is_instance_valid(actor))
+
+
+func test_life_connections_include_counted_listeners() -> void:
+	var wave := _wave()
+	var actor: BulletActor2D = wave.get_child(0)
+	var listen := func(_source): pass
+	add(wave)
+	await idle(2)
+	actor.died.connect(listen, CONNECT_REFERENCE_COUNTED)
+	actor.died.connect(listen, CONNECT_REFERENCE_COUNTED)
+	actor.kill()
+	await idle(2)
+	assert_same(wave.get_child(0), actor)
+	assert_false(actor.died.is_connected(listen))
+
+
+func test_reuse_warms_new_gifts_and_recognizes_a_factory_reset() -> void:
+	var wave := _wave()
+	var actor: BulletActor2D = wave.get_child(0)
+	actor.touch_statuses = [BulletStatus2D.new()] as Array[BulletStatus2D]
+	add(wave)
+	await idle(2)
+	assert_eq(factory.debug_get_warm_up_asked(), 1)
+	actor.kill()
+	await idle(2)
+	assert_same(wave.get_child(0), actor)
+	assert_eq(factory.debug_get_warm_up_asked(), 1)
+	actor.death_explosion = BulletExplosion2D.new()
+	await idle(2)
+	assert_eq(factory.debug_get_warm_up_asked(), 2)
+	factory.reset()
+	assert_eq(factory.debug_get_warm_up_asked(), 0)
+	wave.restart()
+	await idle(3)
+	assert_eq(factory.debug_get_warm_up_asked(), 1)
