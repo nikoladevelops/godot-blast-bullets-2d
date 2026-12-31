@@ -74,7 +74,7 @@ project's `.so`). For quick numeric comparisons load two
   into (`std::vector::insert` is a library call per corner group):
   `curvy_lasers_256` -16% instructions.
 - A `Ref<>` returned by value per bullet costs a reference()/unreference()
-  pair (trail and effect shards hand out raw `MultiMesh *`).
+  pair (one-shot effect shards hand out raw `MultiMesh *`).
 - Pattern layout: the pattern refactor (one `marker.affine_inverse()` per
   call instead of per point, shared layout lambdas) cut
   `spawner_warm_shot_5k` p50 ~23% and `spawner_aimed_regen_2k` ~13%.
@@ -179,6 +179,12 @@ project's `.so`). For quick numeric comparisons load two
   Volleys write `batch_buffer` (`draw_bullet`, `hide_bullet`) and
   `queue_upload()` once: after the sweep, or at the end of the frame outside
   it. `hit_handlers_2k` tick 0.45 -> 0.38 ms, headless.
+- Trail layers the same way (`bullet_volley2d_trails.cpp`): one pass per layer
+  after the move loop, one upload per changed shard, sine and cosine of a facing
+  kept until it turns. Tick p50 `volley_10k_trail` 0.66 -> 0.21 ms,
+  `volley_10k_trail_dressed` (offset, scale, spin, ramp, fade) 1.24 -> 0.24,
+  `trails_fx_2k` 0.15 -> 0.05; `volley_10k_flight` (no trail) stays at 0.10.
+  Still one `Gradient.sample` per bullet: a `color_ramp` with `random_start_frame`.
 - `move_to_front` on every pooled reuse costs O(volleys): Godot renumbers the
   siblings per move and sends one `canvas_item_set_draw_index` per volley per
   frame. `BulletFactory2D.newest_volleys_on_top` off skips it: `emitter_storm`
