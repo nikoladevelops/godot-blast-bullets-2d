@@ -117,3 +117,51 @@ func test_the_picture_of_a_lightning_arc_stands_upright() -> void:
 	step_factory(1)
 	assert_eq(_sides_wrong(l.debug_get_lightning(1.0)["arcs"], 50.0), 0, "the arc")
 	expect_no_errors()
+
+
+## Tiles cut out of a sheet, two frames of them: v grows to the right of the flight and u by one
+## per tile, in every direction, around a bend, soft and fading, under a mirrored factory, y-sorted.
+func test_tiles_of_a_sheet_stand_upright_in_every_direction(case: String = use_parameters(["right", "left", "bend", "soft", "fade", "mirrored", "y_sorted"])) -> void:
+	var sheet := ImageTexture.create_from_image(Image.create_empty(64, 32, false, Image.FORMAT_RGBA8))
+	var frames := SpriteFrames.new()
+	for i in 2:
+		var cut := AtlasTexture.new()
+		cut.atlas = sheet
+		cut.region = Rect2(16 + 16 * i, 8, 16, 16)
+		frames.add_frame(&"default", cut)
+	var d := H.make_laser(0.0, 0.0, 0.0, 0.0, 200.0)
+	d.body_frames = frames
+	d.body_mode = LaserData2D.BODY_TILE
+	d.antialiased = case == "soft"
+	d.body_end_fade = 20.0 if case == "fade" else 0.0
+	if case == "bend":
+		d.reflections = 2
+		d.wall_mask = 1
+		var wall := StaticBody2D.new()
+		var shape := CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		(shape.shape as RectangleShape2D).size = Vector2(20, 400)
+		wall.add_child(shape)
+		wall.position = Vector2(150, 50)
+		add(wall)
+		await physics(2)
+	factory.scale = Vector2(-1, 1) if case == "mirrored" else Vector2.ONE
+	factory.y_sort_bullets = case == "y_sorted"
+	var turn := PI if case == "left" else (0.6 if case == "bend" else 0.0)
+	var l: LaserVolley2D = factory.spawn_laser(d, [Transform2D(turn, Vector2(50, 50))] as Array[Transform2D])
+	await idle(3)
+	assert_eq(l.texture_repeat, CanvasItem.TEXTURE_REPEAT_ENABLED)
+	var mesh: Dictionary = l.debug_get_body_mesh(1.0)
+	var points: PackedVector2Array = mesh["points"]
+	var uvs: PackedVector2Array = mesh["uvs"]
+	var per_place := 4 if case == "soft" else 2
+	assert_gt(points.size(), per_place * (3 if case == "bend" else 1), "the case is there")
+	for i in range(per_place, points.size(), per_place):
+		var from := (points[i - per_place] + points[i - 1]) / 2.0
+		var to := (points[i] + points[i + per_place - 1]) / 2.0
+		if from.distance_to(to) < 0.01:
+			continue # the two sides of a sharp bend
+		var along := (to - from).normalized()
+		assert_gt(along.cross(points[i] - to) * (uvs[i].y - 0.5), 0.0, "place %d: the first one lies on the lower half" % (i / per_place))
+		assert_almost_eq(uvs[i].x - uvs[i - per_place].x, from.distance_to(to) / 16.0, 0.02, "place %d: one tile is 16 px" % (i / per_place))
+	expect_no_errors()
