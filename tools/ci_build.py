@@ -319,7 +319,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     if a.platform == "windows":
         remove_windows_extras(root / "bin")
     cache = cache_dir()
-    if code == 0 and cache is not None:
+    if code == 0 and cache is not None and not a.defer_prune:
         report_prune(cache)
     return code
 
@@ -353,6 +353,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     b.add_argument("--lto", default="none")
     b.add_argument("--threads", default="")
     b.add_argument("--simulator", action="store_true", help="ios: build the Simulator slice")
+    b.add_argument("--defer-prune", action="store_true", help="keep the restored cache until the last build of this job")
     b.add_argument("--emscripten", default="", help="web: fail unless emcc is this version")
     b.add_argument("--ndk", default="", help="android: build with this NDK ($ANDROID_HOME/ndk/<version>)")
     b.add_argument("--log", default="build.log")

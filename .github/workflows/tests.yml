@@ -1,42 +1,82 @@
 name: Tests
-
-# Every push and pull request: lint, format, portability, the full suite with
-# its leak gate, the harness self-test and the editor smoke run on the debug
-# library, and the full suite again on the release (LTO) library an exported
-# game ships, and an MSVC (Windows) build of the library. Weekly (or on
-# demand): the sanitizer runs and the fuzz soaks.
-
 on:
   push:
     branches: [main, v4]
+    tags: ["v*"]
   pull_request:
   schedule:
     - cron: "0 3 * * 1"
   workflow_dispatch:
     inputs:
-      deep:
-        description: "Also run the sanitizer and fuzz soak jobs"
+      scope:
+        description: Targets (all includes both release zips)
+        type: choice
+        options: [all, native, linux, windows, macos, web, android, ios]
+        default: all
+      release_tag:
+        description: Optional release tag (all targets only, new releases are drafts)
+        type: string
+      clear_cache:
+        description: Clear all repository caches first
         type: boolean
         default: false
+      godot:
+        description: Optional stable Godot tag (for example 4.8-stable)
+        type: string
 
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
+
+permissions:
+  contents: read
 
 env:
-  GODOT_VERSION: "4.7.2"
   GODOTPP_NONINTERACTIVE: "1"
   CLANG_FORMAT_VERSION: "23.1.3"
+  PYTHONUTF8: "1"
 
 jobs:
-  static:
-    name: Lint and format
+  prepare:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      plugin: ${{ steps.plan.outputs.plugin }}
+      godot: ${{ steps.godot.outputs.stable }}
+      preview: ${{ steps.godot.outputs.preview }}
+      versions: ${{ steps.versions.outputs.json }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Validate targets and manifest
+        id: plan
+        env:
+          SCOPE: ${{ github.event_name == 'schedule' && 'weekly' || inputs.scope || 'all' }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ -n "$TAG" && ( "$SCOPE" != all || ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ) ]]; then
+            echo "::error::Release tags require all targets and a valid tag name"
+            exit 1
+          fi
+          python .github/scripts/ci.py prepare "$SCOPE"
+      - name: Pick stable and weekly preview
+        id: godot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIN: ${{ inputs.godot }}
+        run: python .github/scripts/godot_matrix.py --pin="$PIN"
+      - name: Resolve matching build tools
+        id: versions
+        run: python tools/godot_versions.py --godot "${{ steps.godot.outputs.stable }}" --github-output
+      - name: Tool tests
+        run: |
+          python -m unittest tools.test_ci_build tools.test_load_check
+          python -m unittest discover -s .github/scripts
       - run: pip install "clang-format==${CLANG_FORMAT_VERSION}"
       - name: Test lint
         run: python3 tools/lint_tests.py
@@ -49,160 +89,292 @@ jobs:
       - name: README tool-version table up to date (tools/godot_versions.py)
         run: python3 tools/godot_versions.py --readme --check
 
-  suites:
-    name: Suites (${{ matrix.build }})
-    runs-on: ubuntu-24.04
+      - name: Clear repository caches
+        if: inputs.clear_cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh cache delete --all --succeed-on-no-caches -R "$GITHUB_REPOSITORY"
+
+  target:
+    needs: prepare
+    name: ${{ matrix.target.id }}
+    runs-on: ${{ matrix.target.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        build: [debug, release]
+        target: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      TARGET: ${{ toJSON(matrix.target) }}
+      KEY: ${{ matrix.target.key }}
+      MODE: ${{ matrix.target.mode }}
+      VERSIONS: ${{ needs.prepare.outputs.versions }}
+      GODOT_VERSION: ${{ needs.prepare.outputs.godot }}
+      SCONS_CACHE: ${{ github.workspace }}/.scons-cache
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
-          submodules: recursive
-      - uses: actions/setup-python@v6
+          submodules: true
+      - name: Install multilib support
+        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'x86_32' }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends gcc-multilib g++-multilib
+
+      # Linux arm32: a real 32-bit ARM (armhf) cross compiler. godot-cpp adds no
+      # arm32 flags for Linux, so a native arm64 compiler built an arm64 library.
+      - name: Install ARM32 cross compiler
+        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'arm32' }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends g++-arm-linux-gnueabihf
+
+      # Web: the extension must be built with the Emscripten of Godot's own web export
+      # templates (it is a side module of Godot's main module); Android with the NDK of its
+      # Android templates. Both come from the target Godot's row of tools/godot_versions.py
+      # (prepare), the table local web and Android builds check too.
+      - name: Fail without a known Emscripten
+        if: ${{ matrix.target.platform == 'web' && fromJson(needs.prepare.outputs.versions).emscripten == '' }}
+        run: |
+          echo "::error::No Emscripten version known for this Godot version (add its row to tools/godot_versions.py)"
+          exit 1
+
+      # The build dependencies of godot-cpp's setup action, at versions that run on
+      # Node 24 (its composite action pins Node 20 ones: deprecation warnings).
+      - name: Setup Python (for SCons)
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - run: pip install scons
-      - name: Restore the SCons cache
-        uses: actions/cache@v5
+          python-version: '3.12'
+
+      - name: Setup Android NDK
+        if: ${{ matrix.target.platform == 'android' }}
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ fromJson(needs.prepare.outputs.versions).android_ndk_release }}
+          link-to-sdk: true
+
+      - name: Setup Emscripten
+        if: ${{ matrix.target.platform == 'web' }}
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: ${{ fromJson(needs.prepare.outputs.versions).emscripten }}
+          no-cache: true
+
+      - name: Setup SCons
+        shell: bash
+        run: |
+          python -m pip install --upgrade scons
+          scons --version
+
+      # The MSVC developer environment (what msvc-dev-cmd does, without its Node 20
+      # runtime): vcvarsall for the target arch, every variable it changed exported.
+      - name: Setup MSVC Environment (Windows)
+        if: ${{ matrix.target.platform == 'windows' }}
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $native = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'  # windows-11-arm builds arm64 natively
+          $tools = if ($native) { 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' } else { 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' }
+          $vs = & $vswhere -latest -products * -requires $tools -property installationPath
+          if (-not $vs) { Write-Error "Visual Studio with the C++ tools was not found"; exit 1 }
+          $arch = @{ x86_64 = 'x64'; x86_32 = 'x64_x86'; arm64 = $(if ($native) { 'arm64' } else { 'x64_arm64' }) }['${{ matrix.target.arch }}']
+          $before = @{}
+          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+          $lines = cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch >nul && set"
+          if ($LASTEXITCODE -ne 0) { Write-Error "vcvarsall $arch failed"; exit 1 }
+          foreach ($line in $lines) {
+            if ($line -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -ne $Matches[2]) {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+          Write-Host "MSVC environment: $arch from $vs"
+
+      - name: Identify compatible compiler cache
+        id: identity
+        run: python .github/scripts/ci.py cache
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
           path: .scons-cache
-          key: scons-${{ matrix.build }}-${{ hashFiles('godot-cpp/**/*.hpp', 'src/**') }}
-          restore-keys: scons-${{ matrix.build }}-
-      - name: Install Godot ${{ env.GODOT_VERSION }}
-        run: bash .github/scripts/install_godot.sh
-      - name: Build the debug library
-        env:
-          SCONS_CACHE: ${{ github.workspace }}/.scons-cache
-        run: python3 tools/ci_build.py run --log build-debug.log -- python3 setup.py build-debug
-      - name: Build the release library
-        if: matrix.build == 'release'
-        env:
-          SCONS_CACHE: ${{ github.workspace }}/.scons-cache
-        run: |
-          cp compile_commands.json compile_commands.debug.json
-          python3 tools/ci_build.py run --log build-release.log -- python3 setup.py build-release
-          mv compile_commands.debug.json compile_commands.json
-      # Keep only the cache files these builds used (actions/cache saves the folder at the end).
-      - name: Prune the SCons cache
-        env:
-          SCONS_CACHE: ${{ github.workspace }}/.scons-cache
-        run: python3 tools/ci_build.py prune-cache
-      - name: Install the plugin into the test project
-        run: bash .github/scripts/install_plugin.sh
-      - name: "No GNU unique symbols (they pin the library: Orphan StringName leaks)"
-        run: |
-          bad=0
-          for lib in test_project/addons/blastbullets2d/bin/linux/*.so; do
-            # grep finds nothing in a clean library: its exit 1 must not fail the step.
-            syms=$(readelf -W --dyn-syms "$lib" | { grep -E " UNIQUE |<OS specific>: 10" || true; } | awk '{print $NF}' | c++filt)
-            if [ -n "$syms" ]; then echo "::error::$lib has GNU unique symbols:"; echo "$syms"; bad=1; fi
-          done
-          exit $bad
-      - name: Portability (MSVC / Clang only failures)
-        if: matrix.build == 'debug'
-        run: python3 tools/check_portability.py
-      - name: Harness self-test
-        if: matrix.build == 'debug'
-        run: python3 tools/run_tests.py --self-test
-      - name: Full suite (debug library)
-        if: matrix.build == 'debug'
-        run: python3 tools/run_tests.py --report
-      - name: Full suite (release library)
-        if: matrix.build == 'release'
-        run: python3 tools/run_release_tests.py --no-build --report
-      - name: Editor smoke
-        if: matrix.build == 'debug'
-        run: python3 tools/run_editor_smoke.py
-      - name: Showcase scripts have no GDScript warnings
-        if: matrix.build == 'debug'
-        run: bash tools/showcase/gdscript_warnings.sh
-      - name: Showcase scenes name only real properties
-        if: matrix.build == 'debug'
-        run: bash tools/showcase/check.sh
-      - name: Upload the build logs
-        if: failure()
-        uses: actions/upload-artifact@v6
+          key: ${{ steps.identity.outputs.prefix }}${{ github.sha }}
+          # The default branch's cache is visible on the first run of a new branch.
+          restore-keys: ${{ steps.identity.outputs.prefix }}
+      - name: Build once and hash the release binaries
+        run: python .github/scripts/ci.py build
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
         with:
-          name: build-logs-${{ matrix.build }}
-          path: build-*.log
-          if-no-files-found: ignore
-      - name: Upload the results
-        if: always()
-        uses: actions/upload-artifact@v6
+          path: .scons-cache
+          key: ${{ steps.identity.outputs.prefix }}${{ github.sha }}
+      - name: Save weekly instrumentation inputs
+        if: github.event_name == 'schedule' && matrix.target.id == 'linux-x86_64-debug'
+        uses: actions/upload-artifact@v7
         with:
-          name: test-results-${{ matrix.build }}
+          name: weekly-inputs
+          retention-days: 1
           path: |
+            bin/linux/
+            compile_commands.json
+            godot-cpp/bin/*.a
+            godot-cpp/gen/include/
+            gen/doc_data.gen.cpp
+      - name: Runtime check needs (i386 libraries for the 32-bit editor and game)
+        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'x86_32' }}
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends libc6:i386 libfontconfig1:i386 > /dev/null
+      - name: Runtime check needs (qemu-user runs the arm32 game)
+        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'arm32' }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends qemu-user-static binfmt-support > /dev/null
+          test -e /proc/sys/fs/binfmt_misc/qemu-arm || { echo "::error::qemu-arm is not registered"; exit 1; }
+          echo "QEMU_LD_PREFIX=/usr/arm-linux-gnueabihf" >> "$GITHUB_ENV"
+      - name: Runtime check needs (xvfb for a windowed run)
+        if: ${{ matrix.target.platform == 'linux' && contains(fromJSON('["x86_64","arm64"]'), matrix.target.arch) }}
+        run: sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends xvfb mesa-utils > /dev/null
+      - name: Runtime check needs (Rosetta runs the x86_64 slice)
+        if: ${{ matrix.target.platform == 'macos' }}
+        run: /usr/sbin/softwareupdate --install-rosetta --agree-to-license || arch -x86_64 /usr/bin/true
+      - name: Runtime check needs (headless Chromium)
+        if: ${{ matrix.target.platform == 'web' }}
+        run: |
+          python -m pip install -q playwright
+          python -m playwright install --with-deps chromium > /dev/null
+      - name: Runtime check needs (JDK of Godot's Android export)
+        if: ${{ matrix.target.platform == 'android' }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ fromJson(needs.prepare.outputs.versions).jdk }}
+      - name: Runtime check needs (KVM for the Android emulator)
+        if: ${{ matrix.target.platform == 'android' }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Export and run
+        if: matrix.target.platform != 'android'
+        shell: bash
+        run: |
+          if [[ "$KEY" == linux-x86_64 || "$KEY" == linux-arm64 ]]; then
+            xvfb-run -a -s "-screen 0 1280x720x24" python .github/scripts/check_build.py
+          else
+            python .github/scripts/check_build.py
+          fi
+      - name: Run both exports in one emulator
+        if: matrix.target.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.target.emulator_api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python .github/scripts/check_build.py
+      - name: Install native editor for GUT
+        if: matrix.target.suite
+        shell: bash
+        run: python .github/scripts/install_godot.py "$GODOT_VERSION"
+      - name: Native suites
+        if: matrix.target.suite
+        shell: bash
+        run: bash .github/scripts/native.sh
+      - name: Upload tested release files
+        if: matrix.target.ship
+        uses: actions/upload-artifact@v7
+        with:
+          name: ship-${{ matrix.target.key }}
+          path: ship/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Collect runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: report-${{ matrix.target.id }}
+          path: ${{ matrix.target.key }}-*.json
+          if-no-files-found: warn
+      - name: Logs and test results
+        if: always() && (failure() || matrix.target.suite)
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ matrix.target.id }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            build-*.log
+            load_check/**/*.log
             test_project/test_results/summary.json
             test_project/test_results/**/*.xml
-          if-no-files-found: ignore
 
-  msvc:
-    # The suites run on Linux only; MSVC refuses what GCC accepts (empty
-    # __VA_ARGS__, missing std includes, narrowing, Latin-1 literals). This
-    # compiles the library with MSVC on every push (SCons finds the compiler).
-    name: MSVC build
-    runs-on: windows-2025
-    timeout-minutes: 45
-    env:
-      CI: "true"
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          submodules: recursive
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - run: python -m pip install scons
-      - name: Restore the SCons cache
-        uses: actions/cache@v5
-        with:
-          path: .scons-cache
-          key: scons-msvc-${{ hashFiles('godot-cpp/**/*.hpp', 'src/**') }}
-          restore-keys: scons-msvc-
-      - name: Build the debug library with MSVC
-        env:
-          SCONS_CACHE: ${{ github.workspace }}/.scons-cache
-        run: python tools/ci_build.py run --log build-msvc.log -- python -m SCons target=template_debug platform=windows arch=x86_64 precision=single use_mingw=no
-      - name: Prune the SCons cache
-        env:
-          SCONS_CACHE: ${{ github.workspace }}/.scons-cache
-        run: python tools/ci_build.py prune-cache
-      - name: Upload the build log
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: build-log-msvc
-          path: build-*.log
-          if-no-files-found: ignore
-
-  deep:
-    name: Deep # GitHub appends the matrix value; a skipped job shows "Deep", not the raw expression
-    if: github.event_name == 'schedule' || inputs.deep
+  summary:
+    permissions:
+      contents: read
+      actions: write
+    needs: [prepare, target]
+    if: always() && needs.prepare.result == 'success'
     runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: report-*
+          merge-multiple: true
+          path: reports
+      - name: Verify every expected row
+        env:
+          MATRIX: ${{ needs.prepare.outputs.matrix }}
+        run: python3 .github/scripts/ci.py summary | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Retire older archives on this branch
+        if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MATRIX: ${{ needs.prepare.outputs.matrix }}
+        run: python3 .github/scripts/ci.py prune
+
+  package:
+    needs: [prepare, target, summary]
+    if: github.event_name != 'schedule' && (inputs.scope == '' || inputs.scope == 'all')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: ${{ needs.prepare.outputs.plugin }}
+      tag: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || '' }}
+
+  weekly:
+    needs: [prepare, target]
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-22.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        run: [address, undefined, soak]
+        run: [address, undefined, soak, preview]
+    continue-on-error: ${{ matrix.run == 'preview' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
-          submodules: recursive
-      - uses: actions/setup-python@v6
+          submodules: true
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install scons
-      - name: Install Godot ${{ env.GODOT_VERSION }}
-        run: bash .github/scripts/install_godot.sh
-      - name: Build the debug library
-        run: python3 tools/ci_build.py run --log build-debug.log -- python3 setup.py build-debug
-      - name: Install the plugin into the test project
+      - uses: actions/download-artifact@v8
+        with:
+          name: weekly-inputs
+      - name: Install the tested debug library
         run: bash .github/scripts/install_plugin.sh
+      - name: Install the editor
+        env:
+          VERSION: ${{ matrix.run == 'preview' && needs.prepare.outputs.preview || needs.prepare.outputs.godot }}
+        run: python .github/scripts/install_godot.py "$VERSION"
+      - name: Upcoming Godot
+        if: matrix.run == 'preview' && needs.prepare.outputs.preview != ''
+        run: python tools/run_tests.py --report
       - name: Sanitizer run
-        if: matrix.run != 'soak'
+        if: matrix.run == 'address' || matrix.run == 'undefined'
         run: python3 tools/run_sanitizer_tests.py --sanitizer ${{ matrix.run }}
       - name: Chaos fuzz soak (200 seeds)
         if: matrix.run == 'soak'

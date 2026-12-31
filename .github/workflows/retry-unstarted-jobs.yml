@@ -8,7 +8,7 @@ name: Retry jobs GitHub could not start
 
 on:
   workflow_run:
-    workflows: ["Build GDExtension Cross Platform Plugin", "Tests"]
+    workflows: ["Tests"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -38,7 +38,8 @@ jobs:
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .id')
           if [ -z "$failed" ]; then echo "No failed job in run $RUN_ID."; exit 0; fi
           for id in $failed; do
-            if ! gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q "was not acquired by Runner"; then
+            messages=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
+            if [[ "$messages" != *"was not acquired by Runner"* ]]; then
               echo "Job $id ran and failed: a real failure, nothing is retried."; exit 0
             fi
           done

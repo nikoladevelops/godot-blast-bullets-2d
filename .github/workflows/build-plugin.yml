@@ -1,511 +1,40 @@
-name: Build GDExtension Cross Platform Plugin
-
-# Builds the plugin for every platform and architecture. Every build job then runs its
-# own library (the runtime check, .github/scripts/check_build.py): a fresh, empty Godot
-# project gets the library, is exported for exactly that platform and architecture on
-# every Godot version of the plugin and RUN: Linux x86_64 / x86_32 / arm64 / arm32 (qemu),
-# Windows x86_64 / x86_32 / arm64, macOS (arm64 and x86_64 through Rosetta), web in
-# headless Chromium (threaded and not), each Android ABI in an emulator, iOS built with
-# Xcode. A library that does not load fails its own job, and nothing is merged or released.
-# Then the package is checked and the plugin zip (finished_unzip_me) and the test project
-# zip (test_project_unzip_me) are uploaded. With a release tag (the release_tag input, or
-# pushing a tag that starts with "v") both zips go to a GitHub release of that tag.
+name: Package tested libraries
 on:
-  push:
-    tags: ["v*"]
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      lto_linux:
-        description: "LTO mode for Linux builds"
+      plugin:
         required: true
-        type: choice
-        options:
-          - none
-          - auto
-          - full
-          - thin
-        default: auto
-      lto_windows:
-        description: "LTO mode for Windows builds"
-        required: true
-        type: choice
-        options:
-          - none
-          - auto
-          - full
-          - thin
-        default: auto
-      lto_macos:
-        description: "LTO mode for macOS builds"
-        required: true
-        type: choice
-        options:
-          - none
-          - auto
-          - full
-          - thin
-        default: auto
-      lto_android:
-        description: "LTO mode for Android builds"
-        required: true
-        type: choice
-        options:
-          - none
-          - auto
-          - full
-          - thin
-        default: auto
-      lto_ios:
-        description: "LTO mode for iOS builds"
-        required: true
-        type: choice
-        options:
-          - none
-          - auto
-          - full
-          - thin
-        default: auto
-      lto_web:
-        description: "LTO mode for standard Web (non-threaded) builds"
-        required: true
-        type: choice
-        options:
-          - none
-          - auto
-          - full
-          - thin
-        default: auto
-      lto_web_threads:
-        description: "LTO mode for threaded Web builds WARNING: Must stay 'none'! LTO is broken/unsupported for threaded web builds."
-        required: true
-        type: choice
-        options:
-          - none
-          - auto
-          - full
-          - thin
-        default: none
-      use_cache:
-        description: "Use Cache: Speed up compilation using SCons caching."
-        required: false
-        type: boolean
-        default: true
-      export_test_project:
-        description: "Also export the test project zip (the project with every built binary in addons/, ready to open)."
-        type: boolean
-        default: true
-      clear_all_cache:
-        description: "Clear All Cache: Clear all GitHub Actions caches before building."
-        required: false
-        type: boolean
-        default: false
-      runtime_godot:
-        description: "Runtime check on exactly these Godot releases (comma-separated tags, e.g. 4.7.2-stable,4.8-rc3). Empty: picked from the plugin's target."
         type: string
-        default: ""
-      release_tag:
-        description: "Release tag (e.g. v1.0.0). Attach both zips to the GitHub release of this tag, created at this commit when it does not exist. Empty: no release."
-        required: false
+      tag:
+        required: true
         type: string
-        default: ""
-      release_draft:
-        description: "Release as a draft: it waits on the Releases page for you to publish it. Off: published at once."
-        required: false
-        type: boolean
-        default: true
+
+env:
+  PLUGIN_NAME: ${{ inputs.plugin }}
 
 jobs:
-  # The plugin name, the tool versions of the target Godot (ONE table: tools/godot_versions.py,
-  # `python3 tools/godot_versions.py`) and the Godot releases the plugin is checked on.
-  init-config:
-    runs-on: ubuntu-22.04
-    outputs:
-      plugin_name: ${{ steps.get-name.outputs.plugin_name }}
-      target_types: ${{ steps.set-matrix.outputs.target_types }}
-      versions: ${{ steps.versions.outputs.json }}
-      godot: ${{ steps.godot.outputs.godot }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Read plugin name from config.json
-        id: get-name
-        run: |
-          PLUGIN_NAME=$(python3 -c "from tools.config_manager import config; print(config.getPluginName())")
-          echo "plugin_name=$PLUGIN_NAME" >> $GITHUB_OUTPUT
-
-      - name: Tool versions of the target Godot (tools/godot_versions.py)
-        id: versions
-        run: python3 tools/godot_versions.py --github-output
-
-      - name: Godot versions to check on
-        id: godot
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/godot_matrix.py --pin "${{ inputs.runtime_godot }}"
-
-      - name: Set matrix values
-        id: set-matrix
-        run: |
-          echo "target_types=['template_release']" >> $GITHUB_OUTPUT
-
-  clear-cache:
-    runs-on: ubuntu-22.04
-    needs: init-config
-    permissions:
-      actions: write
-    steps:
-      - name: Clear all caches
-        if: ${{ inputs.clear_all_cache }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh cache delete --all --succeed-on-no-caches -R "$GITHUB_REPOSITORY"
-
-  build:
-    needs: [init-config, clear-cache]
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          [
-            { platform: linux, arch: x86_32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
-            { platform: linux, arch: x86_64, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
-            { platform: linux, arch: arm32, os: ubuntu-22.04, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
-            { platform: linux, arch: arm64, os: ubuntu-22.04-arm, lto_input: "${{ github.event.inputs.lto_linux || 'auto' }}" },
-            { platform: windows, arch: x86_32, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows || 'auto' }}" },
-            { platform: windows, arch: x86_64, os: windows-2025, lto_input: "${{ github.event.inputs.lto_windows || 'auto' }}" },
-            { platform: windows, arch: arm64, os: windows-11-arm, lto_input: "${{ github.event.inputs.lto_windows || 'auto' }}" },
-            { platform: macos, arch: universal, os: macos-26, lto_input: "${{ github.event.inputs.lto_macos || 'auto' }}" },
-            { platform: android, arch: x86_64, os: ubuntu-24.04, emulator_api: 34, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
-            { platform: android, arch: arm32, os: ubuntu-24.04, emulator_api: 30, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
-            { platform: android, arch: arm64, os: ubuntu-24.04, emulator_api: 34, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
-            { platform: android, arch: x86_32, os: ubuntu-24.04, emulator_api: 30, lto_input: "${{ github.event.inputs.lto_android || 'auto' }}" },
-            { platform: ios, arch: arm64, os: macos-26, lto_input: "${{ github.event.inputs.lto_ios || 'auto' }}" },
-            { platform: web, arch: wasm32, os: ubuntu-24.04, threads: "no", lto_input: "${{ github.event.inputs.lto_web || 'auto' }}" },
-            { platform: web, arch: wasm32, os: ubuntu-24.04, threads: "yes", lto_input: "${{ github.event.inputs.lto_web_threads || 'none' }}" }
-          ]
-        target-type: ${{ fromJson(needs.init-config.outputs.target_types) }}
-
-    env:
-      PLUGIN_NAME: ${{ needs.init-config.outputs.plugin_name }}
-      CI: "true"
-
-    runs-on: ${{ matrix.target.os }}
+  merge:
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
-      actions: write # keep one SCons cache per target and branch
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          submodules: true
-
-      - name: Set build name
-        id: set-build-name
-        shell: bash
-        run: |
-          NAME="${{ env.PLUGIN_NAME }}.${{ matrix.target.platform }}.${{ matrix.target-type }}.${{ matrix.target.arch }}.single${{ (matrix.target.platform == 'web' && matrix.target.threads == 'yes') && '.threads' || '' }}"
-          echo "build_name=$NAME" >> $GITHUB_OUTPUT
-          echo "cache_name=${NAME//./_}_${{ matrix.target.lto_input }}" >> $GITHUB_OUTPUT
-
-      - name: Install multilib support
-        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'x86_32' }}
-        run: |
-          sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends gcc-multilib g++-multilib
-
-      # Linux arm32: a real 32-bit ARM (armhf) cross compiler. godot-cpp adds no
-      # arm32 flags for Linux, so a native arm64 compiler built an arm64 library.
-      - name: Install ARM32 cross compiler
-        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'arm32' }}
-        run: |
-          sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends g++-arm-linux-gnueabihf
-
-      # Web: the extension must be built with the Emscripten of Godot's own web export
-      # templates (it is a side module of Godot's main module); Android with the NDK of its
-      # Android templates. Both come from the target Godot's row of tools/godot_versions.py
-      # (init-config), the table local web and Android builds check too.
-      - name: Fail without a known Emscripten
-        if: ${{ matrix.target.platform == 'web' && fromJson(needs.init-config.outputs.versions).emscripten == '' }}
-        run: |
-          echo "::error::No Emscripten version known for this Godot version (add its row to tools/godot_versions.py)"
-          exit 1
-
-      # The build dependencies of godot-cpp's setup action, at versions that run on
-      # Node 24 (its composite action pins Node 20 ones: deprecation warnings).
-      - name: Setup Python (for SCons)
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.x'
-
-      - name: Setup Android NDK
-        if: ${{ matrix.target.platform == 'android' }}
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: ${{ fromJson(needs.init-config.outputs.versions).android_ndk_release }}
-          link-to-sdk: true
-
-      - name: Setup Emscripten
-        if: ${{ matrix.target.platform == 'web' }}
-        uses: emscripten-core/setup-emsdk@v16
-        with:
-          version: ${{ fromJson(needs.init-config.outputs.versions).emscripten }}
-          no-cache: true
-
-      - name: Setup SCons
-        shell: bash
-        run: |
-          python -m pip install --upgrade scons
-          scons --version
-
-      # The MSVC developer environment (what msvc-dev-cmd does, without its Node 20
-      # runtime): vcvarsall for the target arch, every variable it changed exported.
-      - name: Setup MSVC Environment (Windows)
-        if: ${{ matrix.target.platform == 'windows' }}
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $native = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'  # windows-11-arm builds arm64 natively
-          $tools = if ($native) { 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' } else { 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' }
-          $vs = & $vswhere -latest -products * -requires $tools -property installationPath
-          if (-not $vs) { Write-Error "Visual Studio with the C++ tools was not found"; exit 1 }
-          $arch = @{ x86_64 = 'x64'; x86_32 = 'x64_x86'; arm64 = $(if ($native) { 'arm64' } else { 'x64_arm64' }) }['${{ matrix.target.arch }}']
-          $before = @{}
-          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
-          $lines = cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch >nul && set"
-          if ($LASTEXITCODE -ne 0) { Write-Error "vcvarsall $arch failed"; exit 1 }
-          foreach ($line in $lines) {
-            if ($line -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -ne $Matches[2]) {
-              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-            }
-          }
-          Write-Host "MSVC environment: $arch from $vs"
-
-      # The SCons cache (use_cache): restored from the newest cache of this target on this
-      # branch (else the default branch), saved after a green build only when something
-      # changed, then older caches of the target and branch are deleted. tools/ci_build.py
-      # prunes the cache to the files the build used, so it never grows past one build.
-      - name: Restore the SCons cache
-        id: cache
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_cache }}
-        uses: actions/cache/restore@v6
-        with:
-          path: .scons-cache/${{ steps.set-build-name.outputs.cache_name }}
-          key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
-          restore-keys: |
-            ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-
-            ${{ steps.set-build-name.outputs.cache_name }}-
-
-      # Prints a summary (progress, warnings, and on failure the error lines); the whole
-      # output goes to build.log, uploaded below when the build fails.
-      - name: Build
-        env:
-          SCONS_CACHE: ${{ (github.event_name != 'workflow_dispatch' || inputs.use_cache) && format('{0}/.scons-cache/{1}', github.workspace, steps.set-build-name.outputs.cache_name) || '' }}
-        run: python tools/ci_build.py build --platform=${{ matrix.target.platform }} --arch=${{ matrix.target.arch }} --target=${{ matrix.target-type }} --lto=${{ matrix.target.lto_input }} --threads=${{ matrix.target.threads }} --emscripten=${{ matrix.target.platform == 'web' && fromJson(needs.init-config.outputs.versions).emscripten || '' }} --ndk=${{ matrix.target.platform == 'android' && fromJson(needs.init-config.outputs.versions).android_ndk || '' }} --log=build.log
-
-      - name: Upload the build log
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-log-${{ steps.set-build-name.outputs.build_name }}
-          path: build.log
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Save the SCons cache
-        id: save-cache
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.use_cache) && steps.cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: .scons-cache/${{ steps.set-build-name.outputs.cache_name }}
-          key: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
-
-      - name: Delete older SCons caches of this target
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.use_cache) && steps.save-cache.outcome == 'success' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NAME: ${{ steps.set-build-name.outputs.cache_name }}
-          KEY: ${{ steps.set-build-name.outputs.cache_name }}-${{ github.ref }}-${{ github.sha }}
-        run: |
-          # Only once the new cache is really stored (a failed upload keeps the old ones).
-          if [ -z "$(gh cache list -R "$GITHUB_REPOSITORY" --key "$KEY" --json key --jq '.[].key')" ]; then
-            echo "The new cache is not listed (yet): keeping the older ones."; exit 0
-          fi
-          gh cache list -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$NAME-" --limit 100 --json id,key \
-            --jq ".[] | select(.key != \"$KEY\") | .id" | while read -r id; do
-            gh cache delete -R "$GITHUB_REPOSITORY" "$id" && echo "Deleted the older cache $id"
-          done
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.set-build-name.outputs.build_name }}
-          path: ${{ github.workspace }}/bin
-          retention-days: 1
-
-      # The runtime check: the library this job built goes into a fresh, empty Godot project
-      # (tools/runtime_check/), exported for exactly this platform and architecture and RUN, on
-      # every Godot version of the plugin (init-config). It always runs: a build that does not
-      # load fails here, and merge and release never see it.
-      - name: Runtime check needs (i386 libraries for the 32-bit editor and game)
-        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'x86_32' }}
-        run: |
-          sudo dpkg --add-architecture i386
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends libc6:i386 libfontconfig1:i386 > /dev/null
-      - name: Runtime check needs (qemu-user runs the arm32 game)
-        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'arm32' }}
-        run: |
-          sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends qemu-user-static binfmt-support > /dev/null
-          test -e /proc/sys/fs/binfmt_misc/qemu-arm || { echo "::error::qemu-arm is not registered"; exit 1; }
-          echo "QEMU_LD_PREFIX=/usr/arm-linux-gnueabihf" >> "$GITHUB_ENV"
-      - name: Runtime check needs (xvfb for a windowed run)
-        if: ${{ matrix.target.platform == 'linux' && matrix.target.arch == 'x86_64' }}
-        run: sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends xvfb mesa-utils > /dev/null
-      - name: Runtime check needs (Rosetta runs the x86_64 slice)
-        if: ${{ matrix.target.platform == 'macos' }}
-        run: /usr/sbin/softwareupdate --install-rosetta --agree-to-license || arch -x86_64 /usr/bin/true
-      - name: Runtime check needs (headless Chromium)
-        if: ${{ matrix.target.platform == 'web' }}
-        run: |
-          python -m pip install -q playwright
-          python -m playwright install --with-deps chromium > /dev/null
-      - name: Runtime check needs (JDK of Godot's Android export)
-        if: ${{ matrix.target.platform == 'android' }}
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: ${{ fromJson(needs.init-config.outputs.versions).jdk }}
-      - name: Runtime check needs (KVM for the Android emulator)
-        if: ${{ matrix.target.platform == 'android' }}
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-
-      - name: Runtime check (Godot ${{ join(fromJson(needs.init-config.outputs.godot), ', ') }})
-        if: ${{ matrix.target.platform != 'android' }}
-        shell: bash
-        env:
-          GODOT_VERSIONS: ${{ needs.init-config.outputs.godot }}
-        run: |
-          set -euo pipefail
-          args=(--platform ${{ matrix.target.platform }} --arch ${{ matrix.target.arch }} --threads "${{ matrix.target.threads }}" --godot "$GODOT_VERSIONS")
-          if [ "${{ matrix.target.platform }}-${{ matrix.target.arch }}" = linux-x86_64 ]; then
-            # a real window too (xvfb, software OpenGL): the display and renderer paths
-            xvfb-run -a -s "-screen 0 1280x720x24" python .github/scripts/check_build.py "${args[@]}" --windowed
-          fi
-          python .github/scripts/check_build.py "${args[@]}"
-      - name: Runtime check (Godot ${{ join(fromJson(needs.init-config.outputs.godot), ', ') }}, Android emulator API ${{ matrix.target.emulator_api }})
-        if: ${{ matrix.target.platform == 'android' }}
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          GODOT_VERSIONS: ${{ needs.init-config.outputs.godot }}
-        with:
-          api-level: ${{ matrix.target.emulator_api }}
-          arch: x86_64
-          target: google_apis
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python .github/scripts/check_build.py --platform android --arch ${{ matrix.target.arch }} --godot "$GODOT_VERSIONS"
-      - name: Upload the runtime check logs
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: runtime-check-${{ steps.set-build-name.outputs.build_name }}
-          path: |
-            load_check/*/project/out/ios/xcodebuild.log
-          if-no-files-found: ignore
-
-  merge:
-    runs-on: ubuntu-22.04
-    needs: [init-config, build]
-    env:
-      PLUGIN_NAME: ${{ needs.init-config.outputs.plugin_name }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - name: Download all artifacts
-        uses: actions/download-artifact@v8
-        with:
+          pattern: ship-*
+          merge-multiple: true
           path: artifacts
-
-      - name: Organize release package structure
-        env:
-          CI: "true"
+      - name: Verify the tested libraries and stage only release files
         run: |
-          set -euo pipefail
-          STAGING_DIR="addons/${{ env.PLUGIN_NAME }}"
-          rm -rf addons
-          mkdir -p "$STAGING_DIR/bin"
-
-          # upload-artifact stores directory uploads as <artifact>/bin/<plat>;
-          # accept that layout first, fall back to <artifact>/<plat>.
-          for platform_dir in artifacts/*; do
-            [ -d "$platform_dir" ] || continue
-            if [ -d "$platform_dir/bin" ]; then
-              src_root="$platform_dir/bin"
-            else
-              src_root="$platform_dir"
-            fi
-            find "$src_root" -mindepth 1 -maxdepth 1 -type d -print0 | while IFS= read -r -d '' p; do
-              platform_name=$(basename "$p")
-              mkdir -p "$STAGING_DIR/bin/$platform_name"
-              cp -a "$p/." "$STAGING_DIR/bin/$platform_name/"
-            done
+          (cd artifacts && sha256sum --strict -c ./*.sha256)
+          staging="addons/$PLUGIN_NAME"
+          mkdir -p "$staging"
+          mv artifacts/bin "$staging/bin"
+          for path in icons shaders README.md LICENSE*; do
+            if [[ -e "$path" ]]; then cp -R "$path" "$staging/"; fi
           done
-
-          # Validate plugin name early: paths below interpolate it unsanitized,
-          # while the manifest helper sanitizes (fallback plugin_name). A mismatch
-          # would silently ship a zip without its .gdextension manifest.
-          case "${{ env.PLUGIN_NAME }}" in
-            ''|*[!a-z0-9_]*|[0-9]*)
-              echo "ERROR: PLUGIN_NAME '${{ env.PLUGIN_NAME }}' is not lowercase alnum+underscore." >&2
-              exit 1
-              ;;
-          esac
-
-          # Copy icons folder if it exists
-          if [ -d "icons" ]; then
-            cp -R "icons" "$STAGING_DIR/icons"
-          fi
-
-          # Shader includes for the users' own shaders
-          if [ -d "shaders" ]; then
-            cp -R "shaders" "$STAGING_DIR/shaders"
-          fi
-
-          # Release-only manifest: editor (.debug) entries point at the release builds,
-          # and a shipped plugin never hot-reloads (a hot reload at an editor's first
-          # launch corrupted the heap). sync=False: a runner has no target project.
           python3 -c "from tools.gdextension_file_helper import force_editor_target_to_release, set_reloadable; force_editor_target_to_release(); set_reloadable(False, sync=False)"
-
-          # Copy .gdextension manifest (fail: a zip without it is useless).
-          if [ -f "${{ env.PLUGIN_NAME }}.gdextension" ]; then
-            cp "${{ env.PLUGIN_NAME }}.gdextension" "$STAGING_DIR/${{ env.PLUGIN_NAME }}.gdextension"
-          else
-            echo "ERROR: manifest ${{ env.PLUGIN_NAME }}.gdextension not found." >&2
-            exit 1
-          fi
-
-          # Safely copy any README variant if it exists
-          find . -maxdepth 1 -iname "readme*" -type f | head -n 1 | while read -r readme_file; do
-            if [ -n "$readme_file" ] && [ -f "$readme_file" ]; then
-              cp "$readme_file" "$STAGING_DIR/"
-              echo "Included README: $readme_file"
-            fi
-          done
-
-          # Safely copy any LICENSE variant if it exists
-          find . -maxdepth 1 -iname "license*" -type f | head -n 1 | while read -r license_file; do
-            if [ -n "$license_file" ] && [ -f "$license_file" ]; then
-              cp "$license_file" "$STAGING_DIR/"
-              echo "Included LICENSE: $license_file"
-            fi
-          done
-
+          cp "$PLUGIN_NAME.gdextension" "$staging/"
       - name: Check release package
         run: |
           find addons -print | sort
@@ -527,14 +56,12 @@ jobs:
       # anyone can unzip it, open it in Godot and try the plugin (tools/export_test_project.py;
       # developer-only folders are listed in tools/test_project_zip_exclude.txt).
       - name: Export test project zip
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.export_test_project }}
         run: |
           set -euo pipefail
           python3 tools/export_test_project.py --addon "addons/${{ env.PLUGIN_NAME }}" --out "${{ env.PLUGIN_NAME }}_test_project.zip"
           unzip -l "${{ env.PLUGIN_NAME }}_test_project.zip" | tail -n 1
 
       - name: Upload test project artifact
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.export_test_project }}
         uses: actions/upload-artifact@v7
         with:
           name: "test_project_unzip_me"
@@ -547,27 +74,24 @@ jobs:
   # the commits since the last release. A tag with a "-" (v1.2.0-beta1) is a pre-release.
   release:
     name: GitHub release
-    needs: [init-config, merge]
-    if: ${{ needs.merge.result == 'success' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || inputs.release_tag != '') }}
+    needs: merge
+    if: inputs.tag != ''
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    env:
-      PLUGIN_NAME: ${{ needs.init-config.outputs.plugin_name }}
     steps:
-      - name: The zips of this run
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
           pattern: "*_unzip_me"
           merge-multiple: true
-      - name: Publish the GitHub release
+      - name: Attach verified archives
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
-          DRAFT: ${{ github.event_name == 'push' || inputs.release_draft }}
+          TAG: ${{ inputs.tag }}
+          DRAFT: "true"
         run: |
           set -euo pipefail
-          if ! printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._+-]*$'; then
+          if [[ ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
             echo "::error::'$TAG' is not a usable tag name (letters, digits, . _ + -, e.g. v1.0.0)."; exit 1
           fi
           assets=("$PLUGIN_NAME.zip")
