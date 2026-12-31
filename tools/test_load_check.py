@@ -45,6 +45,14 @@ class RuntimeLogTest(unittest.TestCase):
         self.assertTrue(problems("\n".join(LOG), -9))
         self.assertTrue(problems("\n".join(LOG[:-1] + ["(no GODOTPP_CHECK_DONE line within 30 s)"]), None))
 
+    def test_only_godots_own_note_on_a_virtual_mac_is_fine(self):
+        note = "WARNING: Virtual Machine detected, switching to ANGLE."
+        at = "     at: DisplayServerMacOS (platform/macos/display_server_macos.mm:3979)"
+        self.assertEqual(problems("\n".join([*LOG, note, at])), [])
+        for other in (note.replace("ANGLE", "Metal"), note + " Failed.", "WARNING: Virtual Machine detected"):
+            with self.subTest(line=other):
+                self.assertTrue(problems("\n".join([*LOG, other, at])))
+
     def test_generic_project(self):
         from unittest.mock import patch
         from pathlib import Path

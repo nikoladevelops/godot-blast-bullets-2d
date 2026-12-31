@@ -97,6 +97,8 @@ BENIGN = [
         r"WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver\.",
         r"\[\.WebGL-",
         r"GPU stall due to ReadPixels",
+        # GitHub's Macs are virtual machines: Godot itself changes the OpenGL driver there.
+        r"^WARNING: Virtual Machine detected, switching to ANGLE\.$",
         r"AudioContext was not allowed to start",
         r"\.ipa can only be built on macOS",  # an iOS export elsewhere: the Xcode project is the result
         # Web without threads: WorkerThreadPool.wait_for_group_task_completion is empty there, so
