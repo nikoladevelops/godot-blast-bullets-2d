@@ -1208,6 +1208,8 @@ public:
 	virtual void shift_owned_shots(const Vector2 &jump) {}
 	// After every teleport: what this spawner fired keeps up with the jump.
 	// The default moves it only with carry (shift_owned_shots).
+	// Godot was told that this node (or a parent) jumped.
+	virtual void on_interpolation_reset() {}
 	virtual void on_teleported_owned(const Vector2 &jump, bool carry) {
 		if (carry) {
 			shift_owned_shots(jump);

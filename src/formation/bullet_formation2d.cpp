@@ -43,6 +43,9 @@ void BulletFormation2D::_notification(int p_what) {
 		case NOTIFICATION_TRANSFORM_CHANGED:
 			refresh_preview();
 			break;
+		case NOTIFICATION_RESET_PHYSICS_INTERPOLATION:
+			state->jump_noted = true;
+			break;
 		case NOTIFICATION_EXIT_CANVAS:
 			preview.item.free_item(); // the next canvas gets its own
 			break;

@@ -164,6 +164,7 @@ public:
 	bool fires_burning_shots() const override;
 	bool has_burning_shot() const override { return burning_laser() != nullptr; }
 	void on_predelete_owned(BulletFactory2D *factory) override;
+	void on_interpolation_reset() override;
 	void on_teleported_owned(const Vector2 &jump, bool carry) override;
 	void append_payload_warnings(PackedStringArray &r_warnings) const override;
 	void collect_warm_up(WarmUpList2D &r_list) const override { r_list.add(laser_data); }

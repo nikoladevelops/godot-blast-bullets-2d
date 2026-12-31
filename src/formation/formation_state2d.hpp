@@ -121,6 +121,9 @@ public:
 	// One step of `delta` seconds toward `pose` (null: the node is out of the
 	// tree and the formation stays where it is).
 	void advance(const Pose *pose, double delta);
+	// The node jumped (reset_physics_interpolation): the next step has no way between.
+	bool jump_noted = false;
+	bool jumped = false; // this step: seated bullets are put into their slots
 	bool is_started() const { return started; }
 	// Lays the slots out again after a setting changed between two steps.
 	void refresh_places();

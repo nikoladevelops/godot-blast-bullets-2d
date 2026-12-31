@@ -339,8 +339,10 @@ void FormationState2D::advance(const Pose *pose, double delta) {
 		return;
 	}
 	before = now;
+	jumped = jump_noted && pose != nullptr;
 	if (pose != nullptr) {
-		if (settings.follow_smoothing_sec > 0.0) {
+		jump_noted = false;
+		if (settings.follow_smoothing_sec > 0.0 && !jumped) {
 			const real_t share = (real_t)(1.0 - std::exp(-delta / settings.follow_smoothing_sec));
 			const Vector2 center = now.center + (pose->center - now.center) * share;
 			now.center = center.is_finite() ? center : pose->center;

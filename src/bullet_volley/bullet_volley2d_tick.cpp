@@ -685,6 +685,10 @@ _NO_INLINE_ void BulletVolley2D::step_held(const MoveTick2D &t, BulletStep2D &b)
 		return; // its slot comes with the next sweep
 	}
 	const bool seated = seat.phase == FORMATION_PHASE_SEATED;
+	if (seated && f.jumped) { // no way between: nothing is met there and nothing drawn
+		const Vector2 &place = f.slot_position(seat.slot);
+		teleport_bullet_to(b.i, place, place - all_cached_instance_origin[i]);
+	}
 	const real_t share = seated || !((double)seat.time < settings.swing_in_sec) ? (real_t)1.0 : (real_t)((double)seat.time / settings.swing_in_sec);
 	Vector2 face;
 	Vector2 way;

@@ -1198,6 +1198,10 @@ void PatternSpawner2D::_notification(int p_what) {
 		native_ready();
 		return;
 	}
+	if (p_what == NOTIFICATION_RESET_PHYSICS_INTERPOLATION) {
+		on_interpolation_reset();
+		return;
+	}
 	if (p_what == NOTIFICATION_CHILD_ORDER_CHANGED) {
 		// Instant refresh for marker changes under this spawner. Markers under
 		// an external generator are picked up by the _process dirty-check

@@ -415,6 +415,26 @@ func test_a_teleport_snaps_following_beams_without_a_slide() -> void:
 	assert_true(mid[0].is_equal_approx(start + jump), "the next tick never lerps across the jump")
 
 
+## The spawner below a player that comes back somewhere else.
+func test_a_parent_that_jumps_draws_no_sweep_of_its_beams() -> void:
+	get_tree().physics_interpolation = true
+	var carrier := Node2D.new()
+	add(carrier)
+	var sp := _spawner(_laser(), 1)
+	sp.reparent(carrier)
+	var l := _fire(sp)
+	step_factory(2, DT)
+	for jumps: bool in [false, true]:
+		var start := l.get_beam_start(0)
+		carrier.position += Vector2(500, 300)
+		if jumps:
+			carrier.reset_physics_interpolation()
+		step_factory(1, DT)
+		var mid: PackedVector2Array = l.debug_get_draw_state(0.5)[0]["points"]
+		assert_almost_eq(mid[0], start + Vector2(500, 300) * (1.0 if jumps else 0.5), Vector2.ONE * 0.01, "jumps: %s" % jumps)
+	get_tree().physics_interpolation = false
+
+
 func test_teleport_carry_moves_lasers_that_do_not_follow() -> void:
 	var d := _laser()
 	d.follow_spawner = false

@@ -1318,6 +1318,22 @@ void LaserVolley2D::set_anchor_script(const Variant &anchor) {
 	}
 }
 
+bool LaserVolley2D::rides_its_owner() const {
+	const Node *owner = owner_spawner_id != 0 ? Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner_spawner_id))) : nullptr;
+	Node *anchor = following && anchor_id != 0 ? Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(anchor_id))) : nullptr;
+	return owner != nullptr && anchor != nullptr && (anchor == owner || owner->is_ancestor_of(anchor));
+}
+
+void LaserVolley2D::note_owner_jump() {
+	if (!active || data.is_null() || !rides_its_owner()) {
+		return;
+	}
+	const bool is_beam = data->type == LaserData2D::LASER_BEAM;
+	for (Beam &b : beams) {
+		b.snap_history = b.snap_history || is_beam || !b.launched;
+	}
+}
+
 void LaserVolley2D::shift_with_owner(const Vector2 &jump, bool carry) {
 	const LaserData2D *d = data.ptr();
 	if (!active || d == nullptr || !jump.is_finite()) {
@@ -1326,9 +1342,7 @@ void LaserVolley2D::shift_with_owner(const Vector2 &jump, bool carry) {
 	const bool is_beam = d->type == LaserData2D::LASER_BEAM;
 	// A following beam rides its own anchor: it jumped only when that anchor
 	// is the owner spawner or inside it (set_anchor may name another node).
-	const Node *owner = owner_spawner_id != 0 ? Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner_spawner_id))) : nullptr;
-	Node *anchor = following && anchor_id != 0 ? Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(anchor_id))) : nullptr;
-	const bool anchor_jumped = owner != nullptr && anchor != nullptr && (anchor == owner || owner->is_ancestor_of(anchor));
+	const bool anchor_jumped = rides_its_owner();
 	bool moved = false;
 	for (Beam &b : beams) {
 		const bool attached = following && (is_beam || !b.launched);

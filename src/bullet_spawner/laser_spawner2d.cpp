@@ -231,6 +231,17 @@ void LaserSpawner2D::on_teleported_owned(const Vector2 &jump, bool carry) {
 	}
 }
 
+void LaserSpawner2D::on_interpolation_reset() {
+	if (!is_inside_tree()) {
+		return;
+	}
+	std::vector<LaserVolley2D *> owned;
+	collect_owned(owned, false);
+	for (LaserVolley2D *laser : owned) {
+		laser->note_owner_jump();
+	}
+}
+
 Array LaserSpawner2D::get_live_lasers() const {
 	std::vector<LaserVolley2D *> owned;
 	collect_owned(owned);

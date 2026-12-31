@@ -360,3 +360,36 @@ func test_a_held_bullet_no_longer_falls() -> void:
 	assert_almost_eq(v.get_bullet_velocity(0), Vector2(200, 0), Vector2(0.05, 0.05), "it leaves without the old fall speed")
 	step_factory(6)
 	assert_almost_eq(v.get_bullet_velocity(0).y, 60.0, 0.5, "and falls again from there")
+
+
+## A player that comes back at its start calls reset_physics_interpolation(): Godot draws no way
+## between the places, and the blades around it showed up in the middle of the screen.
+func test_a_node_that_jumps_draws_its_seated_bullets_at_the_new_place(smoothing: float = use_parameters([0.0, 0.5])) -> void:
+	get_tree().physics_interpolation = true
+	factory.physics_interpolation = BulletFactory2D.INTERPOLATION_ON
+	var carrier := Node2D.new()
+	add(carrier)
+	var f := make_formation(4)
+	f.reparent(carrier)
+	f.follow_smoothing_sec = smoothing
+	f.orbit_speed_degrees = 0.0
+	var v := seat_volley(f, 4)
+	step_factory(2)
+	for jumps: bool in [false, true]:
+		var from := v.get_bullet_transform(0).origin
+		carrier.position += Vector2(800, 0)
+		if jumps:
+			carrier.reset_physics_interpolation()
+		step_factory()
+		var drawn := v.get_bullet_drawn_transform(0).origin
+		if jumps:
+			assert_almost_eq(drawn, f.get_slot_positions()[0], Vector2.ONE * 0.01, "no way between")
+			assert_gt(from.distance_to(drawn), 700.0)
+		elif smoothing == 0.0:
+			assert_almost_eq(drawn, from + Vector2(800, 0) * Engine.get_physics_interpolation_fraction(), Vector2.ONE * 0.01, "a move is drawn on its way")
+	carrier.position += Vector2(10, 0)
+	var last := v.get_bullet_transform(0).origin
+	step_factory()
+	assert_lt(last.distance_to(v.get_bullet_transform(0).origin), 10.01, "and then it follows as before")
+	assert_eq(f.get_seated_count(), 4, "nobody fell out")
+	get_tree().physics_interpolation = false

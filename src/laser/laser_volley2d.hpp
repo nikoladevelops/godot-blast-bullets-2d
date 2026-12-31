@@ -356,6 +356,9 @@ public:
 	// the jump is never drawn as travel. No physics queries (a teleport may
 	// run inside a physics callback): walls and contacts update next tick.
 	void shift_with_owner(const Vector2 &jump, bool carry);
+	// A parent of its spawner jumped: the next tick finds the new place and draws no way there.
+	void note_owner_jump();
+	bool rides_its_owner() const;
 	Node2D *get_anchor() const;
 	// Fade out now (fade) or finish at once.
 	void end_laser(bool fade = true);
