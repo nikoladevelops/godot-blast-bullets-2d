@@ -70,7 +70,7 @@ func _run() -> void:
 		"aged_2047": [_aged.bind(2047.75), 13], "aged_2047_later": [_aged.bind(2047.75), 16],
 		"aged_4095": [_aged.bind(4095.75), 13], "aged_4095_later": [_aged.bind(4095.75), 16],
 		"beams": [_beams, 40], "lasers": [_lasers, 40],
-		"explosions": [_explosions, 12], "misc": [_misc, 40],
+		"upright": [_upright, 6], "explosions": [_explosions, 12], "misc": [_misc, 40],
 	}
 	for page: String in pages:
 		if args.size() > 3 and args[3] != page:
@@ -603,6 +603,56 @@ func _lasers() -> void:
 		target.add_child(shape)
 		world.add_child(target)
 	_shoot(chain, from, 0.0)
+
+
+## Which way up a picture is drawn, against a Sprite2D of the same size.
+func _upright() -> void:
+	_sprite(_next("godot sprite"), orb, 60.0)
+	for kind: String in ["bullet", "animated bullet", "look", "attachment", "trail effect", "one-shot effect", "laser point look", "laser body tiled"]:
+		var at := _next(kind)
+		var layer := EffectLayerData2D.new()
+		layer.sprite_frames = _frames([orb])
+		layer.sprite_frames.set_animation_speed(&"default", 0.5)
+		layer.scale = Vector2.ONE * 60.0 / 64.0
+		var d := _data(at, orb, 60.0)
+		match kind:
+			"animated bullet": d.sprite_frames = _frames([orb, orb])
+			"look":
+				d.look = BulletLook2D.new()
+				var body := LookBody2D.new()
+				body.picture = LookLayer2D.PICTURE_BULLET_TEXTURE
+				d.look.layers = [body]
+			"attachment", "trail effect":
+				var nothing := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
+				d.sprite_frames = _frames([nothing])
+				if kind == "trail effect":
+					d.effect_layers = [layer] as Array[EffectLayerData2D]
+				else:
+					var rider := BulletAttachment2D.new()
+					var picture := Sprite2D.new()
+					picture.texture = orb
+					picture.scale = Vector2.ONE * 60.0 / 64.0
+					rider.add_child(picture)
+					picture.owner = rider
+					d.shared_bullet_attachment = PackedScene.new()
+					d.shared_bullet_attachment.pack(rider)
+					rider.free()
+			"one-shot effect":
+				factory.spawn_layer_effect(layer, Transform2D(0.0, at), 1.0, Color.WHITE)
+				continue
+			"laser point look", "laser body tiled":
+				var l := _laser(60.0, 60.0 if kind == "laser body tiled" else 0.5)
+				if kind == "laser body tiled":
+					l.body_frames = _frames([orb])
+					l.body_mode = LaserData2D.BODY_TILE
+				else:
+					l.modulate = Color(1, 1, 1, 0.004)
+					l.muzzle_look = LaserSpriteLook2D.new()
+					l.muzzle_look.frames = _frames([orb])
+					l.muzzle_look.scale = Vector2.ONE * 60.0 / 64.0
+				_shoot(l, at - Vector2(30 if kind == "laser body tiled" else 0, 0), 0.0)
+				continue
+		factory.spawn_volley(d)
 
 
 func _explosions() -> void:

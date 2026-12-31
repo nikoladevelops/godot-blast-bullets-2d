@@ -172,7 +172,7 @@ def check(args: argparse.Namespace) -> int:
         if run.endswith("-0"):
             for (page, title), (a, empty) in cells.items():
                 mean = difference(reference[page, title], a, empty, empty)[0]
-                if page != "colors_switched" and not title.startswith("godot") and "own_shader" not in title and mean > 3.0:
+                if page != "colors_switched" and not title.startswith("godot") and "own_shader" not in title and mean > 4.0:  # Glitched: the edge of a stripe may round to the next row
                     wrong.append(f"{run} {page}/{title}: {mean:.2f} % from the reference")
     print("\n".join(wrong[:args.lines]))
     print(f"RENDERERS: {'OK' if not wrong else f'{len(wrong)} WRONG'}")

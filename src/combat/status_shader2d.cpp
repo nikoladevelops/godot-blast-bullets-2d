@@ -105,8 +105,14 @@ vec2 bb_clouds(vec2 at) {
 	return texture(bb_noise, at).rg;
 }
 
+// The same numbers on every graphics card: whole numbers are exact everywhere,
+// the last bits of the usual fract(sin()) are each driver's own.
 float bb_dice(vec2 cell) {
-	return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+	uvec2 q = uvec2(ivec2(floor(cell * 256.0 + 0.5)));
+	uint h = q.x * 1597334673u ^ q.y * 3812015801u;
+	h = (h ^ (h >> 15u)) * 2246822519u;
+	h = (h ^ (h >> 13u)) * 3266489917u;
+	return float((h ^ (h >> 16u)) >> 8u) / 16777216.0;
 }
 
 // The clock starts over at BB_LOOP seconds (StatusStack2D::advance). Everything

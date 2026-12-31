@@ -419,3 +419,19 @@ func test_characters_wear_status_and_flash_on_their_own_picture() -> void:
 		await idle(1)
 		assert_eq(_ways(character), ["shader"])
 		assert_null(parent.material)
+
+
+func test_no_shader_of_ours_rolls_dice_with_a_sine() -> void:
+	# The last bits of sin() are each driver's own: another picture on every
+	# graphics card (tools/renderer_check.py check).
+	var codes := {"statuses": FileAccess.get_file_as_string("res://addons/blastbullets2d/shaders/status_surface.gdshaderinc")}
+	for preset: int in [LaserBodyLook2D.PRESET_FREEZE_RAY, LaserBodyLook2D.PRESET_ACID, LaserBodyLook2D.PRESET_DATA_STREAM]:
+		var data := LaserData2D.new()
+		data.active_sec = 10.0
+		data.body_look = LaserBodyLook2D.create_preset(preset as LaserBodyLook2D.Preset)
+		var laser: LaserVolley2D = factory.spawn_laser(data, [Transform2D()] as Array[Transform2D])
+		codes["beam %d" % preset] = (laser.debug_get_body_look().material as ShaderMaterial).shader.code
+	for what: String in codes:
+		var code: String = codes[what]
+		assert_true("bb_dice(" in code, what + ": it rolls dice")
+		assert_false("fract(sin(" in code or "43758" in code, what + ": never with a sine")
