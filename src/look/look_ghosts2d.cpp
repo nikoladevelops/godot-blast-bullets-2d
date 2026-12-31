@@ -173,6 +173,23 @@ void LookGhosts2D::set_now(double now_sec) {
 	}
 }
 
+void LookGhosts2D::follow_color_space(bool linear) {
+	for (const std::unique_ptr<Block> &block : blocks) {
+		if (block->used == 0) {
+			continue;
+		}
+		float *out = block->floats.ptrw();
+		for (int i = 0; i < block->used; ++i, out += STRIDE) {
+			const Color was(out[8], out[9], out[10], out[11]);
+			const Color now = linear ? was.srgb_to_linear() : was.linear_to_srgb();
+			out[8] = now.r;
+			out[9] = now.g;
+			out[10] = now.b;
+		}
+		block->item.multimesh->set_buffer(block->floats);
+	}
+}
+
 int LookGhosts2D::count() const {
 	int total = 0;
 	for (const std::unique_ptr<Block> &block : blocks) {

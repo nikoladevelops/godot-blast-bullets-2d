@@ -2,7 +2,8 @@
 // seeding from spawn data and the runtime color API. Colors are stored in the
 // batch buffer itself (floats 8..11 of each instance): the transform passes
 // rewrite only the first 8 floats, so every upload carries the colors along
-// at no extra cost.
+// at no extra cost. In an HDR 2D viewport they are linear there
+// (core/instance_color2d.hpp) and `colors_as_set` keeps what was asked for.
 
 #include "bullet_volley/bullet_volley2d_internal.hpp"
 
@@ -15,6 +16,40 @@ static void write_color2d(float *at, const Color &c) {
 	at[1] = c.g;
 	at[2] = c.b;
 	at[3] = c.a;
+}
+
+// `w`: the start of the batch buffer.
+void BulletVolley2D::write_bullet_color(float *w, int bullet_index, const Color &color) {
+	if (colors_are_linear) {
+		colors_as_set[(size_t)bullet_index] = color;
+	}
+	write_color2d(w + bullet_index * buffer_stride + 8, instance_color2d(color, colors_are_linear));
+}
+
+// The HDR 2D switch of the viewport was changed.
+void BulletVolley2D::follow_color_space() {
+	const bool linear = bullet_factory != nullptr && bullet_factory->linear_colors;
+	if (colors_enabled && linear != colors_are_linear && (int)batch_buffer.size() == amount_bullets * buffer_stride) {
+		const PackedColorArray colors = all_bullets_get_color(0, -1);
+		colors_are_linear = linear;
+		colors_as_set.assign(linear ? (size_t)amount_bullets : 0, Color(1, 1, 1, 1));
+		float *w = batch_buffer.ptrw();
+		for (int i = 0; i < amount_bullets; ++i) {
+			write_bullet_color(w, i, colors[i]);
+		}
+		drawing_changed = true;
+		if (is_active && multi.is_valid() && multi->get_instance_count() == amount_bullets) {
+			upload_drawing(); // now: the frame is about to be drawn
+		}
+	}
+	for (FXTrailBake &bake : fx_trail_bakes) {
+		for (size_t i = 0; bake.tinted && i < bake.bullet_shard.size() && i < bake.bullet_trail_tint.size(); ++i) {
+			const int shard = bake.bullet_shard[i];
+			if (shard >= 0 && shard < (int)bake.shards.size() && bake.shards[(size_t)shard] != nullptr) {
+				bake.shard_multimesh(shard)->set_instance_color((int)i, instance_color2d(bake.bullet_trail_tint[i], linear));
+			}
+		}
+	}
 }
 
 void BulletVolley2D::set_up_instance_format(bool use_colors, bool use_look) {
@@ -38,9 +73,11 @@ void BulletVolley2D::set_up_instance_format(bool use_colors, bool use_look) {
 }
 
 void BulletVolley2D::seed_bullet_colors(const BulletVolleyData2D &data, const Color *span, float *w) {
+	colors_are_linear = bullet_factory != nullptr && bullet_factory->linear_colors;
+	colors_as_set.assign(colors_are_linear ? (size_t)amount_bullets : 0, Color(1, 1, 1, 1));
 	if (span != nullptr) {
 		for (int i = 0; i < amount_bullets; ++i) {
-			write_color2d(w + i * buffer_stride + 8, span[i]);
+			write_bullet_color(w, i, span[i]);
 		}
 		return;
 	}
@@ -53,7 +90,7 @@ void BulletVolley2D::seed_bullet_colors(const BulletVolleyData2D &data, const Co
 	const Color white(1, 1, 1, 1);
 	for (int i = 0; i < amount_bullets; ++i) {
 		const int src = (tile && size > 0) ? (i % size) : i;
-		write_color2d(w + i * buffer_stride + 8, src < size ? colors[src] : white);
+		write_bullet_color(w, i, src < size ? colors[src] : white);
 	}
 }
 
@@ -63,6 +100,9 @@ Color BulletVolley2D::get_bullet_color(int bullet_index) const {
 	}
 	if (!colors_enabled || (int)batch_buffer.size() != amount_bullets * buffer_stride) {
 		return Color(1, 1, 1, 1); // no per-bullet colors: every bullet is drawn untinted
+	}
+	if (colors_are_linear) {
+		return colors_as_set[(size_t)bullet_index];
 	}
 	const float *r = batch_buffer.ptr() + bullet_index * buffer_stride + 8;
 	return Color(r[0], r[1], r[2], r[3]);
@@ -83,7 +123,7 @@ void BulletVolley2D::set_bullet_color(int bullet_index, const Color &new_color) 
 	if ((int)batch_buffer.size() != amount_bullets * buffer_stride) {
 		return;
 	}
-	write_color2d(batch_buffer.ptrw() + bullet_index * buffer_stride + 8, new_color);
+	write_bullet_color(batch_buffer.ptrw(), bullet_index, new_color);
 	queue_upload();
 }
 
@@ -132,7 +172,7 @@ void BulletVolley2D::all_bullets_set_colors(const PackedColorArray &new_colors, 
 	const int covered = tile ? amount_bullets : MIN(size, amount_bullets);
 	for (int i = 0; i < covered; ++i) {
 		const Color &c = new_colors[i % size];
-		write_color2d(w + i * buffer_stride + 8, c);
+		write_bullet_color(w, i, c);
 	}
 	queue_upload();
 }

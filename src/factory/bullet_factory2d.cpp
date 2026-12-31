@@ -318,6 +318,7 @@ void BulletFactory2D::on_scene_physics_frame() {
 }
 
 void BulletFactory2D::on_scene_process_frame() {
+	follow_color_space();
 	advance_camera_shake();
 	collision_cull.look_after_step(*this);
 }
@@ -390,6 +391,7 @@ void BulletFactory2D::_notification(int p_what) {
 	if (p_what == NOTIFICATION_ENTER_TREE) {
 		factories_in_tree.push_back(this);
 		follow_y_sort_root();
+		follow_color_space();
 		follow_world_physics_space(); // a move into another World2D (after ready)
 		// The physics flush runs before the SceneTree's physics_frame
 		// (core/physics_flush2d.hpp): runtime only, the editor has no flush.
@@ -763,6 +765,7 @@ void BulletFactory2D::native_physics_process(double delta) {
 		follow_y_sort_root();
 		warn_without_y_sort_root();
 	}
+	follow_color_space();
 	advance_hit_stop(delta); // real time: the countdown never slows itself
 	struct SweepScope {
 		SweepScope() { ++PhysicsFlush2D::sweep_depth; }

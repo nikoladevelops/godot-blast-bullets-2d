@@ -5,6 +5,7 @@
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/emit_guard2d.hpp"
+#include "core/instance_color2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "core/warn_once2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
@@ -89,7 +90,7 @@ static void fx_apply_slot_spin(BulletFactory2D::FXOneShotBake &bake, int slot_in
 // started on its shard (a fire, a frame change): without a ramp or fade it
 // is written its own modulate (white unless spawn_layer_effect got one),
 // never the tint an earlier effect left in that instance.
-static void fx_refresh_slot_color(BulletFactory2D::FXOneShotBake &bake, int slot_index, double age, bool fresh = false) {
+static void fx_refresh_slot_color(BulletFactory2D::FXOneShotBake &bake, int slot_index, double age, bool linear, bool fresh = false) {
 	if (bake.layer.is_null()) {
 		return;
 	}
@@ -127,7 +128,7 @@ static void fx_refresh_slot_color(BulletFactory2D::FXOneShotBake &bake, int slot
 		}
 		tint.a *= (float)Math::clamp(alpha, 0.0, 1.0);
 	}
-	bake.shard_multimesh(slot.last_shard)->set_instance_color(slot_index, tint);
+	bake.shard_multimesh(slot.last_shard)->set_instance_color(slot_index, instance_color2d(tint, linear));
 	slot.tint = tint;
 	slot.tint_shard = slot.last_shard;
 }
@@ -372,7 +373,7 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 		if (local.get_origin().is_finite()) {
 			bake.shard_multimesh(frame)->set_instance_transform_2d(slot_index, local);
 			slot.angle_shard = frame;
-			fx_refresh_slot_color(bake, slot_index, slot.start_age, true);
+			fx_refresh_slot_color(bake, slot_index, slot.start_age, linear_colors, true);
 			// A canvas item: showing it runs no user code.
 			FXShard2D *shard = bake.shards[frame].get();
 			if (!shard->is_visible()) {
@@ -420,7 +421,7 @@ void BulletFactory2D::fx_grow_manual_ring(FXOneShotBake &bake) {
 		const Transform2D shown = to_container * slot.fixed.rotated_local(slot.spin);
 		if (shown.get_origin().is_finite()) {
 			bake.shard_multimesh(slot.last_shard)->set_instance_transform_2d(i, shown);
-			bake.shard_multimesh(slot.last_shard)->set_instance_color(i, slot.tint);
+			bake.shard_multimesh(slot.last_shard)->set_instance_color(i, instance_color2d(slot.tint, linear_colors));
 		}
 	}
 	bake.ring_cursor = old_size; // the first new slot
@@ -544,7 +545,7 @@ void BulletFactory2D::age_fx_bake(FXOneShotBake &bake) {
 				}
 			}
 		}
-		fx_refresh_slot_color(bake, (int)s, age, fresh);
+		fx_refresh_slot_color(bake, (int)s, age, linear_colors, fresh);
 		fx_apply_slot_spin(bake, (int)s, age, container);
 	}
 	fx_occupancy_scratch.assign(bake.shards.size(), 0);

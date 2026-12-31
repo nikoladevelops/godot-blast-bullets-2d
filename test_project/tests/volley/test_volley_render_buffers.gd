@@ -116,7 +116,7 @@ func test_single_writes_are_drawn_without_a_tick(colored: bool = use_parameters(
 	if colored:
 		var buf: PackedFloat32Array = v.multimesh.buffer
 		assert_eq(Array(buf.slice(7 * 12 + 8, 7 * 12 + 12)), [1.0, 0.0, 0.0, 0.5], "the new color")
-		assert_almost_eq(buf[3 * 12 + 10], 9.0 / 255.0, 0.0001, "a frozen bullet keeps its color")
+		assert_almost_eq(buf[3 * 12 + 10], Color(0.0, 0.0, 9.0 / 255.0).srgb_to_linear().b, 0.0001, "a frozen bullet keeps its color")
 	v.enable_bullet(3)
 	await get_tree().process_frame
 	await get_tree().process_frame

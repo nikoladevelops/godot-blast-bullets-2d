@@ -29,6 +29,7 @@ public:
 	// is where the parent stands: ghosts stay where they were left.
 	void update(const Transform2D &world, double now_sec);
 	void set_now(double now_sec);
+	void follow_color_space(bool linear); // of what is in the air (core/instance_color2d.hpp)
 	// Every ghost still to be seen, for a factory that sorts by height.
 	void draw_y_sorted(YSortStage2D &stage, const TextureSettings2D &settings, double now_sec) const;
 	bool is_empty() const { return used_blocks == 0; }

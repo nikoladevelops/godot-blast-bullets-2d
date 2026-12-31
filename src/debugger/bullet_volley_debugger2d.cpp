@@ -1,6 +1,7 @@
 #include "debugger/bullet_volley_debugger2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
+#include "core/instance_color2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/mesh_buffer2d.hpp"
 #include "core/safe_callable2d.hpp"
@@ -239,6 +240,13 @@ void BulletVolleyDebugger2D::show_volley(ShownVolley &shown, bool visible) {
 }
 
 void BulletVolleyDebugger2D::draw_volleys() {
+	const bool linear = takes_linear_colors2d(factory());
+	if (linear != linear_colors) {
+		linear_colors = linear;
+		for (ShownVolley &shown : volleys) {
+			shown.settled = false; // resting ones are drawn once more
+		}
+	}
 	int drawn = 0;
 	for (ShownVolley &shown : volleys) {
 		const BulletVolley2D *volley = living_volley(shown.id);
@@ -275,6 +283,8 @@ void BulletVolleyDebugger2D::draw_hitboxes(ShownVolley &shown, const BulletVolle
 	if (count == 0) {
 		return;
 	}
+	const Color flying = instance_color2d(settings.debugger_color, linear_colors);
+	const Color parked = instance_color2d(settings.debugger_inactive_color, linear_colors);
 	buffer.resize((int64_t)count * FLOATS_PER_HITBOX);
 	float *to = buffer.ptrw();
 	for (int i = 0; i < count; ++i, to += FLOATS_PER_HITBOX) {
@@ -284,7 +294,7 @@ void BulletVolleyDebugger2D::draw_hitboxes(ShownVolley &shown, const BulletVolle
 			continue;
 		}
 		const Transform2D &pose = poses[(size_t)i];
-		const Color &color = flies ? settings.debugger_color : settings.debugger_inactive_color;
+		const Color &color = flies ? flying : parked;
 		to[0] = (float)pose.columns[0].x;
 		to[1] = (float)pose.columns[1].x;
 		to[2] = 0.0f;

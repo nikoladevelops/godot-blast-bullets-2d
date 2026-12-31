@@ -923,6 +923,9 @@ public:
 	Transform2D y_sort_drawn_from; // where the sorted node stood
 	uint64_t y_sort_drawings = 0;
 	void y_sort_before_frame();
+	// ---- Colors in an HDR 2D viewport (bullet_factory2d_colors.cpp) ----
+	bool linear_colors = false; // what a MultiMesh of ours is told now
+	void follow_color_space();
 	std::unique_ptr<YSortStage2D> y_sort_stage;
 	CanvasItem *find_y_sort_root();
 	CanvasItem *live_y_sort_root() const;
@@ -930,7 +933,7 @@ public:
 	void warn_without_y_sort_root();
 	void touch_y_sort();
 	void draw_y_sorted();
-	void draw_y_sorted_effects(const FXOneShotBake &bake, const Color &tint, const TextureSettings2D &settings, bool to_linear);
+	void draw_y_sorted_effects(const FXOneShotBake &bake, const Color &tint, const TextureSettings2D &settings);
 	std::vector<float> y_sort_effect_floats; // scratch
 	std::vector<float> y_sort_effect_places;
 	std::vector<float> y_sort_effect_offsets;

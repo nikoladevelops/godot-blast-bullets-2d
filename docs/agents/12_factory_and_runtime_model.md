@@ -26,6 +26,7 @@ src/
   look/        BulletLook2D and its layers (resources), the shader, LookRenderer2D (what a factory draws through looks) (§38)
   escort/      BulletEscort2D (the settings), escort_ride2d (a volley's escorts as plain data, the math of their places), escort_properties2d.inc (§39)
   ysort/       YSortStage2D (the rows and who hangs in them), y_sort_cuts2d (where a line crosses rows) (§40)
+  factory/bullet_factory2d_colors.cpp     instance colors follow the HDR 2D switch of the viewport
   factory/bullet_factory2d_ysort.cpp      the Y-Sorting group, the sorted node, one drawing per frame (§40)
   factory/bullet_factory2d_warm_up.cpp    warm_up: looks, shaders and frames ready before the first shot (§38); factory/warm_up2d.* what there is to do
   combat/      BulletHurtbox2D (the node), BulletStatus2D, BulletExplosion2D, HitPayload2D (what a hit does) (§42)

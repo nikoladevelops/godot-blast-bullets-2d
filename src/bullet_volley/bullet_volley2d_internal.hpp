@@ -13,6 +13,7 @@
 #include "core/collision_shape_helper2d.hpp"
 #include "core/color_math2d.hpp"
 #include "core/drop_ref2d.hpp"
+#include "core/instance_color2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 #include "core/warn_once2d.hpp"
@@ -384,7 +385,7 @@ _ALWAYS_INLINE_ void BulletVolley2D::write_trail_from_global(int bullet_index, c
 				}
 				tint.a *= (float)Math::clamp(alpha, 0.0, 1.0);
 			}
-			bake.shard_multimesh(frame)->set_instance_color(bullet_index, tint);
+			bake.shard_multimesh(frame)->set_instance_color(bullet_index, instance_color2d(tint, bullet_factory != nullptr && bullet_factory->linear_colors));
 			if (bullet_index < (int)bake.bullet_trail_tint.size()) {
 				bake.bullet_trail_tint[bullet_index] = tint;
 			}

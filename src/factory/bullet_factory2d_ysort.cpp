@@ -2,6 +2,7 @@
 // behind and in front of characters and trees by their place on the y axis.
 
 #include "bullet_volley/bullet_volley2d.hpp"
+#include "core/instance_color2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
@@ -187,14 +188,11 @@ void BulletFactory2D::draw_y_sorted() {
 	const bool has_size = is_transform_invertible_safe2d(place);
 	y_sort_stage->begin(root->get_canvas_item(), has_size ? place.affine_inverse() : Transform2D(), y_sort_step);
 	if (has_size) {
-		// Forward+ and Mobile read a node's modulate as sRGB in an HDR viewport,
-		// but take the colors of a MultiMesh as they are.
-		const Viewport *viewport = root->get_viewport();
-		const bool to_linear = viewport != nullptr && viewport->is_using_hdr_2d() && RenderingServer::get_singleton()->get_current_rendering_method() != String("gl_compatibility");
+		follow_color_space(); // the rows carry the tint of their nodes, too
 		// The newer ones over the older ones. No user code runs in here.
 		for (BulletVolley2D *volley : living_volleys.in_order()) {
 			if (volley->is_active) {
-				volley->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas(), to_linear);
+				volley->draw_y_sorted(*y_sort_stage, y_sort_stage->from_canvas(), linear_colors);
 			}
 		}
 		if (status_armed_volleys > 0) {
@@ -217,7 +215,7 @@ void BulletFactory2D::draw_y_sorted() {
 				const Color tint = effects->get_modulate() * effects->get_self_modulate();
 				for (std::vector<FXOneShotBake> *bakes : { &fx_bakes, &fx_manual_bakes }) {
 					for (const FXOneShotBake &bake : *bakes) {
-						draw_y_sorted_effects(bake, tint, settings, to_linear);
+						draw_y_sorted_effects(bake, tint, settings);
 					}
 				}
 				if (looks != nullptr) {
@@ -231,7 +229,7 @@ void BulletFactory2D::draw_y_sorted() {
 	y_sort_stage->set_usec(Time::get_singleton()->get_ticks_usec() - begun);
 }
 
-void BulletFactory2D::draw_y_sorted_effects(const FXOneShotBake &bake, const Color &tint, const TextureSettings2D &settings, bool to_linear) {
+void BulletFactory2D::draw_y_sorted_effects(const FXOneShotBake &bake, const Color &tint, const TextureSettings2D &settings) {
 	if (bake.active_count <= 0) {
 		return;
 	}
@@ -257,10 +255,11 @@ void BulletFactory2D::draw_y_sorted_effects(const FXOneShotBake &bake, const Col
 			y_sort_effect_slots.push_back((int)i);
 			float *w = y_sort_effect_floats.data() + i * 12;
 			write_multimesh_transform2d(w, shown);
-			w[8] = slot.tint.r;
-			w[9] = slot.tint.g;
-			w[10] = slot.tint.b;
-			w[11] = slot.tint.a;
+			const Color own = instance_color2d(slot.tint, linear_colors);
+			w[8] = own.r;
+			w[9] = own.g;
+			w[10] = own.b;
+			w[11] = own.a;
 			y_sort_effect_places[i * 8 + 3] = slot.place.x;
 			y_sort_effect_places[i * 8 + 7] = slot.place.y;
 			y_sort_effect_offsets[i] = slot.y_sort_offset;
@@ -271,10 +270,7 @@ void BulletFactory2D::draw_y_sorted_effects(const FXOneShotBake &bake, const Col
 		source.stride = 12;
 		source.has_colors = true;
 		source.to_root = y_sort_stage->from_canvas();
-		source.tint = tint * shard->modulate;
-		if (to_linear) {
-			source.tint = source.tint.srgb_to_linear();
-		}
+		source.tint = instance_color2d(tint * shard->modulate, linear_colors);
 		source.places = y_sort_effect_places.data();
 		source.offsets = y_sort_effect_offsets.data();
 		int hint = -1;

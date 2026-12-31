@@ -111,8 +111,7 @@ void BulletVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &to_ro
 	source.tint = tint * get_self_modulate();
 	source.offset = y_sort_offset;
 	source.back = worn != nullptr && bullet_factory->looks != nullptr ? bullet_factory->looks->get_back() : 0.0;
-	const auto as_drawn = [to_linear](const Color &c) { return to_linear ? c.srgb_to_linear() : c; };
-	source.tint = as_drawn(source.tint);
+	source.tint = instance_color2d(source.tint, to_linear);
 	stage.add(drawn, source, y_sort_hint);
 	if (drawn.alone != 0) {
 		for (int k = 0; k < own_numbers.size(); ++k) {
@@ -141,7 +140,7 @@ void BulletVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &to_ro
 				y_sort_trail_bullets.push_back(i);
 				float *w = y_sort_trail_floats.data() + (size_t)i * 12;
 				write_multimesh_transform2d(w, bake.bullet_trail_transf[(size_t)i]);
-				const Color c = bake.tinted && (int)bake.bullet_trail_tint.size() == amount_bullets ? bake.bullet_trail_tint[(size_t)i] : Color(1, 1, 1, 1);
+				const Color c = instance_color2d(bake.tinted && (int)bake.bullet_trail_tint.size() == amount_bullets ? bake.bullet_trail_tint[(size_t)i] : Color(1, 1, 1, 1), to_linear);
 				w[8] = c.r;
 				w[9] = c.g;
 				w[10] = c.b;
@@ -153,7 +152,7 @@ void BulletVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &to_ro
 			from.stride = 12;
 			from.back = source.back;
 			from.has_colors = true;
-			from.tint = as_drawn(tint * shard->modulate);
+			from.tint = instance_color2d(tint * shard->modulate, to_linear);
 			from.places = source.floats;
 			from.places_stride = buffer_stride;
 			from.offset += bake.layer.is_valid() ? bake.layer->get_y_sort_offset() : 0.0;

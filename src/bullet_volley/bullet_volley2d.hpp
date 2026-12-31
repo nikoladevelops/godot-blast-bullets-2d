@@ -1095,6 +1095,8 @@ public:
 	// buffer stride is 12 instead of 8. The colors live in batch_buffer (the
 	// transform passes rewrite only the first 8 floats of each instance).
 	bool colors_enabled = false;
+	bool colors_are_linear = false; // those in the buffer: the viewport has HDR 2D
+	std::vector<Color> colors_as_set; // only then: what the getters answer
 	// A look adds INSTANCE_CUSTOM as the last four floats.
 	bool look_enabled = false;
 	bool fired_in_look = false; // the format it goes back to the pool in
@@ -1135,6 +1137,8 @@ public:
 	// Seeds every instance's color into the batch buffer: from the span when
 	// the factory passed one, else from the data (strict or tiled; white
 	// where no entry covers a bullet).
+	void write_bullet_color(float *w, int bullet_index, const Color &color);
+	void follow_color_space();
 	void seed_bullet_colors(const BulletVolleyData2D &data, const Color *span, float *w);
 
 	// The user can pass any custom data they desire and have access to it in the area_entered and body_entered function callbacks.

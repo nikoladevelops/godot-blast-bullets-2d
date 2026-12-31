@@ -3,6 +3,7 @@
 
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
+#include "core/instance_color2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
@@ -40,7 +41,9 @@ bool BulletFactory2D::look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &gh
 	Node2D *container = sprite_effects_container.get();
 	if (container != nullptr && looks != nullptr) { // a script may have freed it: the next look brings a new one
 		touch_y_sort();
-		return ghosts.add(container, ghost, looks->now_sec());
+		LookGhost2D drawn = ghost;
+		drawn.color = instance_color2d(ghost.color, linear_colors);
+		return ghosts.add(container, drawn, looks->now_sec());
 	}
 	return false;
 }

@@ -109,6 +109,10 @@ public:
 	void draw_between(double back);
 	double get_back() const { return drawn_back; }
 
+	void follow_color_space(bool linear) {
+		each_ghosts([linear](LookGhosts2D &ghosts) { ghosts.follow_color_space(linear); });
+	}
+
 	double now_sec() const { return clock_sec; }
 	double step_sec() const { return last_step_sec; }
 	bool has_ghosts() const; // anything in the air

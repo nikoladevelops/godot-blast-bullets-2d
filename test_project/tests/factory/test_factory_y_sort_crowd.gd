@@ -240,15 +240,16 @@ func test_bullets_of_a_volley_keep_their_order_when_others_die() -> void:
 		d.use_bullet_colors = true
 		d.bullet_colors = colors)
 	await idle(2)
-	var left := Array(colors)
+	var left := Array(colors).map(func(c: Color) -> Color: return c.srgb_to_linear()) # HDR 2D is on
+	var drawn := left.duplicate()
 	assert_eq(_colors_at(PLACE), left, "by their index")
 	for i: int in [0, 5, 3, 11]:
 		v.disable_bullet(i)
-		left.erase(colors[i])
+		left.erase(drawn[i])
 		await idle(1)
 		assert_eq(_colors_at(PLACE), left, "bullet %d is gone" % i)
 	v.enable_bullet(3)
-	left.insert(2, colors[3])
+	left.insert(2, drawn[3])
 	await idle(2)
 	assert_eq(_colors_at(PLACE), left, "one is back in its place")
 

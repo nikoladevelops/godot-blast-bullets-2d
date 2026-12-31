@@ -4,6 +4,8 @@
 
 #include "bullet_spawner/pattern_preview_draw2d.hpp"
 
+#include "core/instance_color2d.hpp"
+
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -80,6 +82,11 @@ static constexpr int kPreviewDrawIndex = 1 << 30;
 void PatternPreviewDraw2D::attach(const CanvasItem *parent) {
 	if (parent == nullptr) {
 		return;
+	}
+	const bool linear = takes_linear_colors2d(parent);
+	if (linear != linear_colors) {
+		linear_colors = linear;
+		dirty = true;
 	}
 	RenderingServer *rs = RenderingServer::get_singleton();
 	const uint64_t id = (uint64_t)parent->get_instance_id();
@@ -330,7 +337,7 @@ void PatternPreviewDraw2D::redraw() {
 			}
 			const Vector2 *dp = dots.ptr();
 			const real_t r = dot_radius;
-			fill_glyph_multimesh(dots_multimesh, dot_mesh, dot_count, dot_color, glyph_buffer, [dp, r](int i, Vector2 &bx, Vector2 &by, Vector2 &o) {
+			fill_glyph_multimesh(dots_multimesh, dot_mesh, dot_count, instance_color2d(dot_color, linear_colors), glyph_buffer, [dp, r](int i, Vector2 &bx, Vector2 &by, Vector2 &o) {
 				if (!dp[i].is_finite()) {
 					return false;
 				}
@@ -357,7 +364,7 @@ void PatternPreviewDraw2D::redraw() {
 				ring_mesh_width = ring_width;
 			}
 			const Vector2 *dp = dots.ptr();
-			fill_glyph_multimesh(rings_multimesh, ring_mesh, dot_count, ring_color, glyph_buffer, [dp](int i, Vector2 &bx, Vector2 &by, Vector2 &o) {
+			fill_glyph_multimesh(rings_multimesh, ring_mesh, dot_count, instance_color2d(ring_color, linear_colors), glyph_buffer, [dp](int i, Vector2 &bx, Vector2 &by, Vector2 &o) {
 				if (!dp[i].is_finite()) {
 					return false;
 				}
@@ -428,7 +435,7 @@ void PatternPreviewDraw2D::redraw() {
 		}
 		const real_t len = arrow_length;
 		const real_t hl = head_len;
-		fill_glyph_multimesh(heads_multimesh, head_mesh, count, arrow_color, glyph_buffer, [&, len, hl](int i, Vector2 &bx, Vector2 &by, Vector2 &o) {
+		fill_glyph_multimesh(heads_multimesh, head_mesh, count, instance_color2d(arrow_color, linear_colors), glyph_buffer, [&, len, hl](int i, Vector2 &bx, Vector2 &by, Vector2 &o) {
 			if (!arrow_ok(i)) {
 				return false;
 			}

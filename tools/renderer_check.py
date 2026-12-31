@@ -7,6 +7,7 @@ the same surrounding, HDR 2D off).
 
     python3 tools/renderer_check.py run <folder> [--only forward mobile gl ...] [--modes plain lit ...]
     python3 tools/renderer_check.py compare <folder>    # writes report.tsv, prints the table
+    python3 tools/renderer_check.py check <folder>      # the rules every renderer keeps (runs of mode plain); exit 1 = broken
     python3 tools/renderer_check.py sheet <folder> gl-plain-0/beams/"beam Data Stream" ...    # writes sheet.png
 
 A number is the mean difference of a cell's painted pixels in % of full scale, after a blur of 3 px
@@ -23,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "tools" / "showcase" / "renderers.gd"
-MODES = ["plain", "msaa", "see_through", "snap", "between", "sorted", "far", "near", "lit", "exact_dice"]
+MODES = ["plain", "msaa", "see_through", "snap", "between", "sorted", "far", "near", "lit"]
 LAVAPIPE = {"VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json"}
 SOFT_GL = {"LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe"}
 # name: Godot's arguments, the environment of Godot
@@ -132,6 +133,52 @@ def compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def check(args: argparse.Namespace) -> int:
+    """The rules every renderer has to keep; prints what breaks one."""
+    from PIL import Image
+    wrong = []
+    solid = (229, 76, 128)
+    for run in sorted(p.name for p in args.folder.iterdir() if "-plain-" in p.name):
+        names = json.loads((args.folder / run / "cells.json").read_text())["cells"]
+        # A color looks like the modulate of a sprite, also when HDR 2D is switched in flight.
+        for page in ("colors", "colors_switched"):
+            picture = Image.open(args.folder / run / f"{page}.png").convert("RGB")
+            seen = {title: picture.getpixel((k % COLUMNS * CELL[0] + 72, k // COLUMNS * CELL[1] + 60))
+                    for k, title in enumerate(names[page])}
+            for title, color in seen.items():
+                wanted = seen.get("godot " + title, solid)
+                if not title.startswith(("godot", "status tint")) and max(abs(a - b) for a, b in zip(color, wanted)) > 4:
+                    wrong.append(f"{run} {page}/{title}: {color}, not {wanted}")
+        cells = {(page, title): (a, empty) for page, title, a, empty in cells_of(args.folder, run)}
+        reference = {(page, title): a for page, title, a, _ in cells_of(args.folder, run.replace(run.split("-")[0], "forward", 1))}
+
+        def moved(page: str, title: str) -> tuple[float, float]:
+            """How much three frames change here, and in the reference."""
+            (a, empty), (b, _) = cells[page, title], cells[page + "_later", title]
+            return difference(a, b, empty, empty)[0], difference(reference[page, title], reference[page + "_later", title], empty, empty)[0]
+
+        for age in ("10", "600", "3600", "4095"):
+            for title in names[f"aged_{age}"]:
+                here, there = moved(f"aged_{age}", title)
+                if there > 0.5 and here < there * 0.5:
+                    wrong.append(f"{run} {title}: {here:.2f} % change in 3 frames, {there:.2f} in the reference")
+        # Where the clock of a status starts over it moves on like at any other time.
+        for title in names["aged_4095"]:
+            what = title.split(" s ", 1)[1]
+            usual = max(moved(f"aged_{age}", f"{age} s {what}")[0] for age in ("10", "600", "3600"))
+            over = moved("aged_4095", title)[0]
+            if over > usual * 1.6 + 0.5:
+                wrong.append(f"{run} {what}: jumps by {over:.2f} % where its clock starts over, {usual:.2f} at other times")
+        if run.endswith("-0"):
+            for (page, title), (a, empty) in cells.items():
+                mean = difference(reference[page, title], a, empty, empty)[0]
+                if page != "colors_switched" and not title.startswith("godot") and "own_shader" not in title and mean > 3.0:
+                    wrong.append(f"{run} {page}/{title}: {mean:.2f} % from the reference")
+    print("\n".join(wrong[:args.lines]))
+    print(f"RENDERERS: {'OK' if not wrong else f'{len(wrong)} WRONG'}")
+    return int(bool(wrong))
+
+
 def sheet(args: argparse.Namespace) -> int:
     """One row per cell: the reference, the other run, their difference four times as strong."""
     from PIL import Image, ImageChops, ImageDraw
@@ -168,12 +215,15 @@ def main() -> int:
     runs.add_argument("--hdr", nargs="+", type=int, default=[0, 1])
     runs.add_argument("--jobs", type=int, default=6, help="Godots at once")
     commands.add_parser("compare").add_argument("folder", type=Path)
+    checks = commands.add_parser("check")
+    checks.add_argument("folder", type=Path)
+    checks.add_argument("--lines", type=int, default=60, help="how many faults to print")
     sheets = commands.add_parser("sheet")
     sheets.add_argument("folder", type=Path)
     sheets.add_argument("cells", nargs="+", help="<run>/<page>/<cell name>")
     args = parser.parse_args()
     args.folder = args.folder.resolve()
-    return {"run": run, "compare": compare, "sheet": sheet}[args.command](args)
+    return {"run": run, "compare": compare, "check": check, "sheet": sheet}[args.command](args)
 
 
 if __name__ == "__main__":

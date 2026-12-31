@@ -234,3 +234,75 @@ func test_split_children_wear_their_parent_color() -> void:
 		worn.append(_read_all(c))
 	worn.sort_custom(func(a, b) -> bool: return a[0].r > b[0].r)
 	assert_eq(worn, [[RED, RED, RED], [BLUE, BLUE, BLUE]], "every child wears its parent's color")
+
+
+# ---- HDR 2D: a MultiMesh takes its colors as linear light, `modulate` is sRGB ----
+
+
+const PINK := Color(0.9, 0.3, 0.5, 0.4)
+const GLOWING := Color(2.5, 1.0, 0.02, 1.0)
+
+
+func _set_hdr(on: bool) -> void:
+	get_viewport().use_hdr_2d = on
+
+
+func _assert_drawn(v: BulletVolley2D, hdr: bool, wanted: Array, what: String) -> void:
+	assert_eq(_read_all(v), wanted, what + ": the getters answer what was set")
+	for i in wanted.size():
+		var want: Color = wanted[i]
+		var got := _drawn(v, i)
+		var on_screen := want.srgb_to_linear() if hdr else want
+		assert_true(got.is_equal_approx(on_screen), "%s: bullet %d is drawn as %s, not %s" % [what, i, on_screen, got])
+
+
+func test_colors_look_like_modulate_with_and_without_hdr_2d() -> void:
+	var was := get_viewport().use_hdr_2d
+	for hdr: bool in [false, true, false]:
+		_set_hdr(hdr)
+		await idle(2)
+		var v := factory.spawn_volley(_colored(4, [PINK, GLOWING, WHITE, BLUE]))
+		await idle(2)
+		_assert_drawn(v, hdr, [PINK, GLOWING, WHITE, BLUE], "spawned, hdr %s" % hdr)
+		v.set_bullet_color(2, PINK)
+		v.all_bullets_set_color(GLOWING, 3, 3)
+		await idle(2)
+		_assert_drawn(v, hdr, [PINK, GLOWING, PINK, GLOWING], "set in flight, hdr %s" % hdr)
+		v.clear_all_bullets() # the next round wakes this volley
+		await idle(2)
+	_set_hdr(was)
+
+
+func test_switching_hdr_2d_recolors_bullets_in_the_air_also_while_paused() -> void:
+	var was := get_viewport().use_hdr_2d
+	_set_hdr(false)
+	await idle(2)
+	var v := factory.spawn_volley(_colored(2, [PINK, GLOWING]))
+	var plain := factory.spawn_volley(H.make_volley_data(2))
+	await idle(2)
+	get_tree().paused = true
+	for hdr: bool in [true, false, true]:
+		_set_hdr(hdr)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_assert_drawn(v, hdr, [PINK, GLOWING], "paused, hdr %s" % hdr)
+	get_tree().paused = false
+	assert_eq(plain.multimesh.buffer.size(), 2 * 8, "a volley without colors has none")
+	_set_hdr(was)
+	await idle(2)
+
+
+func test_children_and_looks_keep_the_color_as_set() -> void:
+	var was := get_viewport().use_hdr_2d
+	_set_hdr(true)
+	await idle(2)
+	var v := factory.spawn_volley(_colored(2, [PINK, GLOWING]))
+	v.set_look(BulletLook2D.create_preset(BulletLook2D.PRESET_ORB)) # another buffer format
+	assert_eq(_read_all(v), [PINK, GLOWING], "dressed")
+	_set_hdr(false)
+	await idle(2)
+	assert_eq(_read_all(v), [PINK, GLOWING], "after the switch")
+	v.set_look(null)
+	await idle(2)
+	_assert_drawn(v, false, [PINK, GLOWING], "undressed")
+	_set_hdr(was)

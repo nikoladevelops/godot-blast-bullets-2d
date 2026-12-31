@@ -63,8 +63,11 @@ func _run() -> void:
 		"empty": [func() -> void: pass, 20],
 		"basics": [_basics, 40], "looks": [_looks.bind(1), 60], "looks2": [_looks.bind(41), 60],
 		"old_looks": [_old_looks, 20], "gone": [_gone, 34], "status_bullets": [_status_bullets, 30],
-		"status_sprites": [_status_sprites, 30], "old_status": [_old_status, 20], "colors": [_colors, 20], "dice": [_dice, 30],
-		"clocks": [_clocks, 4], "clocks_later": [_clocks, 7],
+		"status_sprites": [_status_sprites, 30], "old_status": [_old_status, 20], "colors": [_colors, 20], "colors_switched": [_colors, 26], "dice": [_dice, 30],
+		"aged_10": [_aged.bind(10.0), 4], "aged_10_later": [_aged.bind(10.0), 7],
+		"aged_600": [_aged.bind(600.0), 4], "aged_600_later": [_aged.bind(600.0), 7],
+		"aged_3600": [_aged.bind(3600.0), 4], "aged_3600_later": [_aged.bind(3600.0), 7],
+		"aged_4095": [_aged.bind(4095.75), 13], "aged_4095_later": [_aged.bind(4095.75), 16],
 		"beams": [_beams, 40], "lasers": [_lasers, 40],
 		"explosions": [_explosions, 12], "misc": [_misc, 40],
 	}
@@ -73,18 +76,22 @@ func _run() -> void:
 			continue
 		_open()
 		var made: int = pages[page][1]
-		(pages[page][0] as Callable).call()
+		await (pages[page][0] as Callable).call()
 		cells[page] = _names
 		for i in made:
 			await process_frame
-			if mode == "exact_dice" and i == 3:
-				_exact_dice()
+			if page == "colors_switched" and i == 12: # HDR 2D switched in the pause menu, bullets in the air
+				paused = true
+				root.use_hdr_2d = not root.use_hdr_2d
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
 		if root.use_hdr_2d and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 			image.linear_to_srgb()
 		image.convert(Image.FORMAT_RGBA8)
 		image.save_png(args[0].path_join(page + ".png"))
+		if paused:
+			paused = false
+			root.use_hdr_2d = args[1] == "1"
 		world.queue_free()
 		await process_frame
 		await process_frame
@@ -350,27 +357,6 @@ func _status_bullets() -> void:
 			factory.spawn_volley(d).bullet_add_status(0, _status(k))
 
 
-## The dice of the plugin's shaders without the last bits of sin(): proves what they cause.
-func _exact_dice() -> void:
-	var worn: Array[Material] = []
-	for shell: Dictionary in factory.debug_get_status_shells():
-		worn.append(shell.get("material"))
-	for node: Node in world.find_children("*", "", true, false):
-		if node is Sprite2D:
-			worn.append((node as Sprite2D).material)
-		elif node is LaserVolley2D:
-			worn.append((node as LaserVolley2D).debug_get_body_look().get("material"))
-	for material in worn:
-		if material is ShaderMaterial:
-			var shader := (material as ShaderMaterial).shader
-			var code := shader.code
-			if not "bb_dice" in code or "exact" in code:
-				continue
-			code = code.replace("float bb_dice(", EXACT + "float bb_dice(")
-			shader.code = code.replace("fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453)", "exact(cell)")
-			print("DICE: replaced in ", shader)
-
-
 ## One solid color, on its way to the screen through everything that can tint something.
 ## Nothing is see-through here, so every renderer has to show the same number.
 func _colors() -> void:
@@ -440,6 +426,37 @@ func _colors() -> void:
 			l.warning_width = 50.0
 			l.warning_color = SOLID
 		_shoot(l, _next("laser " + kind) - Vector2(50, 0), 0.0)
+	var burst := LookBurst2D.new()
+	var flash := LookBody2D.new()
+	flash.picture = LookLayer2D.PICTURE_OWN_TEXTURE
+	flash.texture = white
+	flash.gradient = Gradient.new()
+	flash.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE])
+	burst.layers = [flash]
+	burst.flash_sec = 20.0
+	burst.flash_from = 1.0
+	burst.flash_to = 1.0
+	factory.play_burst(burst, _next("burst color"), 0.0, Vector2(60, 60), Vector2.ZERO, SOLID)
+	for kind: String in ["over one", "see-through"]: # twins: a sprite's modulate against a bullet's color
+		var tinted := Color(1.6, 0.4, 0.7) if kind == "over one" else Color(SOLID, 0.5)
+		_sprite(_next("godot " + kind), white, 60.0).modulate = tinted
+		var d := _data(_next(kind), white, 60.0)
+		d.use_bullet_colors = true
+		d.bullet_colors = PackedColorArray([tinted])
+		factory.spawn_volley(d)
+	for kind: String in ["trail ramp", "effect ramp"]:
+		var fading := EffectLayerData2D.new()
+		fading.sprite_frames = _frames([white])
+		fading.sprite_frames.set_animation_speed(&"default", 0.5)
+		fading.scale = Vector2(7, 7)
+		fading.color_ramp = Gradient.new()
+		fading.color_ramp.colors = PackedColorArray([SOLID, SOLID])
+		if kind == "trail ramp":
+			var d := _data(_next(kind), white, 40.0)
+			d.effect_layers = [fading] as Array[EffectLayerData2D]
+			factory.spawn_volley(d)
+		else:
+			factory.spawn_layer_effect(fading, Transform2D(0.0, _next(kind)), 1.0, Color.WHITE)
 	var tint := BulletStatus2D.new()
 	tint.surface = BulletStatus2D.SURFACE_TINT
 	tint.surface_color = SOLID
@@ -450,45 +467,38 @@ func _colors() -> void:
 	_sprite(_next("status tint on a sprite"), white, 60.0).add_child(box)
 
 
-## Statuses painted by the shipped include, with its own dice and with exact ones.
+## Statuses painted by the shipped include.
 func _dice() -> void:
-	var include := FileAccess.get_file_as_string("res://addons/blastbullets2d/shaders/status_surface.gdshaderinc")
-	var dice := "fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453)"
-	assert(dice in include)
-	for exact: bool in [false, true]:
-		var code := include
-		if exact:
-			code = include.replace("float bb_dice(", EXACT + "float bb_dice(").replace(dice, "exact(cell)")
-		var paints := _shader("shader_type canvas_item;\n" + code + "\nvoid fragment() { COLOR = bb_status(COLOR, UV); }")
-		for k: int in [BulletStatus2D.PRESET_SHOCKED, BulletStatus2D.PRESET_GLITCHED, BulletStatus2D.PRESET_CHILLED, BulletStatus2D.PRESET_BURNING]:
-			var s := _sprite(_next(("exact " if exact else "sin ") + BulletStatus2D.get_preset_names()[k]), orb, 70.0)
-			s.material = paints
-			var box := BulletHurtbox2D.new()
-			box.start_statuses = [_status(k)]
-			s.add_child(box)
+	var paints := _shader("shader_type canvas_item;\n#include \"res://addons/blastbullets2d/shaders/status_surface.gdshaderinc\"\nvoid fragment() { COLOR = bb_status(COLOR, UV); }")
+	for k: int in [BulletStatus2D.PRESET_SHOCKED, BulletStatus2D.PRESET_GLITCHED, BulletStatus2D.PRESET_CHILLED, BulletStatus2D.PRESET_MOLTEN]:
+		var s := _sprite(_next("include " + BulletStatus2D.get_preset_names()[k]), orb, 70.0)
+		s.material = paints
+		var box := BulletHurtbox2D.new()
+		box.start_statuses = [_status(k)]
+		s.add_child(box)
 
 
-## The same status on bullets for longer and longer: does its picture still move smoothly?
-func _clocks() -> void:
-	for sec: float in [10.0, 100.0, 1000.0, 4000.0]:
-		for k: int in [BulletStatus2D.PRESET_BURNING, BulletStatus2D.PRESET_MOLTEN]:
-			var d := _data(_next("%d s %s" % [sec, BulletStatus2D.get_preset_names()[k]]), orb, 60.0)
-			d.max_life_time = 6000.0
-			var volley := factory.spawn_volley(d)
-			volley.set_meta("sec", sec)
-			volley.set_meta("status", k)
-	# The oldest first, each gets its status when that much time is left.
-	var left := 4000.0
-	for sec: float in [4000.0, 1000.0, 100.0, 10.0]:
-		while left > sec:
-			factory.debug_advance_time(0.25)
-			left -= 0.25
-		for volley: Node in factory.find_children("*", "BulletVolley2D", true, false):
-			if volley.get_meta("sec", 0.0) == sec:
-				(volley as BulletVolley2D).bullet_add_status(0, _status(volley.get_meta("status")))
+## Every status after `sec` seconds on bullets (and, from 18 on, on sprites). Pictures some frames
+## apart say whether it still moves, and whether it jumps where the clock starts over (4096 s).
+func _aged(sec: float) -> void:
+	var names := BulletStatus2D.get_preset_names()
+	for k in range(1, names.size()):
+		factory.spawn_volley(_lasting(_next("%d s bullet %s" % [sec, names[k]]))).bullet_add_status(0, _status(k))
+	for k in range(1, names.size()):
+		var box := BulletHurtbox2D.new()
+		box.start_statuses = [_status(k)]
+		_sprite(_next("%d s sprite %s" % [sec, names[k]]), orb, 60.0).add_child(box)
+	await physics_frame # the hurtboxes are in the tree
+	var left := sec
 	while left > 0.0:
 		factory.debug_advance_time(0.25)
 		left -= 0.25
+
+
+func _lasting(at: Vector2) -> BulletVolleyData2D:
+	var d := _data(at, orb, 60.0)
+	d.max_life_time = 60000.0
+	return d
 
 
 ## Endless statuses after ten minutes, while their clock is a half float in Compatibility.

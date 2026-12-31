@@ -118,7 +118,7 @@ func test_a_burst_flies_the_way_the_bullet_flew() -> void:
 	assert_almost_eq(ghost.x, Vector2(0, 60), Vector2(0.01, 0.01), "along its flight, twice its length")
 	assert_almost_eq(ghost.y, Vector2(-20, 0), Vector2(0.01, 0.01), "and width")
 	assert_almost_eq(ghost.wake, Vector2(0, 300), Vector2(0.1, 0.1), "with its speed")
-	assert_eq(ghost.color, Color(0.5, 1.0, 1.0), "in its tint")
+	assert_eq(ghost.color, Color(0.5, 1.0, 1.0).srgb_to_linear(), "in its tint")
 	burst.direction = LookBurst2D.DIRECTION_BACK
 	step_factory(60)
 	factory.spawn_volley(d).clear_all_bullets()

@@ -79,6 +79,7 @@ public:
 	// The data changed since the last redraw (the spawner flushes once per
 	// frame, like a node's queue_redraw).
 	bool dirty = false;
+	bool linear_colors = false; // of the MultiMeshes: the viewport has HDR 2D
 
 	PatternPreviewDraw2D() = default;
 	PatternPreviewDraw2D(const PatternPreviewDraw2D &) = delete;

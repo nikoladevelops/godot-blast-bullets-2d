@@ -89,6 +89,7 @@ private:
 	PackedStringArray stats;
 	double stats_age = 0.0;
 	PackedFloat32Array buffer; // one volley's instances, uploaded in one call
+	bool linear_colors = false; // of the hitboxes: the viewport has HDR 2D
 	PackedVector2Array motion_lines;
 	PackedVector2Array target_lines;
 

@@ -77,8 +77,8 @@ func test_a_bullet_that_is_out_never_looks_like_a_flying_one() -> void:
 	await physics(2)
 	v.disable_bullet(1)
 	await physics(2)
-	assert_eq(_shape(v, 0)[1], FLYING, "a flying bullet has the debugger's color")
-	assert_eq(_shape(v, 1)[1], OUT, "one that is out has its own")
+	assert_eq(_shape(v, 0)[1], FLYING.srgb_to_linear(), "a flying bullet has the debugger's color")
+	assert_eq(_shape(v, 1)[1], OUT.srgb_to_linear(), "one that is out has its own")
 
 
 func test_waiting_bullets_are_drawn_where_they_wait_until_the_checkbox_is_off() -> void:
@@ -90,7 +90,7 @@ func test_waiting_bullets_are_drawn_where_they_wait_until_the_checkbox_is_off() 
 	assert_eq(factory.debug_get_bullets_pool_amount(), 1, "the volley waits in the pool")
 	assert_true(_shapes_of(v)["visible"], "its hitboxes are still drawn")
 	for i in 3:
-		assert_eq(_shape(v, i)[1], OUT, "bullet %d in the color of waiting ones" % i)
+		assert_eq(_shape(v, i)[1], OUT.srgb_to_linear(), "bullet %d in the color of waiting ones" % i)
 		assert_eq((_shape(v, i)[0] as Transform2D).origin, Vector2(100 + i * 40.0, 50), "bullet %d where it was last" % i)
 	factory.debugger_draw_inactive = false
 	await physics(2)
