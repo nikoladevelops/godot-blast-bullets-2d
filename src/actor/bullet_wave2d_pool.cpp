@@ -381,7 +381,8 @@ bool BulletWave2D::prepare(size_t what, Node *node) {
 	}
 	auto &pool = templates[what].pool;
 	if (!pool) {
-		pool = std::make_shared<WaveLife2D>(*c);
+		// Not make_shared: its type tag is a GNU unique symbol (14_pitfalls).
+		pool = std::shared_ptr<WaveLife2D>(new WaveLife2D(*c));
 	}
 	return true;
 }

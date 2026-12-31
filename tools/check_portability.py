@@ -4,7 +4,7 @@
 Usage:
     python3 tools/check_portability.py        # exit 1 and list every finding
 
-Four checks over src/ (needs compile_commands.json: run a debug build first):
+Five checks over src/ (needs compile_commands.json: run a debug build first):
 1. A syntax-only GCC pass with the project's own flags plus -Wpedantic and
    -Wnarrowing: GNU extensions MSVC refuses (", ##__VA_ARGS__" with no
    arguments, VLAs, designated initializers before C++20, ...) and narrowing
@@ -18,6 +18,10 @@ Four checks over src/ (needs compile_commands.json: run a debug build first):
 4. A lambda without a default capture that uses a local constexpr of the function
    around it: the standard allows it, MSVC refuses some of them (C3493). Make the
    constant static constexpr.
+5. std::make_shared: GCC (the shipped Linux library) makes its type tag a GNU unique
+   symbol, the library is never unloaded and every StringName of ours leaks at exit.
+   Clang, the daily build, does not, so no test shows it. Write
+   std::shared_ptr<T>(new T(...)).
 
 godot-cpp's own macros (GDVIRTUAL_*) are skipped: godot-cpp supports MSVC.
 """
@@ -218,6 +222,14 @@ def compile_commands():
         yield e["file"], cmd + ["-fsyntax-only", "-Wpedantic", "-Wnarrowing"]
 
 
+def check_unique_symbols(findings):
+    for path in source_files():
+        with open(path, errors="replace") as f:
+            for i, line in enumerate(f, 1):
+                if re.search(r"\b(?:make|allocate)_shared\s*<", line.split("//")[0]):
+                    findings.append(f"{os.path.relpath(path, REPO_ROOT)}:{i}: std::make_shared is a GNU unique symbol with GCC (leaks at exit): std::shared_ptr<T>(new T(...))")
+
+
 def clean_before(commands):
     """(folder, {source: name}) of the notes on sources that compiled without one message, by content
     (fast_build.source_keys): any checkout uses them. None = no shared cache."""
@@ -271,6 +283,7 @@ def main():
     check_includes(findings)
     check_literals(findings)
     check_lambda_constants(findings)
+    check_unique_symbols(findings)
     check_compiler(findings)
     for f in findings:
         print(f)
