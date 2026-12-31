@@ -16,6 +16,7 @@
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 
+#include <atomic>
 #include <cstdint>
 #include <unordered_map>
 
@@ -43,7 +44,7 @@ public:
 	// place re-bakes. Bumps clear_epoch, so bakes cached elsewhere (effect
 	// layers) re-bake too.
 	void clear();
-	static inline uint64_t clear_epoch = 0;
+	static inline std::atomic<uint64_t> clear_epoch{ 0 }; // read on loader threads too
 	// {entries, builds, hits, sheet_reads, unreadable}
 	Dictionary debug_stats() const;
 

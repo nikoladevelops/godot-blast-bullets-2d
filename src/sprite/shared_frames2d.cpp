@@ -9,6 +9,7 @@
 #include <iterator>
 #include <mutex>
 #include <unordered_map>
+#include <utility>
 
 using namespace godot;
 
@@ -61,7 +62,10 @@ Ref<Texture2D> shared_drawable2d(const Ref<Texture2D> &source, FrameImageReader2
 		}
 		// Not make_shared: its tag is a GNU unique symbol, with one the library is
 		// never unloaded and every StringName of ours is an orphan at exit.
-		found = SharedFrame2D(new const Ref<Texture2D>(cut));
+		// Reading a texture can start another bake. A worker can also have
+		// finished this cut in the meantime. Keep whichever was published
+		// first, and drop any extra texture only after unlocking.
+		SharedFrame2D made(new const Ref<Texture2D>(cut));
 		const std::lock_guard<std::mutex> guard(all.lock);
 		if (all.known.size() >= all.prune_mark) {
 			for (auto it = all.known.begin(); it != all.known.end();) {
@@ -69,7 +73,16 @@ Ref<Texture2D> shared_drawable2d(const Ref<Texture2D> &source, FrameImageReader2
 			}
 			all.prune_mark = std::max(all.known.size() * 2, Registry::PRUNE_MIN);
 		}
-		all.known[key] = { found, signature, epoch };
+		Known &slot = all.known[key];
+		if (slot.signature == signature && slot.epoch == epoch) {
+			found = slot.picture.lock();
+		}
+		if (found == nullptr) {
+			found = std::move(made);
+			if (slot.epoch <= epoch) {
+				slot = { found, signature, epoch };
+			}
+		}
 	}
 	r_holds.push_back(found);
 	return *found;

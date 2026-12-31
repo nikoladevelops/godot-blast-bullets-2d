@@ -203,3 +203,63 @@ func test_a_reset_cuts_the_pictures_again() -> void:
 	assert_same(_wearing(frames).debug_get_frame(), a.debug_get_frame())
 	factory.reset()
 	assert_ne(_wearing(frames).debug_get_frame(), a.debug_get_frame())
+
+
+# Reading a sheet can run a script while the first character is still baking.
+class SheetWithHook extends Texture2D:
+	var hook: Callable
+
+	func _get_width() -> int:
+		return 16
+
+	func _get_height() -> int:
+		return 16
+
+	func _get_image() -> Image:
+		if hook.is_valid():
+			var once := hook
+			hook = Callable()
+			once.call()
+		return Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+
+
+func test_overlapping_bakes_keep_the_same_cut() -> void:
+	var sheet := SheetWithHook.new()
+	var frames := _sheet_frames(sheet, 1)
+	var first := _wearing(null)
+	var second := _wearing(null)
+	sheet.hook = func(): second.sprite_frames = frames
+	first.sprite_frames = frames
+	assert_not_null(first.debug_get_frame())
+	assert_same(first.debug_get_frame(), second.debug_get_frame())
+	assert_same(_wearing(frames).debug_get_frame(), first.debug_get_frame())
+
+
+func test_many_workers_that_load_the_same_frames_share_one_cut() -> void:
+	var sheet := H.make_texture(512)
+	for round in 3:
+		var cut := AtlasTexture.new()
+		cut.atlas = sheet
+		cut.region = Rect2(0, 0, 500, 500)
+		var frames := SpriteFrames.new()
+		frames.add_frame(&"default", cut)
+		var go := Semaphore.new()
+		var load_actor := func() -> BulletActor2D:
+			var actor := BulletActor2D.new()
+			go.wait()
+			actor.sprite_frames = frames
+			return actor
+		var workers: Array[Thread] = []
+		for i in 6:
+			workers.append(Thread.new())
+			workers[i].start(load_actor)
+		for i in 6:
+			go.post()
+		while workers.any(func(worker): return worker.is_alive()):
+			await idle(1)
+		var cuts := {}
+		for worker in workers:
+			var actor: BulletActor2D = worker.wait_to_finish()
+			cuts[actor.debug_get_frame()] = true
+			actor.free()
+		assert_eq(cuts.size(), 1, "round %d" % round)
