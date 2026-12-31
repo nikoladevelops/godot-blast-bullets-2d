@@ -290,3 +290,23 @@ func test_the_clock_of_a_long_session_starts_over_without_a_jump() -> void:
 	assert_lt(factory.debug_get_look_stats()["now_sec"], 4097.0, "on a clock a float can hold")
 	step_factory(20)
 	assert_eq(_ghosts(), 0, "and over in time")
+
+
+func test_timed_bursts_keep_their_interval_across_shader_clock_wraps(period: int = use_parameters([1, 35])) -> void:
+	# One second per tick. The half-second bursts never overlap, so we can
+	# count every throw without assuming when the random first one falls.
+	factory.time_scale = 60.0
+	factory.debug_seed_cosmetic_rng(7)
+	var burst := _burst()
+	burst.every_sec = period
+	var look := _look([burst])
+	look.afterglow = false
+	var data := _data(look, 1, 0.0)
+	data.max_life_time = 110.0
+	factory.spawn_volley(data)
+	var thrown := 0
+	for i in 105: # three turns of the 32-second clock, three full 35-second periods
+		await idle(1)
+		if _ghosts() > 0: # a live block also holds earlier throws
+			thrown += 1
+	assert_eq(thrown, 105 / period, "one burst per interval, including across 32 seconds")

@@ -44,7 +44,7 @@ void follow_bullet2d(VolleyLook2D::Bullet &b, const Vector2 &place, float delta,
 	b.clock_sec += delta;
 	if (b.clock_sec >= (float)LOOK_CLOCK_SEC2D) {
 		b.clock_sec = std::fmod(b.clock_sec, (float)LOOK_CLOCK_SEC2D);
-		b.is_old = true;
+		++b.clock_turns; // a tick is at most 10 s, shorter than one turn
 	}
 }
 
@@ -79,7 +79,7 @@ void BulletVolley2D::look_begin_bullet(int bullet_index) {
 	b.step = Vector2();
 	b.wake = wake_of2d(all_cached_velocity[(size_t)bullet_index]);
 	b.clock_sec = 0.0f;
-	b.is_old = false;
+	b.clock_turns = 0;
 	b.seed = (uint16_t)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 }
 
@@ -241,7 +241,7 @@ void BulletVolley2D::look_write(int bullet_index, float *w, const Transform2D &t
 		}
 	}
 	write_look_pose2d(w, axis_x, axis_y, origin, step);
-	write_look_custom2d(w + buffer_stride - 4, b.wake, b.clock_sec, b.is_old, b.seed);
+	write_look_custom2d(w + buffer_stride - 4, b.wake, b.clock_sec, b.clock_turns != 0, b.seed);
 	if (worn->paths.is_used()) {
 		look->catch_up_paths();
 		LookPaths2D::write_code(w + buffer_stride - 4, b.path);
@@ -310,8 +310,11 @@ void BulletVolley2D::look_throw_timed(double delta) {
 		for (const int i : all_bullets_enabled_set.get_active_indexes()) {
 			// Neighbors do not throw in step.
 			const VolleyLook2D::Bullet &b = look->bullets[(size_t)i];
-			const double at = (b.clock_sec + burst->every_sec * b.seed / LOOK_SEEDS2D) / burst->every_sec;
-			if (std::floor(at) != std::floor(at - delta / burst->every_sec) && b.clock_sec >= delta && burst->is_thrown_now()) {
+			// Only the shader clock wraps. A burst can span a turn or
+			// fall on the very tick the clock starts over.
+			const double age = (double)b.clock_turns * LOOK_CLOCK_SEC2D + b.clock_sec;
+			const double at = age / burst->every_sec + (double)b.seed / LOOK_SEEDS2D;
+			if (std::floor(at) != std::floor(at - std::min(delta, age) / burst->every_sec) && burst->is_thrown_now()) {
 				look_throw(*burst, i, all_cached_instance_transforms[(size_t)i]);
 			}
 		}
@@ -393,7 +396,7 @@ void BulletVolley2D::look_bullet_leaves(int bullet_index, bool afterglow) {
 	LookGhost2D ghost = look_ghost_of(bullet_index, all_cached_instance_transforms[(size_t)bullet_index]);
 	ghost.wake = b.wake;
 	ghost.clock_sec = b.clock_sec;
-	ghost.is_old = b.is_old;
+	ghost.is_old = b.clock_turns != 0;
 	ghost.seed = b.seed; // the dice it flew with
 	ghost.path = b.path;
 	if (bullet_factory->look_add_ghost(worn->afterglow, ghost)) {
@@ -436,7 +439,7 @@ Dictionary BulletVolley2D::debug_get_bullet_look_info(int bullet_index) const {
 	out["wake"] = b.wake;
 	out["clock_sec"] = b.clock_sec;
 	out["seed"] = b.seed;
-	out["is_old"] = b.is_old;
+	out["is_old"] = b.clock_turns != 0;
 	out["has_path"] = b.path != 0;
 	return out;
 }

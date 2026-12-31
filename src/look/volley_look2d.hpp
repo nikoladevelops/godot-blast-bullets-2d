@@ -22,7 +22,7 @@ struct VolleyLook2D {
 		float clock_sec = 0.0f; // bullet time, starts over at LOOK_CLOCK_SEC2D
 		uint32_t path = 0; // where it flew (LookPaths2D), 0: its look leaves nothing behind
 		uint16_t seed = 0; // 0..LOOK_SEEDS2D - 1
-		bool is_old = false; // its clock has started over
+		uint32_t clock_turns = 0; // completed turns of the shader clock
 	};
 	std::shared_ptr<LookStage2D> stage; // null: this life wears no look
 	std::vector<Bullet> bullets;
