@@ -147,6 +147,9 @@ def run_quiet(cmd: Sequence[str], log: Path, cwd: Path | None = None) -> int:
         env["SCONS_CACHE"] = str(cache)
         env["SCONSFLAGS"] = (env.get("SCONSFLAGS", "") + " --cache-debug=-").strip()
     env.setdefault("PYTHONUNBUFFERED", "1")
+    # godot-cpp writes Python's hash() of the class reference into the library: with a random seed
+    # every run gave other bytes, and the link never came from the cache.
+    env.setdefault("PYTHONHASHSEED", "0")
     print(f"$ {' '.join(cmd)}", flush=True)
     print(f"(full output: {log})", flush=True)
     log.parent.mkdir(parents=True, exist_ok=True)

@@ -1,9 +1,16 @@
 """CI build command and SCons --cache-debug diagnostics."""
 
+import contextlib
+import io
+import os
+import sys
+import tempfile
 import unittest
 from argparse import Namespace
+from pathlib import Path
+from unittest.mock import patch
 
-from tools.ci_build import Summary, scons_command
+from tools.ci_build import Summary, run_quiet, scons_command
 
 
 class BuildTest(unittest.TestCase):
@@ -19,6 +26,14 @@ class BuildTest(unittest.TestCase):
             log.feed(line)
         self.assertEqual(log.objects, {"plugin": [1, 2], "godot-cpp": [1, 1]})
         self.assertEqual(log.used, {"FFAA", "AA12", "ABC4", "FFF1"})
+
+    def test_every_ci_build_has_the_same_hash_seed(self):
+        """godot-cpp writes Python's hash() of the class reference into the library."""
+        out = io.StringIO()
+        with patch.dict(os.environ), tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(out):
+            os.environ.pop("PYTHONHASHSEED", None)
+            run_quiet([sys.executable, "-c", "import os; print('seed', os.environ['PYTHONHASHSEED'])"], Path(folder, "log"))
+            self.assertIn("seed 0", Path(folder, "log").read_text())
 
     def test_distinct_targets(self):
         args = Namespace(platform="linux", arch="x86_64", target="template_debug", lto="none", simulator=False)
