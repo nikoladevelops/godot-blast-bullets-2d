@@ -2,6 +2,7 @@
 
 #include "actor/bullet_actor2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/property_table2d.hpp"
 
 #include <godot_cpp/classes/engine.hpp>
@@ -35,6 +36,9 @@ void BulletHealthBar::drop_item() {
 }
 
 void BulletHealthBar::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
 			set_notify_transform(Object::cast_to<Node2D>(get_parent()) != nullptr);
@@ -101,6 +105,7 @@ void BulletHealthBar::set_hurtbox_path(const NodePath &value) {
 
 PackedStringArray BulletHealthBar::_get_configuration_warnings() const {
 	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
 	if (is_inside_tree() && hurtbox == nullptr && settings.hurtbox_path.is_empty()) {
 		warnings.push_back("Set hurtbox_path to a BulletHurtbox2D (an actor and a player are one), put the bar below one, or call watch().");
 	}

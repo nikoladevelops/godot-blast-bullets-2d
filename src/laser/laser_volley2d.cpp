@@ -15,6 +15,7 @@
 #include "core/cached_string_names2d.hpp"
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/node_baseline2d.hpp"
 #include "core/signal_route2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -468,6 +469,9 @@ void LaserVolley2D::release_life() {
 }
 
 void LaserVolley2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	if (y_sorted && (p_what == NOTIFICATION_VISIBILITY_CHANGED || p_what == NOTIFICATION_EXIT_TREE)) {
 		y_sort_hide_item2d(this, true); // Godot shows it again
 		request_redraw();

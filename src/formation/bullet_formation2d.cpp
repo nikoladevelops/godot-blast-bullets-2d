@@ -3,6 +3,7 @@
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -37,6 +38,9 @@ void BulletFormation2D::teardown() {
 }
 
 void BulletFormation2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_VISIBILITY_CHANGED:
@@ -131,6 +135,7 @@ void BulletFormation2D::_validate_property(PropertyInfo &property) const {
 
 PackedStringArray BulletFormation2D::_get_configuration_warnings() const {
 	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
 	const FormationSettings2D &s = state->settings;
 	if (s.layout == LAYOUT_CUSTOM && s.custom_slots.is_empty()) {
 		warnings.push_back("The Custom layout has no slots: add positions to custom_slots.");

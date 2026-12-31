@@ -1,4 +1,5 @@
 #include "actor/bullet_actor2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/property_table2d.hpp"
 #include <godot_cpp/classes/path2d.hpp>
 
@@ -33,6 +34,9 @@ void ActorState2D::_bind_methods() {
 }
 
 void ActorState2D::_notification(int what) {
+	if (!stay_on_main_thread2d(*this, what)) {
+		return;
+	}
 	if (what == NOTIFICATION_PREDELETE) {
 		refuse_free_in_user_code2d(this, guard, false);
 	}
@@ -115,6 +119,7 @@ void ActorState2D::_validate_property(PropertyInfo &property) const {
 
 PackedStringArray ActorState2D::_get_configuration_warnings() const {
 	PackedStringArray out;
+	warn_of_sub_thread2d(*this, out);
 	auto *actor = Object::cast_to<BulletActor2D>(get_parent());
 	if (!actor) {
 		out.push_back("Add this state directly below a BulletActor2D.");

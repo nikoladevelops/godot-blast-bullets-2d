@@ -4,6 +4,7 @@
 
 #include "bullet_spawner/bullet_spawner2d.hpp"
 #include "bullet_volley/bullet_volley2d_internal.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/node_baseline2d.hpp"
 #include "core/physics_flush2d.hpp"
 #include "core/structural_gate2d.hpp"
@@ -504,6 +505,9 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 }
 
 void BulletVolley2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	switch (p_what) {
 		case NOTIFICATION_PREDELETE: {
 			if (destroying) {

@@ -61,6 +61,7 @@ private:
 
 public:
 	void _notification(int p_what);
+	virtual PackedStringArray _get_configuration_warnings() const override;
 	// Custom spawn behavior - should be used to set up the BulletAttachment2D in proper state. Executed before _ready when a bullet is in the process of being set up. If you have behavior/data that doesn't require for the node to be in the scene tree, then use this function, otherwise just use _ready. Pooling is keyed by the PackedScene automatically, so there is nothing to set up for pooling here. Note that the attachment is not yet inside the scene tree when this method gets called
 	GDVIRTUAL0(on_bullet_spawn)
 

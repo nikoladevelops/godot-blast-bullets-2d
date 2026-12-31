@@ -1,4 +1,5 @@
 #include "zone/bullet_zone2d.hpp"
+#include "core/main_thread2d.hpp"
 
 #include "core/property_table2d.hpp"
 #include "factory/bullet_factory2d.hpp"
@@ -32,6 +33,9 @@ void BulletZone2D::teardown() {
 }
 
 void BulletZone2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
 			zones_in_tree.push_back(this);
@@ -168,6 +172,7 @@ void BulletZone2D::_validate_property(PropertyInfo &property) const {
 
 PackedStringArray BulletZone2D::_get_configuration_warnings() const {
 	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
 	if (settings.shape == SHAPE_CIRCLE && settings.inner_radius > settings.radius) {
 		warnings.push_back("inner_radius is larger than radius: the ring has no area.");
 	}

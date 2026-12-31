@@ -2,6 +2,7 @@
 
 #include "actor/bullet_character2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/property_table2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
@@ -81,6 +82,9 @@ void BulletWave2D::free_unsent() {
 }
 
 void BulletWave2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	const bool in_editor = Engine::get_singleton()->is_editor_hint();
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
@@ -212,6 +216,7 @@ void BulletWave2D::_validate_property(PropertyInfo &property) const {
 
 PackedStringArray BulletWave2D::_get_configuration_warnings() const {
 	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
 	if (get_child_count() == 0 && templates.empty()) {
 		warnings.push_back("Add what this wave sends as its children, for example a BulletActor2D.");
 	}

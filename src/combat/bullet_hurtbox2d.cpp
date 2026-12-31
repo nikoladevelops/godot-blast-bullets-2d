@@ -4,6 +4,7 @@
 #include "combat/painted_pictures2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/property_table2d.hpp"
 #include "core/safe_callable2d.hpp"
@@ -89,6 +90,9 @@ void BulletHurtbox2D::tell_watchers() const {
 }
 
 void BulletHurtbox2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	const bool in_editor = Engine::get_singleton()->is_editor_hint();
 	switch (p_what) {
 		case NOTIFICATION_PARENTED:
@@ -249,6 +253,7 @@ void BulletHurtbox2D::_validate_property(PropertyInfo &property) const {
 
 PackedStringArray BulletHurtbox2D::_get_configuration_warnings() const {
 	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
 	if (hurtbox.hit_radius <= 0.0 && !has_shapes_of_its_own()) {
 		warnings.push_back("hit_radius is 0 and there is no CollisionShape2D below: nothing can hit it.");
 	}

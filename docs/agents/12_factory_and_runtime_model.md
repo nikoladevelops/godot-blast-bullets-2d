@@ -119,6 +119,11 @@ src/
 ### 12.3 The runtime model: user code, frees, structural calls, threading
 
 - Everything runs on the main thread (physics callbacks included); no locks.
+  Godot's `process_thread_group` = Sub Thread (on a node of ours or an ancestor)
+  froze the game: `core/main_thread2d.hpp` is the first line of every plugin
+  node's `_notification` (a new node class needs it too, and a line in
+  `_get_configuration_warnings`): Main Thread on entering the tree, or after the
+  first tick that arrives on another thread (`test_main_thread`).
   Do not add threads. The one exception is Godot's own: a scene may be loaded
   on a worker thread, so constructors and setters run there. The user-code
   depth is per thread, frames cut for characters are shared under a lock

@@ -2,6 +2,7 @@
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/property_table2d.hpp"
 #include "core/warn_once2d.hpp"
@@ -53,6 +54,9 @@ void BulletTurret2D::leave_tree() {
 }
 
 void BulletTurret2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	switch (p_what) {
 		case NOTIFICATION_ENTER_TREE:
 			++searchers_in_tree;
@@ -144,6 +148,7 @@ void BulletTurret2D::_validate_property(PropertyInfo &property) const {
 
 PackedStringArray BulletTurret2D::_get_configuration_warnings() const {
 	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
 	if (settings.target_source == SOURCE_NODE_GROUP) {
 		if (settings.target_group.is_empty()) {
 			warnings.push_back("target_group is empty: the turret finds nobody. Name the group its targets are in.");

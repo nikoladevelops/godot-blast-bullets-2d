@@ -2,6 +2,7 @@
 #include "attachments/bullet_attachment_object_pool2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "core/user_code_scope2d.hpp"
 
@@ -15,7 +16,16 @@
 using namespace godot;
 namespace BlastBullets2D {
 
+PackedStringArray BulletAttachment2D::_get_configuration_warnings() const {
+	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
+	return warnings;
+}
+
 void BulletAttachment2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	if (p_what == NOTIFICATION_ENTER_CANVAS && y_sort_seat != nullptr) {
 		y_sort_seat->lose(); // Godot hung it below its own parent
 		touch_y_sort();

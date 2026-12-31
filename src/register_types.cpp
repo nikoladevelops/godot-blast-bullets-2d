@@ -18,6 +18,7 @@
 #include "combat/bullet_hurtbox2d.hpp"
 #include "combat/bullet_status2d.hpp"
 #include "core/cached_string_names2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "data/bullet_curves_data2d.hpp"
 #include "data/bullet_emitter_data2d.hpp"
 #include "data/bullet_flock2d.hpp"
@@ -122,6 +123,7 @@ void initialize_blast_bullets_2d_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	main_thread_id2d = std::this_thread::get_id();
 
 	// REGISTRATION POLICY - read before changing anything here.
 	//

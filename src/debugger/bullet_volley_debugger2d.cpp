@@ -3,6 +3,7 @@
 #include "bullet_volley/bullet_volley2d.hpp"
 #include "core/instance_color2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/mesh_buffer2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -220,6 +221,9 @@ void BulletVolleyDebugger2D::forget(Node *exiting) {
 // ---- Once per tick -----------------------------------------------------------------
 
 void BulletVolleyDebugger2D::_physics_process(double delta) {
+	if (!on_main_thread2d()) {
+		return; // the factory above it is about to leave the sub thread
+	}
 	if (!is_debugger_enabled) {
 		return;
 	}
@@ -399,6 +403,9 @@ void BulletVolleyDebugger2D::draw_marks() {
 // ---- Once per frame ----------------------------------------------------------------
 
 void BulletVolleyDebugger2D::_process(double delta) {
+	if (!on_main_thread2d()) {
+		return; // the factory above it is about to leave the sub thread
+	}
 	const BulletFactory2D *owner = factory();
 	if (!is_debugger_enabled || owner == nullptr || !owner->is_inside_tree()) {
 		return;

@@ -3,6 +3,7 @@
 #include "combat/bullet_status2d.hpp"
 #include "core/emit_on2d.hpp"
 #include "core/live_object2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -758,6 +759,7 @@ void PatternSpawner2D::refresh_editor_warnings() {
 // non-programmers see the problem before pressing play.
 PackedStringArray PatternSpawner2D::_get_configuration_warnings() const {
 	PackedStringArray out;
+	warn_of_sub_thread2d(*this, out);
 	if (bullet_factory_path.is_empty() && bullet_factory == nullptr) {
 		if (is_inside_tree() && get_bullet_factory() == nullptr) {
 			out.push_back("No BulletFactory2D in this world: an empty bullet_factory_path fires into the factory of the world the spawner runs in (fine for a scene instanced into one that has a factory); otherwise add one or set bullet_factory_path.");
@@ -1180,6 +1182,9 @@ void PatternSpawner2D::native_ready() {
 }
 
 void PatternSpawner2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	// The callbacks (core/native_callbacks2d.hpp): gated by the plugin's own
 	// switches, a script may keep the engine processing for its callbacks.
 	if (p_what == NOTIFICATION_PROCESS) {

@@ -4,6 +4,7 @@
 // Spawning: bullet_factory2d_spawn.cpp. Freeing/resetting: bullet_factory2d_structural.cpp.
 
 #include "bullet_spawner/bullet_spawner2d.hpp"
+#include "core/main_thread2d.hpp"
 #include "core/physics_flush2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
@@ -355,7 +356,16 @@ void BulletFactory2D::set_collision_culling_margin(double value) {
 	collision_culling_margin = value;
 }
 
+PackedStringArray BulletFactory2D::_get_configuration_warnings() const {
+	PackedStringArray warnings;
+	warn_of_sub_thread2d(*this, warnings);
+	return warnings;
+}
+
 void BulletFactory2D::_notification(int p_what) {
+	if (!stay_on_main_thread2d(*this, p_what)) {
+		return;
+	}
 	// The callbacks (core/native_callbacks2d.hpp): gated by the plugin's own
 	// switches, a script may keep the engine processing for its callbacks.
 	if (p_what == NOTIFICATION_PHYSICS_PROCESS) {

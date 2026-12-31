@@ -1381,6 +1381,7 @@ public:
 	void reactivate_volley_for_script(const Variant &volley);
 
 	void _notification(int p_what);
+	virtual PackedStringArray _get_configuration_warnings() const override;
 	// Every BulletFactory2D inside a SceneTree (ENTER_TREE / EXIT_TREE). The
 	// target sources' "never a factory or anything inside one" rule
 	// (node_in_bullet_factory2d) asks these instead of walking each
