@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Is this checkout fine? One command before every commit; exit code 0 = green.
 
-    python3 tools/gate.py             # build, import, full suite, self-test, portability, format, lint, docs, profile
+    python3 tools/gate.py             # build, import, full suite, self-test, portability, format, lint, docs, profile, tool tests
     python3 tools/gate.py --isolated  # the suite with one process per file (slower)
 
-At most 10 lines; everything else goes to test_project/test_results/gate/<step>.txt. The steps after the
+At most 13 lines; everything else goes to test_project/test_results/gate/<step>.txt. The steps after the
 build run side by side. Nothing is left out for speed, only what is proven already by content:
 portability looks at the sources whose text or includes changed, the self-test runs when the runner, the
 shared test scripts, GUT or Godot are not the ones it was last green with (GODOTPP_CACHE=off: always all).
@@ -48,6 +48,18 @@ def self_test_note():
     folder = os.path.join(shared.parent, shared.name + "-selftest")
     os.makedirs(folder, exist_ok=True)
     return os.path.join(folder, digest.hexdigest()[:32])
+
+
+def tool_tests():
+    """The unit tests of the tools themselves: every tools/test_*.py with a TestCase (test_map.py and
+    test_inventory.py are tools)."""
+    found = []
+    for name in sorted(os.listdir(os.path.join(ROOT, "tools"))):
+        if name.startswith("test_") and name.endswith(".py"):
+            with open(os.path.join(ROOT, "tools", name), encoding="utf-8") as handle:
+                if "unittest.TestCase" in handle.read():
+                    found.append("tools." + name[:-3])
+    return found
 
 
 def run(name, command, jobs=None):
@@ -98,6 +110,8 @@ def main():
     }
     if os.path.exists(os.path.join(ROOT, "tools", "agent_docs.py")):
         steps["docs"] = python + ["tools/agent_docs.py", "--check"]
+    steps["tool-tests"] = python + ["-m", "unittest", *tool_tests()]
+    steps["ci-tests"] = python + ["-m", "unittest", "discover", "-s", ".github/scripts"]
     steps["profile"] = python + ["tools/edit_build_profile.py", "--check"]
     results = {}
     threads = []
