@@ -82,3 +82,17 @@ flown one), the `look` feature of FeatureMix, the chaos
 fuzz, the API storm. New layer property = a row in its `.inc`, a number in
 `plan()`, its use in the shader. A class of Godot's used for the first time must
 be in `build_profiles/build_profile.json` (its header is generated from it).
+
+Renderers: `tools/renderer_check.py` (§18) draws every look, beam, status and
+effect in each renderer and driver. What it taught:
+- Shaders roll dice with whole numbers (`bb_roll`, `bb_dice`), never with the
+  last bits of `sin()`: those are each driver's own, other pictures on every card.
+- INSTANCE_CUSTOM is a half float in Compatibility: no time that grows in there.
+  A clock starts over (looks 32 s, lasers 64 s) or rides in MODEL_MATRIX[2]
+  (statuses, 4096 s), and every speed is a whole number of turns in that time.
+- MultiMesh colors are linear light in an HDR 2D viewport of Forward+ and
+  Mobile: `instance_color2d` (`core/instance_color2d.hpp`).
+- Forward+ and Mobile blend in linear light with HDR 2D, Compatibility in sRGB:
+  see-through and additive pictures differ there, plain sprites too.
+- Open: the first shot of a look after `warm_up` still takes 17 to 21 ms in
+  Compatibility (3 in the others): `renderer_check.py speed`, Magma.

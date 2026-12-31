@@ -8,6 +8,7 @@ the same surrounding, HDR 2D off).
     python3 tools/renderer_check.py run <folder> [--only forward mobile gl ...] [--modes plain lit ...]
     python3 tools/renderer_check.py compare <folder>    # writes report.tsv, prints the table
     python3 tools/renderer_check.py check <folder>      # the rules every renderer keeps (runs of mode plain); exit 1 = broken
+    python3 tools/renderer_check.py speed               # ms per frame with 5000 and 20000 bullets, the first shot of a look
     python3 tools/renderer_check.py sheet <folder> gl-plain-0/beams/"beam Data Stream" ...    # writes sheet.png
 
 A number is the mean difference of a cell's painted pixels in % of full scale, after a blur of 3 px
@@ -179,6 +180,21 @@ def check(args: argparse.Namespace) -> int:
     return int(bool(wrong))
 
 
+def speed(args: argparse.Namespace) -> int:
+    """One renderer after the other, alone on the machine; the driver compiles every shader anew."""
+    script = SCRIPT.with_name("renderer_speed.gd")
+    for renderer in args.only:
+        extra = {"MESA_SHADER_CACHE_DISABLE": "true", **RENDERERS[renderer][1]}
+        command = ["gamescope", "--backend", "headless", "-W", "1280", "-H", "720", "-r", "1000", "--", "env",
+                   *[f"{k}={v}" for k, v in extra.items()], "godot", "--disable-vsync", "--audio-driver", "Dummy",
+                   *RENDERERS[renderer][0], "--path", str(ROOT / "test_project"), "--script", str(script), "--"]
+        print(f"{renderer}: ms (whole frame, renderer on the processor, graphics card; medians)")
+        for how in ["cold", "warm"] * 3 + ["many"]:
+            done = subprocess.run([*command, how], capture_output=True, text=True, timeout=170, errors="replace")
+            print("\n".join("  " + line[6:] for line in done.stdout.splitlines() if line.startswith("SPEED")) or done.stdout[-600:])
+    return 0
+
+
 def sheet(args: argparse.Namespace) -> int:
     """One row per cell: the reference, the other run, their difference four times as strong."""
     from PIL import Image, ImageChops, ImageDraw
@@ -215,6 +231,8 @@ def main() -> int:
     runs.add_argument("--hdr", nargs="+", type=int, default=[0, 1])
     runs.add_argument("--jobs", type=int, default=6, help="Godots at once")
     commands.add_parser("compare").add_argument("folder", type=Path)
+    speeds = commands.add_parser("speed")
+    speeds.add_argument("--only", nargs="+", default=["forward", "mobile", "gl"], choices=list(RENDERERS))
     checks = commands.add_parser("check")
     checks.add_argument("folder", type=Path)
     checks.add_argument("--lines", type=int, default=60, help="how many faults to print")
@@ -222,8 +240,9 @@ def main() -> int:
     sheets.add_argument("folder", type=Path)
     sheets.add_argument("cells", nargs="+", help="<run>/<page>/<cell name>")
     args = parser.parse_args()
-    args.folder = args.folder.resolve()
-    return {"run": run, "compare": compare, "check": check, "sheet": sheet}[args.command](args)
+    if args.command != "speed":
+        args.folder = args.folder.resolve()
+    return {"run": run, "compare": compare, "check": check, "speed": speed, "sheet": sheet}[args.command](args)
 
 
 if __name__ == "__main__":

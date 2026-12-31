@@ -18,6 +18,7 @@ python3 tools/api_snapshot.py save <label>                       # behavior snap
 python3 tools/api_snapshot.py diff <label_a> <label_b>           # must print IDENTICAL for a refactor
 python3 tools/format_code.py [--check] [files or dirs]           # clang-format (repo .clang-format)
 python3 tools/check_portability.py                               # what only MSVC / Clang reject (pedantic, narrowing, std includes, non-ASCII literals)
+python3 tools/renderer_check.py run <dir> && python3 tools/renderer_check.py check <dir>   # the same picture on every renderer (off-screen window, §18); speed = ms per renderer
 python3 tools/run_benchmarks.py [--scenario <name>] [--gate]     # performance (§15)
 GODOTPP_NONINTERACTIVE=1 python3 tools/generate_xml_docs.py      # regenerate doc_classes (§17)
 python3 tools/api_lookup.py Area2D --filter monitor               # the real Godot API (4.8 target), godot-cpp types + #include

@@ -147,6 +147,25 @@ The release download contains prebuilt libraries for every platform Godot export
 
 BlastBullets2D 5.0.0 targets the Godot 4.8 API. The [Tests workflow](.github/workflows/tests.yml) builds debug and release libraries and runs exported games on Linux, Windows, macOS, Web, Android emulators and the iOS Simulator. Xcode also links the iOS device app. The runtime check verifies hits, damage, firing patterns, signals, pool reuse and resource loading. With a renderer it samples the bullet and a neighboring pixel. Headless runs report the drawing check as skipped.
 
+### Renderers
+
+Every feature that draws something was drawn at the same moment in each renderer and compared picture by picture, next to plain Godot nodes (`python3 tools/renderer_check.py`; Godot 4.8 on Linux, an AMD graphics chip and Mesa's software drivers). Everything works in all three:
+
+| | Forward+ | Mobile | Compatibility |
+|---|---|---|---|
+| Bullets, trails, looks, bursts, explosions, lasers, lightning, statuses | reference | the same, pixel by pixel | the same, up to rounding |
+| Y-sorting, 2D lights, transparent window, pixel snap, physics interpolation, any zoom | reference | the same | the same |
+| MSAA 2D | yes | yes | no edge smoothing (Godot has none there) |
+| Colors of bullets with HDR 2D on | like `modulate` | like `modulate` | like `modulate` |
+| See-through and glowing pictures with HDR 2D on | blended in linear light: softer, additive ones darker | like Forward+ | nearly as without HDR 2D; what is brighter than white and see-through comes out brighter |
+| 5,000 / 20,000 bullets, ms on the graphics card | 0.25 / 0.6 | 0.25 / 0.6 | 0.2 / 0.4 |
+| The same with the Fireball look | 1.2 / 5.7 | 1.1 / 5.7 | 1.5 / 7.8 |
+| First shot of a look, without / with warm-up | 37 / 3 ms | 36 / 3 ms | 63 / 18 ms |
+
+The blending with HDR 2D is Godot's own: plain sprites change the same way. So decide on HDR 2D before you tune colors. The times are from a Radeon 780M (a laptop's built-in graphics) and only compare the renderers with each other.
+
+**Which one?** For the web there is only Compatibility. For phones start with Compatibility, too, if old devices matter, else Mobile; on desktops all three do, Forward+ or Mobile if you want glow. Browsers, phones and other graphics cards were not part of this comparison yet.
+
 ## Learn from the examples
 
 Open `test_project/` in Godot and press <kbd>F5</kbd>: a launcher lists three small games, twenty-two feature examples, a stress test and the test lab. Inside an example or game, <kbd>Esc</kbd> comes back to it, <kbd>R</kbd> restarts and <kbd>F2</kbd> opens the live inspector. Everything is made with the plugin's public nodes and resources only, and every scene is meant to be opened and read.
@@ -966,7 +985,7 @@ The plugin is fast by default ([How it is so fast](#how-it-is-so-fast)); these h
 
 - **Fewer, bigger volleys beat many tiny ones.** One volley is one draw call and one physics area; a pattern of 200 bullets is one volley.
 - **Keep volley sizes steady.** The pool reuses volleys with the exact same bullet count and shape. Pre-warm a size at load time: `factory.populate_bullets_pool(factory.debug_expected_pool_key(data), data, 5)`.
-- **No stutter at the first shot.** Godot compiles a shader when something is first drawn with it, which can stop the game for a moment (35 to 50 ms per look in the Compatibility renderer on a desktop, more on a phone). Spawners get their looks, lasers and frames ready as soon as they enter the level, before they fire. For what only your code fires, call `factory.warm_up(data)` while the level loads.
+- **No stutter at the first shot.** Godot compiles a shader when something is first drawn with it, which can stop the game for a moment (35 to 65 ms per look on a desktop, more on a phone). Spawners get their looks, lasers and frames ready as soon as they enter the level, before they fire. For what only your code fires, call `factory.warm_up(data)` while the level loads.
 - **Leave `collision_culling_enabled` on** (factory, *Collision Culling*). Godot's physics sorts every hitbox every tick, and that costs more than moving the bullets; culling leaves out the ones with nothing to hit within `collision_culling_margin` px. Hits stay the same, in the same tick. Volleys that are `monitorable` and on a collision layer are never culled (your own areas may look for them), so tick `monitorable` only where you need it. Your own space queries do not find sleeping bullets: ask the factory instead (`get_bullets_in_circle`). See the difference in `test_project/stress/stress_test.tscn` with the K key.
 - **Hundreds of small volleys at once?** Turn off `newest_volleys_on_top` (factory). Volleys reused from the pool then stay where they are in the draw order instead of moving to the front, which costs Godot a pass over every volley. Up to a quarter of the frame; the price is that a newer volley may be drawn under an older one it overlaps.
 - **Use `Area2D` hurtboxes** for players and enemies. Physics bodies cost more, and static ones (`StaticBody2D`, tile maps) are only hit with `monitorable` on.
