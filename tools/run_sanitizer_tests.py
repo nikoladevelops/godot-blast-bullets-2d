@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Sanitizer runs for BlastBullets2D: rebuilds the debug extension with a GCC
-sanitizer, swaps it in for the installed library, runs the test suites
-against it and ALWAYS puts the original library back.
+sanitizer and runs the test suites against it, in a view of the checkout made
+of links: the installed library is never touched. Both sanitizers run side by
+side when 7 GB are free.
 
   undefined  UndefinedBehaviorSanitizer: signed overflow, shifts, bounds,
              invalid enum/bool loads, float -> int casts that overflow.
@@ -29,7 +30,6 @@ Usage:
 
 import argparse
 import concurrent.futures
-import filecmp
 import glob
 import hashlib
 import json
@@ -42,8 +42,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fast_build import shared_cache_dir  # noqa: E402
-from run_tests import ADDON_BIN_DIR, PROJECT, REPO_ROOT, stale_binary_reason  # noqa: E402
+from fast_build import prune_shared_cache, shared_cache_dir, source_keys, worker_threads  # noqa: E402
+from run_tests import ADDON_BIN_DIR, PROJECT, REPO_ROOT, godot_binary, stale_binary_reason  # noqa: E402
 
 WORK_ROOT = os.path.join(PROJECT, "test_results", "sanitizers")
 SANITIZERS = {
@@ -64,6 +64,7 @@ SANITIZERS = {
         "time_scale": "6",
     },
 }
+OBJECT_CACHE_BYTES = 4 * 2**30
 KEEP_LIBRARIES = 6  # of each sanitizer, in the user's cache folder
 COMMON_CFLAGS = ["-fno-omit-frame-pointer", "-g1"]
 NODEEPBIND_C = r"""
@@ -144,18 +145,35 @@ def compile_instrumented(name, work_dir):
     obj_dir = os.path.join(work_dir, "obj")
     os.makedirs(obj_dir, exist_ok=True)
 
+    entries = plugin_compile_commands()
+    shared = shared_cache_dir()
+    store = shared.parent / (shared.name + "-sanitizer-objects") if shared else None
+    keys = source_keys([(e["file"], shlex.split(e["command"]) + cfg["cflags"] + COMMON_CFLAGS) for e in entries]) if store else {}
+    reused = []
+
     def compile_one(entry):
         args = shlex.split(entry["command"])
         out = args.index("-o")
         obj = os.path.join(obj_dir, entry["file"].replace("/", "__") + ".o")
         args[out + 1] = obj
-        proc = subprocess.run(args + cfg["cflags"] + COMMON_CFLAGS, capture_output=True, text=True, cwd=entry["directory"])
+        kept = store / keys[entry["file"]][:2] / keys[entry["file"]] if store else None
+        if kept is not None and kept.exists():
+            shutil.copyfile(kept, obj)
+            os.utime(kept)
+            reused.append(obj)
+            return entry["file"], obj, 0, ""
+        proc = subprocess.run(args + cfg["cflags"] + COMMON_CFLAGS, capture_output=True, text=True, cwd=REPO_ROOT)
+        if kept is not None and proc.returncode == 0:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            partial = kept.with_name("%s.%d.tmp" % (kept.name, os.getpid()))
+            shutil.copyfile(obj, partial)
+            os.replace(partial, kept)
         return entry["file"], obj, proc.returncode, proc.stderr
 
     started = time.time()
     objects, failed = [], False
-    with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
-        for source, obj, code, err in pool.map(compile_one, plugin_compile_commands()):
+    with concurrent.futures.ThreadPoolExecutor(worker_threads()) as pool:
+        for source, obj, code, err in pool.map(compile_one, entries):
             if code != 0:
                 failed = True
                 print("COMPILE FAILED %s\n%s" % (source, err[-2000:]))
@@ -167,7 +185,9 @@ def compile_instrumented(name, work_dir):
     proc = subprocess.run(link, capture_output=True, text=True, cwd=REPO_ROOT)
     if proc.returncode != 0:
         sys.exit("link failed:\n" + proc.stderr[-3000:])
-    print("%s build: %d objects in %.0f s" % (name, len(objects), time.time() - started), flush=True)
+    if store:
+        prune_shared_cache(store, OBJECT_CACHE_BYTES)
+    print("%s build: %d objects, %d of them compiled before, in %.0f s" % (name, len(objects), len(reused), time.time() - started), flush=True)
     return library
 
 
@@ -202,41 +222,81 @@ def collect_reports(name, log_dir):
     return reports
 
 
-def run_one(name, installed, runner_args):
+def view_of_the_checkout(work_dir, installed, library):
+    """A folder that looks like this checkout, made of links, whose plugin folder is a real copy with
+    `library` in it: nothing is swapped in the checkout itself, so a killed run leaves it whole and
+    both sanitizers can run at once."""
+    view = os.path.join(work_dir, "checkout")
+    shutil.rmtree(view, ignore_errors=True)
+    project = os.path.join(view, "test_project")
+    addons = os.path.join(project, "addons")
+    os.makedirs(addons)
+    os.makedirs(os.path.join(project, "test_results"))
+    plugin = os.path.relpath(os.path.dirname(ADDON_BIN_DIR), os.path.join(PROJECT, "addons"))
+
+    def link_all(source, target, but):
+        for name in os.listdir(source):
+            if name not in but:
+                os.symlink(os.path.join(source, name), os.path.join(target, name))
+
+    link_all(REPO_ROOT, view, {"test_project", ".git"})
+    link_all(PROJECT, project, {"addons", "test_results"})
+    link_all(os.path.join(PROJECT, "addons"), addons, {plugin})
+    shutil.copytree(os.path.join(PROJECT, "addons", plugin), os.path.join(addons, plugin))
+    shutil.copyfile(library, os.path.join(project, os.path.relpath(installed, PROJECT)))
+    for name in ("times.json",):
+        source = os.path.join(PROJECT, "test_results", name)
+        if os.path.exists(source):
+            shutil.copy2(source, os.path.join(project, "test_results", name))
+    return view
+
+
+def run_one(name, installed, runner_args, jobs, say):
+    """Runs the suites under one sanitizer; `say` gets every line. True = green."""
     work_dir = os.path.join(WORK_ROOT, name)
     instrumented = build_instrumented(name, work_dir)
     log_dir = os.path.join(work_dir, "logs")
     shutil.rmtree(log_dir, ignore_errors=True)
     os.makedirs(log_dir)
     cfg = SANITIZERS[name]
-    env = dict(os.environ)
+    env = dict(os.environ, GODOTPP_JOBS=str(jobs))
     env[cfg["env"]] = "%s:log_path=%s" % (cfg["options"], os.path.join(log_dir, "log"))
     env["BLAST_TIME_BUDGET_SCALE"] = cfg["time_scale"]
     preload = preload_for(name, work_dir)
+    view = view_of_the_checkout(work_dir, installed, instrumented)
+    runner = [sys.executable, os.path.join(view, "tools", "run_tests.py"), "--no-leaks", "--no-lint", "--timeout", "1800"] + runner_args
     if preload:
-        env["LD_PRELOAD"] = preload
-    backup = os.path.join(work_dir, "original.so")
-    shutil.copy2(installed, backup)
-    try:
-        shutil.copyfile(instrumented, installed)
-        runner = [sys.executable, os.path.join(REPO_ROOT, "tools", "run_tests.py"), "--no-leaks", "--timeout", "1800"] + runner_args
-        suites_code = subprocess.run(runner, env=env, cwd=REPO_ROOT).returncode
-    finally:
-        shutil.copy2(backup, installed)
-    if not filecmp.cmp(backup, installed, shallow=False):
-        sys.exit("FAILED TO RESTORE %s: copy %s back by hand" % (installed, backup))
-    os.remove(backup)
+        # For Godot alone: Python and git need no address sanitizer (and take minutes with it).
+        env["GODOT_BIN"] = wrapper_for(godot_binary(), preload, work_dir)
+    process = subprocess.Popen(runner, env=env, cwd=view, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    for line in process.stdout:
+        say(line.rstrip("\n"))
+    suites_code = process.wait()
+    shutil.rmtree(view, ignore_errors=True)
 
     reports = collect_reports(name, log_dir)
-    print("=" * 72)
+    say("=" * 72)
     for key, frames in reports.items():
-        print("%s  %s" % (name.upper(), key))
+        say("%s  %s" % (name.upper(), key))
         for frame in frames:
-            print("      " + frame[:200])
-    print("%s: %d distinct report(s)%s" % (name, len(reports), " (logs: %s)" % log_dir if reports else ""))
+            say("      " + frame[:200])
+    say("%s: %d distinct report(s)%s" % (name, len(reports), " (logs: %s)" % log_dir if reports else ""))
     if suites_code != 0:
-        print("%s: the suites failed under the instrumented build (exit %d)" % (name, suites_code))
+        say("%s: the suites failed under the instrumented build (exit %d)" % (name, suites_code))
     return not reports and suites_code == 0
+
+
+def wrapper_for(godot, preload, work_dir):
+    path = os.path.join(work_dir, "godot")
+    with open(path, "w") as f:
+        f.write('#!/bin/sh\nLD_PRELOAD="%s" exec "%s" "$@"\n' % (preload, shutil.which(godot) or godot))
+    os.chmod(path, 0o755)
+    return path
+
+
+def free_gigabytes():
+    with open("/proc/meminfo") as f:
+        return next(int(line.split()[1]) for line in f if line.startswith("MemAvailable")) / 2**20
 
 
 def main():
@@ -252,7 +312,25 @@ def main():
     if len(installed) != 1:
         sys.exit("expected one installed template_debug library, found: %s" % installed)
     names = sorted(SANITIZERS) if args.sanitizer == "all" else [args.sanitizer]
-    green = [run_one(name, installed[0], runner_args) for name in names]
+    threads = worker_threads()
+    # An instrumented Godot takes up to 1 GB (address) or 0.5 GB (undefined).
+    address_jobs = max(1, min(threads, int((free_gigabytes() - 1.5) / 1.0)))
+    if len(names) == 1:
+        green = [run_one(names[0], installed[0], runner_args, address_jobs if names[0] == "address" else threads, lambda line: print(line, flush=True))]
+    elif free_gigabytes() < 7:
+        print("less than 7 GB are free: one sanitizer after the other", flush=True)
+        green = [run_one(n, installed[0], runner_args, address_jobs if n == "address" else threads, lambda line: print(line, flush=True)) for n in names]
+    else:
+        # Side by side; the lines of the second one come when the first is through.
+        jobs = {"address": max(1, min(threads - threads // 3, int((free_gigabytes() - 3.0) / 1.0)))}
+        jobs["undefined"] = max(2, threads - jobs["address"])
+        kept = {n: [] for n in names}
+        with concurrent.futures.ThreadPoolExecutor(len(names)) as pool:
+            runs = {n: pool.submit(run_one, n, installed[0], runner_args, jobs[n], kept[n].append) for n in names}
+            green = []
+            for n, future in runs.items():
+                green.append(future.result())
+                print("\n".join(kept[n]), flush=True)
     return 0 if all(green) else 1
 
 
