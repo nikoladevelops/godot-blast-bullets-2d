@@ -328,7 +328,12 @@ func _restock() -> void:
 			nodes.append(state)
 		if node is BulletWave2D:
 			for i in 2:
-				node.add_child(BulletActor2D.new())
+				var child := BulletActor2D.new()
+				child.name = "Actor%d" % i
+				node.add_child(child)
+			node.sends = BulletWave2D.SENDS_AT_RANDOM
+			node.seed = rng.seed
+			node.weights = { "Actor0": 2, "Actor1": 1 }
 		_listen(node)
 		_add_to_battle(node)
 		nodes.append(node)
@@ -384,6 +389,12 @@ func _act() -> void:
 		return
 	if it is Node and it != factory and rng.randf() < 0.06:
 		_move_about(it)
+		return
+	if it is BulletWave2D and rng.randf() < 0.25:
+		var weight: float = _pick([0.0, 0.5, 1e308, NAN, -INF])
+		var key: StringName = _pick([&"Actor0", &"Actor1"])
+		_note("wave.weights[%s] = %s" % [key, weight])
+		it.weights[key] = weight # in-place, even from a signal
 		return
 	var api := _api(it.get_class())
 	if rng.randf() < 0.6 and not api.properties.is_empty():

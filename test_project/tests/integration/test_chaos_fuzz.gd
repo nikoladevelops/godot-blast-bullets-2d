@@ -161,6 +161,9 @@ func _data(n: int) -> BulletVolleyData2D:
 	d.shared_bullet_speed_data = d.all_bullet_speed_data[0]
 	d.all_bullet_speed_data = []
 	d.monitorable = true
+	if n % 2 == 0:
+		d.bullet_colors = PackedColorArray([Color(0.35, 0.6, 1.2, 0.5)])
+		d.tile_bullet_colors = true
 	d.set_collision_mask_from_array([3, 4])
 	match rng.randi() % 3:
 		0:
@@ -993,6 +996,8 @@ func _operate_combat(inside := false) -> void:
 		var box := BulletHurtbox2D.new()
 		box.position = at
 		box.max_health = 8.0
+		box.touched_without_damage = true
+		box.collision_mask = 4
 		box.collision_layer = 4
 		box.on_death = BulletHurtbox2D.DEATH_NOTHING
 		world.add_child(box)
@@ -1109,7 +1114,9 @@ func _operate_actors(inside := false) -> void:
 			2:
 				var wave := BulletWave2D.new()
 				for k in r.randi_range(0, 3):
-					wave.add_child(_chaos_actor(r))
+					var foe := _chaos_actor(r)
+					foe.name = "Foe%d" % k
+					wave.add_child(foe)
 				wave.starts = (r.randi() % 4) as BulletWave2D.Starts
 				wave.spawn_place = (r.randi() % 4) as BulletWave2D.SpawnPlace
 				wave.target_group = TARGET_GROUP
@@ -1120,6 +1127,9 @@ func _operate_actors(inside := false) -> void:
 				wave.stagger_sec = [0.0, 0.05][r.randi() % 2]
 				wave.spawn_warning_sec = [0.0, 0.03][r.randi() % 2]
 				wave.seed = 1 + r.randi() % 1000
+				if wave.seed % 2:
+					wave.sends = BulletWave2D.SENDS_AT_RANDOM
+					wave.weights = { "Foe0": 0.0, "Foe1": 2.0 }
 				_join_cast(wave)
 				world.add_child(wave)
 			3:
@@ -1148,7 +1158,9 @@ func _operate_actors(inside := false) -> void:
 				4, 5: it.start()
 				6: it.stop()
 				7, 8: it.restart()
-				9: it.max_alive = r.randi_range(1, 6)
+				9:
+					it.max_alive = r.randi_range(1, 6)
+					it.weights[&"Foe0"] = float(it.max_alive)
 				10:
 					if it.get_child_count() > 0:
 						var foe := it.get_child(r.randi() % it.get_child_count())
@@ -1481,7 +1493,7 @@ func _operate() -> void:
 			factory.convert_all_bullets_to_pickups(pickup, Vector2(rng.randf_range(-200, 200), rng.randf_range(-200, 200)))
 		14:
 			var d: BulletVolleyData2D = datas[rng.randi() % datas.size()]
-			factory.populate_bullets_pool(VolleyPoolKey2D.make(d.transforms.size(), _shape_type(d), false, d.look != null), d, rng.randi_range(1, 3))
+			factory.populate_bullets_pool(VolleyPoolKey2D.make(d.transforms.size(), _shape_type(d), d.use_bullet_colors or not d.bullet_colors.is_empty(), d.look != null), d, rng.randi_range(1, 3))
 		15:
 			# Live edits of the shared Resources (they reach bullets in flight).
 			match rng.randi() % 4:
@@ -1926,6 +1938,7 @@ func _check(where: String) -> Array:
 
 
 func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds())) -> void:
+	var original_hdr := get_viewport().use_hdr_2d
 	rng.seed = chaos_seed
 	formation_rng.seed = chaos_seed
 	zone_rng.seed = chaos_seed
@@ -1977,6 +1990,8 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 			_operate_escort()
 		if step % 5 == 3:
 			_operate_sorting()
+		if step % 17 == 4:
+			get_viewport().use_hdr_2d = not get_viewport().use_hdr_2d
 		if step % 3 == 0:
 			_operate_weapon()
 		if step % 4 == 1:
@@ -1995,6 +2010,7 @@ func test_chaos_battlefield_never_breaks(chaos_seed: int = use_parameters(_seeds
 		if problems.size() > 0:
 			break
 	# Wind down: everything leaves, the pool comes back plain.
+	get_viewport().use_hdr_2d = original_hdr
 	factory.set_is_factory_processing_bullets(true)
 	factory.time_scale = 1.0
 	for sp in spawners:

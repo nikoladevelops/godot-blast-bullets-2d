@@ -347,6 +347,9 @@ func _configure_actors() -> void:
 	wave.repeat_delay_sec = 0.1
 	wave.health_scale_per_repeat = 1.5
 	wave.seed = seed_value
+	if features.size() > 1 and seed_value % 2: # the solo needs both positions for its hit checks
+		wave.sends = BulletWave2D.SENDS_AT_RANDOM
+		wave.weights = { "Foe0": 3.0, "Foe1": 1.0 }
 	wave.wave_cleared.connect(func(_n): _stat("waves_cleared"))
 	wave.enemy_spawned.connect(func(foe):
 		_stat("foes")
@@ -354,6 +357,7 @@ func _configure_actors() -> void:
 			_stat("bars"))
 	for i in 2:
 		var foe := BulletActor2D.new()
+		foe.name = "Foe%d" % i
 		foe.position = Vector2(0, 30 * i)
 		foe.body_radius = 14.0
 		foe.collision_layer = 64
@@ -558,6 +562,8 @@ func _configure() -> void:
 	if has("pickups"):
 		pickup = BulletPickupData2D.new()
 		pickup.magnet_delay_sec = 0.1
+		pickup.merge_group = &"mix"
+		pickup.value = 1
 		pickup.magnet_acceleration = 3000.0
 		pickup.magnet_max_speed = 1500.0
 		pickup.drag = 2.0
@@ -936,6 +942,12 @@ func _act(frame: int) -> void:
 		factory.clear_bullets_in_circle(Vector2.ZERO, 100.0)
 	if has("pickups") and frame == 36:
 		factory.convert_all_bullets_to_pickups(pickup, t1)
+		var count := factory.get_lying_pickup_count(&"mix")
+		if count > 2:
+			var combine := func(a: int, b: int) -> int: return a + b
+			var one := factory.merge_lying_pickups(&"mix", count - 1, pickup, t1, 0, combine if seed_value % 2 else Callable())
+			if one == null or one.get_pickup_data().value != 2 or factory.get_lying_pickup_count(&"mix") != count - 1:
+				_problem("merging the farthest pair changed the pickup total")
 	if has("park") and frame == 100: # the first parked volley expired at ~72
 		for v in parked:
 			if is_instance_valid(v) and v.is_parked():
