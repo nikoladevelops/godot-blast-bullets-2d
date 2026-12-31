@@ -7,17 +7,17 @@ export templates use, so a plugin built and tested with them matches the engine 
     python setup.py versions --github-output          # CI: that row as step outputs (key=value)
     python setup.py versions --readme [--check]       # rewrite (or check) the README table
 
-Every tool and workflow reads its version from here (tools/config.json's godotVersion
-picks the row): the Emscripten of web builds (tools/build.py, CI), the vendored GUT version, the macOS / iOS minimums (tools/apple_helpers.py), the
-Android NDK of Android builds (tools/scons_helpers.py, tools/ci_build.py, doctor) and the
-JDK of Android exports (CI). Sources for the Godot 4.8 toolchain:
+Every tool and workflow reads its version from here (tools/config.json's godotVersion picks
+the row): the Emscripten of web builds, the GUT of the tests, the macOS / iOS minimums
+(tools/apple_helpers.py), the Android NDK of Android builds and the JDK of Android exports (CI).
+Sources, checked at each release tag:
   emscripten        godotengine/build-containers Dockerfile.web EMSCRIPTEN_VERSION on the
                     version's branch (NOT godot's web_builds.yml: that is Godot's own CI)
   android_*, jdk    godotengine/godot platform/android/java/app/config.gradle (ndkVersion,
                     compileSdk / targetSdk, minSdk, buildTools, javaVersion)
   macos_min, ios_min  godotengine/godot platform/macos/detect.py, platform/ios/detect.py
                     (macOS: the x86_64 minimum; the linker raises the arm64 slice to 11.0)
-  gut               vendored under test_project/addons/gut
+  gut               the GUT release the test suites pass with
 A new Godot release: add its row (copy the sources above), run
 `python setup.py versions --readme` and the tool tests.
 """
@@ -42,7 +42,7 @@ if str(ROOT) not in sys.path:
 class GodotVersions:
     godot: str  # major.minor
     emscripten: str  # Emscripten of the official web export templates
-    gut: str  # the GUT release in the test project
+    gut: str  # the GUT release of the test project
     jdk: str  # Java of Godot's Android build (exports with the Gradle build need it too)
     android_ndk: str  # full NDK version (sdkmanager "ndk;<this>", godot-cpp ndk_version)
     android_ndk_release: str  # the same NDK by release name (r29), for downloads and setup-ndk
@@ -53,9 +53,12 @@ class GodotVersions:
     ios_min: str
 
 
+# ---- This project: the Godot versions it supports, oldest first. The rest of this file is the same in
+# Godot++ and in plugins that share its tools.
 ROWS: tuple[GodotVersions, ...] = (
     GodotVersions("4.8", "6.0.12", "9.7.1", "17", "29.0.14206865", "r29", 36, 24, "36.1.0", "11.0", "15.0"),
 )
+# ---- End of this project
 
 # What each column means in the README / CLI table (header, field).
 COLUMNS: tuple[tuple[str, str], ...] = (

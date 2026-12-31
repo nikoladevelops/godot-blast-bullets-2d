@@ -19,6 +19,10 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 
 from tools.godot_versions import ROWS  # noqa: E402
 
+# ---- This project: the version its Apple frameworks state (Info.plist; three numbers)
+BUNDLE_VERSION = "5.0.0"
+# ---- End of this project
+
 
 def _plist_escape(value: str) -> str:
     """Escape user-controlled strings for Info.plist XML content."""
@@ -75,11 +79,11 @@ def generate_info_plist(
     if platform == "macos":
         supported_platform = "MacOSX"
         min_key = "LSMinimumSystemVersion"
-        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT["4.8"][0])
+        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT[ROWS[0].godot][0])
     else:  # ios: an iOS framework states MinimumOSVersion (App Store validation)
         supported_platform = "iPhoneOS"
         min_key = "MinimumOSVersion"
-        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT["4.8"][1])
+        min_version = _plist_escape(min_version or APPLE_MIN_FOR_GODOT[ROWS[0].godot][1])
 
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -96,13 +100,13 @@ def generate_info_plist(
     <key>CFBundlePackageType</key>
     <string>FMWK</string>
     <key>CFBundleShortVersionString</key>
-    <string>5.0.0</string>
+    <string>{BUNDLE_VERSION}</string>
     <key>CFBundleSupportedPlatforms</key>
     <array>
         <string>{supported_platform}</string>
     </array>
     <key>CFBundleVersion</key>
-    <string>5.0.0</string>
+    <string>{BUNDLE_VERSION}</string>
     <key>{min_key}</key>
     <string>{min_version}</string>
 </dict>
