@@ -18,8 +18,16 @@ func _ready() -> void:
 		_show("GODOTPP_CHECK_FAIL " + line)
 		get_tree().quit(1)
 		return
-	for i in FRAMES:
-		await get_tree().process_frame
+	# Load only after report() so a missing library still gets a useful diagnostic.
+	if has_meta("checks"):
+		var scene := load(get_meta("checks")) as PackedScene
+		if scene == null or not await _run_checks(scene):
+			_show("GODOTPP_CHECK_FAIL runtime checks")
+			get_tree().quit(1)
+			return
+	else:
+		for i in FRAMES:
+			await get_tree().process_frame
 	print("GODOTPP_CHECK_DONE")
 	get_tree().quit(0)
 
@@ -41,3 +49,9 @@ func _call_the_plugin() -> String:
 func _show(text: String) -> void:
 	print(text)
 	($Result as Label).text = text
+
+
+func _run_checks(scene: PackedScene) -> bool:
+	var checks := scene.instantiate()
+	add_child(checks)
+	return await checks.run()

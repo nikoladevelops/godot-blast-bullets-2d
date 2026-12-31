@@ -1,7 +1,6 @@
 """Proves that Godot loads the plugin and can call into it, in the editor, in a
 game, and in exported games. It uses the load check project (tools/runtime_check/:
-a fresh, empty Godot project whose scene calls the plugin's load check, see
-src/register_types.cpp) with the plugin you built (or a release zip).
+a small project that calls the plugin and checks gameplay and rendering) with the plugin you built (or a release zip).
 
     python setup.py load-check                        # editor load + a headless game run
     python setup.py load-check --export Linux         # + export it (installed export templates) and run the export
@@ -12,7 +11,7 @@ src/register_types.cpp) with the plugin you built (or a release zip).
     python setup.py load-check --verify logcat.txt    # check a log captured elsewhere (Android, iOS, a browser)
 
 A check fails on: no "Plugin successfully loaded on" line, the game's own
-GODOTPP_CHECK_FAIL line, a missing GODOTPP_CHECK_DONE line (the game did not run
+GODOTPP_CHECK_FAIL line, a missing or failed gameplay check, a missing GODOTPP_CHECK_DONE line (the game did not run
 to its clean exit), any ERROR / WARNING / SCRIPT ERROR line, a crash backtrace,
 leaked objects, a nonzero exit code or a timeout. Presets (export_presets.cfg of
 the project): Linux, "Linux arm64", "Linux x86_32", "Linux arm32", Windows,
@@ -61,6 +60,7 @@ OK = "GODOTPP_CHECK_OK"
 FAIL = "GODOTPP_CHECK_FAIL"
 DONE = "GODOTPP_CHECK_DONE"
 FLAG = "--godotpp-load-check"
+CHECKS = ["HIT", "MISS", "PATTERN", "LASER", "STATUS", "POOL", "SIGNAL", "RESOURCE", "DRAW"]
 
 # Lines that mean something went wrong, whatever the platform prints around them.
 BAD_LINE = re.compile(
@@ -129,7 +129,12 @@ def without_software_gpu_limits(lines: list[str]) -> list[str]:
 
 
 def problems(
-    output: str, exit_code: int | None = 0, *, need_game: bool = True, allow: list[str] | None = None
+    output: str,
+    exit_code: int | None = 0,
+    *,
+    need_game: bool = True,
+    require_draw: bool = False,
+    allow: list[str] | None = None,
 ) -> list[str]:
     """Everything that says the plugin did not load and run cleanly in this output.
 
@@ -143,9 +148,21 @@ def problems(
     if need_game:
         fails = [line.strip() for line in lines if FAIL in line]
         found += [f"the game reported: {line}" for line in fails]
-        if not fails and not any(OK in line for line in lines):
+        if not fails and not any(f"{OK} {LOADED}" in line for line in lines):
             found.append(f"no {OK} line: the load check scene never ran")
-        if not any(DONE in line for line in lines):
+        # Browser and logcat prepend their own fields. Only the game prints these
+        # records at the end of a line (a browser timeout also mentions DONE).
+        for name in CHECKS:
+            marker = f"GODOTPP_CHECK_{name}"
+            records = [line.partition(marker)[2].strip() for line in lines if marker in line]
+            if not records:
+                found.append(f"missing {marker}")
+            for result in records:
+                if name == "DRAW" and result == "skipped (headless)" and not require_draw:
+                    continue
+                if not result.startswith("ok "):
+                    found.append(f"{marker}: {result}")
+        if not any(line.rstrip().endswith(DONE) for line in lines):
             found.append(f"no {DONE} line: the game did not run its frames to a clean exit")
     for line in without_software_gpu_limits(lines):
         if BAD_LINE.search(line) and not any(p.search(line) for p in BENIGN + extra):
@@ -159,7 +176,7 @@ def report(name: str, output: str, found: list[str]) -> bool:
     print(f"\n=== {name}")
     shown: set[str] = set()
     for line in output.splitlines():
-        if (LOADED in line or OK in line or FAIL in line) and line.strip() not in shown:
+        if (LOADED in line or "GODOTPP_CHECK_" in line) and line.strip() not in shown:
             shown.add(line.strip())
             print(f"  {line.strip()}")
     if found:
@@ -640,7 +657,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.verify:
         text = args.verify.read_text(encoding="utf-8", errors="replace")
-        return 0 if report(str(args.verify), text, problems(text, None, allow=args.allow)) else 1
+        return (
+            0
+            if report(str(args.verify), text, problems(text, None, require_draw=args.windowed, allow=args.allow))
+            else 1
+        )
 
     godot = godot_binary(args.godot)
     if shutil.which(godot) is None and not Path(godot).exists():
@@ -678,7 +699,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         ok = report("editor load", output, problems(output, code, need_game=False, allow=args.allow)) and ok
         code, output = run([godot, *headless, "--path", str(project), "--", FLAG], args.timeout, args.verbose, env)
-        ok = report("game run", output, problems(output, code, allow=args.allow)) and ok
+        ok = report("game run", output, problems(output, code, require_draw=args.windowed, allow=args.allow)) and ok
 
     for preset in args.export if ok else []:
         export_env = android_environment(godot, args.work.resolve(), env) if preset == "Android" else env
@@ -697,7 +718,11 @@ def main(argv: list[str] | None = None) -> int:
                     if args.browser:
                         text = browser_output(url, args.timeout)
                         ok = (
-                            report(f"{preset} in headless Chromium", text, problems(text, None, allow=args.allow))
+                            report(
+                                f"{preset} in headless Chromium",
+                                text,
+                                problems(text, None, require_draw=True, allow=args.allow),
+                            )
                             and ok
                         )
                     else:
@@ -719,7 +744,7 @@ def main(argv: list[str] | None = None) -> int:
             adb = sdk_adb or shutil.which("adb") or ""
             if adb and adb_devices(adb, 180 if args.export_only else 0):
                 text, setup = android_output(adb, out, args.timeout, args.verbose, abi)
-                found = setup or problems(text, None, allow=args.allow)
+                found = setup or problems(text, None, require_draw=True, allow=args.allow)
                 ok = report("Android game on the connected device", text, found) and ok
             else:
                 print("  (no Android device or emulator connected: adb devices lists none; CI runs it in an emulator)")
@@ -735,11 +760,16 @@ def main(argv: list[str] | None = None) -> int:
             continue
         exe = exported_binary(out, preset)
         code, output = run([str(exe), *headless, "--", FLAG], args.timeout, args.verbose, env)
-        ok = report(f"exported {preset} game", output, problems(output, code, allow=args.allow)) and ok
+        ok = (
+            report(
+                f"exported {preset} game", output, problems(output, code, require_draw=args.windowed, allow=args.allow)
+            )
+            and ok
+        )
         if preset == "macOS" and args.macos_x86_64:
             cmd = ["arch", "-x86_64", str(exe), *headless, "--", FLAG]
             code, output = run(cmd, args.timeout, args.verbose, env)
-            found = problems(output, code, allow=args.allow)
+            found = problems(output, code, require_draw=args.windowed, allow=args.allow)
             if "x86_64" not in "".join(line for line in output.splitlines() if LOADED in line):
                 found.append("the x86_64 run did not report x86_64 (is Rosetta installed?)")
             ok = report("exported macOS game, x86_64 slice (Rosetta)", output, found) and ok

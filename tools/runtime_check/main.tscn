@@ -1,23 +1,77 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://b71vhwfpgcgio"]
 
-[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="Script" path="res://checks.gd" id="1"]
 
-[node name="Main" type="Control"]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[sub_resource type="Gradient" id="Pink"]
+colors = PackedColorArray(1, 0, 1, 1, 1, 0, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="Dot"]
+gradient = SubResource("Pink")
+width = 16
+height = 16
+
+[sub_resource type="BulletSpeedData2D" id="Speed"]
+speed = 600.0
+max_speed = 600.0
+
+[sub_resource type="CircleShape2D" id="Circle"]
+radius = 4.0
+
+[sub_resource type="BulletStatus2D" id="Mark"]
+status_name = &"marked"
+duration_sec = 2.0
+
+[sub_resource type="BulletVolleyData2D" id="Pair"]
+texture = SubResource("Dot")
+transforms = Array[Transform2D]([Transform2D(1, 0, 0, 1, 40, 60), Transform2D(1, 0, 0, 1, 40, 100)])
+shared_bullet_speed_data = SubResource("Speed")
+collision_shape = SubResource("Circle")
+collision_mask = 8
+damage = 3.0
+hit_statuses = Array[BulletStatus2D]([SubResource("Mark")])
+
+[sub_resource type="LaserData2D" id="Beam"]
+charge_sec = 0.0
+grow_sec = 0.0
+active_sec = 1.0
+length = 200.0
+hit_interval_sec = 1.0
+collision_mask = 4
+damage = 2.0
+
+[sub_resource type="BulletVolleyData2D" id="Fan"]
+texture = SubResource("Dot")
+collision_mask = 0
+
+[node name="Checks" type="Node2D"]
 script = ExtResource("1")
+pair = SubResource("Pair")
+beam = SubResource("Beam")
 
-[node name="Result" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-horizontal_alignment = 1
-vertical_alignment = 1
-autowrap_mode = 3
+[node name="Factory" type="BulletFactory2D" parent="."]
+
+[node name="Target" type="BulletHurtbox2D" parent="."]
+position = Vector2(140, 60)
+collision_layer = 8
+hit_radius = 10.0
+max_health = 10.0
+
+[node name="LaserTarget" type="BulletHurtbox2D" parent="."]
+position = Vector2(140, 240)
+collision_layer = 4
+max_health = 10.0
+
+[node name="Gun" type="BulletSpawner2D" parent="."]
+position = Vector2(420, 270)
+bullet_factory_path = NodePath("../Factory")
+spawn_data = SubResource("Fan")
+pattern_source = 4
+helper_bullets_amount = 3
+helper_fan_spread = 1.5707964
+shoot_initial_delay_sec = 0.09
+process_callback = 1
+
+[connection signal="area_entered" from="Factory" to="." method="_on_hit"]
+[connection signal="laser_hit" from="Factory" to="." method="_on_laser"]
+[connection signal="damaged" from="Target" to="." method="_on_damage"]
+[connection signal="volley_fired" from="Gun" to="." method="_on_fired"]
