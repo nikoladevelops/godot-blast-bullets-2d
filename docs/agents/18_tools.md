@@ -10,9 +10,7 @@
   pins 7d69bf21 (4.8-stable). When changing the target, update the API file and
   version in `tools/config.json`, the manifest minimum, the setup menu floor,
   the CI version selector and `tools/godot_versions.py`. Regenerate the build
-  profile against the selected API. Keep `TextServer` in the profile even
-  when the scanner omits it. Its enums are needed for `Font.draw_string`
-  and `Font.get_string_size`. Run `python3 setup.py versions --readme`.
+  profile against the selected API (`edit_build_profile.py --update`). Run `python3 setup.py versions --readme`.
 - `godot_versions.py` supplies Web Emscripten, Android NDK, SDK, build-tools,
   JDK, Apple minimums and GUT versions. `compile_web_build.py` requires the
   exact Emscripten used by the official templates (6.0.12 for 4.8).
@@ -26,6 +24,9 @@
   and `GODOTPP_COMPILER=gcc` use the platform's compiler; nothing installed = as before. `.build_stamp` names the
   compiler; `run_benchmarks.py --gate / --update-baseline` refuse a Clang library (it is 10 to 25 % faster).
   `compile_commands.json` always lists the plain GCC commands.
+- `edit_build_profile.py --check / --update`: the selected profile lists the classes `src/` and godot-cpp include, their
+  bases, and the classes in the signature of every method the code calls (godot-cpp drops a method when one is missing:
+  `Font.draw_string` needs `TextServer`). "No member named ..." after a new call: `--update`.
 - Shared cache: every checkout of a computer uses one SCons cache (`~/.cache/godotpp-scons`, 6 GB, the longest unused go
   first; `GODOTPP_CACHE=off`, `GODOTPP_CACHE_GB`). Objects are found by content, never by time or folder: another
   branch, target, profile or checkout seen before is retrieved. Nothing changed at all = no SCons start (0.1 s,

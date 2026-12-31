@@ -4,6 +4,7 @@ extends BlastTest
 ## target it did not touch at its old pose is placed at the first point that
 ## touches it; the next physics step reports the hit (or bounce) through the
 ## normal pipeline. Off by default: off, a fast bullet can skip a thin target.
+## own process: long
 
 const FAST := 6000.0 # 100 px per 1/60 s tick
 

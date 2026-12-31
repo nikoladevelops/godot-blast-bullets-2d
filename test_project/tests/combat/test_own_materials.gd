@@ -12,6 +12,7 @@ var _deaf: Shader
 
 
 func before_all() -> void:
+	super()
 	_calling = Shader.new()
 	_calling.code = "shader_type canvas_item;\n#include \"%s\"\ninstance uniform float heat = 1.0;\nuniform float mine = 0.5;\nvoid fragment() {\n\tCOLOR.rgb *= mine * heat;\n\tCOLOR = bb_status(COLOR, UV);\n}\n" % INCLUDE
 	_deaf = Shader.new()
@@ -19,6 +20,7 @@ func before_all() -> void:
 
 
 func after_all() -> void:
+	super()
 	_calling = null
 	_deaf = null
 

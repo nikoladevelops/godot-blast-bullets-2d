@@ -5,6 +5,7 @@ extends BlastTest
 ## and every MixLedger rule, drawn pose, book and pool check holds. A failure
 ## names its mix; rerun it alone with MIX_ONLY=<seed>:<index>, soak with
 ## MIX_SEEDS=<n>, bisect with MIX_SKIP=<feature,...>.
+## own process: long
 
 
 func test_mix(mix: Array = use_parameters(FeatureMix.slice(0, 3))) -> void:

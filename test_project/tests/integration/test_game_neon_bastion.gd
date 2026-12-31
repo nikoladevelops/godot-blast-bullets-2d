@@ -4,6 +4,7 @@ extends BlastTest
 ## missiles that split, a tracking laser, shells that burst, orbiting orbs),
 ## the economy holds (build, upgrade, sell, refusals), waves run to victory
 ## and to defeat, and a sold tower takes its bullets and beams along.
+## own process: long
 
 const SCENE := "res://examples/games/neon_bastion/neon_bastion.tscn"
 const BRUTE := preload("res://examples/games/neon_bastion/creeps/brute.tscn")

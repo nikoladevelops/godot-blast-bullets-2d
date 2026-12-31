@@ -3,6 +3,7 @@ extends BlastTest
 ## statuses run on whoever has them: damage in exact portions, stacking, one
 ## ending another, immunity, healing, fading. Carried here by BulletHurtbox2D
 ## and by a plain node (BulletFactory2D.give_status).
+## own process: changes the tick rate, and Godot's frame timing keeps a remainder of it
 
 const TICK := 1.0 / 60.0
 

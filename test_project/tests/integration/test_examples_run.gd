@@ -5,6 +5,7 @@ extends BlastTest
 ## its own in the main world). The examples with a lesson to prove are also
 ## played: the weapons, the one-handler fight, the bomb, the phases, the fuel,
 ## the launcher, the sound keys.
+## own process: long
 
 const EXAMPLES_DIR := "res://examples"
 

@@ -3,6 +3,7 @@ extends BlastTest
 ## ticks a second (distances, turns, clocks, streams, hits), and with physics
 ## interpolation everything the plugin draws moves by an even step per frame,
 ## however the two rates divide. Frames come at 60 a second here.
+## own process: changes the tick rate, and Godot's frame timing keeps a remainder of it
 
 const RATES := [20, 30, 50, 60, 100, 144, 240]
 const SPEED := 600.0

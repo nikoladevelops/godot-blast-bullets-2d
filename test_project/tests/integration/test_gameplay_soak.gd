@@ -18,6 +18,7 @@ extends BlastTest
 ##
 ## SOAK_MINUTES=<n>: n minutes (3 cycles of 20 s each); 0 / unset = the
 ## compact CI run (3 cycles = 1 minute). SOAK_SEED=<n> picks the seed.
+## own process: long
 
 const ARENA := Rect2(0, 0, 1152, 648)
 const PLAYER_BITS := 2 # player hurtbox layer value (layer number 2)

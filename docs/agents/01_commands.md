@@ -3,8 +3,9 @@
 ```sh
 GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # build (exit 1 = failed; never raw scons). Fast build + shared cache: section 18, "Build"
 GODOTPP_COMPILER=gcc GODOTPP_NONINTERACTIVE=1 python3 tools/compile_debug_build.py   # the shipped compiler (benchmarks against the baseline, last gates)
+python3 tools/edit_build_profile.py --check | --update           # the build profile = the classes the code needs (after a new godot_cpp include)
 python3 tools/check_stale_builds.py                              # after a change of the build itself: no object may stay stale (~1 min)
-python3 tools/run_tests.py                                       # 326 files / 3983 tests, ~60 s, leak-checked
+python3 tools/run_tests.py                                       # every suite, ~25 s alone, leak-checked (--isolated: one process per file, ~50 s)
 python3 tools/run_release_tests.py [--no-build] [run_tests args]  # the suites against the RELEASE (LTO) library a game ships (~2 min build)
 python3 tools/compile_web_build.py [--threads yes|no] [--debug]     # bin/web/ with the Emscripten of the target Godot's web templates (finds ~/emsdk)
 python3 tools/export_test_project.py                              # releases/<name>.zip -> releases/<name>_test_project.zip (CI does it too)

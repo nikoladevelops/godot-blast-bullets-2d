@@ -6,6 +6,7 @@ extends BlastTest
 ## dragging the slider across the range hung the editor). Contract: when the
 ## margin exceeds the largest clearance any interior point has, the answer
 ## is the same "no room" error, immediately; margins that fit are untouched.
+## own process: long
 
 const FILL_INSIDE := 2 # BulletPatterns2D.OUTLINE_FILL_INSIDE
 const CIRCLE := 25

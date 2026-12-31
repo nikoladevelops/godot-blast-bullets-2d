@@ -2,6 +2,7 @@ extends BlastTest
 ## BulletTurret2D's eyes and neck: whom it picks (every Pick, range, arc, walls,
 ## focus, who left or died), how it turns (speed, arc, any parent) and how it
 ## leads a moving target.
+## own process: changes the tick rate, and Godot's frame timing keeps a remainder of it
 
 
 func _angle_error(turret: BulletTurret2D, at: Vector2) -> float:

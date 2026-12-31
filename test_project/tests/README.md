@@ -2,7 +2,7 @@
 
 Every file under `tests/` is a GUT suite extending `BlastTest`
 (`tests/common/blast_test.gd`): `python3 tools/run_tests.py` runs each file in
-its own headless Godot process. GUT runs in strict mode — any `push_error` /
+headless Godot processes (small files share one, see `docs/agents/07_test_harness.md`). GUT runs in strict mode — any `push_error` /
 engine error the test did not declare fails it — and `BlastTest.after_each`
 asserts a dangling-free factory plus zero new orphans after every test.
 

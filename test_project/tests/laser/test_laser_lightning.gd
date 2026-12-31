@@ -8,6 +8,7 @@ extends BlastTest
 ## as presets that mix freely, textures are ready-made or the user's own. Edits
 ## reach lasers in flight, a pooled laser keeps nothing, and no setting hands
 ## the renderer a broken vertex (LIGHTNING_SEEDS=<n> soaks).
+## own process: long
 
 const DT := 0.0625 # exact binary ticks
 

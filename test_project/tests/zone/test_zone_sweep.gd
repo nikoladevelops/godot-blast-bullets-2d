@@ -4,6 +4,7 @@ extends BlastTest
 ## bullets whose path touches it (checked against the same motion sampled in
 ## tiny steps). Teleports are jumps, not ways. ZONE_SEEDS=<n> soaks from seed
 ## ZONE_FROM.
+## own process: long
 
 const STEP := 1.0 / 60.0
 const SAMPLES := 400

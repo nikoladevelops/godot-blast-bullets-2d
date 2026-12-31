@@ -9,6 +9,7 @@ extends BlastTest
 ## signal names. The contract: nothing touches freed memory afterwards
 ## (tools/run_sanitizer_tests.py runs this under AddressSanitizer), nothing
 ## hangs or prints an error, and a survivor keeps working.
+## own process: changes the tick rate, and Godot's frame timing keeps a remainder of it
 
 const VICTIMS := ["volley", "factory"]
 

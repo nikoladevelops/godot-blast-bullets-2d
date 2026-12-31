@@ -6,6 +6,7 @@ extends BlastTest
 ## editor's help). Every documented method, member, signal and constant has
 ## a description. Reads the XML files next to the test project, so it runs
 ## wherever the repository is checked out.
+## own process: long
 
 const LINK := "\\[(method|member|signal|constant|enum) ([A-Za-z0-9_@]+)(?:\\.([A-Za-z0-9_]+))?\\]"
 # Godot's own documentation links these; ClassDB does not list them.

@@ -7,8 +7,11 @@ python3 tools/run_tests.py                  # every suite, leak-checked
 python3 tools/run_tests.py --suite volley    # substring/glob filter (repeatable)
 python3 tools/run_tests.py --changed-only    # files plausibly affected by uncommitted changes
 python3 tools/run_tests.py --fail-fast       # stop scheduling after the first red file
+python3 tools/run_tests.py --isolated        # one process per file: the last gate (always so in CI)
+python3 tools/run_tests.py --suite a --suite b --together  # these files in ONE process, no second try
+python3 tools/run_tests.py --mix 7           # other files share a process than usual: finds leftovers (a few numbers before a merge)
 python3 tools/run_tests.py --list            # discover without running
-python3 tools/run_tests.py --self-test       # canaries must report PASS (the harness can go green) + FAIL + LEAK + strict mismatch
+python3 tools/run_tests.py --self-test       # canaries: PASS, FAIL, LEAK, strict mismatch; planted in a group: also crash, hang, parse error, no test, leftovers
 python3 tools/run_tests.py --no-leaks        # faster, NOT green (skips the leak gate)
 python3 tools/run_tests.py --report          # + test_project/test_results/summary.json (slowest first)
 python3 tools/run_tests.py --full            # every failure message unclipped (all failing parameters)
@@ -18,6 +21,17 @@ python3 tools/lint_tests.py                  # static test lint (run first by th
 
 - Time is SIMULATED (`--fixed-fps 60`): every frame advances exactly 1/60 s
   as fast as the CPU allows. Frame-counted tests behave like real time.
+- Small files share a process (about 7; the group follows from the path alone, never from a time;
+  `## own process: <why>` below `extends` keeps a file apart, a long one too; runs of no more files than jobs need no groups). A group that is not perfectly clean counts for
+  nothing: its files run again one by one and THAT verdict stands. All clean alone = still red,
+  `TOGETHER`: a file leaves something behind (a meta, a setting, a static) another one stumbles
+  over. Fix the leftover (`BlastTest.before_all` resets interpolation, pause and time scale); only when it is
+  Godot's own (a changed tick rate leaves a remainder in its frame timing) keep the file apart.
+- A long file with a list of seeds runs in parts: `## run parts: 3 CHAOS_SEEDS DEFAULT_SEEDS`
+  gives three processes a third of the constant each through that environment variable (not with
+  `--isolated`, not when you set the variable yourself).
+- The assert count may differ between two runs only in `integration/test_first_game.gd` (it plays an
+  unseeded game); the test count never.
 - A file is green only when ALL hold: exit 0, GUT JUnit with 0 failures
   (missing report = CRASH, never PASS), no leaks in the `--verbose` exit
   report, no `SCRIPT ERROR`, no `godot-cpp/src/core/class_db.cpp` error.

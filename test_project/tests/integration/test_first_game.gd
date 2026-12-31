@@ -2,6 +2,7 @@ extends BlastTest
 ## The game of QUICKSTART.md, "Your first game": built here node by node with
 ## exactly its steps and values, then played. examples/00_first_game is the
 ## same game with pictures. A step that changes there changes here.
+## own process: long
 
 const SCENE := "res://examples/00_first_game/00_first_game.tscn"
 ## What the example adds to the steps: how things look.

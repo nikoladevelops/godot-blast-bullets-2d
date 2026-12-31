@@ -1,6 +1,7 @@
 extends BlastTest
 ## BulletWave2D: when its children come, where, how many at once, and that
 ## copies are whole. Every tick is 1/60 s.
+## own process: changes the tick rate, and Godot's frame timing keeps a remainder of it
 
 const TICK := 1.0 / 60.0
 

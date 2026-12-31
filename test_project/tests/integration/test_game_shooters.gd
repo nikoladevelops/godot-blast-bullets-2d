@@ -6,6 +6,7 @@ extends BlastTest
 ## without an error or a warning (emitter bullets, flocks and lasers
 ## included), lives run out to a game over, the last boss wins, power-ups
 ## upgrade the weapon spawners, and a restart starts clean.
+## own process: long
 
 const STARFALL := "res://examples/games/starfall/starfall.tscn"
 const RUNNER := "res://examples/games/void_runner/void_runner.tscn"

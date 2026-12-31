@@ -5,6 +5,7 @@ extends BlastTest
 ## factory and a plain one, given the same bullets in the same world, report
 ## the same hits in the same frames and in the same order, wherever a target
 ## comes from (it walks in, jumps in or just appeared).
+## own process: long
 
 const LOG_SIGNALS := ["area_entered", "body_entered", "bounce_area_entered", "bounce_body_entered"]
 

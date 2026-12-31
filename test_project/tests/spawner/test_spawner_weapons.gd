@@ -4,6 +4,7 @@ extends BlastTest
 ## a list of ordinary settings that shoots, looks like something and hits. A
 ## change of weapon leaves nothing of the last one behind, keeps what the game
 ## wired up (masks, targets, custom data) and can be taken back.
+## own process: long
 
 const TARGETS := &"weapon_targets"
 

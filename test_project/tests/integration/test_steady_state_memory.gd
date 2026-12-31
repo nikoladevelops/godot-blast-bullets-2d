@@ -5,6 +5,7 @@ extends BlastTest
 ## found by benchmarks: a short per-bullet array warned on EVERY spawn and
 ## (under GUT) kept one tracked-error object per line alive. Config warnings
 ## now fire once per (resource, warning, sizes) via WarnOnce2D.
+## own process: long
 
 func _objs() -> int:
 	return int(Performance.get_monitor(Performance.OBJECT_COUNT))

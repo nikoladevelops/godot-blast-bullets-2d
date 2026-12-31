@@ -8,6 +8,7 @@ extends BlastTest
 ## trail layer, its attachment and a sweeping, following laser are checked
 ## against poses recorded after each tick; get_bullet_drawn_transform reports
 ## what the MultiMesh holds, also while the factory is paused.
+## own process: changes the tick rate, and Godot's frame timing keeps a remainder of it
 
 const FRAMES := 90
 

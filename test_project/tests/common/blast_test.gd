@@ -31,6 +31,10 @@ var check_factory_after := true
 ## mismatch push_errors (strict mode fails the test). So every spawner test
 ## doubles as a cache-parity test.
 func before_all() -> void:
+	# Files share a process (tools/run_tests.py): each starts from the project's own settings.
+	get_tree().physics_interpolation = false
+	get_tree().paused = false
+	Engine.time_scale = 1.0
 	BulletSpawner2D.debug_set_pattern_cache_verify(true)
 
 

@@ -29,6 +29,10 @@ extends BlastTest
 ## _operate ids and CHAOS_SKIP_HANDLERS=1 keeps the handlers passive (to
 ## bisect a failure) (tools/run_sanitizer_tests.py runs it
 ## under AddressSanitizer: a write into freed memory passes every assert).
+## run parts: 3 CHAOS_SEEDS DEFAULT_SEEDS
+## (tools/run_tests.py runs a third of the seeds in each of three processes
+## at once; --isolated and a CHAOS_SEEDS of your own run them all in one)
+## own process: long
 
 const DEFAULT_SEEDS := [1, 2, 3, 4, 5, 6]
 const STEPS := 240

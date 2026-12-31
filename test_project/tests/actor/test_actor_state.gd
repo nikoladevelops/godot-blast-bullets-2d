@@ -1,5 +1,6 @@
 extends BlastTest
 ## Positions are in world pixels. Paths are relative to the state.
+## own process: long
 
 
 func _moving(mode: ActorState2D.Move) -> BulletActor2D:

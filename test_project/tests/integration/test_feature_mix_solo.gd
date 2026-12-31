@@ -5,6 +5,7 @@ extends BlastTest
 ## every bullet leaves and every volley is pooled, parked or freed, and a
 ## second run on the warm pool allocates nothing new and ends every bullet
 ## the same way.
+## own process: long
 
 
 func _solos() -> Array:

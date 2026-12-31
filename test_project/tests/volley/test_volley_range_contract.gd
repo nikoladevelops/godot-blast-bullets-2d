@@ -3,6 +3,7 @@ extends BlastTest
 ## so new range APIs are covered automatically): the default (0, -1) covers
 ## the whole volley, -1 as the end means "through the last bullet", and an
 ## out-of-range or inverted range fails loud and applies nothing.
+## own process: long
 
 
 func _range_methods(v: Object) -> Array:
@@ -43,13 +44,13 @@ func test_every_range_method_rejects_out_of_range() -> void:
 	var methods := _range_methods(v)
 	assert_gt(methods.size(), 20, "found the all_bullets_* range APIs (%d)" % methods.size())
 	var changed: Array = []
+	var before := _fingerprint(v)
 	for m in methods:
 		var args: Array = m["args"]
 		var call_args: Array = []
 		for i in args.size() - 2:
 			call_args.append(_arg_for(args[i]))
 		for bad in [[99, 99], [-5, 2], [0, 99], [3, 1]]:
-			var before := _fingerprint(v)
 			v.callv(m["name"], call_args + bad)
 			var hits := 0
 			var others: Array = []
@@ -63,8 +64,11 @@ func test_every_range_method_rejects_out_of_range() -> void:
 					others.append(err.code)
 			assert_eq(hits, 1, "%s%s fails loud exactly once" % [m["name"], bad])
 			assert_eq(others, [], "%s%s reports nothing else" % [m["name"], bad])
-			if _fingerprint(v) != before:
+			# Nothing runs between two calls: the state after one is the state before the next.
+			var after := _fingerprint(v)
+			if after != before:
 				changed.append("%s%s" % [m["name"], bad])
+			before = after
 	assert_eq(changed, [], "a rejected range applies nothing")
 
 
@@ -72,16 +76,28 @@ func test_every_range_method_rejects_out_of_range() -> void:
 ## only a bullet index, plus the volley-wide range getters).
 func _fingerprint(v: BulletVolley2D) -> String:
 	var parts: Array = []
-	for m in v.get_method_list():
-		var n := str(m["name"])
-		var args: Array = m["args"]
-		if args.size() == 1 and str(args[0]["name"]) == "bullet_index" and (n.begins_with("get_") or n.begins_with("bullet_get_") or n.begins_with("has_") or n.begins_with("bullet_check_") or n.begins_with("bullet_homing_check_") or n.begins_with("is_bullet_")):
-			for i in v.get_amount_bullets():
-				parts.append([n, i, v.call(n, i)])
+	if _state_getters.is_empty():
+		_state_getters = _find_state_getters(v)
+	for n in _state_getters:
+		for i in v.get_amount_bullets():
+			parts.append([n, i, v.call(n, i)])
 	parts.sort()
 	for err in get_errors():
 		err.handled = true # a getter's own refusal is not this contract
 	return var_to_str(parts)
+
+
+var _state_getters: Array[String] = []
+
+
+func _find_state_getters(v: BulletVolley2D) -> Array[String]:
+	var found: Array[String] = []
+	for m in v.get_method_list():
+		var n := str(m["name"])
+		var args: Array = m["args"]
+		if args.size() == 1 and str(args[0]["name"]) == "bullet_index" and (n.begins_with("get_") or n.begins_with("bullet_get_") or n.begins_with("has_") or n.begins_with("bullet_check_") or n.begins_with("bullet_homing_check_") or n.begins_with("is_bullet_")):
+			found.append(n)
+	return found
 
 
 ## Every all_bullets_* method names its range arguments the same way, so the

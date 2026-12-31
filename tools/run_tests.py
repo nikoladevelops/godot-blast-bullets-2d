@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Headless GUT test runner for BlastBullets2D (leak-checked).
 
-Every test file runs in its own headless Godot process, in parallel:
+Test files run in headless Godot processes, in parallel (the longest of the last run first):
 
     godot --headless --verbose --fixed-fps 60 --path test_project \\
           -s tests/common/gut_runner.gd -gconfig= -gtest=<file> -gexit \\
           -gjunit_xml_file=<tmp>
+
+Small files share a process, about seven each: starting Godot and GUT costs more than most
+files do. Which files meet depends on their paths alone, so every run mixes them alike
+("## own process: <why>" in a file keeps it apart). A group
+that is not perfectly clean (a failure, a leak, a crash, a hang, a file GUT left out) counts
+for nothing: its files run again one by one, and that verdict stands, with the right name. When
+all of them are clean alone the run is still red (TOGETHER): something leaks from file to file.
+--isolated gives every file its own process, as CI and the last gates do.
 
 (no -d: the local debugger would block on stdin at the first script error;
 --fixed-fps 60: simulated time, frame-identical and ~10x faster.)
@@ -27,7 +35,10 @@ Usage:
     python3 tools/run_tests.py --suite volley  # substring/glob filter (repeatable)
     python3 tools/run_tests.py --list          # discover only
     python3 tools/run_tests.py --changed-only  # files plausibly affected by uncommitted changes
-    python3 tools/run_tests.py --jobs 4        # parallel processes (default: CPU count)
+    python3 tools/run_tests.py --jobs 4        # parallel processes (default: 3/4 of the CPU threads, as fast as all; $BLAST_JOBS)
+    python3 tools/run_tests.py --isolated      # one process per file (the last gate; always so in CI)
+    python3 tools/run_tests.py --suite a --suite b --together  # all these files in ONE process, no second try
+    python3 tools/run_tests.py --mix 7         # other files meet than usual (finds what a file leaves behind)
     python3 tools/run_tests.py --fail-fast     # stop scheduling after the first red file
     python3 tools/run_tests.py --no-leaks      # skip --verbose leak checking (faster, not "green")
     python3 tools/run_tests.py --verbose       # print full output of red files
@@ -47,11 +58,13 @@ import fnmatch
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+import zlib
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.join(REPO_ROOT, "test_project")
@@ -168,8 +181,19 @@ def newest_mtime(root, exts):
 BUILD_STAMP = os.path.join(ADDON_BIN_DIR, ".build_stamp")
 
 
+def newest_library_mtime(root):
+    """The newest built library. The one inside a macOS / iOS framework has no extension: it is
+    named like its folder (libx.framework/libx, or libx.framework/Versions/A/libx)."""
+    newest = newest_mtime(root, (".so", ".dll", ".dylib"))
+    for dirpath, _, files in os.walk(root):
+        parts = [d for d in dirpath.split(os.sep) if d.endswith(".framework")]
+        if parts and parts[-1][:-len(".framework")] in files:
+            newest = max(newest, os.path.getmtime(os.path.join(dirpath, parts[-1][:-len(".framework")])))
+    return newest
+
+
 def stale_binary_reason():
-    built = newest_mtime(ADDON_BIN_DIR, (".so", ".dll", ".dylib"))
+    built = newest_library_mtime(ADDON_BIN_DIR)
     if built == 0.0:
         return "no compiled extension found in test_project/addons/blastbullets2d/bin"
     # The build tools stamp every SUCCESSFUL build: a source newer than the
@@ -221,26 +245,34 @@ DETAIL_LIMIT = 400
 
 
 def parse_junit(path):
-    """-> (tests, failures, [(test_name, message)]) or None when missing/unreadable."""
+    """-> {test file: {"tests", "asserts", "failures", "seconds", "details": [(test, message)]}},
+    or None when missing/unreadable."""
     try:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError):
         return None
-    tests = failures = 0
-    details = []
-    for case in root.iter("testcase"):
-        tests += 1
-        # Parameterized tests record one <failure> per failing parameter.
-        nodes = case.findall("failure") + case.findall("error")
-        if nodes or case.get("status") == "fail":
-            failures += 1
-            texts = [(n.text or n.get("message") or "failed").strip() for n in nodes] or ["failed"]
-            flat = " | ".join(" ".join(t.split()) for t in texts)
-            details.append((case.get("name", "?"), flat if DETAIL_LIMIT is None else flat[:DETAIL_LIMIT]))
-    return tests, failures, details
+    found = {}
+    for suite in root.iter("testsuite"):
+        # An inner class is its own suite: "tests/x/test_y.gd.Inner".
+        name = suite.get("name", "")
+        name = name[:name.index(".gd") + 3] if ".gd" in name else name
+        row = found.setdefault(name, {"tests": 0, "asserts": 0, "failures": 0, "seconds": 0.0, "details": []})
+        for case in suite.iter("testcase"):
+            row["tests"] += 1
+            row["asserts"] += int(case.get("assertions") or 0)
+            row["seconds"] += float(case.get("time") or 0)
+            # Parameterized tests record one <failure> per failing parameter.
+            nodes = case.findall("failure") + case.findall("error")
+            if nodes or case.get("status") == "fail":
+                row["failures"] += 1
+                texts = [(n.text or n.get("message") or "failed").strip() for n in nodes] or ["failed"]
+                flat = " | ".join(" ".join(t.split()) for t in texts)
+                row["details"].append((case.get("name", "?"), flat if DETAIL_LIMIT is None else flat[:DETAIL_LIMIT]))
+    return found
 
 
-def run_file(godot, test, timeout, check_leaks, fixed_fps=60):
+def run_godot(godot, tests, timeout, check_leaks, fixed_fps, settings=None):
+    """Runs `tests` in one Godot -> (output, exit code or None after a timeout, junit rows or None, seconds)."""
     with tempfile.TemporaryDirectory(prefix="blast_gut_") as tmp:
         junit = os.path.join(tmp, "results.xml")
         cmd = [godot, "--headless"]
@@ -253,76 +285,241 @@ def run_file(godot, test, timeout, check_leaks, fixed_fps=60):
             cmd += ["--fixed-fps", str(fixed_fps)]
         # No "-d": the local debugger would stop on the first script error
         # and wait for stdin forever (a hang, not a failure).
-        cmd += ["--path", PROJECT, "-s", GUT_CLI, "-gconfig=", f"-gtest=res://{test}",
+        cmd += ["--path", PROJECT, "-s", GUT_CLI, "-gconfig=", "-gtest=" + ",".join(f"res://{t}" for t in tests),
                 "-gexit", "-gdisable_colors", f"-gjunit_xml_file={junit}"]
         start = time.monotonic()
         try:
             proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True,
-                                  errors="replace", timeout=timeout)
+                                  errors="replace", timeout=timeout, env={**os.environ, **(settings or {})})
             output, code = proc.stdout + proc.stderr, proc.returncode
         except subprocess.TimeoutExpired as exc:
             out = (exc.stdout or b"") + (exc.stderr or b"")
-            output = out.decode("utf-8", "replace") if isinstance(out, bytes) else out
-            return {"test": test, "status": "TIMEOUT", "elapsed": time.monotonic() - start,
-                    "tests": 0, "failures": 0, "details": [], "leaks": [], "script_errors": [], "output": output}
-        elapsed = time.monotonic() - start
-        report = parse_junit(junit)
+            return out.decode("utf-8", "replace") if isinstance(out, bytes) else out, None, None, time.monotonic() - start
+        return output, code, parse_junit(junit), time.monotonic() - start
 
-    leaks = []
-    if check_leaks:
-        for line in output.splitlines():
-            if any(p.search(line) for p in LEAK_PATTERNS):
-                leaks.append(line.strip())
-    script_errors = [ln.strip() for ln in output.splitlines() if any(p.search(ln) for p in SCRIPT_ERROR_PATTERNS)]
 
-    if report is None:
-        status, tests, failures, details = "CRASH", 0, 0, []
+def find_problems(output, check_leaks):
+    lines = output.splitlines()
+    leaks = [ln.strip() for ln in lines if any(p.search(ln) for p in LEAK_PATTERNS)] if check_leaks else []
+    return leaks, [ln.strip() for ln in lines if any(p.search(ln) for p in SCRIPT_ERROR_PATTERNS)]
+
+
+EMPTY_ROW = {"tests": 0, "asserts": 0, "failures": 0, "seconds": 0.0, "details": []}
+
+
+def run_file(godot, test, timeout, check_leaks, fixed_fps=60, settings=None):
+    output, code, rows, elapsed = run_godot(godot, [test], timeout, check_leaks, fixed_fps, settings)
+    row = (rows or {}).get(test, EMPTY_ROW)
+    leaks, script_errors = find_problems(output, check_leaks) if code is not None else ([], [])
+    if code is None:
+        status = "TIMEOUT"
+    elif rows is None:
+        status = "CRASH"
+    elif row["failures"] or code != 0:
+        status = "FAIL"
+    elif row["tests"] == 0:
+        status = "EMPTY"
+    elif leaks:
+        status = "LEAK"
+    elif script_errors:
+        status = "SCRIPT"
     else:
-        tests, failures, details = report
-        if failures or code != 0:
-            status = "FAIL"
-        elif tests == 0:
-            status = "EMPTY"
-        elif leaks:
-            status = "LEAK"
-        elif script_errors:
-            status = "SCRIPT"
-        else:
-            status = "PASS"
-    return {"test": test, "status": status, "elapsed": elapsed, "tests": tests, "failures": failures,
-            "details": details, "leaks": leaks, "script_errors": script_errors, "output": output, "code": code}
+        status = "PASS"
+    return {"test": test, "status": status, "elapsed": elapsed, "leaks": leaks, "script_errors": script_errors,
+            "output": output, "code": code, **row}
 
 
-def run_many(godot, tests, jobs, timeout, check_leaks, fail_fast, verbose, fixed_fps=60):
+def run_group(godot, tests, timeout, check_leaks, fixed_fps):
+    """-> (a PASS result for every file, "") when the process was perfectly clean, else ([], what was wrong)."""
+    output, code, rows, elapsed = run_godot(godot, tests, timeout, check_leaks, fixed_fps)
+    if code is None:
+        return [], f"no end after {elapsed:.0f} s, last {last_file(output)}"
+    if rows is None:
+        return [], f"crashed (exit {code}), last {last_file(output)}"
+    failing = [f"{t}: {rows[t]['details'][0][0]}: {rows[t]['details'][0][1]}" for t in tests if t in rows and rows[t]["failures"]]
+    if failing:
+        return [], "; ".join(failing)
+    left_out = [t for t in tests if rows.get(t, EMPTY_ROW)["tests"] == 0]
+    if left_out:
+        return [], "no test ran in " + ", ".join(left_out)
+    leaks, script_errors = find_problems(output, check_leaks)
+    if leaks or script_errors or code != 0:
+        return [], (leaks + script_errors + [f"exit {code}"])[0]
+    return [{"test": t, "status": "PASS", "elapsed": rows[t]["seconds"], "leaks": [], "script_errors": [],
+             "output": "", "code": 0, **rows[t]} for t in tests], ""
+
+
+# "## run parts: 3 CHAOS_SEEDS DEFAULT_SEEDS": the list constant DEFAULT_SEEDS of the file goes to
+# three processes, each with its share in the environment variable CHAOS_SEEDS ("1,4,").
+PARTS = re.compile(r"^## run parts: (\d+) (\w+) (\w+)\s*$", re.M)
+
+
+def parts_of(test):
+    """The environment of each process a long file is shared out to; [] = one process."""
+    with open(os.path.join(PROJECT, test), encoding="utf-8") as handle:
+        text = handle.read()
+    found = PARTS.search(text)
+    if not found or os.environ.get(found[2]):
+        return []
+    listed = re.search(rf"^const {found[3]} := \[([^\]]*)\]", text, re.M)
+    if not listed:
+        sys.exit(f"{test}: '## run parts' names {found[3]}, but no such list constant is there")
+    values = [v.strip() for v in listed[1].split(",") if v.strip()]
+    count = min(int(found[1]), len(values))
+    return [{found[2]: ",".join(values[i::count]) + ","} for i in range(count)] if count > 1 else []
+
+
+def merge_parts(parts):
+    """One result for a file whose parts ran in processes of their own: the first red one decides."""
+    red = [p for p in parts if p["status"] != "PASS"]
+    merged = dict((red or parts)[0])
+    for key in ("asserts", "failures", "seconds"):
+        merged[key] = sum(p[key] for p in parts)
+    merged["tests"] = max(p["tests"] for p in parts)  # the same tests, each with other values
+    merged["elapsed"] = max(p["elapsed"] for p in parts)
+    for key in ("details", "leaks", "script_errors"):
+        merged[key] = [x for p in parts for x in p[key]]
+    merged["output"] = "\n".join(p["output"] for p in (red or parts))
+    return merged
+
+
+def last_file(output):
+    names = re.findall(r"^res://(\S+\.gd)", output, re.M)
+    return names[-1] if names else "nothing"
+
+
+# ---- Who shares a process ----
+
+TIMES_FILE = os.path.join(PROJECT, "test_results", "times.json")
+GROUPS = 43  # processes for the small files: about 7 files each. Fixed: with a changed number all files meet others
+LONG_SECONDS = 5.0  # a file whose own tests take longer should not share a process
+GROUP_TIMEOUT = 150  # then its files run alone, each with the whole --timeout
+OWN_PROCESS = re.compile(r"^## own process: \S", re.M)
+
+
+def load_times():
+    try:
+        with open(TIMES_FILE, encoding="utf-8") as handle:
+            return {str(k): float(v) for k, v in json.load(handle).items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def save_times(times, results):
+    """Seconds of each file's own tests, for the order and the groups of the next run."""
+    for r in results:
+        if r["status"] == "PASS":
+            old = times.get(r["test"])
+            # Half old, half new: one busy moment does not reorder the next run.
+            times[r["test"]] = round(r["seconds"] if old is None else (old + r["seconds"]) / 2, 3)
+    os.makedirs(os.path.dirname(TIMES_FILE), exist_ok=True)
+    tmp = f"{TIMES_FILE}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(times, handle, indent=0, sort_keys=True)
+    os.replace(tmp, TIMES_FILE)
+
+
+def wants_own_process(test):
+    with open(os.path.join(PROJECT, test), encoding="utf-8") as handle:
+        return OWN_PROCESS.search(handle.read(8000)) is not None
+
+
+def make_groups(tests, times, jobs, mix=0):
+    """Lists of files, one list per process, the longest first. A file's group follows from its
+    path and the "own process" lines alone (never from a time: two runs must mix alike); few files
+    need no groups."""
+    if len(tests) <= jobs:
+        groups = [[t] for t in tests]
+    else:
+        shared, groups = {}, []
+        for test in tests:
+            if wants_own_process(test):
+                groups.append([test])
+            else:
+                shared.setdefault(zlib.crc32(test.encode(), mix) % GROUPS, []).append(test)
+        groups += shared.values()
+    return sorted(groups, key=lambda g: -sum(times.get(t, 0.5) for t in g))
+
+
+def run_many(godot, groups, jobs, timeout, check_leaks, fail_fast, verbose, fixed_fps=60, use_parts=False, say=print):
     results = []
-    stop = False
+    total = sum(len(g) for g in groups)
+    unclean = {}  # group -> what was wrong, until its files ran alone
+
+    def work(group, settings):
+        if len(group) == 1:
+            return [run_file(godot, group[0], timeout, check_leaks, fixed_fps, settings)], ""
+        return run_group(godot, group, min(timeout, group_timeout()), check_leaks, fixed_fps)
+
+    def show(r):
+        results.append(r)
+        extra = ""
+        if r["failures"]:
+            extra = f"{r['failures']} failed"
+        elif r["leaks"]:
+            extra = f"{len(r['leaks'])} leak line(s)"
+        say(f"[{len(results):>3}/{total}] {r['status']:<8} {r['elapsed']:>6.1f}s  "
+              f"{r['test']}  ({r['tests']} tests) {extra}".rstrip(), flush=True)
+        if verbose and r["status"] not in ("PASS", "TOGETHER"):
+            say(r["output"])
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         pending = {}
-        queue = list(tests)
+        queue = []
+        shares = {}  # a file run in parts -> [how many, results so far]
+        for g in groups:
+            parts = parts_of(g[0]) if len(g) == 1 and use_parts else []
+            queue += [(tuple(g), p) for p in parts] or [(tuple(g), None)]
+            if parts:
+                shares[g[0]] = [len(parts), []]
+        alone = {}  # file -> the unclean group it came from
         while queue or pending:
-            while queue and len(pending) < jobs and not stop:
-                test = queue.pop(0)
-                pending[pool.submit(run_file, godot, test, timeout, check_leaks, fixed_fps)] = test
-            if not pending:
-                break
+            while queue and len(pending) < jobs:
+                group, settings = queue.pop(0)
+                pending[pool.submit(work, group, settings)] = group
             done, _ = concurrent.futures.wait(pending, return_when=concurrent.futures.FIRST_COMPLETED)
             for fut in done:
-                pending.pop(fut)
-                r = fut.result()
-                results.append(r)
-                extra = ""
-                if r["failures"]:
-                    extra = f"{r['failures']} failed"
-                elif r["leaks"]:
-                    extra = f"{len(r['leaks'])} leak line(s)"
-                print(f"[{len(results):>3}/{len(tests)}] {r['status']:<7} {r['elapsed']:>6.1f}s  "
-                      f"{r['test']}  ({r['tests']} tests) {extra}".rstrip(), flush=True)
-                if verbose and r["status"] != "PASS":
-                    print(r["output"])
-                if r["status"] != "PASS" and fail_fast:
-                    stop = True
-                    queue.clear()
+                group = pending.pop(fut)
+                rows, wrong = fut.result()
+                if wrong:
+                    say(f"note: {len(group)} files in one process were not clean ({wrong[:300]}); running them one by one", flush=True)
+                    unclean[group] = [wrong, []]
+                    alone.update({t: group for t in group})
+                    queue[:0] = [((t,), None) for t in group]
+                    continue
+                if group[0] in shares and len(group) == 1:
+                    count, got = shares[group[0]]
+                    got += rows
+                    if len(got) < count and not (fail_fast and rows[0]["status"] != "PASS"):
+                        continue
+                    if len(got) > count:
+                        continue
+                    rows = [merge_parts(got)]
+                for r in rows:
+                    group_of = alone.get(r["test"])
+                    if group_of is not None:
+                        unclean[group_of][1].append(r)
+                        mates = unclean[group_of]
+                        if len(mates[1]) == len(group_of) and all(m["status"] == "PASS" for m in mates[1]):
+                            # Clean alone, not clean together: never green, a second try is no excuse.
+                            named = [t for t in group_of if t in mates[0]] or list(group_of)
+                            r = next(m for m in mates[1] if m["test"] == named[0])
+                            r.update(status="TOGETHER", together=list(group_of), why=mates[0])
+                            if r is not rows[0]:
+                                say(f"note: {r['test']} is not clean together with others", flush=True)
+                                r = rows[0]
+                    show(r)
+                    if r["status"] != "PASS" and fail_fast:
+                        queue.clear()
     return results
+
+
+def group_timeout():
+    """GROUP_TIMEOUT, wider under a sanitizer (as BlastTest.time_budget_ms)."""
+    try:
+        return GROUP_TIMEOUT * max(1.0, float(os.environ.get("BLAST_TIME_BUDGET_SCALE", "1")))
+    except ValueError:
+        return GROUP_TIMEOUT
 
 
 def report(results):
@@ -330,16 +527,20 @@ def report(results):
     counts = {}
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-    for status in ("PASS", "FAIL", "LEAK", "SCRIPT", "CRASH", "TIMEOUT", "EMPTY"):
+    for status in ("PASS", "FAIL", "LEAK", "SCRIPT", "CRASH", "TIMEOUT", "EMPTY", "TOGETHER"):
         if status in counts:
             print(f"{status:<8} {counts[status]}")
     total_tests = sum(r["tests"] for r in results)
-    print(f"tests    {total_tests}")
+    print(f"tests    {total_tests}   asserts {sum(r['asserts'] for r in results)}")
     broken = [r for r in results if r["status"] != "PASS"]
     if broken:
         print("=" * 72)
         for r in sorted(broken, key=lambda x: x["test"]):
             print(f"\n### {r['status']}  {r['test']}  (exit={r.get('code')}, {r['elapsed']:.1f}s)")
+            if r["status"] == "TOGETHER":
+                print(f"  clean alone, but not in one process with the others: {r['why']}")
+                print("  again: python3 tools/run_tests.py --together " + " ".join(f"--suite {t}" for t in r["together"]))
+                print('  A line "## own process: <why>" in the file keeps it apart, when the reason is Godot and not a leftover.')
             for name, msg in r["details"][:40]:
                 print(f"  FAIL {name}: {msg}")
             for line in r["leaks"][:20]:
@@ -362,7 +563,7 @@ def write_report(path, results, fixed_fps):
     """Machine-readable run summary (slowest files first) for agents/CI."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     rows = [{"file": r["test"], "status": r["status"], "seconds": round(r["elapsed"], 3),
-             "tests": r["tests"], "failures": [{"test": n, "message": m} for n, m in r["details"]],
+             "tests": r["tests"], "asserts": r["asserts"], "failures": [{"test": n, "message": m} for n, m in r["details"]],
              "leaks": r["leaks"][:20]} for r in sorted(results, key=lambda x: -x["elapsed"])]
     payload = {"generated_unix": int(time.time()), "fixed_fps": fixed_fps,
                "files": len(results), "tests": sum(r["tests"] for r in results),
@@ -372,36 +573,82 @@ def write_report(path, results, fixed_fps):
     print(f"report  : {path}")
 
 
+# Written into test_results/ (git-ignored) for the self-test only: a parse error or a hang in a
+# committed file would disturb every import.
+PLANTED = {
+    "fail": "func test_x() -> void:\n\tassert_eq(1, 2, 'planted')\n",
+    "leak": "func test_x() -> void:\n\tvar leaked := Node2D.new()\n\tleaked.set_meta('x', Object.new())\n\tPhysicsServer2D.area_create()\n\tassert_true(leaked != null)\n",
+    "crash": "func test_x() -> void:\n\tassert_true(true)\n\tOS.crash('planted')\n",
+    "hang": "func test_x() -> void:\n\tassert_true(true)\n\twhile true:\n\t\tOS.delay_msec(10)\n",
+    "parse_error": "func test_x() -> void:\n\tthis is no script\n",
+    "never_run": "func helper() -> void:\n\tpass\n",
+}
+PLANTED_STATUS = {"fail": "FAIL", "leak": "LEAK", "crash": "CRASH", "hang": "TIMEOUT", "parse_error": ("SCRIPT", "EMPTY", "FAIL"), "never_run": "EMPTY"}
+LEFTOVER = {
+    "leaves": "func test_x() -> void:\n\tEngine.set_meta(&'planted_leftover', true)\n\tassert_true(true)\n",
+    "stumbles": "func test_x() -> void:\n\tassert_false(Engine.has_meta(&'planted_leftover'), 'planted')\n",
+}
+
+
 def self_test(godot, timeout):
-    """The canaries in tests_meta/ MUST be detected: a failing assert, an
-    unexpected push_error, leaked Object/Node/RID at exit, and every precise
-    error helper (expect_error_sequence / exact expect_errors_containing /
-    expect_no_errors) failing on a mismatch, and an unclaimed push_warning
-    (also one raised by bullets still flying when the test ends)."""
-    ok = True
+    """Every way a file can be red MUST be found, alone and in the middle of a group of files, with
+    the right file named: the canaries of tests_meta/ (a failing assert, an unexpected push_error, a
+    leaked Object/Node/RID at exit, every precise error helper on a mismatch, an unclaimed
+    push_warning) and the planted files above. A test that only fails after another file must stay red."""
+    folder = f"test_results/self_test_{os.getpid()}"
+    os.makedirs(os.path.join(PROJECT, folder))
+    paths = {}
+    for name, body in {**PLANTED, **LEFTOVER, "good_a": "func test_x() -> void:\n\tassert_true(true)\n", "good_b": "func test_x() -> void:\n\tassert_true(true)\n"}.items():
+        paths[name] = f"{folder}/canary_{name}.gd"
+        with open(os.path.join(PROJECT, paths[name]), "w", encoding="utf-8") as handle:
+            handle.write("extends GutTest\n\n\n" + body)
+
+    def grouped(names):
+        limit = min(timeout, 10) if "hang" in names else timeout  # a hang is one after this long, too
+        return {r["test"]: r for r in run_many(godot, [[paths[n] for n in names]], 4, limit, True, False, False, say=lambda *_, **__: None)}
+
+    broken = []
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:
+            alone = {n: pool.submit(run_file, godot, f"tests_meta/test_{n}_canary.gd", timeout, True) for n in ("pass", "strict_helpers", "fail", "leak")}
+            groups = {n: pool.submit(grouped, ["good_a", n, "good_b"]) for n in PLANTED}
+            leftover = pool.submit(grouped, ["leaves", "stumbles", "good_a"])
+            alone = {n: f.result() for n, f in alone.items()}
+            groups = {n: f.result() for n, f in groups.items()}
+            leftover = leftover.result()
+    finally:
+        shutil.rmtree(os.path.join(PROJECT, folder), ignore_errors=True)
     # The pass canary MUST be green: a GUT that fails to load (a Godot version
     # it does not support) turns every canary red, which looked like "detection
     # works" (it did on Godot 4.5 with GUT 9.7).
-    green = run_file(godot, "tests_meta/test_pass_canary.gd", timeout, True)
+    green, strict, fail, leak = (alone[n] for n in ("pass", "strict_helpers", "fail", "leak"))
     if green["status"] != "PASS":
-        print(f"SELF-TEST BROKEN: the pass canary reported {green['status']} (the harness cannot report green: "
-              f"{(green['script_errors'] or green['details'] or ['see --verbose'])[0]})")
-        ok = False
-    strict = run_file(godot, "tests_meta/test_strict_helpers_canary.gd", timeout, True)
+        broken.append(f"the pass canary reported {green['status']} (the harness cannot report green: "
+                      f"{(green['script_errors'] or green['details'] or ['see --verbose'])[0]})")
     if strict["status"] != "FAIL" or strict["failures"] != strict["tests"] or strict["tests"] < 5:
-        print(f"SELF-TEST BROKEN: strict-helper canary reported {strict['status']} "
-              f"({strict['failures']}/{strict['tests']} failing; every test must fail)")
-        ok = False
-    fail = run_file(godot, "tests_meta/test_fail_canary.gd", timeout, True)
+        broken.append(f"strict-helper canary reported {strict['status']} ({strict['failures']}/{strict['tests']} failing; every test must fail)")
     if fail["status"] != "FAIL" or fail["failures"] < 2:
-        print(f"SELF-TEST BROKEN: failure canary reported {fail['status']} ({fail['failures']} failures)")
-        ok = False
-    leak = run_file(godot, "tests_meta/test_leak_canary.gd", timeout, True)
+        broken.append(f"failure canary reported {fail['status']} ({fail['failures']} failures)")
     if leak["status"] != "LEAK" or not leak["leaks"]:
-        print(f"SELF-TEST BROKEN: leak canary reported {leak['status']}")
-        ok = False
-    print("SELF-TEST OK: green runs, failures, strict-helper mismatches and leaks are detected" if ok else "SELF-TEST FAILED")
-    return 0 if ok else 1
+        broken.append(f"leak canary reported {leak['status']}")
+    for name, results in groups.items():
+        got = {n: results.get(paths[n], {}).get("status", "nothing") for n in ("good_a", name, "good_b")}
+        wanted = PLANTED_STATUS[name] if isinstance(PLANTED_STATUS[name], tuple) else (PLANTED_STATUS[name],)
+        if got[name] not in wanted or got["good_a"] != "PASS" or got["good_b"] != "PASS":
+            broken.append(f"{name} planted in a group of three reported {got}")
+    if leftover.get(paths["stumbles"], {}).get("status") != "TOGETHER":
+        broken.append(f"a test broken by another file's leftover reported { {n: leftover.get(paths[n], {}).get('status') for n in LEFTOVER} }")
+    for line in broken:
+        print(f"SELF-TEST BROKEN: {line}")
+    print("SELF-TEST FAILED" if broken else "SELF-TEST OK: green runs, failures, strict-helper mismatches and leaks are detected; in a group also "
+          "crashes, hangs, parse errors, files without a test and leftovers of another file, each with its file")
+    return 1 if broken else 0
+
+
+def default_jobs():
+    """$BLAST_JOBS (a queue shares the computer out), else three quarters of the CPU threads."""
+    given = os.environ.get("BLAST_JOBS", "")
+    return max(1, int(given) if given.isdigit() else (os.cpu_count() or 1) * 3 // 4)
 
 
 def main():
@@ -409,8 +656,11 @@ def main():
     ap.add_argument("--suite", action="append", help="only test files whose path contains/matches this (repeatable)")
     ap.add_argument("--list", action="store_true", help="list test files and exit")
     ap.add_argument("--changed-only", action="store_true", help="only files plausibly affected by uncommitted changes")
-    ap.add_argument("--jobs", type=int, default=max(1, os.cpu_count() or 1), help="parallel Godot processes")
+    ap.add_argument("--jobs", type=int, default=default_jobs(), help="parallel Godot processes (default: three quarters of the CPU threads, or $BLAST_JOBS)")
     ap.add_argument("--timeout", type=int, default=600, help="per-file wall clock seconds")
+    ap.add_argument("--isolated", action="store_true", help="every file in its own process (always so in CI): the last gate")
+    ap.add_argument("--mix", type=int, default=0, help="other files meet in one process for every number (0: the usual groups): finds leftovers")
+    ap.add_argument("--together", action="store_true", help="all matched files in ONE process, no second try (to look into a TOGETHER result)")
     ap.add_argument("--fail-fast", action="store_true", help="stop scheduling after the first red file")
     ap.add_argument("--no-leaks", action="store_true", help="skip --verbose leak checking")
     ap.add_argument("--verbose", action="store_true", help="print full output of red files")
@@ -459,11 +709,27 @@ def main():
         print(f"refusing to run: {stale}\n(pass --allow-stale to run anyway)")
         return 2
 
+    times = load_times()
+    in_ci = os.environ.get("CI", "").strip().lower() not in ("", "0", "false", "no", "off")
+    if args.together:
+        rows, wrong = run_group(godot, tests, args.timeout, not args.no_leaks, fixed_fps)
+        print(f"NOT CLEAN TOGETHER: {wrong}" if wrong else f"{len(rows)} files clean in one process")
+        return 1 if wrong else 0
+    alone = args.isolated or in_ci
+    groups = [[t] for t in sorted(tests, key=lambda t: -times.get(t, 0.5))] if alone else make_groups(tests, times, args.jobs, args.mix)
+
     print(f"godot   : {godot}")
-    print(f"files   : {len(tests)}   jobs: {args.jobs}   leak check: {'off' if args.no_leaks else 'on (--verbose)'}"
+    print(f"files   : {len(tests)} in {len(groups)} processes   jobs: {args.jobs}   leak check: {'off' if args.no_leaks else 'on (--verbose)'}"
           f"   time: {'real-time' if fixed_fps == 0 else f'simulated --fixed-fps {fixed_fps}'}")
     print("-" * 72)
-    results = run_many(godot, tests, args.jobs, args.timeout, not args.no_leaks, args.fail_fast, args.verbose, fixed_fps)
+    started = time.monotonic()
+    results = run_many(godot, groups, args.jobs, args.timeout, not args.no_leaks, args.fail_fast, args.verbose, fixed_fps, use_parts=not alone)
+    print(f"seconds  {time.monotonic() - started:.1f}")
+    save_times(times, results)
+    if not alone:
+        for r in results:
+            if r["seconds"] > LONG_SECONDS and len(tests) > args.jobs and not wants_own_process(r["test"]):
+                print(f"note: {r['test']} takes {r['seconds']:.1f} s: the line '## own process: long' below its 'extends' keeps it from delaying others")
     if args.report:
         write_report(args.report, results, fixed_fps)
     return report(results)
