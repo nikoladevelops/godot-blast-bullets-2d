@@ -1,6 +1,6 @@
 [configuration]
 entry_symbol = "blastbullets2d_init"
-compatibility_minimum = "4.5"
+compatibility_minimum = "4.8"
 reloadable = false
 
 [libraries]

@@ -1,10 +1,10 @@
 {
   "pluginName": "blastbullets2d",
-  "godotVersion": "4.5",
+  "godotVersion": "4.8",
   "godotProjectFolder": "",
   "ltoMode": "auto",
   "selectedBuildProfile": "build_profile.json",
-  "extensionApiPath": "godot-cpp/gdextension/extension_api-4-5.json",
+  "extensionApiPath": "godot-cpp/gdextension/extension_api-4-8.json",
   "reloadable": true,
   "editorTargetMode": "debug",
   "debugSymbols": "no"
