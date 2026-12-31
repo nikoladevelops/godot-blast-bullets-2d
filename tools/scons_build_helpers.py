@@ -174,12 +174,18 @@ def _hide_static_libstdcpp_symbols(env: Any) -> None:
     Godot's StringName table and every exit reports Orphan StringName leaks.
     A distro Godot linked to the shared libstdc++ hides it. (Found in
     BlastBullets2D; CI checks it with readelf.)
+
+    Our own objects get them too: GCC makes every static of an inline or template
+    function unique (std::to_string's digit table with GCC 11). -fno-gnu-unique, a
+    flag of GCC only, also at the link: with LTO the code is generated there.
     """
     from SCons.Script import ARGUMENTS
 
     platform = ARGUMENTS.get("platform", ARGUMENTS.get("p", ""))
     if sys.platform.startswith("linux") and platform in ("", "linux"):
-        env.Append(LINKFLAGS=["-Wl,--exclude-libs,ALL"])
+        # Decided per command: godot-cpp picks the compiler (use_llvm) after this.
+        gcc_only = "${'' if 'clang' in str(CXX) else '-fno-gnu-unique'}"
+        env.Append(CXXFLAGS=[gcc_only], LINKFLAGS=["-Wl,--exclude-libs,ALL", gcc_only])
 
 
 def get_library_filename(env: Any, libname: str, precision: str) -> str:

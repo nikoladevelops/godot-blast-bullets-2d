@@ -52,6 +52,13 @@ class MatrixTest(unittest.TestCase):
         text = '[libraries]\na.debug = "x"\n; b.debug = "x"\n[icons]\nItem = "i.svg"\n'
         self.assertEqual(ci.library_keys(text), {"a.debug"})
 
+    def test_unique_symbols_are_found(self):
+        head = "    79: 0000000000796500   201 OBJECT  "
+        for binding in ("<OS specific>: 10", "UNIQUE"):
+            line = f"{head}{binding} DEFAULT   16 _ZZNSt8__detail18__to_chars_10_implImEEvPcjT_E8__digits"
+            self.assertEqual(ci.unique_symbols(line), [line.strip()])
+        self.assertEqual(ci.unique_symbols(f"{head}GLOBAL DEFAULT   16 a_unique_name"), [])
+
     def test_the_newest_iphone_is_picked(self):
         def phone(udid, name="iPhone"):
             return {"name": name, "udid": udid}

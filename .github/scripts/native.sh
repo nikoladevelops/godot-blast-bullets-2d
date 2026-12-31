@@ -2,15 +2,6 @@
 # The release-only manifest already maps the editor to the release binary.
 set -euo pipefail
 bash .github/scripts/install_plugin.sh
-if [[ "$KEY" == linux-x86_64 ]]; then
-    for lib in bin/linux/*.so; do
-        readelf -W --dyn-syms "$lib" > symbols.txt
-        if grep -E " UNIQUE |<OS specific>: 10" symbols.txt; then
-            echo "::error::$lib has GNU unique symbols"
-            exit 1
-        fi
-    done
-fi
 python -c "import json, os; print('\n'.join(json.loads(os.environ['GODOT_VERSIONS'])))" | tr -d '\r' > versions.txt
 while read -r version <&3; do
     GODOT_BIN=$(python .github/scripts/install_godot.py "$version" | tr -d '\r' | sed -n 's/^GODOT_BIN=//p')

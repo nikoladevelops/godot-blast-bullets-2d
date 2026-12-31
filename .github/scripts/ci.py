@@ -196,6 +196,22 @@ def build_command(row, mode, versions):
     return cmd
 
 
+def unique_symbols(symbols):
+    """The GNU unique symbols in `readelf -W --dyn-syms`. One is enough: glibc never unloads the library then,
+    and its statics outlive Godot's StringName table (leaks at every exit)."""
+    return [line.strip() for line in symbols.splitlines() if re.search(r" UNIQUE |<OS specific>: 10", line)]
+
+
+def check_unique_symbols():
+    libraries = sorted(Path("bin/linux").glob("*.so"))
+    if not libraries:
+        raise RuntimeError("No Linux library to check")
+    for path in libraries:
+        found = unique_symbols(subprocess.check_output(["readelf", "-W", "--dyn-syms", str(path)], text=True))
+        if found:
+            raise RuntimeError(f"{path} has GNU unique symbols:\n" + "\n".join(found))
+
+
 def build(row):
     for mode in modes(row):
         start = time.monotonic()
@@ -214,6 +230,8 @@ def build(row):
             "cache": " + ".join(f"{h}/{n}" for h, n in stats.objects.values()),
         }
         Path(f"{row['key']}-{mode}.json").write_text(json.dumps(data))
+    if row["platform"] == "linux":
+        check_unique_symbols()
     if row["ship"]:
         # Hash only release files. Android builds both variants on one runner.
         files = [p for p in Path("bin").rglob("*") if p.is_file() and "template_release" in p.as_posix()]
