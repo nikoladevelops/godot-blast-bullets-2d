@@ -494,6 +494,9 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("convert_all_bullets_to_pickups_deferred", "pickup", "target", "can_hit_mask"), &BulletFactory2D::convert_all_bullets_to_pickups_deferred, DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("spawn_pickups", "pickup", "transforms", "target", "velocity"), &BulletFactory2D::spawn_pickups, DEFVAL(Vector2()));
 	ClassDB::bind_method(D_METHOD("spawn_pickups_deferred", "pickup", "transforms", "target", "velocity"), &BulletFactory2D::spawn_pickups_deferred, DEFVAL(Vector2()));
+	ClassDB::bind_method(D_METHOD("get_lying_pickup_count", "merge_group"), &BulletFactory2D::get_lying_pickup_count, DEFVAL(StringName()));
+	ClassDB::bind_method(D_METHOD("get_lying_pickups_in_circle", "center", "radius", "merge_group"), &BulletFactory2D::get_lying_pickups_in_circle, DEFVAL(StringName()));
+	ClassDB::bind_method(D_METHOD("merge_lying_pickups", "merge_group", "most", "into", "target", "room", "combine"), &BulletFactory2D::merge_lying_pickups, DEFVAL(0), DEFVAL(Callable()));
 	ClassDB::bind_method(D_METHOD("populate_pickup_pool", "pickup", "bullet_count", "instance_count"), &BulletFactory2D::populate_pickup_pool);
 	ClassDB::bind_method(D_METHOD("populate_pickup_pool_deferred", "pickup", "bullet_count", "instance_count"), &BulletFactory2D::populate_pickup_pool_deferred);
 	// A pickup reached its target (the bullet is still alive in the handler,

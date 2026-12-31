@@ -113,7 +113,18 @@ void BulletVolley2D::pull_near_pickups() {
 	}
 }
 
+// False: user code freed this volley.
 bool BulletVolley2D::collect_pickup_bullet(int bullet_index, Node2D *collector) {
+	const int outer = pickup_collecting;
+	pickup_collecting = bullet_index;
+	if (!run_pickup_collection(bullet_index, collector)) {
+		return false;
+	}
+	pickup_collecting = outer;
+	return true;
+}
+
+bool BulletVolley2D::run_pickup_collection(int bullet_index, Node2D *collector) {
 	if (bullet_index < 0 || bullet_index >= (int)all_cached_instance_transforms.size() || bullet_factory == nullptr) {
 		return true;
 	}

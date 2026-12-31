@@ -86,6 +86,7 @@ BLAST_PICKUP_PLAIN_SETTER(bool, fire_clear_effects)
 BLAST_PICKUP_PLAIN_SETTER(bool, follow_source_time_scale)
 BLAST_PICKUP_PLAIN_SETTER(bool, obey_despawn_bounds)
 BLAST_PICKUP_PLAIN_SETTER(Variant, value)
+BLAST_PICKUP_PLAIN_SETTER(StringName, merge_group)
 #undef BLAST_PICKUP_PLAIN_SETTER
 
 // A callable is runtime state (never saved) but still changes behavior only
@@ -544,6 +545,9 @@ void BulletPickupData2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_collect_callback"), &BulletPickupData2D::get_collect_callback);
 	ClassDB::bind_method(D_METHOD("set_collect_callback", "value"), &BulletPickupData2D::set_collect_callback);
 	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "collect_callback", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_collect_callback", "get_collect_callback");
+	ClassDB::bind_method(D_METHOD("get_merge_group"), &BulletPickupData2D::get_merge_group);
+	ClassDB::bind_method(D_METHOD("set_merge_group", "value"), &BulletPickupData2D::set_merge_group);
+	ADD_PROPERTY(PropertyInfo(Variant::STRING_NAME, "merge_group"), "set_merge_group", "get_merge_group");
 
 	ADD_GROUP("Collision", "collision_");
 	ClassDB::bind_method(D_METHOD("get_collision_layer"), &BulletPickupData2D::get_collision_layer);

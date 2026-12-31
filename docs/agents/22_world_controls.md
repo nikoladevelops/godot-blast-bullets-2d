@@ -65,6 +65,10 @@
   while anyone waits). The range is the volley's `homing_lose_range_px` (a pulled pickup ignores
   it; a script sets it to 0 to pull all). `drift_velocity` is the volley's inherited velocity, so
   every motion rule and the aim know it. `keep_upright` = still rotation data.
+- "Lying" = nobody pulls it yet (`pickup_lies`: not `pickup_magnet_started`, not pulled itself).
+  `get_lying_pickup_count`, `get_lying_pickups_in_circle` and `merge_lying_pickups` walk the living
+  volleys; a value belongs to a volley's pickup data, so the merged one is a volley of its own with
+  a copy of `into` (`collect_callback` is copied by hand: `duplicate()` skips what is not stored).
 - The homing reach test is SWEPT: `try_to_emit_bullet_homing_target_reached_signal` gets the
   pre-move origin and the move, and tests the closest point of the segment (a fast bullet or
   pickup cannot fly through the threshold circle in one tick).

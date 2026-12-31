@@ -346,6 +346,12 @@ public:
 	// Pickups without bullets (a chest, a dead enemy): the ones a conversion of
 	// bullets with these poses and this velocity would give.
 	Array spawn_pickups(const Ref<BulletPickupData2D> &pickup, const TypedArray<Transform2D> &transforms, const Variant &target, const Vector2 &velocity = Vector2());
+	// Pickups nobody pulls yet. An empty group: all of them.
+	int get_lying_pickup_count(const StringName &merge_group = StringName()) const;
+	TypedArray<Dictionary> get_lying_pickups_in_circle(const Vector2 &center, real_t radius, const StringName &merge_group = StringName()) const;
+	// More than `most` lie: the farthest from `target` become one pickup worth
+	// as much as they were, so that `most - room` are left. Null: nothing merged.
+	BulletVolley2D *merge_lying_pickups(const StringName &merge_group, int64_t most, const Ref<BulletPickupData2D> &into, const Variant &target, int64_t room = 0, const Callable &combine = Callable());
 	void spawn_pickups_deferred(const Ref<BulletPickupData2D> &pickup, const TypedArray<Transform2D> &transforms, const Variant &target, const Vector2 &velocity = Vector2());
 	// Pre-warms the pool for pickup volleys of `bullet_count` bullets
 	// (instance_count volleys, like populate_bullets_pool). The pool is keyed
@@ -371,6 +377,7 @@ public:
 		int64_t can_hit_mask = 0; // ALL / CIRCLE / RECT: only volleys whose collision_mask shares a bit (0 = all)
 	};
 	struct PickupTarget;
+	struct PickupRun;
 	struct PickupBatch;
 	bool resolve_pickup_target(const String &fn, const char *tail, const Variant &target, PickupTarget &out) const;
 	Array convert_to_pickups_impl(const char *function_name, const Ref<BulletPickupData2D> &pickup, const Variant &target, const PickupSelection &selection, int *r_converted = nullptr);

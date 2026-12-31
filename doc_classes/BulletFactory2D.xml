@@ -884,6 +884,22 @@
 				The lasers alive now (charging, firing or fading out) that [param spawner] fired (a [LaserSpawner2D], read by id), or with [code]null[/code] the ones this factory fired itself ([method spawn_laser], orphans handed to the factory), in factory order. A freed or wrong object lists nothing with one error.
 			</description>
 		</method>
+		<method name="get_lying_pickup_count" qualifiers="const">
+			<return type="int" />
+			<param index="0" name="merge_group" type="StringName" default="&amp;&quot;&quot;" />
+			<description>
+				How many pickups lie around: alive, and nobody pulls them yet. One that flies to its target (from [member BulletPickupData2D.magnet_delay_sec] on, or once the target came within [member BulletPickupData2D.magnet_radius]) does not lie any more. With a [param merge_group] only the pickups of that [member BulletPickupData2D.merge_group] count.
+			</description>
+		</method>
+		<method name="get_lying_pickups_in_circle" qualifiers="const">
+			<return type="Dictionary[]" />
+			<param index="0" name="center" type="Vector2" />
+			<param index="1" name="radius" type="float" />
+			<param index="2" name="merge_group" type="StringName" default="&amp;&quot;&quot;" />
+			<description>
+				The pickups that lie (see [method get_lying_pickup_count]) with their center inside a circle, one [Dictionary] per volley like [method get_bullets_in_circle]: [code]volley[/code], [code]bullet_indexes[/code] and [code]positions[/code]. What they are worth: [code]entry.volley.get_pickup_data().value[/code]. With a [param merge_group] only the pickups of that [member BulletPickupData2D.merge_group].
+			</description>
+		</method>
 		<method name="get_nearest_bullet" qualifiers="const">
 			<return type="Dictionary" />
 			<param index="0" name="position" type="Vector2" />
@@ -993,6 +1009,29 @@
 			<return type="bool" />
 			<description>
 				True while bullets are drawn between their last two physics poses this frame: [member physics_interpolation] resolved (On, Off, or the scene tree's [member SceneTree.physics_interpolation] for Follow Project).
+			</description>
+		</method>
+		<method name="merge_lying_pickups">
+			<return type="BulletVolley2D" />
+			<param index="0" name="merge_group" type="StringName" />
+			<param index="1" name="most" type="int" />
+			<param index="2" name="into" type="BulletPickupData2D" />
+			<param index="3" name="target" type="Variant" />
+			<param index="4" name="room" type="int" default="0" />
+			<param index="5" name="combine" type="Callable" default="Callable()" />
+			<description>
+				Keeps the ground from filling up. When more than [param most] pickups of a [member BulletPickupData2D.merge_group] lie around (see [method get_lying_pickup_count]), the farthest from [param target] become one that is worth as much as all of them. Call it as often as you like, for example after every drop: with [param most] or fewer it does nothing.
+				The new pickup is a copy of [param into] with the sum as its [member BulletPickupData2D.value] and the same [param merge_group]. It appears at the nearest of the merged ones, starts a new lifetime and flies to [param target], which can be what [method spawn_pickups] takes. Pickups that are already pulled are never touched. Custom data of single pickups is not carried over.
+				Afterwards [param most] pickups lie there. With a [param room] there are so many fewer, so that the next merge comes only after some more drops.
+				Numbers are added by themselves; pickups with another value stay as they are and do not count. For your own values pass [param combine], a function [code](a, b)[/code] that returns both as one new value (do not change [code]a[/code] or [code]b[/code]: other pickups may share them).
+				Returns the volley of the new pickup, or [code]null[/code] when nothing was merged. Bad input pushes one error and changes nothing.
+				[codeblock]
+				# More than 300 gems: the farthest become one, 200 lie there afterwards.
+				factory.merge_lying_pickups(&amp;"gems", 300, coin, player, 100)
+
+				# Values of your own.
+				factory.merge_lying_pickups(&amp;"gems", 300, coin, player, 100, func(a, b): return { "xp": a.xp + b.xp })
+				[/codeblock]
 			</description>
 		</method>
 		<method name="play_burst">

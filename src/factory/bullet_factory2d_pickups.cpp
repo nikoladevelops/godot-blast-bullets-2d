@@ -17,6 +17,9 @@
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/world2d.hpp>
 
+#include <algorithm>
+#include <cstdint>
+
 using namespace godot;
 
 namespace BlastBullets2D {
@@ -109,6 +112,21 @@ struct BulletFactory2D::PickupBatch {
 		seed.max_speed = max_speed;
 		seed.acceleration = acceleration;
 		seeds.push_back(seed);
+	}
+};
+
+// One conversion or merge at a time: user code inside it (attachment
+// callbacks, `combine`) may start no other one on the same pickups, and may
+// free the factory.
+struct BulletFactory2D::PickupRun {
+	bool &flag;
+	const LifeWatch &watch;
+	PickupRun(bool &p_flag, const LifeWatch &p_watch) :
+			flag(p_flag), watch(p_watch) { flag = true; }
+	~PickupRun() {
+		if (!watch.died()) {
+			flag = false;
+		}
 	}
 };
 
@@ -298,17 +316,7 @@ Array BulletFactory2D::convert_to_pickups_impl(const char *function_name, const 
 	// disables): it may free this factory, so the scope and every step after
 	// user code test the watch first.
 	const LifeWatch watch = watch_life();
-	struct RunningScope {
-		bool &flag;
-		const LifeWatch &watch;
-		RunningScope(bool &p_flag, const LifeWatch &p_watch) :
-				flag(p_flag), watch(p_watch) { flag = true; }
-		~RunningScope() {
-			if (!watch.died()) {
-				flag = false;
-			}
-		}
-	} running_scope(pickup_conversion_running, watch);
+	const PickupRun running(pickup_conversion_running, watch);
 	PickupTarget resolved;
 	if (!resolve_pickup_target(fn, ", nothing converted.", target, resolved)) {
 		return result;
@@ -529,6 +537,258 @@ Array BulletFactory2D::spawn_pickups(const Ref<BulletPickupData2D> &pickup, cons
 	const LifeWatch watch = watch_life();
 	spawn_pickup_batch(pickup, batch, resolved, watch, result);
 	return result;
+}
+
+// ---- Pickups that lie around ---------------------------------------------------------
+
+namespace {
+
+bool lies_in_group(const BulletVolley2D *volley, const StringName &merge_group) {
+	return volley->is_active && !volley->is_queued_for_deletion() && volley->is_pickup_volley() && !volley->pickup_magnet_started && (merge_group.is_empty() || volley->pickup_data->merge_group == merge_group);
+}
+
+bool is_number(const Variant &value) {
+	return value.get_type() == Variant::INT || value.get_type() == Variant::FLOAT;
+}
+
+// Whole numbers stay whole as long as an int can hold them.
+Variant add_numbers(const Variant &a, const Variant &b) {
+	if (a.get_type() == Variant::INT && b.get_type() == Variant::INT) {
+		const int64_t x = a;
+		const int64_t y = b;
+		if (y >= 0 ? x <= INT64_MAX - y : x >= INT64_MIN - y) {
+			return x + y;
+		}
+	}
+	return (double)a + (double)b;
+}
+
+struct LyingPickup {
+	BulletVolley2D *volley = nullptr;
+	uint64_t id = 0;
+	int index = 0;
+	uint64_t epoch = 0;
+	size_t order = 0;
+	double distance = 0.0; // squared, to the target
+	Variant value;
+};
+
+uint64_t epoch_of(const LyingPickup &one) {
+	std::vector<uint64_t> epochs;
+	one.volley->collect_bullet_epochs({ one.index }, epochs);
+	return epochs.front();
+}
+
+} // namespace
+
+int BulletFactory2D::get_lying_pickup_count(const StringName &merge_group) const {
+	int count = 0;
+	for (const BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!lies_in_group(volley, merge_group)) {
+			continue;
+		}
+		for (const int i : volley->all_bullets_enabled_set.get_active_indexes()) {
+			count += volley->pickup_lies(i) ? 1 : 0;
+		}
+	}
+	return count;
+}
+
+TypedArray<Dictionary> BulletFactory2D::get_lying_pickups_in_circle(const Vector2 &center, real_t radius, const StringName &merge_group) const {
+	TypedArray<Dictionary> out;
+	if (!Math::is_finite(center.x) || !Math::is_finite(center.y) || !Math::is_finite(radius) || radius < 0.0) {
+		UtilityFunctions::push_error("get_lying_pickups_in_circle: center must be finite and radius a finite number >= 0.");
+		return out;
+	}
+	std::vector<int> found;
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!lies_in_group(volley, merge_group)) {
+			continue;
+		}
+		found.clear();
+		volley->collect_indexes_in_circle(center, radius, found);
+		PackedInt32Array indexes;
+		PackedVector2Array positions;
+		for (const int i : found) {
+			if (volley->pickup_lies(i)) {
+				indexes.push_back(i);
+				positions.push_back(volley->all_cached_instance_transforms[i].columns[2]);
+			}
+		}
+		if (!indexes.is_empty()) {
+			Dictionary entry; // the form of get_bullets_in_circle
+			entry["volley"] = volley;
+			entry["bullet_indexes"] = indexes;
+			entry["positions"] = positions;
+			out.push_back(entry);
+		}
+	}
+	return out;
+}
+
+// Like a conversion: check everything, look (read-only), add the values up,
+// spawn the big one, and only then take the small ones out.
+BulletVolley2D *BulletFactory2D::merge_lying_pickups(const StringName &merge_group, int64_t most, const Ref<BulletPickupData2D> &into, const Variant &target, int64_t room, const Callable &combine) {
+	const String fn("BulletFactory2D.merge_lying_pickups");
+	const char *refusal = nullptr;
+	if (merge_group.is_empty()) {
+		refusal = ": merge_group must not be empty, nothing merged.";
+	} else if (most < 1) {
+		refusal = ": most must be >= 1, nothing merged.";
+	} else if (room < 0 || room >= most) {
+		refusal = ": room must be between 0 and most - 1, nothing merged.";
+	} else if (into.is_null()) {
+		refusal = ": into must be a BulletPickupData2D, nothing merged.";
+	} else if (!combine.is_null() && !combine.is_valid()) {
+		refusal = ": combine is not a function that can be called (its object is gone?), nothing merged.";
+	} else if (is_factory_busy) {
+		refusal = ": BulletFactory2D is busy (a sweep is running). Merge after it, e.g. from the next frame, nothing merged.";
+	} else if (!is_ready || is_tearing_down) {
+		refusal = ": BulletFactory2D is not ready or is being freed, nothing merged.";
+	} else if (pickup_conversion_running) {
+		refusal = ": a conversion is already running (started from user code inside it), nothing merged.";
+	}
+	if (refusal != nullptr) {
+		fail(fn, refusal);
+		return nullptr;
+	}
+	PickupTarget resolved;
+	if (!resolve_pickup_target(fn, ", nothing merged.", target, resolved)) {
+		return nullptr;
+	}
+
+	// ---- 1. Who lies here, and who of them can be added up. ---------------------------------
+	const bool adds_numbers = combine.is_null();
+	const Vector2 middle = resolved.kind == PickupTarget::MOUSE ? get_global_mouse_position() : resolved.position;
+	std::vector<LyingPickup> lying;
+	int64_t apart = 0;
+	for (BulletVolley2D *volley : living_volleys.in_order()) {
+		if (!lies_in_group(volley, merge_group)) {
+			continue;
+		}
+		const bool fits = !adds_numbers || is_number(volley->pickup_data->value);
+		for (const int i : volley->all_bullets_enabled_set.get_active_indexes()) {
+			if (!volley->pickup_lies(i)) {
+				continue;
+			}
+			if (!fits) {
+				++apart;
+				continue;
+			}
+			const Vector2 at = volley->all_cached_instance_transforms[i].columns[2];
+			LyingPickup one;
+			one.volley = volley;
+			one.index = i;
+			one.order = lying.size();
+			if (resolved.kind == PickupTarget::GROUP) {
+				one.distance = (double)at.distance_squared_to(resolved.members.front().position);
+				for (const PickupTarget::Member &member : resolved.members) {
+					one.distance = Math::min(one.distance, (double)at.distance_squared_to(member.position));
+				}
+			} else {
+				one.distance = (double)at.distance_squared_to(middle);
+			}
+			lying.push_back(one);
+		}
+	}
+	if ((int64_t)lying.size() <= most) {
+		if (lying.empty() && apart > most) {
+			fail(fn, String(": no value in group \"") + String(merge_group) + String("\" is a number. Pass combine, a function (a, b) that returns both as one value, nothing merged."));
+		}
+		return nullptr;
+	}
+	// The farthest first, the first dropped first among equals. At least two:
+	// one more than `most` lies here.
+	const size_t count = lying.size() - (size_t)(most - room) + 1;
+	std::partial_sort(lying.begin(), lying.begin() + (std::ptrdiff_t)count, lying.end(), [](const LyingPickup &a, const LyingPickup &b) {
+		return a.distance != b.distance ? a.distance > b.distance : a.order < b.order;
+	});
+	lying.resize(count);
+	for (LyingPickup &one : lying) {
+		one.id = one.volley->get_instance_id();
+		one.epoch = epoch_of(one);
+		one.value = one.volley->pickup_data->value;
+	}
+	const LyingPickup &nearest = lying.back();
+	const Transform2D place(0.0f, nearest.volley->all_cached_instance_transforms[nearest.index].columns[2]);
+	const uint64_t common_owner = nearest.volley->pickup_time_scale_owner_id;
+	const bool same_owner = std::all_of(lying.begin(), lying.end(), [&](const LyingPickup &one) { return one.volley->pickup_time_scale_owner_id == common_owner; });
+
+	// ---- 2. Their value. `combine` is user code: whatever it does, no value is lost. ---------
+	const LifeWatch watch = watch_life();
+	const PickupRun running(pickup_conversion_running, watch);
+	Variant sum = lying.front().value;
+	for (size_t k = 1; k < count; ++k) {
+		if (adds_numbers) {
+			sum = add_numbers(sum, lying[k].value);
+			continue;
+		}
+		Array both;
+		both.push_back(sum);
+		both.push_back(lying[k].value);
+		note_user_code();
+		run_user_code2d([&]() { sum = combine.callv(both); });
+		if (watch.died()) {
+			return nullptr;
+		}
+		if (sum.get_type() == Variant::NIL) {
+			fail(fn, ": combine must return the two values as one, not null, nothing merged.");
+			return nullptr;
+		}
+	}
+	Ref<BulletPickupData2D> big;
+	run_user_code2d([&]() { big = into->duplicate(); }); // the _init of a script on it
+	if (watch.died()) {
+		return nullptr;
+	}
+	if (big.is_null()) {
+		fail(fn, ": into cannot be copied, nothing merged.");
+		return nullptr;
+	}
+	big->set_value(sum);
+	big->set_merge_group(merge_group);
+	big->set_collect_callback(into->collect_callback); // runtime only: duplicate() forgets it
+	for (const LyingPickup &one : lying) {
+		if (ObjectDB::get_instance(ObjectID(one.id)) != one.volley || !lies_in_group(one.volley, merge_group) || !one.volley->all_bullets_enabled_set.contains(one.index) || epoch_of(one) != one.epoch) {
+			fail(fn, ": pickups left while combine ran, nothing merged.");
+			return nullptr;
+		}
+	}
+
+	// ---- 3. Spawn the big one, then take the small ones out. ---------------------------------
+	PickupBatch batch(*big.ptr(), 1);
+	batch.add(place, Vector2(), 0.0f, 0.0f);
+	batch.time_scale_owner = same_owner && big->follow_source_time_scale ? common_owner : 0;
+	const bool fire_clear_effects = big->fire_clear_effects;
+	Array volleys;
+	if (spawn_pickup_batch(big, batch, resolved, watch, volleys) == 0 || watch.died()) {
+		return nullptr;
+	}
+	const uint64_t big_id = Object::cast_to<BulletVolley2D>(volleys[0])->get_instance_id();
+	std::sort(lying.begin(), lying.end(), [](const LyingPickup &a, const LyingPickup &b) { return a.order < b.order; });
+	const bool saved_busy = is_factory_busy;
+	is_factory_busy = true;
+	std::vector<int> indexes;
+	std::vector<uint64_t> epochs;
+	for (size_t from = 0; from < count;) {
+		BulletVolley2D *volley = lying[from].volley;
+		const uint64_t id = lying[from].id;
+		indexes.clear();
+		epochs.clear();
+		for (; from < count && lying[from].id == id; ++from) {
+			indexes.push_back(lying[from].index);
+			epochs.push_back(lying[from].epoch);
+		}
+		if (ObjectDB::get_instance(ObjectID(id)) != volley || !volley->is_active) {
+			continue; // freed by an earlier callback
+		}
+		volley->disable_bullets_bulk(indexes, fire_clear_effects ? (int)EFFECT_ON_CLEAR : -1, &epochs, -1, false, "pickup");
+		if (watch.died()) {
+			return nullptr;
+		}
+	}
+	is_factory_busy = saved_busy;
+	return Object::cast_to<BulletVolley2D>(ObjectDB::get_instance(ObjectID(big_id)));
 }
 
 void BulletFactory2D::spawn_pickups_deferred(const Ref<BulletPickupData2D> &pickup, const TypedArray<Transform2D> &transforms, const Variant &target, const Vector2 &velocity) {

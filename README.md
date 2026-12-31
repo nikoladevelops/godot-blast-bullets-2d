@@ -516,6 +516,10 @@ factory.convert_all_bullets_to_pickups(coin, player)   # a bomb: every bullet be
 var places: Array[Transform2D] = [Transform2D(0.0, Vector2(200, 50))]
 factory.spawn_pickups(coin, places, player)            # a chest: coins at your own transforms, no bullets needed
 
+coin.magnet_radius = 120.0                             # coins that lie there until the player is near
+coin.merge_group = &"coins"
+factory.merge_lying_pickups(&"coins", 300, coin, player)   # over 300: the farthest become one coin worth all of them
+
 factory.time_scale = 0.3                               # slow motion for every bullet, spawner and effect
 spawner.time_scale = 0.5                               # this spawner even slower (0.3 x 0.5)
 factory.clear_active_bullets()                         # wipe the screen (player death, phase change)

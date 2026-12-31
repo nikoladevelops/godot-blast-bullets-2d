@@ -103,6 +103,7 @@ public:
 	Ref<BulletSoundData2D> collect_sound;
 	Ref<EffectLayerData2D> collect_effect;
 	Callable collect_callback; // runtime only, never saved
+	StringName merge_group; // BulletFactory2D.merge_lying_pickups; empty = never merged
 	// Optional physics (0/0: pure distance collection)
 	int collision_layer = 0;
 	int collision_mask = 0;
@@ -164,6 +165,7 @@ public:
 	BLAST_PICKUP_ACCESSORS(Ref<BulletSoundData2D>, collect_sound)
 	BLAST_PICKUP_ACCESSORS(Ref<EffectLayerData2D>, collect_effect)
 	BLAST_PICKUP_ACCESSORS(Callable, collect_callback)
+	BLAST_PICKUP_ACCESSORS(StringName, merge_group)
 	int64_t get_collision_layer() const { return (int64_t)(uint32_t)collision_layer; } // layer 32 is the sign bit
 	void set_collision_layer(int64_t p_value);
 	int64_t get_collision_mask() const { return (int64_t)(uint32_t)collision_mask; } // layer 32 is the sign bit

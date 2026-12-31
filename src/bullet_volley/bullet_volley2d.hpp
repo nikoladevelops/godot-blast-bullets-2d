@@ -365,6 +365,9 @@ public:
 	// 1 = this pickup's target came near enough: it is pulled for good.
 	// Empty while the magnet reaches everywhere (magnet_radius 0).
 	std::vector<uint8_t> pickup_pulled;
+	int pickup_collecting = -1; // the one whose handlers run right now
+	// Nobody pulls it yet (BulletFactory2D's lying pickups), nobody collects it.
+	bool pickup_lies(int i) const { return !pickup_magnet_started && i != pickup_collecting && !pickup_is_pulled(i); }
 	bool pickup_is_pulled(int i) const { return i < (int)pickup_pulled.size() && pickup_pulled[(size_t)i] != 0; }
 	// Spawner whose time_scale this pickup volley follows (pickup option
 	// follow_source_time_scale), 0 = none. Cleared with the life.
@@ -1878,6 +1881,7 @@ public:
 	// Reached the target: pickup_collected, optional sound/effect, the bullet
 	// leaves. False when a handler freed this volley.
 	bool collect_pickup_bullet(int bullet_index, Node2D *collector);
+	bool run_pickup_collection(int bullet_index, Node2D *collector);
 
 	// ---- Area queries and clears (bullet_volley2d_area.cpp) ----
 	// Global-space centers of the LIVE bullets inside a circle / a rectangle
