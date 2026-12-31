@@ -22,8 +22,14 @@ bool in_a_name(char c) {
 std::string without_comments(const std::string &code) {
 	std::string out;
 	out.reserve(code.size());
+	bool in_text = false; // a path holds "//" too
 	for (size_t i = 0; i < code.size();) {
-		if (code.compare(i, 2, "//") == 0) {
+		if (code[i] == '"' || code[i] == '\n') {
+			in_text = code[i] == '"' && !in_text;
+			out += code[i++];
+		} else if (in_text) {
+			out += code[i++];
+		} else if (code.compare(i, 2, "//") == 0) {
 			i = std::min(code.find('\n', i), code.size());
 		} else if (code.compare(i, 2, "/*") == 0) {
 			const size_t end = code.find("*/", i + 2);
@@ -36,34 +42,39 @@ std::string without_comments(const std::string &code) {
 	return out;
 }
 
-bool defines(const std::string &raw, const std::string &function, std::set<std::string> &seen) {
+// The code of a user with the files it includes pasted in, so that what they
+// name belongs to this piece like the rest. What cannot be loaded or leads back
+// to itself stays as it is: Godot says so. `open`: the files being read.
+std::string with_includes(const std::string &raw, const String &folder, std::vector<String> &open) {
 	const std::string code = without_comments(raw);
-	for (size_t at = code.find(function); at != std::string::npos; at = code.find(function, at + 1)) {
-		size_t after = at + function.size();
-		while (after < code.size() && std::isspace((unsigned char)code[after]) != 0) {
-			++after;
-		}
-		if ((at == 0 || !in_a_name(code[at - 1])) && after < code.size() && code[after] == '(') {
-			return true;
-		}
-	}
 	const std::string include = "#include";
+	std::string out;
+	size_t done = 0;
 	for (size_t at = code.find(include); at != std::string::npos; at = code.find(include, at + 1)) {
+		const size_t line_end = std::min(code.find('\n', at), code.size());
 		const size_t from = code.find('"', at);
 		const size_t to = from == std::string::npos ? from : code.find('"', from + 1);
-		if (to == std::string::npos || code.find('\n', at) < to) {
+		if (to == std::string::npos || to > line_end) {
 			continue;
 		}
-		const std::string path = code.substr(from + 1, to - from - 1);
-		if (!seen.insert(path).second) {
+		String path = String::utf8(code.substr(from + 1, to - from - 1).c_str());
+		if (path.is_relative_path()) {
+			path = folder.path_join(path).simplify_path();
+		}
+		if (std::find(open.begin(), open.end(), path) != open.end() || !ResourceLoader::get_singleton()->exists(path, "ShaderInclude")) {
 			continue;
 		}
-		const Ref<ShaderInclude> file = ResourceLoader::get_singleton()->load(String::utf8(path.c_str()), "ShaderInclude");
-		if (file.is_valid() && defines(file->get_code().utf8().get_data(), function, seen)) {
-			return true;
+		const Ref<ShaderInclude> file = ResourceLoader::get_singleton()->load(path, "ShaderInclude");
+		if (file.is_null()) {
+			continue;
 		}
+		open.push_back(path);
+		out.append(code, done, at - done);
+		out += with_includes(file->get_code().utf8().get_data(), path.get_base_dir(), open) + "\n";
+		open.pop_back();
+		done = to + 1;
 	}
-	return false;
+	return out.append(code, done, std::string::npos);
 }
 
 // The last name in `text` (of a declaration's part before its "=", "(" ...).
@@ -79,11 +90,83 @@ std::string last_name(const std::string &text) {
 	return text.substr(begin, end - begin);
 }
 
+// What a statement at the top level declares: `const float A = 1.0, B[2] = ...`
+// two names, a function or a struct one. Not the types of arrays (`vec2[2] A`).
+std::vector<std::string> declared_names(const std::string &statement) {
+	std::vector<std::string> found;
+	std::string part; // of the declaration being read, up to its value
+	bool has_value = false;
+	int inside = 0; // of the brackets of a size or a value
+	for (const char c : statement) {
+		if (inside == 0 && (c == '(' || c == '{') && !has_value) {
+			break; // the parameters of a function, the members of a struct
+		}
+		if (c == '(' || c == '{' || c == '[') {
+			++inside;
+		} else if (c == ')' || c == '}' || c == ']') {
+			--inside;
+		} else if (inside > 0) {
+			continue;
+		} else if (c == ',' || c == ';') {
+			found.push_back(last_name(part));
+			part.clear();
+			has_value = false;
+		} else if (c == '=' || c == ':') {
+			has_value = true;
+		} else if (!has_value) {
+			part += c;
+		}
+	}
+	found.push_back(last_name(part));
+	found.erase(std::remove(found.begin(), found.end(), std::string()), found.end());
+	return found;
+}
+
+// "x", "rgb": also the parts of a vector.
+bool is_swizzle_name(const std::string &name) {
+	const auto only = [&name](const char *letters) { return name.find_first_not_of(letters) == std::string::npos; };
+	return name.size() <= 4 && (only("xyzw") || only("rgba") || only("stpq"));
+}
+
+// Such names cannot be a macro ("color.r"): they are written out in the text.
+// The members of a struct keep theirs, they are read behind a dot, too.
+std::string with_swizzle_names(const std::string &code, const std::set<std::string> &names, const std::string &mark) {
+	std::string out;
+	char before = ' '; // the last sign that is no space
+	bool struct_ahead = false;
+	bool in_struct = false;
+	for (size_t i = 0; i < code.size();) {
+		const char c = code[i];
+		if (!in_a_name(c)) {
+			if (c == '{') {
+				in_struct = struct_ahead;
+				struct_ahead = false;
+			} else if (c == '}') {
+				in_struct = false;
+			}
+			before = std::isspace((unsigned char)c) != 0 ? before : c;
+			out += c;
+			++i;
+			continue;
+		}
+		size_t end = i;
+		while (end < code.size() && in_a_name(code[end])) {
+			++end;
+		}
+		const std::string word = code.substr(i, end - i);
+		struct_ahead = struct_ahead || word == "struct";
+		out += before != '.' && !in_struct && names.count(word) != 0 ? "bb_" + mark + "_" + word : word;
+		before = 'a';
+		i = end;
+	}
+	return out;
+}
+
 // One user's code as it stands next to the others': `mark` keeps its names
 // apart, `entry` is the function we call (also when an included file holds it),
 // `r_uniforms` are the uniforms declared before it.
 std::string kept_apart(const std::string &raw, const std::string &mark, const std::string &entry, std::set<std::string> &r_uniforms) {
-	const std::string code = without_comments(raw);
+	const std::string code = without_comments(raw); // (its files are in it: look_code_of2d)
 	std::string out;
 	std::set<std::string> names{ entry };
 	std::set<std::string> macros;
@@ -92,15 +175,14 @@ std::string kept_apart(const std::string &raw, const std::string &mark, const st
 	const auto finish = [&](size_t to, char ended_by) {
 		std::string statement = code.substr(from, to - from);
 		from = to;
-		const std::string head = statement.substr(0, statement.find_first_of("=:([{;"));
-		const std::string name = last_name(head);
-		const bool is_uniform = (" " + head).find("uniform ") != std::string::npos;
-		if (is_uniform && head.find("group_uniforms") == std::string::npos) {
-			if (!r_uniforms.insert(name).second) {
-				statement = std::string(std::count(statement.begin(), statement.end(), '\n'), '\n');
-			}
-		} else if (!name.empty() && !is_uniform && ended_by != ' ') {
-			names.insert(name);
+		const std::vector<std::string> found = ended_by == ' ' ? std::vector<std::string>() : declared_names(statement);
+		const std::string head = " " + statement.substr(0, statement.find_first_of("=:({;"));
+		if (head.find("group_uniforms") != std::string::npos) {
+			// names no variable
+		} else if (head.find("uniform ") == std::string::npos) {
+			names.insert(found.begin(), found.end());
+		} else if (!found.empty() && !r_uniforms.insert(found.front()).second) {
+			statement = std::string(std::count(statement.begin(), statement.end(), '\n'), '\n');
 		}
 		out += statement;
 	};
@@ -114,8 +196,8 @@ std::string kept_apart(const std::string &raw, const std::string &mark, const st
 			}
 			end = std::min(end, code.size());
 			const std::string line = code.substr(i, end - i);
-			if (line.compare(0, 8, "#define ") == 0) {
-				macros.insert(last_name(line.substr(0, line.find_first_of(" (\n", line.find_first_not_of(' ', 8)))));
+			if (line.compare(0, 7, "#define") == 0) {
+				macros.insert(last_name(line.substr(0, line.find_first_of(" \t(\r", std::min(line.find_first_not_of(" \t", 7), line.size())))));
 			}
 			out += line;
 			from = end;
@@ -134,8 +216,11 @@ std::string kept_apart(const std::string &raw, const std::string &mark, const st
 	out += code.substr(std::min(from, code.size()));
 	std::string before;
 	std::string after = "\n";
+	std::set<std::string> swizzles;
 	for (const std::string &name : names) {
-		if (name != "look_color" && name != "look_move" && macros.count(name) == 0) {
+		if (is_swizzle_name(name) && macros.count(name) == 0) {
+			swizzles.insert(name);
+		} else if (name != "look_color" && name != "look_move" && macros.count(name) == 0) {
 			before += "#define " + name + " bb_" + mark + "_" + name + "\n";
 			after += "#undef " + name + "\n";
 		}
@@ -143,7 +228,7 @@ std::string kept_apart(const std::string &raw, const std::string &mark, const st
 	for (const std::string &name : macros) {
 		after += "#undef " + name + "\n";
 	}
-	return before + out + after;
+	return before + (swizzles.empty() ? out : with_swizzle_names(out, swizzles, mark)) + after;
 }
 
 // Gives every variable, parameter, struct member and function `code` declares a
@@ -214,9 +299,25 @@ void make_private(String &head, String &rest) {
 
 } // namespace
 
-bool look_code_defines2d(const String &code, const char *function) {
-	std::set<std::string> seen;
-	return defines(code.utf8().get_data(), function, seen);
+String look_code_of2d(const Ref<ShaderInclude> &include) {
+	const String text = include->get_code();
+	if (!text.contains("#include")) {
+		return text;
+	}
+	std::vector<String> open{ include->get_path() };
+	return String::utf8(with_includes(text.utf8().get_data(), include->get_path().get_base_dir(), open).c_str());
+}
+
+bool look_code_defines2d(const String &text, const char *function) {
+	const std::string code = without_comments(text.utf8().get_data());
+	const std::string name = function;
+	for (size_t at = code.find(name); at != std::string::npos; at = code.find(name, at + 1)) {
+		const size_t after = code.find_first_not_of(" \t\r\n", at + name.size());
+		if ((at == 0 || !in_a_name(code[at - 1])) && after != std::string::npos && code[after] == '(') {
+			return true;
+		}
+	}
+	return false;
 }
 
 String shader_with_private_names2d(const String &code) {

@@ -118,28 +118,28 @@ void collect_own_code(std::vector<LookLayerPlan2D> &r_plans, Ref<ShaderInclude> 
 	r_codes.clear();
 	for (LookLayerPlan2D &plan : r_plans) {
 		plan.own_code = -1;
-		if (plan.shader.is_valid() && library.has_given_up_on(plan.shader->get_code())) {
+		if (plan.shader.is_valid() && library.has_given_up_on(look_code_of2d(plan.shader))) {
 			plan.shader.unref();
 		}
 		if (plan.shader.is_valid()) {
 			const auto known = std::find(r_codes.begin(), r_codes.end(), plan.shader);
 			if (known != r_codes.end()) {
 				plan.own_code = (int)(known - r_codes.begin());
-			} else if (look_code_defines2d(plan.shader->get_code(), "look_picture")) {
+			} else if (look_code_defines2d(look_code_of2d(plan.shader), "look_picture")) {
 				plan.own_code = (int)r_codes.size();
 				r_codes.push_back(plan.shader);
-				r_own.pictures.push_back(plan.shader->get_code());
+				r_own.pictures.push_back(look_code_of2d(plan.shader));
 			} else {
 				library.complain(plan.shader, "has no function \"vec4 look_picture(vec2 spot, float time, float seed, inout float heat)\": the layer draws Soft.");
 				plan.shader.unref();
 			}
 		}
 	}
-	if (r_whole.is_valid() && library.has_given_up_on(r_whole->get_code())) {
+	if (r_whole.is_valid() && library.has_given_up_on(look_code_of2d(r_whole))) {
 		r_whole.unref();
 	}
 	if (r_whole.is_valid()) {
-		r_own.whole = r_whole->get_code();
+		r_own.whole = look_code_of2d(r_whole);
 		r_own.colors = look_code_defines2d(r_own.whole, "look_color");
 		r_own.moves = look_code_defines2d(r_own.whole, "look_move");
 		if (!r_own.colors && !r_own.moves) {
@@ -174,7 +174,7 @@ Ref<Shader> settle_shader(std::vector<LookLayerPlan2D> &r_plans, const LookColor
 		String together; // of several pieces
 		if (codes.size() + (whole.is_valid() ? 1 : 0) > 1) {
 			for (const Ref<ShaderInclude> &code : codes) {
-				together += code->get_code() + String("\n");
+				together += look_code_of2d(code) + String("\n");
 			}
 			together += own.whole;
 			if (library.has_given_up_on(together)) {
@@ -201,10 +201,10 @@ Ref<Shader> settle_shader(std::vector<LookLayerPlan2D> &r_plans, const LookColor
 		std::vector<Ref<ShaderInclude>> broken;
 		for (const Ref<ShaderInclude> &code : codes) {
 			LookOwnCode2D alone;
-			alone.pictures.push_back(code->get_code());
+			alone.pictures.push_back(look_code_of2d(code));
 			if (!works_alone(alone, library)) {
 				library.complain(code, "does not compile (Godot's own message is above): the layer draws Soft.");
-				library.give_up_on(code->get_code());
+				library.give_up_on(look_code_of2d(code));
 				broken.push_back(code);
 			}
 		}

@@ -41,7 +41,7 @@ std::vector<const ActiveStatus2D *> seen_of(const StatusStack2D &stack) {
 bool works(LookLibrary2D &library, bool shell, const std::vector<Ref<ShaderInclude>> &codes) {
 	std::vector<String> texts;
 	for (const Ref<ShaderInclude> &code : codes) {
-		texts.push_back(code->get_code());
+		texts.push_back(look_code_of2d(code));
 	}
 	return LookLibrary2D::is_working(library.status_shader(shell, texts));
 }
@@ -56,16 +56,16 @@ Ref<Shader> StatusPaint2D::settle(LookLibrary2D &library, bool shell, const std:
 			continue;
 		}
 		const Ref<ShaderInclude> code = s.surface_shader;
-		if (library.has_given_up_on(code->get_code())) {
+		if (library.has_given_up_on(look_code_of2d(code))) {
 			continue;
 		}
-		if (!look_code_defines2d(code->get_code(), "status_surface")) {
+		if (!look_code_defines2d(look_code_of2d(code), "status_surface")) {
 			library.complain(code, "has no function \"vec4 status_surface(vec4 color, vec2 spot, float time, float amount)\": the status draws Tint.", "BulletStatus2D");
 			continue;
 		}
 		if (!works(library, shell, { code })) {
 			library.complain(code, "does not compile (Godot's own message is above): the status draws Tint.", "BulletStatus2D");
-			library.give_up_on(code->get_code());
+			library.give_up_on(look_code_of2d(code));
 			continue;
 		}
 		r_own.push_back(code);
@@ -76,7 +76,7 @@ Ref<Shader> StatusPaint2D::settle(LookLibrary2D &library, bool shell, const std:
 	}
 	std::vector<String> texts;
 	for (const Ref<ShaderInclude> &code : r_own) {
-		texts.push_back(code->get_code());
+		texts.push_back(look_code_of2d(code));
 	}
 	return library.status_shader(shell, texts);
 }

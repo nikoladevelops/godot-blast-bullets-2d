@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/shader_include.hpp>
 #include <godot_cpp/variant/string.hpp>
 
 #include <vector>
@@ -23,7 +24,11 @@ struct LookOwnCode2D {
 	bool is_empty() const { return pictures.empty() && !colors && !moves; }
 };
 
-// Whether the code, or a file it includes, has a function of that name.
+// The user's code with the files it includes pasted in (paths beside it too).
+// Loads them: a script's `changed` handler is user code.
+godot::String look_code_of2d(const godot::Ref<godot::ShaderInclude> &include);
+
+// Whether the code has a function of that name.
 bool look_code_defines2d(const godot::String &code, const char *function);
 
 // Shader code of the plugin whose every name begins with bb_: a uniform called

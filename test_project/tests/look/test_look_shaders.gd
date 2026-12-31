@@ -156,6 +156,57 @@ func test_pieces_of_code_do_not_clash() -> void:
 	expect_no_errors()
 
 
+## Code that Godot takes in a shader of its own, once and in two layers at once.
+func test_code_may_be_written_in_every_way_godot_knows(text: String = use_parameters([
+	"const vec2[2] SPOTS = { vec2(1.0), vec2(0.5) };|SPOTS[1].x",
+	"float[2] pair(float v) { return { v, v }; }|pair(0.5)[0]",
+	"uniform float[3] weights;\nuniform float[2] others;\nuniform float tail[2];|weights[1] + others[0] + tail[1]",
+	"const float ONE = 1.0, TWO = min(2.0, 3.0), LIST[2] = { 1.0, 2.0 };|ONE * TWO * LIST[0]",
+	"group_uniforms Mine.sub;\nuniform float mine = 0.5;\ngroup_uniforms;|mine",
+	"#define\tHALF 0.5\n#define  SUM(a, b) ((a) + (b))|SUM(HALF, 0.1)",
+	"float r(vec2 p) { return p.x; }\nvec3 rgb(vec3 v) { return v.rgb; }\nconst float x = 0.5;|r(spot) * rgb(c.rgb).r * spot.x * x",
+	"struct P { float x; };\nfloat x(P p) { return p.x; }\nfloat of(float v) { P p; p.x = v; return x(p); }|of(0.5)",
+])) -> void:
+	var parts := text.split("|")
+	var code := parts[0] + "\nvec4 look_picture(vec2 spot, float time, float seed, inout float heat) { vec4 c = vec4(1.0); c.r *= " + parts[1] + "; return c; }"
+	var alone := Shader.new()
+	alone.code = "shader_type canvas_item;\n" + code + "\nvoid fragment() { float h = 0.0; COLOR = look_picture(UV, 0.0, 0.0, h); }"
+	alone.get_shader_uniform_list()
+	expect_no_errors() # what Godot itself says
+	var volley := _fire(_look([_body(LookLayer2D.PICTURE_OWN_SHADER, _code(code)), _body(LookLayer2D.PICTURE_OWN_SHADER, _code(code + "\n// another"))]))
+	assert_eq([_what(volley, 0)[1], _what(volley, 1)[1]], [200, 201], "both are drawn")
+	expect_no_errors()
+
+
+## Files that the code includes belong to it: two pieces may take the same one,
+## with and without a guard, through another file and by a path beside it.
+func test_code_may_include_files() -> void:
+	var folder := "user://look_includes/"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var files := {
+		"wave.gdshaderinc": "uniform float strength = 0.5;\nfloat wave(float v) { return sin(v) * strength; } // of all\n",
+		"guarded.gdshaderinc": "#ifndef GUARDED\n#define GUARDED\n#include \"wave.gdshaderinc\"\nfloat waves(float v) { return wave(v) * 2.0; }\n#endif\n",
+		"entry.gdshaderinc": "#include \"%sguarded.gdshaderinc\"\n" % folder + DISC.replace("0.8", "waves(0.8)"),
+	}
+	for title: String in files:
+		var file := FileAccess.open(folder + title, FileAccess.WRITE)
+		file.store_string(files[title])
+		file.close()
+	var twice := "#include \"%sguarded.gdshaderinc\"\n#include \"%sguarded.gdshaderinc\"\n" % [folder, folder]
+	var tail := LookTail2D.new()
+	tail.shader = _code("#include \"%swave.gdshaderinc\" // mine\n" % folder + DISC.replace("0.8", "wave(0.8)"))
+	var volley := _fire(_look([
+		_body(LookLayer2D.PICTURE_OWN_SHADER, load(folder + "entry.gdshaderinc")),
+		_body(LookLayer2D.PICTURE_OWN_SHADER, _code(twice + DISC.replace("0.8", "waves(0.7)"))), tail,
+	], _code("#include \"%swave.gdshaderinc\"\nvec2 look_move(vec2 spot, float time, float seed) { return spot * wave(time); }" % folder)))
+	assert_eq([_what(volley, 0)[1], _what(volley, 1)[1], _what(volley, 2)[1]], [200, 201, 202], "all three are drawn")
+	assert_eq(_uniforms(volley).count("strength"), 1, "one uniform for all")
+	expect_no_errors()
+	for title: String in files:
+		DirAccess.remove_absolute(folder + title)
+	DirAccess.remove_absolute(folder)
+
+
 func test_broken_code_costs_one_error_and_not_the_picture() -> void:
 	var broken := _code("vec4 look_color(vec4 color, vec2 spot, float time, float seed) { return nothing; }")
 	var look := BulletLook2D.create_preset(BulletLook2D.PRESET_FROST_ORB)
