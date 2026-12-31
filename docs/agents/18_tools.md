@@ -121,7 +121,8 @@
   Web runs in Chromium, Android boots one emulator per ABI for both modes,
   macOS checks both slices, and iOS builds a device app and runs a separate
   Simulator export (x86_64 on an Intel Mac: Godot's `libgodot.a` has no arm64 Simulator objects, and its AccessKit no x86_64 ones,
-  godotengine/godot#126450: `ios_check.py` links stand-ins and the check game has accessibility off). The summary distinguishes link-only and headless checks.
+  godotengine/godot#126450: `ios_check.py` links stand-ins and the check game has accessibility off;
+  Godot on iOS prints to the system log only, which the check streams). The summary distinguishes link-only and headless checks.
   `build-plugin.yml` verifies the tested release files by SHA-256 before packaging.
   `.github/workflows/retry-unstarted-jobs.yml` re-runs a run whose every failed job GitHub never
   started ("not acquired by Runner", no free macOS runner), twice at most, never a real failure),

@@ -65,6 +65,14 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(code.count("void accesskit_node_new(void)"), 1)
         self.assertNotIn("malloc", code)
 
+    def test_the_system_log_of_the_simulator_reads_like_a_console(self):
+        events = [("engine", "GODOTPP_CHECK_DONE\n"), ("WARNING", "a.cpp:1:f(): odd "), ("SCRIPT ERROR", "b.gd:2:g(): bad ")]
+        stream = "Filtering the log data using ...\n"
+        stream += "\n".join(json.dumps({"category": c, "eventMessage": m}) for c, m in events)
+        text = ios_check.game_output(stream)
+        self.assertEqual(text.splitlines()[0], "GODOTPP_CHECK_DONE")
+        self.assertEqual(sum("unexpected output" in p for p in ios_check.problems(text)), 2, text)
+
     def test_the_newest_iphone_is_picked(self):
         def phone(udid, name="iPhone"):
             return {"name": name, "udid": udid}

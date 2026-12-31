@@ -25,27 +25,55 @@ def pick_phone(listing: str) -> str:
     return max(phones)[1]
 
 
+def game_output(stream: str) -> str:
+    """What the game printed, from `log stream --style ndjson`: on iOS Godot writes to the system log only, with the
+    kind of an error as its category (drivers/apple/os_log_logger.cpp)."""
+    lines = []
+    for line in stream.splitlines():
+        if line.startswith("{"):
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:  # cut off when we stopped listening
+                event = {"eventMessage": line}
+            kind = event.get("category", "engine")
+            lines.append(("" if kind == "engine" else f"{kind}: ") + event.get("eventMessage", "").rstrip("\n"))
+    return "\n".join(lines)
+
+
 def simulate(app: Path) -> bool:
+    start = time.monotonic()
     phone = pick_phone(simctl("list", "devices", "available", "-j", capture_output=True).stdout)
     simctl("bootstatus", phone, "-b")
     simctl("install", phone, str(app))
+    print(f"Simulator ready after {time.monotonic() - start:.0f} s")
     bundle = "org.godotpp.loadcheck"
-    # iOS need not exit on quit(). Keep the console attached through DONE, then stop our app.
-    log = app.parents[3] / "simulator.log"
+    # iOS need not exit on quit(). Listen through DONE, then stop our app.
+    console, log = app.parents[3] / "simulator.log", app.parents[3] / "system.log"
+    listen = ["xcrun", "simctl", "spawn", phone, "log", "stream", "--level", "info", "--style", "ndjson"]
+    listen += ["--predicate", f'subsystem == "{bundle}"']
     cmd = ["xcrun", "simctl", "launch", "--console", phone, bundle, "--", FLAG]
-    with log.open("wb") as stream, subprocess.Popen(cmd, stdout=stream, stderr=subprocess.STDOUT) as proc:
+    start = time.monotonic()
+    with log.open("wb") as heard, subprocess.Popen(listen, stdout=heard, stderr=subprocess.STDOUT) as listener:
         try:
-            end = time.monotonic() + 180
-            while proc.poll() is None and time.monotonic() < end:
-                text = log.read_text(errors="replace")
-                if DONE in text or FAIL in text:
-                    break
-                time.sleep(0.25)
+            while not log.stat().st_size and listener.poll() is None and time.monotonic() < start + 30:
+                time.sleep(0.25)  # its first line says that it listens
+            with console.open("wb") as stream, subprocess.Popen(cmd, stdout=stream, stderr=subprocess.STDOUT) as proc:
+                try:
+                    end = time.monotonic() + 180
+                    while proc.poll() is None and time.monotonic() < end:
+                        text = log.read_text(errors="replace")
+                        if DONE in text or FAIL in text:
+                            time.sleep(1)  # errors of the shutdown
+                            break
+                        time.sleep(0.25)
+                finally:
+                    if proc.poll() is None:
+                        subprocess.run(["xcrun", "simctl", "terminate", phone, bundle], timeout=60, check=False)
+                        proc.terminate()
         finally:
-            if proc.poll() is None:
-                subprocess.run(["xcrun", "simctl", "terminate", phone, bundle], timeout=30, check=False)
-                proc.terminate()
-    text = log.read_text(errors="replace")
+            listener.terminate()
+    print(f"The game ran for {time.monotonic() - start:.0f} s")
+    text = console.read_text(errors="replace") + "\n" + game_output(log.read_text(errors="replace"))
     return report("iOS Simulator", text, problems(text, None, require_draw=True))
 
 
@@ -101,8 +129,10 @@ def xcode_build(project: Path, plugin: str, mode: str, arch: str, simulator: boo
         "dd",
         "build",
     ]
+    start = time.monotonic()
     proc = subprocess.run(cmd, cwd=out, capture_output=True, text=True, errors="replace", check=False)
     text = proc.stdout + proc.stderr
+    print(f"xcodebuild took {time.monotonic() - start:.0f} s")
     (out / "xcodebuild.log").write_text(text, encoding="utf-8")
     print("\n".join(text.splitlines()[-30:]))
     if proc.returncode:
