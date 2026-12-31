@@ -383,12 +383,13 @@ func test_collision_dedup_mode_is_reset_for_the_next_life() -> void:
 
 
 ## Properties the sweep leaves alone: engine bookkeeping the plugin owns
-## (interpolation mode, multimesh, texture), lifecycle flags with their own
+## (interpolation mode), the picture
+## (each life shows its own data's), lifecycle flags with their own
 ## suite (auto pooling: a pooling-off volley parks instead of pooling), and
 ## Node identity knobs that never affect bullets.
 const SWEEP_SKIP := [
-	"script", "multimesh", "texture", "visible", "physics_interpolation_mode",
-	"process_thread_group", "auto_translate_mode", "unique_name_in_owner",
+	"script", "texture", "visible", "physics_interpolation_mode",
+	"auto_translate_mode", "unique_name_in_owner",
 	"editor_description", "is_auto_pooling_enabled", "is_attachments_auto_pooling_enabled",
 	"effect_layers", "bullets_current_collision_count",
 ]
@@ -441,6 +442,22 @@ func test_every_volley_property_returns_to_its_cold_value_after_reuse() -> void:
 		if not same:
 			leaks.append("%s: %s (cold %s)" % [node_name, str(now), str(was)])
 	assert_eq(" | ".join(leaks), "", "no runtime setting of the previous life leaks into the reused volley")
+
+
+func test_a_thread_group_ends_with_the_life() -> void:
+	var v: BulletVolley2D = factory.spawn_volley(_sweep_plain())
+	v.process_thread_group = Node.PROCESS_THREAD_GROUP_SUB_THREAD
+	v.process_thread_group_order = 3
+	v.process_thread_messages = Node.FLAG_PROCESS_THREAD_MESSAGES_ALL
+	var reused := await _drain_and_reuse(v)
+	assert_eq([reused.process_thread_group, reused.process_thread_group_order, int(reused.process_thread_messages)], [Node.PROCESS_THREAD_GROUP_INHERIT, 0, 0])
+	var l: LaserVolley2D = factory.spawn_laser(H.make_laser(), [Transform2D()])
+	l.process_thread_group = Node.PROCESS_THREAD_GROUP_SUB_THREAD
+	l.end_laser(false)
+	await idle(2)
+	var again: LaserVolley2D = factory.spawn_laser(H.make_laser(), [Transform2D()])
+	assert_eq(again, l, "the same laser")
+	assert_eq(again.process_thread_group, Node.PROCESS_THREAD_GROUP_INHERIT)
 
 
 func test_node_decorations_are_cleared_on_reuse() -> void:

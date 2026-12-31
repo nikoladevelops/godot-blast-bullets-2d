@@ -103,6 +103,11 @@ inline void restore_node_baseline2d(Node2D *node) {
 	if (node->get_process_mode() != Node::PROCESS_MODE_INHERIT) {
 		node->set_process_mode(Node::PROCESS_MODE_INHERIT);
 	}
+	if (node->get_process_thread_group() != Node::PROCESS_THREAD_GROUP_INHERIT) {
+		node->set_process_thread_messages(0);
+		node->set_process_thread_group_order(0);
+		node->set_process_thread_group(Node::PROCESS_THREAD_GROUP_INHERIT); // the factory's: the main thread
+	}
 	if (node->get_process_priority() != 0) {
 		node->set_process_priority(0);
 	}

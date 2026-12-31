@@ -391,6 +391,9 @@ void BulletVolley2D::release_life() {
 		// Node-level decorations a previous owner may have added: the next owner
 		// starts from a neutral node (core/node_baseline2d.hpp).
 		strip_user_decorations2d(this);
+		if (get_multimesh() != multi) {
+			set_multimesh(multi); // a script hung in another one: the next life would be invisible
+		}
 		restore_node_baseline2d(this); // a script _get runs here
 		if (user_code_freed2d(this, self_id)) {
 			return; // the script _get freed this volley
