@@ -1092,7 +1092,7 @@ void BulletVolley2D::handle_bullet_collision(const BulletCollisionData2D &record
 	// A pickup that collects by touch: whatever it touched (an Area2D, a
 	// CharacterBody2D, any Node2D) is the collector. The hit is consumed here:
 	// no bounce, no counter, no area/body signal.
-	if (pickup_data.is_valid() && pickup_data->collect_on_collision) {
+	if (pickup_data.is_valid() && pickup_flight.collect_on_collision) {
 		collect_pickup_bullet(bullet_index, Object::cast_to<Node2D>(hit_target));
 		return;
 	}

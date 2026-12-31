@@ -46,7 +46,7 @@ struct BulletFactory2D::PickupTarget {
 // settings are read when the batch is made: the spawns run user code (pickup
 // attachments) that may edit the pickup data.
 struct BulletFactory2D::PickupBatch {
-	const int mode;
+	const BulletVolley2D::PickupFlight flight;
 	const real_t scale;
 	const double scale_lo;
 	const double scale_hi;
@@ -66,7 +66,7 @@ struct BulletFactory2D::PickupBatch {
 	uint64_t time_scale_owner = 0;
 
 	PickupBatch(const BulletPickupData2D &pickup, size_t count) :
-			mode(pickup.motion_mode),
+			flight{ pickup.merge_group, pickup.magnet_delay_sec, pickup.magnet_acceleration, pickup.magnet_max_speed, pickup.motion_mode, pickup.collect_on_collision },
 			scale((real_t)pickup.scale_multiplier),
 			scale_lo(Math::min(pickup.scale_random_min, pickup.scale_random_max)),
 			scale_hi(Math::max(pickup.scale_random_min, pickup.scale_random_max)),
@@ -74,10 +74,10 @@ struct BulletFactory2D::PickupBatch {
 			turn_lo(Math::min(pickup.rotation_random_min_degrees, pickup.rotation_random_max_degrees)),
 			turn_hi(Math::max(pickup.rotation_random_min_degrees, pickup.rotation_random_max_degrees)),
 			turn_random(pickup.rotation_random_min_degrees != 0.0 || pickup.rotation_random_max_degrees != 0.0),
-			keep(mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET ? pickup.initial_velocity_scale : 1.0),
+			keep(flight.mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET ? pickup.initial_velocity_scale : 1.0),
 			scatter_lo(Math::min(pickup.scatter_speed_min, pickup.scatter_speed_max)),
 			scatter_hi(Math::max(pickup.scatter_speed_min, pickup.scatter_speed_max)),
-			scatter(mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && (pickup.scatter_speed_max > 0.0 || pickup.scatter_speed_min > 0.0)),
+			scatter(flight.mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && (pickup.scatter_speed_max > 0.0 || pickup.scatter_speed_min > 0.0)),
 			drift(pickup.drift_velocity),
 			waits_for_target(pickup.magnet_radius > 0.0) {
 		poses.reserve(count);
@@ -230,7 +230,7 @@ size_t BulletFactory2D::spawn_pickup_batch(const Ref<BulletPickupData2D> &pickup
 		if (volley == nullptr) {
 			break; // the spawn already said why; what spawned stays, the rest of the sources stay too
 		}
-		volley->seed_pickups(pickup, batch.mode, batch.waits_for_target, batch.seeds.data() + spawned, (int)count);
+		volley->seed_pickups(pickup, batch.flight, batch.waits_for_target, batch.seeds.data() + spawned, (int)count);
 		volley->pickup_time_scale_owner_id = batch.time_scale_owner;
 		if (!batch.custom.empty()) {
 			for (size_t k = 0; k < count; ++k) {
@@ -545,7 +545,7 @@ Array BulletFactory2D::spawn_pickups(const Ref<BulletPickupData2D> &pickup, cons
 namespace {
 
 bool lies_in_group(const BulletVolley2D *volley, const StringName &merge_group) {
-	return volley->is_active && !volley->is_queued_for_deletion() && volley->is_pickup_volley() && !volley->pickup_magnet_started && (merge_group.is_empty() || volley->pickup_data->merge_group == merge_group);
+	return volley->is_active && !volley->is_queued_for_deletion() && volley->is_pickup_volley() && !volley->pickup_magnet_started && (merge_group.is_empty() || volley->pickup_flight.merge_group == merge_group);
 }
 
 bool is_number(const Variant &value) {

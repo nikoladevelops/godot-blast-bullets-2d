@@ -362,3 +362,16 @@ func test_an_edit_in_the_signal_changes_only_the_next_collection_value() -> void
 	await _wait(2)
 	assert_eq(collected.map(func(c): return c.value), [1, 42])
 	assert_eq(values, [1, 42], "same value as the signal for each pickup")
+
+
+func test_turning_off_touch_collection_leaves_a_flying_pickup_armed() -> void:
+	var player := _player("Area2D", Vector2(300, 0))
+	var coin := _coin_for_touch()
+	P.still(factory, [Vector2.ZERO])
+	factory.convert_all_bullets_to_pickups(coin, Vector2(600, 0))
+	coin.collect_on_collision = false
+	handle_events(factory)
+	await _wait(1)
+	assert_eq(collected.size(), 1)
+	if not collected.is_empty():
+		assert_same(collected[0].target, player)

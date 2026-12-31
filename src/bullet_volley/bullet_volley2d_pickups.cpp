@@ -11,9 +11,10 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
-void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, bool waits_for_target, const PickupSeed *seeds, int count) {
+void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, const PickupFlight &flight, bool waits_for_target, const PickupSeed *seeds, int count) {
 	pickup_data = pickup;
-	const int mode = motion_mode; // the conversion's snapshot (user code ran since)
+	pickup_flight = flight;
+	const int mode = flight.mode;
 	// Only the built-in coin physics has a magnet phase; the other modes steer
 	// from the start of the pull (homing delay) with the speed they were given.
 	pickup_magnet_started = mode != BulletPickupData2D::MOTION_BURST_AND_MAGNET && !waits_for_target;
@@ -44,7 +45,7 @@ void BulletVolley2D::seed_pickups(const Ref<BulletPickupData2D> &pickup, int mot
 		// developer's speed_data (or the volley's defaults) seeded.
 		refresh_cached_velocity(i);
 	}
-	if (mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && !waits_for_target && pickup->magnet_delay_sec <= 0.0) {
+	if (mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET && !waits_for_target && flight.delay <= 0.0) {
 		maybe_begin_pickup_magnet();
 	}
 }
@@ -58,7 +59,7 @@ void BulletVolley2D::collect_bullet_epochs(const std::vector<int> &indexes, std:
 }
 
 void BulletVolley2D::maybe_begin_pickup_magnet() {
-	if (pickup_data.is_null() || pickup_magnet_started || curves_elapsed_time < pickup_data->magnet_delay_sec) {
+	if (pickup_data.is_null() || pickup_magnet_started || curves_elapsed_time < pickup_flight.delay) {
 		return;
 	}
 	if (!pickup_pulled.empty()) {
@@ -76,9 +77,9 @@ void BulletVolley2D::speed_up_to_magnet(int bullet_index) {
 	if (bullet_index < 0 || bullet_index >= (int)all_cached_speed.size()) {
 		return;
 	}
-	all_cached_acceleration[bullet_index] = (real_t)pickup_data->magnet_acceleration;
+	all_cached_acceleration[bullet_index] = (real_t)pickup_flight.acceleration;
 	// magnet_max_speed 0 = no cap (the max_speed convention).
-	const real_t top_speed = (real_t)pickup_data->magnet_max_speed;
+	const real_t top_speed = (real_t)pickup_flight.max_speed;
 	all_cached_max_speed[bullet_index] = top_speed > 0.0f ? Math::max(all_cached_speed[bullet_index], top_speed) : 0.0f;
 }
 
@@ -86,7 +87,7 @@ void BulletVolley2D::pull_near_pickups() {
 	// The range is the volley's own homing_lose_range_px: a script widens the
 	// magnet of pickups in flight with it (0 = pull them all).
 	const real_t range = homing_lose_range_px;
-	const bool speeds_up = pickup_data->motion_mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET;
+	const bool speeds_up = pickup_flight.mode == BulletPickupData2D::MOTION_BURST_AND_MAGNET;
 	bool is_any_waiting = false;
 	for (const int i : all_bullets_enabled_set.get_active_indexes()) {
 		if (i < 0 || i >= (int)pickup_pulled.size() || i >= (int)all_cached_instance_origin.size() || pickup_pulled[(size_t)i] != 0) {

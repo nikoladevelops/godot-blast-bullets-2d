@@ -361,6 +361,16 @@ public:
 	// unless the handler vetoed (infinite lifetime or set_life_time_left).
 	void expire_live_bullets();
 	Ref<BulletPickupData2D> pickup_data;
+	// These settings belong to the drop. The value, callback, sound and
+	// effect still come from pickup_data at collection.
+	struct PickupFlight {
+		StringName merge_group;
+		double delay = 0.0;
+		double acceleration = 0.0;
+		double max_speed = 0.0;
+		int mode = 0;
+		bool collect_on_collision = false;
+	} pickup_flight;
 	bool pickup_magnet_started = false;
 	// 1 = this pickup's target came near enough: it is pulled for good.
 	// Empty while the magnet reaches everywhere (magnet_radius 0).
@@ -1875,7 +1885,7 @@ public:
 		real_t max_speed = 0.0; // the source's top speed and acceleration, kept in
 		real_t acceleration = 0.0; // MOTION_KEEP_BULLET_MOTION
 	};
-	void seed_pickups(const Ref<BulletPickupData2D> &pickup, int motion_mode, bool waits_for_target, const PickupSeed *seeds, int count);
+	void seed_pickups(const Ref<BulletPickupData2D> &pickup, const PickupFlight &flight, bool waits_for_target, const PickupSeed *seeds, int count);
 	// The magnet phase: once the delay has passed, drag ends and the bullets
 	// accelerate towards their homing target. One branch per tick until then.
 	void maybe_begin_pickup_magnet();

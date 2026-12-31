@@ -302,6 +302,7 @@ void BulletVolley2D::release_life() {
 		if (user_code_freed2d(this, self_id)) {
 			return; // a dropped Ref's PREDELETE freed this volley
 		}
+		pickup_flight = {};
 		pickup_magnet_started = false;
 		pickup_pulled.clear();
 		pickup_collecting = -1;
@@ -444,6 +445,7 @@ void BulletVolley2D::begin_life(const BulletVolleyData2D &data, uint64_t new_own
 	// Pickup state belongs to one life (release_life drops it too; this
 	// covers a life that was never released, e.g. a pre-populated volley).
 	pickup_data.unref();
+	pickup_flight = {};
 	pickup_magnet_started = false;
 	pickup_pulled.clear();
 	pickup_collecting = -1;

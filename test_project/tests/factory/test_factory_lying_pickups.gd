@@ -319,3 +319,26 @@ func test_a_dropped_pickup_chooses_the_nearer_of_two_close_targets() -> void:
 		players.append(player)
 	var gems := _drop(_gem(), [0], &"players")
 	assert_same(gems.bullet_get_current_homing_target(0), players[1])
+
+
+func test_editing_a_drop_changes_the_next_group_and_magnet_only() -> void:
+	var coin := _gem()
+	var first := _drop(coin, [80], Vector2.ZERO)
+	coin.merge_group = &"hearts"
+	coin.magnet_delay_sec = 10.0
+	_drop(coin, [80], Vector2.ZERO)
+	assert_eq(factory.get_lying_pickup_count(&"gems"), 1)
+	assert_eq(factory.get_lying_pickup_count(&"hearts"), 1)
+	await idle(10)
+	assert_gt(first.get_bullet_velocity(0).length(), 0.0, "the first magnet started on time")
+	assert_eq(factory.get_lying_pickup_count(&"hearts"), 1, "the second waits")
+
+
+func test_the_waiting_pickup_keeps_its_motion_when_the_magnet_starts() -> void:
+	for edit in [&"motion_mode", &"magnet_acceleration", &"magnet_max_speed"]:
+		var coin := _gem()
+		var v := _drop(coin, [80], Vector2.ZERO)
+		coin.set(edit, BulletPickupData2D.MOTION_CUSTOM if edit == &"motion_mode" else 1)
+		await idle(10)
+		assert_gt(v.get_bullet_velocity(0).length(), 10.0, "the original acceleration and top speed after changing %s" % edit)
+		factory.clear_active_bullets()
