@@ -69,6 +69,9 @@
   `bin/` (headless Chromium, `--gpu` for the real card; an emulator; Wine). The game posts its files to the tool. Then
   `renderer_check.py compare <folder>`. Screen sizes of an emulator: `adb shell wm size 480x800`, `wm density 240`; it
   needs `-gpu host` and an X display (`gamescope --backend headless -- emulator ...`). The pages an hour later take minutes.
+  Traps: Vulkan of the emulator on the real card hung it twice (`-gpu host` for `android` only, `-gpu swiftshader` for
+  `android_mobile`). A MinGW library needs `-Wl,--no-gc-sections` (godot-cpp's flag drops the registration of the engine
+  classes: "Cannot find instance binding callbacks") and still loses polygons in the pages under Wine: cause open.
 - Extra projects: `sync_project_folders.py` copies the built addon into every
   `extraProjectFolders` entry of `config.json` after each successful build
   (missing or non-Godot folders are skipped with one line); `manage_extra_folders.py`

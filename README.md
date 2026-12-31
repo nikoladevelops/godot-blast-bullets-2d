@@ -160,11 +160,21 @@ Every feature that draws something was drawn at the same moment in each renderer
 | See-through and glowing pictures with HDR 2D on | blended in linear light: softer, additive ones darker | like Forward+ | nearly as without HDR 2D; what is brighter than white and see-through comes out brighter |
 | 5,000 / 20,000 bullets, ms on the graphics card | 0.25 / 0.6 | 0.25 / 0.6 | 0.2 / 0.4 |
 | The same with the Fireball look | 1.2 / 5.7 | 1.1 / 5.7 | 1.5 / 7.8 |
-| First shot of a look, without / with warm-up | 37 / 3 ms | 36 / 3 ms | 63 / 18 ms |
+| First shot of a look, without / with warm-up | 37 / 3 ms | 36 / 3 ms | 63 / 3 ms |
 
 The blending with HDR 2D is Godot's own: plain sprites change the same way. So decide on HDR 2D before you tune colors. The times are from a Radeon 780M (a laptop's built-in graphics) and only compare the renderers with each other.
 
-**Which one?** For the web there is only Compatibility. For phones start with Compatibility, too, if old devices matter, else Mobile; on desktops all three do, Forward+ or Mobile if you want glow. Browsers, phones and other graphics cards were not part of this comparison yet.
+**Which one?** For the web there is only Compatibility. For phones start with Compatibility, too, if old devices matter, else Mobile; on desktops all three do, Forward+ or Mobile if you want glow.
+
+The same pages and a run with 2,000 bullets, in exported games with the release library (`python3 tools/device_check.py`):
+
+| Device | Renderer | Pictures | 2,000 bullets, plain / Fireball look |
+|---|---|---|---|
+| Web, headless Chromium on the Radeon, with and without threads | Compatibility | like Compatibility on the desktop (compared without threads) | 60 / 60 frames per second |
+| Android 15 emulator, x86_64, screens of 800x480, 1280x720 and 2400x1080 at 240 to 420 dpi | Compatibility | like Compatibility on the desktop | 60 / 60 |
+| The same emulator, 1280x720 | Mobile (Vulkan) | like Mobile on the desktop (drawn with the emulator's software driver) | 60 / 60 |
+
+A finger moves a player that follows the mouse exactly there, at every screen size. The emulator uses the computer's processor and graphics card: a real phone is slower, so measure on yours. Windows, iPhones, real phones and graphics cards of other makers are not part of this comparison yet.
 
 ## Learn from the examples
 
