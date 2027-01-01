@@ -60,7 +60,7 @@ func start_game() -> void:
 	hud.announce("DEFEND THE CORE", Color(0.949, 0.906, 0.812))
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not playing:
 		return
 	# Creeps of the running wave enter one by one.

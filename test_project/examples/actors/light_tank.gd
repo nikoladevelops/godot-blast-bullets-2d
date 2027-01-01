@@ -38,7 +38,7 @@ func _go_down() -> void:
 	FX.explosion(FX.factory_of(self), global_position, 0)
 	disable()
 	hide()
-	var back := create_tween()
+	var back := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	back.tween_interval(back_after_sec)
 	back.tween_callback(_come_back)
 

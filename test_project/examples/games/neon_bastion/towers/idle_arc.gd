@@ -9,9 +9,12 @@ extends Node2D
 const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 const LINKS := 7
 const SHOWN_SEC := 0.14
+## It flickers this often, on every screen alike.
+const SHAPE_SEC := 0.035
 
 var _wait := 0.4
 var _shown := 0.0
+var _shape := 0.0
 
 
 func _process(delta: float) -> void:
@@ -19,10 +22,14 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = randf_range(0.5, 1.4)
 		_shown = SHOWN_SEC
+		_shape = SHAPE_SEC
 		queue_redraw()
 	elif _shown > 0.0:
 		_shown -= delta
-		queue_redraw()
+		_shape -= delta
+		if _shape <= 0.0 or _shown <= 0.0:
+			_shape = maxf(_shape + SHAPE_SEC, 0.0)
+			queue_redraw()
 
 
 func _draw() -> void:

@@ -26,7 +26,7 @@ var _alive := [] # untyped: it may hold freed ships until the next count
 
 func _ready() -> void:
 	hide()
-	set_process(false)
+	set_physics_process(false)
 
 
 ## Plays every stage from the start.
@@ -45,13 +45,13 @@ func start() -> void:
 	_steps.append([0.0, Callable()])
 	_steps.append([finish_delay_sec, finished.emit])
 	_wait = _steps[0][0]
-	set_process(true)
+	set_physics_process(true)
 
 
 ## Brings nothing more (the game is over, or a test brings its own enemies).
 func stop() -> void:
 	_steps.clear()
-	set_process(false)
+	set_physics_process(false)
 
 
 func enemies_alive() -> int:
@@ -63,7 +63,7 @@ func enemies_alive() -> int:
 	return _alive.size()
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_wait -= delta
 	while _wait <= 0.0 and not _steps.is_empty():
 		var action: Callable = _steps[0][1]
@@ -77,7 +77,7 @@ func _process(delta: float) -> void:
 		if not _steps.is_empty():
 			_wait += _steps[0][0]
 	if _steps.is_empty():
-		set_process(false)
+		set_physics_process(false)
 
 
 func _spawn(spawn: Node2D, stage: Node2D) -> void:

@@ -6,7 +6,7 @@ extends BulletActor2D
 
 
 func _ready() -> void:
-	died.connect(func(_source: Object) -> void: create_tween().tween_callback(revive.bind(0.0)).set_delay(back_after_sec))
+	died.connect(func(_source: Object) -> void: create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_callback(revive.bind(0.0)).set_delay(back_after_sec))
 
 
 func _physics_process(_delta: float) -> void:

@@ -135,6 +135,7 @@ scale = Vector2(0.306, 0.306)
 texture = ExtResource("pulse")
 
 [node name="Timer" type="Timer" parent="ParryStation/Pulse"]
+process_callback = 0
 wait_time = 0.55
 autostart = true
 
@@ -200,6 +201,7 @@ scale = Vector2(0.232, 0.232)
 texture = ExtResource("shield")
 
 [node name="BackAgain" type="Timer" parent="Player/Shield"]
+process_callback = 0
 wait_time = 3.0
 one_shot = true
 
