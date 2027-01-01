@@ -1409,6 +1409,7 @@ public:
 	struct CcdNear2D { // a shape of a target a group of bullets could meet
 		TargetStops2D::Touch touch;
 		RoundBox2D box;
+		bool is_confirmed = false; // Godot saw a bullet touch it where the box says
 	};
 	std::vector<CcdNear2D> ccd_near;
 	void note_new_place(int bullet_index); // spawned, woken or put there
@@ -1421,6 +1422,8 @@ public:
 	void note_near(const std::vector<TargetStops2D::Touch> &touches);
 	// Does `box` touch a shape of a target in `among`?
 	Touching2D near_touches(const RoundBox2D &box, const std::vector<uint64_t> &among) const;
+	// The one shape of them it touches, nullptr: several or too close to tell.
+	CcdNear2D *only_near_touch(const RoundBox2D &box, const std::vector<uint64_t> &among);
 	RoundBox2D ccd_box(const Transform2D &shape, const Vector2 &at) const;
 	void place_at_stop(int bullet_index, const Vector2 &stop);
 	void end_own_reports(PhysicsDirectSpaceState2D *space);

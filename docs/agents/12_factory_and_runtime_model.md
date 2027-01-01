@@ -34,6 +34,7 @@ src/
   zone/        BulletZone2D (the node), zone_shape2d (exact geometry), zone_look2d (the plain data of a pass), zone_properties2d.inc (§36)
   factory/living_list2d.hpp               LivingList2D: the volleys / lasers in a life, the first fired in front (§12.2)
   factory/bullet_crowd2d.*                BulletCrowd2D: physics queries that see past the plugin's own bullets (§14)
+  factory/target_shapes2d.hpp             TargetShapes2D: the targets' shapes read once per sweep, for tests without a query (`core/round_box2d.*`: NO / MAYBE / YES, only MAYBE asks Godot)
   factory/collision_cull2d.*              CollisionCull2D: bullets with nothing to hit nearby leave the broadphase (§34)
   factory/bullet_factory2d_lasers.cpp     spawn_laser(+_span), the laser list and pool, tick_lasers, redraws, clears (§27)
   factory/bullet_factory2d_emitter.cpp    the emitter-bullet queue and flush_emits (§28); factory/emit_queue2d.hpp its plain data

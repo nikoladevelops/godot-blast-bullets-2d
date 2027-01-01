@@ -232,23 +232,39 @@ void BulletVolley2D::note_near(const std::vector<TargetStops2D::Touch> &touches)
 	ccd_near.clear();
 	TargetShapes2D &shapes = bullet_factory->target_shapes();
 	for (const TargetStops2D::Touch &t : touches) {
-		ccd_near.push_back({ t, shapes.find(physics_server, t.rid, t.is_area, t.shape) });
+		ccd_near.push_back({ t, shapes.find(physics_server, t.rid, t.is_area, t.shape), false });
 	}
 }
 
 Touching2D BulletVolley2D::near_touches(const RoundBox2D &box, const std::vector<uint64_t> &among) const {
 	Touching2D answer = Touching2D::NO;
+	Touching2D one = Touching2D::NO;
 	for (const CcdNear2D &n : ccd_near) {
 		if (std::find(among.begin(), among.end(), n.touch.target) == among.end()) {
 			continue;
 		}
-		const Touching2D one = box.touches(n.box);
+		one = box.touches(n.box);
 		if (one == Touching2D::YES) {
 			return one;
 		}
 		answer = one == Touching2D::NO ? answer : one;
 	}
 	return answer;
+}
+
+BulletVolley2D::CcdNear2D *BulletVolley2D::only_near_touch(const RoundBox2D &box, const std::vector<uint64_t> &among) {
+	CcdNear2D *only = nullptr;
+	for (CcdNear2D &n : ccd_near) {
+		if (std::find(among.begin(), among.end(), n.touch.target) == among.end()) {
+			continue;
+		}
+		const Touching2D one = box.touches(n.box);
+		if (one == Touching2D::MAYBE || (one == Touching2D::YES && only != nullptr)) {
+			return nullptr;
+		}
+		only = one == Touching2D::YES ? &n : only;
+	}
+	return only;
 }
 
 RoundBox2D BulletVolley2D::ccd_box(const Transform2D &shape, const Vector2 &at) const {
@@ -444,11 +460,20 @@ void BulletVolley2D::stop_bullet(PhysicsDirectSpaceState2D *space, const CcdPath
 			clear = mid;
 		}
 	}
-	if (!is_listed && !ccd_touches(space, shape, path.from + motion * touching, crossed, at_stop)) {
-		// Godot does not see it there (a shape changed in this very tick, a
-		// physics server of another kind): only its own answers count then.
-		stop_bullet(space, path, false);
-		return;
+	if (!is_listed) {
+		CcdNear2D *only = only_near_touch(ccd_box(shape, path.from + motion * touching), crossed);
+		if (only != nullptr && only->is_confirmed) {
+			at_stop.assign(1, only->touch);
+		} else if (ccd_touches(space, shape, path.from + motion * touching, crossed, at_stop)) {
+			if (only != nullptr) {
+				only->is_confirmed = at_stop.size() == 1 && at_stop[0].target == only->touch.target && at_stop[0].shape == only->touch.shape;
+			}
+		} else {
+			// Godot does not see it there (a shape changed in this very tick, a
+			// physics server of another kind): only its own answers count then.
+			stop_bullet(space, path, false);
+			return;
+		}
 	}
 	stop_here(at_stop);
 	if (touching < (real_t)1.0) {
