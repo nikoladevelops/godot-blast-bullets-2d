@@ -1,13 +1,17 @@
 import json
+import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import ci
 import godot_matrix
 import ios_check
 import install_godot
 from check_build import plan
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import export_templates
 
 
 class MatrixTest(unittest.TestCase):
@@ -25,6 +29,26 @@ class MatrixTest(unittest.TestCase):
                 with self.subTest(tag=tag), self.assertRaisesRegex(SystemExit, "4.8"):
                     install_godot.install(tag)
             download.assert_not_called()
+
+    def test_a_stalled_block_of_the_templates_is_asked_for_again(self):
+        def answer(data, status=206):
+            response = MagicMock(status=status, headers={"Content-Length": "4"})
+            response.__enter__.return_value = response
+            response.geturl.return_value = "https://host/file"
+            response.read.side_effect = [data]
+            return response
+
+        stalled = answer(TimeoutError("The read operation timed out"))
+        with patch("export_templates.urllib.request.urlopen") as ask, patch("export_templates.time", create=True):
+            ask.side_effect = [answer(b""), stalled, answer(b"ab"), answer(b"abcd")]
+            self.assertEqual(export_templates.RangeFile("https://host/file").read(), b"abcd", "stalled, cut short, whole")
+            ask.side_effect = [answer(b"")] + [stalled] * 9
+            stalled.read.side_effect = TimeoutError("The read operation timed out")
+            with self.assertRaises(TimeoutError):  # a dead server still ends it
+                export_templates.RangeFile("https://host/file").read()
+            ask.side_effect = [answer(b""), answer(b"whole file", 200)]
+            with self.assertRaisesRegex(OSError, "ignored the Range"):  # no second try helps
+                export_templates.RangeFile("https://host/file").read()
 
     def test_coverage(self):
         rows = ci.targets("all")

@@ -14,12 +14,14 @@ The editor's own Editor > Manage Export Templates does the same for all of them.
 from __future__ import annotations
 
 import argparse
+import http.client
 import io
 import os
 import platform
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -43,6 +45,7 @@ class RangeFile(io.RawIOBase):
     """A read-only, seekable view of a remote file, fetched in blocks with HTTP Range."""
 
     BLOCK = 1 << 20
+    TRIES = 4
 
     def __init__(self, url: str) -> None:
         super().__init__()
@@ -68,15 +71,31 @@ class RangeFile(io.RawIOBase):
         self.pos = max(0, base + offset)
         return self.pos
 
+    def _fetch(self, start: int, end: int) -> bytes:
+        """One block. A template takes hundreds: one that stalls is asked for again."""
+        request = urllib.request.Request(self.url, headers={"Range": f"bytes={start}-{end}"})
+        for left in reversed(range(self.TRIES)):
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    status = response.status
+                    data = response.read() if status == 206 else b""
+                if status != 206 or len(data) == end - start + 1:
+                    break
+                raise OSError(f"got {len(data)} of {end - start + 1} bytes")
+            except (OSError, http.client.HTTPException) as error:
+                if not left:
+                    raise
+                print(f"  block at {start}: {error}, trying again", flush=True)
+                time.sleep(2)
+        if status != 206:
+            raise OSError(f"the server ignored the Range request (HTTP {status})")
+        return data
+
     def _block(self, index: int) -> bytes:
         if index not in self.cache:
             start = index * self.BLOCK
             end = min(self.size, start + self.BLOCK) - 1
-            request = urllib.request.Request(self.url, headers={"Range": f"bytes={start}-{end}"})
-            with urllib.request.urlopen(request, timeout=120) as response:
-                if response.status != 206:
-                    raise OSError(f"the server ignored the Range request (HTTP {response.status})")
-                data = response.read()
+            data = self._fetch(start, end)
             self.fetched += len(data)
             if len(self.cache) > 64:  # bounded memory: a template is read front to back
                 self.cache.clear()
@@ -191,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"note: {binary} is not an official build ({version}): using the {tag} templates")
     try:
         install(tag, args.platforms)
-    except (OSError, zipfile.BadZipFile) as e:
+    except (OSError, http.client.HTTPException, zipfile.BadZipFile) as e:
         print(f"could not install the templates of {tag}: {e}")
         return 1
     return 0
