@@ -25,6 +25,8 @@ factory.look_detail = 0.5 if OS.has_feature("mobile") else 1.0
 
 At 1.0 every layer draws in full. At 0.5 about half the particles and satellites remain. Even 0.0 keeps one per layer. At 0.0 a few looks made entirely of particles get very faint, Steam for example, so look at your own effects before you choose a low value. It also affects afterglow and bursts. Bodies, tails, movement and hits stay the same.
 
+The setting also thins out looks built from these layers with your own textures and shader code. It never changes a volley's own `material` or attached scenes, so your game decides what to draw there.
+
 ## When the whole fight is slow
 
 - Fire a pattern in one volley when its bullets can share the same data. The renderer pays for each draw. In one Mobile test, drawing 1,000 plain bullets in 50 volleys took 7.3 ms of GPU time, compared with 1.5 ms in one volley.

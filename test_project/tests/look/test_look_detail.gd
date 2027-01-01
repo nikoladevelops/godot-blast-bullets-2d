@@ -165,3 +165,79 @@ func test_detail_keeps_a_custom_body_and_does_not_emit_mesh_changes() -> void:
 		assert_eq(after[field].slice(0, body_size), before[field].slice(0, body_size))
 	assert_false(mesh.is_blocking_signals())
 	assert_eq(calls, [])
+
+
+## [layer, quad] of every quad, as the shader reads them from its first corner.
+func _slots(mesh: ArrayMesh) -> Array:
+	var uv: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	return range(0, uv.size(), 4).map(func(i: int) -> Array: return [int(uv[i].x / 2.0), int(uv[i].y / 2.0)])
+
+
+## A developer's own shader code, texture sheet and uniform go on working with
+## fewer quads: same shader, same numbers, and nobody rolls other dice.
+func test_own_shader_code_and_sheets_keep_their_numbers(detail: float = use_parameters([0.5, 0.0])) -> void:
+	var picture := ShaderInclude.new()
+	picture.code = "uniform float edge = 0.8;\nvec4 look_picture(vec2 spot, float time, float seed, inout float heat) { heat = seed; return vec4(vec3(1.0), smoothstep(1.0, edge, length(spot))); }"
+	var whole := ShaderInclude.new()
+	whole.code = "uniform float power = 0.5;\nvec4 look_color(vec4 color, vec2 spot, float time, float seed) { return vec4(color.rgb * power, color.a); }\nvec2 look_move(vec2 spot, float time, float seed) { return spot * (1.0 + power * sin(time + seed)); }"
+	var drawn := LookParticles2D.new()
+	drawn.count = 8
+	drawn.picture = LookLayer2D.PICTURE_OWN_SHADER
+	drawn.shader = picture
+	var sheet := LookParticles2D.new()
+	sheet.count = 6
+	sheet.texture = ImageTexture.create_from_image(Image.create_empty(32, 16, false, Image.FORMAT_RGBA8))
+	sheet.texture_columns = 4
+	sheet.texture_rows = 2
+	var moons := LookSatellites2D.new()
+	moons.count = 4
+	moons.picture = LookLayer2D.PICTURE_OWN_SHADER
+	moons.shader = picture
+	var d := _data()
+	d.look.layers = [drawn, sheet, moons]
+	d.look.shader = whole
+	d.look.shader_parameters = {"power": 0.25}
+	var v := factory.spawn_volley(d)
+	step_factory(10)
+	var mesh := v.multimesh.mesh as ArrayMesh
+	var mat := v.material as ShaderMaterial
+	var shader := mat.shader
+	var names := shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+	assert_has(names, "power", "it compiled with the code of the look")
+	assert_gt(names.filter(func(n: String) -> bool: return n.contains("edge")).size(), 0, "and of its layers")
+	var uniforms := {}
+	for n: String in names:
+		uniforms[n] = mat.get_shader_parameter(n)
+	assert_eq(uniforms["power"], 0.25)
+	var buffer := v.multimesh.buffer
+	assert_eq(_quads(mesh), 18)
+	factory.look_detail = detail
+	var kept := [[0, 1], [0, 3], [0, 5], [0, 7], [1, 1], [1, 3], [1, 5], [2, 1], [2, 3]] if detail == 0.5 else [[0, 7], [1, 5], [2, 3]]
+	assert_eq(_slots(mesh), kept, "the original numbers")
+	assert_same(mat.shader, shader, "nothing to compile")
+	for n: String in names:
+		assert_eq(mat.get_shader_parameter(n), uniforms[n], n)
+	assert_eq(v.multimesh.buffer, buffer, "the same clocks and seeds")
+	assert_same((factory.spawn_volley(d).material as ShaderMaterial).shader, shader, "the next shot too")
+	expect_no_errors()
+
+
+## What is not built from the layers of a look is the game's own affair.
+func test_an_own_material_and_attached_scenes_are_never_thinned() -> void:
+	var d := H.make_volley_data(2, 0.0, 30.0)
+	d.material = ShaderMaterial.new()
+	d.material.shader = Shader.new()
+	d.material.shader.code = "shader_type canvas_item;\nvoid fragment() { COLOR.r = 1.0; }"
+	d.mesh = QuadMesh.new()
+	d.shared_bullet_attachment = make_probe_scene()
+	var v := factory.spawn_volley(d)
+	var before := (v.multimesh.mesh as QuadMesh).get_mesh_arrays()
+	var scene: Node = v.bullet_get_attachment(0)
+	assert_not_null(scene)
+	factory.look_detail = 0.0
+	assert_same(v.multimesh.mesh, d.mesh)
+	assert_eq((v.multimesh.mesh as QuadMesh).get_mesh_arrays(), before)
+	assert_same(v.material, d.material)
+	assert_same(v.bullet_get_attachment(0), scene)
+	assert_eq(v.multimesh.visible_instance_count, -1)
+	expect_no_errors()
