@@ -100,14 +100,38 @@ vec3 bb_cells(vec2 bb_l_at, float bb_l_moves) {
 			float bb_l_roll = bb_dice(vec2(bb_l_cell.x + bb_l_other.x, mod(bb_l_cell.y + bb_l_other.y, BB_ROWS)));
 			float bb_l_turn = 6.2831853 * bb_l_roll + bb_l_moves;
 			float bb_l_far = length(bb_l_other + 0.5 + 0.38 * vec2(cos(bb_l_turn), sin(bb_l_turn * 1.7 + bb_l_roll)) - bb_l_inside);
-			// Keep the first winner on a tie. Avoid two branches per neighbour
-			// when a driver inlines and unrolls this search into five surfaces.
+			// The first one wins a tie. No branches: a driver unrolls this.
 			bb_l_found.z = bb_l_far < bb_l_found.x ? bb_l_roll : bb_l_found.z;
 			bb_l_found.y = min(bb_l_found.y, max(bb_l_far, bb_l_found.x));
 			bb_l_found.x = min(bb_l_found.x, bb_l_far);
 		}
 	}
 	return bb_l_found;
+}
+
+// The cells of the surface `what`, zero for one without. Searched in this one
+// place: functions are inlined and the loop unrolled, and five copies of it kept
+// the GLES compiler of Apple's Simulator busy for minutes.
+vec3 bb_cells_of(int bb_l_what, BbSpot bb_l_at) {
+	vec2 bb_l_spot = bb_l_at.bb_l_p * 1.25 + bb_l_at.bb_l_seed * 17.0; // ice
+	float bb_l_moves = 0.0;
+	if (bb_l_what == 4) { // poison
+		bb_l_spot = vec2(bb_l_at.bb_l_p.x * 1.5, bb_l_at.bb_l_p.y * 1.5 + bb_scroll(bb_l_at.bb_l_time, 0.9)) + bb_l_at.bb_l_seed * 9.0;
+	} else if (bb_l_what == 6) { // lava
+		vec2 bb_l_flow = (bb_clouds(bb_l_at.bb_l_p * 0.14 + vec2(bb_drift(bb_l_at.bb_l_time, 0.02), bb_l_at.bb_l_seed)) - 0.5) * 0.9;
+		bb_l_spot = bb_l_at.bb_l_p * 0.95 + bb_l_flow + bb_l_at.bb_l_seed * 13.0;
+		bb_l_moves = bb_roam(bb_l_at.bb_l_time, 0.35);
+	} else if (bb_l_what == 7) { // stone
+		float bb_l_rough = bb_clouds(bb_l_at.bb_l_p * 0.22 + bb_l_at.bb_l_seed * 2.0).r;
+		bb_l_spot = bb_l_at.bb_l_p * 0.7 + (bb_l_rough - 0.5) * 1.2 + bb_l_at.bb_l_seed * 11.0;
+	} else if (bb_l_what == 8) { // water
+		vec2 bb_l_bend = (bb_clouds(bb_l_at.bb_l_p * 0.16 + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.11))) - 0.5);
+		bb_l_spot = bb_l_at.bb_l_p * 0.9 + bb_l_bend + vec2(0.0, -bb_scroll(bb_l_at.bb_l_time, 0.35));
+		bb_l_moves = bb_roam(bb_l_at.bb_l_time, 1.1);
+	} else if (bb_l_what != 3) {
+		return vec3(0.0);
+	}
+	return bb_cells(bb_l_spot, bb_l_moves);
 }
 
 vec4 bb_surface_1(vec4 bb_l_base, BbSpot bb_l_at) { // tint
@@ -125,8 +149,7 @@ vec4 bb_surface_2(vec4 bb_l_base, BbSpot bb_l_at) { // fire
 	return vec4(mix(bb_l_charred, bb_l_burning * bb_l_at.bb_l_glow, bb_l_flame), bb_l_base.a);
 }
 
-vec4 bb_surface_3(vec4 bb_l_base, BbSpot bb_l_at) { // ice
-	vec3 bb_l_facet = bb_cells(bb_l_at.bb_l_p * 1.25 + bb_l_at.bb_l_seed * 17.0, 0.0);
+vec4 bb_surface_3(vec4 bb_l_base, BbSpot bb_l_at, vec3 bb_l_facet) { // ice
 	float bb_l_crack = 1.0 - smoothstep(0.015, 0.085, bb_l_facet.y - bb_l_facet.x);
 	float bb_l_frost = bb_clouds(bb_l_at.bb_l_p * 0.45 + bb_l_at.bb_l_seed).g;
 	float bb_l_tone = clamp(bb_l_at.bb_l_light * 0.75 + bb_l_facet.z * 0.26 + 0.12, 0.0, 1.0);
@@ -138,11 +161,10 @@ vec4 bb_surface_3(vec4 bb_l_base, BbSpot bb_l_at) { // ice
 	return vec4(bb_l_ice, bb_l_base.a);
 }
 
-vec4 bb_surface_4(vec4 bb_l_base, BbSpot bb_l_at) { // poison: veins under the skin, bubbles that rise
+vec4 bb_surface_4(vec4 bb_l_base, BbSpot bb_l_at, vec3 bb_l_cells) { // poison: veins under the skin, bubbles that rise
 	vec2 bb_l_n = bb_clouds(bb_l_at.bb_l_p * 0.2 + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.05)));
 	float bb_l_vein = pow(1.0 - abs(bb_l_n.r * 2.0 - 1.0), 7.0);
 	vec3 bb_l_skin = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, clamp(bb_l_at.bb_l_light * 0.9 + 0.08, 0.0, 1.0)) * (0.82 + 0.18 * sin(bb_phase(bb_l_at.bb_l_time, 3.0) + bb_l_n.g * 6.0));
-	vec3 bb_l_cells = bb_cells(vec2(bb_l_at.bb_l_p.x * 1.5, bb_l_at.bb_l_p.y * 1.5 + bb_scroll(bb_l_at.bb_l_time, 0.9)) + bb_l_at.bb_l_seed * 9.0, 0.0);
 	float bb_l_size = 0.10 + bb_l_cells.z * 0.22;
 	float bb_l_there = step(0.45, bb_l_cells.z);
 	float bb_l_bubble = bb_l_there * (1.0 - smoothstep(bb_l_size - 0.05, bb_l_size, bb_l_cells.x));
@@ -165,9 +187,7 @@ vec4 bb_surface_5(vec4 bb_l_base, BbSpot bb_l_at) { // lightning
 	return vec4(bb_l_lit + mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, clamp(bb_l_arcs, 0.0, 1.0)) * bb_l_arcs * bb_l_at.bb_l_glow, bb_l_base.a);
 }
 
-vec4 bb_surface_6(vec4 bb_l_base, BbSpot bb_l_at) { // lava: a crust, and what shows through it
-	vec2 bb_l_flow = (bb_clouds(bb_l_at.bb_l_p * 0.14 + vec2(bb_drift(bb_l_at.bb_l_time, 0.02), bb_l_at.bb_l_seed)) - 0.5) * 0.9;
-	vec3 bb_l_plate = bb_cells(bb_l_at.bb_l_p * 0.95 + bb_l_flow + bb_l_at.bb_l_seed * 13.0, bb_roam(bb_l_at.bb_l_time, 0.35));
+vec4 bb_surface_6(vec4 bb_l_base, BbSpot bb_l_at, vec3 bb_l_plate) { // lava: a crust, and what shows through it
 	float bb_l_gap = 1.0 - smoothstep(0.02, 0.20, bb_l_plate.y - bb_l_plate.x);
 	float bb_l_glow = bb_l_gap * (0.75 + 0.35 * sin(bb_phase(bb_l_at.bb_l_time, 1.6) + bb_l_plate.z * 6.0)) + smoothstep(0.62, 0.8, bb_clouds(bb_l_at.bb_l_p * 0.3 - vec2(0.0, bb_drift(bb_l_at.bb_l_time, 0.06))).r) * 0.25;
 	vec3 bb_l_crust = bb_l_at.bb_l_b * (0.35 + bb_l_at.bb_l_light * 0.6 + bb_l_plate.z * 0.25);
@@ -175,19 +195,16 @@ vec4 bb_surface_6(vec4 bb_l_base, BbSpot bb_l_at) { // lava: a crust, and what s
 	return vec4(mix(bb_l_crust, bb_l_melt * bb_l_at.bb_l_glow, clamp(bb_l_glow, 0.0, 1.0)) + bb_l_at.bb_l_a * bb_l_at.bb_l_edge * 0.3, bb_l_base.a);
 }
 
-vec4 bb_surface_7(vec4 bb_l_base, BbSpot bb_l_at) { // stone
+vec4 bb_surface_7(vec4 bb_l_base, BbSpot bb_l_at, vec3 bb_l_plate) { // stone
 	float bb_l_grain = bb_clouds(bb_l_at.bb_l_p * 0.9 + bb_l_at.bb_l_seed).g;
 	float bb_l_rough = bb_clouds(bb_l_at.bb_l_p * 0.22 + bb_l_at.bb_l_seed * 2.0).r;
-	vec3 bb_l_plate = bb_cells(bb_l_at.bb_l_p * 0.7 + (bb_l_rough - 0.5) * 1.2 + bb_l_at.bb_l_seed * 11.0, 0.0);
 	float bb_l_crack = 1.0 - smoothstep(0.01, 0.055, bb_l_plate.y - bb_l_plate.x);
 	float bb_l_tone = clamp(bb_l_at.bb_l_light * 0.85 + (bb_l_grain - 0.5) * 0.5 + (bb_l_rough - 0.5) * 0.35 + 0.1, 0.0, 1.0);
 	vec3 bb_l_rock = mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, bb_l_tone) * (1.0 - bb_l_crack * 0.65);
 	return vec4(bb_l_rock * (1.0 - bb_l_at.bb_l_edge * 0.25), bb_l_base.a);
 }
 
-vec4 bb_surface_8(vec4 bb_l_base, BbSpot bb_l_at) { // water
-	vec2 bb_l_bend = (bb_clouds(bb_l_at.bb_l_p * 0.16 + vec2(bb_l_at.bb_l_seed, bb_drift(bb_l_at.bb_l_time, 0.11))) - 0.5);
-	vec3 bb_l_net = bb_cells(bb_l_at.bb_l_p * 0.9 + bb_l_bend + vec2(0.0, -bb_scroll(bb_l_at.bb_l_time, 0.35)), bb_roam(bb_l_at.bb_l_time, 1.1));
+vec4 bb_surface_8(vec4 bb_l_base, BbSpot bb_l_at, vec3 bb_l_net) { // water
 	float bb_l_caustic = pow(1.0 - clamp(bb_l_net.y - bb_l_net.x, 0.0, 1.0), 9.0);
 	float bb_l_run = bb_clouds(vec2(bb_l_at.bb_l_p.x * 0.5, bb_l_at.bb_l_p.y * 0.1 - bb_drift(bb_l_at.bb_l_time, 0.28)) + bb_l_at.bb_l_seed).g;
 	vec3 bb_l_wet = mix(bb_l_base.rgb, mix(bb_l_at.bb_l_b, bb_l_at.bb_l_a, bb_l_at.bb_l_light), 0.62);
@@ -319,14 +336,15 @@ vec4 bb_glitch(BbSpot bb_l_at, vec4 bb_l_l, vec4 bb_l_m, vec4 bb_l_r) {
 }
 
 vec4 bb_surface(int bb_l_what, vec4 bb_l_base, BbSpot bb_l_at) {
+	vec3 bb_l_cells = bb_cells_of(bb_l_what, bb_l_at);
 	if (bb_l_what == 1) { return bb_surface_1(bb_l_base, bb_l_at); }
 	if (bb_l_what == 2) { return bb_surface_2(bb_l_base, bb_l_at); }
-	if (bb_l_what == 3) { return bb_surface_3(bb_l_base, bb_l_at); }
-	if (bb_l_what == 4) { return bb_surface_4(bb_l_base, bb_l_at); }
+	if (bb_l_what == 3) { return bb_surface_3(bb_l_base, bb_l_at, bb_l_cells); }
+	if (bb_l_what == 4) { return bb_surface_4(bb_l_base, bb_l_at, bb_l_cells); }
 	if (bb_l_what == 5) { return bb_surface_5(bb_l_base, bb_l_at); }
-	if (bb_l_what == 6) { return bb_surface_6(bb_l_base, bb_l_at); }
-	if (bb_l_what == 7) { return bb_surface_7(bb_l_base, bb_l_at); }
-	if (bb_l_what == 8) { return bb_surface_8(bb_l_base, bb_l_at); }
+	if (bb_l_what == 6) { return bb_surface_6(bb_l_base, bb_l_at, bb_l_cells); }
+	if (bb_l_what == 7) { return bb_surface_7(bb_l_base, bb_l_at, bb_l_cells); }
+	if (bb_l_what == 8) { return bb_surface_8(bb_l_base, bb_l_at, bb_l_cells); }
 	if (bb_l_what == 9) { return bb_surface_9(bb_l_base, bb_l_at); }
 	if (bb_l_what == 10) { return bb_surface_10(bb_l_base, bb_l_at); }
 	if (bb_l_what == 11) { return bb_surface_11(bb_l_base, bb_l_at); }

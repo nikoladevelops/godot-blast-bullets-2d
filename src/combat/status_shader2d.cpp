@@ -147,14 +147,38 @@ vec3 bb_cells(vec2 at, float moves) {
 			float roll = bb_dice(vec2(cell.x + other.x, mod(cell.y + other.y, BB_ROWS)));
 			float turn = 6.2831853 * roll + moves;
 			float far = length(other + 0.5 + 0.38 * vec2(cos(turn), sin(turn * 1.7 + roll)) - inside);
-			// Keep the first winner on a tie. Avoid two branches per neighbour
-			// when a driver inlines and unrolls this search into five surfaces.
+			// The first one wins a tie. No branches: a driver unrolls this.
 			found.z = far < found.x ? roll : found.z;
 			found.y = min(found.y, max(far, found.x));
 			found.x = min(found.x, far);
 		}
 	}
 	return found;
+}
+
+// The cells of the surface `what`, zero for one without. Searched in this one
+// place: functions are inlined and the loop unrolled, and five copies of it kept
+// the GLES compiler of Apple's Simulator busy for minutes.
+vec3 bb_cells_of(int what, BbSpot at) {
+	vec2 spot = at.p * 1.25 + at.seed * 17.0; // ice
+	float moves = 0.0;
+	if (what == 4) { // poison
+		spot = vec2(at.p.x * 1.5, at.p.y * 1.5 + bb_scroll(at.time, 0.9)) + at.seed * 9.0;
+	} else if (what == 6) { // lava
+		vec2 flow = (bb_clouds(at.p * 0.14 + vec2(bb_drift(at.time, 0.02), at.seed)) - 0.5) * 0.9;
+		spot = at.p * 0.95 + flow + at.seed * 13.0;
+		moves = bb_roam(at.time, 0.35);
+	} else if (what == 7) { // stone
+		float rough = bb_clouds(at.p * 0.22 + at.seed * 2.0).r;
+		spot = at.p * 0.7 + (rough - 0.5) * 1.2 + at.seed * 11.0;
+	} else if (what == 8) { // water
+		vec2 bend = (bb_clouds(at.p * 0.16 + vec2(at.seed, bb_drift(at.time, 0.11))) - 0.5);
+		spot = at.p * 0.9 + bend + vec2(0.0, -bb_scroll(at.time, 0.35));
+		moves = bb_roam(at.time, 1.1);
+	} else if (what != 3) {
+		return vec3(0.0);
+	}
+	return bb_cells(spot, moves);
 }
 
 vec4 bb_surface_1(vec4 base, BbSpot at) { // tint
@@ -172,8 +196,7 @@ vec4 bb_surface_2(vec4 base, BbSpot at) { // fire
 	return vec4(mix(charred, burning * at.glow, flame), base.a);
 }
 
-vec4 bb_surface_3(vec4 base, BbSpot at) { // ice
-	vec3 facet = bb_cells(at.p * 1.25 + at.seed * 17.0, 0.0);
+vec4 bb_surface_3(vec4 base, BbSpot at, vec3 facet) { // ice
 	float crack = 1.0 - smoothstep(0.015, 0.085, facet.y - facet.x);
 	float frost = bb_clouds(at.p * 0.45 + at.seed).g;
 	float tone = clamp(at.light * 0.75 + facet.z * 0.26 + 0.12, 0.0, 1.0);
@@ -185,11 +208,10 @@ vec4 bb_surface_3(vec4 base, BbSpot at) { // ice
 	return vec4(ice, base.a);
 }
 
-vec4 bb_surface_4(vec4 base, BbSpot at) { // poison: veins under the skin, bubbles that rise
+vec4 bb_surface_4(vec4 base, BbSpot at, vec3 cells) { // poison: veins under the skin, bubbles that rise
 	vec2 n = bb_clouds(at.p * 0.2 + vec2(at.seed, bb_drift(at.time, 0.05)));
 	float vein = pow(1.0 - abs(n.r * 2.0 - 1.0), 7.0);
 	vec3 skin = mix(at.b, at.a, clamp(at.light * 0.9 + 0.08, 0.0, 1.0)) * (0.82 + 0.18 * sin(bb_phase(at.time, 3.0) + n.g * 6.0));
-	vec3 cells = bb_cells(vec2(at.p.x * 1.5, at.p.y * 1.5 + bb_scroll(at.time, 0.9)) + at.seed * 9.0, 0.0);
 	float size = 0.10 + cells.z * 0.22;
 	float there = step(0.45, cells.z);
 	float bubble = there * (1.0 - smoothstep(size - 0.05, size, cells.x));
@@ -212,9 +234,7 @@ vec4 bb_surface_5(vec4 base, BbSpot at) { // lightning
 	return vec4(lit + mix(at.b, at.a, clamp(arcs, 0.0, 1.0)) * arcs * at.glow, base.a);
 }
 
-vec4 bb_surface_6(vec4 base, BbSpot at) { // lava: a crust, and what shows through it
-	vec2 flow = (bb_clouds(at.p * 0.14 + vec2(bb_drift(at.time, 0.02), at.seed)) - 0.5) * 0.9;
-	vec3 plate = bb_cells(at.p * 0.95 + flow + at.seed * 13.0, bb_roam(at.time, 0.35));
+vec4 bb_surface_6(vec4 base, BbSpot at, vec3 plate) { // lava: a crust, and what shows through it
 	float gap = 1.0 - smoothstep(0.02, 0.20, plate.y - plate.x);
 	float glow = gap * (0.75 + 0.35 * sin(bb_phase(at.time, 1.6) + plate.z * 6.0)) + smoothstep(0.62, 0.8, bb_clouds(at.p * 0.3 - vec2(0.0, bb_drift(at.time, 0.06))).r) * 0.25;
 	vec3 crust = at.b * (0.35 + at.light * 0.6 + plate.z * 0.25);
@@ -222,19 +242,16 @@ vec4 bb_surface_6(vec4 base, BbSpot at) { // lava: a crust, and what shows throu
 	return vec4(mix(crust, melt * at.glow, clamp(glow, 0.0, 1.0)) + at.a * at.edge * 0.3, base.a);
 }
 
-vec4 bb_surface_7(vec4 base, BbSpot at) { // stone
+vec4 bb_surface_7(vec4 base, BbSpot at, vec3 plate) { // stone
 	float grain = bb_clouds(at.p * 0.9 + at.seed).g;
 	float rough = bb_clouds(at.p * 0.22 + at.seed * 2.0).r;
-	vec3 plate = bb_cells(at.p * 0.7 + (rough - 0.5) * 1.2 + at.seed * 11.0, 0.0);
 	float crack = 1.0 - smoothstep(0.01, 0.055, plate.y - plate.x);
 	float tone = clamp(at.light * 0.85 + (grain - 0.5) * 0.5 + (rough - 0.5) * 0.35 + 0.1, 0.0, 1.0);
 	vec3 rock = mix(at.b, at.a, tone) * (1.0 - crack * 0.65);
 	return vec4(rock * (1.0 - at.edge * 0.25), base.a);
 }
 
-vec4 bb_surface_8(vec4 base, BbSpot at) { // water
-	vec2 bend = (bb_clouds(at.p * 0.16 + vec2(at.seed, bb_drift(at.time, 0.11))) - 0.5);
-	vec3 net = bb_cells(at.p * 0.9 + bend + vec2(0.0, -bb_scroll(at.time, 0.35)), bb_roam(at.time, 1.1));
+vec4 bb_surface_8(vec4 base, BbSpot at, vec3 net) { // water
 	float caustic = pow(1.0 - clamp(net.y - net.x, 0.0, 1.0), 9.0);
 	float run = bb_clouds(vec2(at.p.x * 0.5, at.p.y * 0.1 - bb_drift(at.time, 0.28)) + at.seed).g;
 	vec3 wet = mix(base.rgb, mix(at.b, at.a, at.light), 0.62);
@@ -373,14 +390,15 @@ vec4 bb_glitch(BbSpot at, vec4 l, vec4 m, vec4 r) {
 
 const char *const CHOOSE = R"glsl(
 vec4 bb_surface(int what, vec4 base, BbSpot at) {
+	vec3 cells = bb_cells_of(what, at);
 	if (what == 1) { return bb_surface_1(base, at); }
 	if (what == 2) { return bb_surface_2(base, at); }
-	if (what == 3) { return bb_surface_3(base, at); }
-	if (what == 4) { return bb_surface_4(base, at); }
+	if (what == 3) { return bb_surface_3(base, at, cells); }
+	if (what == 4) { return bb_surface_4(base, at, cells); }
 	if (what == 5) { return bb_surface_5(base, at); }
-	if (what == 6) { return bb_surface_6(base, at); }
-	if (what == 7) { return bb_surface_7(base, at); }
-	if (what == 8) { return bb_surface_8(base, at); }
+	if (what == 6) { return bb_surface_6(base, at, cells); }
+	if (what == 7) { return bb_surface_7(base, at, cells); }
+	if (what == 8) { return bb_surface_8(base, at, cells); }
 	if (what == 9) { return bb_surface_9(base, at); }
 	if (what == 10) { return bb_surface_10(base, at); }
 	if (what == 11) { return bb_surface_11(base, at); }
