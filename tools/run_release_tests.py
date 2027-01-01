@@ -8,8 +8,9 @@ passed through, and ALWAYS puts the original library back.
 
 Why: optimizer and LTO differences (undefined behavior the debug build hides,
 inlining across translation units, a symbol only one TU defines) show up only
-in the release binary. The plugin binds the same API in both builds (no
-DEBUG_ENABLED gates), so every suite runs unchanged.
+in the release binary. The plugin binds the same API in both builds, so every
+suite runs unchanged. The one DEBUG_ENABLED gate (the debugger's hint about a
+missing warm-up) is told by GODOTPP_RELEASE_LIBRARY=1.
 
 The release build shares SCons object files with the debug build, so the next
 debug build recompiles everything. compile_commands.json is restored to the
@@ -67,6 +68,9 @@ def one_library(pattern):
     if len(found) != 1:
         sys.exit("expected one installed %s library, found: %s" % (pattern, found))
     return found[0]
+
+
+os.environ["GODOTPP_RELEASE_LIBRARY"] = "1"  # test_factory_warm_up_hint.gd: this library has no hints
 
 
 def main():
