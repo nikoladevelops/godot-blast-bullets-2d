@@ -81,8 +81,19 @@ Vector2 SoundMixer2D::offer_godot_listener(BulletFactory2D &factory) const {
 	return offer_cache.listener;
 }
 
+Viewport *SoundMixer2D::offer_viewport(BulletFactory2D &factory) const {
+	if (!offer_cache_open(factory)) {
+		return factory.get_viewport();
+	}
+	if (!offer_cache.viewport_ready) {
+		offer_cache.viewport = factory.get_viewport();
+		offer_cache.viewport_ready = true;
+	}
+	return offer_cache.viewport;
+}
+
 Camera2D *SoundMixer2D::offer_viewport_camera(BulletFactory2D &factory) const {
-	Viewport *vp = factory.get_viewport();
+	Viewport *vp = offer_viewport(factory);
 	if (!offer_cache_open(factory)) {
 		return vp != nullptr ? vp->get_camera_2d() : nullptr;
 	}
@@ -421,10 +432,12 @@ double SoundMixer2D::sound_effective_max_distance(const SoundMix2D *sound, const
 }
 
 Camera2D *SoundMixer2D::resolve_entry_camera(BulletFactory2D &factory, const SoundMix2D *sound, Channel &channel) const {
-	Viewport *vp = factory.get_viewport();
+	Viewport *vp = offer_viewport(factory);
 	if (sound->camera_path.is_empty()) {
-		channel.camera_path = NodePath();
-		channel.camera_id = 0;
+		if (channel.camera_id != 0) { // (without an id the path is never read)
+			channel.camera_path = NodePath();
+			channel.camera_id = 0;
+		}
 		return offer_viewport_camera(factory);
 	}
 	if (channel.camera_id != 0 && channel.camera_path == sound->camera_path) {
@@ -490,7 +503,7 @@ bool SoundMixer2D::offer(BulletFactory2D &factory, const SoundMix2D *sound, cons
 	const size_t cap = sound->min_interval_sec > 0.0 ? 1 : (size_t)Math::max(1, sound->max_voices);
 	Channel &channel = channel_for(sound->sound_id(), cap);
 	Camera2D *camera = resolve_entry_camera(factory, sound, channel);
-	Viewport *vp = factory.get_viewport();
+	Viewport *vp = offer_viewport(factory);
 	// Offer-time distance over the current list: evicts the farthest while the
 	// bounded slots fill, so winners are nearest. Re-resolved at flush.
 	Vector2 listener_pos;

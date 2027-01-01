@@ -223,12 +223,15 @@ private:
 		Vector2 listener;
 		bool camera_ready = false;
 		Camera2D *camera = nullptr;
+		bool viewport_ready = false;
+		Viewport *viewport = nullptr;
 		const SoundMix2D *audio_sound = nullptr;
 		bool audio = false;
 	};
 	bool offer_cache_open(BulletFactory2D &factory) const;
 	Vector2 offer_godot_listener(BulletFactory2D &factory) const;
 	Camera2D *offer_viewport_camera(BulletFactory2D &factory) const;
+	Viewport *offer_viewport(BulletFactory2D &factory) const;
 	bool offer_has_audio(BulletFactory2D &factory, const SoundMix2D *sound) const;
 	static Vector2 godot_listener_pos(BulletFactory2D &factory);
 	AudioStreamPlayer2D *alloc_voice(BulletFactory2D &factory, int priority);
