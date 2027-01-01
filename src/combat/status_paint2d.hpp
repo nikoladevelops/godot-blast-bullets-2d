@@ -43,9 +43,10 @@ private:
 	std::array<Vector4, STATUS_INSTANCE_VECTORS2D> numbers{};
 	std::vector<Ref<ShaderInclude>> own; // as numbered in the shader
 	uint64_t own_key = 0;
+	bool flash_only = false;
 
 	static uint64_t key_of(const StatusStack2D &stack);
-	void write(const StatusStack2D &stack, const Color &flash);
+	void write(const std::vector<const ActiveStatus2D *> &seen, const Color &flash);
 	void pack(const std::vector<const ActiveStatus2D *> &seen, const Color &flash);
 };
 

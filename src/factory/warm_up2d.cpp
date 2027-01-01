@@ -123,14 +123,14 @@ bool WarmUpList2D::add(const Ref<Resource> &resource, bool colored) {
 	if (BulletStatus2D *data = Object::cast_to<BulletStatus2D>(given)) {
 		if (known.insert((uint64_t)data->get_instance_id()).second) {
 			const BulletStatus2D::Settings &s = data->read();
-			std::vector<Ref<ShaderInclude>> own;
-			Ref<ShaderMaterial> painted;
-			painted.instantiate();
-			painted->set_shader(StatusPaint2D::settle(*LookLibrary2D::get(), false, { Ref<BulletStatus2D>(data) }, own));
-			materials.emplace_back(painted, DrawnAs2D::SPRITE);
-			// A shell uses INSTANCE_CUSTOM and its own shader variant, even
-			// when the same surface has already been painted on a sprite.
-			materials.emplace_back(StatusPaint2D::shell_material(Ref<BulletStatus2D>(data)), DrawnAs2D::LOOK_BULLETS);
+			if (s.surface != BulletStatus2D::SURFACE_NONE && s.surface_strength > 0.0) {
+				std::vector<Ref<ShaderInclude>> own;
+				surfaces.push_back(StatusPaint2D::settle(*LookLibrary2D::get(), false, { Ref<BulletStatus2D>(data) }, own));
+				// A shell uses INSTANCE_CUSTOM and its own shader variant.
+				if (s.bullet_shell_scale > 0.0 && s.surface_cover > 0.0 && s.surface_color.a > 0.0f) {
+					materials.emplace_back(StatusPaint2D::shell_material(Ref<BulletStatus2D>(data)), DrawnAs2D::LOOK_BULLETS);
+				}
+			}
 			for (int64_t i = 0; i < s.bursts.size(); ++i) {
 				add(s.bursts[i]);
 			}

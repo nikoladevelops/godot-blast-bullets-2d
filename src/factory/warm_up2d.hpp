@@ -59,6 +59,7 @@ struct WarmUpList2D {
 	std::vector<Ref<LaserBodyLook2D>> beam_looks;
 	std::vector<Ref<LaserLightning2D>> arcs;
 	std::vector<std::pair<Ref<Material>, DrawnAs2D>> materials;
+	std::vector<Ref<Shader>> surfaces; // on sprites and any bodies the factory knows
 	std::vector<Ref<Material>> tinted; // of plain bullets, see Look::tinted
 
 	// Takes in what `resource` draws with. False: it is nothing that draws.

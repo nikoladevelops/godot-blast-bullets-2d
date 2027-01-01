@@ -112,6 +112,10 @@ Rules and facts:
   status_alpha.gd checks both paths, including a transparent last wearer.
   The headless debug method collects CPU rows without GPU items.
   Never retain a status or its ShaderInclude in a batch.
+- A flash with no visible surfaces uses only the transfer and final blend of
+  the picture shader. Both shaders expose bb_mid and bb_over. Only the full
+  shader has bb_what. The include uses bb_mid without bb_over. Keep
+  PaintedPictures2D::kind_of in sync so a flash stays on the material path.
 - Status paint math (including flash and shader literals) runs in sRGB.
   A source_color reference selects linear input/output conversion per viewport.
   Unpainted fragments retain the original COLOR, including HDR highlights
@@ -123,7 +127,7 @@ Rules and facts:
   status_order.gd checks ordering against ordinary sprites.
 
 - WarmUpList2D adds both the sprite shader and the shell MultiMesh shader
-  for a status. Measure the first freeze with tools/showcase/status_warm_up.gd
+  for visible statuses. Bodies and status shaders are matched in either arrival order. Measure the first freeze with tools/showcase/status_warm_up.gd
   in separate processes with -- cold and -- warm.
 
 ### 42.1 Stress tests and cost

@@ -84,6 +84,14 @@ Ref<Shader> LookLibrary2D::own_shader(const String &code) {
 	return made;
 }
 
+Ref<Shader> LookLibrary2D::flash_shader() {
+	if (flash.is_null()) {
+		flash.instantiate();
+		flash->set_code(flash_shader_code2d());
+	}
+	return flash;
+}
+
 Ref<Shader> LookLibrary2D::status_shader(bool shell, const std::vector<String> &own) {
 	if (!own.empty()) {
 		return own_shader(status_shader_code2d(shell, own));

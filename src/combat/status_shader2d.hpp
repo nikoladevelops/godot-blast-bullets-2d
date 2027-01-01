@@ -10,6 +10,9 @@ namespace BlastBullets2D {
 // what they do, the oldest are only not seen.
 inline constexpr int STATUS_LAYERS2D = 8;
 
+// A hit with nothing else to paint.
+godot::String flash_shader_code2d();
+
 // The shader that paints statuses (BulletStatus2D's surfaces) over a picture.
 // One shader for all of them, so a new mix never compiles in the middle of a
 // fight. `shell`: the one drawn around a bullet, which has no picture of its

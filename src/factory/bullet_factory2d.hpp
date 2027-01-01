@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/image.hpp>
@@ -803,7 +804,10 @@ public:
 	std::set<std::pair<uint64_t, uint64_t>> warmed_frames; // SpriteFrames, animation and whiteness
 	std::set<uint64_t> warmed_gifts; // what warm_up_new has seen
 	std::array<bool, (size_t)DrawnAs2D::KINDS> warmed_flash = {}; // the shader of a hurt flash, per kind of body
-	void warm_up_flash(DrawnAs2D body, const Ref<Mesh> &mesh);
+	// A status and a body may arrive in either order. Remember ids, never the game's resources.
+	std::map<DrawnAs2D, uint64_t> status_bodies;
+	std::set<uint64_t> warmed_surfaces;
+	void warm_up_body(DrawnAs2D body, const Ref<Mesh> &mesh, bool flash);
 	// Makes ready what the first bullets or beams of `resource` need, so the
 	// game does not stutter at their first shot. The spawners do it themselves.
 	bool warm_up(const Ref<Resource> &resource);

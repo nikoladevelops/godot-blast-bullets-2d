@@ -507,3 +507,40 @@ func test_a_hurtbox_that_never_flashes_asks_for_nothing() -> void:
 	await idle(1)
 	assert_eq(factory.debug_get_warm_up_draws(), 1, "it does from now on")
 	expect_no_errors()
+
+
+func test_status_and_flash_are_warmed_for_each_body_in_either_order(first: bool = use_parameters([true, false])) -> void:
+	var status := BulletStatus2D.new()
+	status.surface = BulletStatus2D.SURFACE_ICE
+	if first:
+		assert_true(factory.warm_up(status))
+		assert_lt(await _drawn_out(), 600)
+	var body := Polygon2D.new()
+	body.add_child(BulletHurtbox2D.new())
+	assert_eq(await _draws_after(body), 2 if first else 1, "flash plus any known surface")
+	assert_lt(await _drawn_out(), 600)
+	if not first:
+		assert_true(factory.warm_up(status))
+		assert_eq(factory.debug_get_warm_up_draws(), 3, "sprite, shell and the polygon")
+		assert_lt(await _drawn_out(), 600)
+	var line := Line2D.new()
+	var dark := BulletHurtbox2D.new()
+	dark.flash_sec = 0.0
+	line.add_child(dark)
+	assert_eq(await _draws_after(line), 1, "surface only")
+
+
+func test_an_invisible_status_warms_no_paint_but_still_warms_its_bursts() -> void:
+	var status := BulletStatus2D.new()
+	status.surface = BulletStatus2D.SURFACE_NONE
+	assert_true(factory.warm_up(status))
+	assert_eq(factory.debug_get_warm_up_draws(), 0)
+	status.surface = BulletStatus2D.SURFACE_ICE
+	status.surface_strength = 0.0
+	assert_true(factory.warm_up(status))
+	assert_eq(factory.debug_get_warm_up_draws(), 0)
+	var burst := LookBurst2D.new()
+	burst.layers = [LookParticles2D.new()]
+	status.bursts = [burst] as Array[LookBurst2D]
+	assert_true(factory.warm_up(status))
+	assert_gt(factory.debug_get_warm_up_draws(), 0)

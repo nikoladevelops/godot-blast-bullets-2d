@@ -435,3 +435,33 @@ func test_no_shader_of_ours_rolls_dice_with_a_sine() -> void:
 		var code: String = codes[what]
 		assert_true("bb_dice(" in code, what + ": it rolls dice")
 		assert_false("fract(sin(" in code or "43758" in code, what + ": never with a sine")
+
+
+func test_a_flash_uses_only_flash_code_and_survives_a_live_surface() -> void:
+	var body := _sprite()
+	var h := _box(body)
+	h.flash_sec = 2.0
+	h.flash_color = Color.WHITE
+	var status := _status(BulletStatus2D.SURFACE_NONE)
+	h.add_status(status)
+	h.take_damage(1)
+	await idle(2)
+	var paint := body.material as ShaderMaterial
+	var small := paint.shader
+	assert_false(small.code.contains("bb_surface("), "a flash needs no status surfaces")
+	assert_false(small.code.contains("bb_noise"), "a flash samples no noise")
+	assert_eq(_ways(h), ["material"])
+	status.surface = BulletStatus2D.SURFACE_ICE
+	await idle(1)
+	assert_same(body.material, paint)
+	assert_ne(paint.shader, small)
+	assert_eq(paint.get_shader_parameter("bb_count"), 1)
+	assert_gt(paint.get_shader_parameter("bb_flash").w, 0.9)
+	status.surface_strength = 0.0
+	await idle(1)
+	assert_same(paint.shader, small, "an invisible status is no more expensive than none")
+	assert_gt(paint.get_shader_parameter("bb_flash").w, 0.9)
+	h.clear_statuses()
+	await idle(1)
+	assert_same(paint.shader, small)
+	assert_eq(_ways(h), ["material"])

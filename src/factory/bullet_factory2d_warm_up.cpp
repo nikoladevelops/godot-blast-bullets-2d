@@ -1,9 +1,10 @@
 // warm_up: what the first shot of something would make the game wait for
 // (frames cut out of their sheet, looks painted, shaders compiled) happens now.
 
-#include "combat/status_paint2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
+
+#include <iterator>
 
 using namespace godot;
 
@@ -49,18 +50,28 @@ void BulletFactory2D::warm_up_new(const std::vector<Ref<Resource>> &resources) {
 	}
 }
 
-// The first hit of a level paints a body white: with the shader of the statuses,
-// also where nothing gives one.
-void BulletFactory2D::warm_up_flash(DrawnAs2D body, const Ref<Mesh> &mesh) {
-	if (warmed_flash[(size_t)body] || is_tearing_down || !is_inside_tree()) {
+void BulletFactory2D::warm_up_body(DrawnAs2D body, const Ref<Mesh> &mesh, bool flash) {
+	if (is_tearing_down || !is_inside_tree()) {
 		return;
 	}
-	warmed_flash[(size_t)body] = true;
-	std::vector<Ref<ShaderInclude>> own;
-	Ref<ShaderMaterial> painted;
-	painted.instantiate();
-	painted->set_shader(StatusPaint2D::settle(*LookLibrary2D::get(), false, {}, own));
-	draw_warm_up.draw_once(this, painted, body, level_begins(), mesh);
+	if (flash && !warmed_flash[(size_t)body]) {
+		warmed_flash[(size_t)body] = true;
+		Ref<ShaderMaterial> painted;
+		painted.instantiate();
+		painted->set_shader(LookLibrary2D::get()->flash_shader());
+		draw_warm_up.draw_once(this, painted, body, level_begins(), mesh);
+	}
+	// Every surface already prepares a sprite. Other draw formats have their own pipelines.
+	if (body != DrawnAs2D::SPRITE && status_bodies.emplace(body, mesh.is_valid() ? mesh->get_instance_id() : 0).second) {
+		for (uint64_t id : warmed_surfaces) {
+			if (Shader *shader = Object::cast_to<Shader>(ObjectDB::get_instance(ObjectID(id)))) {
+				Ref<ShaderMaterial> painted;
+				painted.instantiate();
+				painted->set_shader(Ref<Shader>(shader));
+				draw_warm_up.draw_once(this, painted, body, level_begins(), mesh);
+			}
+		}
+	}
 }
 
 bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
@@ -118,6 +129,26 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 		for (const Ref<LaserLightning2D> &arc : list.arcs) {
 			bake(arc->texture_in_use());
 			draw_warm_up.draw_once(this, arc->material_in_use(), DrawnAs2D::BEAM, at_once);
+		}
+		for (const Ref<Shader> &shader : list.surfaces) {
+			// Custom shaders can leave the library when their last user goes.
+			if (warmed_surfaces.size() >= FrameTextureCache2D::MAX_ENTRIES) {
+				for (auto it = warmed_surfaces.begin(); it != warmed_surfaces.end();) {
+					it = ObjectDB::get_instance(ObjectID(*it)) ? std::next(it) : warmed_surfaces.erase(it);
+				}
+			}
+			warmed_surfaces.insert(shader->get_instance_id());
+			Ref<ShaderMaterial> painted;
+			painted.instantiate();
+			painted->set_shader(shader);
+			draw_warm_up.draw_once(this, painted, DrawnAs2D::SPRITE, at_once);
+			for (const auto &[body, id] : status_bodies) {
+				Ref<Mesh> mesh;
+				if (id) {
+					mesh = Ref<Mesh>(Object::cast_to<Mesh>(ObjectDB::get_instance(ObjectID(id))));
+				}
+				draw_warm_up.draw_once(this, painted, body, at_once, mesh);
+			}
 		}
 		for (const auto &[material, as] : list.materials) {
 			draw_warm_up.draw_once(this, material, as, at_once);

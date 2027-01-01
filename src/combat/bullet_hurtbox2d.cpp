@@ -340,12 +340,13 @@ void BulletHurtbox2D::queue_warm_up() {
 	std::vector<Ref<Resource>> all;
 	collect_warm_up(all);
 	const bool flash = shows_flash();
-	if (!all.empty() || flash) {
+	const DrawnAs2D body = body_drawn_as();
+	if (!all.empty() || flash || body != DrawnAs2D::SPRITE) {
 		// Re-entry into the same wave usually brings nothing new. Consult the
 		// current factory: a reset or a different world needs the gifts again.
 		if (incarnation != 0 || all.empty()) {
 			const BulletFactory2D *factory = get_bullet_factory();
-			if (factory && (!flash || factory->warmed_flash[(size_t)body_drawn_as()]) && std::all_of(all.begin(), all.end(), [factory](const Ref<Resource> &gift) {
+			if (factory && (!flash || factory->warmed_flash[(size_t)body]) && (body == DrawnAs2D::SPRITE || factory->status_bodies.count(body)) && std::all_of(all.begin(), all.end(), [factory](const Ref<Resource> &gift) {
 					return gift.is_null() || factory->warmed_gifts.count(gift->get_instance_id()) != 0;
 				})) {
 				return;
@@ -363,10 +364,8 @@ void BulletHurtbox2D::warm_up_gifts() {
 		std::vector<Ref<Resource>> all;
 		collect_warm_up(all);
 		const uint64_t id = (uint64_t)factory->get_instance_id();
-		if (shows_flash()) {
-			const MeshInstance2D *body = Object::cast_to<MeshInstance2D>(get_body());
-			factory->warm_up_flash(body_drawn_as(), body != nullptr ? body->get_mesh() : Ref<Mesh>());
-		}
+		const MeshInstance2D *body = Object::cast_to<MeshInstance2D>(get_body());
+		factory->warm_up_body(body_drawn_as(), body != nullptr ? body->get_mesh() : Ref<Mesh>(), shows_flash());
 		factory = Object::cast_to<BulletFactory2D>(ObjectDB::get_instance(ObjectID(id)));
 		if (factory != nullptr) {
 			factory->warm_up_new(all); // user code: neither of us may be left

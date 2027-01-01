@@ -19,6 +19,9 @@ radius = 4.0
 
 [sub_resource type="BulletStatus2D" id="Mark"]
 status_name = &"marked"
+surface = 1
+surface_color = Color(0, 1, 0, 1)
+grow_sec = 0.0
 duration_sec = 2.0
 
 [sub_resource type="BulletVolleyData2D" id="Pair"]
@@ -53,8 +56,12 @@ beam = SubResource("Beam")
 [node name="Target" type="BulletHurtbox2D" parent="."]
 position = Vector2(140, 60)
 collision_layer = 8
+body_path = NodePath("Picture")
 hit_radius = 10.0
 max_health = 10.0
+
+[node name="Picture" type="Sprite2D" parent="Target"]
+texture = SubResource("Dot")
 
 [node name="LaserTarget" type="BulletHurtbox2D" parent="."]
 position = Vector2(140, 240)

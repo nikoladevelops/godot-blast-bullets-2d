@@ -29,6 +29,7 @@ public:
 	godot::Ref<godot::Shader> shader(const LookFeatures2D &features, const LookOwnCode2D &own);
 	// LaserBodyLook2D's (laser_body_shader2d.hpp).
 	godot::Ref<godot::Shader> laser_body_shader(int pattern, bool adds, bool hue);
+	godot::Ref<godot::Shader> flash_shader();
 	// BulletStatus2D's (combat/status_shader2d.hpp); `own`: the users' surfaces.
 	godot::Ref<godot::Shader> status_shader(bool shell, const std::vector<godot::String> &own);
 	int shader_count() const { return (int)(shaders.size() + own_shaders.size()); }
@@ -47,6 +48,7 @@ private:
 	godot::Ref<godot::ImageTexture> noise_texture;
 	std::map<std::pair<uint64_t, uint64_t>, godot::Ref<godot::Shader>> shaders;
 	std::map<int, godot::Ref<godot::Shader>> laser_body_shaders;
+	godot::Ref<godot::Shader> flash;
 	godot::Ref<godot::Shader> status_shaders[2]; // on a picture, a shell
 	std::map<godot::String, godot::Ref<godot::Shader>> own_shaders; // by their code
 	std::set<godot::String> given_up;

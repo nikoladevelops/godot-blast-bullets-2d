@@ -35,7 +35,9 @@ uniform vec4 bb_second[BB_LAYERS];    // second color, glow
 uniform vec4 bb_state[BB_LAYERS];     // how far it has spread 0..1, size in px, its clock, its number 0..1
 #endif
 uniform sampler2D bb_noise : filter_linear_mipmap, repeat_enable;
-uniform vec4 bb_flash = vec4(0.0);     // of a hit: laid over everything
+)glsl";
+
+const char *const FLASH_UNIFORMS = R"glsl(uniform vec4 bb_flash = vec4(0.0);     // of a hit: laid over everything
 uniform bool bb_over = false;          // a second picture on top of the real one: only the paint
 )glsl";
 
@@ -436,11 +438,15 @@ void fragment() {
 	vec4 region = REGION_RECT;
 	vec2 span = max(abs(region.zw), vec2(0.000001));
 	vec2 uv = (UV - region.xy) / span;
-	vec4 unpainted = vec4(bb_display(COLOR.rgb), COLOR.a);
+)glsl";
+
+const char *const BEGIN_PAINT = R"glsl(	vec4 unpainted = vec4(bb_display(COLOR.rgb), COLOR.a);
 	vec4 color = unpainted;
 	vec4 over = vec4(0.0); // the paint alone, premultiplied
 	float keep = 1.0;
-	float solid = texture(TEXTURE, UV).a;
+)glsl";
+
+const char *const LAYERS = R"glsl(	float solid = texture(TEXTURE, UV).a;
 	// The outline: how much of a small ring around this spot is empty.
 	float empty = 0.0;
 	for (int k = 0; k < 8; k++) {
@@ -473,7 +479,10 @@ void fragment() {
 		color = mix(color, painted, weight);
 		over = mix(over, vec4(painted.rgb * painted.a, painted.a), weight);
 	}
-	if (bb_over) {
+)glsl";
+
+// The same flash, overlay blend and HDR correction with or without surfaces.
+const char *const END_PAINT = R"glsl(	if (bb_over) {
 		over = mix(over, vec4(bb_flash.rgb * color.a, color.a), bb_flash.a);
 		// What has to be blended over the picture below (taken for the texture's
 		// own colors) so that the result is what the paint itself would give:
@@ -677,6 +686,10 @@ String status_include_code2d() {
 	return INCLUDE_HEAD + shader_with_private_names2d(code);
 }
 
+String flash_shader_code2d() {
+	return String("shader_type canvas_item;\n") + FLASH_UNIFORMS + TRANSFER + "void fragment() {\n" + BEGIN_PAINT + END_PAINT;
+}
+
 String status_shader_code2d(bool shell, const std::vector<String> &own) {
 	String code = "shader_type canvas_item;\nrender_mode unshaded;\n";
 	code += vformat("#define BB_LAYERS %d\n#define BB_OWN %d\n", STATUS_LAYERS2D, (int64_t)own.size());
@@ -685,8 +698,8 @@ String status_shader_code2d(bool shell, const std::vector<String> &own) {
 	} else {
 		code = code.replace("render_mode unshaded;\n", ""); // lights fall on what has a status like on everything else
 	}
-	String rest = String(CHOOSE) + (shell ? AS_SHELL : ON_PICTURE);
-	String head = UNIFORMS;
+	String rest = String(CHOOSE) + (shell ? String(AS_SHELL) : String(ON_PICTURE) + BEGIN_PAINT + LAYERS + END_PAINT);
+	String head = String(UNIFORMS) + FLASH_UNIFORMS;
 	for (const char *part : { TRANSFER, PASSED_ON, SURFACES, shell ? "" : GLITCH }) {
 		head += part;
 	}

@@ -43,6 +43,7 @@ func _check(name_: String, ok: bool, details: String) -> void:
 
 
 func run() -> bool:
+	factory.warm_up(pair)
 	start = Engine.get_physics_frames()
 	shot = factory.spawn_volley(pair)
 	laser = factory.spawn_laser(beam, [Transform2D(0, Vector2(40, 240))])
@@ -98,8 +99,11 @@ func _draw_check() -> void:
 	var image := get_viewport().get_texture().get_image()
 	var center := image.get_pixel(40, 60)
 	var beside := image.get_pixel(56, 60)
-	_check("DRAW", _magenta(center) and not _magenta(beside),
-		"(40, 60) %s expected magenta +/-0.02, (56, 60) %s expected outside tolerance renderer %s device %s driver %s %s" % [center, beside,
+	# The target starts magenta. After the hit its green tint must reach real pixels.
+	var marked := image.get_pixel(140, 60)
+	var tinted := marked.g > 0.6 and marked.r < 0.1 and marked.b < 0.1
+	_check("DRAW", _magenta(center) and not _magenta(beside) and tinted,
+		"(40, 60) %s expected magenta +/-0.02, (56, 60) %s expected outside tolerance, (140, 60) %s expected green renderer %s device %s driver %s %s" % [center, beside, marked,
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(),
 		RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version()])
 

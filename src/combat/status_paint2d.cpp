@@ -113,33 +113,52 @@ uint64_t StatusPaint2D::key_of(const StatusStack2D &stack) {
 }
 
 Ref<ShaderMaterial> StatusPaint2D::material_for(const StatusStack2D &stack, const Color &flash) {
-	if (seen_of(stack).empty() && !(flash.a > 0.0f)) {
+	const auto seen = seen_of(stack);
+	if (seen.empty() && !(flash.a > 0.0f)) {
 		return Ref<ShaderMaterial>();
 	}
 	LookLibrary2D &library = *LookLibrary2D::get();
-	const uint64_t key = key_of(stack);
-	if (material.is_null() || key != own_key) {
+	const uint64_t key = seen.empty() ? 0 : key_of(stack);
+	if (material.is_null() || flash_only != seen.empty() || key != own_key) {
+		flash_only = seen.empty();
 		own_key = key;
-		std::vector<Ref<BulletStatus2D>> statuses;
-		for (const ActiveStatus2D &one : stack.all()) {
-			statuses.push_back(one.status);
+		Ref<Shader> shader;
+		if (flash_only) {
+			own.clear();
+			shader = library.flash_shader();
+		} else {
+			std::vector<Ref<BulletStatus2D>> statuses;
+			for (const ActiveStatus2D &one : stack.all()) {
+				statuses.push_back(one.status);
+			}
+			shader = settle(library, false, statuses, own);
 		}
-		const Ref<Shader> shader = settle(library, false, statuses, own);
 		if (material.is_null()) {
 			material.instantiate();
-			material->set_shader_parameter("bb_noise", library.noise());
 		}
-		material->set_shader(shader);
-		if (overlay_material.is_valid()) {
-			overlay_material->set_shader(shader);
+		for (const Ref<ShaderMaterial> &one : { material, overlay_material }) {
+			if (one.is_valid()) {
+				one->set_shader(shader);
+				if (!flash_only) {
+					one->set_shader_parameter("bb_noise", library.noise());
+				}
+			}
 		}
 	}
-	write(stack, flash);
+	write(seen, flash);
 	return material;
 }
 
-void StatusPaint2D::write(const StatusStack2D &stack, const Color &flash) {
-	const std::vector<const ActiveStatus2D *> seen = seen_of(stack);
+void StatusPaint2D::write(const std::vector<const ActiveStatus2D *> &seen, const Color &flash) {
+	pack(seen, flash);
+	for (const Ref<ShaderMaterial> &one : { material, overlay_material }) {
+		if (one.is_valid()) {
+			one->set_shader_parameter("bb_flash", Vector4(flash.r, flash.g, flash.b, flash.a));
+		}
+	}
+	if (seen.empty()) {
+		return;
+	}
 	PackedInt32Array what;
 	PackedVector4Array first;
 	PackedVector4Array second;
@@ -169,18 +188,19 @@ void StatusPaint2D::write(const StatusStack2D &stack, const Color &flash) {
 			one->set_shader_parameter("bb_first", first);
 			one->set_shader_parameter("bb_second", second);
 			one->set_shader_parameter("bb_state", state);
-			one->set_shader_parameter("bb_flash", Vector4(flash.r, flash.g, flash.b, flash.a));
 		}
 	}
-	pack(seen, flash);
 }
 
 const Ref<ShaderMaterial> &StatusPaint2D::get_overlay_material() {
 	if (overlay_material.is_null()) {
 		overlay_material.instantiate();
 		overlay_material->set_shader(material->get_shader());
-		for (const char *name : { "bb_noise", "bb_count", "bb_what", "bb_first", "bb_second", "bb_state", "bb_flash" }) {
-			overlay_material->set_shader_parameter(name, material->get_shader_parameter(name));
+		overlay_material->set_shader_parameter("bb_flash", material->get_shader_parameter("bb_flash"));
+		if (!flash_only) {
+			for (const char *name : { "bb_noise", "bb_count", "bb_what", "bb_first", "bb_second", "bb_state" }) {
+				overlay_material->set_shader_parameter(name, material->get_shader_parameter(name));
+			}
 		}
 		overlay_material->set_shader_parameter("bb_over", true);
 	}
