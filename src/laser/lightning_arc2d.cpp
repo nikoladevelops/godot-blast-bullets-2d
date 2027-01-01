@@ -5,6 +5,7 @@
 #include "patterns/shot_randomizer2d.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 
@@ -348,6 +349,19 @@ void LightningArc2D::add_halo(const std::vector<Bend> &line, const Color &color)
 	}
 }
 
+// The corners of every disc, worked out once: a picture draws dozens of them.
+static const Vector2 *disc_sides() {
+	static const std::array<Vector2, DISC_SIDES> sides = [] {
+		std::array<Vector2, DISC_SIDES> out;
+		for (int i = 0; i < DISC_SIDES; ++i) {
+			const real_t angle = (real_t)(Math::TAU * i / DISC_SIDES);
+			out[(size_t)i] = Vector2(std::cos(angle), std::sin(angle));
+		}
+		return out;
+	}();
+	return sides.data();
+}
+
 void LightningArc2D::add_disc(const Vector2 &at, real_t radius, const Color &color) {
 	if (!(radius > (real_t)1.0e-3) || !(color.a > 0.0f)) {
 		return;
@@ -358,11 +372,11 @@ void LightningArc2D::add_disc(const Vector2 &at, real_t radius, const Color &col
 	}
 	glow.points.push_back(at);
 	glow.colors.push_back(color);
+	const Vector2 *sides = disc_sides();
 	for (int ring = 1; ring < SOFT_POINTS; ++ring) {
 		const SoftPoint &p = SOFT_EDGE[ring];
 		for (int i = 0; i < DISC_SIDES; ++i) {
-			const real_t angle = (real_t)(Math::TAU * i / DISC_SIDES);
-			glow.points.push_back(at + Vector2(std::cos(angle), std::sin(angle)) * (radius * p.out));
+			glow.points.push_back(at + sides[i] * (radius * p.out));
 			glow.colors.push_back(Color(color.r, color.g, color.b, color.a * p.light));
 			const int32_t here = base + 1 + (ring - 1) * DISC_SIDES + i;
 			const int32_t next = base + 1 + (ring - 1) * DISC_SIDES + (i + 1) % DISC_SIDES;
