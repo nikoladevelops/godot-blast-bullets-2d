@@ -87,7 +87,8 @@ public:
 // otherwise.
 class LookRenderer2D {
 public:
-	LookRenderer2D();
+	explicit LookRenderer2D(double detail);
+	void set_detail(double value);
 
 	std::shared_ptr<LookStage2D> stage_for(const Ref<BulletLook2D> &look, double art, const LookPaint2D::TextureBake &bake);
 	LookBurstStage2D &burst_for(const Ref<LookBurst2D> &burst, const LookPaint2D::TextureBake &bake);
@@ -124,6 +125,7 @@ public:
 
 private:
 	std::shared_ptr<LookLibrary2D> library;
+	double detail;
 	std::vector<std::shared_ptr<LookStage2D>> stages;
 	std::vector<std::unique_ptr<LookBurstStage2D>> thrown; // by hand
 	double clock_sec = 0.0;

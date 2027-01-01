@@ -4,6 +4,7 @@
 #include "core/color_math2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/instance_color2d.hpp"
+#include "core/property_table2d.hpp"
 #include "core/safe_callable2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
@@ -13,9 +14,19 @@ using namespace godot;
 
 namespace BlastBullets2D {
 
+void BulletFactory2D::set_look_detail(double value) {
+	if (!Math::is_finite(value) || value < 0.0 || value > 1.0) {
+		reject_property2d<BulletFactory2D>("look_detail", "must be finite and between 0 and 1");
+		return;
+	}
+	if (assign_if_changed2d(look_detail, value) && looks != nullptr) {
+		looks->set_detail(value);
+	}
+}
+
 LookRenderer2D &BulletFactory2D::look_renderer() {
 	if (looks == nullptr) {
-		looks.reset(new LookRenderer2D());
+		looks.reset(new LookRenderer2D(look_detail));
 	}
 	return *looks;
 }

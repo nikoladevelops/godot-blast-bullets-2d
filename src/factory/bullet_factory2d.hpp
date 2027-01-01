@@ -636,6 +636,9 @@ public:
 	int spawn_layer_effect(const Ref<EffectLayerData2D> &layer, const Transform2D &at, double scale = 1.0, const Color &modulate = Color(1, 1, 1, 1));
 
 	// ---- Looks (factory/bullet_factory2d_look.cpp) ----
+	double get_look_detail() const { return look_detail; }
+	void set_look_detail(double value);
+	double look_detail = 1.0;
 	std::unique_ptr<LookRenderer2D> looks; // made with the first look
 	// Hears what a script changed in place in a look or burst (its `changed`
 	// handlers run now, and only now). False: that ended the factory. Comes

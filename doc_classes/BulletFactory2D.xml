@@ -486,6 +486,12 @@
 				Returns how many volleys the factory tracks (active and pooled).
 			</description>
 		</method>
+		<method name="debug_get_warm_up_asked" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many distinct resources the factory currently remembers from automatic warm-up requests.
+			</description>
+		</method>
 		<method name="debug_get_warm_up_draws" qualifiers="const">
 			<return type="int" />
 			<description>
@@ -1399,6 +1405,10 @@
 			Use this if you want to pause processing of bullets - being able to stop bullets in place. Always use this instead of [code]set_process[/code]/[code]set_physics_process[/code]. While paused nothing is drained. Overlaps that START during the pause are parked per volley (no cap: one record per bullet, target and kind, deduplicated, cancelled when the overlap ends before resume) and replayed exactly once on resume. Overlaps counted before the pause are never re-reported, and nothing piles up into a resume hitch.
 			Spawners keep firing while the bullets are paused: their new bullets wait frozen at the muzzle with the others and every one of them moves on resume (a "time stop"). A long time stop under fast spawners piles thousands of collision shapes at the muzzles, which Godot's physics broadphase handles slowly (frames of hundreds of milliseconds once they pile up): keep it short, or stop the spawners too. To stop the spawners too, set [member time_scale] to 0 (spawners firing into this factory run on it) or pause the tree ([member SceneTree.paused]) for a pause menu.
 			Warning (shared factories): pausing stops EVERY spawner's bullets at once - there is no per-spawner pause.
+		</member>
+		<member name="look_detail" type="float" setter="set_look_detail" getter="get_look_detail" default="1.0">
+			How many particles and satellites each layer of a [BulletLook2D] or [LookBurst2D] draws on this factory. At [code]1.0[/code] it draws all of them. At [code]0.5[/code] it draws half, rounded to the nearest whole number with halves rounded up. Even [code]0.0[/code] keeps one per layer so a shot made only of particles can still be seen.
+			Changes reach flying bullets, afterglow and bursts immediately. They leave the shared resources, bodies, tails, motion and hits alone. Accepts finite values from [code]0.0[/code] to [code]1.0[/code].
 		</member>
 		<member name="newest_volleys_on_top" type="bool" setter="set_newest_volleys_on_top" getter="get_newest_volleys_on_top" default="true">
 			When on (the default), a volley reused from the pool moves in front of the other volleys, so newer bullets are always drawn over older ones. Turn it off when your bullets do not overlap in a way that matters (or are layered by [member BulletVolleyData2D.z_index]) and you fire many small volleys: Godot renumbers every volley node for each move, and without it a frame with hundreds of pooled volleys gets up to a quarter faster. Reused volleys then keep the place they had, so among overlapping volleys any one may be on top.

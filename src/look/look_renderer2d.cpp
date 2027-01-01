@@ -84,6 +84,7 @@ void LookStage2D::read(LookLibrary2D &library, const LookPaint2D::TextureBake &b
 		const auto known = std::find_if(old.begin(), old.end(), [&](const std::unique_ptr<LookBurstStage2D> &stage) { return stage != nullptr && stage->burst == burst; });
 		std::unique_ptr<LookBurstStage2D> stage = known != old.end() ? std::move(*known) : std::make_unique<LookBurstStage2D>();
 		stage->burst = burst;
+		stage->ghosts.paint.set_detail(flight.get_detail());
 		stage->read(look->get_coloring(), art, library, bake);
 		trigger_mask |= stage->trigger_mask;
 		has_timed_bursts = has_timed_bursts || stage->every_sec > 0.0;
@@ -116,8 +117,16 @@ bool LookStage2D::has_ghosts() const {
 	return !afterglow.is_empty() || std::any_of(bursts.begin(), bursts.end(), [](const std::unique_ptr<LookBurstStage2D> &burst) { return !burst->ghosts.is_empty(); });
 }
 
-LookRenderer2D::LookRenderer2D() :
-		library(LookLibrary2D::get()) {}
+LookRenderer2D::LookRenderer2D(double p_detail) :
+		library(LookLibrary2D::get()), detail(p_detail) {}
+
+void LookRenderer2D::set_detail(double value) {
+	detail = value;
+	for (const auto &stage : stages) {
+		stage->flight.set_detail(value);
+	}
+	each_ghosts([value](LookGhosts2D &ghosts) { ghosts.paint.set_detail(value); });
+}
 
 std::shared_ptr<LookStage2D> LookRenderer2D::stage_for(const Ref<BulletLook2D> &look, double art, const LookPaint2D::TextureBake &bake) {
 	for (const std::shared_ptr<LookStage2D> &known : stages) {
@@ -128,6 +137,8 @@ std::shared_ptr<LookStage2D> LookRenderer2D::stage_for(const Ref<BulletLook2D> &
 		}
 	}
 	const std::shared_ptr<LookStage2D> stage(new LookStage2D());
+	stage->flight.set_detail(detail);
+	stage->afterglow.paint.set_detail(detail);
 	stage->look = look;
 	stage->art = art;
 	stage->idle_since = steps;
@@ -148,6 +159,7 @@ LookBurstStage2D &LookRenderer2D::burst_for(const Ref<LookBurst2D> &burst, const
 		thrown.push_back(std::make_unique<LookBurstStage2D>());
 		stage = thrown.back().get();
 		stage->burst = burst;
+		stage->ghosts.paint.set_detail(detail);
 	}
 	stage->idle_since = steps;
 	if (is_new || stage->serial != burst->get_serial()) {

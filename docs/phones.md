@@ -15,6 +15,16 @@ func _ready() -> void:
 
 Assign the shot in the inspector. Prepare any statuses that only a script applies in the same way, before the first hit.
 
+## Draw fewer particles
+
+Set **Looks → Look Detail** on the factory, or choose a starting value in code.
+
+```gdscript
+factory.look_detail = 0.5 if OS.has_feature("mobile") else 1.0
+```
+
+At 1.0 every layer draws in full. At 0.5 about half the particles and satellites remain. Even 0.0 keeps one per layer. At 0.0 a few looks made entirely of particles get very faint, Steam for example, so look at your own effects before you choose a low value. It also affects afterglow and bursts. Bodies, tails, movement and hits stay the same.
+
 ## When the whole fight is slow
 
 - Fire a pattern in one volley when its bullets can share the same data. The renderer pays for each draw. In one Mobile test, drawing 1,000 plain bullets in 50 volleys took 7.3 ms of GPU time, compared with 1.5 ms in one volley.

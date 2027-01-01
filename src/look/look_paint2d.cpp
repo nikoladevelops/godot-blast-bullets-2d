@@ -232,18 +232,36 @@ Ref<Shader> settle_shader(std::vector<LookLayerPlan2D> &r_plans, const LookColor
 
 } // namespace
 
+int LookPaint2D::MeshLayer::drawn(double detail) const {
+	return decorative && detail < 1.0 ? std::max(1, (int)std::round(quads * detail)) : quads;
+}
+
+void LookPaint2D::set_detail(double value) {
+	const double before = detail;
+	detail = value;
+	if (value == before || std::none_of(layout.begin(), layout.end(), [&](const MeshLayer &layer) { return layer.drawn(before) != layer.drawn(value); })) {
+		return;
+	}
+	// All drawings hold this same generated mesh. Replacing its surface
+	// normally emits changed, which could run scripts midway through the list.
+	const bool blocked = mesh->is_blocking_signals();
+	mesh->set_block_signals(true);
+	build_mesh();
+	mesh->set_block_signals(blocked);
+}
+
 // Every quad is a unit square around the middle; UV says which layer and which
 // of its quads it is (look/look_shader2d.cpp, vertex()).
-void LookPaint2D::build_mesh(const std::vector<LookLayerPlan2D> &plans) {
+void LookPaint2D::build_mesh() {
 	PackedVector2Array points;
 	PackedVector2Array uvs;
 	PackedInt32Array indexes;
-	for (size_t l = 0; l < plans.size(); ++l) {
-		const LookLayerPlan2D &plan = plans[l];
+	for (size_t l = 0; l < layout.size(); ++l) {
+		const MeshLayer &plan = layout[l];
 		const Vector2 base((float)l * 2.0f, 0.0f);
-		if (plan.mesh.is_valid() && plan.mesh->get_surface_count() > 0) {
+		if (plan.custom) {
 			// The mesh's own shape, brought to the size of a unit square.
-			const Array arrays = plan.mesh->surface_get_arrays(0);
+			const Array &arrays = *plan.custom;
 			const Variant vertices = arrays[Mesh::ARRAY_VERTEX];
 			PackedVector2Array corners;
 			if (vertices.get_type() == Variant::PACKED_VECTOR3_ARRAY) {
@@ -277,7 +295,11 @@ void LookPaint2D::build_mesh(const std::vector<LookLayerPlan2D> &plans) {
 				continue;
 			}
 		}
-		for (int q = 0; q < plan.quads; ++q) {
+		const int count = plan.drawn(detail);
+		for (int i = 0; i < count; ++i) {
+			// Keep the last original slot of each interval. The last particle
+			// wraps to age zero first when a bullet is born.
+			const int q = count == plan.quads ? i : (int)((int64_t)(i + 1) * plan.quads / count) - 1;
 			const int32_t first = (int32_t)points.size();
 			for (const Vector2 &corner : { Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1) }) {
 				points.push_back(corner - Vector2(0.5f, 0.5f));
@@ -429,7 +451,15 @@ void LookPaint2D::paint(const std::vector<LookLayerPlan2D> &all, const LookColor
 		material->set_shader(shader);
 	}
 	if (now_shape != shape) {
-		build_mesh(plans);
+		layout.clear();
+		layout.reserve(plans.size());
+		for (const LookLayerPlan2D &plan : plans) {
+			layout.push_back({ plan.quads, plan.kind == LookLayerPlan2D::PARTICLES || plan.kind == LookLayerPlan2D::SATELLITES, std::nullopt });
+			if (plan.mesh.is_valid() && plan.mesh->get_surface_count() > 0) {
+				layout.back().custom = plan.mesh->surface_get_arrays(0);
+			}
+		}
+		build_mesh();
 		shape = now_shape;
 	}
 	material->set_shader_parameter("bb_layer", numbers);

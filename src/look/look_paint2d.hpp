@@ -7,6 +7,7 @@
 #include <godot_cpp/classes/shader_material.hpp>
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace BlastBullets2D {
@@ -26,6 +27,8 @@ struct LookPaint2D {
 	// AtlasTexture's own region).
 	using TextureBake = std::function<Ref<Texture2D>(const Ref<Texture2D> &)>;
 	void paint(const std::vector<LookLayerPlan2D> &plans, const LookColoring2D &coloring, int mode, LookLibrary2D &library, const TextureBake &bake);
+	void set_detail(double value);
+	double get_detail() const { return detail; }
 	void set_flash(double sec, double from, double to);
 	// The uniforms of the user's own shader code; one that is no longer named
 	// goes back to its default.
@@ -34,7 +37,17 @@ struct LookPaint2D {
 private:
 	uint64_t shape = 0; // what the mesh was built for
 	std::vector<StringName> parameters_set;
-	void build_mesh(const std::vector<LookLayerPlan2D> &plans);
+	// Enough to rebuild the same mesh at another detail without touching
+	// the resources, shader, clocks or paths.
+	struct MeshLayer {
+		int quads;
+		bool decorative;
+		std::optional<Array> custom;
+		int drawn(double detail) const;
+	};
+	std::vector<MeshLayer> layout;
+	double detail = 1.0;
+	void build_mesh();
 };
 
 } // namespace BlastBullets2D

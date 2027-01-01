@@ -3,6 +3,7 @@
 // bullet_factory2d_patterns_bindings.cpp.
 
 #include "combat/bullet_hurtbox2d.hpp"
+#include "core/property_table2d.hpp"
 #include "factory/bullet_factory2d_internal.hpp"
 #include "laser/laser_volley2d.hpp"
 
@@ -396,6 +397,12 @@ void BulletFactory2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("debug_set_collision_culling_verify", "value"), &BulletFactory2D::debug_set_collision_culling_verify);
 
 	// Bullet world: speed of time, play-field bounds, area clears.
+#define PROPERTY_CLASS BulletFactory2D
+#define PROPERTY_TABLE "factory/look_properties2d.inc"
+#include "core/property_table_binds2d.inc"
+#undef PROPERTY_TABLE
+#undef PROPERTY_CLASS
+
 	ADD_GROUP("Y-Sorting", "y_sort_");
 	ClassDB::bind_method(D_METHOD("get_y_sort_bullets"), &BulletFactory2D::get_y_sort_bullets);
 	ClassDB::bind_method(D_METHOD("set_y_sort_bullets", "value"), &BulletFactory2D::set_y_sort_bullets);
