@@ -29,3 +29,4 @@
 | Chain lightning equals a plain search (nearest unused target in range, not behind a wall, from the first or locked target on); `strike_lightning` ends exactly at its target, however far, and stays where a freed one was | `laser/test_laser_chain` (`CHAIN_SEEDS=<n>`) |
 | Area enders skip queued lasers; FINISHED reads 0 s of phase time in its handlers | `laser/test_laser_pool_and_lifecycle`, `laser/test_laser_beam_phases` |
 | `LaserData2D.reflections` is read live by every laser type (heads count `bounces_used`) | `laser/test_laser_bolt_and_curvy` |
+| Lightning: the bends of an arc roll their numbers per leg of the laser, so a leg that gets a hair longer or shorter (a chain to something that moves, also between two ticks) never rolls the other legs anew | `laser/test_laser_lightning` |

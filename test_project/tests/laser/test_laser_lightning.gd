@@ -203,6 +203,38 @@ func test_the_arc_touches_every_corner() -> void:
 	assert_almost_eq(nearest, 0.0, 0.01, "the arc meets the wall where the laser does")
 
 
+## The first leg gets shorter bit by bit, like in a chain to something that moves, and loses a bend now and then: the
+## legs after it keep theirs. (They rolled anew each time: at 240 pictures a second another bolt flashed up for one.)
+func test_a_leg_that_changes_its_length_leaves_the_next_ones_alone() -> void:
+	make_wall(Vector2(310, 300), Vector2(20, 2000), 8)
+	var d := _data(_plain_arc(), 900.0)
+	d.wall_mask = 8
+	d.reflections = 1
+	d.follow_spawner = true
+	var anchor := Node2D.new()
+	add(anchor)
+	await physics(2)
+	var way := Vector2.from_angle(0.5)
+	var l := factory.spawn_laser(d, [Transform2D(0.5, Vector2.ZERO)] as Array[Transform2D], anchor)
+	var corner := way * (300.0 / way.x)
+	var before := PackedVector2Array()
+	var amounts := {}
+	for i in 120:
+		anchor.position = way * 0.5 * i
+		await physics(1)
+		var bends := _bends(l)
+		var at := 0
+		while at < bends.size() and bends[at].distance_to(corner) > 1.0:
+			at += 1
+		assert_lt(at, bends.size() - 8, "the corner, step %d" % i)
+		amounts[at] = true
+		var next := bends.slice(at, at + 8)
+		if not before.is_empty():
+			assert_lt(_farthest_apart(before, next, Vector2.ZERO), 1.0, "the leg behind the corner, step %d" % i)
+		before = next
+	assert_gt(amounts.size(), 1, "the first leg lost a bend")
+
+
 func test_one_moment_is_one_arc_and_the_next_roll_is_another() -> void:
 	var s := _plain_arc()
 	s.flicker_rate = 4.0 # every 4 ticks

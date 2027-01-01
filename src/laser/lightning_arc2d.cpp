@@ -206,7 +206,9 @@ void LightningArc2D::lay_strand(const std::vector<Vector2> &line, const Moment &
 	const real_t jaggedness = (real_t)sized(settings->jaggedness);
 	const real_t sway = (real_t)sized(settings->sway);
 	const real_t per_wave = (real_t)(1.0 / settings->sway_length);
-	int bend = 0; // counted over all legs: every bend rolls its own numbers
+	// Every bend rolls its own numbers, counted in its leg: one that gets a hair
+	// shorter and loses a bend must not roll the legs after it anew.
+	uint64_t leg_number = 0;
 	for (const Leg &leg : legs) {
 		const real_t length = leg.to - leg.from;
 		// A short leg stays close to its line, and still bends once.
@@ -214,13 +216,14 @@ void LightningArc2D::lay_strand(const std::vector<Vector2> &line, const Moment &
 		const real_t ramp_up = Math::min(length * (real_t)0.5, Math::max(step * (real_t)2.5, (real_t)sized(settings->sway_length * 0.4)));
 		const real_t gap = Math::min(step, length * (real_t)0.5);
 		const int count = Math::max(1, (int)Math::round(length / gap) - 1);
+		const uint64_t first_bend = leg_number++ << 32;
 		for (int i = 1; i <= count; ++i) {
-			++bend;
-			const Rolls own(now, (uint64_t)bend);
+			const uint64_t bend = first_bend + (uint64_t)i;
+			const Rolls own(now, bend);
 			real_t sharp = own.either_way(0);
 			real_t shift = own.either_way(1);
 			if (settings->flowing) {
-				const Rolls then(next, (uint64_t)bend);
+				const Rolls then(next, bend);
 				sharp = Math::lerp(sharp, then.either_way(0), m.flow);
 				shift = Math::lerp(shift, then.either_way(1), m.flow);
 			}
@@ -241,7 +244,7 @@ void LightningArc2D::lay_strand(const std::vector<Vector2> &line, const Moment &
 				continue;
 			}
 			soft_bends.push_back({ swung, leg.from + into, walk.at });
-			const Rolls fork(now, 0x46000000ull + (uint64_t)bend);
+			const Rolls fork(now, 0x46000000ull + bend);
 			if (m.forks > (real_t)0.0 && fork.part(0) < (real_t)settings->fork_chance) {
 				add_fork(bends.back().at, walk.at, walk.axis, (real_t)sized(settings->fork_length), fork.bits, m.light * m.forks, step, 0);
 			}
