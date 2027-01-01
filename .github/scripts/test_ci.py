@@ -78,6 +78,13 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(ios_check.app_pid(console, "org.a.check"), "63902")
         self.assertEqual(ios_check.app_pid("Godot\n", "org.a.check"), "")
 
+    def test_pid_before_simctl_flushes_its_console(self):
+        bundle = "org.godotpp.loadcheck"
+        stream = "Filtering...\n" + json.dumps({"subsystem": bundle, "processID": 26311}) + '\n{"cut'
+        self.assertEqual(ios_check.app_pid("", bundle, stream), "26311")
+        self.assertEqual(ios_check.app_pid("", "org.other", stream), "")
+        self.assertEqual(ios_check.app_pid("", bundle, json.dumps({"subsystem": bundle, "processID": -1})), "")
+
     def test_the_newest_iphone_is_picked(self):
         def phone(udid, name="iPhone"):
             return {"name": name, "udid": udid}

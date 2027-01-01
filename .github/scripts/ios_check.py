@@ -40,10 +40,22 @@ def game_output(stream: str) -> str:
     return "\n".join(lines)
 
 
-def app_pid(console: str, bundle: str) -> str:
+def app_pid(console: str, bundle: str, stream: str = "") -> str:
     """The process of the game: `simctl launch --console` prints "<bundle>: <pid>"."""
     found = re.search(rf"^{re.escape(bundle)}: (\d+)\s*$", console, re.MULTILINE)
-    return found[1] if found else ""
+    if found:
+        return found[1]
+    # simctl can buffer that line until termination. Our live log already names the process.
+    for line in reversed(stream.splitlines()):
+        if line.startswith("{"):
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            pid = event.get("processID")
+            if event.get("subsystem") == bundle and type(pid) is int and pid > 0:
+                return str(pid)
+    return ""
 
 
 def print_stuck_game(pid: str, log: Path) -> None:
@@ -90,7 +102,7 @@ def simulate(app: Path) -> bool:
                         time.sleep(0.25)
                     else:
                         if proc.poll() is None:
-                            pid = app_pid(console.read_text(errors="replace"), bundle)
+                            pid = app_pid(console.read_text(errors="replace"), bundle, log.read_text(errors="replace"))
                             print_stuck_game(pid, app.parents[3] / "sample.log")
                 finally:
                     if proc.poll() is None:
