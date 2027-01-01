@@ -9,6 +9,7 @@
 
 #include "laser/laser_volley2d.hpp"
 
+#include "core/instance_color2d.hpp"
 #include "core/color_math2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
@@ -711,6 +712,48 @@ void LaserVolley2D::draw_y_sorted(YSortStage2D &stage, const Transform2D &from_c
 	marks.clear();
 }
 
+// (HDR 2D wants the colors of a MultiMesh converted, those of a polygon not.)
+// A few flares are cheaper as corners of the halos: one drawing less.
+bool LaserVolley2D::instances_flares(const std::vector<BeamDrawFrame2D> &frames) const {
+	constexpr size_t MANY = 12;
+	size_t flares = 0;
+	for (const BeamDrawFrame2D &frame : frames) {
+		flares += 2 + frame.pierces.size();
+	}
+	return flares >= MANY && lightning_layer.look->instances_flares() && !takes_linear_colors2d(this);
+}
+
+void LaserVolley2D::draw_flares(const LightningArc2D &arc) {
+	if (arc.discs.empty()) {
+		return;
+	}
+	LightningLayer2D &layer = lightning_layer;
+	RenderingServer *rs = RenderingServer::get_singleton();
+	if (!layer.flares.is_valid()) {
+		layer.flares = rs->multimesh_create();
+	}
+	const Ref<ArrayMesh> mesh = layer.look->disc_mesh_in_use();
+	if (layer.flare_mesh != mesh) {
+		layer.flare_mesh = mesh;
+		rs->multimesh_set_mesh(layer.flares, mesh->get_rid());
+	}
+	const int64_t floats = (int64_t)arc.discs.size();
+	if (layer.flare_floats.size() < floats) {
+		int64_t room = (int64_t)LightningArc2D::DISC_FLOATS * 16;
+		while (room < floats) {
+			room *= 2;
+		}
+		layer.flare_floats.resize(room);
+		rs->multimesh_allocate_data(layer.flares, (int32_t)(room / (int64_t)LightningArc2D::DISC_FLOATS), RenderingServer::MULTIMESH_TRANSFORM_2D, true);
+	}
+	float *to = layer.flare_floats.ptrw();
+	std::copy_n(arc.discs.data(), floats, to);
+	std::fill(to + floats, to + layer.flare_floats.size(), 0.0f);
+	rs->multimesh_set_buffer(layer.flares, layer.flare_floats);
+	rs->multimesh_set_visible_instances(layer.flares, (int32_t)(floats / (int64_t)LightningArc2D::DISC_FLOATS));
+	rs->canvas_item_add_multimesh(layer.item, layer.flares);
+}
+
 void LaserVolley2D::_draw() {
 	clear_look_layers();
 	const LaserData2D *d = data.ptr();
@@ -737,8 +780,11 @@ void LaserVolley2D::_draw() {
 	}
 	if (lightning_layer.look.is_valid() && !frames.empty()) {
 		LightningArc2D &arc = arc_scratch();
+		arc.instances_discs = instances_flares(frames);
 		build_lightning(fraction, frames, arc);
+		arc.instances_discs = false;
 		arc.glow.draw_on(lightning_layer.item, RID());
+		draw_flares(arc);
 		arc.arcs.draw_on(lightning_layer.item, lightning_layer.texture.is_valid() ? lightning_layer.texture->get_rid() : RID());
 	}
 	collect_look_marks(fraction, frames, marks);

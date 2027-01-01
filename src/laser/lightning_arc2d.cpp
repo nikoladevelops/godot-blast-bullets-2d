@@ -4,6 +4,10 @@
 #include "laser/laser_geometry2d.hpp"
 #include "patterns/shot_randomizer2d.hpp"
 
+#include <godot_cpp/variant/packed_color_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -90,25 +94,28 @@ Vector2 side_of(const Vector2 &axis) {
 	return Vector2(-axis.y, axis.x);
 }
 
-// The way across the line at point `k`, as long as a strip of half width 1
+// The way across the line at every point, as long as a strip of half width 1
 // needs to keep its width around the corner (at most twice as long).
 template <typename Point>
-Vector2 across(const std::vector<Point> &line, size_t k) {
-	const auto axis_to = [&line](size_t from) {
-		const Vector2 way = line[from + 1].at - line[from].at;
+void lay_across(const std::vector<Point> &line, std::vector<Vector2> &r_across) {
+	const size_t count = line.size();
+	r_across.resize(count);
+	Vector2 before;
+	for (size_t k = 0; k + 1 < count; ++k) {
+		const Vector2 way = line[k + 1].at - line[k].at;
 		const real_t length = std::sqrt(way.x * way.x + way.y * way.y);
-		return length > (real_t)0.0 ? way / length : Vector2(1, 0);
-	};
-	if (k == 0) {
-		return side_of(axis_to(0));
+		const Vector2 after = side_of(length > (real_t)0.0 ? way / length : Vector2(1, 0));
+		if (k == 0) {
+			r_across[0] = after;
+		} else {
+			const real_t reach = (real_t)1.0 + before.x * after.x + before.y * after.y;
+			r_across[k] = reach > (real_t)0.05 ? (before + after) / Math::max(reach, (real_t)0.5) : after;
+		}
+		before = after;
 	}
-	const Vector2 before = side_of(axis_to(k - 1));
-	if (k + 1 == line.size()) {
-		return before;
+	if (count > 1) {
+		r_across[count - 1] = before;
 	}
-	const Vector2 after = side_of(axis_to(k));
-	const real_t reach = (real_t)1.0 + before.x * after.x + before.y * after.y;
-	return reach > (real_t)0.05 ? (before + after) / Math::max(reach, (real_t)0.5) : after;
 }
 
 } // namespace
@@ -121,6 +128,7 @@ void LightningArc2D::set_cuts(const YSortCuts2D *cuts) {
 
 void LightningArc2D::begin(const LightningSettings2D &p_settings, const Color &own_color, const Color &tint, const Ref<Gradient> &p_ramp, double width, double full_width, double clock, uint64_t p_seed) {
 	glow.clear();
+	discs.clear();
 	arcs.clear();
 	cores.clear();
 	settings = &p_settings;
@@ -282,6 +290,7 @@ void LightningArc2D::add_fork(const Vector2 &from, const Vector2 &ground, const 
 	}
 	const real_t thinner = (real_t)settings->fork_width_scale * (depth == 0 ? (real_t)1.0 : (real_t)0.7);
 	const real_t start = shape.part(3);
+	lay_across(fork_bends, across);
 	add_strip(arcs, fork_bends, arc_half * thinner, lit(arc_color, 1.0, light * 0.8), 0.12f, start);
 	add_strip(cores, fork_bends, core_half * thinner, lit(core_color, 1.0, light * 0.7), 0.12f, start);
 	if (branches) {
@@ -302,7 +311,7 @@ void LightningArc2D::add_strip(LaserMesh2D &mesh, const std::vector<Bend> &line,
 		const real_t left = Math::lerp((real_t)1.0, end_share, share);
 		// An arc runs out into a point at both ends.
 		const real_t point = end_share < (real_t)1.0 ? (real_t)1.0 : Math::min((real_t)1.0, (real_t)0.25 + (real_t)0.75 * Math::min(line[k].along, total - line[k].along) / taper);
-		const Vector2 side = across(line, k) * (half * left * point);
+		const Vector2 side = across[k] * (half * left * point);
 		Color c = end_share < (real_t)1.0 ? color : along_ramp(color, share);
 		c.a *= left;
 		const real_t u = line[k].along * per_px + scroll + texture_start;
@@ -329,7 +338,7 @@ void LightningArc2D::add_halo(const std::vector<Bend> &line, const Color &color)
 	constexpr int ACROSS = SOFT_POINTS * 2 - 1;
 	const real_t fade = Math::min(halo_half, total * (real_t)0.5);
 	for (size_t k = 0; k < line.size(); ++k) {
-		const Vector2 side = across(line, k) * halo_half;
+		const Vector2 side = across[k] * halo_half;
 		const real_t along = line[k].along;
 		// Round ends: it fades in over its own half width.
 		const real_t shown = Math::clamp(Math::min(along, total - along) / fade, (real_t)0.0, (real_t)1.0);
@@ -362,8 +371,27 @@ static const Vector2 *disc_sides() {
 	return sides.data();
 }
 
+Ref<ArrayMesh> LightningArc2D::make_disc_mesh() {
+	LightningArc2D arc;
+	arc.add_disc(Vector2(), 1.0, Color(1, 1, 1, 1));
+	Array arrays;
+	arrays.resize(Mesh::ARRAY_MAX);
+	arrays[Mesh::ARRAY_VERTEX] = packed_copy<PackedVector2Array>(arc.glow.points);
+	arrays[Mesh::ARRAY_COLOR] = packed_copy<PackedColorArray>(arc.glow.colors);
+	arrays[Mesh::ARRAY_INDEX] = packed_copy<PackedInt32Array>(arc.glow.indices);
+	Ref<ArrayMesh> mesh;
+	mesh.instantiate();
+	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, Array(), Dictionary(), Mesh::ARRAY_FLAG_USE_2D_VERTICES);
+	return mesh;
+}
+
 void LightningArc2D::add_disc(const Vector2 &at, real_t radius, const Color &color) {
 	if (!(radius > (real_t)1.0e-3) || !(color.a > 0.0f)) {
+		return;
+	}
+	if (instances_discs) {
+		const float all[DISC_FLOATS] = { (float)radius, 0.0f, 0.0f, (float)at.x, 0.0f, (float)radius, 0.0f, (float)at.y, color.r, color.g, color.b, color.a };
+		std::copy_n(all, DISC_FLOATS, discs.add(DISC_FLOATS));
 		return;
 	}
 	const int32_t base = (int32_t)glow.points.size();
@@ -406,9 +434,11 @@ void LightningArc2D::add_beam(const std::vector<Vector2> &line, int beam, bool f
 		const real_t share = strand == 0 ? (real_t)1.0 : (real_t)0.55;
 		const real_t light = m.light * (strand == 0 ? (real_t)1.0 : (real_t)0.6);
 		const real_t start = Rolls(m.now, 0x55000000ull + (uint64_t)strand).part(0);
+		lay_across(bends, across);
 		add_strip(arcs, bends, arc_half * share, lit(arc_color, 1.0, light), 1.0, start);
 		add_strip(cores, bends, core_half * share, lit(core_color, 1.0, light), 1.0, start);
 		if (strand == 0) {
+			lay_across(soft_bends, across);
 			add_halo(soft_bends, lit(arc_color, 1.0, m.light * settings->halo_strength));
 		}
 	}

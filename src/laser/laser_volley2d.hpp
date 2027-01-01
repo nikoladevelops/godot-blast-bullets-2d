@@ -566,6 +566,9 @@ private:
 		Ref<Material> material;
 		RID item;
 		uint64_t seed = 0;
+		RID flares; // MultiMesh of the look's disc, made when first drawn
+		Ref<ArrayMesh> flare_mesh; // what it has
+		PackedFloat32Array flare_floats; // as many as it has room for
 	};
 	LightningLayer2D lightning_layer;
 	void configure_lightning();
@@ -738,6 +741,8 @@ private:
 	void build_body_mesh(double fraction, LaserMesh2D &r_mesh, std::vector<BeamDrawFrame2D> *r_frames) const;
 	void build_warning_mesh(double fraction, LaserMesh2D &r_mesh) const;
 	// The arcs of LaserData2D::lightning along the bodies of these frames.
+	bool instances_flares(const std::vector<BeamDrawFrame2D> &frames) const;
+	void draw_flares(const LightningArc2D &arc);
 	void build_lightning(double fraction, const std::vector<BeamDrawFrame2D> &frames, LightningArc2D &r_arc) const;
 	// The strips LaserData2D::body_look paints along these frames.
 	void build_body_look(double fraction, const std::vector<BeamDrawFrame2D> &frames, LaserBodyStrip2D &r_strip) const;

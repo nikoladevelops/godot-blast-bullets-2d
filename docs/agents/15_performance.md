@@ -195,3 +195,13 @@ project's `.so`). For quick numeric comparisons load two
   not be there is disabled BEFORE the join: pre-warming 40000 bullets went from
   166 to 17 ms, and three 20000-bullet rings on one spot from aborting Godot to
   2 ms frames (culling on).
+- On a phone (Mali-G57, arm64 release) a physics query costs 3 to 5 us, most of it
+  the Dictionaries of the answer. Continuous collision asks once per group of
+  bullets and works the rest out (`RoundBox2D`): `ccd_fast_shots_2k` spikes 67 -> 16 ms.
+- `get_viewport()` takes a lock: twice per flying sound was 5 of the 7.5 ms of
+  `sound_flight_10k` there. What an offer needs of the engine goes through `OfferCache`.
+- Lightning: what counts is the data handed to the renderer. Flares are instances
+  of one disc mesh from 12 per laser on, the way across a line is worked out once:
+  bolts -18%, chains -11% instructions of the whole app.
+- A phone changes its clock all the time: compare `simpleperf stat` instructions,
+  not milliseconds of a light scene.

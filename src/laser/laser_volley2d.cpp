@@ -286,6 +286,9 @@ void LaserVolley2D::free_look_layers() {
 	if (lightning_layer.item.is_valid()) {
 		rs->free_rid(lightning_layer.item);
 	}
+	if (lightning_layer.flares.is_valid()) {
+		rs->free_rid(lightning_layer.flares);
+	}
 	lightning_layer = LightningLayer2D();
 	if (body_layer.item.is_valid()) {
 		rs->free_rid(body_layer.item);

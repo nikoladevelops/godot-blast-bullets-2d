@@ -1,6 +1,7 @@
 #include "data/laser_lightning2d.hpp"
 
 #include "core/property_table2d.hpp"
+#include "laser/lightning_arc2d.hpp"
 #include "data/lightning_texture2d.hpp"
 
 #include <iterator>
@@ -270,6 +271,13 @@ Ref<Material> LaserLightning2D::material_in_use() {
 		made_material->set_blend_mode(settings.blend == BLEND_ADD ? CanvasItemMaterial::BLEND_MODE_ADD : CanvasItemMaterial::BLEND_MODE_MIX);
 	}
 	return made_material;
+}
+
+Ref<ArrayMesh> LaserLightning2D::disc_mesh_in_use() {
+	if (made_disc.is_null()) {
+		made_disc = LightningArc2D::make_disc_mesh();
+	}
+	return made_disc;
 }
 
 // ---- Binding -------------------------------------------------------------------------

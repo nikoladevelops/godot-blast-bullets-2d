@@ -2,6 +2,7 @@
 
 #include "core/variant_enum_cast2d.hpp"
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/material.hpp>
@@ -118,6 +119,10 @@ public:
 	// settings (made on first use, kept until they change).
 	Ref<Texture2D> texture_in_use();
 	Ref<Material> material_in_use();
+	// Flares drawn as instances of one mesh: only light that adds up, drawn with
+	// the plugin's own material (with any other the order could show).
+	bool instances_flares() const { return settings.blend == BLEND_ADD && material.is_null(); }
+	Ref<ArrayMesh> disc_mesh_in_use(); // one flare (LightningArc2D::make_disc_mesh)
 
 	void _validate_property(PropertyInfo &property) const;
 
@@ -132,6 +137,7 @@ private:
 	int made_style = -1;
 	Ref<CanvasItemMaterial> made_material;
 	int made_blend = -1;
+	Ref<ArrayMesh> made_disc;
 	// What the inspector's menus last showed (-1: never read).
 	mutable int shown_color = -1;
 	mutable int shown_shape = -1;

@@ -3,6 +3,7 @@
 #include "data/laser_lightning2d.hpp"
 #include "laser/laser_mesh2d.hpp"
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/gradient.hpp>
 
 namespace BlastBullets2D {
@@ -17,6 +18,13 @@ public:
 	LaserMesh2D glow;
 	// The arcs with their forks, the hot cores after them.
 	LaserMesh2D arcs;
+	// The flares as instances of make_disc_mesh (MultiMesh floats: 2D transform
+	// and color) instead of corners in `glow`: a twelfth of the data. Only for
+	// light that adds up, where nobody sees what was drawn first.
+	static constexpr size_t DISC_FLOATS = 12;
+	MeshBuffer2D<float> discs;
+	bool instances_discs = false; // kept by begin
+	static Ref<ArrayMesh> make_disc_mesh(); // radius 1
 
 	// A new drawing. `width` = the laser's width now, `full_width` = fully
 	// grown; `clock` = seconds it has been firing; `own_color` replaces the
@@ -69,6 +77,7 @@ private:
 	std::vector<Bend> bends;
 	std::vector<Bend> soft_bends;
 	std::vector<Bend> fork_bends;
+	std::vector<Vector2> across; // of the line the next strips or halo follow
 
 	Moment moment_of(int beam) const;
 	void split_into_legs(const std::vector<Vector2> &line, bool flies);

@@ -150,6 +150,9 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 		for (const Ref<LaserLightning2D> &arc : list.arcs) {
 			bake(arc->texture_in_use());
 			draw_warm_up.draw_once(this, arc->material_in_use(), DrawnAs2D::BEAM, at_once);
+			if (arc->instances_flares()) {
+				draw_warm_up.draw_once(this, arc->material_in_use(), DrawnAs2D::COLORED_BULLETS, at_once, arc->disc_mesh_in_use());
+			}
 		}
 		// All their surfaces first: together they need one shader.
 		uint32_t surfaces = 0;
