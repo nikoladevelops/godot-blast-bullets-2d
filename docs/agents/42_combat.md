@@ -134,6 +134,11 @@ Rules and facts:
   nine, more than 200 s for all, and the app stood still. Bodies keep the shader
   they wear; the factory warms a grown one for all kinds of bodies
   (`warm_up_surface`, test_status_shader_kinds). The include has all of them.
+  The picture loop gets its count bounded in vertex(). SwiftShader GLES 4 misreads
+  fragment uniforms and crashes on an empty loop. Even an unused material int
+  turns lit sprites grey there. Only that driver takes the same fields as RGBAF
+  texels (`TEXTURE_INPUTS`, `StatusPaint2D::write`), including shells and flashes.
+  The runtime check draws a real green tint on magenta to catch both failures.
 - WarmUpList2D adds both the sprite shader and the shell MultiMesh shader
   for visible statuses. Bodies and status shaders are matched in either arrival order. Measure the first freeze with tools/showcase/status_warm_up.gd
   in separate processes with -- cold and -- warm.

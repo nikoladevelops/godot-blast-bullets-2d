@@ -87,7 +87,7 @@ PaintedPictures2D::Kind PaintedPictures2D::kind_of(const Ref<Material> &material
 		const String name = ((Dictionary)uniforms[i])["name"];
 		calls = calls || name == "bb_mid"; // (not bb_noise: Godot leaves out samplers that have a default)
 		overlay = overlay || name == "bb_over";
-		ours = ours || name == "bb_what"; // (a copy of a painted sprite brings it along)
+		ours = ours || name == "bb_what" || (name == "bb_data" && status_uses_texture2d()); // (a copy of a painted sprite brings it along)
 	}
 	const Kind kind = (ours || (calls && overlay)) ? KIND_PLAIN : (calls ? KIND_CALLS : KIND_OTHER);
 	known_shaders()[(uint64_t)shader->get_instance_id()] = kind;

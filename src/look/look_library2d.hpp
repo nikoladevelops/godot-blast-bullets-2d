@@ -26,6 +26,7 @@ public:
 
 	const godot::Ref<godot::ImageTexture> &shapes();
 	const godot::Ref<godot::ImageTexture> &noise();
+	const godot::Ref<godot::ImageTexture> &status_reference(bool overlay);
 	godot::Ref<godot::Shader> shader(const LookFeatures2D &features, const LookOwnCode2D &own);
 	// LaserBodyLook2D's (laser_body_shader2d.hpp).
 	godot::Ref<godot::Shader> laser_body_shader(int pattern, bool adds, bool hue);
@@ -50,6 +51,7 @@ private:
 	godot::Ref<godot::Shader> own_shader(const godot::String &code);
 	godot::Ref<godot::ImageTexture> shapes_texture;
 	godot::Ref<godot::ImageTexture> noise_texture;
+	godot::Ref<godot::ImageTexture> status_references[2];
 	std::map<std::pair<uint64_t, uint64_t>, godot::Ref<godot::Shader>> shaders;
 	std::map<int, godot::Ref<godot::Shader>> laser_body_shaders;
 	godot::Ref<godot::Shader> flash;

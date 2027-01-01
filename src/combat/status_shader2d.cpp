@@ -13,6 +13,7 @@
 
 #include "look/look_own_code2d.hpp"
 
+#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 using namespace godot;
@@ -697,13 +698,43 @@ vec4 bb_status_paint(vec4 given, vec2 uv, vec4 region, vec2 pixel, vec4 ring_a, 
 #endif
 )glsl";
 
-} // namespace
+// Even an unused material int turns a constant-color lit shader grey on
+// SwiftShader GLES 4. Samplers work. Keep the same lighting and precision:
+// one float texel per uniform, plus a source_color reference for HDR.
+const char *const TEXTURE_INPUTS = R"glsl(
+uniform sampler2D bb_data : filter_nearest, repeat_disable, hint_default_transparent;
+uniform sampler2D bb_reference : source_color, filter_nearest, repeat_disable;
+vec4 bb_read(int i) {
+	return texelFetch(bb_data, ivec2(i, 0), 0);
+}
+#define bb_mid texelFetch(bb_reference, ivec2(0), 0)
+#define bb_over (bb_mid.g > 0.5)
+#define bb_flash bb_read(1)
+#define bb_count int(bb_read(0).x)
+#ifdef BB_SHELL
+#define bb_kind int(bb_read(2).x)
+#define bb_color bb_read(3)
+#define bb_other bb_read(4)
+#define bb_size bb_read(5).y
+#endif
+)glsl";
 
-String status_include_code2d() {
+String transfer_without_mid() {
 	String transfer = TRANSFER;
 	const int64_t from = transfer.find("uniform vec4 bb_mid"); // (up in the group)
 	transfer = transfer.substr(0, from) + transfer.substr(transfer.find("\n", from) + 1);
-	String code = transfer;
+	return transfer;
+}
+
+} // namespace
+
+bool status_uses_texture2d() {
+	static const bool broken_blocks = RenderingServer::get_singleton()->get_video_adapter_api_version().contains("SwiftShader 4.");
+	return broken_blocks;
+}
+
+String status_include_code2d() {
+	String code = transfer_without_mid();
 	for (const char *part : { SURFACES, GLITCH, CHOOSE, INCLUDE_PAINT }) {
 		code += part;
 	}
@@ -711,7 +742,8 @@ String status_include_code2d() {
 }
 
 String flash_shader_code2d() {
-	return String("shader_type canvas_item;\n") + FLASH_UNIFORMS + TRANSFER + "void fragment() {\n" + BEGIN_PAINT + END_PAINT;
+	const String inputs = status_uses_texture2d() ? String(TEXTURE_INPUTS) + transfer_without_mid() : String(FLASH_UNIFORMS) + TRANSFER;
+	return String("shader_type canvas_item;\n") + inputs + "void fragment() {\n" + BEGIN_PAINT + END_PAINT;
 }
 
 // bb_surface() without the lines of the surfaces that are not in `surfaces`:
@@ -743,8 +775,17 @@ String status_shader_code2d(bool shell, const std::vector<String> &own, uint32_t
 		code = code.replace("render_mode unshaded;\n", ""); // lights fall on what has a status like on everything else
 	}
 	String rest = choose_among(surfaces) + (shell ? String(AS_SHELL) : String(ON_PICTURE) + BEGIN_PAINT + LAYERS + END_PAINT);
-	String head = String(UNIFORMS) + FLASH_UNIFORMS;
-	for (const char *part : { TRANSFER, PASSED_ON, SURFACES, shell ? "" : GLITCH }) {
+	String head;
+	if (status_uses_texture2d()) {
+		head = String(TEXTURE_INPUTS) + "uniform sampler2D bb_noise : filter_linear_mipmap, repeat_enable;\n" + transfer_without_mid();
+		rest = rest.replace("bb_what[k]", "int(bb_read(4 * k + 2).x)")
+					   .replace("bb_first[k]", "bb_read(4 * k + 3)")
+					   .replace("bb_second[k]", "bb_read(4 * k + 4)")
+					   .replace("bb_state[k]", "bb_read(4 * k + 5)");
+	} else {
+		head = String(UNIFORMS) + FLASH_UNIFORMS + TRANSFER;
+	}
+	for (const char *part : { PASSED_ON, SURFACES, shell ? "" : GLITCH }) {
 		head += part;
 	}
 	if (!own.empty()) {

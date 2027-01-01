@@ -84,6 +84,16 @@ Ref<Shader> LookLibrary2D::own_shader(const String &code) {
 	return made;
 }
 
+const Ref<ImageTexture> &LookLibrary2D::status_reference(bool overlay) {
+	Ref<ImageTexture> &texture = status_references[overlay ? 1 : 0];
+	if (texture.is_null()) {
+		Ref<Image> grey = Image::create_empty(1, 1, false, Image::FORMAT_RGBA8);
+		grey->set_pixel(0, 0, Color(0.5f, overlay ? 1.0f : 0.0f, 0.0f));
+		texture = ImageTexture::create_from_image(grey);
+	}
+	return texture;
+}
+
 Ref<Shader> LookLibrary2D::flash_shader() {
 	if (flash.is_null()) {
 		flash.instantiate();

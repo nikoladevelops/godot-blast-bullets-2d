@@ -4,6 +4,7 @@
 #include "look/look_library2d.hpp"
 #include "look/look_own_code2d.hpp"
 
+#include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector4_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -18,6 +19,37 @@ namespace BlastBullets2D {
 namespace {
 
 constexpr int OWN = 100; // the shader's number of the first own surface
+
+// The same fields as the material uniforms, in the order of TEXTURE_INPUTS.
+// Keep the texture when the flash ends or the pictures change shaders.
+Ref<Image> status_image(int count, const Color &flash) {
+	Ref<Image> image = Image::create_empty(2 + 4 * STATUS_LAYERS2D, 1, false, Image::FORMAT_RGBAF);
+	image->set_pixel(0, 0, Color((float)count, 0, 0, 0));
+	image->set_pixel(1, 0, flash);
+	return image;
+}
+
+void put_layer(Image &image, int k, int surface, const BulletStatus2D::Settings &s, const Vector4 &state) {
+	image.set_pixel(4 * k + 2, 0, Color((float)surface, 0, 0, 0));
+	image.set_pixel(4 * k + 3, 0, Color(s.surface_color.r, s.surface_color.g, s.surface_color.b, (float)(s.surface_strength * s.surface_color.a)));
+	image.set_pixel(4 * k + 4, 0, Color(s.surface_second_color.r, s.surface_second_color.g, s.surface_second_color.b, (float)s.surface_glow));
+	image.set_pixel(4 * k + 5, 0, Color(state.x, state.y, state.z, state.w));
+}
+
+void upload(const Ref<ShaderMaterial> &material, const Ref<ShaderMaterial> &overlay, const Ref<Image> &image) {
+	Ref<ImageTexture> pixels = material->get_shader_parameter("bb_data");
+	if (pixels.is_valid()) {
+		pixels->update(image);
+		return;
+	}
+	pixels = ImageTexture::create_from_image(image);
+	material->set_shader_parameter("bb_data", pixels);
+	material->set_shader_parameter("bb_reference", LookLibrary2D::get()->status_reference(false));
+	if (overlay.is_valid()) {
+		overlay->set_shader_parameter("bb_data", pixels);
+		overlay->set_shader_parameter("bb_reference", LookLibrary2D::get()->status_reference(true));
+	}
+}
 
 bool is_seen(const ActiveStatus2D &one) {
 	const BulletStatus2D::Settings &s = one.status->read();
@@ -103,6 +135,12 @@ Ref<ShaderMaterial> StatusPaint2D::shell_material(const Ref<BulletStatus2D> &sta
 	result.instantiate();
 	result->set_shader(shader);
 	result->set_shader_parameter("bb_noise", library.noise());
+	if (status_uses_texture2d()) {
+		const Ref<Image> image = status_image(1, Color(0, 0, 0, 0));
+		put_layer(**image, 0, surface, s, Vector4(0, (real_t)s.surface_size, 0, 0));
+		upload(result, {}, image);
+		return result;
+	}
 	result->set_shader_parameter("bb_kind", surface);
 	result->set_shader_parameter("bb_color", Vector4(s.surface_color.r, s.surface_color.g, s.surface_color.b, (real_t)(s.surface_strength * s.surface_color.a)));
 	result->set_shader_parameter("bb_other", Vector4(s.surface_second_color.r, s.surface_second_color.g, s.surface_second_color.b, (real_t)s.surface_glow));
@@ -166,6 +204,23 @@ Ref<ShaderMaterial> StatusPaint2D::material_for(const StatusStack2D &stack, cons
 
 void StatusPaint2D::write(const std::vector<const ActiveStatus2D *> &seen, const Color &flash) {
 	pack(seen, flash);
+	const auto surface_number = [this](const BulletStatus2D::Settings &s) {
+		if (s.surface != BulletStatus2D::SURFACE_OWN_SHADER) {
+			return s.surface;
+		}
+		const auto at = std::find(own.begin(), own.end(), s.surface_shader);
+		return at == own.end() ? (int)BulletStatus2D::SURFACE_TINT : OWN + (int)(at - own.begin());
+	};
+	if (status_uses_texture2d()) {
+		const Ref<Image> image = status_image((int)seen.size(), flash);
+		for (size_t k = 0; k < seen.size(); ++k) {
+			const ActiveStatus2D &one = *seen[k];
+			const BulletStatus2D::Settings &s = one.status->read();
+			put_layer(**image, (int)k, surface_number(s), s, Vector4((real_t)(one.grown * s.surface_cover), (real_t)s.surface_size, one.clock, one.seed));
+		}
+		upload(material, overlay_material, image);
+		return;
+	}
 	for (const Ref<ShaderMaterial> &one : { material, overlay_material }) {
 		if (one.is_valid()) {
 			one->set_shader_parameter("bb_flash", Vector4(flash.r, flash.g, flash.b, flash.a));
@@ -186,12 +241,7 @@ void StatusPaint2D::write(const std::vector<const ActiveStatus2D *> &seen, const
 	for (size_t k = 0; k < seen.size(); ++k) {
 		const ActiveStatus2D &one = *seen[k];
 		const BulletStatus2D::Settings &s = one.status->read();
-		int surface = s.surface;
-		if (surface == BulletStatus2D::SURFACE_OWN_SHADER) {
-			const auto at = std::find(own.begin(), own.end(), s.surface_shader);
-			surface = at == own.end() ? (int)BulletStatus2D::SURFACE_TINT : OWN + (int)(at - own.begin());
-		}
-		what.set((int64_t)k, surface);
+		what.set((int64_t)k, surface_number(s));
 		first.set((int64_t)k, Vector4(s.surface_color.r, s.surface_color.g, s.surface_color.b, (real_t)(s.surface_strength * s.surface_color.a)));
 		second.set((int64_t)k, Vector4(s.surface_second_color.r, s.surface_second_color.g, s.surface_second_color.b, (real_t)s.surface_glow));
 		state.set((int64_t)k, Vector4((real_t)(one.grown * s.surface_cover), (real_t)s.surface_size, one.clock, one.seed));
@@ -211,6 +261,14 @@ const Ref<ShaderMaterial> &StatusPaint2D::get_overlay_material() {
 	if (overlay_material.is_null()) {
 		overlay_material.instantiate();
 		overlay_material->set_shader(material->get_shader());
+		if (status_uses_texture2d()) {
+			overlay_material->set_shader_parameter("bb_reference", LookLibrary2D::get()->status_reference(true));
+			overlay_material->set_shader_parameter("bb_data", material->get_shader_parameter("bb_data"));
+			if (!flash_only) {
+				overlay_material->set_shader_parameter("bb_noise", material->get_shader_parameter("bb_noise"));
+			}
+			return overlay_material;
+		}
 		overlay_material->set_shader_parameter("bb_flash", material->get_shader_parameter("bb_flash"));
 		if (!flash_only) {
 			for (const char *name : { "bb_noise", "bb_count", "bb_what", "bb_first", "bb_second", "bb_state" }) {

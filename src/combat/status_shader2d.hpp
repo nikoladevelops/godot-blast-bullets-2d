@@ -11,6 +11,9 @@ namespace BlastBullets2D {
 // what they do, the oldest are only not seen.
 inline constexpr int STATUS_LAYERS2D = 8;
 
+// Old SwiftShader GLES cannot bind a material uniform block on a lit canvas item.
+bool status_uses_texture2d();
+
 // A hit with nothing else to paint.
 godot::String flash_shader_code2d();
 
