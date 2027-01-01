@@ -367,7 +367,9 @@ def run(args, mode, hits, extra=()):
         command += ["--fixed-fps", str(args.rate)]
     command += ["--script", str(HERE / "frame_watch.gd"), "--", *[f"{k}={v}" for k, v in given.items()], *extra]
     if args.soft:
-        command = ["env", "LIBGL_ALWAYS_SOFTWARE=1", "GALLIUM_DRIVER=llvmpipe", "VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json", *command]
+        # lvp_icd.json since Mesa 26.3, lvp_icd.<cpu>.json before.
+        lavapipe = next((str(p) for p in Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json")), "missing")
+        command = ["env", "LIBGL_ALWAYS_SOFTWARE=1", "GALLIUM_DRIVER=llvmpipe", "VK_DRIVER_FILES=" + lavapipe, *command]
     if shutil.which("gamescope"):
         command = ["gamescope", "--backend", "headless", "-W", str(width), "-H", str(height), "-r", "1000", "--", *command]
     judge = Look(hits, args.rate) if mode == "look" else Clock(hits)

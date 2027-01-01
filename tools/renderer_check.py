@@ -26,7 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "tools" / "showcase" / "renderers.gd"
 MODES = ["plain", "msaa", "see_through", "snap", "between", "sorted", "far", "near", "lit"]
-LAVAPIPE = {"VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json"}
+# lvp_icd.json since Mesa 26.3, lvp_icd.<cpu>.json before.
+LAVAPIPE = {"VK_DRIVER_FILES": next((str(p) for p in Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json")), "missing")}
 SOFT_GL = {"LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe"}
 # name: Godot's arguments, the environment of Godot
 RENDERERS = {
@@ -59,6 +60,10 @@ def run_one(folder: Path, renderer: str, mode: str, hdr: int, pages: str = "") -
     (out / "log.txt").write_text(text)
     saved = "pages, (1280, 720)" in text
     bad = [line for line in text.splitlines() if "ERROR" in line and "leaked" not in line and "still in use" not in line]
+    device = next((line for line in text.splitlines() if "Using Device" in line), "no device")
+    if renderer.endswith("_soft") and ("llvmpipe" not in device or ("Vulkan" in device) == ("gl" in renderer)):
+        saved = False  # Godot falls back to another renderer without a word
+        bad.insert(0, "not the software driver asked for: " + device)
     return f"{'ok ' if saved else 'BAD'} {out.name} {time.time() - start:.0f} s, {len(bad)} errors {bad[0][:150] if bad else ''}"
 
 
