@@ -43,6 +43,10 @@ func go():
 		if a[4] == "0":
 			physics_interpolation = false
 		if current_scene.has_method(&"begin"): current_scene.begin() # a game waits on its title card
+		if current_scene.has_method(&"build"): # the tower defense: without towers nothing flies
+			current_scene.gold = 2000
+			for pad in 5: current_scene.build(pad, ["gatling", "missile", "halo", "tesla", "mortar"][pad])
+			current_scene.start_wave()
 		on = true
 		var t0 := Time.get_ticks_usec()
 		var late := 0
