@@ -107,3 +107,61 @@ func test_picture_layers_use_a_bounded_count_from_the_vertex_stage() -> void:
 	assert_string_contains(fragment, "k < bb_total")
 	assert_false("bb_count" in fragment)
 	expect_no_errors()
+
+
+func test_waiting_waves_announce_their_templates_before_the_first_arrival() -> void:
+	var wave := BulletWave2D.new()
+	wave.delay_sec = 60.0
+	var actor := BulletActor2D.new()
+	actor.touch_statuses = [_status(BulletStatus2D.SURFACE_POISON)]
+	var state := ActorState2D.new()
+	state.entry_status = _status(BulletStatus2D.SURFACE_LIGHTNING)
+	actor.add_child(state)
+	var turret := BulletTurret2D.new()
+	actor.add_child(turret)
+	var gun := BulletSpawner2D.new()
+	gun.spawn_data = H.make_volley_data(1, 50.0, 1.0)
+	gun.spawn_data.hit_statuses = [_status(BulletStatus2D.SURFACE_STONE)]
+	gun.escorts = BulletEscort2D.new()
+	gun.clash = BulletClash2D.new()
+	gun.clash.gives_statuses = [_status(BulletStatus2D.SURFACE_WATER)]
+	gun.clash_enabled = true
+	turret.add_child(gun)
+	var laser := LaserSpawner2D.new()
+	laser.laser_data = LaserData2D.new()
+	laser.laser_data.hit_statuses = [_status(BulletStatus2D.SURFACE_ACID)]
+	turret.add_child(laser)
+	var zone := BulletZone2D.new()
+	zone.bullet_status = _status(BulletStatus2D.SURFACE_DARK)
+	actor.add_child(zone)
+	wave.add_child(actor)
+	add(wave)
+	await idle(4)
+	assert_false(actor.is_inside_tree())
+	var known := _kinds(await _painted(_body(), [_status(BulletStatus2D.SURFACE_TINT)]))
+	for s in [actor.touch_statuses[0], state.entry_status, gun.spawn_data.hit_statuses[0],
+			gun.clash.gives_statuses[0], laser.laser_data.hit_statuses[0], zone.bullet_status]:
+		assert_has(known, s.surface)
+	wave.free() # also frees the templates it still holds
+	expect_no_errors()
+
+
+func test_late_templates_and_replacement_data_announce_new_kinds() -> void:
+	var wave := BulletWave2D.new()
+	wave.delay_sec = 60.0
+	add(wave)
+	await idle(12)
+	var gift := BulletZone2D.new()
+	gift.bullet_status = _status(BulletStatus2D.SURFACE_HOLY)
+	wave.add_child(gift)
+	var gun := make_spawner(H.make_volley_data(1, 50.0, 1.0), BulletSpawner2D.PATTERN_FROM_HELPER_RING, 1)
+	await idle(4)
+	var data := H.make_volley_data(1, 50.0, 1.0)
+	data.hit_statuses = [_status(BulletStatus2D.SURFACE_BLOOD)]
+	gun.spawn_data = data
+	await idle(4)
+	var known := _kinds(await _painted(_body(), [_status(BulletStatus2D.SURFACE_TINT)]))
+	assert_has(known, BulletStatus2D.SURFACE_HOLY)
+	assert_has(known, BulletStatus2D.SURFACE_BLOOD)
+	wave.free()
+	expect_no_errors()

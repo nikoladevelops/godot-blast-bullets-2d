@@ -226,6 +226,7 @@ private:
 	bool goes_on(uint64_t token) const { return is_inside_tree() && !is_queued_for_deletion() && revision == token; }
 	void on_setting_changed(bool gates);
 	void take_children();
+	void warm_up_templates(int64_t first, int64_t end);
 	void take_child(Node *child);
 	void free_unsent();
 	Node *make(size_t what, bool &r_is_original, bool &r_reused, uint64_t token);

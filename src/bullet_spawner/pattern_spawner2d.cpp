@@ -161,6 +161,11 @@ void PatternSpawner2D::warm_up_payload() {
 		return; // nobody to do it yet, and nothing to say about it before a shot
 	}
 	WarmUpList2D list;
+	collect_shots(list);
+	factory->warm_up_all(list, factory->level_begins()); // user code: neither of us may be left
+}
+
+void PatternSpawner2D::collect_shots(WarmUpList2D &list) const {
 	collect_warm_up(list);
 	if (clash_enabled && clash.is_valid()) {
 		const TypedArray<BulletStatus2D> given = clash->get_gives_statuses();
@@ -168,7 +173,6 @@ void PatternSpawner2D::warm_up_payload() {
 			list.add(given[i]);
 		}
 	}
-	factory->warm_up_all(list, factory->level_begins()); // user code: neither of us may be left
 }
 
 void PatternSpawner2D::warn_if_world_factory_ambiguous(const BulletFactory2D *factory) const {

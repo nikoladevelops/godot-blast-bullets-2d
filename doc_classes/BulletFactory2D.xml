@@ -1283,11 +1283,13 @@
 			<param index="0" name="resource" type="Resource" />
 			<description>
 				Makes ready everything the first shot of [param resource] would have to wait for: looks are painted, shaders are compiled (by drawing something nobody can see once), frames of an [AtlasTexture] are cut out of their sheet. Without it the first bullet with a [BulletLook2D] can make the game stand still for a moment, mostly in the Compatibility renderer (web, older phones).
-				Spawners do this by themselves when they come into the level and when they get other spawn data, laser data or split data, and [method populate_bullets_pool] does it for its data. The statuses a [BulletClash2D] of a spawner gives, what a [BulletZone2D] gives, reflects or drops, the flash, the statuses and the death explosion of a [BulletHurtbox2D] or a character and what an [ActorState2D] begins with are made ready in the same way, when their node comes into the level or gets another resource. Call it for what only code fires, best while a level loads:
+				Spawners do this by themselves when they come into the level and when they get other spawn data, laser data or split data, and [method populate_bullets_pool] does it for its data. The statuses a [BulletClash2D] of a spawner gives, what a [BulletZone2D] gives, reflects or drops, the flash, the statuses and the death explosion of a [BulletHurtbox2D] or a character and what an [ActorState2D] begins with are made ready in the same way, when their node comes into the level or gets another resource. Call it for what only code fires, best while a level loads.
+				[BulletWave2D] also prepares the resources in its waiting children, including the guns of a [BulletTurret2D]. Escort bullets use their own spawner's data. To announce a status that only a script applies, pass the status itself before the first hit.
 				[codeblock]
 				func _ready() -&gt; void:
 				    $BulletFactory2D.warm_up(preload("res://boss_bullets.tres"))
 				    $BulletFactory2D.warm_up(preload("res://coin_pickup.tres"))
+				    $BulletFactory2D.warm_up(preload("res://ice_status.tres"))
 				[/codeblock]
 				A visible [BulletStatus2D] prepares the surface on sprites and other known body shapes, and the shell around a flying bullet when enabled. A hit flash uses a smaller shader until a surface is visible. The shader holds only the surfaces that were made ready: call this for statuses that only a script gives, or the game may stutter when one of a new kind is first seen. A [BulletExplosion2D] prepares its statuses and effects.
 				Also takes a [BulletVolleyData2D], [LaserData2D], [BulletPickupData2D], [BulletSplitData2D], [BulletLook2D], [LookBurst2D], [LaserBodyLook2D], [LaserLightning2D], [EffectLayerData2D] or [LaserEffectData2D]. Asking twice costs nothing. Returns [code]false[/code] with an error for anything else, or outside the scene tree.

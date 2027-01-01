@@ -744,6 +744,7 @@ public:
 	bool warm_up_queued = false;
 	void queue_warm_up();
 	void warm_up_payload();
+	void collect_shots(WarmUpList2D &list) const;
 	// Never inlined into _notification (the factory's sweep measured ~14%
 	// slower inlined there).
 	_NO_INLINE_ void native_process(double delta);

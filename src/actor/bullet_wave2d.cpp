@@ -1,10 +1,14 @@
 #include "actor/bullet_wave2d.hpp"
 
 #include "actor/bullet_character2d.hpp"
+#include "bullet_spawner/pattern_spawner2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/main_thread2d.hpp"
 #include "core/property_table2d.hpp"
+#include "core/safe_callable2d.hpp"
 #include "factory/bullet_factory2d.hpp"
+#include "factory/warm_up2d.hpp"
+#include "zone/bullet_zone2d.hpp"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -247,6 +251,7 @@ void BulletWave2D::take_children() {
 		return;
 	}
 	const uint64_t token = revision;
+	const size_t first = templates.size();
 	for (int i = 0; i < get_child_count();) {
 		Node *child = get_child(i);
 		if (child->is_queued_for_deletion()) {
@@ -262,6 +267,44 @@ void BulletWave2D::take_children() {
 			++i; // Godot did not let it go
 		}
 	}
+	if (templates.size() > first) {
+		callable_mp_safe(this, &BulletWave2D::warm_up_templates).call_deferred((int64_t)first, (int64_t)templates.size());
+	}
+}
+
+// The children were taken out before they could ask the factory themselves.
+// Wait for the factory to enter too. Never instantiate or enter a template here.
+void BulletWave2D::warm_up_templates(int64_t first, int64_t end) {
+	if (!is_inside_tree() || is_queued_for_deletion()) {
+		return;
+	}
+	BulletFactory2D *factory = BulletFactory2D::find_for(*this, factory_id);
+	if (factory == nullptr) {
+		return;
+	}
+	WarmUpList2D list;
+	std::vector<Ref<Resource>> gifts;
+	for (int64_t i = first; i < end && i < (int64_t)templates.size(); ++i) {
+		Node *root = node_of(templates[(size_t)i].original);
+		if (root == nullptr || root->get_parent() != nullptr || root->is_queued_for_deletion()) {
+			continue;
+		}
+		each_node_below(root, [&](Node *node) {
+			if (auto *gun = Object::cast_to<PatternSpawner2D>(node)) {
+				gun->collect_shots(list);
+			} else if (auto *box = Object::cast_to<BulletHurtbox2D>(node)) {
+				box->collect_warm_up(gifts);
+			} else if (auto *zone = Object::cast_to<BulletZone2D>(node)) {
+				list.add(zone->get_bullet_status());
+				list.add(zone->get_reflected_data());
+				list.add(zone->get_pickup());
+			}
+		});
+	}
+	for (const Ref<Resource> &gift : gifts) {
+		list.add(gift);
+	}
+	factory->warm_up_all(list, factory->level_begins()); // user code: neither of us may be left
 }
 
 void BulletWave2D::take_child(Node *child) {

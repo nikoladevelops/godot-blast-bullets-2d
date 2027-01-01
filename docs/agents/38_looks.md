@@ -64,7 +64,8 @@ Rules and facts:
   pixels in the middle of the screen (`fill_once`): software renderers finish a
   shader only for pixels it fills, per kind of texture (1121 -> 15 ms). Spawners queue it when they come
   in or get other data (`queue_warm_up`, `collect_warm_up`), scripts call
-  `BulletFactory2D.warm_up(resource)`. Zones, hurtboxes and actors (their
+  `BulletFactory2D.warm_up(resource)`. Spawners in
+  waiting wave templates ask together before their first arrival (`BulletWave2D::warm_up_templates`). Zones, hurtboxes and actors (their
   states) ask with `warm_up_new`: each resource once until a reset, a crowd costs
   one look. Y-sorted rows give tinted bullets a color each (`WarmUpList2D::tinted`). A new way to draw something (a shader, a
   resource with frames) = a line in `WarmUpList2D::add`. The shaders themselves
