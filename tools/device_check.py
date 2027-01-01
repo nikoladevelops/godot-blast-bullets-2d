@@ -118,7 +118,7 @@ def on_android(apk: Path, sdk: Path, abi: str, done: threading.Event, limit: flo
 
 
 def in_wine(game: Path, work: Path, what: str, on: str, done: threading.Event, limit: float) -> str:
-    env = dict(os.environ, WINEPREFIX=str(work / "wine"), WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=")
+    env = dict(os.environ, WINEPREFIX=str(work / "wine"), WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=;winemenubuilder.exe=d")
     command = ["gamescope", "--backend", "headless", "-W", str(SIZE[0]), "-H", str(SIZE[1]), "-r", "1000", "--",
                "wine", str(game), "--audio-driver", "Dummy", "--disable-vsync",
                "--rendering-method", "forward_plus" if on == "windows_forward" else "gl_compatibility",
