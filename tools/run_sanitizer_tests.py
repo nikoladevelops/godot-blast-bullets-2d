@@ -10,6 +10,10 @@ side when 7 GB are free.
              frees (the runtime is preloaded into Godot; a tiny shim drops
              the RTLD_DEEPBIND flag Godot loads extensions with, which the
              ASan runtime refuses).
+  thread     ThreadSanitizer: data races of the plugin, with 2D physics and
+             rendering on threads of their own. Only when asked for, 10x
+             slower: name the suites. Godot itself is not instrumented, so
+             only a race with a plugin frame on a stack is a report.
 
 The instrumented objects come from compile_commands.json (written by every
 debug build), so build first; always GCC, also when the debug build uses Clang. A library built from
@@ -62,6 +66,14 @@ SANITIZERS = {
         "options": "detect_leaks=0:verify_asan_link_order=0:halt_on_error=1",
         "report": re.compile(r"^==\d+==ERROR: AddressSanitizer: (?P<what>[\w-]+)"),
         "time_scale": "6",
+    },
+    "thread": {
+        "cflags": ["-DTSAN_ENABLED", "-fsanitize=thread"],
+        "lflags": ["-fsanitize=thread"],
+        "env": "TSAN_OPTIONS",
+        "options": "halt_on_error=0:exitcode=0:history_size=4",
+        "report": re.compile(r"^WARNING: ThreadSanitizer: (?P<what>[^(]+) \(pid="),
+        "time_scale": "8",
     },
 }
 OBJECT_CACHE_BYTES = 4 * 2**30
@@ -192,14 +204,14 @@ def compile_instrumented(name, work_dir):
 
 
 def preload_for(name, work_dir):
-    if name != "address":
+    if name == "undefined":
         return None
     shim_c = os.path.join(work_dir, "nodeepbind.c")
     shim = os.path.join(work_dir, "nodeepbind.so")
     with open(shim_c, "w") as f:
         f.write(NODEEPBIND_C)
     subprocess.run(["gcc", "-shared", "-fPIC", "-O2", "-o", shim, shim_c, "-ldl"], check=True)
-    runtime = subprocess.run(["gcc", "-print-file-name=libasan.so"], capture_output=True, text=True, check=True).stdout.strip()
+    runtime = subprocess.run(["gcc", "-print-file-name=%s.so" % {"address": "libasan", "thread": "libtsan"}[name]], capture_output=True, text=True, check=True).stdout.strip()
     return "%s %s" % (shim, runtime)
 
 
@@ -212,12 +224,14 @@ def collect_reports(name, log_dir):
             m = pattern.match(line)
             if not m:
                 continue
-            frames = [l.strip() for l in lines[i + 1:i + 30] if re.match(r"\s*#\d+ ", l) and " in " in l]
+            frames = [l.strip() for l in lines[i + 1:i + (90 if name == "thread" else 30)] if re.match(r"\s*#\d+ ", l) and (name == "thread" or " in " in l)]
             if name == "undefined":
                 key = "%s:%s: %s" % (m["where"], m["line"], m["what"])
             else:
-                plugin = [f for f in frames if " src/" in f]
-                key = "%s at %s" % (m["what"], plugin[0].split(" in ", 1)[1] if plugin else "(no plugin frame)")
+                plugin = [f for f in frames if " src/" in f or "/src/" in f]
+                if name == "thread" and not plugin:
+                    continue  # Godot and the driver among themselves
+                key = "%s at %s" % (m["what"], re.split(r" in |^#\d+ ", plugin[0], maxsplit=1)[1] if plugin else "(no plugin frame)")
             reports.setdefault(key, frames[:8])
     return reports
 
@@ -264,6 +278,9 @@ def run_one(name, installed, runner_args, jobs, say):
     env["BLAST_TIME_BUDGET_SCALE"] = cfg["time_scale"]
     preload = preload_for(name, work_dir)
     view = view_of_the_checkout(work_dir, installed, instrumented)
+    if name == "thread":
+        with open(os.path.join(view, "test_project", "override.cfg"), "w") as f:
+            f.write("[physics]\n2d/run_on_separate_thread=true\n[rendering]\ndriver/threads/thread_model=2\n")
     runner = [sys.executable, os.path.join(view, "tools", "run_tests.py"), "--no-leaks", "--no-lint", "--timeout", "1800"] + runner_args
     if preload:
         # For Godot alone: Python and git need no address sanitizer (and take minutes with it).
@@ -311,12 +328,12 @@ def main():
     installed = sorted(glob.glob(os.path.join(ADDON_BIN_DIR, "**", "*template_debug*.so"), recursive=True))
     if len(installed) != 1:
         sys.exit("expected one installed template_debug library, found: %s" % installed)
-    names = sorted(SANITIZERS) if args.sanitizer == "all" else [args.sanitizer]
+    names = ["address", "undefined"] if args.sanitizer == "all" else [args.sanitizer]
     threads = worker_threads()
     # An instrumented Godot takes up to 1 GB (address) or 0.5 GB (undefined).
     address_jobs = max(1, min(threads, int((free_gigabytes() - 1.5) / 1.0)))
     if len(names) == 1:
-        green = [run_one(names[0], installed[0], runner_args, address_jobs if names[0] == "address" else threads, lambda line: print(line, flush=True))]
+        green = [run_one(names[0], installed[0], runner_args, address_jobs if names[0] != "undefined" else threads, lambda line: print(line, flush=True))]
     elif free_gigabytes() < 7:
         print("less than 7 GB are free: one sanitizer after the other", flush=True)
         green = [run_one(n, installed[0], runner_args, address_jobs if n == "address" else threads, lambda line: print(line, flush=True)) for n in names]
