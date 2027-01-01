@@ -357,3 +357,26 @@ func _plugin_errors() -> Array[String]:
 			if error.contains_text("BulletLook2D"):
 				own.append(String(error.code))
 	return own
+
+
+## GLSL and SPIR-V leave open what smoothstep() gives when its first edge is not the smaller one, and atan() of a point
+## in the middle: most drivers do what one hopes, a phone need not. Falling edges go through bb_smooth, angles through bb_angle.
+func test_the_shader_asks_nothing_a_driver_may_answer_as_it_likes() -> void:
+	var look := BulletLook2D.create_preset(BulletLook2D.PRESET_MAGMA)
+	var data := H.make_volley_data(1, 0.0, 5.0)
+	data.look = look
+	var code := _material(factory.spawn_volley(data)).shader.code
+	assert_string_contains(code, "BB_P45", "the text holds every picture")
+	var call := RegEx.create_from_string("\\bsmoothstep\\(((?:[^(),]|\\((?:[^()]|\\([^()]*\\))*\\))+),((?:[^(),]|\\((?:[^()]|\\([^()]*\\))*\\))+),")
+	var seen := 0
+	for found in call.search_all(code):
+		var edges := PackedFloat64Array()
+		for i in [1, 2]:
+			var sum := Expression.new()
+			# Typical numbers for the edges that are worked out.
+			assert_eq(sum.parse(found.get_string(i).strip_edges(), ["r", "soft", "turn"]), OK, found.get_string())
+			edges.append(sum.execute([0.8, 0.01, Vector4.ONE]))
+		seen += 1
+		assert_lt(edges[0], edges[1], found.get_string())
+	assert_gt(seen, 5, "the calls are found")
+	assert_false(code.contains("atan(p.y, p.x)"), "the middle of a picture has no angle")

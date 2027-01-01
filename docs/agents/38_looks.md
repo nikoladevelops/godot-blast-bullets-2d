@@ -104,3 +104,8 @@ effect in each renderer and driver. What it taught:
   batch flags in Compatibility: whether a MultiMesh carries colors and custom
   data. The stand-in of a warm-up needs the exact format (`DrawnAs2D`), or the
   first shot waits 13 ms. See it: `AMD_DEBUG=vs,nir`, `opt.inline_uniforms`.
+- Undefined GLSL that happens to work here need not on a phone: falling edges go through `bb_smooth` (smoothstep needs its
+  first edge smaller), angles through `bb_angle` (atan of the middle), pow only of numbers >= 0
+  (`look/test_look_shaders`). Android emulator with `-gpu swiftshader_indirect` (SwiftShader GLES 4.0.0.1): looks are huge or
+  gone, a fault of that driver: in plain Godot shaders too a uniform array that is not the first of its block, read with a
+  computed index, is garbage, and so is every uniform in `fragment()` (2027-01-01). Judge pictures with `-gpu host`.

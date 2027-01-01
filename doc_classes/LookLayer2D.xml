@@ -34,7 +34,7 @@
 			float d = length(spot);
 			float arms = 0.5 + 0.5 * sin(atan(spot.y, spot.x) * 6.0 + d * 9.0 - time * 12.0);
 			heat = d;
-			return vec4(vec3(1.0), smoothstep(1.0, 0.7, d) * arms);
+			return vec4(vec3(1.0), (1.0 - smoothstep(0.7, 1.0, d)) * arms);
 			}
 			[/codeblock]
 			[code]spot[/code] goes from -1 to 1 over the picture (y down). Along a tail, x goes from 0 at the bullet to 1 at the end and y from -1 to 1 across it. Return the color and how much of the pixel is there, and set [code]heat[/code] to the place on the layer's [member gradient] (0 to 1) the color is multiplied with: a white picture takes on every color the look is given. [code]time[/code] runs in seconds, times the layer's animation or flow speed, and [code]seed[/code] is another number from 0 to 1 for every bullet, particle or shape.

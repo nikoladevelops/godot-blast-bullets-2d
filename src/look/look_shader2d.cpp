@@ -110,6 +110,18 @@ vec4 bb_roll(uvec4 v) {
 	return vec4(v & uvec4(65535u)) / 65535.0;
 }
 
+// smoothstep() for edges in any order: GLSL leaves open what its own gives when
+// the first one is not the smaller one.
+float bb_smooth(float none, float full, float x) {
+	float way = clamp((x - none) / (full - none), 0.0, 1.0);
+	return way * way * (3.0 - 2.0 * way);
+}
+
+// atan() of the middle is open, too.
+float bb_angle(vec2 v) {
+	return atan(v.y, v.x == 0.0 && v.y == 0.0 ? 1.0 : v.x);
+}
+
 vec2 bb_turned(vec2 v, float angle) {
 	float c = cos(angle);
 	float s = sin(angle);
@@ -544,7 +556,7 @@ vec3 bb_draw_picture(int picture, vec2 p, float t, float seed) {
 #endif
 #ifdef BB_P10 // glow
 	if (picture == 10) {
-		return vec3(1.0 - smoothstep(0.55, 0.12, d), max(smoothstep(0.42, 0.3, d), pow(max(1.0 - d, 0.0), 2.4)), 1.0);
+		return vec3(1.0 - bb_smooth(0.55, 0.12, d), max(bb_smooth(0.42, 0.3, d), pow(max(1.0 - d, 0.0), 2.4)), 1.0);
 	}
 #endif
 #ifdef BB_P11 // fire
@@ -552,8 +564,8 @@ vec3 bb_draw_picture(int picture, vec2 p, float t, float seed) {
 		vec2 f = vec2(p.x > 0.0 ? p.x * 1.15 : p.x * 0.8, p.y);
 		vec2 q = vec2(f.x * 0.28 + t + seed, f.y * 0.34 + seed * 3.0);
 		float n = texture(bb_noise, q).r * 0.65 + texture(bb_noise, q * 2.0 + vec2(t, 0.0)).g * 0.35;
-		float heat = 1.08 - length(f) * 1.18 + (n - 0.5) * (0.75 + 0.7 * smoothstep(0.3, -0.9, p.x));
-		return vec3(1.0 - smoothstep(0.12, 0.85, heat), smoothstep(0.02, 0.3, heat) * smoothstep(1.0, 0.86, d), 1.0);
+		float heat = 1.08 - length(f) * 1.18 + (n - 0.5) * (0.75 + 0.7 * bb_smooth(0.3, -0.9, p.x));
+		return vec3(1.0 - smoothstep(0.12, 0.85, heat), smoothstep(0.02, 0.3, heat) * bb_smooth(1.0, 0.86, d), 1.0);
 	}
 #endif
 #ifdef BB_P12 // crystal
@@ -561,93 +573,93 @@ vec3 bb_draw_picture(int picture, vec2 p, float t, float seed) {
 		vec2 q = abs(p);
 		float edge = 0.92 - (q.x * 0.95 + q.y * 2.1);
 		float face = (p.y < 0.0 ? 1.0 : 0.55) * (p.x > 0.12 ? 1.0 : 0.78);
-		float line = smoothstep(0.05, 0.0, q.y) * 0.5 + smoothstep(0.05, 0.0, abs(p.x - 0.12)) * 0.4;
+		float line = bb_smooth(0.05, 0.0, q.y) * 0.5 + bb_smooth(0.05, 0.0, abs(p.x - 0.12)) * 0.4;
 		float glint = pow(max(0.0, 1.0 - abs(fract(t * 2.0 + seed) * 6.0 - 3.0 - p.x + p.y)), 3.0);
 		return vec3(1.0 - clamp(face * 0.7 + line + glint, 0.0, 1.0), smoothstep(0.0, 0.07, edge) * 0.92 + pow(max(1.0 - d, 0.0), 2.0) * 0.25, 1.0);
 	}
 #endif
 #ifdef BB_P13 // drop
 	if (picture == 13) {
-		float a = atan(p.y, p.x);
+		float a = bb_angle(p);
 		float r = 0.72 + 0.07 * sin(a * 3.0 + t * TAU * 5.0 + seed * 9.0) + 0.05 * sin(a * 2.0 - t * TAU * 7.0);
 		float n = texture(bb_noise, p * 0.22 + vec2(seed, t)).r;
-		float spot = smoothstep(0.24, 0.08, length(p - vec2(-0.26, -0.3)));
-		float hot = clamp(smoothstep(r, r * 0.35, d) * 0.55 + (n - 0.5) * 0.5 + spot, 0.0, 1.0);
-		return vec3(1.0 - hot, smoothstep(r + 0.05, r - 0.05, d) + pow(max(1.0 - d, 0.0), 2.0) * 0.4, 1.0);
+		float spot = bb_smooth(0.24, 0.08, length(p - vec2(-0.26, -0.3)));
+		float hot = clamp(bb_smooth(r, r * 0.35, d) * 0.55 + (n - 0.5) * 0.5 + spot, 0.0, 1.0);
+		return vec3(1.0 - hot, bb_smooth(r + 0.05, r - 0.05, d) + pow(max(1.0 - d, 0.0), 2.0) * 0.4, 1.0);
 	}
 #endif
 #ifdef BB_P14 // electric
 	if (picture == 14) {
-		float a = atan(p.y, p.x);
+		float a = bb_angle(p);
 		float k = floor(t * 36.0);
 		float n1 = texture(bb_noise, vec2(a / TAU + k * 0.37 + seed, k * 0.131)).r - 0.5;
 		float n2 = texture(bb_noise, vec2(a / TAU * 2.0 + k * 0.71, seed + k * 0.217)).g - 0.5;
 		float n3 = texture(bb_noise, vec2(d * 0.35 + k * 0.53, seed + k * 0.19)).r - 0.5;
 		float ring = 0.018 / max(abs(d - 0.6 - n1 * 0.55), 0.006) + 0.012 / max(abs(d - 0.42 - n2 * 0.6), 0.006);
 		float spokes = 0.05 / max(abs(sin(a * 2.0 + n3 * 9.0 + k * 1.7)) * d * 2.2, 0.03);
-		float core = smoothstep(0.34, 0.1, d);
-		float there = clamp(ring * 0.55 + spokes * 0.3 * smoothstep(0.9, 0.2, d) + core, 0.0, 1.0) * smoothstep(1.0, 0.78, d);
+		float core = bb_smooth(0.34, 0.1, d);
+		float there = clamp(ring * 0.55 + spokes * 0.3 * bb_smooth(0.9, 0.2, d) + core, 0.0, 1.0) * bb_smooth(1.0, 0.78, d);
 		return vec3(1.0 - clamp(core + ring * 0.18, 0.0, 1.0), there + pow(max(1.0 - d, 0.0), 2.0) * 0.45, 1.0);
 	}
 #endif
 #ifdef BB_P15 // swirl
 	if (picture == 15) {
-		float a = atan(p.y, p.x);
+		float a = bb_angle(p);
 		float arms = 0.5 + 0.5 * sin(a * 3.0 + log(max(d, 0.02)) * 5.0 - t * TAU * 10.0 + seed * 6.0);
-		float core = smoothstep(0.4, 0.12, d);
-		float there = clamp(core + arms * smoothstep(0.95, 0.35, d) * 0.85, 0.0, 1.0) + pow(max(1.0 - d, 0.0), 2.0) * 0.4;
+		float core = bb_smooth(0.4, 0.12, d);
+		float there = clamp(core + arms * bb_smooth(0.95, 0.35, d) * 0.85, 0.0, 1.0) + pow(max(1.0 - d, 0.0), 2.0) * 0.4;
 		return vec3(1.0 - clamp(core + arms * 0.35 * (1.0 - d), 0.0, 1.0), there, 1.0);
 	}
 #endif
 #ifdef BB_P16 // dark: the hot part is the rim
 	if (picture == 16) {
-		float n = texture(bb_noise, vec2(atan(p.y, p.x) / TAU + t, d * 0.2 + seed)).r;
-		float rim = smoothstep(0.16, 0.0, abs(d - 0.56 - (n - 0.5) * 0.18));
-		return vec3(1.0 - rim, max(smoothstep(0.62, 0.5, d), rim) + pow(max(1.0 - d, 0.0), 1.6) * 0.55, 1.0);
+		float n = texture(bb_noise, vec2(bb_angle(p) / TAU + t, d * 0.2 + seed)).r;
+		float rim = bb_smooth(0.16, 0.0, abs(d - 0.56 - (n - 0.5) * 0.18));
+		return vec3(1.0 - rim, max(bb_smooth(0.62, 0.5, d), rim) + pow(max(1.0 - d, 0.0), 1.6) * 0.55, 1.0);
 	}
 #endif
 #ifdef BB_P17 // star
 	if (picture == 17) {
 		float rays = 0.045 / max(abs(p.x * p.y) * 6.0 + d * d * 0.12, 0.02);
-		float core = smoothstep(0.36, 0.08, d);
-		float there = clamp(core + rays * smoothstep(1.0, 0.25, d) * (0.85 + 0.15 * sin(t * TAU * 12.0)), 0.0, 1.0);
+		float core = bb_smooth(0.36, 0.08, d);
+		float there = clamp(core + rays * bb_smooth(1.0, 0.25, d) * (0.85 + 0.15 * sin(t * TAU * 12.0)), 0.0, 1.0);
 		return vec3(1.0 - clamp(core + rays * 0.25, 0.0, 1.0), there, 1.0);
 	}
 #endif
 #ifdef BB_P18 // bolt
 	if (picture == 18) {
 		float e = length(vec2(max(abs(p.x) - 0.5, 0.0) * 1.9, p.y * 2.2));
-		return vec3(1.0 - smoothstep(0.55, 0.25, e), max(smoothstep(0.62, 0.5, e), pow(max(1.0 - e, 0.0), 2.0) * 0.7), 1.0);
+		return vec3(1.0 - bb_smooth(0.55, 0.25, e), max(bb_smooth(0.62, 0.5, e), pow(max(1.0 - e, 0.0), 2.0) * 0.7), 1.0);
 	}
 #endif
 #ifdef BB_P19 // orb: a crisp ball with a bright middle and a clean rim
 	if (picture == 19) {
 		float soft = max(fwidth(d), 0.01);
-		return vec3(smoothstep(0.42, 0.62, d) * 0.5 + smoothstep(0.7 - soft, 0.7 + soft, d) * 0.5, smoothstep(0.92, 0.92 - soft * 2.0, d), 1.0);
+		return vec3(smoothstep(0.42, 0.62, d) * 0.5 + smoothstep(0.7 - soft, 0.7 + soft, d) * 0.5, bb_smooth(0.92, 0.92 - soft * 2.0, d), 1.0);
 	}
 #endif
 #ifdef BB_P42 // boulder: it rolls, so its face wanders
 	if (picture == 42) {
-		float a = atan(p.y, p.x);
+		float a = bb_angle(p);
 		float r = 0.8 + 0.07 * sin(a * 3.0 + seed * 40.0) + 0.05 * sin(a * 5.0 + seed * 17.0) + 0.03 * sin(a * 9.0);
 		float z = sqrt(max(1.0 - d * d / (r * r), 0.0));
 		vec2 q = p * (0.24 + 0.1 * (1.0 - z)) + vec2(seed * 3.0 - t, seed * 5.0);
 		float rough = texture(bb_noise, q).r;
 		float fine = texture(bb_noise, q * 2.7).g;
 		float plates = floor(rough * 5.0) / 5.0;
-		float crack = smoothstep(0.045, 0.0, abs(fract(rough * 5.0) - 0.5)) * 0.45;
+		float crack = bb_smooth(0.045, 0.0, abs(fract(rough * 5.0) - 0.5)) * 0.45;
 		float lit = 0.22 + 0.62 * z - 0.24 * p.x - 0.34 * p.y;
-		return vec3(1.0 - clamp(lit * (0.62 + 0.5 * plates) + (fine - 0.5) * 0.3 - crack, 0.0, 1.0), smoothstep(r, r - 0.05, d), 1.0);
+		return vec3(1.0 - clamp(lit * (0.62 + 0.5 * plates) + (fine - 0.5) * 0.3 - crack, 0.0, 1.0), bb_smooth(r, r - 0.05, d), 1.0);
 	}
 #endif
 #ifdef BB_P43 // sand: loose grains around a thick middle
 	if (picture == 43) {
 		vec2 q = bb_turned(p, t * TAU + (1.0 - d) * 1.6) * 9.0 + 32.0;
 		vec4 one = bb_roll(uvec4(uvec2(q), uint(seed * 97.0), 21u));
-		float grain = smoothstep(0.52, 0.3, length(fract(q) - 0.5 - (one.xy - 0.5) * 0.36));
+		float grain = bb_smooth(0.52, 0.3, length(fract(q) - 0.5 - (one.xy - 0.5) * 0.36));
 		float cloud = texture(bb_noise, p * 0.35 + vec2(t, seed * 4.0)).r;
-		float thick = smoothstep(0.78, 0.3, d + (cloud - 0.5) * 0.5);
-		float there = max(thick * 0.92, grain * step(d + one.z * 0.45, 1.02) * smoothstep(1.0, 0.9, d));
+		float thick = bb_smooth(0.78, 0.3, d + (cloud - 0.5) * 0.5);
+		float there = max(thick * 0.92, grain * step(d + one.z * 0.45, 1.02) * bb_smooth(1.0, 0.9, d));
 		return vec3(clamp(0.2 + one.w * 0.55 * grain + (1.0 - grain) * 0.45 + d * 0.2, 0.0, 1.0), there, 1.0);
 	}
 #endif
@@ -655,10 +667,10 @@ vec3 bb_draw_picture(int picture, vec2 p, float t, float seed) {
 	if (picture == 44) {
 		vec2 q = p - vec2(-0.95, 0.0);
 		float r = length(q);
-		float wide = abs(atan(q.y, q.x));
+		float wide = abs(bb_angle(q));
 		float wave = abs(fract(r * 2.0 - t * 2.0 + seed) - 0.5);
-		float there = smoothstep(0.3, 0.16, wave) * smoothstep(0.52, 0.42, wide) * smoothstep(1.92, 1.6, r) * smoothstep(0.12, 0.4, r);
-		return vec3(clamp(r * 0.5, 0.0, 1.0), there + 0.35 * smoothstep(0.45, 0.1, wave) * smoothstep(0.54, 0.2, wide) * smoothstep(1.9, 0.6, r) * smoothstep(0.1, 0.4, r), 1.0);
+		float there = bb_smooth(0.3, 0.16, wave) * bb_smooth(0.52, 0.42, wide) * bb_smooth(1.92, 1.6, r) * smoothstep(0.12, 0.4, r);
+		return vec3(clamp(r * 0.5, 0.0, 1.0), there + 0.35 * bb_smooth(0.45, 0.1, wave) * bb_smooth(0.54, 0.2, wide) * bb_smooth(1.9, 0.6, r) * smoothstep(0.1, 0.4, r), 1.0);
 	}
 #endif
 #ifdef BB_P45 // metal: a polished ball under a sky
@@ -668,14 +680,14 @@ vec3 bb_draw_picture(int picture, vec2 p, float t, float seed) {
 		float z = sqrt(max(1.0 - dot(q, q), 0.0));
 		float up = -q.y + 0.18 * q.x + 0.1 * sin(q.x * 4.0 + t * TAU) * z;
 		float sky = mix(0.62, 0.12, smoothstep(0.0, 0.9, up));
-		float ground = mix(0.98, 0.42, smoothstep(0.0, -0.95, up));
+		float ground = mix(0.98, 0.42, bb_smooth(0.0, -0.95, up));
 		float heat = mix(ground, sky, smoothstep(-0.03, 0.05, up));
-		heat *= 1.0 - smoothstep(0.24, 0.06, length(q - vec2(-0.32, -0.42)));
-		heat = mix(heat, 0.35, smoothstep(0.35, 0.0, z) * 0.6);
-		return vec3(clamp(heat, 0.0, 1.0), smoothstep(0.92, 0.92 - soft * 2.0, d), 1.0);
+		heat *= 1.0 - bb_smooth(0.24, 0.06, length(q - vec2(-0.32, -0.42)));
+		heat = mix(heat, 0.35, bb_smooth(0.35, 0.0, z) * 0.6);
+		return vec3(clamp(heat, 0.0, 1.0), bb_smooth(0.92, 0.92 - soft * 2.0, d), 1.0);
 	}
 #endif
-	return vec3(0.0, smoothstep(1.0, 0.9, d), 1.0);
+	return vec3(0.0, bb_smooth(1.0, 0.9, d), 1.0);
 }
 )glsl";
 
