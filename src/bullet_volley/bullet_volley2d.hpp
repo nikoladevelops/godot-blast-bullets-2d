@@ -8,6 +8,8 @@
 #include "bullet_volley/paused_overlaps2d.hpp"
 #include "bullet_volley/target_stops2d.hpp"
 #include "combat/volley_statuses2d.hpp"
+#include "core/round_box2d.hpp"
+#include "factory/bullet_crowd2d.hpp"
 #include "core/cached_string_names2d.hpp"
 #include "core/collision_shape_helper2d.hpp"
 #include "core/dynamic_sparse_set.hpp"
@@ -1404,15 +1406,26 @@ public:
 	std::vector<TargetStops2D::Touch> ccd_touched;
 	std::vector<TargetStops2D::Touch> ccd_at_stop;
 	std::vector<uint64_t> ccd_crossed;
+	struct CcdNear2D { // a shape of a target a group of bullets could meet
+		TargetStops2D::Touch touch;
+		RoundBox2D box;
+	};
+	std::vector<CcdNear2D> ccd_near;
 	void note_new_place(int bullet_index); // spawned, woken or put there
 	void settle_stops(); // a tick begins: the hits no report came for (user code: the targets' getters)
 	bool prepare_target_stops(); // before the move: false = nobody can miss a target
 	void stop_at_targets();
 	void stop_group(PhysicsDirectSpaceState2D *space, size_t begin, size_t end);
-	void stop_bullet(PhysicsDirectSpaceState2D *space, const CcdPath2D &path);
+	// knows_near: ccd_near holds every shape it could meet.
+	void stop_bullet(PhysicsDirectSpaceState2D *space, const CcdPath2D &path, bool knows_near);
+	void note_near(const std::vector<TargetStops2D::Touch> &touches);
+	// Does `box` touch a shape of a target in `among`?
+	Touching2D near_touches(const RoundBox2D &box, const std::vector<uint64_t> &among) const;
+	RoundBox2D ccd_box(const Transform2D &shape, const Vector2 &at) const;
 	void place_at_stop(int bullet_index, const Vector2 &stop);
 	void end_own_reports(PhysicsDirectSpaceState2D *space);
-	void ccd_collect(PhysicsDirectSpaceState2D *space, std::vector<TargetStops2D::Touch> &r_touches); // what the query shape touches
+	static constexpr int CCD_FIRST_RESULTS = 32; // a query full of them is asked again for all
+	int ccd_collect(PhysicsDirectSpaceState2D *space, std::vector<TargetStops2D::Touch> &r_touches, int first = CCD_FIRST_RESULTS, int most = BulletCrowd2D::QUERY_LIMIT); // what the query shape touches
 	bool ccd_touches(PhysicsDirectSpaceState2D *space, const Transform2D &shape, const Vector2 &at, const std::vector<uint64_t> &among, std::vector<TargetStops2D::Touch> &r_touches);
 	real_t shape_inner_radius(const Transform2D &pose) const;
 	bool get_continuous_collision() const { return continuous_collision; }

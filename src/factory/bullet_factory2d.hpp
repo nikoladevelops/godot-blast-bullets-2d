@@ -53,6 +53,7 @@
 #include "factory/sound_mixer2d.hpp"
 #include "factory/split_queue2d.hpp"
 #include "factory/sweep_query2d.hpp"
+#include "factory/target_shapes2d.hpp"
 #include "factory/warm_up2d.hpp"
 #include "formation/formation_state2d.hpp"
 #include "godot_cpp/core/math.hpp"
@@ -1600,6 +1601,11 @@ private:
 	// The plugin's own physics queries go through it (factory/bullet_crowd2d.hpp).
 	BulletCrowd2D query_crowd;
 	SweepQuery2D sweep_query; // shared by the volleys (bullet_volley2d_ccd.cpp)
+	TargetShapes2D target_shapes_read;
+	TargetShapes2D &target_shapes() {
+		target_shapes_read.begin(sweep_counter, user_code_epoch);
+		return target_shapes_read;
+	}
 
 public:
 	BulletCrowd2D &bullet_crowd() {
