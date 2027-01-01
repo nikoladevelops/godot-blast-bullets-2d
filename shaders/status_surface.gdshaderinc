@@ -429,6 +429,7 @@ vec4 bb_status_paint(vec4 bb_l_given, vec2 bb_l_uv, vec4 bb_l_region, vec2 bb_l_
 		bb_l_color = mix(bb_l_color, bb_l_painted, bb_l_weight);
 	}
 	vec4 bb_l_flash = bb_pairs(bb_status_head.xy);
+	if (bb_status_head.w > 0.0) { bb_l_flash.a = bb_status_head.w; }
 	bb_l_color.rgb = mix(bb_l_color.rgb, bb_l_flash.rgb, bb_l_flash.a);
 	bb_l_keep *= 1.0 - bb_l_flash.a;
 	vec3 bb_l_correction = bb_l_given.rgb - bb_output(bb_l_unpainted.rgb, bb_l_unpainted.a);

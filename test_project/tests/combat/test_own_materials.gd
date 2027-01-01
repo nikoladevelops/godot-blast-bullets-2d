@@ -141,6 +141,25 @@ func test_a_shader_that_calls_it_gets_the_numbers_of_its_own_sprite() -> void:
 	expect_warning_sequence([])
 
 
+func test_the_include_rounds_colors_and_keeps_the_flash_fade() -> void:
+	var plain := _sprite()
+	var own := _sprite(_material(_calling))
+	var curse := BulletStatus2D.create_preset(BulletStatus2D.PRESET_CURSED)
+	for body: Sprite2D in [plain, own]:
+		var h := _box(body)
+		h.flash_sec = 1.0
+		h.flash_color = Color(1, 0.9, 0.7, 0.7)
+		h.take_damage(1.0)
+		h.add_status(curse)
+	await idle(3)
+	var packed := _number(own, &"bb_status_a0")
+	var color := curse.surface_color
+	assert_almost_eq(_pair(packed.x), Vector2(color.r, color.g), Vector2.ONE / 512.0, "nearest of 256 steps per unit")
+	var flash: Vector4 = (plain.material as ShaderMaterial).get_shader_parameter("bb_flash")
+	assert_gt(flash.w, 0.0)
+	assert_eq(_number(own, HEAD).w, flash.w, "the same fading opacity as the plain sprite")
+
+
 func test_the_flash_of_a_hit_reaches_every_way() -> void:
 	for shader: Shader in [null, _calling, _deaf]:
 		var body := _sprite(null if shader == null else _material(shader))

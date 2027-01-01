@@ -523,7 +523,13 @@ const char *const END_PAINT = R"glsl(	if (bb_over) {
 				share = clamp(max(share, max(needed.r, max(needed.g, needed.b))), 0.0, 1.0);
 				paint = (want - unpainted.rgb * (1.0 - share)) / share;
 			} else {
-				paint = (bb_output(want, 1.0) - COLOR.rgb * (1.0 - share)) / share;
+				// In linear light, darkening a channel can require more coverage
+				// than the sRGB weight. Cover enough of the base that no channel
+				// would need negative paint (clipped to zero below).
+				vec3 target = bb_output(want, 1.0);
+				vec3 needed = (COLOR.rgb - target) / max(COLOR.rgb, vec3(0.000001));
+				share = clamp(max(share, max(needed.r, max(needed.g, needed.b))), 0.0, 1.0);
+				paint = (target - COLOR.rgb * (1.0 - share)) / share;
 			}
 			COLOR = vec4(max(paint, vec3(0.0)), share * COLOR.a);
 		} else {
@@ -684,6 +690,7 @@ vec4 bb_status_paint(vec4 given, vec2 uv, vec4 region, vec2 pixel, vec4 ring_a, 
 		color = mix(color, painted, weight);
 	}
 	vec4 flash = bb_pairs(bb_status_head.xy);
+	if (bb_status_head.w > 0.0) { flash.a = bb_status_head.w; }
 	color.rgb = mix(color.rgb, flash.rgb, flash.a);
 	keep *= 1.0 - flash.a;
 	vec3 correction = given.rgb - bb_output(unpainted.rgb, unpainted.a);

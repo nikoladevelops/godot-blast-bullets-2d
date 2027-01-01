@@ -281,14 +281,16 @@ const Ref<ShaderMaterial> &StatusPaint2D::get_overlay_material() {
 }
 
 void StatusPaint2D::pack(const std::vector<const ActiveStatus2D *> &seen, const Color &flash) {
-	const auto step = [](double value) { return std::floor(std::clamp(value, 0.0, 15.996) * 256.0); }; // 12 bits
+	const auto step = [](double value) { return std::floor(std::clamp(value, 0.0, 15.996) * 256.0 + 0.5); }; // 12 bits
 	const auto pair = [&](double a, double b) { return (real_t)(step(a) * 4096.0 + step(b)); };
 	numbers.fill(Vector4());
 	const size_t count = std::min(seen.size(), (size_t)STATUS_INSTANCE_LAYERS2D);
 	if (count == 0 && !(flash.a > 0.0f)) {
 		return;
 	}
-	numbers[0] = Vector4(pair(flash.r, flash.g), pair(flash.b, flash.a), (real_t)((double)count + 0.5), 0.0);
+	// The spare component keeps the fade as smooth as on a plain sprite.
+	// Keep the packed alpha too for shaders using an older include.
+	numbers[0] = Vector4(pair(flash.r, flash.g), pair(flash.b, flash.a), (real_t)((double)count + 0.5), std::clamp(flash.a, 0.0f, 15.996f));
 	for (size_t k = 0; k < count; ++k) {
 		const ActiveStatus2D &one = *seen[seen.size() - count + k];
 		const BulletStatus2D::Settings &s = one.status->read();

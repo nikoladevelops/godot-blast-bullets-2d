@@ -75,7 +75,8 @@ Rules and facts:
   `shaders/status_surface.gdshaderinc`): 9 `instance uniform`s per canvas item,
   set through the RenderingServer (the material may be shared by every enemy,
   so nothing is written into it; Godot allows 16 per shader, so 4 surfaces,
-  packed in pairs of 12 bits). WAY_OVERLAY: a canvas item below the sprite's
+  packed in pairs of 12 bits, rounded to the nearest; `bb_status_head.w` is the
+  flash's opacity once more, unpacked, so that it fades smoothly). WAY_OVERLAY: a canvas item below the sprite's
   children draws the same rectangle again with `bb_over` on; `follow` keeps it
   on the frame that is drawn (`frame_pre_draw`, only while one exists). It
   solves for the color that gives the same result over the texture's own colors.
