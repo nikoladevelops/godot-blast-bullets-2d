@@ -59,7 +59,9 @@
 - `run_sanitizer_tests.py --sanitizer thread --suite <x>` (never part of `all`): data races, with physics and rendering on
   threads of their own. Suites that step the factory by hand fail there (Godot refuses the space outside of the step):
   read only the reports. A stack that only goes through the plugin into Godot is Godot's own lock-free queue (not
-  instrumented, 35 such reports on 2027-01-01): a race is ours when the top frame of an access is.
+  instrumented, 35 such reports on 2027-01-01): a race is ours when the top frame of an access is. Except for a write to a
+  packed array Godot copied before (`batch_buffer`, ghosts, trails): copy on write keeps that right as long as `ptrw()` is
+  asked for again after every hand-over, so look at where the pointer comes from.
 - Verification: `run_tests.py`, `run_release_tests.py` (builds template_release, swaps it in for the
   installed debug library, runs the suites, always restores it; restores compile_commands.json),
   `lint_tests.py`, `api_snapshot.py` (§7.4),
