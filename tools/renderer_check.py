@@ -17,8 +17,10 @@ A number is the mean difference of a cell's painted pixels in % of full scale, a
 
 import argparse
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -53,7 +55,9 @@ def run_one(folder: Path, renderer: str, mode: str, hdr: int, pages: str = "") -
                "--path", str(ROOT / "test_project"), "--script", str(SCRIPT), "--", str(out), str(hdr), mode, *([pages] if pages else [])]
     start = time.time()
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=170, errors="replace")
+        # A user folder of its own: two Godots that make the shader cache at once break Compatibility (§31.2).
+        with tempfile.TemporaryDirectory(dir=out) as home:
+            done = subprocess.run(command, capture_output=True, text=True, timeout=170, errors="replace", env=dict(os.environ, XDG_DATA_HOME=home))
         text = done.stdout + done.stderr
     except subprocess.TimeoutExpired as late:
         text = "TIMEOUT\n" + (late.stdout or b"").decode(errors="replace")
