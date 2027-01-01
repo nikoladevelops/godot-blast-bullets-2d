@@ -16,6 +16,8 @@
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -213,6 +215,7 @@ Ref<Material> stand_in_for(const Ref<Material> &material) {
 // Far outside, a thousandth of a pixel long and transparent.
 const Vector2 NOWHERE(-1.0e6f, -1.0e6f);
 constexpr float NEARLY_NOTHING = 1.0e-3f;
+constexpr float FILLED = 4.0f; // pixels, as transparent
 const Color UNSEEN(0.0f, 0.0f, 0.0f, 0.0f);
 
 Ref<MultiMesh> one_unseen_bullet(const Ref<Mesh> &mesh, bool colored, bool look) {
@@ -235,6 +238,13 @@ Ref<MultiMesh> one_unseen_bullet(const Ref<Mesh> &mesh, bool colored, bool look)
 	return bullets;
 }
 
+// As most pictures of a game are imported: four channels, no mipmaps.
+Ref<Texture2D> clear_picture() {
+	const Ref<Image> image = Image::create_empty(4, 4, false, Image::FORMAT_RGBA8);
+	image->fill(UNSEEN);
+	return ImageTexture::create_from_image(image);
+}
+
 Ref<Mesh> flat_triangle(bool textured) {
 	Array arrays;
 	arrays.resize(Mesh::ARRAY_MAX);
@@ -252,6 +262,28 @@ Ref<Mesh> flat_triangle(bool textured) {
 } // namespace
 
 void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh) {
+	draw(parent, material, as, at_once, mesh, false);
+}
+
+void DrawWarmUp2D::fill_once(CanvasItem *parent, const Ref<Shader> &shader, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh) {
+	Ref<ShaderMaterial> painted;
+	painted.instantiate();
+	painted->set_shader(shader);
+	draw(parent, painted, as, at_once, mesh, true);
+}
+
+// In the middle of what the player sees now, wherever the camera went.
+void DrawWarmUp2D::place(const CanvasItem *parent, const Item &item) {
+	if (!item.fills || !parent->is_inside_tree()) {
+		return;
+	}
+	const Transform2D shown = parent->get_global_transform_with_canvas();
+	if (shown.determinant() != 0.0f) {
+		RenderingServer::get_singleton()->canvas_item_set_transform(item.item, shown.affine_inverse() * Transform2D(0.0f, parent->get_viewport_rect().get_center()));
+	}
+}
+
+void DrawWarmUp2D::draw(CanvasItem *parent, const Ref<Material> &material, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh, bool fills) {
 	if (drawn.size() >= MOST_KNOWN) {
 		drawn.clear();
 	}
@@ -270,10 +302,21 @@ void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, 
 	// It stands outside of every screen: Godot must not leave it out for that.
 	const AABB everywhere = never_culled_aabb2d();
 	rs->canvas_item_set_custom_rect(made.item, true, Rect2(everywhere.position.x, everywhere.position.y, everywhere.size.x, everywhere.size.y));
+	made.fills = fills;
+	const Vector2 at = fills ? Vector2() : NOWHERE;
+	const float size = fills ? FILLED : NEARLY_NOTHING;
+	place(parent, made);
 	if (shader != 0) {
 		made.material = stand_in_for(material);
+		if (fills) {
+			Object::cast_to<ShaderMaterial>(made.material.ptr())->set_shader_parameter("bb_noise", LookLibrary2D::get()->noise());
+		}
 		rs->canvas_item_set_material(made.item, made.material->get_rid());
 	}
+	if (fills && (as == DrawnAs2D::SPRITE || as == DrawnAs2D::TEXTURED_POLYGON || as == DrawnAs2D::MESH)) {
+		made.picture = clear_picture();
+	}
+	const RID picture = made.picture.is_valid() ? made.picture->get_rid() : RID();
 	switch (as) {
 		case DrawnAs2D::BULLETS:
 		case DrawnAs2D::COLORED_BULLETS:
@@ -293,20 +336,31 @@ void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, 
 			rs->canvas_item_add_triangle_array(made.item, PackedInt32Array({ 0, 1, 2 }), PackedVector2Array({ NOWHERE, NOWHERE + right, NOWHERE + down }), PackedColorArray({ UNSEEN, UNSEEN, UNSEEN }), PackedVector2Array({ Vector2(), Vector2(), Vector2() }));
 		} break;
 		case DrawnAs2D::SPRITE:
-			rs->canvas_item_add_rect(made.item, Rect2(NOWHERE, Vector2(NEARLY_NOTHING, NEARLY_NOTHING)), UNSEEN);
+			if (fills) {
+				rs->canvas_item_add_texture_rect(made.item, Rect2(at, Vector2(size, size)), picture);
+			} else {
+				rs->canvas_item_add_rect(made.item, Rect2(at, Vector2(size, size)), UNSEEN);
+			}
 			break;
 		case DrawnAs2D::CIRCLE:
-			rs->canvas_item_add_circle(made.item, NOWHERE, NEARLY_NOTHING, UNSEEN);
+			rs->canvas_item_add_circle(made.item, at, size, UNSEEN);
 			break;
 		case DrawnAs2D::POLYGON:
 		case DrawnAs2D::TEXTURED_POLYGON:
 			made.mesh = flat_triangle(as == DrawnAs2D::TEXTURED_POLYGON);
-			rs->canvas_item_add_mesh(made.item, made.mesh->get_rid(), Transform2D(0.0f, Vector2(NEARLY_NOTHING, NEARLY_NOTHING), 0.0f, NOWHERE), UNSEEN);
+			rs->canvas_item_add_mesh(made.item, made.mesh->get_rid(), Transform2D(0.0f, Vector2(size, size), 0.0f, at), UNSEEN, picture);
 			break;
 		case DrawnAs2D::MESH:
 			made.mesh = mesh;
 			if (made.mesh.is_null()) {
 				made.mesh = make_upright_quad2d(Vector2(1, 1));
+			}
+			if (fills) { // a mesh has its own size
+				const AABB box = made.mesh->get_aabb();
+				const float longest = std::max(box.size.x, box.size.y);
+				const float scale = longest > 0.0f ? size / longest : size;
+				rs->canvas_item_add_mesh(made.item, made.mesh->get_rid(), Transform2D(0.0f, Vector2(scale, scale), 0.0f, -scale * Vector2(box.position.x, box.position.y)), UNSEEN, picture);
+				break;
 			}
 			rs->canvas_item_add_mesh(made.item, made.mesh->get_rid(), Transform2D(0.0f, Vector2(NEARLY_NOTHING, NEARLY_NOTHING), 0.0f, NOWHERE), UNSEEN);
 			break;
@@ -316,7 +370,7 @@ void DrawWarmUp2D::draw_once(CanvasItem *parent, const Ref<Material> &material, 
 	items.push_back(std::move(made));
 }
 
-void DrawWarmUp2D::step() {
+void DrawWarmUp2D::step(const CanvasItem *parent) {
 	const uint64_t frame = Engine::get_singleton()->get_process_frames();
 	std::vector<Item> over; // dropped last: a farewell may ask for more
 	for (size_t i = 0; i < items.size();) {
@@ -332,6 +386,9 @@ void DrawWarmUp2D::step() {
 			item.waits = false;
 			item.since = frame;
 			RenderingServer::get_singleton()->canvas_item_set_visible(item.item, true);
+		}
+		if (!item.waits) {
+			place(parent, item);
 		}
 		++i;
 	}

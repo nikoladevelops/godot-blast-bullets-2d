@@ -90,8 +90,12 @@ public:
 	// `at_once`: in the next frame (a level begins, a loading screen), else one
 	// new shader per frame, first come, first served.
 	void draw_once(CanvasItem *parent, const Ref<Material> &material, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh = Ref<Mesh>());
+	// The same for a shader that paints nothing on a transparent picture (flash,
+	// statuses): a few pixels in the middle of the screen. Some drivers finish a
+	// shader only when it fills pixels, for the kind of texture it reads.
+	void fill_once(CanvasItem *parent, const Ref<Shader> &shader, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh = Ref<Mesh>());
 	// One sweep: what a frame has shown by now is put away.
-	void step();
+	void step(const CanvasItem *parent);
 	void clear();
 	bool is_empty() const { return items.empty(); }
 	int count() const { return (int)items.size(); }
@@ -102,9 +106,13 @@ private:
 		Ref<Material> material; // our own; the renderer needs it until the item is gone
 		Ref<Mesh> mesh;
 		Ref<MultiMesh> bullets;
+		Ref<Texture2D> picture;
+		bool fills = false; // on the screen, see fill_once
 		bool waits = false; // for its turn, unseen by the renderer
 		uint64_t since = 0; // the frame in which it was handed over
 	};
+	static void place(const CanvasItem *parent, const Item &item);
+	void draw(CanvasItem *parent, const Ref<Material> &material, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh, bool fills);
 	uint64_t last_turn = 0; // the frame in which the last one that waited was handed over
 	std::vector<Item> items;
 	std::set<std::pair<uint64_t, uint8_t>> drawn; // which shader, which way

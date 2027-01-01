@@ -56,19 +56,13 @@ void BulletFactory2D::warm_up_body(DrawnAs2D body, const Ref<Mesh> &mesh, bool f
 	}
 	if (flash && !warmed_flash[(size_t)body]) {
 		warmed_flash[(size_t)body] = true;
-		Ref<ShaderMaterial> painted;
-		painted.instantiate();
-		painted->set_shader(LookLibrary2D::get()->flash_shader());
-		draw_warm_up.draw_once(this, painted, body, level_begins(), mesh);
+		draw_warm_up.fill_once(this, LookLibrary2D::get()->flash_shader(), body, level_begins(), mesh);
 	}
 	// Every surface already prepares a sprite. Other draw formats have their own pipelines.
 	if (body != DrawnAs2D::SPRITE && status_bodies.emplace(body, mesh.is_valid() ? mesh->get_instance_id() : 0).second) {
 		for (uint64_t id : warmed_surfaces) {
 			if (Shader *shader = Object::cast_to<Shader>(ObjectDB::get_instance(ObjectID(id)))) {
-				Ref<ShaderMaterial> painted;
-				painted.instantiate();
-				painted->set_shader(Ref<Shader>(shader));
-				draw_warm_up.draw_once(this, painted, body, level_begins(), mesh);
+				draw_warm_up.fill_once(this, Ref<Shader>(shader), body, level_begins(), mesh);
 			}
 		}
 	}
@@ -138,16 +132,13 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 				}
 			}
 			warmed_surfaces.insert(shader->get_instance_id());
-			Ref<ShaderMaterial> painted;
-			painted.instantiate();
-			painted->set_shader(shader);
-			draw_warm_up.draw_once(this, painted, DrawnAs2D::SPRITE, at_once);
+			draw_warm_up.fill_once(this, shader, DrawnAs2D::SPRITE, at_once);
 			for (const auto &[body, id] : status_bodies) {
 				Ref<Mesh> mesh;
 				if (id) {
 					mesh = Ref<Mesh>(Object::cast_to<Mesh>(ObjectDB::get_instance(ObjectID(id))));
 				}
-				draw_warm_up.draw_once(this, painted, body, at_once, mesh);
+				draw_warm_up.fill_once(this, shader, body, at_once, mesh);
 			}
 		}
 		for (const auto &[material, as] : list.materials) {
@@ -164,7 +155,7 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 
 void BulletFactory2D::step_draw_warm_up() {
 	if (!draw_warm_up.is_empty()) {
-		guarded_user_call2d(this, emit_guard, [&]() { draw_warm_up.step(); });
+		guarded_user_call2d(this, emit_guard, [&]() { draw_warm_up.step(this); });
 	}
 }
 

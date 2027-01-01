@@ -60,7 +60,9 @@ Rules and facts:
 - Warm-up (`factory/warm_up2d.*`, `bullet_factory2d_warm_up.cpp`): a renderer
   finishes a shader at its first DRAW (35 to 50 ms per look in Compatibility),
   so `DrawWarmUp2D` draws every new shader once as nothing, with a material of
-  its own, one per frame once the level runs. Spawners queue it when they come
+  its own, one per frame once the level runs. Flash and status shaders fill 4 transparent
+  pixels in the middle of the screen (`fill_once`): software renderers finish a
+  shader only for pixels it fills, per kind of texture (1121 -> 15 ms). Spawners queue it when they come
   in or get other data (`queue_warm_up`, `collect_warm_up`), scripts call
   `BulletFactory2D.warm_up(resource)`. Zones, hurtboxes and actors (their
   states) ask with `warm_up_new`: each resource once until a reset, a crowd costs
