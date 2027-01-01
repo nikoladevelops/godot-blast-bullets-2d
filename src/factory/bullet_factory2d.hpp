@@ -1055,7 +1055,10 @@ public:
 	// Something draws with `material` from now on. Its first frame without a
 	// warm-up becomes a hint of the debugger ("First frame using Fireball took
 	// 47 ms..."). `named`: what the hint calls it. Nothing in a release build.
-	void debugger_first_draw(const Ref<Material> &material, DrawnAs2D as, const Resource *named) {
+	// Any kind of Ref: turning one into a Ref<Material> asks the engine, and a
+	// burst comes by here with every bullet.
+	template <typename M>
+	void debugger_first_draw(const Ref<M> &material, DrawnAs2D as, const Resource *named) {
 #ifdef DEBUG_ENABLED
 		if (debugger_hears_bullets) {
 			debugger_note_draw(material, as, named);
