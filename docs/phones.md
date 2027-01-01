@@ -13,9 +13,11 @@ func _ready() -> void:
     $BulletFactory2D.warm_up(boss_shot)
 ```
 
-Forgot one? While you run the game from the editor, tick `is_debugger_enabled` on the factory. It names every look, beam and effect with a shader of its own that was drawn unprepared, and how long that frame took. Open it before the first shot.
-
 Assign the shot in the inspector. Prepare any statuses that only a script applies in the same way, before the first hit.
+
+Prepare what comes next, not everything. Each shader costs time while the level loads, whether its weapon is ever fired or not. On a Radeon 780M laptop with OpenGL and an empty shader cache, preparing a whole arsenal at once moved the first picture from 755 to 3,835 ms. Firing one of those weapons unprepared would have cost a single frame of 78 ms. Prepare the weapon in hand and the next wave, then the following ones during a quiet moment.
+
+Forgot one? While you run the game from the editor, tick `is_debugger_enabled` on the factory. It names every look, beam and effect with a shader of its own that was drawn unprepared, and how long that frame took. Open it before the first shot.
 
 ## Draw fewer particles
 
@@ -32,6 +34,7 @@ The setting also thins out looks built from these layers with your own textures 
 ## When the whole fight is slow
 
 - Fire a pattern in one volley when its bullets can share the same data. The renderer pays for each draw. In one Mobile test, drawing 1,000 plain bullets in 50 volleys took 7.3 ms of GPU time, compared with 1.5 ms in one volley.
+- Share one look resource between shots that look the same, and prefer a few big volleys to many small ones. Every copy of a look brings a material of its own. With 50 volleys of 20 Fireball bullets on the phone below, one shared look took 9.3 ms per frame in Compatibility and 50 copies took 11.5 ms. In Mobile the GPU time was the same, about 14.4 ms.
 - Try the same pattern with a plain sprite. If that helps, reduce the number or size of overlapping particles. Large smoke puffs can cover more pixels than the rest of the look combined.
 - Try a smaller 2D viewport and scale it up to the display. Keep the aspect ratio and check that bullets and text still read clearly. Going from 2400 × 1080 to 1600 × 720 gives the renderer about 44% as many pixels to shade.
 
