@@ -1,6 +1,7 @@
 #include "factory/collision_cull2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
+#include "core/ask_space2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
 #include <godot_cpp/classes/area2d.hpp>
@@ -277,8 +278,8 @@ bool CollisionCull2D::covers_every_bullet() const {
 }
 
 void CollisionCull2D::look_after_step(BulletFactory2D &factory) {
-	if (!step_unseen) {
-		return;
+	if (!step_unseen || !may_ask_space2d()) {
+		return; // (physics on its own thread: the next physics frame looks)
 	}
 	step_unseen = false;
 	last_late = 0;

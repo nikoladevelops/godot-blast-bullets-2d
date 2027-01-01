@@ -54,6 +54,12 @@
 - `showcase/refresh_rates.py [scenes] [--rates 60,30,144,1000] [--speed 3] [--no-interpolation]` (30 s): every example must be the
   same fight, tick by tick, at every refresh rate. DIFFERENT = something of the game runs per picture (`_process`, a Timer or
   a Tween without its physics mode: what decides a fight belongs into the physics step). CHANCE = a pattern without a seed.
+- `showcase/physics_thread.sh`: turret, laser and collision culling in a project whose 2D physics runs on its own thread
+  (right answers, the same hits with and without culling, no engine error).
+- `run_sanitizer_tests.py --sanitizer thread --suite <x>` (never part of `all`): data races, with physics and rendering on
+  threads of their own. Suites that step the factory by hand fail there (Godot refuses the space outside of the step):
+  read only the reports. A stack that only goes through the plugin into Godot is Godot's own lock-free queue (not
+  instrumented, 35 such reports on 2027-01-01): a race is ours when the top frame of an access is.
 - Verification: `run_tests.py`, `run_release_tests.py` (builds template_release, swaps it in for the
   installed debug library, runs the suites, always restores it; restores compile_commands.json),
   `lint_tests.py`, `api_snapshot.py` (§7.4),

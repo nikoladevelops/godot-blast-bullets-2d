@@ -1,4 +1,5 @@
 #include "actor/bullet_player2d.hpp"
+#include "core/ask_space2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/node_scan2d.hpp"
 #include "core/property_table2d.hpp"

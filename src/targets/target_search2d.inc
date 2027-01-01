@@ -95,7 +95,7 @@ bool TARGET_CLASS::sees(const Mark &mark) {
 	if (settings.wall_mask == 0) {
 		return true;
 	}
-	PhysicsDirectSpaceState2D *space = PhysicsServer2D::get_singleton()->space_get_direct_state(get_world_2d()->get_space());
+	PhysicsDirectSpaceState2D *space = ask_space2d(get_world_2d()->get_space());
 	const Vector2 from = get_global_position();
 	if (space == nullptr || from == mark.at) {
 		return true;

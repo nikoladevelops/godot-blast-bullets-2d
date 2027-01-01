@@ -13,6 +13,7 @@
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
 #include "combat/bullet_hurtbox2d.hpp"
+#include "core/ask_space2d.hpp"
 #include "core/cached_string_names2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/emit_on2d.hpp"
@@ -171,6 +172,9 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 			space_rid = get_world_2d()->get_space();
 		}
 		if (space_rid.is_valid()) {
+			if (!may_ask_space2d()) {
+				return; // born in a drawn frame: its first tick finds the walls
+			}
 			space = PhysicsServer2D::get_singleton()->space_get_direct_state(space_rid);
 		}
 	}

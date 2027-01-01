@@ -3,6 +3,7 @@
 #include "core/user_code_scope2d.hpp"
 
 #include "bullet_volley/bullet_volley2d.hpp"
+#include "core/ask_space2d.hpp"
 #include "core/cosmetic_rng2d.hpp"
 #include "core/owned_node2d.hpp"
 #include "core/warn_once2d.hpp"
@@ -820,7 +821,7 @@ static float occlusion_penalty_for2d(BulletFactory2D &factory, const SoundMix2D 
 	if (world.is_null()) {
 		return 0.0f;
 	}
-	PhysicsDirectSpaceState2D *space = world->get_direct_space_state();
+	PhysicsDirectSpaceState2D *space = ask_space2d(world->get_space());
 	if (space == nullptr) {
 		return 0.0f;
 	}

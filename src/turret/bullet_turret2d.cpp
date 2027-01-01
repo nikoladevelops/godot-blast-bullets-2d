@@ -1,6 +1,7 @@
 #include "turret/bullet_turret2d.hpp"
 
 #include "bullet_spawner/pattern_spawner2d.hpp"
+#include "core/ask_space2d.hpp"
 #include "core/live_object2d.hpp"
 #include "core/main_thread2d.hpp"
 #include "core/node_scan2d.hpp"
@@ -251,8 +252,12 @@ PatternSpawner2D *BulletTurret2D::first_gun() const {
 
 // ---- Every frame -------------------------------------------------------------------
 
-// Like its guns, which come right after it in the same frame.
+// Like its guns, which come right after it in the same frame. Walls it may have
+// to ask about in the physics step: it turns there, its guns still come after it.
 bool BulletTurret2D::steps_in_physics() const {
+	if (settings.wall_mask != 0 && physics_has_own_thread2d()) {
+		return true;
+	}
 	const PatternSpawner2D *gun = first_gun();
 	return gun != nullptr ? gun->steps_in_physics() : get_tree()->is_physics_interpolation_enabled();
 }
