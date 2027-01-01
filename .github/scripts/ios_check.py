@@ -40,6 +40,28 @@ def game_output(stream: str) -> str:
     return "\n".join(lines)
 
 
+def app_pid(console: str, bundle: str) -> str:
+    """The process of the game: `simctl launch --console` prints "<bundle>: <pid>"."""
+    found = re.search(rf"^{re.escape(bundle)}: (\d+)\s*$", console, re.MULTILINE)
+    return found[1] if found else ""
+
+
+def print_stuck_game(pid: str, log: Path) -> None:
+    """Where a game that does not finish stands: a Simulator app is a process of the Mac, so `sample` sees its threads."""
+    print(f"--- the game did not finish: process {pid or 'unknown'}")
+    if not pid:
+        return
+    try:
+        cmd = ["sudo", "-n", "sample", pid, "3", "-mayDie", "-file", str(log)]
+        proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=120, check=False)
+        if proc.returncode:
+            print(f"sample: exit {proc.returncode} {proc.stderr.strip()[-500:]}")
+        # The main thread comes first; the whole file is in the logs artifact.
+        print("\n".join(log.read_text(errors="replace").splitlines()[:200]) if log.exists() else "no sample")
+    except (OSError, subprocess.TimeoutExpired) as error:  # it must not hide what the check found
+        print(f"sample: {error}")
+
+
 def simulate(app: Path) -> bool:
     start = time.monotonic()
     phone = pick_phone(simctl("list", "devices", "available", "-j", capture_output=True).stdout)
@@ -66,6 +88,10 @@ def simulate(app: Path) -> bool:
                             time.sleep(1)  # errors of the shutdown
                             break
                         time.sleep(0.25)
+                    else:
+                        if proc.poll() is None:
+                            pid = app_pid(console.read_text(errors="replace"), bundle)
+                            print_stuck_game(pid, app.parents[3] / "sample.log")
                 finally:
                     if proc.poll() is None:
                         subprocess.run(["xcrun", "simctl", "terminate", phone, bundle], timeout=60, check=False)

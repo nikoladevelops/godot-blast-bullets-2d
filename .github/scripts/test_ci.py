@@ -73,6 +73,11 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(text.splitlines()[0], "GODOTPP_CHECK_DONE")
         self.assertEqual(sum("unexpected output" in p for p in ios_check.problems(text)), 2, text)
 
+    def test_a_stuck_game_is_found_by_its_process(self):
+        console = "2027-01-01 LoadCheck[7:8] Setting up\norg.a.check: 63902\nGodot\n"
+        self.assertEqual(ios_check.app_pid(console, "org.a.check"), "63902")
+        self.assertEqual(ios_check.app_pid("Godot\n", "org.a.check"), "")
+
     def test_the_newest_iphone_is_picked(self):
         def phone(udid, name="iPhone"):
             return {"name": name, "udid": udid}
