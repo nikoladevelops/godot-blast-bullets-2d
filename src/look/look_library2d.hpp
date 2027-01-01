@@ -31,7 +31,11 @@ public:
 	godot::Ref<godot::Shader> laser_body_shader(int pattern, bool adds, bool hue);
 	godot::Ref<godot::Shader> flash_shader();
 	// BulletStatus2D's (combat/status_shader2d.hpp); `own`: the users' surfaces.
-	godot::Ref<godot::Shader> status_shader(bool shell, const std::vector<godot::String> &own);
+	// For a picture it holds every surface asked for so far in this game: what was
+	// made ready in a level can be mixed without a new shader. A shell shows one.
+	godot::Ref<godot::Shader> status_shader(bool shell, const std::vector<godot::String> &own, uint32_t surfaces);
+	uint32_t get_picture_surfaces() const { return picture_surfaces; }
+	const godot::Ref<godot::Shader> &get_picture_shader() const { return picture_shader; }
 	int shader_count() const { return (int)(shaders.size() + own_shaders.size()); }
 
 	// Whether Godot could compile it (own code may be wrong).
@@ -49,7 +53,9 @@ private:
 	std::map<std::pair<uint64_t, uint64_t>, godot::Ref<godot::Shader>> shaders;
 	std::map<int, godot::Ref<godot::Shader>> laser_body_shaders;
 	godot::Ref<godot::Shader> flash;
-	godot::Ref<godot::Shader> status_shaders[2]; // on a picture, a shell
+	godot::Ref<godot::Shader> picture_shader; // of the statuses, with picture_surfaces
+	uint32_t picture_surfaces = 0;
+	std::map<uint32_t, godot::Ref<godot::Shader>> shell_shaders;
 	std::map<godot::String, godot::Ref<godot::Shader>> own_shaders; // by their code
 	std::set<godot::String> given_up;
 	std::unordered_map<uint64_t, uint32_t> complained; // ShaderInclude id -> what was said last

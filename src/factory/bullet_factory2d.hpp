@@ -807,6 +807,8 @@ public:
 	// A status and a body may arrive in either order. Remember ids, never the game's resources.
 	std::map<DrawnAs2D, uint64_t> status_bodies;
 	std::set<uint64_t> warmed_surfaces;
+	uint64_t warmed_picture = 0; // the one of them that grows, see LookLibrary2D::status_shader
+	void warm_up_surface(const Ref<Shader> &shader, bool at_once);
 	void warm_up_body(DrawnAs2D body, const Ref<Mesh> &mesh, bool flash);
 	// Makes ready what the first bullets or beams of `resource` need, so the
 	// game does not stutter at their first shot. The spawners do it themselves.

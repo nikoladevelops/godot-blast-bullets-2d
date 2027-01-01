@@ -478,6 +478,7 @@ const char *const LAYERS = R"glsl(	float solid = texture(TEXTURE, UV).a;
 		int what = bb_what[k];
 		BbSpot at = bb_spot_of(bb_first[k], bb_second[k], bb_state[k], bb_px, uv, edge, color.rgb);
 		vec4 painted;
+#ifdef BB_GLITCH
 		if (what == 15) {
 			vec2 push = bb_glitch_push(at);
 			vec2 low = region.xy;
@@ -489,9 +490,9 @@ const char *const LAYERS = R"glsl(	float solid = texture(TEXTURE, UV).a;
 			m.rgb = bb_display(m.rgb);
 			r.rgb = bb_display(r.rgb);
 			painted = bb_glitch(at, l, m, r);
-		} else {
-			painted = bb_surface(what, color, at);
-		}
+		} else
+#endif
+		painted = bb_surface(what, color, at);
 		float weight = bb_weight(what, at, bb_first[k].a);
 		keep *= 1.0 - weight;
 		color = mix(color, painted, weight);
@@ -708,15 +709,35 @@ String flash_shader_code2d() {
 	return String("shader_type canvas_item;\n") + FLASH_UNIFORMS + TRANSFER + "void fragment() {\n" + BEGIN_PAINT + END_PAINT;
 }
 
-String status_shader_code2d(bool shell, const std::vector<String> &own) {
+// bb_surface() without the lines of the surfaces that are not in `surfaces`:
+// Godot leaves out functions nobody calls.
+static String choose_among(uint32_t surfaces) {
+	constexpr uint32_t WITH_CELLS = 1u << 3 | 1u << 4 | 1u << 6 | 1u << 7 | 1u << 8; // those of bb_cells_of
+	String code = CHOOSE;
+	for (int id = 0; id < 32; ++id) {
+		const int64_t from = (surfaces >> id & 1u) != 0 ? -1 : code.find(vformat("\tif (what == %d)", id));
+		if (from >= 0) {
+			code = code.erase(from, code.find("\n", from) + 1 - from);
+		}
+	}
+	return (surfaces & WITH_CELLS) != 0 ? code : code.replace("bb_cells_of(what, at)", "vec3(0.0)");
+}
+
+String status_shader_code2d(bool shell, const std::vector<String> &own, uint32_t surfaces) {
+	if (!own.empty()) {
+		surfaces = ALL_STATUS_SURFACES2D;
+	}
 	String code = "shader_type canvas_item;\nrender_mode unshaded;\n";
 	code += vformat("#define BB_LAYERS %d\n#define BB_OWN %d\n", STATUS_LAYERS2D, (int64_t)own.size());
 	if (shell) {
 		code += "#define BB_SHELL 1\n";
 	} else {
+		if ((surfaces >> 15 & 1u) != 0) {
+			code += "#define BB_GLITCH 1\n";
+		}
 		code = code.replace("render_mode unshaded;\n", ""); // lights fall on what has a status like on everything else
 	}
-	String rest = String(CHOOSE) + (shell ? String(AS_SHELL) : String(ON_PICTURE) + BEGIN_PAINT + LAYERS + END_PAINT);
+	String rest = choose_among(surfaces) + (shell ? String(AS_SHELL) : String(ON_PICTURE) + BEGIN_PAINT + LAYERS + END_PAINT);
 	String head = String(UNIFORMS) + FLASH_UNIFORMS;
 	for (const char *part : { TRANSFER, PASSED_ON, SURFACES, shell ? "" : GLITCH }) {
 		head += part;

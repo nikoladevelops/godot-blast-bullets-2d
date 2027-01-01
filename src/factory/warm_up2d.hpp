@@ -1,5 +1,6 @@
 #pragma once
 
+#include "combat/bullet_status2d.hpp"
 #include "data/laser_lightning2d.hpp"
 #include "look/bullet_look2d.hpp"
 #include "look/laser_body_look2d.hpp"
@@ -59,7 +60,7 @@ struct WarmUpList2D {
 	std::vector<Ref<LaserBodyLook2D>> beam_looks;
 	std::vector<Ref<LaserLightning2D>> arcs;
 	std::vector<std::pair<Ref<Material>, DrawnAs2D>> materials;
-	std::vector<Ref<Shader>> surfaces; // on sprites and any bodies the factory knows
+	std::vector<Ref<BulletStatus2D>> surfaces; // their shaders: on sprites and any bodies the factory knows
 	std::vector<Ref<Material>> tinted; // of plain bullets, see Look::tinted
 
 	// Takes in what `resource` draws with. False: it is nothing that draws.
@@ -96,6 +97,8 @@ public:
 	void fill_once(CanvasItem *parent, const Ref<Shader> &shader, DrawnAs2D as, bool at_once, const Ref<Mesh> &mesh = Ref<Mesh>());
 	// One sweep: what a frame has shown by now is put away.
 	void step(const CanvasItem *parent);
+	// A shader nobody will draw with any more: not for what no frame has shown yet.
+	void forget(uint64_t shader);
 	void clear();
 	bool is_empty() const { return items.empty(); }
 	int count() const { return (int)items.size(); }

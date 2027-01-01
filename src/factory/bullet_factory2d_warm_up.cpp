@@ -1,6 +1,7 @@
 // warm_up: what the first shot of something would make the game wait for
 // (frames cut out of their sheet, looks painted, shaders compiled) happens now.
 
+#include "combat/status_paint2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
 
@@ -68,6 +69,32 @@ void BulletFactory2D::warm_up_body(DrawnAs2D body, const Ref<Mesh> &mesh, bool f
 	}
 }
 
+void BulletFactory2D::warm_up_surface(const Ref<Shader> &shader, bool at_once) {
+	const uint64_t id = shader->get_instance_id();
+	if (shader == LookLibrary2D::get()->get_picture_shader() && id != warmed_picture) {
+		if (warmed_picture != 0) {
+			warmed_surfaces.erase(warmed_picture);
+			draw_warm_up.forget(warmed_picture);
+		}
+		warmed_picture = id;
+	}
+	// Custom shaders can leave the library when their last user goes.
+	if (warmed_surfaces.size() >= FrameTextureCache2D::MAX_ENTRIES) {
+		for (auto it = warmed_surfaces.begin(); it != warmed_surfaces.end();) {
+			it = ObjectDB::get_instance(ObjectID(*it)) ? std::next(it) : warmed_surfaces.erase(it);
+		}
+	}
+	warmed_surfaces.insert(id);
+	draw_warm_up.fill_once(this, shader, DrawnAs2D::SPRITE, at_once);
+	for (const auto &[body, mesh_id] : status_bodies) {
+		Ref<Mesh> mesh;
+		if (mesh_id) {
+			mesh = Ref<Mesh>(Object::cast_to<Mesh>(ObjectDB::get_instance(ObjectID(mesh_id))));
+		}
+		draw_warm_up.fill_once(this, shader, body, at_once, mesh);
+	}
+}
+
 bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 	const LifeWatch watch = watch_life();
 	// User code inside: handlers of looks edited in place.
@@ -124,22 +151,19 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 			bake(arc->texture_in_use());
 			draw_warm_up.draw_once(this, arc->material_in_use(), DrawnAs2D::BEAM, at_once);
 		}
-		for (const Ref<Shader> &shader : list.surfaces) {
-			// Custom shaders can leave the library when their last user goes.
-			if (warmed_surfaces.size() >= FrameTextureCache2D::MAX_ENTRIES) {
-				for (auto it = warmed_surfaces.begin(); it != warmed_surfaces.end();) {
-					it = ObjectDB::get_instance(ObjectID(*it)) ? std::next(it) : warmed_surfaces.erase(it);
-				}
+		// All their surfaces first: together they need one shader.
+		uint32_t surfaces = 0;
+		for (const Ref<BulletStatus2D> &status : list.surfaces) {
+			if (status->read().surface != BulletStatus2D::SURFACE_OWN_SHADER) {
+				surfaces |= StatusPaint2D::surfaces_of(status->read());
 			}
-			warmed_surfaces.insert(shader->get_instance_id());
-			draw_warm_up.fill_once(this, shader, DrawnAs2D::SPRITE, at_once);
-			for (const auto &[body, id] : status_bodies) {
-				Ref<Mesh> mesh;
-				if (id) {
-					mesh = Ref<Mesh>(Object::cast_to<Mesh>(ObjectDB::get_instance(ObjectID(id))));
-				}
-				draw_warm_up.fill_once(this, shader, body, at_once, mesh);
-			}
+		}
+		if (surfaces != 0) {
+			LookLibrary2D::get()->status_shader(false, {}, surfaces);
+		}
+		for (const Ref<BulletStatus2D> &status : list.surfaces) {
+			std::vector<Ref<ShaderInclude>> own;
+			warm_up_surface(StatusPaint2D::settle(*LookLibrary2D::get(), false, { status }, own), at_once);
 		}
 		for (const auto &[material, as] : list.materials) {
 			draw_warm_up.draw_once(this, material, as, at_once);
@@ -154,6 +178,13 @@ bool BulletFactory2D::warm_up_all(const WarmUpList2D &list, bool at_once) {
 }
 
 void BulletFactory2D::step_draw_warm_up() {
+	// A surface nobody had announced: the new shader is for the other bodies too.
+	if (warmed_picture != 0) {
+		const Ref<Shader> &now = LookLibrary2D::get()->get_picture_shader();
+		if (now.is_valid() && now->get_instance_id() != warmed_picture) {
+			guarded_user_call2d(this, emit_guard, [&]() { warm_up_surface(now, false); });
+		}
+	}
 	if (!draw_warm_up.is_empty()) {
 		guarded_user_call2d(this, emit_guard, [&]() { draw_warm_up.step(this); });
 	}

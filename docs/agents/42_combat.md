@@ -126,6 +126,14 @@ Rules and facts:
   Compare renderers with tools/showcase/status_pixels.gd and status_pixels.py;
   status_order.gd checks ordering against ordinary sprites.
 
+- Status shaders hold only some surfaces: a shell its one, a picture every one
+  asked for so far in this game (`LookLibrary2D::status_shader`), so a mix of
+  announced ones needs no new shader; a kind nobody announced compiles when it is
+  first seen. With a user's own surface: all. Reason: Apple's GLES compiler (iOS
+  Simulator, `BuildInterferenceSets`) took 5 to 15 s for one surface, 91 s for
+  nine, more than 200 s for all, and the app stood still. Bodies keep the shader
+  they wear; the factory warms a grown one for all kinds of bodies
+  (`warm_up_surface`, test_status_shader_kinds). The include has all of them.
 - WarmUpList2D adds both the sprite shader and the shell MultiMesh shader
   for visible statuses. Bodies and status shaders are matched in either arrival order. Measure the first freeze with tools/showcase/status_warm_up.gd
   in separate processes with -- cold and -- warm.

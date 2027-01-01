@@ -43,10 +43,15 @@ bool works(LookLibrary2D &library, bool shell, const std::vector<Ref<ShaderInclu
 	for (const Ref<ShaderInclude> &code : codes) {
 		texts.push_back(look_code_of2d(code));
 	}
-	return LookLibrary2D::is_working(library.status_shader(shell, texts));
+	return LookLibrary2D::is_working(library.status_shader(shell, texts, 0));
 }
 
 } // namespace
+
+uint32_t StatusPaint2D::surfaces_of(const BulletStatus2D::Settings &s) {
+	const bool inbuilt = s.surface > BulletStatus2D::SURFACE_NONE && s.surface < BulletStatus2D::SURFACE_OWN_SHADER && s.surface_strength > 0.0;
+	return 1u << BulletStatus2D::SURFACE_TINT | (inbuilt ? 1u << s.surface : 0u);
+}
 
 Ref<Shader> StatusPaint2D::settle(LookLibrary2D &library, bool shell, const std::vector<Ref<BulletStatus2D>> &statuses, std::vector<Ref<ShaderInclude>> &r_own) {
 	r_own.clear();
@@ -78,7 +83,11 @@ Ref<Shader> StatusPaint2D::settle(LookLibrary2D &library, bool shell, const std:
 	for (const Ref<ShaderInclude> &code : r_own) {
 		texts.push_back(look_code_of2d(code));
 	}
-	return library.status_shader(shell, texts);
+	uint32_t surfaces = 0;
+	for (const Ref<BulletStatus2D> &status : statuses) {
+		surfaces |= surfaces_of(status->read());
+	}
+	return library.status_shader(shell, texts, surfaces);
 }
 
 Ref<ShaderMaterial> StatusPaint2D::shell_material(const Ref<BulletStatus2D> &status) {
@@ -119,12 +128,17 @@ Ref<ShaderMaterial> StatusPaint2D::material_for(const StatusStack2D &stack, cons
 	}
 	LookLibrary2D &library = *LookLibrary2D::get();
 	const uint64_t key = seen.empty() ? 0 : key_of(stack);
-	if (material.is_null() || flash_only != seen.empty() || key != own_key) {
+	uint32_t needed = 0;
+	for (const ActiveStatus2D *one : seen) {
+		needed |= surfaces_of(one->status->read());
+	}
+	if (material.is_null() || flash_only != seen.empty() || key != own_key || (needed & ~holds) != 0) {
 		flash_only = seen.empty();
 		own_key = key;
 		Ref<Shader> shader;
 		if (flash_only) {
 			own.clear();
+			holds = 0;
 			shader = library.flash_shader();
 		} else {
 			std::vector<Ref<BulletStatus2D>> statuses;
@@ -132,6 +146,7 @@ Ref<ShaderMaterial> StatusPaint2D::material_for(const StatusStack2D &stack, cons
 				statuses.push_back(one.status);
 			}
 			shader = settle(library, false, statuses, own);
+			holds = own.empty() ? library.get_picture_surfaces() : ALL_STATUS_SURFACES2D;
 		}
 		if (material.is_null()) {
 			material.instantiate();

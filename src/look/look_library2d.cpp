@@ -92,14 +92,18 @@ Ref<Shader> LookLibrary2D::flash_shader() {
 	return flash;
 }
 
-Ref<Shader> LookLibrary2D::status_shader(bool shell, const std::vector<String> &own) {
+Ref<Shader> LookLibrary2D::status_shader(bool shell, const std::vector<String> &own, uint32_t surfaces) {
 	if (!own.empty()) {
-		return own_shader(status_shader_code2d(shell, own));
+		return own_shader(status_shader_code2d(shell, own, surfaces));
 	}
-	Ref<Shader> &made = status_shaders[shell ? 1 : 0];
+	if (!shell && (surfaces & ~picture_surfaces) != 0) {
+		picture_surfaces |= surfaces;
+		picture_shader.unref(); // who draws with it keeps it
+	}
+	Ref<Shader> &made = shell ? shell_shaders[surfaces] : picture_shader;
 	if (made.is_null()) {
 		made.instantiate();
-		made->set_code(status_shader_code2d(shell, own));
+		made->set_code(status_shader_code2d(shell, own, shell ? surfaces : picture_surfaces));
 	}
 	return made;
 }

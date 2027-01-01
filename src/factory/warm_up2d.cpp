@@ -126,8 +126,7 @@ bool WarmUpList2D::add(const Ref<Resource> &resource, bool colored) {
 		if (known.insert((uint64_t)data->get_instance_id()).second) {
 			const BulletStatus2D::Settings &s = data->read();
 			if (s.surface != BulletStatus2D::SURFACE_NONE && s.surface_strength > 0.0) {
-				std::vector<Ref<ShaderInclude>> own;
-				surfaces.push_back(StatusPaint2D::settle(*LookLibrary2D::get(), false, { Ref<BulletStatus2D>(data) }, own));
+				surfaces.emplace_back(data);
 				// A shell uses INSTANCE_CUSTOM and its own shader variant.
 				if (s.bullet_shell_scale > 0.0 && s.surface_cover > 0.0 && s.surface_color.a > 0.0f) {
 					materials.emplace_back(StatusPaint2D::shell_material(Ref<BulletStatus2D>(data)), DrawnAs2D::LOOK_BULLETS);
@@ -389,6 +388,21 @@ void DrawWarmUp2D::step(const CanvasItem *parent) {
 		}
 		if (!item.waits) {
 			place(parent, item);
+		}
+		++i;
+	}
+}
+
+void DrawWarmUp2D::forget(uint64_t shader) {
+	const uint64_t frame = Engine::get_singleton()->get_process_frames();
+	std::vector<Item> over;
+	for (size_t i = 0; i < items.size();) {
+		Item &item = items[i];
+		if (shader_of(item.material) == shader && (item.waits || item.since == frame)) {
+			RenderingServer::get_singleton()->free_rid(item.item);
+			over.push_back(std::move(item));
+			items.erase(items.begin() + (ptrdiff_t)i);
+			continue;
 		}
 		++i;
 	}

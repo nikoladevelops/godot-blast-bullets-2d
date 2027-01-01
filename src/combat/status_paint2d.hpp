@@ -35,6 +35,9 @@ public:
 	// the shader; statuses whose surface can't be painted draw a tint.
 	static Ref<Shader> settle(LookLibrary2D &library, bool shell, const std::vector<Ref<BulletStatus2D>> &statuses, std::vector<Ref<ShaderInclude>> &r_own);
 
+	// The bits of status_shader_code2d: what these need, always with the tint.
+	static uint32_t surfaces_of(const BulletStatus2D::Settings &s);
+
 	static Ref<ShaderMaterial> shell_material(const Ref<BulletStatus2D> &status);
 
 private:
@@ -44,6 +47,7 @@ private:
 	std::vector<Ref<ShaderInclude>> own; // as numbered in the shader
 	uint64_t own_key = 0;
 	bool flash_only = false;
+	uint32_t holds = 0; // the surfaces our shader can paint
 
 	static uint64_t key_of(const StatusStack2D &stack);
 	void write(const std::vector<const ActiveStatus2D *> &seen, const Color &flash);
