@@ -44,15 +44,24 @@ void LookPaths2D::clear() {
 	starts.clear();
 	layers.clear();
 	texels.clear();
+	width = 0;
 	height = 0;
 	news = 0;
 	is_new_size = false;
 }
 
 void LookPaths2D::grow() {
-	const int rows_before = height * WIDTH;
-	height = height == 0 ? 1 : height * 2;
-	const int64_t bytes = (int64_t)height * WIDTH * 2 * (int64_t)sizeof(float);
+	const int rows_before = height * width;
+	// Mobile GPUs can pad each layer to 16 lines. Keep the same linear row
+	// numbers and double the shorter side so neither hits the texture limit.
+	if (width == 0) {
+		width = height = 16;
+	} else if (width == height) {
+		width *= 2;
+	} else {
+		height *= 2;
+	}
+	const int64_t bytes = (int64_t)height * width * 2 * (int64_t)sizeof(float);
 	layers.resize((size_t)LAYERS);
 	texels.assign((size_t)LAYERS, nullptr);
 	for (PackedByteArray &some : layers) {
@@ -60,8 +69,8 @@ void LookPaths2D::grow() {
 		some.resize(bytes);
 		std::memset(some.ptrw() + before, 0, (size_t)(bytes - before));
 	}
-	starts.resize((size_t)(height * WIDTH));
-	for (int row = height * WIDTH - 1; row >= std::max(rows_before, 1); --row) { // row 0 is nobody's
+	starts.resize((size_t)(height * width));
+	for (int row = height * width - 1; row >= std::max(rows_before, 1); --row) { // row 0 is nobody's
 		free_rows.push_back((uint32_t)row);
 	}
 	is_new_size = true;
@@ -72,7 +81,7 @@ uint32_t LookPaths2D::begin(const Vector2 &place, float clock_sec) {
 		return 0;
 	}
 	if (free_rows.empty()) {
-		if ((uint32_t)(height * WIDTH) > ROW_MASK / 2) {
+		if ((uint32_t)(height * width) > ROW_MASK / 2) {
 			return 0; // two million bullets in one look: the rest leaves nothing behind
 		}
 		grow();
@@ -145,7 +154,7 @@ void LookPaths2D::upload() {
 	}
 	RenderingServer *rs = RenderingServer::get_singleton();
 	const auto image_of = [this](int index) {
-		return Image::create_from_data(WIDTH, height, false, Image::FORMAT_RGF, layers[(size_t)index]);
+		return Image::create_from_data(width, height, false, Image::FORMAT_RGF, layers[(size_t)index]);
 	};
 	if (is_new_size) {
 		TypedArray<Image> images;

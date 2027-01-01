@@ -254,7 +254,9 @@ void vertex() {
 	uint halves = packHalf2x16(INSTANCE_CUSTOM.xy);
 	int code = int((halves & 65535u) - 1024u) | int((halves >> 16u) - 1024u) << 14;
 	BbPath path;
-	path.texel = ivec2(code & 255, (code & 0x3FFFFF) >> 8);
+	int row = code & 0x3FFFFF;
+	int path_width = textureSize(bb_paths, 0).x;
+	path.texel = ivec2(row % path_width, row / path_width);
 	path.shift = (code >> 22) & 31;
 	path.is_mended = ((code >> 27) & 1) == 1;
 	vec2 begun = texelFetch(bb_paths, ivec3(path.texel, 32), 0).rg;

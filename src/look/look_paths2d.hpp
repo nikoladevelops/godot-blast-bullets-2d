@@ -78,7 +78,6 @@ public:
 	static void write_code(float *out, uint32_t code);
 
 private:
-	static constexpr int WIDTH = 256;
 	static constexpr int LAYERS = SAMPLES + 1; // the last: when each path began, its share of the world's time
 	static constexpr uint32_t ROW_MASK = (1u << 22) - 1;
 	static constexpr uint32_t HAS_OLDER = 1u << 27;
@@ -89,10 +88,11 @@ private:
 	};
 	int rate = 0;
 	uint32_t epoch = 0;
-	std::vector<PackedByteArray> layers; // LAYERS of them, WIDTH x height texels of two floats
+	std::vector<PackedByteArray> layers; // LAYERS of them, width x height texels of two floats
 	std::vector<float *> texels; // into `layers`, null until written to
 	std::vector<Start> starts; // per row
 	std::vector<uint32_t> free_rows;
+	int width = 0;
 	int height = 0;
 	int taken = 0;
 	int newest_layer = 0;

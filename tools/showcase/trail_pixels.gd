@@ -31,6 +31,7 @@ func _run() -> void:
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	physics_interpolation = true
 	physics_frame.connect(func() -> void: ticks += 1)
+	await _check_path_sizes()
 	for between: bool in [false, true]:
 		for tail: bool in [false, true]:
 			for flight: String in ["straight", "homing", "circle", "wobble", "bounce", "teleport", "slow", "gone", "brake"]:
@@ -68,6 +69,33 @@ func _look(tail: bool) -> BulletLook2D:
 		look.layers = [dots]
 	look.bursts = []
 	return look
+
+
+## The headless renderer does not store the texture. Read an actual layer here:
+## some GPUs pad each one up to 16 lines even when it holds a single line.
+func _check_path_sizes() -> void:
+	var sizes := {1: Vector2i(16, 16), 300: Vector2i(32, 16), 5000: Vector2i(128, 64)}
+	for count: int in sizes:
+		factory = BulletFactory2D.new()
+		root.add_child(factory)
+		var d := BulletVolleyData2D.new()
+		var places: Array[Transform2D] = []
+		places.resize(count)
+		places.fill(Transform2D(0.0, Vector2(-500, -500)))
+		d.transforms = places
+		d.collision_shape = CircleShape2D.new()
+		d.texture_size = Vector2(16, 16)
+		d.max_life_time = 30.0
+		d.look = _look(true)
+		var volley := factory.spawn_volley(d)
+		await RenderingServer.frame_post_draw
+		var paths: RID = RenderingServer.material_get_param(volley.material.get_rid(), "bb_paths")
+		var layer := RenderingServer.texture_2d_layer_get(paths, 0)
+		if layer == null or layer.get_size() != sizes[count]:
+			wrong += 1
+			print("Path texture for %d bullets: expected %s, got %s" % [count, sizes[count], layer.get_size() if layer else null])
+		factory.queue_free()
+		await process_frame
 
 
 func _check(flight: String, tail: bool, between: bool) -> void:
