@@ -1090,3 +1090,15 @@ func test_focusing_shows_the_hitbox() -> void:
 	assert_eq(dot.modulate.a, 0.0, "hidden again")
 	scene.queue_free()
 	await idle(2)
+
+
+## The first status and the number keys should have no new shader to draw.
+func test_status_lab_prepares_the_scripted_effects_before_play() -> void:
+	var scene := await _play("res://examples/24_status_lab.tscn")
+	var lab: BulletFactory2D = scene.factory
+	await idle(10)
+	for status: BulletStatus2D in scene.statuses:
+		lab.warm_up(status)
+	for explosion: BulletExplosion2D in scene.explosions:
+		lab.warm_up(explosion)
+	assert_eq(lab.debug_get_warm_up_draws(), 0, "no new shader for a status or a number key")

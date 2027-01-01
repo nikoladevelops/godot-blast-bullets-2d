@@ -21,9 +21,14 @@ func _ready() -> void:
 	hud.set_hint("Space / click  fire      Q / E  status      1 - 0  explosion      Shift + 1 - 0  more")
 	for preset in range(1, BulletStatus2D.get_preset_names().size()):
 		statuses.append(BulletStatus2D.create_preset(preset))
+	# Announce the surfaces together so the tanks start with one complete shader.
+	var shots := BulletVolleyData2D.new()
+	shots.hit_statuses = statuses
+	factory.warm_up(shots)
 	for preset in range(1, BulletExplosion2D.get_preset_names().size()):
 		var explosion := BulletExplosion2D.create_preset(preset)
 		explosion.collision_mask = ENEMY_LAYER
+		factory.warm_up(explosion)
 		explosions.append(explosion)
 	choose(0)
 	for lane: Node2D in [$Freeze, $Burn, $Split]:
