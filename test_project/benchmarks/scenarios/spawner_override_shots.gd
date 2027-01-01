@@ -6,7 +6,7 @@ extends BlastBenchmark
 ## plain_us are per-shot means measured in setup (plain = shoot_once).
 var _spawners: Array[BulletSpawner2D] = []
 var _empty := {}
-var _knob := {"helper_ring_radius": 140.0}
+var _knob := {"helper_bullets_amount": 16} # the pool is filled for 16
 
 func describe() -> String:
 	return "40 spawners x shoot_once_with() per frame (empty / one-knob overrides)"
