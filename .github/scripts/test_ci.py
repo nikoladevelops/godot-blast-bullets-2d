@@ -85,6 +85,20 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(ios_check.app_pid("", "org.other", stream), "")
         self.assertEqual(ios_check.app_pid("", bundle, json.dumps({"subsystem": bundle, "processID": -1})), "")
 
+    def test_finishing_while_sample_runs_does_not_turn_a_timeout_green(self):
+        # The debug game in run 53108861105 took 317 s but printed DONE while being sampled.
+        with patch.object(ios_check, "simctl"), patch.object(ios_check, "pick_phone", return_value="phone"), \
+                patch.object(ios_check, "subprocess") as processes, patch.object(ios_check, "time") as clock, \
+                patch.object(ios_check, "print_stuck_game") as sample, patch.object(ios_check, "problems", return_value=[]), \
+                patch.object(ios_check, "report", side_effect=lambda name, text, found: not found):
+            app = processes.app
+            log = app.parents[3].__truediv__.return_value
+            log.read_text.side_effect = ["org.godotpp.loadcheck: 10695", "", "", json.dumps({"eventMessage": ios_check.DONE})]
+            processes.Popen.return_value.__enter__.return_value.poll.return_value = None
+            clock.monotonic.side_effect = [0, 0, 0, 0, 181, 317]
+            self.assertFalse(ios_check.simulate(app))
+            sample.assert_called_once_with("10695", log)
+
     def test_the_newest_iphone_is_picked(self):
         def phone(udid, name="iPhone"):
             return {"name": name, "udid": udid}

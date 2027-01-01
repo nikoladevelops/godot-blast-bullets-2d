@@ -64,14 +64,18 @@ def print_stuck_game(pid: str, log: Path) -> None:
     if not pid:
         return
     try:
-        cmd = ["sudo", "-n", "sample", pid, "3", "-mayDie", "-file", str(log)]
-        proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=120, check=False)
+        # A long stall needs only a few stacks. Capture them before resolving
+        # symbols, which alone can take minutes on the Simulator runner.
+        cmd = ["sudo", "-n", "sample", pid, "1", "50", "-file", str(log)]
+        proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=360, check=False)
         if proc.returncode:
             print(f"sample: exit {proc.returncode} {proc.stderr.strip()[-500:]}")
         # The main thread comes first; the whole file is in the logs artifact.
         print("\n".join(log.read_text(errors="replace").splitlines()[:200]) if log.exists() else "no sample")
     except (OSError, subprocess.TimeoutExpired) as error:  # it must not hide what the check found
         print(f"sample: {error}")
+        if isinstance(error, subprocess.TimeoutExpired) and error.stderr:
+            print(error.stderr.decode(errors="replace")[-500:])
 
 
 def simulate(app: Path) -> bool:
@@ -86,6 +90,7 @@ def simulate(app: Path) -> bool:
     listen = ["xcrun", "simctl", "spawn", phone, "log", "stream", "--level", "info", "--style", "ndjson"]
     listen += ["--predicate", f'subsystem == "{bundle}"']
     cmd = ["xcrun", "simctl", "launch", "--console", phone, bundle, "--", FLAG]
+    timed_out = False
     start = time.monotonic()
     with log.open("wb") as heard, subprocess.Popen(listen, stdout=heard, stderr=subprocess.STDOUT) as listener:
         try:
@@ -102,6 +107,7 @@ def simulate(app: Path) -> bool:
                         time.sleep(0.25)
                     else:
                         if proc.poll() is None:
+                            timed_out = True
                             pid = app_pid(console.read_text(errors="replace"), bundle, log.read_text(errors="replace"))
                             print_stuck_game(pid, app.parents[3] / "sample.log")
                 finally:
@@ -112,7 +118,10 @@ def simulate(app: Path) -> bool:
             listener.terminate()
     print(f"The game ran for {time.monotonic() - start:.0f} s")
     text = console.read_text(errors="replace") + "\n" + game_output(log.read_text(errors="replace"))
-    return report("iOS Simulator", text, problems(text, None, require_draw=True))
+    found = problems(text, None, require_draw=True)
+    if timed_out:  # DONE can arrive during sampling. The deadline must not depend on the diagnostic.
+        found.append("the game did not finish in 180 s")
+    return report("iOS Simulator", text, found)
 
 
 def stand_ins(symbols: str) -> str:
