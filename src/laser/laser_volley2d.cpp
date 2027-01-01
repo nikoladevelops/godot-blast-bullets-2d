@@ -134,6 +134,9 @@ bool LaserVolley2D::apply_looks(const LaserData2D &d, bool force) {
 		if (!alive_after_user_code(self_id, life)) {
 			return false;
 		}
+		if (factory != nullptr && factory_life != nullptr && *factory_life && factory->debugger_listens()) {
+			each_material([this](const Ref<Material> &material, DrawnAs2D as, const Resource *named) { factory->debugger_first_draw(material, as, named); });
+		}
 	}
 	if (force || applied_z_index != d.z_index) {
 		applied_z_index = d.z_index;

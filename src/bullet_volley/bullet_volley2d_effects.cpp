@@ -138,6 +138,9 @@ void BulletVolley2D::build_trail_shards(FXTrailBake &bake) {
 		floats.array = empty;
 		bake.floats.push_back(std::move(floats));
 	}
+	if (bullet_factory != nullptr && factory_alive()) {
+		bullet_factory->debugger_first_draw(layer.material, DrawnAs2D::COLORED_BULLETS, layer.material.ptr());
+	}
 	bake.shard_visible.assign(bake.shards.size(), 0);
 	bake.shard_refcount.assign(bake.shards.size(), 0);
 }

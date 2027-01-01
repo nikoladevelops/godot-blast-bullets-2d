@@ -373,7 +373,7 @@ void BulletVolley2D::look_throw(LookBurstStage2D &burst, int bullet_index, const
 	ghost.y_sort_offset += burst.y_sort_offset;
 	ghost.seed = (int)(CosmeticRng2D::next_u32() % LOOK_SEEDS2D);
 	ghost.number = bullet_factory->looks->next_number();
-	bullet_factory->look_add_ghost(burst.ghosts, ghost);
+	bullet_factory->look_add_ghost(burst.ghosts, ghost, **worn->look);
 	const Ref<BulletSoundData2D> sound = burst.burst->get_sound();
 	if (sound.is_valid() && sound->get_enabled() && burst.delay_sec > 0.0) {
 		bullet_factory->play_sound_later(sound, ghost.origin, burst.delay_sec, sound_volume_offset_db, sound_listener_spec(), amount_bullets);
@@ -399,7 +399,7 @@ void BulletVolley2D::look_bullet_leaves(int bullet_index, bool afterglow) {
 	ghost.is_old = b.clock_turns != 0;
 	ghost.seed = b.seed; // the dice it flew with
 	ghost.path = b.path;
-	if (bullet_factory->look_add_ghost(worn->afterglow, ghost)) {
+	if (bullet_factory->look_add_ghost(worn->afterglow, ghost, **worn->look)) {
 		b.path = 0; // the ghost's now
 	} else {
 		look->end_path(b);
@@ -416,13 +416,29 @@ void BulletVolley2D::set_look(const Ref<BulletLook2D> &new_look) {
 	}
 	const GuardedScope2D guard(this, emit_guard);
 	const int life = volley_generation;
+	const uint64_t self_id = get_instance_id();
 	const Ref<BulletLook2D> held = new_look;
 	if (held.is_valid() && (!factory_alive() || !bullet_factory->look_listen(held) || is_queued_for_deletion() || volley_generation != life || life_released)) {
 		return; // a `changed` handler of the look ended this life
 	}
 	if (held != get_look()) {
 		look_put_on(held, get_plain_mesh(), get_plain_material());
+		if (is_active && !user_code_freed2d(this, self_id)) {
+			hint_first_draw();
+		}
 	}
+}
+
+// Is the first of its kind drawn without a warm-up? (BulletFactory2D::debugger_first_draw)
+void BulletVolley2D::hint_first_draw() const {
+	if (bullet_factory == nullptr || !factory_alive() || !bullet_factory->debugger_listens()) {
+		return;
+	}
+	const Ref<Material> material = get_material();
+	const Resource *named = worn != nullptr ? (const Resource *)worn->look.ptr() : material.ptr();
+	const DrawnAs2D plain = colors_enabled ? DrawnAs2D::COLORED_BULLETS : DrawnAs2D::BULLETS;
+	const DrawnAs2D dressed = colors_enabled ? DrawnAs2D::COLORED_LOOK_BULLETS : DrawnAs2D::LOOK_BULLETS;
+	bullet_factory->debugger_first_draw(material, worn != nullptr ? dressed : plain, named);
 }
 
 Ref<BulletLook2D> BulletVolley2D::get_look() const {

@@ -13,6 +13,8 @@ func _ready() -> void:
     $BulletFactory2D.warm_up(boss_shot)
 ```
 
+Forgot one? While you run the game from the editor, tick `is_debugger_enabled` on the factory. It names every look, beam and effect with a shader of its own that was drawn unprepared, and how long that frame took. Open it before the first shot.
+
 Assign the shot in the inspector. Prepare any statuses that only a script applies in the same way, before the first hit.
 
 ## Draw fewer particles

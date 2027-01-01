@@ -102,6 +102,10 @@ public:
 	void clear();
 	bool is_empty() const { return items.empty(); }
 	int count() const { return (int)items.size(); }
+#ifdef DEBUG_ENABLED
+	// Ever, also before a clear: the renderer keeps what it compiled.
+	bool has_prepared(uint64_t shader, DrawnAs2D as) const { return prepared.count({ shader, (uint8_t)as }) != 0; }
+#endif
 
 private:
 	struct Item {
@@ -119,6 +123,9 @@ private:
 	uint64_t last_turn = 0; // the frame in which the last one that waited was handed over
 	std::vector<Item> items;
 	std::set<std::pair<uint64_t, uint8_t>> drawn; // which shader, which way
+#ifdef DEBUG_ENABLED
+	std::set<std::pair<uint64_t, uint8_t>> prepared; // for the debugger's hint
+#endif
 };
 
 } // namespace BlastBullets2D

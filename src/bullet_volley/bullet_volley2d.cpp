@@ -724,6 +724,7 @@ void BulletVolley2D::spawn(const BulletVolleyData2D &data, VolleyPool *pool, Bul
 	}
 	all_bullets_enabled_set.activate_all_data();
 	is_active = true;
+	hint_first_draw();
 	if (factory != nullptr && factory->debug_bullet_event_log_enabled) {
 		factory->debug_log_bullet_event("life", "", get_instance_id(), get_life_id(), amount_bullets, 0);
 	}
@@ -820,6 +821,7 @@ bool BulletVolley2D::enable_volley(const BulletVolleyData2D &data, const Vector2
 	// reused volley read half-initialized there and a clear was lost).
 	all_bullets_enabled_set.activate_all_data();
 	is_active = true;
+	hint_first_draw();
 	if (bullet_factory != nullptr && factory_alive()) {
 		bullet_factory->track_volley_active(*this); // it ticks, and a clear from such a handler finds it
 	}

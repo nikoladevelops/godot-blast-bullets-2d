@@ -308,6 +308,7 @@ public:
 	LookStage2D *worn = nullptr; // look->stage; null: this life wears none
 	// Dresses the volley (the look was listened to before). The mesh and the
 	// material are what it shows without one.
+	void hint_first_draw() const;
 	void look_put_on(const Ref<BulletLook2D> &new_look, const Ref<Mesh> &plain_mesh, const Ref<Material> &plain_material);
 	Ref<Mesh> get_plain_mesh() const; // null: the volley's own quad, whose size changes with every life
 	Ref<Material> get_plain_material() const;

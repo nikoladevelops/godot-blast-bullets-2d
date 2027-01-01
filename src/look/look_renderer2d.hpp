@@ -114,6 +114,14 @@ public:
 		each_ghosts([linear](LookGhosts2D &ghosts) { ghosts.follow_color_space(linear); });
 	}
 
+	template <typename F>
+	void each_paint(F &&fn) const {
+		for (const std::shared_ptr<LookStage2D> &stage : stages) {
+			fn(stage->flight);
+		}
+		each_ghosts([&fn](const LookGhosts2D &ghosts) { fn(ghosts.paint); });
+	}
+
 	double now_sec() const { return clock_sec; }
 	double step_sec() const { return last_step_sec; }
 	bool has_ghosts() const; // anything in the air

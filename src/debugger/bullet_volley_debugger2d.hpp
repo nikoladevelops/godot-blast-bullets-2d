@@ -13,6 +13,8 @@
 #include <godot_cpp/variant/rid.hpp>
 
 #include <cstdint>
+#include <set>
+#include <utility>
 #include <vector>
 
 namespace BlastBullets2D {
@@ -48,6 +50,15 @@ public:
 	void mark(uint64_t volley, int bullet, const Hitbox2D &box, BulletMarkKind2D kind, const String &text);
 	void follow(const BulletVolley2D &volley, int bullet) { inspector.follow(volley, bullet); }
 	void stop_following() { inspector.stop(); }
+
+#ifdef DEBUG_ENABLED
+	// Whether nothing was drawn with this shader in this way since it opened;
+	// from now on something is.
+	bool is_first_draw(uint64_t shader, int way) { return ways_drawn.emplace(shader, way).second; }
+	// `what` is drawn for the first time in this frame, nothing made it ready.
+	void warm_up_missing(const String &what);
+#endif
+	const PackedStringArray &get_warm_up_hints() const { return hints; }
 
 	// Tests: {provider, visible, z_index, multimesh} per volley, and
 	// {marks, motion, targets, card, stats}: what the other layers draw.
@@ -87,6 +98,18 @@ private:
 	BulletMarks2D marks;
 	BulletInspector2D inspector;
 	PackedStringArray stats;
+	PackedStringArray hints; // one per frame that drew something unprepared
+#ifdef DEBUG_ENABLED
+	struct Unprepared {
+		uint64_t frame;
+		String what;
+	};
+	std::vector<Unprepared> unprepared; // their frame is not over yet
+	std::set<std::pair<uint64_t, int>> ways_drawn;
+	uint64_t frame_began_usec = 0;
+	double hint_age = 0.0;
+	void time_unprepared(double delta);
+#endif
 	double stats_age = 0.0;
 	PackedFloat32Array buffer; // one volley's instances, uploaded in one call
 	bool linear_colors = false; // of the hitboxes: the viewport has HDR 2D

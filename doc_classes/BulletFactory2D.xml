@@ -498,6 +498,12 @@
 				How many shaders are being drawn once, unseen, for [method warm_up] right now (0 a few frames later).
 			</description>
 		</method>
+		<method name="debug_get_warm_up_hints" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				What the debugger said about shots that nothing had prepared since [member is_debugger_enabled] was switched on, for example "First frame using Fireball took 47 ms. Call factory.warm_up(data) while the level loads." The time is that of the whole frame. Each shader is named once for every way it is drawn. The newest stand in the corner of the screen for ten seconds and all of them in Godot's output. Empty while the debugger is off and in a release build.
+			</description>
+		</method>
 		<method name="debug_get_y_sort_rows">
 			<return type="Dictionary[]" />
 			<description>

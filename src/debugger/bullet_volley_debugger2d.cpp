@@ -10,8 +10,10 @@
 #include "debugger/debug_pen2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -27,6 +29,10 @@ namespace {
 
 constexpr int FLOATS_PER_HITBOX = 12; // a 2D transform and a color
 constexpr double STATS_EVERY_SEC = 0.25; // slow enough to be read
+#ifdef DEBUG_ENABLED
+constexpr double HINT_SEC = 10.0; // on the screen, and in Godot's output for good
+constexpr int64_t HINTS_SHOWN = 3;
+#endif
 constexpr real_t TOUCH_PIXELS = 12; // how close the mouse has to come to a small bullet
 
 const BulletVolley2D *living_volley(uint64_t id) {
@@ -97,6 +103,9 @@ void BulletVolleyDebugger2D::enable(Node &container) {
 		watch(live_object2d<Node>(already_there[i]));
 	}
 	stats_age = STATS_EVERY_SEC;
+#ifdef DEBUG_ENABLED
+	frame_began_usec = Time::get_singleton()->get_ticks_usec();
+#endif
 	set_physics_process(true);
 	set_process(true);
 }
@@ -130,6 +139,11 @@ void BulletVolleyDebugger2D::disable() {
 	marks.clear();
 	inspector.stop();
 	stats.clear();
+	hints.clear();
+#ifdef DEBUG_ENABLED
+	unprepared.clear();
+	ways_drawn.clear();
+#endif
 	motion_lines.clear();
 	target_lines.clear();
 }
@@ -410,6 +424,9 @@ void BulletVolleyDebugger2D::_process(double delta) {
 	if (!is_debugger_enabled || owner == nullptr || !owner->is_inside_tree()) {
 		return;
 	}
+#ifdef DEBUG_ENABLED
+	time_unprepared(delta);
+#endif
 	const DebugPen2D pen(*owner, settings.debugger_text_size);
 	if (settings.debugger_inspect_at_mouse && pen.ready()) {
 		std::vector<uint64_t> shown_ones;
@@ -437,15 +454,49 @@ void BulletVolleyDebugger2D::_process(double delta) {
 		stats_age = 0.0;
 		read_stats();
 	}
-	const RID item = redraw_layer(LAYER_CARD, pen.ready() && (inspector.has_bullet() || !stats.is_empty()));
+	PackedStringArray corner = stats;
+#ifdef DEBUG_ENABLED
+	if (hint_age < HINT_SEC) {
+		corner.append_array(hints.slice(std::max<int64_t>(0, hints.size() - HINTS_SHOWN)));
+	}
+#endif
+	const RID item = redraw_layer(LAYER_CARD, pen.ready() && (inspector.has_bullet() || !corner.is_empty()));
 	if (!item.is_valid()) {
 		return;
 	}
-	if (!stats.is_empty()) {
-		pen.write_box(item, pen.screen().position + Vector2(8, 8), stats, settings.debugger_color);
+	if (!corner.is_empty()) {
+		pen.write_box(item, pen.screen().position + Vector2(8, 8), corner, settings.debugger_color);
 	}
 	inspector.draw(item, settings, pen);
 }
+
+#ifdef DEBUG_ENABLED
+void BulletVolleyDebugger2D::warm_up_missing(const String &what) {
+	unprepared.push_back({ Engine::get_singleton()->get_process_frames(), what });
+}
+
+// Godot draws after this step, so a frame ends where the next one comes by. The
+// whole frame is measured: nobody can tell how much of it was the shader.
+void BulletVolleyDebugger2D::time_unprepared(double delta) {
+	const uint64_t now = Time::get_singleton()->get_ticks_usec();
+	const uint64_t frame = Engine::get_singleton()->get_process_frames();
+	hint_age += delta;
+	PackedStringArray names;
+	for (const Unprepared &one : unprepared) {
+		if (one.frame < frame && !names.has(one.what)) {
+			names.push_back(one.what);
+		}
+	}
+	if (!names.is_empty()) {
+		const String text = "First frame using " + String(", ").join(names) + " took " + String::num_int64((int64_t)((now - frame_began_usec + 500) / 1000)) + " ms. Call factory.warm_up(data) while the level loads.";
+		hints.push_back(text);
+		hint_age = 0.0;
+		UtilityFunctions::print("BlastBullets2D: " + text);
+		unprepared.erase(std::remove_if(unprepared.begin(), unprepared.end(), [frame](const Unprepared &one) { return one.frame < frame; }), unprepared.end());
+	}
+	frame_began_usec = now;
+}
+#endif
 
 void BulletVolleyDebugger2D::read_stats() {
 	const Dictionary now = factory()->get_frame_stats();

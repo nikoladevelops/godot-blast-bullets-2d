@@ -13,6 +13,7 @@
 | A GDScript `_draw`/`_get_configuration_warnings` on a spawner replaces the native virtual (the plugin gizmo draw and editor warnings): plugin work stays in `_notification`, but these two virtuals remain a documented limitation | documented, not tested |
 | Freeing a volley (or any ancestor) from a CHILD's signal is Godot's own boundary: the engine destroys the parent's children before the plugin's PREDELETE refusal can cancel | documented, never tested (§14 above) |
 | Factory `look_detail` (0..1, default 1) keeps max(1, round(count × detail)) evenly spaced original particles and satellites per layer, including afterglow and bursts. A live change affects this factory's meshes only. Bodies, tails, paths, clock, hits, signals and random numbers stay the same | `look/test_look_detail` |
+| The debugger says once per shader and draw format what was first drawn without a warm-up, with the measured time of that frame; nothing for prepared draws, while it is closed, or in a release build | `factory/test_factory_warm_up_hint` |
 | Every setter round-trips or rejects loudly and keeps the old value | `integration/test_accessor_contract` |
 | reset_finished fires after the reset; handlers can respawn | `test_factory_lifecycle` |
 | Area clears: edge-inclusive circle/rect, negative rects normalized, `bullets_cleared` after the busy latch (handlers can spawn); despawn bounds spare bullets heading back in and are silent; `time_scale` scales volley ticks, effects and timers (not spawners) | `factory/test_factory_world` |

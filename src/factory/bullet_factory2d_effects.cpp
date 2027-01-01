@@ -298,6 +298,7 @@ int BulletFactory2D::fx_fire_into_bake(FXOneShotBake &bake, const Transform2D &a
 		return -1;
 	}
 	EffectLayerData2D *layer = bake.layer.ptr();
+	debugger_first_draw(layer->material, DrawnAs2D::COLORED_BULLETS, layer->material.ptr());
 	if (layer->trigger_chance < 1.0) {
 		if (!Math::is_finite((double)layer->trigger_chance) || CosmeticRng2D::randf() > layer->trigger_chance) {
 			return -1;

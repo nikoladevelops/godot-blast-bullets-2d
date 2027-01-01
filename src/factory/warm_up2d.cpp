@@ -290,6 +290,9 @@ void DrawWarmUp2D::draw(CanvasItem *parent, const Ref<Material> &material, Drawn
 	if (!drawn.emplace(shader, (uint8_t)as).second) {
 		return;
 	}
+#ifdef DEBUG_ENABLED
+	prepared.emplace(shader, (uint8_t)as);
+#endif
 	RenderingServer *rs = RenderingServer::get_singleton();
 	Item made;
 	made.since = Engine::get_singleton()->get_process_frames();

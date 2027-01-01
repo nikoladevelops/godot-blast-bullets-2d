@@ -649,7 +649,7 @@ public:
 	// The look as this factory draws it (no user code).
 	std::shared_ptr<LookStage2D> look_stage_for(const Ref<BulletLook2D> &look, double art);
 	LookRenderer2D &look_renderer();
-	bool look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost); // runs no user code
+	bool look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost, const Resource &named); // `named`: see debugger_first_draw; runs no user code
 	double look_step_sec() const; // the bullet world's last tick
 	void look_paths_changed();
 	void look_upload_paths();
@@ -1052,6 +1052,17 @@ public:
 	// every hit: one flag).
 	bool debugger_listens() const { return debugger_hears_bullets; }
 	void debugger_mark(uint64_t volley_id, int bullet_index, const Hitbox2D &where, BulletMarkKind2D kind, const String &what);
+	// Something draws with `material` from now on. Its first frame without a
+	// warm-up becomes a hint of the debugger ("First frame using Fireball took
+	// 47 ms..."). `named`: what the hint calls it. Nothing in a release build.
+	void debugger_first_draw(const Ref<Material> &material, DrawnAs2D as, const Resource *named) {
+#ifdef DEBUG_ENABLED
+		if (debugger_hears_bullets) {
+			debugger_note_draw(material, as, named);
+		}
+#endif
+	}
+	PackedStringArray debug_get_warm_up_hints() const;
 	// A bullet leaves and its cause (see debug_log_bullet_event): for the
 	// event log and the debugger. Ask bullet_leaves_heard() first.
 	bool bullet_leaves_heard() const { return debugger_hears_bullets || debug_bullet_event_log_enabled; }
@@ -1914,6 +1925,10 @@ private:
 	Node *make_bullet_attachment_container();
 	Node *make_debugger();
 	void watch_volley_container(BulletVolleyDebugger2D &debugger);
+#ifdef DEBUG_ENABLED
+	void debugger_note_draw(const Ref<Material> &material, DrawnAs2D as, const Resource *named);
+	void debugger_note_old_draws(); // what was drawn while it was closed is nothing new
+#endif
 	void add_bullet_containers();
 
 	// Adds a single container as a child of the factory, where bullet attachments are always spawned

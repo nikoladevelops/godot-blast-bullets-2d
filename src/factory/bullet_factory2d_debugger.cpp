@@ -5,6 +5,10 @@
 
 #include "core/property_table2d.hpp"
 #include "debugger/bullet_volley_debugger2d.hpp"
+#include "laser/laser_volley2d.hpp"
+
+#include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 
 #include <cstring>
 
@@ -23,6 +27,7 @@ void BulletFactory2D::bind_debugger() {
 #include "core/property_table_binds2d.inc"
 	ClassDB::bind_method(D_METHOD("debug_get_debugger_meshes"), &BulletFactory2D::debug_get_debugger_meshes);
 	ClassDB::bind_method(D_METHOD("debug_get_debugger_layers"), &BulletFactory2D::debug_get_debugger_layers);
+	ClassDB::bind_method(D_METHOD("debug_get_warm_up_hints"), &BulletFactory2D::debug_get_warm_up_hints);
 	ClassDB::bind_method(D_METHOD("debug_follow_bullet", "volley", "bullet_index"), &BulletFactory2D::debug_follow_bullet, DEFVAL(0));
 }
 
@@ -48,6 +53,11 @@ void BulletFactory2D::set_is_debugger_enabled(bool value) {
 	if (BulletVolleyDebugger2D *debugger = living_debugger()) {
 		debugger->set_is_debugger_enabled(value);
 	}
+#ifdef DEBUG_ENABLED
+	if (value && !debugger_hears_bullets) {
+		debugger_note_old_draws();
+	}
+#endif
 	debugger_hears_bullets = value;
 	refresh_laser_debug_layer(); // shown, or hidden and emptied, at once
 }
@@ -150,6 +160,84 @@ void BulletFactory2D::debug_follow_bullet(const Variant &volley, int bullet_inde
 		return;
 	}
 	debugger->follow(*followed, bullet_index);
+}
+
+// ---- What nobody warmed up ---------------------------------------------------------
+
+#ifdef DEBUG_ENABLED
+namespace {
+
+// A shader of its own. Godot's are left out: everything in the game uses them.
+uint64_t own_shader_of(const Ref<Material> &material) {
+	const ShaderMaterial *painted = Object::cast_to<ShaderMaterial>(material.ptr());
+	const Ref<Shader> shader = painted != nullptr ? painted->get_shader() : Ref<Shader>();
+	return shader.is_valid() ? (uint64_t)shader->get_instance_id() : 0;
+}
+
+// As its user knows it: its name, its preset, its file.
+String hint_name_of(const Resource &resource) {
+	String name = resource.get_name();
+	if (const BulletLook2D *look = Object::cast_to<BulletLook2D>(&resource); look != nullptr && name.is_empty() && look->get_matching_preset() != BulletLook2D::PRESET_CUSTOM) {
+		name = BulletLook2D::get_preset_names()[look->get_matching_preset()];
+	}
+	if (const LaserBodyLook2D *look = Object::cast_to<LaserBodyLook2D>(&resource); look != nullptr && name.is_empty() && look->get_matching_preset() != LaserBodyLook2D::PRESET_CUSTOM) {
+		name = LaserBodyLook2D::get_preset_names()[look->get_matching_preset()];
+	}
+	if (name.is_empty()) {
+		name = resource.get_path().get_slice("::", 0).get_file();
+	}
+	return name.is_empty() ? resource.get_class() : name;
+}
+
+} // namespace
+
+void BulletFactory2D::debugger_note_draw(const Ref<Material> &material, DrawnAs2D as, const Resource *named) {
+	BulletVolleyDebugger2D *debugger = living_debugger();
+	const uint64_t shader = debugger != nullptr && is_inside_tree() && !Engine::get_singleton()->is_editor_hint() ? own_shader_of(material) : 0;
+	if (shader != 0 && debugger->is_first_draw(shader, (int)as) && named != nullptr && !draw_warm_up.has_prepared(shader, as)) {
+		debugger->warm_up_missing(hint_name_of(*named));
+	}
+}
+
+void BulletFactory2D::debugger_note_old_draws() {
+	BulletVolleyDebugger2D *debugger = living_debugger();
+	if (debugger == nullptr) {
+		return;
+	}
+	const auto note = [&](const Ref<Material> &material) {
+		if (const uint64_t shader = own_shader_of(material)) {
+			for (int way = 0; way < (int)DrawnAs2D::KINDS; ++way) {
+				debugger->is_first_draw(shader, way);
+			}
+		}
+	};
+	if (looks != nullptr) {
+		looks->each_paint([&](const LookPaint2D &paint) { note(paint.material); });
+	}
+	for (const BulletVolley2D *volley : all_volleys) {
+		note(volley->get_material());
+		for (const auto &bake : volley->fx_trail_bakes) {
+			if (bake.layer.is_valid()) {
+				note(bake.layer->material);
+			}
+		}
+	}
+	for (const LaserVolley2D *laser : all_lasers) {
+		laser->each_material([&](const Ref<Material> &material, DrawnAs2D, const Resource *) { note(material); });
+	}
+	for (const std::vector<FXOneShotBake> *bakes : { &fx_bakes, &fx_manual_bakes }) {
+		for (const FXOneShotBake &bake : *bakes) {
+			if (bake.layer.is_valid()) {
+				note(bake.layer->material);
+			}
+		}
+	}
+}
+#endif
+
+PackedStringArray BulletFactory2D::debug_get_warm_up_hints() const {
+	const BulletVolleyDebugger2D *debugger = living_debugger();
+	return debugger != nullptr ? debugger->get_warm_up_hints() : PackedStringArray();
 }
 
 // ---- Tests -------------------------------------------------------------------------

@@ -10,6 +10,7 @@
 #include "debugger/laser_debug_layer2d.hpp"
 #include "factory/clash_config2d.hpp"
 #include "factory/clash_solver2d.hpp"
+#include "factory/warm_up2d.hpp"
 #include "sprite/sprite_anim2d.hpp"
 #include "zone/zone_look2d.hpp"
 
@@ -578,6 +579,16 @@ private:
 	};
 	BodyLookLayer2D body_layer;
 	void configure_body_look();
+	// Everything this laser draws with: fn(material, how, whose it is).
+	template <typename F>
+	void each_material(F &&fn) const {
+		fn(applied_material, DrawnAs2D::BEAM, applied_material.ptr());
+		fn(lightning_layer.material, DrawnAs2D::BEAM, lightning_layer.look.ptr());
+		fn(body_layer.material, DrawnAs2D::BEAM, body_layer.look.ptr());
+		for (const LookLayer2D &layer : look_layers) {
+			fn(layer.material, DrawnAs2D::SPRITE, layer.material.ptr());
+		}
+	}
 	void configure_canvas_item(const RID &item, const Ref<Material> &material) const;
 	void configure_look_layers();
 	void clear_look_layers();

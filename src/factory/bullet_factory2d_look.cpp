@@ -48,10 +48,11 @@ std::shared_ptr<LookStage2D> BulletFactory2D::look_stage_for(const Ref<BulletLoo
 	return look_renderer().stage_for(look, art, [&](const Ref<Texture2D> &texture) { return frame_cache.drawable(texture, reader); });
 }
 
-bool BulletFactory2D::look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost) {
+bool BulletFactory2D::look_add_ghost(LookGhosts2D &ghosts, const LookGhost2D &ghost, const Resource &named) {
 	Node2D *container = sprite_effects_container.get();
 	if (container != nullptr && looks != nullptr) { // a script may have freed it: the next look brings a new one
 		touch_y_sort();
+		debugger_first_draw(ghosts.paint.material, DrawnAs2D::COLORED_LOOK_BULLETS, &named);
 		LookGhost2D drawn = ghost;
 		drawn.color = instance_color2d(ghost.color, linear_colors);
 		return ghosts.add(container, drawn, looks->now_sec());
@@ -127,7 +128,7 @@ bool BulletFactory2D::throw_burst(const Ref<LookBurst2D> &burst, const Transform
 	ghost.color = color;
 	ghost.z_index = z_index;
 	ghost.y_sort_offset = stage.y_sort_offset + (float)y_sort_offset;
-	look_add_ghost(stage.ghosts, ghost);
+	look_add_ghost(stage.ghosts, ghost, **held);
 	const Ref<BulletSoundData2D> sound = held->get_sound();
 	if (sound.is_valid() && stage.delay_sec > 0.0) {
 		play_sound_later(sound, position, stage.delay_sec);

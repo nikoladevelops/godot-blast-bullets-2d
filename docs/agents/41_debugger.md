@@ -15,6 +15,13 @@ runs while it is off (`debugger_hears_bullets`, one bool where bullets leave).
 | Writing | `debugger/debug_pen2d.*`, `debugger/node_words2d.hpp` | text in window pixels whatever the camera does; a node is called "Goblin/Hurtbox": its scene, then its part |
 | What happened | `factory/bullet_factory2d_debugger.cpp` | `debugger_mark(...)` for a touch, `debug_bullet_leaves(...)` at every disable (its cause is the event log's: a new cause needs a row in `WORDS`) |
 
+- Hint for a missing `warm_up` (debug builds only, `#ifdef DEBUG_ENABLED`): every
+  place that starts drawing with a material calls
+  `BulletFactory2D::debugger_first_draw(material, how, named)`; a new one must, too.
+  `DrawWarmUp2D::has_prepared` says what was made ready. The node times the whole
+  frame, from its own step to the next one. Left out: Godot's own shaders, statuses
+  on characters, and effects whose resources were gone before the debugger opened
+  (they count as new).
 - A new place where bullets touch something calls `mark_touch` / `clash_mark`
   after the count and before the signal (a handler may free everything).
 - With physics interpolation the sprites glide up to one tick behind the
