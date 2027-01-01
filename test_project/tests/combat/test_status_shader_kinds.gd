@@ -95,3 +95,15 @@ func test_the_shader_grows_with_what_is_announced() -> void:
 	await idle(2)
 	assert_has(_kinds(_shader(frozen)), BulletStatus2D.SURFACE_SAND)
 	expect_no_errors()
+
+
+func test_picture_layers_use_a_bounded_count_from_the_vertex_stage() -> void:
+	# SwiftShader GLES 4.0.0.1 reads even a single int uniform incorrectly in
+	# fragment(). Using it as the loop bound crashed the renderer on an empty draw.
+	var code := (await _painted(_body(), [_status(BulletStatus2D.SURFACE_TINT)])).code
+	assert_string_contains(code, "varying flat int bb_total;")
+	assert_string_contains(code.get_slice("void fragment()", 0), "bb_total = min(bb_count, BB_LAYERS);")
+	var fragment := code.get_slice("void fragment()", 1)
+	assert_string_contains(fragment, "k < bb_total")
+	assert_false("bb_count" in fragment)
+	expect_no_errors()

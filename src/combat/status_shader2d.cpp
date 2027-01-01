@@ -448,8 +448,13 @@ float bb_weight(int what, BbSpot at, float strength) {
 )glsl";
 
 const char *const ON_PICTURE = R"glsl(
+// SwiftShader GLES 4.0.0.1 misreads even a zero count in fragment(),
+// sending the loop past the layer arrays. Read and bound it once per vertex.
+varying flat int bb_total;
+
 void vertex() {
 	bb_px = VERTEX;
+	bb_total = min(bb_count, BB_LAYERS);
 }
 
 void fragment() {
@@ -474,7 +479,7 @@ const char *const LAYERS = R"glsl(	float solid = texture(TEXTURE, UV).a;
 		empty += 1.0 - texture(TEXTURE, region.xy + clamp(near, 0.0, 1.0) * span).a * inside.x * inside.y;
 	}
 	float edge = smoothstep(0.05, 0.6, empty / 8.0) * solid;
-	for (int k = 0; k < bb_count; k++) {
+	for (int k = 0; k < bb_total; k++) {
 		int what = bb_what[k];
 		BbSpot at = bb_spot_of(bb_first[k], bb_second[k], bb_state[k], bb_px, uv, edge, color.rgb);
 		vec4 painted;
