@@ -85,7 +85,7 @@ inspector property (declaration, checked setter, bind: §36). `*_bindings.cpp` =
 Other topics: sound `21_sound`; time scale, despawn bounds, randomization, pickups `22_world_controls`; flocking
 `23_flocking`; splitting `24_splitting`; emitter bullets `28_emitter_bullets`; live edits, colors, lifetimes, interpolation,
 shot timing `29_runtime_control`; clashes, hit-stop, `apply_settings` `33_clashes_hitstop_settings`; `34_collision_culling`;
-showcase `32_showcase`.
+showcase `32_showcase`; Godot settings and first draws `44_godot_settings`.
 
 | You are about to | Read first |
 |---|---|
