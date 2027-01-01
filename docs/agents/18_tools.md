@@ -51,6 +51,9 @@
   in an off-screen window and finds flicker, jumps, stutter, flashes, black / magenta areas, cut text, frames over 25 ms
   and growth by itself (`report.txt`, `sheet.png` with the three frames around a hit). `--self-test` = planted faults.
   A hit is a question: teleports and blinking are meant.
+- `showcase/refresh_rates.py [scenes] [--rates 60,30,144,1000] [--speed 3] [--no-interpolation]` (30 s): every example must be the
+  same fight, tick by tick, at every refresh rate. DIFFERENT = something of the game runs per picture (`_process`, a Timer or
+  a Tween without its physics mode: what decides a fight belongs into the physics step). CHANCE = a pattern without a seed.
 - Verification: `run_tests.py`, `run_release_tests.py` (builds template_release, swaps it in for the
   installed debug library, runs the suites, always restores it; restores compile_commands.json),
   `lint_tests.py`, `api_snapshot.py` (§7.4),

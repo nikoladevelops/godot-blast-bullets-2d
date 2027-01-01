@@ -170,7 +170,7 @@ func _note(worst: Dictionary, what: String, off: float) -> void:
 	worst[what] = maxf(worst.get(what, 0.0), off)
 
 
-func test_everything_is_drawn_between_its_last_two_ticks(ticks: int = use_parameters([25, 36, 48, 60, 97])) -> void:
+func test_everything_is_drawn_between_its_last_two_ticks(ticks: int = use_parameters([4, 7, 11, 25, 36, 48, 60, 97])) -> void:
 	_names.clear()
 	make_wall(Vector2(500, 300), Vector2(40, 4000), 8)
 	_path = Path2D.new()
@@ -264,3 +264,36 @@ func test_a_wrong_index_is_refused() -> void:
 	var v := quick_volley(2)
 	assert_eq(v.get_bullet_drawn_transform(2), Transform2D(), "nothing there")
 	expect_error("get_bullet_drawn_transform")
+
+
+## Seven pictures to a tick, and a bullet that is born between two ticks, also
+## in a volley that flew before: it is never seen where the last one was, waits
+## at its own place for its first tick and then moves exactly as far as Godot's clock between two pictures.
+func test_a_bullet_born_between_two_ticks_starts_at_its_own_place() -> void:
+	Engine.physics_ticks_per_second = 8
+	var data := H.make_volley_data(1, 160.0, 30.0)
+	data.collision_mask = 0
+	var per_tick := 160.0 / 8.0
+	for life in 5:
+		var start := Vector2(50 * life, 30 * life)
+		data.transforms = [Transform2D(0.0, start)] as Array[Transform2D]
+		await idle(3 + life)
+		var v := factory.spawn_volley(data)
+		var before := 0.0
+		var clock := 0.0
+		for i in 20:
+			var now := Engine.get_physics_frames() + Engine.get_physics_interpolation_fraction()
+			var step := (now - clock) * per_tick
+			clock = now
+			var at := v.get_bullet_drawn_transform(0).origin - start
+			assert_almost_eq(at.y, 0.0, 0.01, "life %d, picture %d" % [life, i])
+			if i == 0:
+				assert_almost_eq(at.x, 0.0, 0.01, "life %d starts at its own place" % life)
+			elif before > 0.01:
+				assert_almost_eq(at.x - before, step, 0.05, "life %d, picture %d" % [life, i])
+			else:
+				assert_between(at.x, -0.01, step + 0.05, "life %d, picture %d, its first tick" % [life, i])
+			before = at.x
+			await idle(1)
+		assert_gt(before, 20.0, "life %d flew" % life)
+		factory.clear_active_bullets()
