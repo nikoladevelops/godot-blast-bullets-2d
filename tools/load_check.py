@@ -540,6 +540,12 @@ def print_stuck_app(adb: str) -> None:
     print(f"--- the game did not finish: process {pid or 'is gone'}")
     if pid.isdigit():
         print(run([adb, "shell", "debuggerd", "-b", pid], 120, False)[1])
+    # Why Android ended it (a crash, its memory, a closed activity), and what it did to the app before.
+    print("--- Android's reason")
+    print(run([adb, "shell", "dumpsys", "activity", "exit-info", ANDROID_PACKAGE], 60, False)[1][-1500:])
+    own = [adb, "logcat", "-d", "-v", "time", "-b", "main,system,events,crash"]
+    lines = run(own, 60, False)[1].splitlines()
+    print("\n".join(x for x in lines if ANDROID_PACKAGE in x or "odot" in x or "lowmemorykiller" in x or "lmkd" in x)[-12000:])
     print("--- the last lines of the whole log")
     print(run([adb, "logcat", "-d", "-v", "time", "-t", "250"], 60, False)[1])
 
