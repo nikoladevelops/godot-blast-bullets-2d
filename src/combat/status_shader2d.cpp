@@ -147,11 +147,11 @@ vec3 bb_cells(vec2 at, float moves) {
 			float roll = bb_dice(vec2(cell.x + other.x, mod(cell.y + other.y, BB_ROWS)));
 			float turn = 6.2831853 * roll + moves;
 			float far = length(other + 0.5 + 0.38 * vec2(cos(turn), sin(turn * 1.7 + roll)) - inside);
-			if (far < found.x) {
-				found = vec3(far, found.x, roll);
-			} else if (far < found.y) {
-				found.y = far;
-			}
+			// Keep the first winner on a tie. Avoid two branches per neighbour
+			// when a driver inlines and unrolls this search into five surfaces.
+			found.z = far < found.x ? roll : found.z;
+			found.y = min(found.y, max(far, found.x));
+			found.x = min(found.x, far);
 		}
 	}
 	return found;

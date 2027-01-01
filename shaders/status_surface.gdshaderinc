@@ -100,11 +100,11 @@ vec3 bb_cells(vec2 bb_l_at, float bb_l_moves) {
 			float bb_l_roll = bb_dice(vec2(bb_l_cell.x + bb_l_other.x, mod(bb_l_cell.y + bb_l_other.y, BB_ROWS)));
 			float bb_l_turn = 6.2831853 * bb_l_roll + bb_l_moves;
 			float bb_l_far = length(bb_l_other + 0.5 + 0.38 * vec2(cos(bb_l_turn), sin(bb_l_turn * 1.7 + bb_l_roll)) - bb_l_inside);
-			if (bb_l_far < bb_l_found.x) {
-				bb_l_found = vec3(bb_l_far, bb_l_found.x, bb_l_roll);
-			} else if (bb_l_far < bb_l_found.y) {
-				bb_l_found.y = bb_l_far;
-			}
+			// Keep the first winner on a tie. Avoid two branches per neighbour
+			// when a driver inlines and unrolls this search into five surfaces.
+			bb_l_found.z = bb_l_far < bb_l_found.x ? bb_l_roll : bb_l_found.z;
+			bb_l_found.y = min(bb_l_found.y, max(bb_l_far, bb_l_found.x));
+			bb_l_found.x = min(bb_l_found.x, bb_l_far);
 		}
 	}
 	return bb_l_found;
