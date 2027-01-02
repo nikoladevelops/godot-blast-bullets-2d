@@ -217,3 +217,44 @@ project's `.so`). For quick numeric comparisons load two
   compressed), and over eight scenes, four rounds each in Chromium, no difference beyond the
   noise of 5 %. `-msimd128` (Godot's own templates use it) brought nothing measurable either, so
   it stays off.
+
+### 15.4 Where four cores would help (2027-01-02)
+
+On the Ryzen 7 8840HS, Godot 4.8 headless debug, none of these jobs justified
+a worker pass. Times are ms per frame. The last column estimates the **whole
+frame** with perfect division of the math across four cores and one dispatch
+per frame, even where the work is spread across many volleys.
+
+| Scenario | Frame p50 now | Math estimate | Four cores | Decision |
+|---|---:|---:|---:|---|
+| `spin_10k_interpolated` | 0.571 | 0.228 | 0.415 | Below 0.3 ms |
+| Storm, one laser × 64 bolts | 0.542 | 0.203 | 0.405 | Below 0.3 ms |
+| Storm, 64 lasers × one bolt | 0.573 | 0.208 | 0.432 | Below 0.3 ms even combined |
+| `curvy_lasers_256`, body meshes | 0.895 | 0.267 | 0.710 | Below 0.3 ms even combined |
+| `curvy_graze_300`, body meshes | 1.249 | 0.260 | 1.069 | Below 0.3 ms |
+| `curvy_graze_300`, polyline distances | 1.249 | 0.160 | 1.144 | About 8% of frame saved |
+| `clash_5k_bounce`, pair checks | 1.012 | 0.133 | 0.927 | About 8% saved |
+| `y_sort_volleys_800`, row inputs | 3.870 | 0.286 | 3.671 | About 5% saved |
+
+- Five runs per case at fixed 60 fps, normal warmup and measurement lengths.
+  Storm uses the phone job's 300 px blue bolts sweeping at 40°/s through 90°.
+  Used `perf stat` and sampled user cycles with DWARF stacks at 2800 Hz.
+  Multiply each run's frame p50 by its sample share between first and last
+  observed factory tick or draw, then take the median. These are estimates,
+  including warmup and some bookkeeping, not timed isolated kernels.
+- Count plugin leaves under interpolation, lightning construction and body
+  meshing, including local vector math. Exclude engine calls and draw submission.
+  For graze count `distance_to_polyline2d` alone. Even adding all of
+  `update_graze`'s own instructions gives about 0.295 ms. Clash counts
+  `meet_groups` and `meet_close` including some contact work. The 0.461 ms
+  inclusive `meet_bodies` also builds and traverses the grid. Row inputs
+  count `add_mesh`, `add` and finite checks, including writes. Even counting
+  shared row lookup and all other plugin leaves there (0.411 ms total) saves
+  under 8% of the frame.
+- Four-core estimate = frame − 0.75 × math + 0.015 ms. In a separate build
+  timing 3,000 rounds of `ParallelWork2D::run` with three helpers and 400 µs
+  between rounds, empty dispatch took 4/12/39 µs (p50/p95/p99). Forcing the
+  first four pieces to meet at a barrier (2 ms timeout) took 15/754/1671 µs.
+  This measures participation plus synchronization. Production never waits
+  for helpers to start. The table models median participation, not tail gains.
+  Recheck on the target device before extrapolating these laptop results.
