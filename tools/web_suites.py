@@ -24,7 +24,7 @@ UNSUPPORTED = {
 }
 
 
-def build(work):
+def build(work, on):
     godot = load_check.godot_binary(None)
     with tempfile.TemporaryDirectory(dir=work) as scratch:
         addon = load_check.addon_from_build(ROOT / "bin", Path(scratch))
@@ -54,7 +54,7 @@ def build(work):
                                                    'include_filter="*.txt"\nscript_export_mode=0'))
     if not load_check.import_project(godot, project, False):
         raise SystemExit("import failed")
-    out = load_check.export(godot, project, device_check.PRESETS["web"], False, False, dict(os.environ),
+    out = load_check.export(godot, project, device_check.PRESETS[on], False, False, dict(os.environ),
                             load_check.OTHER_PLATFORM_ONLY)
     if not out:
         raise SystemExit("export failed")
@@ -111,6 +111,7 @@ def run_slice(page, files, chrome, limit, log):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
+    parser.add_argument("--on", choices=("web", "web_threads"), default="web", help="without or with thread support")
     parser.add_argument("--chrome", default=os.environ.get("CHROME", "chromium"))
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--size", type=int, default=20)
@@ -138,7 +139,7 @@ def main():
     if not args.resume and any(work.glob("[0-9][0-9][0-9].jsonl")):
         parser.error("use a fresh work folder or --resume")
     if not args.reuse:
-        build(work)
+        build(work, args.on)
     page = work / (work / "page.txt").read_text()
     original = page.with_suffix(".orig")
     if not args.reuse:
