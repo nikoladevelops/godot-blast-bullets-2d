@@ -160,6 +160,9 @@ project's `.so`). For quick numeric comparisons load two
   child volleys) ticks ~1.7 ms, about 1 us per volley per tick on top of the
   per-bullet cost; a few big volleys (`volley_10k_flight`) are far cheaper
   per bullet. `colors_10k_flight` (stride 12) ticks like `volley_10k_flight`.
+- In `emitter_storm`, one direction load took 19% of `move_bullets` samples. Prefetching seven arrays
+  two volleys ahead saved only 2.6% of frame p50 (1.272 to 1.239 ms, best of five alternating runs).
+  Frame p95 rose from 1.519 to 1.563 ms. We dropped the change because it missed the 8% target.
 - Animated bullets (`volley_10k_animated`: 100 volleys x 100, 8 frames @ 12 fps,
   20 volleys flipping per tick): tick p50 ~0.126 ms vs 0.123 ms for an identical
   100x100 static control (+0.003 ms, ~2.4% of tick) and 0.101 ms for
