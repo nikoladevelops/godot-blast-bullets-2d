@@ -145,7 +145,7 @@ The release download contains prebuilt libraries for every platform Godot export
 | Linux | x86_64, x86_32, ARM64, ARM32 |
 | Android | ARM64, ARM32, x86_64, x86_32 |
 | iOS | ARM64 |
-| Web | WebAssembly, with or without threads |
+| Web | WebAssembly, [with or without threads](docs/web.md) |
 
 BlastBullets2D 5.0.0 targets the Godot 4.8 API. The [Tests workflow](.github/workflows/tests.yml) builds debug and release libraries and runs exported games on Linux, Windows, macOS, Web, Android emulators and the iOS Simulator. Xcode also links the iOS device app. The runtime check verifies hits, damage, firing patterns, signals, pool reuse and resource loading. With a renderer it samples the bullet and a neighboring pixel. Headless runs report the drawing check as skipped.
 
@@ -166,19 +166,23 @@ Every feature that draws something was drawn at the same moment in each renderer
 
 The blending with HDR 2D is Godot's own: plain sprites change the same way. So decide on HDR 2D before you tune colors. The times are from a Radeon 780M (a laptop's built-in graphics) and only compare the renderers with each other.
 
-**Which one?** For the web there is only Compatibility. For phones start with Compatibility, too, if old devices matter, else Mobile; on desktops all three do, Forward+ or Mobile if you want glow.
+**Which one?** The web uses Compatibility. On phones start with Compatibility too. On a Redmi Note 14 Pro 4G (Mali-G57 MC2), Compatibility was faster in 60 of 63 valid scenes. Median frame rates were about 120 FPS with Compatibility and 60 with Mobile. Try Mobile if you need glow or HDR 2D and measure on your phone. On desktops all three work. Choose Forward+ or Mobile for glow.
+
+The phone comparison used the same library (`b8b868f2`) for both renderers. The latest [Compatibility results](test_project/benchmarks/devices/android-gl.md) use a newer build than the [Mobile results](test_project/benchmarks/devices/android-vk.md).
 
 The same pages and a run with 2,000 bullets, in exported games with the release library (`python3 tools/device_check.py`):
 
 | Device | Renderer | Pictures | 2,000 bullets, plain / Fireball look |
 |---|---|---|---|
 | Web, headless Chromium on the Radeon, with and without threads | Compatibility | like Compatibility on the desktop (compared without threads) | 60 / 60 frames per second |
+| Redmi Note 14 Pro 4G, Android 16, 2400×1080 at 120 Hz | Compatibility | like Compatibility on the desktop | 8.3 / 13.3 ms per frame |
+| The same phone | Mobile (Vulkan) | like Mobile on the desktop | 8.5 / 21.6 ms per frame |
 | Android 15 emulator, x86_64, screens of 800x480, 1280x720 and 2400x1080 at 240 to 420 dpi | Compatibility | like Compatibility on the desktop | 60 / 60 |
 | The same emulator, 1280x720 | Mobile (Vulkan) | like Mobile on the desktop (drawn with the emulator's software driver) | 60 / 60 |
 | Windows x86_64 game, run by Wine on Linux with the Radeon | Compatibility | like Compatibility on the desktop | 0.3 / 0.8 ms per frame |
 | The same game | Forward+ (Vulkan) | like Forward+ on the desktop, pixel by pixel | 1 / 1 ms per frame |
 
-A finger moves a player that follows the mouse exactly there, at every screen size. The emulator uses the computer's processor and graphics card: a real phone is slower, so measure on yours. Wine shows that the Windows game draws the same, not what the Windows drivers do. Windows itself, iPhones, real phones and graphics cards of other makers are not part of this comparison yet.
+A finger moves a player that follows the mouse exactly there, at every screen size. The emulator uses the computer's processor and graphics card: a real phone is slower, so measure on yours. Wine shows that the Windows game draws the same, not what the Windows drivers do. We tested one real Android phone. We did not test Windows itself, iPhones or desktop graphics cards from other makers in this comparison.
 
 ## Learn from the examples
 
@@ -1085,7 +1089,7 @@ No C++ at all: the plugin ships prebuilt and adds ordinary nodes and resources t
 <details>
 <summary><b>Does it work on mobile, the web and consoles?</b></summary>
 
-Windows, macOS, Linux, Android, iOS and Web builds are in every release ([Runs everywhere](#runs-everywhere)). Consoles need Godot's console ports, which are licensed separately; the plugin is plain portable C++ and can be compiled for them from source.
+Windows, macOS, Linux, Android, iOS and Web builds are in every release ([Runs everywhere](#runs-everywhere)). See [On the web](docs/web.md) for export settings and hosting. Consoles need Godot's console ports, which are licensed separately; the plugin is plain portable C++ and can be compiled for them from source.
 </details>
 
 <details>

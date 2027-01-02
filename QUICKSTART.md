@@ -161,6 +161,7 @@ $Boss.emitter_enabled = true                             # timing: $Boss.emitter
 - Turn on the project setting *Physics → Common → Physics Interpolation* for smooth bullets on 120 Hz+ screens: the factory's `physics_interpolation` follows it by default.
 - Watch the numbers with `factory.get_frame_stats()` or `register_performance_monitors`, and see the shapes with the factory's debugger (`is_debugger_enabled`).
 - For a phone game read [On phones](docs/phones.md): preparing the first shot, drawing fewer particles with `look_detail`, and measurements from a real phone.
+- For a browser game read [On the web](docs/web.md) for export settings, hosting and when to try threads.
 - The per-call bullet limit defaults to 20,000 and mainly catches typos. Raise it with the project setting `blastbullets2d/patterns/max_bullets_per_pattern` or `BulletPatterns2D.set_max_bullets_per_pattern(n)`, but know the cost: one volley is one physics area with a shape per bullet, and tens of thousands of tightly packed shapes make Godot's broadphase hitch for seconds and can abort the game. For bigger barrages fire several volleys of a few thousand bullets (several spawners, or `burst_count`).
 
 ## 4. Gotchas that bite first-timers
