@@ -15,7 +15,7 @@ import os
 import platform
 import re
 import shutil
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Mapping
 from typing import Any
 
 from tools.config_manager import config
@@ -98,12 +98,14 @@ def verify_godot_cpp_submodule() -> None:
         initialize_current_submodule_version()
     from SCons.Script import ARGUMENTS  # only there while scons runs
 
-    renew_bindings_of_other_width(ARGUMENTS)
+    fit_bindings_to_target(ARGUMENTS)
 
 
-# Godot's text on a 64-bit target is 8 bytes, on a 32-bit one (web, arm32, x86_32) 4:
-# godot-cpp writes such sizes into the headers it generates.
-GENERATED_STRING = Path(__file__).resolve().parent.parent / "godot-cpp/gen/include/godot_cpp/variant/string.hpp"
+# godot-cpp writes the sizes of the target into the headers it generates: a text is 8 bytes on a
+# 64-bit target, 4 on a 32-bit one (web, arm32, x86_32). It has one folder for them, godot-cpp/gen,
+# and keeps it for the next build, whatever that is for.
+GODOT_CPP = Path(__file__).resolve().parent.parent / "godot-cpp"
+ASIDE = Path(__file__).resolve().parent.parent / "gen"
 
 
 def target_bits(arguments: Mapping[str, str]) -> int:
@@ -114,15 +116,41 @@ def target_bits(arguments: Mapping[str, str]) -> int:
     return 32 if "32" in (arch or platform.machine().replace("i686", "x86_32").replace("i386", "x86_32")) else 64
 
 
-def renew_bindings_of_other_width(arguments: MutableMapping[str, str], header: Path = GENERATED_STRING) -> bool:
-    """godot-cpp keeps the headers it generated when the next build is for another width: a web
-    library built after a Linux one in the same folder then steps 8 bytes through lists whose
-    texts are 4 apart, and crashes ("memory access out of bounds"). Asks for new ones then."""
-    found = re.search(r"STRING_SIZE = (\d+)", header.read_text(encoding="utf-8")) if header.is_file() else None
-    if found is None or int(found[1]) * 8 == target_bits(arguments):
+def generated_for(gen: Path) -> tuple[int, str]:
+    """The width and the Godot version ("4.8") a folder of generated bindings is for; (0, "") = none."""
+    try:
+        size = re.search(r"STRING_SIZE = (\d+)", (gen / "include/godot_cpp/variant/string.hpp").read_text(encoding="utf-8"))
+        text = (gen / "include/godot_cpp/core/version.hpp").read_text(encoding="utf-8")
+    except OSError:
+        return 0, ""
+    version = re.findall(r"GODOT_VERSION_(?:MAJOR|MINOR) (\d+)", text)
+    return (int(size[1]) * 8 if size else 0), ".".join(version)
+
+
+def fit_bindings_to_target(arguments: Mapping[str, str], godot_cpp: Path = GODOT_CPP, aside: Path = ASIDE) -> bool:
+    """Puts bindings generated for another width aside, with the objects built from them, and the
+    ones for this width back. None there, or older than godot-cpp: it generates them.
+
+    Without this a web library built after a Linux one in the same folder steps 8 bytes through
+    lists whose texts are 4 apart, and crashes ("memory access out of bounds")."""
+    gen = godot_cpp / "gen"
+    bits, wanted = generated_for(gen)[0], target_bits(arguments)
+    if bits in (0, wanted):
         return False
-    print(f"The generated godot-cpp headers are for {int(found[1]) * 8} bit: generating them again.")
-    arguments["generate_bindings"] = "yes"
+    aside.mkdir(parents=True, exist_ok=True)
+    away, back = aside / f"godot-cpp-{bits}", aside / f"godot-cpp-{wanted}"
+    shutil.rmtree(away, ignore_errors=True)
+    gen.rename(away)
+    sources = [godot_cpp / "binding_generator.py", godot_cpp / "make_interface_header.py", *godot_cpp.glob("gdextension/*.json")]
+    newest = max((f.stat().st_mtime for f in sources if f.is_file()), default=0.0)
+    made = back / "include/godot_cpp/variant/string.hpp"
+    version = arguments.get("api_version", "")
+    if generated_for(back) == (wanted, version or generated_for(back)[1]) and made.stat().st_mtime >= newest:
+        back.rename(gen)
+        print(f"godot-cpp's bindings: {bits} bit put aside, {wanted} bit back.")
+    else:
+        shutil.rmtree(back, ignore_errors=True)
+        print(f"godot-cpp's bindings: {bits} bit put aside, {wanted} bit will be generated.")
     return True
 
 
