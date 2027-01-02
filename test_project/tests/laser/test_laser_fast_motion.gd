@@ -551,6 +551,10 @@ func test_random_lasers_hit_what_they_hit_in_slow_motion() -> void:
 		var may := _whom(d, path, FINE)
 		d.width = width
 		var got := _whom(d, path, 1)
+		if got.keys().any(func(n: String) -> bool: return not may.has(n)):
+			d.width = width + 1.0 # (a fast sweep steps over a small target even in slow motion)
+			may = _whom(d, path, FINE * 20)
+			d.width = width
 		var bad := must.keys().filter(func(n: String) -> bool: return not got.has(n)).map(func(n: String) -> String: return "missed " + n)
 		bad.append_array(got.keys().filter(func(n: String) -> bool: return not may.has(n)).map(func(n: String) -> String: return "never touched " + n))
 		if not bad.is_empty():

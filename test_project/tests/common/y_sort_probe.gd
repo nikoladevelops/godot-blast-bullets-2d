@@ -68,15 +68,16 @@ func problems(volleys: Array, step := 8.0) -> Array:
 	for w: Array in want:
 		var pose: Transform2D = w[0]
 		var tolerance := 0.01 + pose.origin.length() * 1e-5
+		var height := height_of(pose.origin) + float(w[1])
 		var found := -1
 		for k in got.size():
 			if (got[k][0] as Transform2D).origin.distance_to(pose.origin) < tolerance:
 				found = k
-				break
+				if fits(got[k][1], height, step):
+					break # (two bullets on one spot may sit in different rows)
 		if found < 0:
 			out.append("nobody draws the bullet at %s" % pose.origin)
 			continue
-		var height := height_of(pose.origin) + float(w[1])
 		if not fits(got[found][1], height, step):
 			out.append("a bullet sorted at %.2f is in the row of %.2f" % [height, got[found][1]])
 		got.remove_at(found)
