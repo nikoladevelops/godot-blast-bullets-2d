@@ -147,3 +147,24 @@ func test_node_scale_scales_every_pattern(src: int = use_parameters(range(Bullet
 	assert_lt(worst, 0.01, "source %d: node scale 2 places like pattern_scale 2 (worst %.3f px)" % [src, worst])
 	assert_lt(worst_size, 0.001, "source %d: and sizes the bullets alike" % src)
 
+
+
+## How the bullets of a hand-made list face: as stored, out of and into the
+## spawner, turned a quarter either way, and the extra angle on top.
+func test_a_hand_made_list_faces_as_told() -> void:
+	var sp := make_spawner(H.make_volley_data(1, 0.0, 30.0), BulletSpawner2D.PATTERN_FROM_HELPER_CUSTOM, 1)
+	sp.position = Vector2(300, 200)
+	sp.helper_custom_transforms = [Transform2D(0.3, Vector2(50, 0)), Transform2D(-1.0, Vector2(0, 80)), Transform2D(2.0, Vector2(-40, -40))]
+	for extra: float in [0.0, 25.0]:
+		sp.helper_custom_facing_offset_deg = extra
+		for facing in 5:
+			sp.helper_custom_facing = facing
+			assert_true(sp.shoot_once())
+			var volley: BulletVolley2D = sp.get_live_volleys()[-1]
+			for i in 3:
+				var stored: Transform2D = sp.helper_custom_transforms[i]
+				var out := stored.origin.angle()
+				var want: float = [stored.get_rotation(), out, out + PI, stored.get_rotation() + PI * 0.5, stored.get_rotation() - PI * 0.5][facing] + deg_to_rad(extra)
+				var got: Transform2D = volley.get_bullet_transform(i)
+				assert_almost_eq(wrapf(got.get_rotation() - want, -PI, PI), 0.0, 1e-4, "facing %d, +%.0f, bullet %d" % [facing, extra, i])
+				assert_almost_eq(got.origin, sp.position + stored.origin, Vector2(0.01, 0.01), "in its place")
