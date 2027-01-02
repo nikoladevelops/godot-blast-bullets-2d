@@ -1259,55 +1259,35 @@ void BulletVolley2D::set_up_movement_data(const TypedArray<BulletSpeedData2D> &n
 	// below). With the tile checkbox, short arrays wrap (i % size).
 	const bool exact_speed = (speed_data_size == amount_bullets);
 	const bool tiled_speed = tile_short_arrays && speed_data_size > 0 && !exact_speed;
-	Ref<BulletSpeedData2D> fallback_data;
-
-	if (!exact_speed) {
-		if (tiled_speed && speed_data_size > 0) {
-			fallback_data = new_speed_data[0];
-		}
-		if (speed_data_size != 0 && speed_data_size < amount_bullets && !tile_short_arrays) {
-			WarnOnce2D::warn(warn_data_id, 5u, speed_data_size, amount_bullets, "BulletVolley2D: all_bullet_speed_data size (" + String::num_int64(speed_data_size) + ") != bullets (" + String::num_int64(amount_bullets) + "); uncovered bullets fall back to shared/default" + String(" (check tile_all_bullet_speed_data to wrap, or provide one entry per bullet)."));
-		}
-
-		// In case no speed data was provided at all, create a default one (everything set to 0 by default)
-		if (fallback_data.is_null()) {
-			fallback_data.instantiate();
-		}
+	if (speed_data_size > 0 && speed_data_size < amount_bullets && !tile_short_arrays) {
+		WarnOnce2D::warn(warn_data_id, 5u, speed_data_size, amount_bullets, "BulletVolley2D: all_bullet_speed_data size (" + String::num_int64(speed_data_size) + ") != bullets (" + String::num_int64(amount_bullets) + "); uncovered bullets fall back to shared/default" + String(" (check tile_all_bullet_speed_data to wrap, or provide one entry per bullet)."));
 	}
 
 	for (int i = 0; i < amount_bullets; ++i) {
 		const real_t rot = all_cached_shape_transforms[i].get_rotation();
 
-		Ref<BulletSpeedData2D> data = fallback_data;
-		// True only when this slot reads an entry the USER authored (exact,
-		// tiled, or in-range short array). A synthesized default below is not
-		// a user intent, so it must not claim presence - otherwise a volley
-		// with no per-bullet speed data at all would freeze permanently
-		// instead of picking up shared speed.
-		bool user_authored_entry = false;
-
-		if (exact_speed) {
-			data = new_speed_data[i];
-			user_authored_entry = true;
-		} else if (tiled_speed && speed_data_size > 0) {
-			data = new_speed_data[i % speed_data_size];
-			user_authored_entry = true;
-		} else if (i >= 0 && i < speed_data_size) {
-			data = new_speed_data[i];
-			user_authored_entry = true;
+		// TypedArray<BulletSpeedData2D> enforces the class on insertion
+		// and owns the Ref. Borrow only until the three numbers are copied,
+		// before any error reporting can run. Null slots remain gaps.
+		const BulletSpeedData2D *data = nullptr;
+		if (i < speed_data_size || tiled_speed) {
+			const Variant &entry = new_speed_data[i < speed_data_size ? i : i % speed_data_size];
+			if (entry.get_type() == Variant::OBJECT) {
+				data = static_cast<const BulletSpeedData2D *>(static_cast<Object *>(entry));
+			}
 		}
 
 		// Extract values with null safety
 		real_t s = 0.0, m = 0.0, acc = 0.0;
 
-		if (data.is_valid()) {
+		if (data != nullptr) {
 			s = data->speed;
 			m = data->max_speed;
 			acc = data->acceleration;
 		}
 
 		// Non-finite values would poison the tick path, so fail open to zeros like a missing entry.
-		bool valid_entry = user_authored_entry && data.is_valid();
+		bool valid_entry = data != nullptr;
 		if (!Math::is_finite(s) || !Math::is_finite(m) || !Math::is_finite(acc)) {
 			UtilityFunctions::push_error("BulletVolley2D movement data contains NaN/Inf, using zeros for bullet index " + String::num_int64(i) + ".");
 			s = 0.0;

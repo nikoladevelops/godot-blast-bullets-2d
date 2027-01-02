@@ -266,3 +266,25 @@ per frame, even where the work is spread across many volleys.
   pictures to the last pixel and the same ms per frame. Tried and not shipped: every kind of layer in
   one shader 3,750 / 2,780 but 3 % more graphics time, all pictures too 1,550 / 1,370 but 10 % more:
   measure it on a phone first. Godot's own part is 4 ms of processor per shader, ours is 1 to 2 % of it.
+
+### Warm spawn and expiry at 5,000 bullets per frame
+
+Ryzen 7 8840HS, headless debug, fixed 60 Hz. Median of three
+`factory_warm_spawn_5k` runs. Each run has 40 warm-up and 200 measured
+frames. `perf stat` counts the whole process including setup and shutdown.
+The 0.50 ms estimate covers a single cohort (2 MB at 20 GB/s plus two
+40 ns shape calls per bullet). A frame also ticks 18 older volleys.
+
+| Measurement | Estimate | Before | Borrow speed entries |
+|---|---:|---:|---:|
+| Frame p50 / p95 (ms) | 0.50 / — | 3.312 / 4.551 | 2.992 / 4.129 |
+| Script spawn p50 (ms) | — | 1.453 | 1.175 |
+| Instructions / run (billions) | — | 10.732 | 10.096 |
+| Cycles / run (billions) | — | 4.496 | 3.997 |
+| Movement setup cycles / newborn | — | 593 | 308 |
+
+The speed array holds 5,000 distinct resources. Its type check and ownership
+let setup borrow each slot while copying the speed, maximum and acceleration.
+The pool retains no speed references. Main-thread cycle counters around
+individual functions also showed that all 19 shape releases happen at
+shutdown. No shape is recreated on a matching pool hit.
