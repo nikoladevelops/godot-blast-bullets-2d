@@ -253,6 +253,27 @@ def own_user_folder():
     return {"XDG_DATA_HOME": folder}
 
 
+def worker_project(tmp, tests):
+    """Avoid waking a full CPU's worth of physics workers per tiny fight in every parallel Godot."""
+    if not sys.platform.startswith("linux") or len(tests) != 1 or os.path.lexists(os.path.join(PROJECT, "override.cfg")):
+        return PROJECT
+    with open(os.path.join(PROJECT, tests[0]), encoding="utf-8") as handle:
+        if not re.search(r"^## single worker:", handle.read(8000), re.M):
+            return PROJECT
+    # Worker count is read at startup. Keep the override private to this process,
+    # leaving other suites, the editor and sanitizer configurations alone.
+    view = os.path.join(tmp, "project")
+    try:
+        os.mkdir(view)
+        for name in os.listdir(PROJECT):
+            os.symlink(os.path.join(PROJECT, name), os.path.join(view, name))
+        with open(os.path.join(view, "override.cfg"), "x") as f:
+            f.write("[threading]\nworker_pool/max_threads=1\n")
+    except OSError:  # filesystem without symlinks
+        return PROJECT
+    return view
+
+
 def run_godot(godot, tests, timeout, check_leaks, fixed_fps, settings=None):
     """Runs `tests` in one Godot -> (output, exit code or None after a timeout, junit rows or None, seconds)."""
     with tempfile.TemporaryDirectory(prefix="blast_gut_") as tmp:
@@ -267,7 +288,7 @@ def run_godot(godot, tests, timeout, check_leaks, fixed_fps, settings=None):
             cmd += ["--fixed-fps", str(fixed_fps)]
         # No "-d": the local debugger would stop on the first script error
         # and wait for stdin forever (a hang, not a failure).
-        cmd += ["--path", PROJECT, "-s", GUT_CLI, "-gconfig=", "-gtest=" + ",".join(f"res://{t}" for t in tests),
+        cmd += ["--path", worker_project(tmp, tests), "-s", GUT_CLI, "-gconfig=", "-gtest=" + ",".join(f"res://{t}" for t in tests),
                 "-gexit", "-gdisable_colors", f"-gjunit_xml_file={junit}"]
         start = time.monotonic()
         try:

@@ -277,11 +277,17 @@ func _resource(cls: String) -> Resource:
 	return ClassDB.instantiate(cls)
 
 
+static var _node_properties := {}
+
+
 ## Turns a few settings of a resource inside their inspector ranges.
 func _spice(res: Object, how_many := 3) -> void:
+	if _node_properties.is_empty():
+		for p in ClassDB.class_get_property_list(&"Node2D"):
+			_node_properties[String(p.name)] = true
 	var shown := _shown(res)
 	for name in shown.keys(): # the plugin's own: Godot's thread group is no setting of ours
-		if ClassDB.class_get_property_list(&"Node2D").any(func(p): return p.name == name):
+		if _node_properties.has(name):
 			shown.erase(name)
 	for i in how_many:
 		var name: String = pick(shown.keys())
@@ -719,6 +725,10 @@ func _markers(parent: Node2D, n: int, apart: float) -> void:
 		parent.add_child(marker)
 
 
+const OMIT := {"parent": true, "sound": true, "volley": true, "laser": true, "target_id": true,
+	"frame": true, "rebuilds": true, "last_rebuild_usec": true, "epoch": true}
+
+
 ## An object as text that is the same in every run.
 func _plain(x: Variant) -> Variant:
 	if x is Object:
@@ -736,7 +746,7 @@ func _plain(x: Variant) -> Variant:
 	if x is Dictionary:
 		var out := {}
 		for k in x:
-			if not k in ["parent", "sound", "volley", "laser", "target_id", "frame", "rebuilds", "last_rebuild_usec", "epoch"]:
+			if not OMIT.has(k):
 				out[k] = _plain(x[k])
 		return out
 	return x
@@ -746,11 +756,21 @@ func _heard(...args: Array) -> void:
 	_tick.append(str([args.back()] + args.slice(0, -1).map(_plain)))
 
 
+# Only native factories and guns are observed. Their signal lists are fixed per class.
+static var _signals := {}
+
+
 func _listen(o: Object) -> void:
-	for s in o.get_signal_list():
-		if ClassDB.class_has_signal("Node2D", s.name) or s.name == &"script_changed" or s.name == &"property_list_changed":
-			continue
-		o.connect(s.name, _heard.bind(String(s.name)))
+	var cls := o.get_class()
+	if not _signals.has(cls):
+		var names: Array[StringName] = []
+		for s in o.get_signal_list():
+			if ClassDB.class_has_signal("Node2D", s.name) or s.name == &"script_changed" or s.name == &"property_list_changed":
+				continue
+			names.append(s.name)
+		_signals[cls] = names
+	for name in _signals[cls]:
+		o.connect(name, _heard.bind(String(name)))
 
 
 func _fetch(x: Object) -> void:
@@ -760,22 +780,26 @@ func _fetch(x: Object) -> void:
 
 
 func _sample(frame: int) -> void:
-	for v in volleys:
-		if not is_instance_valid(v) or v.is_pooled():
+	var gun_paused: bool = not volleys.is_empty() and is_instance_valid(gun) and gun.get("volley_time_scale") == 0.0
+	for item in volleys:
+		if not is_instance_valid(item) or item.is_pooled():
 			continue
-		var paused: bool = v.time_scale == 0.0 or not v.can_process()
+		var v: BulletVolley2D = item
+		var paused: bool = gun_paused or v.time_scale == 0.0 or not v.can_process()
 		_tick.append([v.z_index, v.modulate, v.get_look() != null])
+		var id := v.get_instance_id()
+		var life := v.get_life_id()
+		var colors := v.is_using_bullet_colors()
 		for i in v.get_amount_bullets():
 			if not v.is_bullet_status_enabled(i):
 				continue
 			var pose: Transform2D = v.get_bullet_transform(i)
 			var velocity: Vector2 = v.get_bullet_velocity(i)
 			_tick.append([i, pose, velocity, v.get_bullet_life_time_left(i)])
-			if v.is_using_bullet_colors():
+			if colors:
 				_tick.append(v.get_bullet_color(i))
-			var key := [v.get_instance_id(), v.get_life_id(), i]
+			var key := [id, life, i]
 			var before: Array = _last.get(key, [Vector2.INF, 0])
-			paused = paused or (is_instance_valid(gun) and gun.get("volley_time_scale") == 0.0)
 			var still: int = before[1] + 1 if pose.origin == before[0] and velocity.length() > 20.0 and not paused else 0
 			_last[key] = [pose.origin, still]
 			if still == 12 and v.get_formation() == null:
@@ -853,7 +877,7 @@ func run(run_seed: int, now: Dictionary, later := {}) -> void:
 		factories[0].despawn_bounds_rect = now["@bounds"]
 		factories[0].despawn_bounds_enabled = true
 	factories[0].is_debugger_enabled = wild
-	await t.idle(1)
+	await t.get_tree().process_frame
 	gun = ClassDB.instantiate(kind)
 	gun.name = "Gun"
 	gun.rotation = 0.4
@@ -881,7 +905,7 @@ func run(run_seed: int, now: Dictionary, later := {}) -> void:
 		if frame == FREED_AT and is_instance_valid(gun):
 			gun.queue_free()
 		_events(frame)
-		await t.physics(1)
+		await t.get_tree().physics_frame
 		world.get_node("Foes").position = Vector2(12.0 * sin(frame * 0.2), 0.7 * frame)
 		_sample(frame)
 		ledger.pull()
@@ -893,7 +917,7 @@ func run(run_seed: int, now: Dictionary, later := {}) -> void:
 				var books: Dictionary = f.debug_assert_no_dangling()
 				if not books.ok:
 					_problem("frame %d: books: %s" % [frame, books.error])
-	await t.idle(1)
+	await t.get_tree().process_frame
 	for p in ledger.problems():
 		_problem("ledger: " + p)
 	ledger.detach()
@@ -901,5 +925,5 @@ func run(run_seed: int, now: Dictionary, later := {}) -> void:
 		f.reset()
 	_read_texts()
 	world.free()
-	await t.idle(1)
+	await t.get_tree().process_frame
 	_read_texts()

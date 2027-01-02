@@ -2,6 +2,7 @@ extends BlastTest
 ## Slice b of the sweep over what plugin nodes inherit from Godot
 ## (common/inherited_settings.gd: rules and knobs).
 ## own process: long
+## single worker: many small physics steps
 
 
 func before_each() -> void:

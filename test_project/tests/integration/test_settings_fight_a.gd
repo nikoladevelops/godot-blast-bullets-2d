@@ -6,6 +6,7 @@ extends BlastTest
 ## Soak with SETTINGS_SEEDS=<turns each> (SETTINGS_FROM=<first turn>), one setting
 ## with SETTINGS_ONLY=<name,...>, SETTINGS_LOG=1 names each fight before it runs.
 ## own process: long
+## single worker: many small physics steps
 
 const PART := 0
 

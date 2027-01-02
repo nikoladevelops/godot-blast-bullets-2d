@@ -195,7 +195,7 @@ func _texts() -> void:
 func _frames(n: int) -> Dictionary:
 	vital = {}
 	for i in n:
-		await t.physics(1)
+		await t.get_tree().physics_frame
 	_texts()
 	return vital
 
@@ -244,7 +244,7 @@ func _fight(c: Array, from_the_start: bool) -> Array:
 	every = []
 	texts = {}
 	_build()
-	await t.idle(1)
+	await t.get_tree().process_frame
 	if not from_the_start:
 		await _frames(SETTLE + WINDOW)
 	var fired: bool = c[0] in FIRED
@@ -267,7 +267,7 @@ func _fight(c: Array, from_the_start: bool) -> Array:
 	if _invisible() > 0:
 		wrong.append("%d in flight show nothing" % _invisible())
 	world.free()
-	await t.idle(1)
+	await t.get_tree().process_frame
 	_texts()
 	for text: String in texts:
 		if not KNOWN.any(func(k): return text.contains(k)):
