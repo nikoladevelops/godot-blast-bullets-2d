@@ -70,6 +70,11 @@ verify_godot_cpp_submodule()
 # Include godot-cpp SConstruct script
 env = SConscript("godot-cpp/SConstruct", {"env": env, "customs": customs})
 
+# Every object carries the name of its build, like the libraries do:
+# .<platform>.<target>.<arch>[.nothreads].os. Built for one target, they stay when
+# the next build is for another: nothing is overwritten, nothing compiled twice.
+env["SHOBJSUFFIX"] = env["suffix"] + env["SHOBJSUFFIX"]
+
 # Extract Environment Options & Source Files
 source_dirs = env['source_dirs'].split(',')
 source_exts = env['source_exts'].split(',')

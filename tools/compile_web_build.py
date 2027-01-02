@@ -29,6 +29,7 @@ from emscripten_versions import (
     installed_emscripten,
     web_toolchain_problem,
 )
+from fast_build import build_cache_dir, cache_limit_bytes, prune_shared_cache, shared_cache_dir
 from paths import PROJECT_ROOT
 
 
@@ -59,6 +60,15 @@ def main() -> int:
         print(problem, file=sys.stderr)
         return 1
 
+    # The shared cache of this computer: what another build of this folder wiped (godot-cpp empties
+    # its gen/ when it generates) or another checkout made already is copied, not compiled.
+    os.environ["PATH"] = env["PATH"]  # the cache has a part per Emscripten version: it asks emcc
+    env.setdefault("PYTHONHASHSEED", "0")  # (see scons_helpers.py)
+    cache = build_cache_dir("web", False)
+    if cache is not None:
+        cache.mkdir(parents=True, exist_ok=True)
+        env["SCONS_CACHE"] = str(cache)
+
     target = "template_debug" if args.debug else "template_release"
     lto = "none"  # doubles the download and is not measurably faster in a browser (docs/agents/15_performance.md)
     for threads in ("yes", "no") if args.threads == "both" else (args.threads,):
@@ -70,6 +80,7 @@ def main() -> int:
             f"api_version={godot_version}",
             f"lto={lto}",
             "precision=single",
+            "--max-drift=-1",  # (see scons_helpers.py)
         ]
         print("Executing: " + " ".join(cmd), flush=True)
         try:
@@ -80,6 +91,9 @@ def main() -> int:
         if code != 0:
             print(f"Web build FAILED (threads={threads}).", file=sys.stderr)
             return code
+    shared = shared_cache_dir()
+    if cache is not None and shared is not None and not os.environ.get("SCONS_CACHE"):
+        prune_shared_cache(shared, cache_limit_bytes())
     print(f"Web build finished: bin/web/ ({target}).")
     return 0
 

@@ -12,8 +12,10 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import os
+import platform
 import re
 import shutil
+from collections.abc import Mapping, MutableMapping
 from typing import Any
 
 from tools.config_manager import config
@@ -94,6 +96,34 @@ def verify_godot_cpp_submodule() -> None:
     if not check_godot_cpp_submodule_initialized():
         print("godot-cpp submodule is not initialized yet.")
         initialize_current_submodule_version()
+    from SCons.Script import ARGUMENTS  # only there while scons runs
+
+    renew_bindings_of_other_width(ARGUMENTS)
+
+
+# Godot's text on a 64-bit target is 8 bytes, on a 32-bit one (web, arm32, x86_32) 4:
+# godot-cpp writes such sizes into the headers it generates.
+GENERATED_STRING = Path(__file__).resolve().parent.parent / "godot-cpp/gen/include/godot_cpp/variant/string.hpp"
+
+
+def target_bits(arguments: Mapping[str, str]) -> int:
+    """32 or 64, from the arguments scons was called with (none: this computer)."""
+    arch = arguments.get("arch", "")
+    if not arch and arguments.get("platform") == "web":
+        arch = "wasm32"
+    return 32 if "32" in (arch or platform.machine().replace("i686", "x86_32").replace("i386", "x86_32")) else 64
+
+
+def renew_bindings_of_other_width(arguments: MutableMapping[str, str], header: Path = GENERATED_STRING) -> bool:
+    """godot-cpp keeps the headers it generated when the next build is for another width: a web
+    library built after a Linux one in the same folder then steps 8 bytes through lists whose
+    texts are 4 apart, and crashes ("memory access out of bounds"). Asks for new ones then."""
+    found = re.search(r"STRING_SIZE = (\d+)", header.read_text(encoding="utf-8")) if header.is_file() else None
+    if found is None or int(found[1]) * 8 == target_bits(arguments):
+        return False
+    print(f"The generated godot-cpp headers are for {int(found[1]) * 8} bit: generating them again.")
+    arguments["generate_bindings"] = "yes"
+    return True
 
 
 def setup_build_environment(env: Any, opts: Any) -> bool:

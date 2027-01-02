@@ -217,3 +217,11 @@
   bullet taken out inside the flush keeps its shape until it ends, so the
   monitor callbacks drop records of disabled bullets. Pinned by
   `integration/test_physics_flush_contract`.
+- **One folder, builds for several targets.** Objects are named after their build
+  (`x.linux.template_debug.x86_64.os`, `x.web.template_release.wasm32.nothreads.os`; `SConstruct`),
+  so they stay when the target changes. godot-cpp's generated headers are not: one `gen/`, with the
+  sizes of the width it was generated for (a text is 8 bytes on 64 bit, 4 on web, arm32, x86_32),
+  kept for the next build whatever its width. A web library built after a Linux one then crashed in
+  the first list of texts ("memory access out of bounds"). `renew_bindings_of_other_width`
+  (`tools/scons_build_helpers.py`) generates them again; what godot-cpp wipes while it does comes
+  back from the shared cache (`tools/fast_build.py`, web builds too).
