@@ -1,8 +1,8 @@
 #include "data/laser_lightning2d.hpp"
 
 #include "core/property_table2d.hpp"
-#include "laser/lightning_arc2d.hpp"
 #include "data/lightning_texture2d.hpp"
+#include "laser/lightning_arc2d.hpp"
 
 #include <iterator>
 

@@ -9,8 +9,8 @@
 
 #include "laser/laser_volley2d.hpp"
 
-#include "core/instance_color2d.hpp"
 #include "core/color_math2d.hpp"
+#include "core/instance_color2d.hpp"
 #include "core/transform_math2d.hpp"
 #include "factory/bullet_factory2d.hpp"
 #include "laser/laser_body_strip2d.hpp"
