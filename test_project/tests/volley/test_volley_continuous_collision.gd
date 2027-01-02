@@ -648,17 +648,163 @@ func test_a_piercing_bullet_hits_exactly_what_lies_on_its_path(seed_value: int =
 	assert_eq("\n".join(wrong), "", "seed %d" % seed_value)
 
 
-func _on_the_way(shape: Shape2D, hitbox: Transform2D, turn: float) -> Array[String]:
+func _on_the_way(shape: Shape2D, hitbox: Transform2D, turn: float, steps := 6200) -> Array[String]:
 	var out: Array[String] = []
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
 	query.collision_mask = 4
 	query.collide_with_areas = true
 	var space := factory.get_world_2d().direct_space_state
-	for step in 6200:
+	for step in steps:
 		query.transform = Transform2D(hitbox.x, hitbox.y, hitbox.origin + Vector2.from_angle(turn) * step * 0.5)
 		for hit in space.intersect_shape(query, 64):
 			var id := str((hit["collider"] as Node).name)
 			if id not in out:
 				out.append(id)
 	return out
+
+
+func _field_shape(rng: RandomNumberGenerator, k: int) -> Shape2D:
+	var a := rng.randf_range(5.0, 15.0)
+	var points := PackedVector2Array([Vector2(-a, -a), Vector2(a, -a), Vector2(-a, a)])
+	match k % 6:
+		0:
+			var polygon := ConvexPolygonShape2D.new()
+			polygon.points = points
+			return polygon
+		1:
+			var edges := ConcavePolygonShape2D.new()
+			edges.segments = PackedVector2Array([points[0], points[1]])
+			return edges
+		2:
+			var segment := SegmentShape2D.new()
+			segment.a = points[1]
+			segment.b = points[2]
+			return segment
+	return _random_shape(rng)
+
+
+func test_group_crosses_transformed_targets(seed_value: int = use_parameters(_seeds())) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var origin := Vector2(200000, 200000) if seed_value % 2 else Vector2.ZERO
+	var targets: Array[Area2D] = []
+	for k in 80 if seed_value % 3 == 0 else 16:
+		var target := Area2D.new()
+		target.name = "Field%d" % k
+		target.collision_layer = 4
+		target.collision_mask = 0
+		var pos := Vector2(80 + k * 10, rng.randf_range(-18, 18))
+		var scale_factor := rng.randf_range(0.6, 1.6)
+		var size := Vector2(scale_factor, scale_factor if (k / 6) % 3 == 0 else 1.0)
+		target.transform = Transform2D(rng.randf() * TAU, size, 0.35 if (k / 6) % 3 == 2 else 0.0, origin + pos)
+		var disabled := CollisionShape2D.new()
+		disabled.shape = H.make_circle_shape(50.0)
+		disabled.disabled = true
+		target.add_child(disabled)
+		var col := CollisionShape2D.new()
+		col.shape = _field_shape(rng, k)
+		target.add_child(col)
+		add(target)
+		targets.append(target)
+	await idle(2)
+	var hits := {}
+	factory.area_entered.connect(func(target, _v, i) -> void:
+		var key := "%s/%d" % [target.name, i]
+		hits[key] = hits.get(key, 0) + 1)
+	var d := H.make_volley_data(30, 60000.0, 5.0)
+	var poses: Array[Transform2D] = []
+	poses.resize(30)
+	poses.fill(Transform2D(0.0, origin))
+	d.transforms = poses
+	d.collision_shape = H.make_circle_shape(5.0)
+	d.set_collision_mask_from_array([3])
+	d.bullet_max_collision_count = 0
+	d.continuous_collision = true
+	_uncap(d)
+	var v := factory.spawn_volley(d)
+	var pose := v.debug_get_bullet_shape_transform(0)
+	var must := _on_the_way(H.make_circle_shape(4.0), pose, 0.0, 2000)
+	var may := _on_the_way(H.make_circle_shape(6.0), pose, 0.0, 2000)
+	for tick in 100:
+		await idle(1)
+		if v.get_bullet_transform(0).origin.x > origin.x + 1000.0:
+			break
+	await idle(2)
+	var wrong: Array[String] = []
+	for t in targets:
+		for i in 30:
+			var key := "%s/%d" % [t.name, i]
+			var got: int = hits.get(key, 0)
+			if got > 1 or (got == 1 and str(t.name) not in may) or (got == 0 and str(t.name) in must):
+				wrong.append("%s got %d pos %s %s" % [key, got, t.position - origin, t.get_child(1).shape.get_class()])
+				break
+	assert_eq(wrong, [], "seed %d" % seed_value)
+
+
+func test_signal_between_volleys_changes_the_next_sweep(edit: String = use_parameters(["move", "resize", "disable", "free"])) -> void:
+	var target := make_area(Vector2(50, 0), Vector2(8, 20))
+	await idle(2)
+	_count_hits()
+	var first := _shot(FAST, true, 0)
+	var d := H.make_still_data(1)
+	var frames := SpriteFrames.new()
+	frames.add_frame("default", ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)))
+	frames.set_animation_speed("default", 120.0)
+	frames.set_animation_loop("default", false)
+	d.sprite_frames = frames
+	var middle := factory.spawn_volley(d)
+	var last := _shot(FAST, true, 0)
+	var during := []
+	middle.sprite_animation_finished.connect(func(_v) -> void:
+		during.append([first.get_bullet_transform(0).origin.x, last.get_bullet_transform(0).origin.x])
+		var col := target.get_child(0) as CollisionShape2D
+		match edit:
+			"move":
+				target.position.x = 80
+				target.force_update_transform()
+			"resize": (col.shape as RectangleShape2D).size.x = 48
+			"disable": col.disabled = true
+			"free": target.free()
+		var query := PhysicsPointQueryParameters2D.new()
+		query.position = Vector2(50, 0)
+		query.collision_mask = 4
+		query.collide_with_areas = true
+		assert_eq(factory.get_world_2d().direct_space_state.intersect_point(query).size(), 1 if edit == "resize" else 0, "fresh query")
+		)
+	step_factory()
+	assert_eq(during.size(), 1, str(during))
+	if during.size() == 1:
+		assert_almost_eq(during[0][0], 42.0, 1.0)
+		assert_eq(during[0][1], 0.0)
+	assert_almost_eq(first.get_bullet_transform(0).origin.x, 42.0, 1.0, str(during))
+	var expected := 72.0 if edit == "move" else (22.0 if edit == "resize" else 100.0)
+	assert_almost_eq(last.get_bullet_transform(0).origin.x, expected, 1.0, str(during))
+
+
+## A hit on the vertical edge confirms the box for the upper lane only.
+## The lower lane reaches the slope much later despite sharing the same box.
+func test_confirmed_hit_does_not_fill_a_polygons_empty_corner() -> void:
+	var target := make_area(Vector2.ZERO)
+	target.scale = Vector2(10, 10)
+	var polygon := ConvexPolygonShape2D.new()
+	polygon.points = PackedVector2Array([Vector2(20, -40), Vector2(90, -40), Vector2(90, 40), Vector2(20, 0)])
+	(target.get_child(0) as CollisionShape2D).shape = polygon
+	await idle(2)
+	_count_hits()
+	var d := H.make_volley_data(30, 60000.0, 5.0)
+	var poses: Array[Transform2D] = []
+	for i in 30:
+		poses.append(Transform2D(0.0, Vector2(0, -200 if i % 2 == 0 else 200)))
+	d.transforms = poses
+	d.collision_shape = H.make_circle_shape(40.0)
+	d.set_collision_mask_from_array([3])
+	d.continuous_collision = true
+	_uncap(d)
+	var v := factory.spawn_volley(d)
+	step_factory()
+	for i in 30:
+		# At y = 200 the slope crosses x = 550. Offset by the radius
+		# along its normal, then project back onto the horizontal line.
+		var x := 160.0 if i % 2 == 0 else 550.0 - 40.0 * Vector2(70, 40).length() / 40.0
+		assert_almost_eq(v.get_bullet_transform(i).origin.x, x, 0.5, "bullet %d" % i)

@@ -561,3 +561,55 @@ func test_no_setting_draws_a_broken_vertex() -> void:
 		step_factory(1, DT)
 	expect_errors_containing("LaserLightning2D: ", get_errors().size()) # refused knobs
 	assert_eq("\n".join(problems.slice(0, 12)), "", "every vertex, color and index is sound")
+
+
+func test_flare_count_tracks_pierces_and_pool_reuse() -> void:
+	# Isolate canvas statistics from the test UI. HDR always uses triangles.
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(512, 128)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.use_hdr_2d = false
+	add(viewport)
+	factory.reparent(viewport)
+	var targets: Array[Area2D] = []
+	for k in 38:
+		var target := make_area(Vector2(30 + k * 9, 0), Vector2(4, 20))
+		target.reparent(viewport)
+		targets.append(target)
+	await idle(2)
+	var s := _plain_arc()
+	s.flare_scale = 1.0
+	var d := _data(s)
+	d.max_hits_per_beam = 48
+	var l := _fire(d)
+	var base := -1
+	var per_flare := 0
+	var counts := [11, 12, 40, 12, 11, 40, 40]
+	for i in counts.size():
+		var count: int = counts[i]
+		if i == counts.size() - 1:
+			s.material = CanvasItemMaterial.new()
+		for k in targets.size():
+			targets[k].position.y = 0 if k < count - 2 else 200
+		await idle(3)
+		assert_eq(l.get_pierced_targets(0).size(), count - 2)
+		var glow := l.debug_get_lightning(1.0)["glow"] as Dictionary
+		var triangles: int = glow["indices"].size() / 3
+		var drawn := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
+		if base == -1:
+			per_flare = triangles / 11
+			assert_gt(per_flare, 0)
+			base = drawn - triangles
+		assert_eq(triangles, count * per_flare)
+		# The dummy renderer has no counters. With a renderer, also check
+		# that only the used instances of the growing buffer were submitted.
+		if DisplayServer.get_name() != "headless":
+			assert_eq(drawn - base, triangles, "%d flares" % count)
+	factory.clear_active_lasers(false)
+	await idle(3)
+	assert_eq(viewport.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), 0, "pooled laser draws nothing")
+	await idle(2)
+	var again := _fire(H.make_laser(0.0, 0.0, 0.0))
+	assert_eq(again, l)
+	await idle(2)
+	assert_eq(again.debug_get_lightning(1.0), {})
