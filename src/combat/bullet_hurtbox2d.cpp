@@ -596,9 +596,10 @@ double BulletHurtbox2D::heal(double amount) {
 		return 0.0;
 	}
 	GuardedScope2D scope(this, emit_guard);
-	const double before = health;
-	change_health(health + amount);
-	return health - before;
+	const double to = std::min(health + amount, hurtbox.max_health);
+	const double restored = to - health; // health_changed handlers may already deal the next hit
+	change_health(to);
+	return restored;
 }
 
 void BulletHurtbox2D::kill(const Variant &source) {

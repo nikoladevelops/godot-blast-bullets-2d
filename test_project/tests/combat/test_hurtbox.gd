@@ -527,3 +527,11 @@ func test_frozen_hurtbox_keeps_health_bar_and_status_paint_fresh() -> void:
 	assert_false(h.debug_get_health_bar().drawn, "killing a frozen hurtbox drops its bar")
 	await idle(2)
 	assert_false(h.debug_get_health_bar().drawn, "bar stays dropped while dead and frozen")
+
+
+func test_heal_reports_only_what_it_restored_before_handlers() -> void:
+	var h := _hurtbox()
+	h.take_damage(2.0)
+	h.health_changed.connect(func(_now: float, _maximum: float) -> void: h.take_damage(5.0), CONNECT_ONE_SHOT)
+	assert_eq(h.heal(7.0), 2.0, "only the missing health, before the next hit")
+	assert_eq(h.health, 5.0, "the hit still counts")
