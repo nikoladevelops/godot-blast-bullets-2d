@@ -178,7 +178,7 @@ private:
 		uint32_t cells = 0;
 		int32_t min_cx = 0, max_cx = 0, min_cy = 0, max_cy = 0;
 		int64_t dense_base = -1;
-		uint32_t dense_width = 0, dense_height = 0;
+		uint32_t dense_width = 0;
 	};
 	struct GroupSlot {
 		uint32_t stamp = 0;
@@ -222,7 +222,6 @@ private:
 	// pass sorted, writes each bullet's own slot only: several threads may.
 	void solve_cells(uint32_t first, uint32_t last, Tally &r_tally);
 	void build_dense_grids();
-	int64_t neighbor_cell(uint32_t group, int32_t cx, int32_t cy) const;
 	uint32_t group_for(const GroupKey &key, const BulletFlock2D &flock);
 	uint32_t cell_for(uint32_t group, int32_t cx, int32_t cy);
 	int64_t find_cell(uint32_t group, int32_t cx, int32_t cy) const;
@@ -271,10 +270,12 @@ private:
 	uint32_t cell_total = 0;
 
 	// Grid members sorted by cell (stable): a cell's flockmates are one
-	// contiguous run.
+	// contiguous run. Separate arrays let a batch read four of each field
+	// without a gather or a second copy of the sorted members.
 	std::vector<uint32_t> s_slot;
 	std::vector<uint8_t> s_query;
-	std::vector<Mate> s_mate;
+	std::vector<float> s_x, s_y, s_ax, s_ay, s_hx, s_hy, s_r;
+	std::vector<uint32_t> s_ordinal;
 
 	std::unique_ptr<ParallelWork2D> parallel; // with the first solve
 };

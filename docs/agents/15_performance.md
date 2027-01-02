@@ -98,38 +98,47 @@ project's `.so`). For quick numeric comparisons load two
   read larger lists IN PLACE (no per-volley copy, no per-volley liveness
   pass: the user-code epoch re-validates the shared list instead), and the
   swept distance is measured once per bullet for every zone.
-- Flocking (§23): the pass costs ~2-5 ns per flockmate looked at plus
-  ~75 ns per turned bullet (atan2, exp, sincos): `flock_2k_swarm` 1.25 ms,
-  `flock_10k_flight` (dense, capped) 4.1 ms, `flock_5k_stacked` 2.0 ms tick
-  (debug build, this machine running ~1.6x slower than the baseline). The
-  candidate loop is bound by unpredictable range tests, not math: a
-  branch-free scalar version and a 4-wide SIMD version (GCC vector
-  extensions) were measured slower in loose swarms (cells hold ~1 bullet,
-  runs too short) and only 25% faster in dense ones, so the loop stays
-  branchy and scalar. What paid: dense per-flock cell arrays instead of hash
-  probes, one routine with plain-local sums (accumulators as struct members
-  were stored and reloaded around every candidate), and a bit-trick inverse
-  sqrt (no div/sqrt latency, the same bits on every CPU). Copying ring
-  flockmates into per-cell lists cost more than scanning them in place.
-  `count_bullet_size` (edge gaps, on by default) costs ~8-14% of the pass
-  with the same neighbors (one add and multiply per range test, one more
-  float per flockmate). The sideways separation (bearing, capped push,
-  lookahead) roughly doubles the work per separating pair: dense capped
-  swarms tick +36% (`flock_10k_flight` 3.1 -> 4.2 ms), `flock_5k_stacked`
-  +44%, a loose 2k swarm +6%. The loop is throughput-bound there: the
-  lookahead is a per-bullet predicted position stored at gather (a pair's
-  offset ahead is one subtraction; per-pair velocity math cost ~1.5 ns per
-  check), the push has no branch (max with 0), and the side is summed as a
-  scalar along the bullet's own perpendicular.
-  Since 01-2027 the pass runs on several cores (`core/parallel_work2d.hpp`, one
-  helper per 512 bullets to steer): `flock_10k_flight` tick 3.3 -> 1.3 ms,
-  `flock_5k_stacked` 1.8 -> 0.7, `flock_2k_swarm` 0.75 -> 0.36, every bullet the
-  same to the last bit. `ParallelWork2D` is for pure math with one place to write
-  per element: no engine call, no user code, no shared sum without an atomic. It
-  never waits for a worker that has not started (a game may keep all of them busy).
-  Prototype in a standalone harness (the solver compiles against a tiny
-  Godot shim) before touching the plugin: a full build per experiment is
-  slow, and perf/valgrind are not installed here.
+- Flocking (§23). The grid stores each sorted field contiguously. For a
+  sized flock with a heading, no view cone and neighbor range at least as
+  large as the positive separation range, four candidates can share the
+  range and sideways push math. Leave short runs and the last one to three
+  places under the cap to the scalar loop. Keep both Newton steps and add
+  each lane in visit order, including a coincident pair resetting crowd to
+  one. GCC and Clang use native four-wide vectors where available. Other
+  builds use the scalar loop. Dense grids have an empty two-cell border
+  for the two rings. Sparse grids still use exact hash lookups.
+
+  Ryzen 7 8840HS, GCC -O2, 2027-01-02. One-thread cycles per check cover
+  `solve` from grid construction through steering, replaying every 25th
+  active frame captured from each scene (user hardware counters, serial
+  worker shim, no engine gather or cache writeback). Pass times are Godot
+  headless `pass_usec`, median of five 300-frame medians on a shared machine.
+  The two columns measure different work. Before = 17c8898a.
+
+  | Scene | Ideal cycles/check | Before | After | Pass before → after (µs) |
+  |---|---:|---:|---:|---:|
+  | `flock_10k_flight` | ~8 | 46.17 | 26.22 | 646 → 530 |
+  | `flock_5k_stacked` | ~8 | 49.68 | 23.50 | 364 → 288 |
+  | `flock_2k_swarm` | ~8 | 37.86 | 37.04 | 231 → 153 |
+  | `flock_homing_bursts` | ~8 | 51.26 | 28.22 | 258.5 → 144 |
+  | `flock_10k_interval` | ~8 | 53.13 | 31.31 | 567.5 → 487 |
+
+  Eight cycles is a full-push arithmetic estimate (about 45 float operations
+  in four lanes), excluding traversal, reduction and scheduling. At 4.2 GHz
+  and 327,819 checks that is 0.62 ms on one core, roughly 0.1 ms on eight.
+  Flight still takes 3.3× the estimated cycles and 5.3× that pass time.
+  The sorted fields alone are 32 bytes per candidate, about 10 MiB of
+  logical reads in flight, mostly reused within cells. Grid construction
+  alone took ~0.6 million cycles in the original serial replay. The remaining
+  scalar work includes ordered sums, rotated run tails and the grid sort.
+  Only 38% of swarm members were in runs of eight or more, versus 97% in
+  flight. Moving just the range test to vectors or copying all ring members
+  to a flat list did poorly in earlier trials.
+
+  `ParallelWork2D` requests one helper per 256 bullets due. At 512 the
+  updated swarm took 242 µs, with only three helpers. Give each element one
+  writer, make shared sums atomic and keep engine and user calls out of the
+  job. The caller never waits for a worker that has not started.
 - Override shots (`spawner_override_shots`): a ClassDB walk + ~460 Variant reads per
   shot took 940 us; the native snapshot 25 us (one knob changed: 65 us). Cold volleys
   from a physics callback (`cold_volleys_in_physics`): 3083 ms -> 2.4 ms next tick once
