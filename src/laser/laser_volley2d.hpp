@@ -647,6 +647,13 @@ private:
 	RID chain_shape; // the circle around a target a beam jumps on from
 	Ref<PhysicsShapeQueryParameters2D> shape_query;
 	Ref<PhysicsRayQueryParameters2D> ray_query;
+	// What the two queries ask for, set again only when it changes.
+	uint32_t query_mask = 0;
+	bool query_bodies = false;
+	bool query_areas = false;
+	uint32_t ray_mask = 0;
+	void prepare_shape_query(uint32_t mask, bool bodies, bool areas);
+	void prepare_ray_query(uint32_t mask);
 
 	bool alive_after_user_code(uint64_t self_id, uint32_t life) const;
 	// Bumps the factory's user-code epoch right before user code this laser

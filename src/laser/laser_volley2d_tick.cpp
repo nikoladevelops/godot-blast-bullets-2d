@@ -157,6 +157,41 @@ void LaserVolley2D::cut_beam(Beam &b, real_t length) {
 	}
 }
 
+// (A chain search puts its own circle in and query_shape back.)
+void LaserVolley2D::prepare_shape_query(uint32_t mask, bool bodies, bool areas) {
+	if (shape_query.is_valid() && query_shape.is_valid() && mask == query_mask && bodies == query_bodies && areas == query_areas) {
+		return;
+	}
+	if (!query_shape.is_valid()) {
+		query_shape = PhysicsServer2D::get_singleton()->rectangle_shape_create();
+	}
+	if (shape_query.is_null()) {
+		shape_query.instantiate();
+	}
+	shape_query->set_shape_rid(query_shape);
+	shape_query->set_collision_mask(mask);
+	shape_query->set_collide_with_bodies(bodies);
+	shape_query->set_collide_with_areas(areas);
+	shape_query->set_margin(0.0);
+	query_mask = mask;
+	query_bodies = bodies;
+	query_areas = areas;
+}
+
+// Walls are bodies, and a beam born inside one is not stopped by it.
+void LaserVolley2D::prepare_ray_query(uint32_t mask) {
+	if (ray_query.is_null()) {
+		ray_query.instantiate();
+		ray_query->set_collide_with_bodies(true);
+		ray_query->set_collide_with_areas(false);
+		ray_query->set_hit_from_inside(false);
+	} else if (mask == ray_mask) {
+		return;
+	}
+	ray_query->set_collision_mask(mask);
+	ray_mask = mask;
+}
+
 void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, real_t length) {
 	b.points.clear();
 	b.impacts.clear();
@@ -197,13 +232,7 @@ void LaserVolley2D::trace_walls(Beam &b, const Vector2 &from, real_t direction, 
 			end = Vector2((real_t)Math::clamp(end_x, -max_real, max_real), (real_t)Math::clamp(end_y, -max_real, max_real));
 		}
 		if (space != nullptr) {
-			if (ray_query.is_null()) {
-				ray_query.instantiate();
-			}
-			ray_query->set_collision_mask(tuning.wall_mask(*d));
-			ray_query->set_collide_with_bodies(true);
-			ray_query->set_collide_with_areas(false);
-			ray_query->set_hit_from_inside(false);
+			prepare_ray_query(tuning.wall_mask(*d));
 			const Dictionary hit = factory->bullet_crowd().intersect_ray(space, ray_query, p, end);
 			if (!hit.is_empty()) {
 				const Vector2 q = hit["position"];
@@ -421,13 +450,7 @@ void LaserVolley2D::step_head(Beam &b, double delta) {
 			}
 			space = space_rid.is_valid() ? PhysicsServer2D::get_singleton()->space_get_direct_state(space_rid) : nullptr;
 			if (space != nullptr) {
-				if (ray_query.is_null()) {
-					ray_query.instantiate();
-				}
-				ray_query->set_collision_mask(tuning.wall_mask(*d));
-				ray_query->set_collide_with_bodies(true);
-				ray_query->set_collide_with_areas(false);
-				ray_query->set_hit_from_inside(false);
+				prepare_ray_query(tuning.wall_mask(*d));
 			}
 		}
 		// The flight of this tick: one wall ray, and one more for the rest of
@@ -623,19 +646,8 @@ bool LaserVolley2D::update_contacts(int beam_index, uint64_t self_id, uint32_t l
 	if (space == nullptr) {
 		return true;
 	}
-	PhysicsServer2D *ps = PhysicsServer2D::get_singleton();
-	if (!query_shape.is_valid()) {
-		query_shape = ps->rectangle_shape_create();
-	}
-	if (shape_query.is_null()) {
-		shape_query.instantiate();
-	}
 	const real_t half_width = laser_query_half_width2d(get_current_width());
-	shape_query->set_shape_rid(query_shape);
-	shape_query->set_collision_mask((uint32_t)hit_mask());
-	shape_query->set_collide_with_bodies(d->collide_with_bodies);
-	shape_query->set_collide_with_areas(d->collide_with_areas);
-	shape_query->set_margin(0.0);
+	prepare_shape_query((uint32_t)hit_mask(), d->collide_with_bodies, d->collide_with_areas);
 	// Every target along the beam (nearest projection), walls excluded.
 	std::vector<LaserTarget2D> found;
 	find_targets_on(*d, space, b.tested(), half_width, found);

@@ -133,13 +133,7 @@ bool LaserVolley2D::jump_is_free(const LaserData2D &d, PhysicsDirectSpaceState2D
 	if (tuning.wall_mask(d) == 0 || from == to) {
 		return true;
 	}
-	if (ray_query.is_null()) {
-		ray_query.instantiate();
-	}
-	ray_query->set_collision_mask(tuning.wall_mask(d));
-	ray_query->set_collide_with_bodies(true);
-	ray_query->set_collide_with_areas(false);
-	ray_query->set_hit_from_inside(false);
+	prepare_ray_query(tuning.wall_mask(d));
 	return factory->bullet_crowd().intersect_ray(space, ray_query, from, to).is_empty();
 }
 
