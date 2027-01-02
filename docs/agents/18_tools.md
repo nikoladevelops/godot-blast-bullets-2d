@@ -92,6 +92,7 @@
 - `tools/showcase/renderer_memory.gd` draws looks, lasers, statuses, effects, zones and y-sorted rows in fresh worlds, then samples after teardown. Run in a real window, e.g.
   `gamescope --backend headless -W 1280 -H 720 -- godot --path test_project --audio-driver Dummy --fixed-fps 60 --disable-vsync --rendering-method forward_plus --script "$PWD/tools/showcase/renderer_memory.gd" -- 100`.
   Compare the `MEMORY,` CSV rows after caches settle. Counts are driver and device allocations (empty without a RenderingDevice, zero if tracking is unavailable). Vulkan tracking is opt-in via `--extra-gpu-memory-tracking`. Check it on an empty project first as some drivers crash on startup. Check the log for errors, RID leaks and `MEMORY DONE 100` too. Gamescope can exit successfully after a crash.
+- `tools/web_suites.py <fresh-folder> [--chrome path] [--suite substring] [--timeout 180] [--resume]` runs GUT in headless software Chromium with the single-threaded Web release build from `bin/`. Each slice writes a console log and JSONL file. Resume only with unchanged sources and binaries. Release builds miss diagnostics captured on desktop, so keep running the native suites.
 - `tools/device_check.py pictures|speed <folder> --on web web_threads android android_mobile windows windows_forward`:
   the same pages, or 2000 bullets, the first shot and a finger on the screen, in an EXPORTED game with the libraries of
   `bin/` (headless Chromium, `--gpu` for the real card; an emulator; Wine). The game posts its files to the tool. Then
