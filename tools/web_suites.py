@@ -24,7 +24,7 @@ UNSUPPORTED = {
 }
 
 
-def build(work, on):
+def build(work, on, debug):
     godot = load_check.godot_binary(None)
     with tempfile.TemporaryDirectory(dir=work) as scratch:
         addon = load_check.addon_from_build(ROOT / "bin", Path(scratch))
@@ -54,7 +54,7 @@ def build(work, on):
                                                    'include_filter="*.txt"\nscript_export_mode=0'))
     if not load_check.import_project(godot, project, False):
         raise SystemExit("import failed")
-    out = load_check.export(godot, project, device_check.PRESETS[on], False, False, dict(os.environ),
+    out = load_check.export(godot, project, device_check.PRESETS[on], debug, False, dict(os.environ),
                             load_check.OTHER_PLATFORM_ONLY)
     if not out:
         raise SystemExit("export failed")
@@ -112,6 +112,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("--on", choices=("web", "web_threads"), default="web", help="without or with thread support")
+    parser.add_argument("--debug", action="store_true", help="the debug template and library: GUT hears every error and "
+                        "warning there, a release template keeps them to itself (about 600 tests expect one)")
+    parser.add_argument("--shard", default="1/1", help="part/parts of the files, to run several browsers side by side")
     parser.add_argument("--chrome", default=os.environ.get("CHROME", "chromium"))
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--size", type=int, default=20)
@@ -125,6 +128,8 @@ def main():
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     tests = [t for t in run_tests.discover() if not args.suite or any(s in t for s in args.suite)]
+    part, parts = map(int, args.shard.split("/"))
+    tests = tests[part - 1 :: parts]
     if not tests:
         parser.error("no tests matched")
     for path in tests[:]:
@@ -139,7 +144,7 @@ def main():
     if not args.resume and any(work.glob("[0-9][0-9][0-9].jsonl")):
         parser.error("use a fresh work folder or --resume")
     if not args.reuse:
-        build(work, args.on)
+        build(work, args.on, args.debug)
     page = work / (work / "page.txt").read_text()
     original = page.with_suffix(".orig")
     if not args.reuse:

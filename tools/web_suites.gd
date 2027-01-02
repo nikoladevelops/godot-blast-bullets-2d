@@ -36,8 +36,10 @@ func _run() -> void:
 		gut.log_level = 0
 		gut.start_test.connect(func(test): print("Running ", test))
 		gut.add_script("res://" + path)
+		GutErrorTracker.register_logger(gut.error_tracker) # expected errors count, others fail the test
 		gut.test_scripts()
 		await gut.end_run
+		GutErrorTracker.deregister_logger(gut.error_tracker)
 		var results: Dictionary = gut.get_summary().get_totals()
 		var total_errors: int = results["errors"]
 		results["errors"] = total_errors - errors
