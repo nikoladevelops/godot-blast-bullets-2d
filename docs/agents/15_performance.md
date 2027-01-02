@@ -121,6 +121,12 @@ project's `.so`). For quick numeric comparisons load two
   offset ahead is one subtraction; per-pair velocity math cost ~1.5 ns per
   check), the push has no branch (max with 0), and the side is summed as a
   scalar along the bullet's own perpendicular.
+  Since 01-2027 the pass runs on several cores (`core/parallel_work2d.hpp`, one
+  helper per 512 bullets to steer): `flock_10k_flight` tick 3.3 -> 1.3 ms,
+  `flock_5k_stacked` 1.8 -> 0.7, `flock_2k_swarm` 0.75 -> 0.36, every bullet the
+  same to the last bit. `ParallelWork2D` is for pure math with one place to write
+  per element: no engine call, no user code, no shared sum without an atomic. It
+  never waits for a worker that has not started (a game may keep all of them busy).
   Prototype in a standalone harness (the solver compiles against a tiny
   Godot shim) before touching the plugin: a full build per experiment is
   slow, and perf/valgrind are not installed here.

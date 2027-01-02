@@ -163,3 +163,50 @@ func test_a_storm_of_membership_changes_keeps_every_invariant() -> void:
 	expect_no_errors("the storm is made of valid calls only")
 	assert_eq("\n".join(problems.slice(0, 6)), "", "finite unit headings and a consistent factory every tick")
 	assert_gt(factory.debug_get_flock_stats()["armed_volleys"], 0, "flocks were still flying at the end")
+
+
+## A flock big enough for several processor cores flies to the last bit as it
+## does in a pass small enough for one.
+func test_a_flock_flies_the_same_on_one_core_and_on_many() -> void:
+	var spots := _stacked(300, Vector2(10, 20))
+	for k in spots.size():
+		spots[k].origin += Vector2(k % 20, k / 20) * 9.0
+	var alone := _volley(spots)
+	alone.flock_join(H.make_flock(1.5, 1.0, 1.0), BulletFlock2D.SCOPE_PER_VOLLEY)
+	step_factory(40)
+	var want := origins(alone)
+	var counted: int = factory.debug_get_flock_stats()["neighbor_checks"]
+	factory.reset()
+	var again := _volley(spots)
+	again.flock_join(H.make_flock(1.5, 1.0, 1.0), BulletFlock2D.SCOPE_PER_VOLLEY)
+	var crowd := _volley(_stacked(6000, Vector2(5000, 0)))
+	crowd.flock_join(H.make_flock(1.5, 1.0, 1.0), BulletFlock2D.SCOPE_PER_VOLLEY)
+	step_factory(40)
+	assert_eq(origins(again), want, "no bullet is steered differently")
+	var stats: Dictionary = factory.debug_get_flock_stats()
+	assert_eq(stats["queried_members"], 6300, "every bullet once")
+	assert_gt(stats["neighbor_checks"], counted + 6000 * 30, "and counted by whoever steered it")
+
+
+func _block_every_worker(msec: int) -> Array[int]:
+	var tasks: Array[int] = []
+	for k in OS.get_processor_count() * 2:
+		tasks.append(WorkerThreadPool.add_task(func() -> void: OS.delay_msec(msec), true))
+	return tasks
+
+
+## A game that loads a level keeps every worker busy: the pass does the work
+## itself instead of waiting for them, and leaves nothing behind when the
+## factory goes while its helpers still stand in the queue.
+func test_busy_worker_threads_never_hold_the_flocks_up() -> void:
+	var v := _volley(_stacked(6000, Vector2.ZERO))
+	v.flock_join(H.make_flock(1.5, 1.0, 1.0))
+	var tasks := _block_every_worker(600)
+	var start := Time.get_ticks_msec()
+	step_factory(5)
+	var took := Time.get_ticks_msec() - start
+	assert_lt(took, time_budget_ms(400), "five passes do not wait for the workers")
+	assert_eq(factory.debug_get_flock_stats()["queried_members"], 6000, "and steer everybody")
+	factory.free() # its helpers may still stand in the queue
+	for id in tasks:
+		WorkerThreadPool.wait_for_task_completion(id)

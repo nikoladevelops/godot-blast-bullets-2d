@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/parallel_work2d.hpp"
 #include "data/bullet_flock2d.hpp"
 
 #include <godot_cpp/variant/transform2d.hpp>
@@ -8,6 +9,7 @@
 #include <cmath>
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace BlastBullets2D {
@@ -210,6 +212,15 @@ private:
 		uint32_t cell = 0;
 	};
 
+	// What one thread counted.
+	struct Tally {
+		int64_t checks = 0;
+		int capped = 0;
+		int queried = 0;
+	};
+	// The steering of every bullet in the cells [first, last). Reads what the
+	// pass sorted, writes each bullet's own slot only: several threads may.
+	void solve_cells(uint32_t first, uint32_t last, Tally &r_tally);
 	void build_dense_grids();
 	int64_t neighbor_cell(uint32_t group, int32_t cx, int32_t cy) const;
 	uint32_t group_for(const GroupKey &key, const BulletFlock2D &flock);
@@ -264,5 +275,7 @@ private:
 	std::vector<uint32_t> s_slot;
 	std::vector<uint8_t> s_query;
 	std::vector<Mate> s_mate;
+
+	std::unique_ptr<ParallelWork2D> parallel; // with the first solve
 };
 } //namespace BlastBullets2D

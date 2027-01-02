@@ -8,6 +8,8 @@
 
 #include <godot_cpp/core/math.hpp>
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -35,6 +37,11 @@ constexpr int RING_DY[24] = { 0, 1, 1, 1, 0, -1, -1, -1, 0, 1, 2, 2, 2, 2, 2, 1,
 // A flock whose occupied cells fill a box of at most this many cells per
 // occupied cell (plus a small floor) looks neighbors up in a dense array.
 constexpr int DENSE_FACTOR = 8;
+
+// Several cores (ParallelWork2D): bullets to steer per piece of work, and per
+// helper worth waking.
+constexpr uint32_t PIECE_MEMBERS = 64;
+constexpr uint32_t HELPER_MEMBERS = 512;
 
 // 64 unit directions for stacked pairs (no trig per pair).
 struct CoincidentDirections {
@@ -468,73 +475,7 @@ int64_t FlockSolver2D::neighbor_cell(uint32_t group, int32_t cx, int32_t cy) con
 	return dense_cells[(size_t)g.dense_base + (size_t)y * g.dense_width + (size_t)x];
 }
 
-void FlockSolver2D::solve() {
-	stats.flocks = (int)groups.size();
-	// The cell of a sized flock also covers its largest bullet pair (known
-	// only now that every volley is gathered): a 5x5 block still holds
-	// every flockmate in range.
-	for (Group &g : groups) {
-		if (g.sized && g.max_radius > 0.0) {
-			const double reach = (double)MAX(g.neighbor_range, g.separation_range) + 2.0 * g.max_radius;
-			g.reach_sq = reach * reach;
-			g.inv_cell = reach > 0.0 ? 2.0 / reach : 0.0;
-		}
-	}
-	// Cells, and the members beyond 2^30 cells leave (no steering, never a
-	// flockmate: saturated coordinates must not pile into one cell).
-	uint32_t kept = 0;
-	for (uint32_t m = 0; m < (uint32_t)m_slot.size(); ++m) {
-		const Group &g = groups[m_group[m]];
-		const double fx = (double)m_mate[m].x * g.inv_cell;
-		const double fy = (double)m_mate[m].y * g.inv_cell;
-		if (!(std::fabs(fx) < CELL_LIMIT && std::fabs(fy) < CELL_LIMIT)) {
-			const uint32_t slot = m_slot[m];
-			gathered[slot] = 0;
-			steer[slot] = Vector2();
-			crowding[slot] = 0.0f;
-			neighbors[slot] = 0;
-			continue;
-		}
-		m_slot[kept] = m_slot[m];
-		m_group[kept] = m_group[m];
-		m_query[kept] = m_query[m];
-		m_mate[kept] = m_mate[m];
-		m_cell.push_back(cell_for(m_group[m], (int32_t)std::floor(fx), (int32_t)std::floor(fy)));
-		++kept;
-	}
-	m_slot.resize(kept);
-	m_group.resize(kept);
-	m_query.resize(kept);
-	m_mate.resize(kept);
-	const uint32_t total = kept;
-	stats.grid_members = (int)total;
-	if (total == 0) {
-		return;
-	}
-
-	// Stable counting sort by cell: exact runs, gather order inside a run.
-	cell_count.assign(cell_total, 0);
-	for (uint32_t m = 0; m < total; ++m) {
-		++cell_count[m_cell[m]];
-	}
-	cell_start.resize(cell_total);
-	uint32_t run = 0;
-	for (uint32_t c = 0; c < cell_total; ++c) {
-		cell_start[c] = run;
-		run += cell_count[c];
-	}
-	s_slot.resize(total);
-	s_query.resize(total);
-	s_mate.resize(total);
-	sort_cursor.assign(cell_start.begin(), cell_start.end());
-	for (uint32_t m = 0; m < total; ++m) {
-		const uint32_t at = sort_cursor[m_cell[m]]++;
-		s_slot[at] = m_slot[m];
-		s_query[at] = m_query[m];
-		s_mate[at] = m_mate[m];
-	}
-	build_dense_grids();
-
+void FlockSolver2D::solve_cells(uint32_t first, uint32_t last, Tally &r_tally) {
 	int64_t checks = 0;
 	int capped = 0;
 	int queried = 0;
@@ -544,7 +485,7 @@ void FlockSolver2D::solve() {
 	// then 16-ring): [start, start + count) runs of the sorted members.
 	uint32_t ring_start[24];
 	uint32_t ring_count[24];
-	for (uint32_t c = 0; c < cell_total; ++c) {
+	for (uint32_t c = first; c < last; ++c) {
 		const uint32_t group = cell_group[c];
 		const Group &g = groups[group];
 		for (int k = 0; k < 24; ++k) {
@@ -750,9 +691,98 @@ void FlockSolver2D::solve() {
 			neighbors[slot] = taken;
 		} //namespace BlastBullets2D
 	}
-	stats.neighbor_checks = checks;
-	stats.capped_members = capped;
-	stats.queried_members = queried;
+	r_tally.checks += checks;
+	r_tally.capped += capped;
+	r_tally.queried += queried;
+}
+
+void FlockSolver2D::solve() {
+	stats.flocks = (int)groups.size();
+	// The cell of a sized flock also covers its largest bullet pair (known
+	// only now that every volley is gathered): a 5x5 block still holds
+	// every flockmate in range.
+	for (Group &g : groups) {
+		if (g.sized && g.max_radius > 0.0) {
+			const double reach = (double)MAX(g.neighbor_range, g.separation_range) + 2.0 * g.max_radius;
+			g.reach_sq = reach * reach;
+			g.inv_cell = reach > 0.0 ? 2.0 / reach : 0.0;
+		}
+	}
+	// Cells, and the members beyond 2^30 cells leave (no steering, never a
+	// flockmate: saturated coordinates must not pile into one cell).
+	uint32_t kept = 0;
+	for (uint32_t m = 0; m < (uint32_t)m_slot.size(); ++m) {
+		const Group &g = groups[m_group[m]];
+		const double fx = (double)m_mate[m].x * g.inv_cell;
+		const double fy = (double)m_mate[m].y * g.inv_cell;
+		if (!(std::fabs(fx) < CELL_LIMIT && std::fabs(fy) < CELL_LIMIT)) {
+			const uint32_t slot = m_slot[m];
+			gathered[slot] = 0;
+			steer[slot] = Vector2();
+			crowding[slot] = 0.0f;
+			neighbors[slot] = 0;
+			continue;
+		}
+		m_slot[kept] = m_slot[m];
+		m_group[kept] = m_group[m];
+		m_query[kept] = m_query[m];
+		m_mate[kept] = m_mate[m];
+		m_cell.push_back(cell_for(m_group[m], (int32_t)std::floor(fx), (int32_t)std::floor(fy)));
+		++kept;
+	}
+	m_slot.resize(kept);
+	m_group.resize(kept);
+	m_query.resize(kept);
+	m_mate.resize(kept);
+	const uint32_t total = kept;
+	stats.grid_members = (int)total;
+	if (total == 0) {
+		return;
+	}
+
+	// Stable counting sort by cell: exact runs, gather order inside a run.
+	cell_count.assign(cell_total, 0);
+	for (uint32_t m = 0; m < total; ++m) {
+		++cell_count[m_cell[m]];
+	}
+	cell_start.resize(cell_total);
+	uint32_t run = 0;
+	for (uint32_t c = 0; c < cell_total; ++c) {
+		cell_start[c] = run;
+		run += cell_count[c];
+	}
+	s_slot.resize(total);
+	s_query.resize(total);
+	s_mate.resize(total);
+	sort_cursor.assign(cell_start.begin(), cell_start.end());
+	for (uint32_t m = 0; m < total; ++m) {
+		const uint32_t at = sort_cursor[m_cell[m]]++;
+		s_slot[at] = m_slot[m];
+		s_query[at] = m_query[m];
+		s_mate[at] = m_mate[m];
+	}
+	build_dense_grids();
+
+	std::atomic<int64_t> checks{ 0 };
+	std::atomic<int> capped{ 0 };
+	std::atomic<int> queried{ 0 };
+	// A cell costs its bullets times their flockmates; cells of one piece lie
+	// side by side in memory.
+	const uint32_t due = (uint32_t)std::count_if(s_query.begin(), s_query.end(), [](uint8_t q) { return q != 0; });
+	const uint32_t piece = MAX(1u, (uint32_t)((uint64_t)cell_total * PIECE_MEMBERS / MAX(1u, due)));
+	if (parallel == nullptr) {
+		parallel = std::make_unique<ParallelWork2D>();
+	}
+	parallel->run(cell_total, piece, (int)(due / HELPER_MEMBERS), [&](uint32_t first, uint32_t last) {
+		Tally tally;
+		solve_cells(first, last, tally);
+		checks += tally.checks;
+		capped += tally.capped;
+		queried += tally.queried;
+	});
+	stats.neighbor_checks = checks.load();
+	stats.capped_members = capped.load();
+	stats.queried_members = queried.load();
 	// Interval flocks: every bullet's steering back into its volley's cache
 	// (a bullet outside the grid this pass computes again when it returns).
 	for (const CachedVolley &cached : cached_volleys) {
