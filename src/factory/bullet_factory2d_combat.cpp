@@ -26,16 +26,29 @@ using namespace godot;
 namespace BlastBullets2D {
 
 BulletFactory2D *BulletFactory2D::find_for(const CanvasItem &node, uint64_t &r_known_id) {
-	const Ref<World2D> world = node.get_world_2d();
+	// CanvasItems in one viewport share its World2D, even across CanvasLayers.
+	// Different viewports may share a world too. Resolve that case lazily and
+	// keep nothing across calls (reparenting and world changes are immediate).
+	const auto *viewport = node.get_viewport();
+	Ref<World2D> world;
+	auto same_world = [&](const BulletFactory2D *factory) {
+		if (viewport && factory->get_viewport() == viewport) {
+			return true;
+		}
+		if (world.is_null()) {
+			world = node.get_world_2d();
+		}
+		return factory->get_world_2d() == world;
+	};
 	if (r_known_id != 0) {
 		BulletFactory2D *known = Object::cast_to<BulletFactory2D>(ObjectDB::get_instance(ObjectID(r_known_id)));
-		if (known != nullptr && known->is_inside_tree() && !known->is_queued_for_deletion() && known->get_world_2d() == world) {
+		if (known != nullptr && known->is_inside_tree() && !known->is_queued_for_deletion() && same_world(known)) {
 			return known;
 		}
 		r_known_id = 0;
 	}
 	for (BulletFactory2D *factory : factories_in_tree) {
-		if (!factory->is_queued_for_deletion() && factory->get_world_2d() == world) {
+		if (!factory->is_queued_for_deletion() && same_world(factory)) {
 			r_known_id = (uint64_t)factory->get_instance_id();
 			return factory;
 		}
