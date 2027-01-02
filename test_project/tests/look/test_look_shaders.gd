@@ -380,3 +380,32 @@ func test_the_shader_asks_nothing_a_driver_may_answer_as_it_likes() -> void:
 		assert_lt(edges[0], edges[1], found.get_string())
 	assert_gt(seen, 5, "the calls are found")
 	assert_false(code.contains("atan(p.y, p.x)"), "the middle of a picture has no angle")
+
+
+## Godot translates every shader once, on phones and in browsers a good part of
+## the loading time: looks whose code is the same share one. Pictures of the
+## atlas have no code of their own, and the number of layers only sizes a list.
+func test_looks_with_the_same_code_share_one_shader() -> void:
+	var shader_of := func(picture: int, layers: int) -> RID:
+		var look := BulletLook2D.new()
+		var list: Array[LookLayer2D] = []
+		for i in layers:
+			var layer := LookBody2D.new()
+			layer.picture = picture
+			list.append(layer)
+		look.layers = list
+		var d := H.make_still_data(1)
+		d.look = look
+		var v := factory.spawn_volley(d)
+		return ((v.material as ShaderMaterial).shader as Shader).get_rid()
+	var soft: RID = shader_of.call(LookLayer2D.PICTURE_SOFT, 1)
+	assert_eq(shader_of.call(LookLayer2D.PICTURE_RING, 1), soft, "another tile of the atlas")
+	assert_eq(shader_of.call(LookLayer2D.PICTURE_RING, 8), soft, "more layers")
+	assert_ne(shader_of.call(LookLayer2D.PICTURE_FIRE, 1), soft, "a picture with code")
+	assert_ne(shader_of.call(LookLayer2D.PICTURE_RING, 9), soft, "a longer list")
+	var seen := {}
+	for preset in range(1, 60):
+		var d := H.make_still_data(1)
+		d.look = BulletLook2D.create_preset(preset)
+		seen[((factory.spawn_volley(d).material as ShaderMaterial).shader as Shader).get_rid()] = true
+	assert_lte(seen.size(), 42, "59 ready-made looks")

@@ -785,6 +785,19 @@ int look_picture_number2d(int picture) {
 	return info.source == LookPictureInfo2D::ATLAS ? 100 + info.tile : picture;
 }
 
+LookFeatures2D LookFeatures2D::in_code() const {
+	constexpr int LAYER_STEP = 8;
+	LookFeatures2D f = *this;
+	f.layers = (layers + LAYER_STEP - 1) / LAYER_STEP * LAYER_STEP;
+	f.pictures = 0;
+	for (int p = 0; p <= LookLayer2D::LAST_PICTURE; ++p) {
+		if (pictures & 1ull << p) {
+			f.pictures |= 1ull << (look_picture_info2d(p).source == LookPictureInfo2D::ATLAS ? (int)LookLayer2D::PICTURE_SOFT : p);
+		}
+	}
+	return f;
+}
+
 String look_shader_code2d(const LookFeatures2D &features, const LookOwnCode2D &own) {
 	constexpr uint64_t noisy = 1ull << LookLayer2D::PICTURE_FIRE | 1ull << LookLayer2D::PICTURE_DROP |
 			1ull << LookLayer2D::PICTURE_ELECTRIC | 1ull << LookLayer2D::PICTURE_DARK |

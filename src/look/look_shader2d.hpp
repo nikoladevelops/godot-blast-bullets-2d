@@ -30,6 +30,11 @@ struct LookFeatures2D {
 	bool hue = false;
 	bool leaves_behind = false; // a tail, or particles that stay in the world: it knows its path
 
+	// What of this reaches the code: looks that differ in nothing else share one
+	// shader, and Godot translates it once. Pictures of the atlas have no code of
+	// their own (one of them stands for all), and the layers only size an array.
+	LookFeatures2D in_code() const;
+
 	std::pair<uint64_t, uint64_t> key() const {
 		return { pictures, (uint64_t)kinds | (uint64_t)mode << 8 | (uint64_t)layers << 16 | (uint64_t)own_textures << 32 | (uint64_t)gradient_mode << 40 | (uint64_t)hue << 48 | (uint64_t)leaves_behind << 49 };
 	}

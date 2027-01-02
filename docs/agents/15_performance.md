@@ -261,3 +261,8 @@ per frame, even where the work is spread across many volleys.
   This measures participation plus synchronization. Production never waits
   for helpers to start. The table models median participation, not tail gains.
   Recheck on the target device before extrapolating these laptop results.
+- Preparing looks (`warm_up`, Radeon 780M, no shader caches, all 59 presets, ms in OpenGL / Vulkan
+  Mobile): 57 shaders 6,400 / 4,750; 42 shaders (`LookFeatures2D::in_code`) 5,400 / 4,050, the same
+  pictures to the last pixel and the same ms per frame. Tried and not shipped: every kind of layer in
+  one shader 3,750 / 2,780 but 3 % more graphics time, all pictures too 1,550 / 1,370 but 10 % more:
+  measure it on a phone first. Godot's own part is 4 ms of processor per shader, ours is 1 to 2 % of it.

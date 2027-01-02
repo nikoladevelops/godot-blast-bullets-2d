@@ -118,7 +118,8 @@ Ref<Shader> LookLibrary2D::status_shader(bool shell, const std::vector<String> &
 	return made;
 }
 
-Ref<Shader> LookLibrary2D::shader(const LookFeatures2D &features, const LookOwnCode2D &own) {
+Ref<Shader> LookLibrary2D::shader(const LookFeatures2D &look, const LookOwnCode2D &own) {
+	const LookFeatures2D features = look.in_code();
 	Ref<Shader> made;
 	if (!own.is_empty()) {
 		return own_shader(look_shader_code2d(features, own));
