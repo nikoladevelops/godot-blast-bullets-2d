@@ -29,6 +29,7 @@ inline real_t segment_length2d(const Vector2 &a, const Vector2 &b) {
 // fewer than two points).
 inline real_t distance_to_polyline2d(const Vector2 &p, const std::vector<Vector2> &pts) {
 	real_t best = Math::INF;
+	real_t best_squared = Math::INF; // one root at the end: the same bits as the nearest of many
 	for (size_t k = 1; k < pts.size(); ++k) {
 		const Vector2 a = pts[k - 1];
 		const Vector2 ab = pts[k] - a;
@@ -48,9 +49,16 @@ inline real_t distance_to_polyline2d(const Vector2 &p, const std::vector<Vector2
 		real_t t = len2 > (real_t)0.0 ? ((p - a).x * ab.x + (p - a).y * ab.y) / len2 : (real_t)0.0;
 		t = Math::clamp(t, (real_t)0.0, (real_t)1.0);
 		const Vector2 q = a + ab * t;
-		best = Math::min(best, segment_length2d(p, q));
+		const real_t dx = q.x - p.x;
+		const real_t dy = q.y - p.y;
+		const real_t squared = dx * dx + dy * dy;
+		if (Math::is_finite(squared)) {
+			best_squared = MIN(best_squared, squared);
+		} else {
+			best = Math::min(best, segment_length2d(p, q));
+		}
 	}
-	return best;
+	return Math::min(best, (real_t)Math::sqrt(best_squared));
 }
 
 // The facing of the polyline segment nearest to `at`.
