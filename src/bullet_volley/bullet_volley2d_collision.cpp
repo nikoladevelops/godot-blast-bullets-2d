@@ -433,13 +433,10 @@ void BulletVolley2D::attach_area_to_space() {
 }
 
 Transform2D BulletVolley2D::generate_collision_shape_transform_for_area(Transform2D transf, const Vector2 &collision_shape_offset, int bullet_index) {
-	// The rotation of each transform
-	real_t curr_bullet_rotation = transf.get_rotation();
-
 	// Rotate collision_shape_offset based on the direction of the bullets (single cos/sin) - early out if zero (common case)
 	Vector2 rotated_offset = Vector2(0, 0);
 	if (collision_shape_offset != Vector2(0, 0)) {
-		rotated_offset = collision_shape_offset.rotated(curr_bullet_rotation);
+		rotated_offset = collision_shape_offset.rotated(transf.get_rotation());
 	}
 
 	transf.set_origin(transf.get_origin() + rotated_offset);
@@ -509,10 +506,15 @@ void BulletVolley2D::set_all_physics_shapes_enabled_for_area(bool enable) {
 		request_physics_sync();
 		return;
 	}
+	// Newborn culling already disabled every sleeping shape before the
+	// area joined the space. Only the awake ones still need a server write.
+	if (shapes_asleep == amount_bullets) {
+		return;
+	}
 	for (int i = 0; i < amount_bullets && i < area_shape_count; ++i) {
-		// Same clamp as apply_physics_sync: the server only holds
-		// area_shape_count shapes; a desynced amount must not write past them.
-		physics_server->area_set_shape_disabled(area, i, !enable || shape_sleeps(i));
+		if (!shape_sleeps(i)) {
+			physics_server->area_set_shape_disabled(area, i, !enable);
+		}
 	}
 }
 

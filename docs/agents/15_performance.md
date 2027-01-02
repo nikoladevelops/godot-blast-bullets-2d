@@ -275,16 +275,23 @@ frames. `perf stat` counts the whole process including setup and shutdown.
 The 0.50 ms estimate covers a single cohort (2 MB at 20 GB/s plus two
 40 ns shape calls per bullet). A frame also ticks 18 older volleys.
 
-| Measurement | Estimate | Before | Borrow speed entries |
-|---|---:|---:|---:|
-| Frame p50 / p95 (ms) | 0.50 / — | 3.312 / 4.551 | 2.992 / 4.129 |
-| Script spawn p50 (ms) | — | 1.453 | 1.175 |
-| Instructions / run (billions) | — | 10.732 | 10.096 |
-| Cycles / run (billions) | — | 4.496 | 3.997 |
-| Movement setup cycles / newborn | — | 593 | 308 |
+| Measurement | Estimate | Before | Borrow speed entries | + Shape setup |
+|---|---:|---:|---:| ---: |
+| Frame p50 / p95 (ms) | 0.50 / — | 3.312 / 4.551 | 2.992 / 4.129 | 2.675 / 3.763 |
+| Script spawn p50 (ms) | — | 1.453 | 1.175 | 1.070 |
+| Instructions / run (billions) | — | 10.732 | 10.096 | 9.774 |
+| Cycles / run (billions) | — | 4.496 | 3.997 | 3.901 |
+| Movement setup cycles / newborn | — | 593 | 308 | 317 |
 
 The speed array holds 5,000 distinct resources. Its type check and ownership
 let setup borrow each slot while copying the speed, maximum and acceleration.
 The pool retains no speed references. Main-thread cycle counters around
 individual functions also showed that all 19 shape releases happen at
 shutdown. No shape is recreated on a matching pool hit.
+
+Newborn culling already disables sleeping shapes. Leaving them alone when
+enabling the volley removes 5,000 duplicate server writes in this scene.
+At zero collision offset setup can also skip extracting the rotation.
+Spawn took 5.54 million cycles per volley, its first tick 0.72 million,
+and expiry 0.75 million. The remaining 17 continuing ticks account for
+most of the gap between a single cohort and the full frame.
