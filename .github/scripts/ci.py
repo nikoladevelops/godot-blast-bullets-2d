@@ -169,7 +169,8 @@ def prune_archives(rows):
 
 
 def build_command(row, mode, versions):
-    lto = "none" if mode == "debug" or row["threads"] == "yes" else "auto"
+    # Web: LTO doubles the download (15.6 instead of 7.7 MB) and is not measurably faster (docs/agents/15_performance.md).
+    lto = "none" if mode == "debug" or row["platform"] == "web" else "auto"
     cmd = [
         sys.executable,
         "tools/ci_build.py",

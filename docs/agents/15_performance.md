@@ -213,3 +213,7 @@ project's `.so`). For quick numeric comparisons load two
 - A phone changes its clock all the time: compare `simpleperf stat` instructions,
   not milliseconds of a light scene, and never a scene run alone with one from a scan
   (the same library: `volley_10k_flight` 1.4 ms in a scan, 0.5 ms in a short run).
+- Web builds are made without LTO (01-2027): 7.7 instead of 15.6 MB (1.9 instead of 2.8 MB
+  compressed), and over eight scenes, four rounds each in Chromium, no difference beyond the
+  noise of 5 %. `-msimd128` (Godot's own templates use it) brought nothing measurable either, so
+  it stays off.

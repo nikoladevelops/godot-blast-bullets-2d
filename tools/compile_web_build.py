@@ -60,7 +60,7 @@ def main() -> int:
         return 1
 
     target = "template_debug" if args.debug else "template_release"
-    lto = "none" if args.debug else config.getLtoMode()
+    lto = "none"  # doubles the download and is not measurably faster in a browser (docs/agents/15_performance.md)
     for threads in ("yes", "no") if args.threads == "both" else (args.threads,):
         cmd = [
             "scons",
